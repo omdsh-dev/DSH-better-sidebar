@@ -7,6 +7,9 @@
 - 🪟 **启动页「调整顺序」的箭头不再回弹，连点也能累积**（[#1339](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1339)）：此前每次按下箭头都立刻发一次设置写入，而一次写回要数秒；写回的响应（或随之而来的设置刷新）带的还是按下前的顺序，列表于是被那份旧文档覆盖回去，同一渲染里的多次连点又会算出同一个结果。现在按下先落到本地 store，连点在同一个渲染里也逐次累积；同一串连点合并成一次写入，写回只采纳文档的其余字段——本次对话框改的顺序、显隐、行数与开关始终以本地为准。设置路由 4–6 秒的往返属于宿主侧，另行跟踪。
   - 🧪 测试：`tests/native-guide.spec.tsx` 新增「连点累积并合并为一次写入」与「旧文档写回不回滚顺序」两例；`tests/guide-layout.spec.ts` 覆盖单步移动与越界边界。
 
+- 🧰 **文件树工具条与列表下方有了外部扩展点（`registerTreeToolbarAction` / `registerTreeDock`，新能力 `'treeToolbarActions'` / `'treeDocks'`）**：文件树顶部那一行（搜索 / 刷新 / 排序 / 上传文件 / 上传文件夹）此前没有任何外部插槽，code studio 这类插件只能靠「每次升级后重写 `lib/client.js`」把「启动 / 停止」塞进去；文件列表下方也被上传遮罩与搜索结果独占。现在工具条右侧可加纯图标按钮（`label` / `title` 支持 thunk，`icon` 可返回按 `size` 渲染的组件，`pressed` 映射 `aria-pressed` 与激活底色，`disabled` 在飞行期间叠加），列表下方可停靠插件自己的面板（终端 / 控制台，收到 `{ sessionId, root, visible }`）。两者都按 `order` 排序、用 `when` 自行隐藏，`when` 抛错只隐藏该注册；`onAction` 抛错 / reject 以 `error.message` 落进文件树错误条，同一动作飞行中的重复点击被忽略，且全部外部按钮在此期间禁用。**树只提供入口与失败出口**：启动进程、写文件与二次确认都由注册方负责。[指南 §7.6](docs/external-plugin-guide.md)
+  - 🧪 测试：`tests/tree-actions.spec.tsx`（两个注册表的 features / 排序 / 重复 id / 过期 disposer、按钮位置 / 共享 context / late 注册 / `when` 与抛错 / `pressed` / `disabled` / 组件图标 14px / 飞行中互斥 / 错误条 / `visible: false` 不触发 / 停靠排序与位置），`tests/consumer-types.ts` 覆盖新公开类型与四个方法。
+
 - 🗨️ **文件树右键菜单新增「添加到对话」**：文件或目录行右键即可把该行的**绝对路径**以纯文本追加到当前会话的输入框草稿；草稿里已有引用 chip 时走宿主的 span 通道，不会把 chip 拍平。工作区之外的路径同样可用——工作区相对的 `@` 语法覆盖不到这里，绝对路径可直接交给模型或手工编辑。菜单行只在调用方接线时出现，外部 tab 组件与旧挂载点的菜单保持原样。
   - 🧪 测试：`tests/path-in-chat.spec.ts`（空草稿 / 有文本的分隔、已有 chip 走事件、服务缺失 no-op）与 `tests/file-tree-add-to-conversation.spec.tsx`（文件行 / 目录行、未接线不渲染）。
 
