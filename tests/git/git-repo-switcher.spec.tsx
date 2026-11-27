@@ -22,8 +22,9 @@
 // @vitest-environment jsdom
 import { act } from 'react-dom/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, type GitStatusResult, type SessionScope } from '../../src/client/shell/api.ts'
+import { api, type GitStatusEntry, type GitStatusResult, type SessionScope } from '../../src/client/shell/api.ts'
 import { GitLens } from '../../src/client/changes/GitLens.tsx'
+import type { SidebarDiffRef } from '../../src/client/shell/state.ts'
 import { t } from '../../src/client/locales/index.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
@@ -87,8 +88,8 @@ const pickOption = async (container: HTMLElement, label: string): Promise<void> 
 }
 
 /** One container-workspace snapshot: the resolved root plus every discovered root. */
-const snapshot = (root: string, repositories: string[]): GitStatusResult =>
-  ({ isRepo: true, branch: 'main', root, entries: [], repositories })
+const snapshot = (root: string, repositories: string[], entries: GitStatusEntry[] = []): GitStatusResult =>
+  ({ isRepo: true, branch: 'main', root, entries, repositories })
 
 /** Mount the lens over a mocked host; scopes records every status request. */
 async function mount(options: {
@@ -96,6 +97,8 @@ async function mount(options: {
   repositories?: string[]
   resolvedRoot?: (scope: SessionScope) => string
   widths?: { host: number; content: number }
+  entries?: GitStatusEntry[]
+  onPreview?: (ref: SidebarDiffRef) => void
 }) {
   if (options.widths !== undefined) stubWidths(options.widths.host, options.widths.content)
   const scopes: SessionScope[] = []
@@ -103,7 +106,7 @@ async function mount(options: {
   const resolvedRoot = options.resolvedRoot ?? (scope => scope.repoRoot ?? CWD)
   vi.spyOn(api, 'gitStatus').mockImplementation(async scope => {
     scopes.push(scope)
-    return snapshot(resolvedRoot(scope), repositories)
+    return snapshot(resolvedRoot(scope), repositories, options.entries)
   })
   vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: CWD, branch: 'main', current: true, changes: 0 }])
   vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
@@ -113,7 +116,7 @@ async function mount(options: {
   })
   const view = renderRoot(
     <GitLens scope={{ sessionId: options.sessionId, cwd: CWD }} visible
-      selectedRef={null} onOpenFile={() => {}} onPreview={() => {}} />,
+      selectedRef={null} onOpenFile={() => {}} onPreview={options.onPreview ?? (() => {})} />,
   )
   cleanups.push(() => { view.unmount() })
   await flush()
@@ -209,4 +212,34 @@ it('shows the server-fallback root as a disabled stand-in, never as a silent fir
   expect(standIn.disabled || standIn.getAttribute('aria-disabled') === 'true').toBe(true)
   const enabled = items.filter(item => !item.disabled && item.getAttribute('aria-disabled') !== 'true')
   expect(enabled.map(option => option.textContent)).toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
+})
+
+it('mints changed-file preview refs against the resolved child repository', async () => {
+  // The session cwd is the CONTAINER, while the status row's path is relative
+  // to the resolved child repository. The preview ref has to carry that root:
+  // an untracked file has no `git diff`, so the diff pane falls back to
+  // `fs.read`, and resolving its path against the session cwd reads outside
+  // the repository (ENOENT, empty preview).
+  const CHILD = 'C:/work/tasks-repo'
+  const previews: SidebarDiffRef[] = []
+  const view = await mount({
+    sessionId: 'scm-repos-preview',
+    repositories: [CHILD],
+    resolvedRoot: () => CHILD,
+    entries: [{ path: 'task/readme.md', xy: '??' }],
+    onPreview: (ref) => { previews.push(ref) },
+  })
+  const row = view.container.querySelector<HTMLButtonElement>('button[data-path="task/readme.md"]')
+  expect(row).not.toBeNull()
+  await act(async () => { row!.click() })
+  expect(previews).toEqual([{
+    kind: 'worktree',
+    path: 'task/readme.md',
+    staged: false,
+    untracked: true,
+    // The primary checkout row is the container path itself; the repository
+    // root is what an untracked file's fallback read must resolve against.
+    worktree: CWD,
+    repoRoot: CHILD,
+  }])
 })
