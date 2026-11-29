@@ -36,7 +36,7 @@ import { SideCardSection } from './SideCardSection.tsx'
 import { api, call } from './api.ts'
 import { insertReferenceOrText } from './conversation-draft.ts'
 import { openSelectionSidechat } from './selection-sidechat.tsx'
-import { seedSidechatDraft } from './sidechat-draft.ts'
+import { registerOfficialSidechatCover, sidechatUsesOfficialEngine, startSideConversation } from './sidechat-official.tsx'
 import { selectionSettingsOf } from '../selection-settings.ts'
 import { serializeClueToken } from '../clues/context/tokens.ts'
 import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/selection-actions.tsx'
@@ -258,6 +258,13 @@ export function apply(ctx: Context): void {
     () => registerWindowSidebarSurface(ctx, service.windowHost),
     'dsh-better-sidebar: retained window native destinations',
   )
+  // Cover the OFFICIAL side-conversation tab's content area (the public
+  // `sidechat.conversation` slot). `inject` waits for the declaration, so this
+  // stays inert on deployments without the official plugin.
+  ctx.effect(
+    () => registerOfficialSidechatCover(ctx),
+    'dsh-better-sidebar: official side-chat cover',
+  )
   ctx.effect(() => {
     let active = true
     const refresh = createClueActionRefreshWatcher<ClueClientResourceInput>({
@@ -275,10 +282,9 @@ export function apply(ctx: Context): void {
     setClueSelectionActionContext({ onInsert: async input => {
       if (input.target === 'side') {
         if (input.sessionId === undefined) return false
-        const { childId } = await api.sidechatStart(input.sessionId)
-        seedSidechatDraft(childId, input.clueId === undefined ? input.reference?.text ?? input.insert
-          : serializeClueToken('clue', input.clueId) + '\n\n' + input.selection)
-        openSelectionSidechat(ctx, input.sessionId, childId)
+        const text = input.clueId === undefined ? input.reference?.text ?? input.insert
+          : serializeClueToken('clue', input.clueId) + '\n\n' + input.selection
+        await startSideConversation(ctx, input.sessionId, text)
         return true
       }
       const inserted = input.sessionId !== undefined && (input.clueId === undefined
@@ -291,14 +297,17 @@ export function apply(ctx: Context): void {
       const result = await call<ClueActionRefreshResult & { prompt?: string }>('clues.actions.start', { ...request })
       if (!active) return result
       if (result.prompt !== undefined) {
-        const { childId } = await api.sidechatStart(request.sessionId)
+        const childId = await startSideConversation(ctx, request.sessionId, result.prompt)
         if (!active) return result
-        seedSidechatDraft(childId, result.prompt)
-        openSelectionSidechat(ctx, request.sessionId, childId)
-        refresh.track(request, { ...result, deliveryId: childId })
+        if (childId !== undefined) refresh.track(request, { ...result, deliveryId: childId })
       } else {
         refresh.track(request, result)
-        if (request.target === 'side' && result.deliveryId !== undefined) openSelectionSidechat(ctx, request.sessionId, result.deliveryId)
+        // A profile-delivered side chat is a plugin-side subagent thread; the
+        // official engine owns its own fork flow, so this legacy delivery only
+        // opens when the subagent engine is in force.
+        if (request.target === 'side' && result.deliveryId !== undefined && !sidechatUsesOfficialEngine(ctx)) {
+          openSelectionSidechat(ctx, request.sessionId, result.deliveryId)
+        }
       }
       return result
     })

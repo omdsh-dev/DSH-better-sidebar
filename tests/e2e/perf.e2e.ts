@@ -55,7 +55,7 @@ const WORKSPACE_PATH = process.env.DSH_E2E_PERF_WORKSPACE ?? join(tmpdir(), 'dsh
  * something the host itself stopped offering. mount.e2e.ts asserts the absence
  * explicitly. The ids are the guides' `data-sidebar-right-guide-entry` keys.
  */
-const NATIVE_TABS = ['files', 'git', 'subagent', 'sidechat', 'terminal'] as const
+const NATIVE_TABS = ['files', 'git', 'subagent', 'dsh-better-sidebar:sidechat', 'terminal'] as const
 
 let api: APIRequestContext
 

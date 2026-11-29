@@ -131,6 +131,12 @@ export interface SidebarSettingToggle {
    * default, and the settings seam drops keys that are not PrefsSchema fields.
    */
   defaultValue?: unknown
+  /**
+   * Shown only while this predicate holds (re-evaluated when the settings
+   * popup renders). A feature whose second implementation depends on another
+   * plugin uses it so the choice never appears where it cannot work.
+   */
+  when?: () => boolean
 }
 
 /** Props of a descriptor's custom settings panel (`settings.render`). */
@@ -196,6 +202,17 @@ export interface TabComponentProps {
 export interface TabDescriptor {
   /** Unique id; also the `SidebarTab.type` value (`'explorer'`, `'my-plugin:db'`). */
   id: string
+  /**
+   * The HOST tab kind this descriptor registers under, when it differs from
+   * {@link TabDescriptor.id}.
+   *
+   * The host binds tab kinds globally: a kind may carry one `builtin` and one
+   * `extension` implementation, and a second implementation in the same band
+   * throws. The Side Chat page declares this so a third-party side-chat
+   * plugin can hold the host's `sidechat` kind without colliding — the
+   * plugin's identity (`id`) and the host's routing key stay separate.
+   */
+  nativeKind?: string
   title: string | (() => string)
   /**
    * One-line description of what this tab shows, rendered under the title in
@@ -1072,7 +1089,7 @@ export function matchUrlTarget(tabs: readonly TabDescriptor[], url: URL): TabDes
  * The plugin version this service instance reports. Keep in lockstep with
  * `package.json`'s version — `tests/service.spec.ts` asserts the pair.
  */
-export const SIDEBAR_SERVICE_VERSION = '0.34.0-alpha.1'
+export const SIDEBAR_SERVICE_VERSION = '0.34.0-alpha.2'
 
 /**
  * Monotonic capability list consumers use to gate new API usage (features
@@ -1452,8 +1469,12 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
       if (key !== undefined) {
         const match = (tab: SidebarTab): boolean => tab.type === seed.type && descriptor.dedupeKey?.(tab) === key
         if (reuseBottom(match)) return
-        if (surface?.findTab?.(targetSessionId, seed.type, match) !== undefined) {
-          surface.openTab({ sessionId: targetSessionId, kind: seed.type, params: { meta: seed.meta }, revealIfOpened: true, reveal: seed.reveal !== false, matchTab: match, reuseTab: () => reuseBottom(match) })
+        // The HOST knows the kind only: a page that declares its own host kind
+        // (`nativeKind`) must be looked up and opened by that, not by the
+        // descriptor id the plugin keeps for itself.
+        const hostKind = descriptor.nativeKind ?? seed.type
+        if (surface?.findTab?.(targetSessionId, hostKind, match) !== undefined) {
+          surface.openTab({ sessionId: targetSessionId, kind: hostKind, params: { meta: seed.meta }, revealIfOpened: true, reveal: seed.reveal !== false, matchTab: match, reuseTab: () => reuseBottom(match) })
           return
         }
       }
@@ -1540,7 +1561,7 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
         const key = isMultipleTab(descriptor) ? dedupeKey?.(synthetic) : undefined
         surface.openTab({
           sessionId: targetSessionId,
-          kind: seed.type,
+          kind: descriptor.nativeKind ?? seed.type,
           ...(key === undefined ? {} : { matchTab: (tab: SidebarTab) => dedupeKey?.(tab) === key, reuseTab: () => reuseBottom(tab => tab.type === seed.type && dedupeKey?.(tab) === key), reveal: seed.reveal !== false }),
           params: {
             title,
