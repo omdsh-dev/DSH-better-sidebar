@@ -25,7 +25,7 @@ import { addressBaseOf } from '../address-base.ts'
 import { fileAddressFor } from '../resource-address.ts'
 import type { NativePathTab, NativeTabParams, SidebarSurface } from '../service.ts'
 import type { NativeTabRecords } from './tab-adapter.tsx'
-import { isSidechatOccurrence } from './sidechat-bindings.ts'
+import { SIDECHAT_NATIVE_KIND, isSidechatOccurrence } from './sidechat-bindings.ts'
 import type { SidebarTab } from '../state.ts'
 
 /** One open the surface could not place yet. */
@@ -152,7 +152,7 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords, onC
     if (api === closeController || api?.registerCloseHandler === undefined) return
     disposeClose?.()
     closeController = api
-    disposeClose = api.registerCloseHandler('sidechat', (sessionId, nativeTab) => {
+    disposeClose = api.registerCloseHandler(SIDECHAT_NATIVE_KIND, (sessionId, nativeTab) => {
       const tab = records.tabAt(sessionId, nativeTab.id, nativeTab.kind, nativeTab.contentId)
       // A service.close already claimed the lifecycle; native x/context-menu
       // closes arrive here with the binding still present. Never run on unload.

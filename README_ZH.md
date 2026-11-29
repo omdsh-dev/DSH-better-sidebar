@@ -46,14 +46,14 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 装完**硬刷新浏览器**（Cmd/Ctrl+Shift+R）即可。要求 DSH **0.2.3-alpha.2+**。
 
-> **兼容性警告：插件版本必须与宿主线匹配。** 截至 2026-11-24，DSH 的 npm `latest` 与 `next` 都是 **0.2.2-rc.5**。**v0.34.0-alpha.1 要求 DSH 0.2.3-alpha.2+**（alpha 线），稳定线 **v0.33.0** 仍要求 DSH 0.2.2-rc.3+；仍在 **0.2.2-rc.2** 的宿主必须固定 `dsh-better-sidebar@0.32.1`，**0.2.2-rc.1** 的宿主固定 `dsh-better-sidebar@0.32.0`。仍停在 0.2.1 线（**0.2.1-rc.1 ~ rc.5**）的宿主必须固定 `dsh-better-sidebar@0.28.2`——v0.29.0 从未发布到 npm。DSH 0.2.1-alpha.5 用户固定 `dsh-better-sidebar@0.28.0-alpha.0`，**0.2.0-rc.2** 宿主固定 `dsh-better-sidebar@0.26.1`。0.x 的 caret 不跨 minor，因此一个构建无法同时服务两条宿主线。市场安装器按插件的 `latest` 安装、不按宿主版本选版本，旧宿主会收到版本拒绝错误——请升级宿主或显式固定版本。两个包的 `latest` 标签不是同一支持线。
+> **兼容性警告：插件版本必须与宿主线匹配。** 截至 2026-11-24，DSH 的 npm `latest` 与 `next` 都是 **0.2.2-rc.5**。**v0.34.0-alpha.2 要求 DSH 0.2.3-alpha.3+**（alpha 线），稳定线 **v0.33.0** 仍要求 DSH 0.2.2-rc.3+；仍在 **0.2.2-rc.2** 的宿主必须固定 `dsh-better-sidebar@0.32.1`，**0.2.2-rc.1** 的宿主固定 `dsh-better-sidebar@0.32.0`。仍停在 0.2.1 线（**0.2.1-rc.1 ~ rc.5**）的宿主必须固定 `dsh-better-sidebar@0.28.2`——v0.29.0 从未发布到 npm。DSH 0.2.1-alpha.5 用户固定 `dsh-better-sidebar@0.28.0-alpha.0`，**0.2.0-rc.2** 宿主固定 `dsh-better-sidebar@0.26.1`。0.x 的 caret 不跨 minor，因此一个构建无法同时服务两条宿主线。市场安装器按插件的 `latest` 安装、不按宿主版本选版本，旧宿主会收到版本拒绝错误——请升级宿主或显式固定版本。两个包的 `latest` 标签不是同一支持线。
 
 <details>
 <summary><b>按 DSH 版本选插件版本</b></summary>
 
 | 你的 DSH 版本 | 安装命令 |
 | --- | --- |
-| **0.2.3-alpha.2+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.1` |
+| **0.2.3-alpha.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.2` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
 | **0.2.2-rc.2** | `dsh plugin --profile web add dsh-better-sidebar@0.32.1` |
 | **0.2.2-rc.1** | `dsh plugin --profile web add dsh-better-sidebar@0.32.0` |
@@ -76,12 +76,12 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 ```text
 帮我安装 dsh-better-sidebar 插件（DSH 侧边栏工作台），步骤：
-1. 先确认 DSH 为 0.2.3-alpha.2（alpha 线）或更新版本，再执行 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.1
+1. 先确认 DSH 为 0.2.3-alpha.2（alpha 线）或更新版本，再执行 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.2
 2. 完成后提醒我硬刷新浏览器（Cmd/Ctrl+Shift+R）
 遇到报错先查 https://github.com/omdsh-dev/DSH-better-sidebar README 的常见问题表。
 ```
 
-**一键脚本**——克隆本仓库后执行 `bash scripts/install.sh 0.34.0-alpha.1`（macOS / Linux / Windows Git Bash；Windows 原生用 `./scripts/install.ps1 -Version 0.34.0-alpha.1`），自动完成安装 + bundle 注册。
+**一键脚本**——克隆本仓库后执行 `bash scripts/install.sh 0.34.0-alpha.2`（macOS / Linux / Windows Git Bash；Windows 原生用 `./scripts/install.ps1 -Version 0.34.0-alpha.2`），自动完成安装 + bundle 注册。
 
 **更新**：重跑一次安装命令即可，然后硬刷新浏览器。
 
@@ -99,11 +99,17 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 | 页面出现**两个侧边栏** | 双挂载。删掉 `~/.dsh/profiles/web/cordis.patch.yml` 里旧的手动挂载行（`- insert: ... better-sidebar ...`）；聚合包以不同 id 挂载本包时会自动退让，无需处理。 |
 | 升级后设置页的值去哪了 | DSH 0.1.7 起偏好写在 profile 里本插件的挂载行上（默认 entry id `better-sidebar`），插件首次启动会把旧 `settings.yaml` 里的配置一次性回迁，不会覆盖新设的值。 |
 | 终端无法使用 | 终端由 **DSH 自身**提供（本插件不自带 PTY），请查 DSH 侧文档；底部终端显示「宿主未提供终端能力」= 这个部署没挂终端控制器。 |
-| 提示 `dsh: command not found` | 先安装 DSH；或用 `npx -y --package @deepseek-ai/dsh@0.2.3-alpha.2 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.1`。 |
+| 提示 `dsh: command not found` | 先安装 DSH；或用 `npx -y --package @deepseek-ai/dsh@0.2.3-alpha.3 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.2`。 |
 
 </details>
 
 ## 🆕 最近更新
+
+**v0.34.0-alpha.2 — 适配 DSH 0.2.3-alpha.3，侧边对话可选官方引擎**
+
+- **适配 DSH 0.2.3-alpha.3（alpha 线）**：DSH peer 与安装下限同批抬到 `0.2.3-alpha.3`，Cordis 依赖线同步到 `4.2.0-alpha.2`；仍在 0.2.3-alpha.2 的宿主请继续用 v0.34.0-alpha.1。
+- **侧边对话可以换引擎**：默认仍是插件内的子会话（点击时刻快照）；装了官方「侧边对话」插件后可以切换为官方实现——在最后完成回合分叉，消息区与输入区由宿主绘制，划选/线索/改写会把内容预填进宿主输入框。
+- **与官方插件共存**：侧边对话页改用带包前缀的页签类型，两个插件同时安装不再互相顶掉；官方 `/side` 打开页签的对话区由本插件接管。
 
 **v0.34.0-alpha.1 — 侧边对话关闭标签页后无法继续对话的修复**
 
@@ -115,13 +121,6 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 - **Git 页的 Changes 与 Graph 可以拖动改高度**：与「线索收集」共用同一套可拖动分区，鼠标、触控与键盘都能调整，两个分区各自滚动。
 - **界面组件收敛到同一层**：任务窗口、侧边对话、标签页与预览、文件树外壳的字段、行、空态、错误态、下载链接与开关统一到共享组件。
 - **线索收集与划选**：新增「线索收集」Tab（本地文件 / GitHub / 飞书），划选菜单支持独立的翻译与可配置改写；PC 端文件树的右键菜单恢复。
-
-**v0.33.0 — 侧边对话工具树、安装下限与一批界面修复**
-
-- **侧边对话显示 PTC（`run_code`）工具调用树**：收起时看到模型写的说明，展开后是程序代码与最终结果，程序内派发的 bash / read / grep / edit 等子调用缩进挂在下面。
-- **安装下限改由 `engines.dsh` 裁决（DSH 0.2.2-rc.3+）**：旧宿主在插件市场里会被直接判为「先升级 DSH」，不再当作插件缺陷；0.2.2-rc.2 宿主请继续用 v0.32.1。
-- **界面修复**：侧栏全屏时底部工作台自动收起、文件树搜索头与会话页签分隔线对齐、原生页签图标与宿主标题几何对齐、任务图谱切换控件改为方形、Changes 的「Git / 本轮文件」恢复下划线 Tabs。
-- **其他**：「添加页签插件」推荐目录新增 9 个条目；发布包只装 `ws` / `yaml`，安装体积大幅下降。
 
 ## 🔌 插件生态
 

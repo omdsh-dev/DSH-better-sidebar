@@ -14,6 +14,7 @@ import {
   CLUE_WINDOW_SURFACE_SETTING,
   EXPLORER_EXCLUDE_DEFAULTS,
   SIDEBAR_PREFS_DEFAULTS,
+  SIDECHAT_ENGINE_SETTING,
   SIDECHAT_PREFS_ID,
   SIDECHAT_SUBMIT_KEY_SETTING,
   SIDECHAT_TABS_SETTING,
@@ -21,10 +22,12 @@ import {
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
   parseClueWindowSurface,
+  parseSidechatEngine,
   parseSidechatSubmitKey,
   parseSidechatTabsMode,
   type ClueWindowSurface,
   type SidebarPrefs,
+  type SidechatEngine,
   type SidechatSubmitKey,
   type SidechatTabsMode,
 } from '../prefs-shared.ts'
@@ -169,6 +172,7 @@ function pluginSettingsMapOf(value: unknown): Record<string, Record<string, unkn
     // with the settings page's revision bookkeeping.
     out[SIDECHAT_PREFS_ID] = {
       ...sidechat,
+      [SIDECHAT_ENGINE_SETTING]: parseSidechatEngine(sidechat[SIDECHAT_ENGINE_SETTING]),
       [SIDECHAT_SUBMIT_KEY_SETTING]: parseSidechatSubmitKey(sidechat[SIDECHAT_SUBMIT_KEY_SETTING]),
     }
   }
@@ -199,6 +203,18 @@ export function syncClueWindowSurface(prefs: SidebarPrefs): ClueWindowSurface {
 /** Current preferred clue window surface ('sidebar' by default). */
 export function preferredClueWindowSurface(): ClueWindowSurface {
   return activeClueWindowSurface
+}
+
+/**
+ * The engine backing a side conversation: the plugin's own continuable
+ * subagent threads (default) or the host's official fork flow. The value is a
+ * feature-scoped plugin-owned setting, so a document that never chose one
+ * reads the plugin's historic behavior.
+ * @param prefs - the parsed side card preferences.
+ * @returns the configured side-chat engine.
+ */
+export function sidechatEngineOf(prefs: SidebarPrefs): SidechatEngine {
+  return parseSidechatEngine(prefs.pluginSettings[SIDECHAT_PREFS_ID]?.[SIDECHAT_ENGINE_SETTING])
 }
 
 /**

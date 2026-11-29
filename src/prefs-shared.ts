@@ -240,6 +240,33 @@ export function parseSidechatTabsMode(value: unknown): SidechatTabsMode {
   return value === 'multiple' ? 'multiple' : SIDECHAT_TABS_DEFAULT
 }
 
+/** The plugin-owned setting key holding which engine backs a side conversation. */
+export const SIDECHAT_ENGINE_SETTING = 'engine'
+
+/**
+ * How a side conversation is backed:
+ * - `subagent` — the plugin's own continuable subagent thread, seeded with the
+ *   parent's log at the moment of the click (the historic behavior);
+ * - `official` — the host's own fork-at-the-latest-completed-turn flow, opened
+ *   in the official Side chat tab. Only offered while the official
+ *   `@deepseek-ai/dsh-client-ui-sidechat` plugin is installed.
+ */
+export type SidechatEngine = 'subagent' | 'official'
+
+/** The engine every document that never chose one gets. */
+export const SIDECHAT_ENGINE_DEFAULT: SidechatEngine = 'subagent'
+
+/**
+ * Normalize a stored engine preference. Anything that is not the official
+ * mode (an absent value, a hand-edited document, an older release's blob)
+ * falls back to the plugin's own subagent threads.
+ * @param value - the raw stored value.
+ * @returns a known side-chat engine.
+ */
+export function parseSidechatEngine(value: unknown): SidechatEngine {
+  return value === 'official' ? 'official' : SIDECHAT_ENGINE_DEFAULT
+}
+
 /** The plugin-owned setting key holding the composer's submit gesture. */
 export const SIDECHAT_SUBMIT_KEY_SETTING = 'submitKey'
 
