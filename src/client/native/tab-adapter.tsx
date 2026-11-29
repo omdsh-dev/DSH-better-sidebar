@@ -38,7 +38,7 @@ import { t } from '../locales.ts'
 import { isUnread, toggleExpanded } from '../state.ts'
 import type { SidebarStore, SidebarTab, TabType } from '../state.ts'
 import css from '../sidebar.module.css'
-import { createSidechatBindings, isSidechatOccurrence } from './sidechat-bindings.ts'
+import { SIDECHAT_TAB_TYPE, createSidechatBindings, isSidechatOccurrence } from './sidechat-bindings.ts'
 import design from '../ui/design.module.css'
 
 /** The chip glyph's size: the tab strip's own icon scale. */
@@ -287,7 +287,7 @@ export function createNativeTabRecords(): NativeTabRecords {
       const live = views.get(viewKey(sessionId, id))
       if (live !== undefined && (live.contentId === undefined || live.contentId === contentId)) return live.tab
       const binding = isSidechatOccurrence(kind, contentId) ? sidechatBindings.get(sessionId, contentId) : undefined
-      return binding === undefined ? undefined : { id, type: kind, title: binding.title, meta: { threadId: binding.threadId } }
+      return binding === undefined ? undefined : { id, type: SIDECHAT_TAB_TYPE, title: binding.title, meta: { threadId: binding.threadId } }
     },
     attachStore(next) {
       if (store === next) return
