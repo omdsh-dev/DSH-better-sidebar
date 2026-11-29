@@ -243,7 +243,7 @@ for (const touch of [false, true]) {
       expect(workflowReads).toBeGreaterThan(0)
       metrics.workflowFixtureReads = workflowReads
 
-      await openGuide(page, 'sidechat')
+      await openGuide(page, 'dsh-better-sidebar:sidechat')
       const sidechat = panel.locator('[data-sidebar-surface="sidechat"]:visible')
       const draft = sidechat.getByRole('textbox', { name: 'Ask the first question — context inherited…', exact: true })
       await expect(draft).toBeVisible({ timeout: 30_000 })
