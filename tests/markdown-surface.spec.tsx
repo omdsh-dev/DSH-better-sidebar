@@ -107,6 +107,9 @@ function mountEditor(content: string, path: string, sessionId: string = nextSess
     title: path.slice(path.lastIndexOf('/') + 1),
     viewerId: 'markdown',
     content,
+    // These cases drive the rendered preview surface; markdown otherwise opens
+    // in live (render-where-you-type) mode.
+    initialMode: 'preview',
   }
   const mounted = renderRoot(createElement(TextEditor, props))
   return { container: mounted.container, tabs, unmount: mounted.unmount }

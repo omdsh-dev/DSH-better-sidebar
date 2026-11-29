@@ -748,6 +748,11 @@ export function EditorHost(props: {
   const ops = useFileOpStream(scope, visible && !showEmpty && !isDir)
   /** The stream revision this tab's current path is known fresh at. */
   const opBaseline = useRef<{ key: string; revision: number } | null>(null)
+  /** The toolbar facts the reload decision reads, as primitives: `toolbar` is
+   *  a fresh object every render, so depending on it would re-run the effect
+   *  on every keystroke. */
+  const toolbarDirty = toolbar?.dirty === true
+  const toolbarMode = toolbar?.mode
   useEffect(() => {
     const key = `${scope.sessionId}\u0000${path}`
     const seen = opBaseline.current
@@ -765,14 +770,14 @@ export function EditorHost(props: {
     opBaseline.current = { key, revision: ops.revision }
     // Dirty priority (#228, #855): a draft lives only in the editor instance,
     // and reloading remounts it — the user's unsaved input must never be
-    // overwritten by what the model wrote. An open edit session is skipped for
-    // the same reason (it would drop the caret); the pre-existing
-    // edit→preview edge reloads on the way back, and the header's refresh
-    // button stays the explicit escape hatch in both cases.
-    if (toolbar?.dirty === true || toolbar?.mode === 'edit') return
+    // overwritten by what the model wrote. An open editing surface (edit or
+    // split mode) is skipped for the same reason (it would drop the caret);
+    // the pre-existing edit→preview edge reloads on the way back, and the
+    // header's refresh button stays the explicit escape hatch in both cases.
+    if (toolbarDirty || (toolbarMode !== undefined && toolbarMode !== 'preview')) return
     setReloadSeq(sequence => sequence + 1)
     // Granular deps: only the two scope fields gate this decision.
-  }, [ops, path, scope.sessionId, scope.cwd, toolbar?.dirty, toolbar?.mode])
+  }, [ops, path, scope.sessionId, scope.cwd, toolbarDirty, toolbarMode])
 
   const treeOpen = treeOpenOf(tab)
   /** Persist the panel flag on the tab (survives reloads with the layout). */
@@ -865,14 +870,25 @@ export function EditorHost(props: {
           <Tabs
             className={css.editorModeToggle}
             value={toolbar.mode}
-            ariaLabel={`${t('preview')} / ${t('edit')}`}
-            options={[{ value: 'preview', label: t('preview') }, { value: 'edit', label: t('edit') }]}
+            ariaLabel={`${t('preview')} / ${t('liveView')} / ${t('edit')}`}
+            options={[
+              { value: 'preview', label: t('preview') },
+              ...(toolbar.live === true
+                ? [{ value: 'live', label: t('liveView'), title: t('liveViewHint') }]
+                : []),
+              // With a live layer in the same group "编辑" would read as its
+              // twin: the raw view is the source, and says so.
+              { value: 'edit', label: t('edit') },
+            ]}
             onChange={(mode) => {
-              // Preserve the draft and failed-save baseline when returning to preview.
-              if (mode === 'preview' && toolbar.mode === 'edit' && toolbar.dirty !== true && toolbar.saveState !== 'failed') {
+              // Leaving the editor for either rendered surface is a "show the
+              // saved bytes" move (#167 part B): reload so the preview renders
+              // what was just saved. A dirty draft (or a failed save) suppresses
+              // it — the draft only lives in the editor instance.
+              if (mode !== 'edit' && toolbar.mode === 'edit' && toolbar.dirty !== true && toolbar.saveState !== 'failed') {
                 setReloadSeq(sequence => sequence + 1)
               }
-              controlsRef.current?.setMode(mode as 'preview' | 'edit')
+              controlsRef.current?.setMode(mode as 'preview' | 'edit' | 'live')
             }}
           />
         )}

@@ -1342,6 +1342,25 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* Anchors the zoom badge; the viewer root otherwise stays in flow. */
+  position: relative;
+}
+
+/* The transient size readout after Ctrl+Shift+wheel / Mod-= (no layout cost,
+   pointer-transparent, above the editor and the preview alike). */
+.editorFontBadge {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 6;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  pointer-events: none;
 }
 
 .editorHeader {
@@ -1773,6 +1792,142 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   display: none;
 }
 
+/* Live preview (markdown, in the editor itself): the structure is styled
+   inline and the syntax marks are hidden by decorations, so these classes only
+   paint; nothing here changes layout outside the CodeMirror line. Sizes are
+   relative to the editor font, colours are tokens — the scheme flip needs no
+   second rule.
+
+   The rendered runs take the label colour instead of the syntax palette: a
+   heading that stays alarm-red (the markdown highlighter's `heading` tag) reads
+   as an error, not as a title, and the point of the live layer is to look like
+   the preview. Emphasis keeps its weight/slant, the inline code keeps its
+   tinted box. */
+.mdliveH1 {
+  font-size: 1.55em;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH2 {
+  font-size: 1.35em;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH3 {
+  font-size: 1.2em;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH4 {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH5,
+.mdliveH6 {
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveStrong {
+  font-weight: 650;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveEm {
+  font-style: italic;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveStrike {
+  text-decoration: line-through;
+  opacity: 0.75;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveCode {
+  font-family: var(--ds-font-family-code);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.mdliveQuote {
+  padding-left: 8px;
+  border-left: 2px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.mdliveBullet {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.mdliveCheck {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+
+.mdliveRule {
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.mdliveFence {
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.mdliveFenceMark {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.mdliveTableWrap {
+  padding: 2px 0;
+  overflow-x: auto;
+  cursor: text;
+}
+
+.mdliveTable {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.mdliveTable th,
+.mdliveTable td {
+  padding: 3px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  vertical-align: top;
+}
+
+.mdliveTable th {
+  font-weight: 600;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+/* The highlighter paints every token span with its palette class (`.ͼ*`), and a
+   single class on the line does not outrank it — the rendered runs must hand
+   the colour back down, or a heading keeps the alarm-red token colour and the
+   live pane looks like a syntax-error view. Structure comes from size/weight
+   (the classes above), colour from the label token. */
+.mdliveH1 :global(span),
+.mdliveH2 :global(span),
+.mdliveH3 :global(span),
+.mdliveH4 :global(span),
+.mdliveH5 :global(span),
+.mdliveH6 :global(span),
+.mdliveStrong :global(span),
+.mdliveEm :global(span),
+.mdliveStrike :global(span),
+.mdliveCode :global(span) {
+  color: inherit;
+}
+
 /* CodeMirror fills the pane; the theme supplies its own token palette
    (a designed dark theme, same policy as the xterm palette). */
 .editorCm :global(.cm-editor) {
@@ -1786,6 +1941,15 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 }
 
 .editorCm :global(.cm-editor.cm-focused) {
+  outline: none;
+}
+
+/* No focus ring around the text surface. The caret IS the focus indicator in
+   an editor, and the UA's contenteditable ring painted a 2px box around the
+   whole pane the moment anything was typed (the "光圈" the reader saw). Only
+   the editable surface loses it; every control keeps its focus-visible ring. */
+.editorCm :global(.cm-content:focus),
+.editorCm :global(.cm-content:focus-visible) {
   outline: none;
 }
 
@@ -1821,6 +1985,10 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   overflow-y: auto;
   padding: 12px 16px;
   font: var(--dsw-font-xs-13);
+  /* One zoom step for the whole tab: the editor and the rendered preview read
+     the same custom property, so a reader who ups the size gets it in both
+     modes instead of the preview snapping back to 13px. */
+  font-size: var(--editor-font-size, 13px);
 }
 
 /* The DSH CodeBlock banner is position:sticky (top:0, z-index:6) so a block

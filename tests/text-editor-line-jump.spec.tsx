@@ -115,13 +115,13 @@ const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
     // Preview renders no source lines to put a cursor on, and its own
     // mount-time scroll restore would fight the jump — the reference asked for
     // source, so the file opens in the editor.
-    const el = render({ viewerId: 'markdown', path: '/workspace/readme.md', line: 2 })
+    const el = render({ viewerId: 'markdown', initialMode: 'preview', path: '/workspace/readme.md', line: 2 })
     expect(anchors).toContain(4)
     expect(el.querySelector('[class*="editorCmHidden"]')).toBeNull()
   })
 
   it('leaves a markdown file in preview when the reference named no line', () => {
-    const el = render({ viewerId: 'markdown', path: '/workspace/readme.md' })
+    const el = render({ viewerId: 'markdown', initialMode: 'preview', path: '/workspace/readme.md' })
     expect(el.querySelector('[class*="editorCmHidden"]')).not.toBeNull()
   })
 
@@ -142,7 +142,7 @@ const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
     // tests/editor-line-nav-mode.spec.tsx). Reporting on the forced flip would
     // spend it before the line ever landed.
     const consumed = vi.fn()
-    render({ viewerId: 'markdown', path: '/workspace/readme.md', line: 2, onLineConsumed: consumed })
+    render({ viewerId: 'markdown', initialMode: 'preview', path: '/workspace/readme.md', line: 2, onLineConsumed: consumed })
     expect(consumed).toHaveBeenCalledTimes(1)
   })
 
@@ -167,7 +167,7 @@ const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
   })
 
   it('focuses after a markdown file is flipped out of preview (the editor is display:none until then)', () => {
-    render({ viewerId: 'markdown', path: '/workspace/readme.md', line: 2 })
+    render({ viewerId: 'markdown', initialMode: 'preview', path: '/workspace/readme.md', line: 2 })
     expect(focus).toHaveBeenCalled()
   })
 
@@ -176,7 +176,7 @@ const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
     // landing and re-dispatches the preview-derived position, so a reader who
     // had scrolled the preview first got their jump silently undone (the
     // scroller was restored to where they came from).
-    const el = render({ viewerId: 'markdown', path: '/workspace/readme.md' })
+    const el = render({ viewerId: 'markdown', initialMode: 'preview', path: '/workspace/readme.md' })
     const preview = el.querySelector('[data-dsh-md-surface]')!
     Object.defineProperty(preview, 'scrollHeight', { configurable: true, value: 1000 })
     Object.defineProperty(preview, 'clientHeight', { configurable: true, value: 100 })

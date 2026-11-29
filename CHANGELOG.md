@@ -2,6 +2,12 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### 未发布
+
+- ✍️ **Markdown 单栏实时渲染：边写边看，不用再切「源码 / 预览」**：可编辑的 markdown 打开后进入新的**实时**模式——一级到六级标题、粗体 / 斜体 / 删除线 / 行内代码、引用、列表（含任务勾选框）、分隔线与 GFM 表格直接在编辑面里渲染，光标所在行仍显示 Markdown 标记，离开该行即回到渲染；点渲染出来的表格会切回源码，继续在原文上编辑。模式条从「预览 / 编辑」变成「预览 / 实时 / 编辑」，`EditorToolbarState.mode` 随之扩展为 `'preview' | 'edit' | 'live'` 并新增可选 `live`（`live` 为真才渲染「实时」入口）；沿用旧两态的外部页签插件不受影响，非 markdown 的预览器（html / jsonl / 代码）没有「实时」项，超过 5000 行的文档也停在源码态。
+- 🔠 **编辑器字号可缩放，焦点光圈与标题配色一并修掉**：在编辑器里 `Ctrl+Shift+滚轮`（或 `Ctrl+=` / `Ctrl+-` / `Ctrl+0`）调整字号 11–28px，右上角闪一行当前值，选择全局记住，markdown 预览态正文同步跟随；同时去掉 `contenteditable` 自带的蓝色焦点 outline，标题不再被语法高亮的红色盖住。
+- 🧪 测试：`tests/editor-live-preview.spec.tsx`（打开即实时、光标行露标记、点表格回源码、三态 / 两态页签、host 工具条上报、源码态移除渲染）。
+
 ### v0.34.0-alpha.1
 
 - 🩹 **侧边对话关闭 Tab 再打开后「发不出去」**（[#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)）：关闭侧边对话 Tab 会把线程会话归档，而宿主会拒绝归档会话的每一次唤醒——消息显示已接受，随后静默结束为 `blocked`，既没有回答也没有任何提示。现在关闭 Tab 只释放运行时、不再归档；已经处于归档状态的线程在重新绑定或发送前会自动解除归档（重开 Tab 会恢复原对话）；万一仍被宿主拒绝，转写里会补一行「本轮被宿主阻止」的说明，不再毫无反馈。

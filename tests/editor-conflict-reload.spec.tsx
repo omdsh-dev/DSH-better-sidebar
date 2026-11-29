@@ -75,7 +75,7 @@ function setup(viewer: ViewerSpec = CODE_VIEWER): { ctx: Context; store: ReturnT
     exts: [viewer.ext],
     priority: 0,
     fetchStrategy: 'fsRead',
-    component: (props: FileViewerProps) => createElement(TextEditor, props),
+    component: (props: FileViewerProps) => createElement(TextEditor, { ...props, initialMode: 'preview' }),
   })
   store.setSession('s1')
   const ctx = {

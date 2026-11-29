@@ -38,7 +38,7 @@ function selectPreview(container: ParentNode): void {
   act(() => { text.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
 }
 const fileProps = (ctx: Context, path: string): FileViewerProps => ({
-  ctx, path, title: 'note.md', viewerId: 'markdown', content: 'Selected file text',
+  ctx, path, title: 'note.md', viewerId: 'markdown', content: 'Selected file text', initialMode: 'preview',
   store: createSidebarStore(), scope: { sessionId: 's', cwd: '/repo/.worktrees/feature' }, toolbar: 'host',
 })
 

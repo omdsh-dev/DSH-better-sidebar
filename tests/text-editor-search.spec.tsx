@@ -39,6 +39,7 @@ function viewerProps(overrides: Partial<FileViewerProps> = {}): FileViewerProps 
     path: '/p/a.md',
     title: 'a.md',
     viewerId: 'markdown',
+    initialMode: 'preview',
     content: '# Title\n\nneedle here\n\nneedle again\n',
     ...overrides,
   }

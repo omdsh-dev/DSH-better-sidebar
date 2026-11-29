@@ -259,6 +259,8 @@ export const ja: Record<string, string> = {
   preview: 'プレビュー',
   toc: '目次',
   edit: '編集',
+  liveView: 'ライブ',
+  liveViewHint: '入力しながら描画：見出し・太字・表はその場で表示、カーソル行だけ Markdown 記法',
   mermaidError: 'Mermaid レンダリング失敗',
   mermaidZoomIn: '拡大',
   mermaidZoomOut: '縮小',

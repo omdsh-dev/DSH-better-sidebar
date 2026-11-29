@@ -15,6 +15,8 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import type { CSSProperties } from 'react'
+import { livePreviewExtension, setLivePreview } from './editor-live-preview.ts'
 import clsx from 'clsx'
 import { EditorState } from '@codemirror/state'
 import { EditorView as CodeMirrorView, keymap, lineNumbers } from '@codemirror/view'
@@ -59,12 +61,44 @@ import { MdToc } from './md-toc.tsx'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { localeSignature, t } from './locales.ts'
 import { HtmlPreviewFrame } from './HtmlPreviewFrame.tsx'
-import type { EditorToolbarState, FileViewerProps } from './service.ts'
+import type { EditorToolbarState, EditorViewMode, FileViewerProps } from './service.ts'
 import { Tabs } from './ui/index.ts'
 import css from './sidebar.module.css'
 
-/** Previewable files (rendered output vs source editing). */
-type ViewMode = 'preview' | 'edit'
+/** Previewable files: rendered output, raw source, or markdown rendered in
+ *  place while you type (the Typora/Obsidian "live preview" single pane). */
+type ViewMode = EditorViewMode
+
+/**
+ * The reader's text size, one setting for the whole app (a comfort setting,
+ * not a per-document one). Persisted in localStorage because a pane that
+ * forgets the size on every tab switch defeats the point of setting it; the
+ * property itself rides the viewer root, so the editor and the rendered
+ * preview scale together (see `--editor-font-size` in sidebar.module.css).
+ */
+const EDITOR_FONT_KEY = 'dsh-better-sidebar:editor-font'
+export const EDITOR_FONT_MIN = 11
+export const EDITOR_FONT_MAX = 28
+export const EDITOR_FONT_DEFAULT = 13
+/** How long the "14px" badge stays up after one zoom step. */
+const FONT_HINT_MS = 1200
+
+/** One zoom request, clamped into the supported band (fractional or NaN input
+ *  from a stored value never lands on a broken size). */
+export function clampEditorFont(px: number): number {
+  if (!Number.isFinite(px)) return EDITOR_FONT_DEFAULT
+  return Math.min(EDITOR_FONT_MAX, Math.max(EDITOR_FONT_MIN, Math.round(px)))
+}
+
+/** The persisted size; an absent or unreadable entry falls back to 13px. */
+function storedEditorFont(): number {
+  try {
+    const raw = window.localStorage.getItem(EDITOR_FONT_KEY)
+    return raw === null ? EDITOR_FONT_DEFAULT : clampEditorFont(Number(raw))
+  } catch {
+    return EDITOR_FONT_DEFAULT
+  }
+}
 
 /**
  * The popup's payload: the built-in reference chip #1052 already minted PLUS
@@ -164,7 +198,16 @@ export interface TextEditorSelectionProps {
 
 export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const { ctx, scope, path, viewerId, content, size, largeFile, line } = props
-  const [mode, setMode] = useState<ViewMode>('preview')
+  /** The mode a fresh (or re-opened) document starts in: markdown opens in the
+   *  live layer (rendered in place, marks back under the caret) so writing
+   *  never costs a mode switch; every other previewable format keeps plain
+   *  preview. */
+  const defaultMode: ViewMode = props.initialMode
+    ?? (viewerId === 'markdown' && largeFile === undefined ? 'live' : 'preview')
+  const [mode, setMode] = useState<ViewMode>(defaultMode)
+  /** The live mode, readable from callbacks that were installed once per
+   *  document (the editor's update listener cannot close over a re-render). */
+  const modeRef = useRef<ViewMode>(mode)
   /** The editor's current text (null while clean); preview renders this. */
   const [draft, setDraft] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -172,6 +215,15 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   /** The save was refused because the file changed on disk (fs-conflict). */
   const [conflict, setConflict] = useState(false)
   const hostRef = useRef<HTMLDivElement>(null)
+  /** The viewer's outermost box: it carries `--editor-font-size`, so the code
+   *  surface AND the rendered preview inherit one zoom step. */
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [fontPx, setFontPx] = useState<number>(storedEditorFont)
+  /** The size badge shown for a moment after one zoom step (null = hidden). */
+  const [fontHint, setFontHint] = useState<number | null>(null)
+  const fontHintTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** The live size, readable from listeners installed once per mount. */
+  const fontRef = useRef<number>(fontPx)
   const viewRef = useRef<CodeMirrorView | null>(null)
   /** The landing flash's self-clear timer (one per editor; see the landing
    *  effect and the view's unmount cleanup). */
@@ -232,6 +284,9 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   /** The file is above the editable threshold: the viewer renders the
    *  read-only paged preview and no editor at all. */
   const readOnly = largeFile !== undefined
+  /** The rendered-only surface: the preview tab in plain preview mode. The
+   *  live layer renders INSIDE the editor and is not this. */
+  const previewActive = !readOnly && mode === 'preview'
   /** The uncommitted-change gutter (issue #212): the `code` viewer only,
    *  gated by ONE boolean setting (on by default). Nothing else — no
    *  end-of-line author widget, no badges, no animation. Read reactively
@@ -344,9 +399,62 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     return locale?.subscribe?.(sync)
   }, [ctx])
 
-  // A new file (tab switch) starts clean: fresh preview mode, no draft.
+  // The live mode for callbacks the editor installs once per document.
   useEffect(() => {
-    setMode('preview')
+    modeRef.current = mode
+  }, [mode])
+
+  /** One zoom step: clamp, remember, persist, and flash the new size. Reads the
+   *  size through a ref so the wheel listener and the keymap (both installed
+   *  once) never act on a stale render's value. */
+  const applyFont = useCallback((next: number): void => {
+    const value = clampEditorFont(next)
+    fontRef.current = value
+    setFontPx(value)
+    setFontHint(value)
+    if (fontHintTimerRef.current !== undefined) clearTimeout(fontHintTimerRef.current)
+    fontHintTimerRef.current = setTimeout(() => {
+      setFontHint(null)
+      fontHintTimerRef.current = undefined
+    }, FONT_HINT_MS)
+    try {
+      window.localStorage.setItem(EDITOR_FONT_KEY, String(value))
+    } catch {
+      // Storage refused (private mode, quota): the size still applies here.
+    }
+  }, [])
+
+  // Ctrl+Shift+wheel zooms the text. Bound to the viewer root (not the editor)
+  // so the rendered preview zooms too, and non-passive so the event does not
+  // also scroll the pane.
+  useEffect(() => {
+    const root = rootRef.current
+    if (root === null) return
+    const onWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey || !event.shiftKey || event.deltaY === 0) return
+      event.preventDefault()
+      applyFont(fontRef.current + (event.deltaY < 0 ? 1 : -1))
+    }
+    root.addEventListener('wheel', onWheel, { passive: false })
+    return () => { root.removeEventListener('wheel', onWheel) }
+  }, [applyFont, largeFile])
+
+  // The badge's timer must not fire into an unmounted component.
+  useEffect(() => () => {
+    if (fontHintTimerRef.current !== undefined) clearTimeout(fontHintTimerRef.current)
+  }, [])
+
+  // CodeMirror caches line heights: a font-size change repaints on its own but
+  // its height map (caret placement, scroll-into-view) is only re-measured when
+  // asked, so every zoom step requests one.
+  useEffect(() => {
+    fontRef.current = fontPx
+    viewRef.current?.requestMeasure()
+  }, [fontPx])
+
+  // A new file (tab switch) starts clean: fresh default mode, no draft.
+  useEffect(() => {
+    setMode(defaultMode)
     setDraft(null)
     setDirty(false)
     setSaveState('idle')
@@ -430,6 +538,25 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     const gitComp = new CmGitGutterCompartment()
     gitCompRef.current = gitComp
     const restored = restoreDraftBackup()
+    // The live layer renders the document in place (headings, bold, tables) and
+    // hides the syntax marks around the caret's lines; it is one decoration
+    // plugin in a compartment, so the mode flips it in place below.
+    const liveComp = livePreviewExtension(modeRef.current === 'live')
+    // Live mode keeps the rendered preview text (the draft) in step with what
+    // is typed, so leaving for the preview tab shows the same content: one
+    // debounced beat after typing stops — every keystroke would re-split and
+    // re-analyze the whole document, and nothing on screen waits for it.
+    let livePreviewTimer: number | undefined
+    const flushLivePreview = (): void => {
+      livePreviewTimer = undefined
+      const live = viewRef.current?.state.doc.toString()
+      if (live === undefined) return
+      setDraft(content !== undefined && sameDocument(live, content) ? null : live)
+    }
+    const scheduleLivePreview = (): void => {
+      if (livePreviewTimer !== undefined) window.clearTimeout(livePreviewTimer)
+      livePreviewTimer = window.setTimeout(flushLivePreview, 220)
+    }
     const state = EditorState.create({
       doc: restored ?? content,
       extensions: [
@@ -448,6 +575,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         // (inert until a navigation hands this editor a quoted span).
         quoteFlashField,
         quoteFlashHighlight,
+        liveComp,
         themeComp.of(dark),
         // Find-in-file (Cmd/Ctrl+F): the top-pinned search panel plus the
         // upstream search keymap, registered BEFORE the editor's own keymap
@@ -461,6 +589,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           if (update.docChanged) {
             setDirty(true)
             scheduleDraftBackup(scope.sessionId, path)
+            if (modeRef.current === 'live') scheduleLivePreview()
           }
         }),
         keymap.of([
@@ -468,6 +597,22 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
             key: 'Mod-s',
             preventDefault: true,
             run: () => { save(); return true },
+          },
+          // Same zoom step as Ctrl+Shift+wheel, for keyboards. Mod-0 resets.
+          {
+            key: 'Mod-=',
+            preventDefault: true,
+            run: () => { applyFont(fontRef.current + 1); return true },
+          },
+          {
+            key: 'Mod--',
+            preventDefault: true,
+            run: () => { applyFont(fontRef.current - 1); return true },
+          },
+          {
+            key: 'Mod-0',
+            preventDefault: true,
+            run: () => { applyFont(EDITOR_FONT_DEFAULT); return true },
           },
           ...defaultKeymap,
           ...historyKeymap,
@@ -563,6 +708,8 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       // The flash's clear timer must not fire against a destroyed view.
       if (flashTimerRef.current !== undefined) clearTimeout(flashTimerRef.current)
       flashTimerRef.current = undefined
+      if (livePreviewTimer !== undefined) window.clearTimeout(livePreviewTimer)
+      livePreviewTimer = undefined
     }
     // The keymap's save() reads live refs; scope/path are stable for a
     // tab's lifetime, and the dark flip is handled by the reconfigure
@@ -596,7 +743,9 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   // two edges that re-seat the tab body, and the edit surface has no reload to
   // hide behind (unlike the preview, which reloads deliberately).
   useLayoutEffect(() => {
-    if (mode !== 'edit') return
+    // Split mode keeps the editor on screen beside the preview, so it needs
+    // the same re-seat the plain edit mode does.
+    if (mode === 'preview') return
     restoreEditScroll()
   }, [saveState, gitKinds, mode])
 
@@ -670,10 +819,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     if (view === null) return
     const key = `${path}#${line}`
     if (landedAtRef.current === key) return
-    // A markdown/html/jsonl file opens in a preview, which has no source lines
-    // to put a cursor on. The reference asked for source, so land in the
-    // editor; the key is NOT recorded yet, so the re-run after the flip jumps.
-    if ((markdown || html || jsonl) && mode === 'preview') {
+    // A markdown/html/jsonl file opens in a rendered surface, which has no
+    // source lines to put a cursor on. The reference asked for source, so land
+    // in the editor — raw source, not the live layer: a citation points at
+    // markdown lines, and those are only unambiguous without the hiding.
+    if ((markdown || html || jsonl) && mode !== 'edit') {
       setMode('edit')
       return
     }
@@ -738,6 +888,15 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     if (view === null || themeComp === null) return
     view.dispatch({ effects: themeComp.reconfigure(dark) })
   }, [dark])
+
+  // The live layer follows the mode: switching to the rendered preview or to
+  // raw source removes it in place — same compartment pattern as the theme and
+  // gutter flips, so the document, undo history and scroll survive.
+  useEffect(() => {
+    const view = viewRef.current
+    if (view === null) return
+    setLivePreview(view, mode === 'live')
+  }, [mode, content, path])
 
   // Language switch: re-resolve the search panel copy in place. CodeMirror
   // reads the `phrases` facet when it builds the panel, so the compartment
@@ -877,7 +1036,12 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         setDraft(live)
         setSaveState('idle')
       } else {
-        setDraft(null)
+        // Live mode keeps the rendered preview one flip away: dropping the
+        // draft would snap it back to the previous bytes until the host's save
+        // reload lands. Hold the saved text until the fresh content arrives
+        // (content === draft keeps the preview's follow-the-draft effect from
+        // resetting it, and the reload collapses it to null).
+        setDraft(modeRef.current === 'live' ? text : null)
         setDirty(false)
         setSaveState('saved')
         // Saved: nothing is unsaved any more, so the durable backup must not
@@ -961,7 +1125,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   // temporarily collapses the container and clamps scrollTop to 0). Restored
   // in a before-paint layout effect so the user never sees the top flash.
   useLayoutEffect(() => {
-    if (mode !== 'preview') return
+    if (!previewActive) return
     const el = mdRef.current
     if (el === null || previewScrollRef.current <= 0) return
     if (el.scrollHeight <= el.clientHeight) return
@@ -969,7 +1133,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     restoringRef.current = true
     el.scrollTop = previewScrollRef.current
     requestAnimationFrame(() => { restoringRef.current = false })
-  }, [mode, previewMdText])
+  }, [previewActive, mode, previewMdText])
 
   /** The preview source with the local link destinations prepared for the
    *  host delegate (see {@link rewriteLocalMarkdownLinks}; the split renderer
@@ -981,18 +1145,19 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd)
     : previewMdText
   /** md/mermaid block split for the preview (mermaid fences lift out). Split
-   *  only in preview mode: edit-mode keystrokes must not re-scan the source. */
+   *  only while a rendered surface is on screen: edit-mode keystrokes must not
+   *  re-scan the source. */
   const mdBlocks = useMemo(
-    () => (markdown && mode === 'preview' ? splitMermaidBlocks(previewMdText) : []),
-    [markdown, mode, previewMdText],
+    () => (markdown && previewActive ? splitMermaidBlocks(previewMdText) : []),
+    [markdown, previewActive, previewMdText],
   )
   /** Raw-HTML analysis (block runs lifted out + inline gate). Non-null for
    *  every markdown preview, so the render below always takes the split
    *  renderer. The legacy single-pass branches are dead in the current
    *  wiring. */
   const htmlInfo = useMemo(
-    () => (markdown && mode === 'preview' ? analyzeMarkdownHtml(previewMdText) : null),
-    [markdown, mode, previewMdText],
+    () => (markdown && previewActive ? analyzeMarkdownHtml(previewMdText) : null),
+    [markdown, previewActive, previewMdText],
   )
   const hasMermaid = useMemo(
     () => htmlInfo !== null
@@ -1071,6 +1236,73 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
    *  the JSONL record list): the CodeMirror host stays mounted but hidden, so
    *  unsaved edits survive the round trip. */
   const showingPreview = !readOnly && mode === 'preview' && (markdown || html || jsonl)
+  /** The rendered markdown surface, as a value so it can be handed to the
+   *  preview tab. The live layer is a decoration plugin inside the editor, not
+   *  this tree; the markdown source stays in one file, in one scroll container. */
+  const markdownPreview = !markdown ? null : (
+    <div
+      className={css.editorMd}
+      ref={previewRef}
+      onMouseUp={handlePreviewMouseUp}
+      onScroll={(event) => {
+        const el = event.currentTarget
+        if (!restoringRef.current && el.scrollHeight > el.clientHeight) {
+          previewScrollRef.current = el.scrollTop
+          rememberPreviewScroll(scope, path, el.scrollTop)
+        }
+        if (!anchorThrottleRef.current) {
+          anchorThrottleRef.current = true
+          setTimeout(() => { anchorThrottleRef.current = false }, 120)
+          const ratio = el.scrollHeight > el.clientHeight
+            ? el.scrollTop / (el.scrollHeight - el.clientHeight)
+            : 0
+          // The first block below the viewport's top edge, chosen with
+          // layout coordinates (caretRangeFromPoint needs an in-viewport
+          // point and returns null when the panel is partially off-screen).
+          // Its text is the anchor the editor syncs to on preview -> edit.
+          let text: string | null = null
+          const base = el.getBoundingClientRect()
+          const blocks = el.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li')
+          for (const block of blocks) {
+            if (block.getBoundingClientRect().top - base.top + el.scrollTop >= el.scrollTop - 2) {
+              const t = (block.textContent ?? '').replace(/[ \t\r\n]+/g, ' ').trim()
+              if (t.length >= 8) text = t
+              break
+            }
+          }
+          previewSyncRef.current = { text, ratio }
+        }
+        selectionPopup.hide()
+      }}
+    >
+      {/* The fence copy-button labels must come from this plugin's own
+          dictionary: the DSH MarkdownText/CodeBlock are cordis-free and
+          fall back to hardcoded Chinese otherwise (same pattern as the
+          chat's AssistantMarkdown). Render-time t() keeps them following
+          the active locale on live switches. Plain markdown (no HTML)
+          renders exactly as before — one MarkdownText pass for the whole
+          document, or the mermaid lazy chunk (single markdown parse;
+          cross-fence references/footnotes stay intact) when a mermaid
+          fence exists. Documents containing HTML (block runs or inline
+          tags) render through the split document renderer: markdown runs
+          keep the MarkdownText/mermaid path while raw-HTML runs render
+          as sanitized DOM (see markdown-html.tsx). */}
+      {/* The outline button rides on top of the preview scroll container
+          (sticky, zero-height — first child so it pins from the very
+          top) once the document has enough headings. */}
+      <MdToc />
+      {/* The host delegate makes the preview's local markdown links
+          clickable at all (without it the renderer degrades them to plain
+          text) and routes them through this surface's own open path. */}
+      <MarkdownDelegateProvider openFile={openSurfaceFile}>
+        {htmlInfo !== null
+          ? <MarkdownDocument info={htmlInfo} media={htmlMedia} codeLabels={codeLabels} />
+          : hasMermaid
+            ? <LazyMermaidMarkdown text={previewText} codeLabels={codeLabels} pathImages={htmlMedia.pathImages} />
+            : <MarkdownText {...markdownTextProps(previewText, codeLabels, htmlMedia.pathImages)} />}
+      </MarkdownDelegateProvider>
+    </div>
+  )
   const saveLabel = saveState === 'saving' ? t('loading') : saveState === 'saved' ? t('saved') : saveState === 'failed' ? t('saveFailed') : ''
   // Per-feature sandbox escape hatch: the global side card setting (warned)
   // plus a per-surface temporary unlock. The unlock state starts at the
@@ -1089,7 +1321,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const lastToolbarRef = useRef('')
   useEffect(() => {
     if (!hostToolbar) return
-    const state: EditorToolbarState = { modes: toggleable, mode, dirty, editable, ...(readOnly ? { largeFile: true } : {}), saveState }
+    const state: EditorToolbarState = { modes: toggleable, mode, live: markdown && editable, dirty, editable, ...(readOnly ? { largeFile: true } : {}), saveState }
     const key = JSON.stringify(state)
     if (lastToolbarRef.current === key) return
     lastToolbarRef.current = key
@@ -1123,15 +1355,24 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   }
 
   return (
-    <>
+    <div
+      className={css.editor}
+      ref={rootRef}
+      style={{ '--editor-font-size': `${fontPx}px` } as CSSProperties}
+    >
+      {fontHint !== null && <span className={css.editorFontBadge}>{fontHint}px</span>}
       {!hostToolbar && (
       <div className={css.editorHeader}>
         {toggleable && (
           <Tabs
             className={css.editorModeToggle}
             value={mode}
-            ariaLabel={`${t('preview')} / ${t('edit')}`}
-            options={[{ value: 'preview', label: t('preview') }, { value: 'edit', label: t('edit') }]}
+            ariaLabel={`${t('preview')} / ${t('liveView')} / ${t('edit')}`}
+            options={[
+              { value: 'preview', label: t('preview') },
+              ...(markdown ? [{ value: 'live', label: t('liveView'), title: t('liveViewHint') }] : []),
+              { value: 'edit', label: t('edit') },
+            ]}
             onChange={(next) => { setMode(next as ViewMode) }}
           />
         )}
@@ -1175,6 +1416,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
               </button>
             </div>
           )}
+          {/* The CodeMirror host stays in the same DOM slot in every mode: its
+              mount effect only depends on the document, so re-parenting it on
+              a mode flip would destroy the view (and the reader's scroll and
+              undo history with it). Hidden — not unmounted — behind the
+              rendered preview, shown in raw source and in the live layer. */}
           <div
             className={clsx(css.editorCm, showingPreview && css.editorCmHidden)}
             ref={hostRef}
@@ -1190,70 +1436,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           revision={props.mtimeMs ?? 0}
         />
       )}
-      {markdown && mode === 'preview' && (
-        <div
-          className={css.editorMd}
-          ref={previewRef}
-          onMouseUp={handlePreviewMouseUp}
-          onScroll={(event) => {
-            const el = event.currentTarget
-            if (!restoringRef.current && el.scrollHeight > el.clientHeight) {
-              previewScrollRef.current = el.scrollTop
-              rememberPreviewScroll(scope, path, el.scrollTop)
-            }
-            if (!anchorThrottleRef.current) {
-              anchorThrottleRef.current = true
-              setTimeout(() => { anchorThrottleRef.current = false }, 120)
-              const ratio = el.scrollHeight > el.clientHeight
-                ? el.scrollTop / (el.scrollHeight - el.clientHeight)
-                : 0
-              // The first block below the viewport's top edge, chosen with
-              // layout coordinates (caretRangeFromPoint needs an in-viewport
-              // point and returns null when the panel is partially off-screen).
-              // Its text is the anchor the editor syncs to on preview -> edit.
-              let text: string | null = null
-              const base = el.getBoundingClientRect()
-              const blocks = el.querySelectorAll('h1, h2, h3, h4, h5, h6, p, li')
-              for (const block of blocks) {
-                if (block.getBoundingClientRect().top - base.top + el.scrollTop >= el.scrollTop - 2) {
-                  const t = (block.textContent ?? '').replace(/[ \t\r\n]+/g, ' ').trim()
-                  if (t.length >= 8) text = t
-                  break
-                }
-              }
-              previewSyncRef.current = { text, ratio }
-            }
-            selectionPopup.hide()
-          }}
-        >
-          {/* The fence copy-button labels must come from this plugin's own
-              dictionary: the DSH MarkdownText/CodeBlock are cordis-free and
-              fall back to hardcoded Chinese otherwise (same pattern as the
-              chat's AssistantMarkdown). Render-time t() keeps them following
-              the active locale on live switches. Plain markdown (no HTML)
-              renders exactly as before — one MarkdownText pass for the whole
-              document, or the mermaid lazy chunk (single markdown parse;
-              cross-fence references/footnotes stay intact) when a mermaid
-              fence exists. Documents containing HTML (block runs or inline
-              tags) render through the split document renderer: markdown runs
-              keep the MarkdownText/mermaid path while raw-HTML runs render
-              as sanitized DOM (see markdown-html.tsx). */}
-          {/* The outline button rides on top of the preview scroll container
-              (sticky, zero-height — first child so it pins from the very
-              top) once the document has enough headings. */}
-          <MdToc />
-          {/* The host delegate makes the preview's local markdown links
-              clickable at all (without it the renderer degrades them to plain
-              text) and routes them through this surface's own open path. */}
-          <MarkdownDelegateProvider openFile={openSurfaceFile}>
-            {htmlInfo !== null
-              ? <MarkdownDocument info={htmlInfo} media={htmlMedia} codeLabels={codeLabels} />
-              : hasMermaid
-                ? <LazyMermaidMarkdown text={previewText} codeLabels={codeLabels} pathImages={htmlMedia.pathImages} />
-                : <MarkdownText {...markdownTextProps(previewText, codeLabels, htmlMedia.pathImages)} />}
-          </MarkdownDelegateProvider>
-        </div>
-      )}
+      {markdown && mode === 'preview' && markdownPreview}
       {html && mode === 'preview' && (
         <>
           <SandboxStatusBar
@@ -1308,6 +1491,6 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
             />,
         document.body,
       )}
-    </>
+    </div>
   )
 }

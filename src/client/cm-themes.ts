@@ -18,7 +18,9 @@ import { ONE_DARK, ONE_LIGHT } from './one-dark-palette.ts'
 export const cmSurfaceTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '13px',
+    // The tab's zoom step (Ctrl+Shift+wheel / Mod-= / Mod--) sets this on the
+    // viewer's root; 13px is the resting size, so a fresh session is unchanged.
+    fontSize: 'var(--editor-font-size, 13px)',
     backgroundColor: 'transparent',
     color: 'var(--dsw-alias-label-primary)',
   },
