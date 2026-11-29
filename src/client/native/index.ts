@@ -250,6 +250,12 @@ function disposeSafely(dispose: () => void, what: string): void {
   }
 }
 
+
+/** Cordis refuses effects on a context whose plugin is already unloading. */
+function isInactiveContextError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'INACTIVE_EFFECT'
+}
+
 /** Everything the registrations need. */
 export interface NativeSurfaceDeps {
   readonly ctx: Context
@@ -392,6 +398,8 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
                   catalog,
                   store,
                   service,
+                  ctx,
+                  sessionId: scope,
                   onOpenSettings: () => { openClueSettingsWindow({ windows: service.windows, store, service, guideCatalog: catalog, group: 'general' }) },
                   ...(shellMenu === undefined ? {} : { shellMenu }),
                   ...(onBrowsePlugins === undefined ? {} : { onBrowsePlugins }),
@@ -478,7 +486,10 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       const icon = descriptor.icon
       const disposeType = tabs.register({
         id,
-        kind: descriptor.id,
+        // The host routes by KIND; the descriptor's own id stays the plugin
+        // identity (and the slot key). A page that would collide with another
+        // plugin's kind declares its own via `nativeKind`.
+        kind: descriptor.nativeKind ?? descriptor.id,
         // 0.1.7: the host keeps a visited body MOUNTED through hiding,
         // tab selection and Session switches, so the plugin's own React state
         // (records, tree expansion, scroll, unsaved drafts) survives without
@@ -632,7 +643,11 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         try {
           live.set(descriptorId, { dispose: entry.create(), multiple: entry.multiple })
         } catch (error) {
-          reportFailure?.(`register ${descriptorId}`, error)
+          // A client-entry replacement disposes this activation while a late
+          // store/service pulse can still run one more sync(); the host refuses
+          // to create effects on an inactive context, which says nothing about
+          // the registration itself. Report everything else.
+          if (!isInactiveContextError(error)) reportFailure?.(`register ${descriptorId}`, error)
         }
       }
       // The built-in files kind follows the editor type's switch: with the

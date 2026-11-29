@@ -31,6 +31,7 @@ import { renderRoot, setupReactAct, type RenderedRoot } from './test-utils.ts'
 import { loadPrefs, sidechatSubmitKeyOf, sidechatTabsModeOf, type SidebarSettingsClient } from '../src/client/prefs.ts'
 import {
   SIDEBAR_PREFS_DEFAULTS,
+  SIDECHAT_ENGINE_SETTING,
   SIDECHAT_PREFS_ID,
   SIDECHAT_SUBMIT_KEY_SETTING,
   SIDECHAT_TABS_SETTING,
@@ -65,7 +66,7 @@ describe('side-chat submit key — defaults and validation (prefs layer)', () =>
     expect(sidechatSubmitKeyOf(await loadPrefs(wire({})))).toBe('enter')
     // A blob that exists but carries no mode materializes the default.
     const prefs = await loadPrefs(wire({ pluginSettings: { sidechat: {} } }))
-    expect(prefs.pluginSettings.sidechat).toEqual({ submitKey: 'enter' })
+    expect(prefs.pluginSettings.sidechat).toEqual({ engine: 'subagent', submitKey: 'enter' })
     expect(sidechatSubmitKeyOf(prefs)).toBe('enter')
   })
 
@@ -111,7 +112,12 @@ describe('side-chat submit key — defaults and validation (prefs layer)', () =>
 
   it('the settings page writes the same key the composer reads', () => {
     const rows = sidechatDescriptor().settings?.pluginToggles ?? []
-    expect(rows.map(row => row.key)).toEqual([SIDECHAT_TABS_SETTING, SIDECHAT_SUBMIT_KEY_SETTING])
+    // The engine row is declared between them and hidden itself on harness
+    // contexts without the host service registry (`when` -> false).
+    expect(rows.map(row => row.key)).toEqual([SIDECHAT_TABS_SETTING, SIDECHAT_ENGINE_SETTING, SIDECHAT_SUBMIT_KEY_SETTING])
+    const engine = rows.find(row => row.key === SIDECHAT_ENGINE_SETTING)
+    expect(engine?.when?.()).toBe(false)
+    expect((engine?.options ?? []).map(option => option.value)).toEqual(['subagent', 'official'])
     const tabs = rows.find(row => row.key === SIDECHAT_TABS_SETTING)
     expect(tabs?.type).toBe('select')
     expect((tabs?.options ?? []).map(option => option.value)).toEqual(['single', 'multiple'])
@@ -127,7 +133,9 @@ describe('side-chat submit key — defaults and validation (prefs layer)', () =>
     const prefs = await loadPrefs(wire({ pluginSettings: { sidechat: { submitKey: 'mod-enter' } } }))
     const committed: unknown[] = []
     const view = renderRoot(createElement(FeatureSettingsRows, {
-      toggles: sidechatDescriptor().settings?.pluginToggles ?? [],
+      // Same live visibility rule the settings popup applies: the engine row
+      // stays hidden where the official plugin is absent.
+      toggles: (sidechatDescriptor().settings?.pluginToggles ?? []).filter(row => row.when?.() !== false),
       prefs,
       onToggle: () => {},
       onSelectValue: (_toggle, next) => { committed.push(next) },

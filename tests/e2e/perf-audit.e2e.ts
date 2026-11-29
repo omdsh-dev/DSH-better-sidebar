@@ -113,7 +113,7 @@ const TAB_NAME: Record<string, RegExp> = {
   files: /^Files$|^文件$/,
   git: /^Git$|^文件变动$|^改动$/,
   subagent: /^Tasks$|^任务$/,
-  sidechat: /^Side chat$|^侧边对话$/,
+  'dsh-better-sidebar:sidechat': /^Side chat$|^侧边对话$/,
   terminal: /^Terminal$|^终端$/,
 }
 
@@ -339,7 +339,7 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
   })
 
   await run('sidechat-page', async () => {
-    await openTab(page, 'sidechat')
+    await openTab(page, 'dsh-better-sidebar:sidechat')
     await expect(paneOf(page).locator('[class*="sidechatComposer"]').first()).toBeVisible({ timeout: 15_000 })
   })
 

@@ -54,13 +54,13 @@ import {
   IconPlusOutlineRegular,
   IconSettingsOutlineRegular,
   Modal,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 import { SelectionSettingsPanel } from './SelectionSettings.tsx'
 import { selectionSettingsOf } from '../selection-settings.ts'
 // Type-only: pulls the settings shell's SlotMap merges ('settings.section').
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { CLUE_PREFS_ID, CLUE_WINDOW_SURFACE_SETTING, type SidebarPrefs } from '../prefs-shared.ts'
 import { api } from './api.ts'
 import { parsePrefs, syncClueWindowSurface } from './prefs.ts'
@@ -697,7 +697,10 @@ export function SettingsBody(props: {
   // render a duplicate control for the same host pref.
   const toggles = (feature.settings?.toggles ?? [])
     .filter(toggle => !GENERAL_OWNED_SETTING_KEYS.has(toggle.key))
-  const pluginToggles = feature.settings?.pluginToggles ?? []
+  // A row may hide itself while its second implementation cannot work (the
+  // side-chat engine row exists only when the official plugin is installed);
+  // the predicate is live, so the popup follows a plugin load without a reopen.
+  const pluginToggles = (feature.settings?.pluginToggles ?? []).filter(row => row.when?.() !== false)
   if (render === undefined && toggles.length === 0 && pluginToggles.length === 0) return null
   // Plugin rows read their values from the descriptor's OWN blob through
   // an explicit value source — no projection onto the prefs face, so a

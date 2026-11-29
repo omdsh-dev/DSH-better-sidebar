@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSidebarStore } from '../src/client/state.ts'
 import { createBetterSidebarService } from '../src/client/service.ts'
 import { builtinTabs } from '../src/client/builtins/tabs.tsx'
+import { SIDECHAT_NATIVE_KIND } from '../src/client/native/sidechat-bindings.ts'
 import { registerNativeSurface } from '../src/client/native/index.ts'
 import { createNativeTabRecords } from '../src/client/native/tab-adapter.tsx'
 import { createNativeSurface } from '../src/client/native/surface.ts'
@@ -76,18 +77,18 @@ beforeEach(() => localStorage.clear())
 describe('independent native side chats', () => {
   it('re-registers the native type when the page mode flips', () => {
     const h = harness()
-    expect(h.definitions().get('sidechat')?.multiple).toBe(true)
+    expect(h.definitions().get(SIDECHAT_NATIVE_KIND)?.multiple).toBe(true)
     h.store.setPrefs({ ...h.store.getPrefs(), pluginSettings: { sidechat: { tabs: 'single' } } })
-    expect(h.definitions().get('sidechat')?.multiple).toBeFalsy()
+    expect(h.definitions().get(SIDECHAT_NATIVE_KIND)?.multiple).toBeFalsy()
     h.store.setPrefs({ ...h.store.getPrefs(), pluginSettings: { sidechat: { tabs: 'multiple' } } })
-    expect(h.definitions().get('sidechat')?.multiple).toBe(true)
+    expect(h.definitions().get(SIDECHAT_NATIVE_KIND)?.multiple).toBe(true)
     h.dispose()
   })
 
   it('two guide opens get two host occurrences, not one singleton page', () => {
     const h = harness()
-    h.controller.openTab('sidechat')
-    h.controller.openTab('sidechat')
+    h.controller.openTab(SIDECHAT_NATIVE_KIND)
+    h.controller.openTab(SIDECHAT_NATIVE_KIND)
     expect(h.rows()).toHaveLength(2)
     expect(h.rows()[0]!.contentId).not.toBe(h.rows()[1]!.contentId)
     h.dispose()
@@ -125,7 +126,7 @@ describe('independent native side chats', () => {
     h.service.openTab({ type: 'sidechat', meta: { threadId: 'a' } })
     h.service.openTab({ type: 'sidechat', meta: { threadId: 'b' } })
     const reloaded = createNativeTabRecords()
-    const restored = h.rows().map(row => reloaded.ensure({ sessionId: 's1', id: row.tabId, kind: 'sidechat',
+    const restored = h.rows().map(row => reloaded.ensure({ sessionId: 's1', id: row.tabId, kind: row.kind,
       contentId: row.contentId, title: '', params: undefined, revision: 0, scope: { sessionId: 's1' },
       mint: () => { throw new Error('restore must not mint') },
     }).tab.meta)
@@ -246,7 +247,7 @@ describe('independent native side chats', () => {
     expect(controller.registerCloseHandler).not.toHaveBeenCalled()
     available = controller
     arrive!()
-    expect(controller.registerCloseHandler).toHaveBeenCalledWith('sidechat', expect.any(Function))
+    expect(controller.registerCloseHandler).toHaveBeenCalledWith(SIDECHAT_NATIVE_KIND, expect.any(Function))
     surface.dispose()
     expect(unregister).toHaveBeenCalledTimes(1)
   })

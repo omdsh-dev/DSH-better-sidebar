@@ -77,7 +77,7 @@ const CRASH_STRIP_PATTERNS = [/^dsh-better-sidebar:/, /^\[dsh-better-sidebar\]/]
  * Browser tabs"), and every lane here drives the web profile. Listing it would
  * demand a guide entry the host itself has stopped offering.
  */
-const PLUGIN_TABS = ['files', 'git', 'subagent', 'sidechat', 'clues'] as const
+const PLUGIN_TABS = ['files', 'git', 'subagent', 'dsh-better-sidebar:sidechat', 'clues'] as const
 const HOST_OWNED_TABS = ['terminal'] as const
 const NATIVE_TABS: readonly string[] = [...PLUGIN_TABS, ...HOST_OWNED_TABS]
 
@@ -226,12 +226,12 @@ test('sidechat default: repeated guide opens keep the one shared page', async ({
   await dismissOnboarding(page)
   await sendFirstMessage(page)
   await page.locator('[data-sidebar-right-expand]').first().click()
-  await page.locator('[data-sidebar-right-guide-entry="sidechat"]').click()
+  await page.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]').click()
   await expect.poll(() => sidechat.starts()).toBe(1)
   const tabs = page.locator('[data-sidebar-right-panel] [role="tab"]')
   const initial = await tabs.count()
   await page.locator('[data-dockkit-add-tab]').first().click()
-  await page.locator('[data-sidebar-right-guide-entry="sidechat"]').click()
+  await page.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]').click()
   // The host focuses the shared page; no second thread and no second tab.
   await expect(tabs).toHaveCount(initial)
   expect(sidechat.starts()).toBe(1)
@@ -245,13 +245,13 @@ test('sidechat multi-instance: both plus buttons preserve independent tabs acros
   await dismissOnboarding(page)
   await sendFirstMessage(page)
   await page.locator('[data-sidebar-right-expand]').first().click()
-  await page.locator('[data-sidebar-right-guide-entry="sidechat"]').click()
+  await page.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]').click()
   await expect.poll(() => sidechat.starts()).toBe(1)
   await expect.poll(() => sidechat.pulls.includes('test-thread-1')).toBe(true)
   const tabs = page.locator('[data-sidebar-right-panel] [role="tab"]')
   const initial = await tabs.count()
   await page.locator('[data-dockkit-add-tab]').first().click()
-  await page.locator('[data-sidebar-right-guide-entry="sidechat"]').click()
+  await page.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]').click()
   await expect.poll(() => sidechat.starts()).toBe(2)
   await expect(tabs).toHaveCount(initial + 1)
   await expect.poll(() => sidechat.pulls.includes('test-thread-2')).toBe(true)
@@ -418,11 +418,11 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
   expect(startPageGeometry.align).toBe('center')
   expect(await startPage.locator('[data-sidebar-right-guide-entry]').evaluateAll(nodes =>
     nodes.map(node => node.getAttribute('data-sidebar-right-guide-entry'))))
-    .toEqual(['files', 'sidechat', 'git', 'clues', 'subagent', 'terminal'])
+    .toEqual(['files', 'dsh-better-sidebar:sidechat', 'git', 'clues', 'subagent', 'terminal'])
   const clueCard = startPage.locator('[data-sidebar-right-guide-entry="clues"]')
   await expect(clueCard).toContainText('Clues (beta)')
   await expect(clueCard).toContainText('A context hub for local files, Feishu and GitHub')
-  await expect(startPage.locator('[data-sidebar-right-guide-entry="sidechat"]')).not.toContainText('beta')
+  await expect(startPage.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]')).not.toContainText('beta')
   // The host's terminal card keeps its native shell menu under the takeover.
   await expect(
     page.locator('[data-sidebar-right-guide-entry="terminal"] [data-guide-shell-menu]'),
@@ -524,7 +524,7 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
   // once the tab keeps its record (the state-retention fix), so `/Side Chat/`
   // no longer names it.
   if (await page.locator('[data-sidebar-right-guide]').count() === 0) await addTab.click()
-  await page.locator('[data-sidebar-right-guide-entry="sidechat"]').click()
+  await page.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]').click()
   await expect
     .poll(
       () => page.evaluate(() =>
