@@ -697,7 +697,10 @@ export function SettingsBody(props: {
   // render a duplicate control for the same host pref.
   const toggles = (feature.settings?.toggles ?? [])
     .filter(toggle => !GENERAL_OWNED_SETTING_KEYS.has(toggle.key))
-  const pluginToggles = feature.settings?.pluginToggles ?? []
+  // A row may hide itself while its second implementation cannot work (the
+  // side-chat engine row exists only when the official plugin is installed);
+  // the predicate is live, so the popup follows a plugin load without a reopen.
+  const pluginToggles = (feature.settings?.pluginToggles ?? []).filter(row => row.when?.() !== false)
   if (render === undefined && toggles.length === 0 && pluginToggles.length === 0) return null
   // Plugin rows read their values from the descriptor's OWN blob through
   // an explicit value source — no projection onto the prefs face, so a

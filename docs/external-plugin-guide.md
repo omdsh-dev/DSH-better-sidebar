@@ -196,12 +196,20 @@ interface SettingRow {
   }[]
   multi?: boolean                          // select 多选（缺省 false；存 value 数组，按 options 顺序提交）
   defaultValue?: unknown                   // pluginToggles 行在用户写入前的显示/生效值（见 §8）
+  when?: () => boolean                     // 行可见性（每次弹窗渲染求值）：依赖另一个插件才能生效的选项用它自我隐藏
 }
 // text/number 行 blur/Enter 提交；select 任一项带 icon 时渲染大图标选项卡，否则单行文本。
 
 interface TabDescriptor {
   /** 唯一 id；也是 SidebarTab.type 的值。建议带包前缀：'my-plugin:db'。 */
   id: string
+  /**
+   * 注册到宿主的 tab kind（缺省等于 `id`）。
+   * 宿主按 kind 路由、且同一 kind 只允许一个 builtin + 一个 extension；
+   * 你已经占用/想避开的热门 kind（例如第三方侧边对话的 `sidechat`）用这个字段
+   * 换一个带包前缀的 kind，同时保持 `id` 作为插件自己的身份与槽位 key。
+   */
+  nativeKind?: string
   /** 标题（i18n 友好：传字符串或返回字符串的函数） */
   title: string | (() => string)
   /**
