@@ -221,7 +221,7 @@ export function TabBar(props: {
             key={tab.id}
             className={clsx(css.tab, activeRightTab?.id === tab.id && css.tabActive)}
             role="presentation"
-            title={tab.title}
+            title={tab.path !== undefined && tab.path !== '' ? tab.path : tab.title}
             draggable
             onDragStart={(event) => {
               setTabDragging(true)
