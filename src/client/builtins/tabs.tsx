@@ -18,7 +18,7 @@
  * can never become a second right-Sidebar terminal capsule beside the host's
  * own. See docs/plans/2026-10-05-bottom-terminal-tab.md.
  */
-import { IconCodeOutlineRegular, IconPanelLeftOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCodeOutlineRegular, IconPanelLeftOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useCallback, useSyncExternalStore } from 'react'
 import {
   changesTabIcon, filesTabIcon, sidechatTabIcon, tasksTabIcon, terminalTabIcon,
@@ -36,7 +36,10 @@ import { LazyTerminalBottom } from '../terminal-lazy.tsx'
 import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal-client.ts'
 import { api } from '../api.ts'
 import { sidechatSubmitKeyOf, sidechatTabsModeOf } from '../prefs.ts'
+import { SIDECHAT_NATIVE_KIND } from '../native/sidechat-bindings.ts'
+import { officialSidechatInstalled } from '../sidechat-official.tsx'
 import {
+  SIDECHAT_ENGINE_DEFAULT, SIDECHAT_ENGINE_SETTING,
   SIDECHAT_SUBMIT_KEY_DEFAULT, SIDECHAT_SUBMIT_KEY_SETTING,
   SIDECHAT_TABS_DEFAULT, SIDECHAT_TABS_SETTING,
 } from '../../prefs-shared.ts'
@@ -284,6 +287,10 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
     },
     {
       id: 'sidechat',
+      // Namespaced host kind: the host's plain `sidechat` kind belongs to the
+      // official side-conversation plugin when it is installed, and a second
+      // extension implementation of one kind is rejected by the host.
+      nativeKind: SIDECHAT_NATIVE_KIND,
       // The page mode is a user preference: the shared page (today's default)
       // keeps the host's one-page identity, while "one page per thread" opts
       // into independent native occurrences. A predicate keeps the native
@@ -357,6 +364,30 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
               value: 'multiple',
               title: () => t('settingsSidechatTabsMultiple'),
               desc: () => t('settingsSidechatTabsMultipleDesc'),
+            },
+          ],
+        }, {
+          // Which engine backs a new side conversation. The official engine is
+          // the host's own fork-at-the-latest-turn flow, rendered in the
+          // official plugin's tab — so the row only exists while that plugin is
+          // installed (a `when` row disappears with it, and an unknown stored
+          // value still reads as the subagent default).
+          key: SIDECHAT_ENGINE_SETTING,
+          type: 'select',
+          defaultValue: SIDECHAT_ENGINE_DEFAULT,
+          when: () => officialSidechatInstalled(ctx),
+          title: () => t('settingsSidechatEngineTitle'),
+          desc: () => t('settingsSidechatEngineDesc'),
+          options: [
+            {
+              value: 'subagent',
+              title: () => t('settingsSidechatEngineSubagent'),
+              desc: () => t('settingsSidechatEngineSubagentDesc'),
+            },
+            {
+              value: 'official',
+              title: () => t('settingsSidechatEngineOfficial'),
+              desc: () => t('settingsSidechatEngineOfficialDesc'),
             },
           ],
         }, {
