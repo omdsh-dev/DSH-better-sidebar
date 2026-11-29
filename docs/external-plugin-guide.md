@@ -602,6 +602,8 @@ interface FileViewerProps {
 >
 > 后果：**你注册这些扩展名的 viewer 仍然合法（注册表不冻结 id，`matchFileViewer` 也会命中），但通过聊天 / 文件树 / 编辑器的正常文件打开路径拿不到它们**——那是宿主的文档预览。要在这些格式上做文章，只能自己在页面里渲染（或像 [Office 预览插件](https://github.com/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office) 那样在宿主接管前的旧版本上生效）。**可用的是 md/markdown / html/htm 与 code catch-all 三类**（外加任何不在上表里的扩展名）。未知二进制（`.zip` / `.wasm`）仍走 code 认领 → `fs.read` 判 binary → head 重匹配无 sniffer → 编辑器渲染下载面板，功能不回归。
 
+> **内置 markdown 的实时渲染（单栏）**：内置 markdown viewer 打开即进入「实时」模式——只有一个编辑面，标题、粗体、斜体、行内代码、引用、圆点列表、任务列表、水平线、表格**就地渲染**，光标所在行的 Markdown 标记才露出来（Typora / Obsidian Live Preview 的行为）；点击表格会落回该段源码。工具栏是 预览 / 实时 / 源码 三段：预览 = 只读渲染（走 MdRenderer 管线，支持 HTML、mermaid、代码高亮），实时 = 编辑面内渲染，源码 = 纯文本。`EditorToolbarState.mode` 相应扩成 `'preview' | 'edit' | 'live'`，并新增可选 `live?: boolean`（markdown 可编辑时为 true）——你自绘工具栏时按该字段决定是否给「实时」留位置，`setMode('live')` 只在 `live === true` 时有意义。实时层是 StateField 提供的装饰（块级表格 widget 必须是 StateField，ViewPlugin 的块级装饰会被 CodeMirror 丢弃），超过 5000 行的文档自动不渲染；其余 viewer 不受影响，仍是 预览 / 编辑 两态。
+
 ### 5.5 注册示例
 
 **CSV 预览器**（自定义加载 + 渲染）：

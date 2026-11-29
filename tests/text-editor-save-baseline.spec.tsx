@@ -163,7 +163,7 @@ describe('TextEditor save baseline (#1059)', () => {
   })
 
   it('still performs the file-switch reset when the content really changes', async () => {
-    const editor = mountEditor({ viewerId: 'markdown', path: '/p/a.md', title: 'a.md' })
+    const editor = mountEditor({ viewerId: 'markdown', initialMode: 'preview', path: '/p/a.md', title: 'a.md' })
     try {
       expect(editor.state()).toMatchObject({ mode: 'preview', dirty: false, saveState: 'idle' })
       act(() => { editor.controls().setMode('edit') })
@@ -256,7 +256,7 @@ describe('TextEditor save baseline (#1059)', () => {
     let finish: ((value: { ok: true; mtimeMs: number }) => void) | undefined
     fsWrite.mockImplementation(() => new Promise<{ ok: true; mtimeMs: number }>((resolve) => { finish = resolve }))
     const editor = mountEditor({
-      viewerId: 'markdown', path: '/p/a.md', title: 'a.md',
+      viewerId: 'markdown', path: '/p/a.md', title: 'a.md', initialMode: 'preview',
       content: A_CONTENT, mtimeMs: 100,
     })
     try {

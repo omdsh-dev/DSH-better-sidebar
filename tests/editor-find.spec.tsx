@@ -149,6 +149,7 @@ describe('editor find-in-file (Cmd/Ctrl+F)', () => {
       path: '/p/readme.md',
       title: 'readme.md',
       viewerId: 'markdown',
+      initialMode: 'preview',
       content: '# Title\n\nneedle here\n',
       toolbar: 'host',
       onToolbarControls: (next) => { controls = next },

@@ -732,7 +732,7 @@ describe('EditorHost (files window)', () => {
     // The REAL text editor, hoisted into this host's header. A markdown file
     // starts in preview — a surface with no find of its own — so the header's
     // find must flip to edit before opening CodeMirror's search panel.
-    service.registerFileViewer({ id: 'markdown', exts: ['md'], fetchStrategy: 'fsRead', component: TextEditor })
+    service.registerFileViewer({ id: 'markdown', exts: ['md'], fetchStrategy: 'fsRead', component: (props: FileViewerProps) => createElement(TextEditor, { ...props, initialMode: 'preview' }) })
     fsRead.mockResolvedValueOnce({ kind: 'text', content: '# Title\n\nneedle here\n', size: 22 })
     service.openTab({ type: 'editor', title: 'a.md', path: '/tmp/a.md', id: 'editor:/tmp/a.md' })
     const fileTab = (): SidebarTab =>

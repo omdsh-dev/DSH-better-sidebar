@@ -244,6 +244,8 @@ export const pt: Record<string, string> = {
   preview: 'Pré-visualizar',
   toc: 'Sumário',
   edit: 'Editar',
+  liveView: 'Ao vivo',
+  liveViewHint: 'Renderiza enquanto você digita: títulos, negrito e tabelas embutidos, a linha do cursor mantém seu markdown',
   mermaidError: 'Falha ao renderizar o Mermaid',
   mermaidZoomIn: 'Ampliar',
   mermaidZoomOut: 'Reduzir',

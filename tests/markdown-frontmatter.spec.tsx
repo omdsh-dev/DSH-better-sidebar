@@ -33,6 +33,7 @@ function viewerProps(content: string): FileViewerProps {
     path: '/p/SKILL.md',
     title: 'SKILL.md',
     viewerId: 'markdown',
+    initialMode: 'preview',
     content,
   }
 }

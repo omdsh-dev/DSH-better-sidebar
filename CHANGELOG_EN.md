@@ -4,6 +4,12 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- ✍️ **Markdown live preview: one pane, write in place, see the result** — an editable markdown document now opens in a new **Live** mode: headings, bold / italic / strikethrough / inline code, quotes, lists (task checkboxes included), rules and GFM tables render directly in the editor surface, while the caret's own line keeps its Markdown source and renders again as soon as the caret leaves it. Clicking a rendered table drops back to its source so it can be edited as text. The mode strip grows from 预览 / 编辑 to 预览 / 实时 / 编辑, and `EditorToolbarState.mode` becomes `'preview' | 'edit' | 'live'` with an optional `live` flag (the 实时 entry is only offered when it is true); tab plugins that still use the two-state contract are unaffected, non-markdown viewers (html / jsonl / code) offer no Live entry, and documents over 5000 lines stay in source mode.
+- 🔠 **Editor font zoom, plus the focus ring and heading colours** — `Ctrl+Shift+wheel` (or `Ctrl+=` / `Ctrl+-` / `Ctrl+0`) scales the editor between 11 and 28px, flashes the current value in the corner, remembers the choice globally and follows into the markdown preview; the blue `contenteditable` focus outline is gone and headings no longer render in the syntax highlighter's red.
+- 🧪 Tests: `tests/editor-live-preview.spec.tsx` (live on open, caret line keeps its markers, clicking a table returns to source, three- and two-state strips, host toolbar reporting, source mode drops the layer).
+
 ### v0.34.0-alpha.1
 
 - 🩹 **Side Chat could not send after its tab was closed and reopened** ([#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)): closing the tab archived the thread session, and the host refuses every wake of an archived session — the prompt was accepted, then the turn silently ended `blocked` with no reply and no message. Closing now only releases the runtime and never archives; a thread that is already archived is unarchived when it is re-bound or before the next prompt (reopening the tab brings the conversation back); and a turn the host still refuses leaves a visible "blocked by the host" row instead of nothing.

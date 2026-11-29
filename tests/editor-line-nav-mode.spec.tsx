@@ -23,7 +23,7 @@ import { renderRoot, setupReactAct } from './test-utils.ts'
 import type { Context } from '../src/context-types.ts'
 import { EditorHost } from '../src/client/EditorHost.tsx'
 import { TextEditor } from '../src/client/TextEditor.tsx'
-import { createBetterSidebarService } from '../src/client/service.ts'
+import { createBetterSidebarService, type FileViewerProps } from '../src/client/service.ts'
 import { quoteFlashEffect } from '../src/client/quote-flash.ts'
 import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../src/client/state.ts'
 
@@ -76,7 +76,7 @@ function harness(): Harness {
     exts: ['md'],
     priority: 0,
     fetchStrategy: 'fsRead',
-    component: TextEditor,
+    component: (props: FileViewerProps) => createElement(TextEditor, { ...props, initialMode: 'preview' }),
   })
   store.setSession(SESSION)
   const ctx = {
@@ -333,9 +333,13 @@ describe('markdown preview mode keyboard focus', () => {
     try {
       await settle()
       const preview = modeButton(view.container, 'Preview')
+      const live = modeButton(view.container, 'Live')
       const edit = modeButton(view.container, 'Edit')
       preview.focus()
+      // The strip is 预览 | 实时 | 编辑 for markdown: two steps to the source tab.
       act(() => { preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
+      expect(document.activeElement).toBe(live)
+      act(() => { live.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
       expect(editing(view.container)).toBe(true)
       expect(document.activeElement).toBe(edit)
       act(() => { edit.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })) })

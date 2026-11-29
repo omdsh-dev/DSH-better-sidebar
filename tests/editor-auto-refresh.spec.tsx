@@ -17,7 +17,7 @@ import { renderRoot, setupReactAct } from './test-utils.ts'
 import type { Context } from '../src/context-types.ts'
 import type { SidebarSessionEvent } from '../src/context-types.ts'
 import { EditorHost } from '../src/client/EditorHost.tsx'
-import { createBetterSidebarService, type EditorToolbarControls, type EditorToolbarState, type FileViewerProps } from '../src/client/service.ts'
+import { createBetterSidebarService, type EditorToolbarControls, type EditorToolbarState, type EditorViewMode, type FileViewerProps } from '../src/client/service.ts'
 import { allLeaves, createSidebarStore, type SidebarTab } from '../src/client/state.ts'
 
 setupReactAct()
@@ -108,12 +108,12 @@ function delta(events: SidebarSessionEvent[], lastSeq: number): { events: Sideba
  */
 function MockViewer(props: {
   content?: string
-  initialMode: 'preview' | 'edit'
+  initialMode: EditorViewMode
   onToolbarState?: (state: EditorToolbarState) => void
   onToolbarControls?: (controls: EditorToolbarControls | null) => void
 }) {
   const { content, initialMode, onToolbarState, onToolbarControls } = props
-  const [mode, setMode] = useState<'preview' | 'edit'>(initialMode)
+  const [mode, setMode] = useState<EditorViewMode>(initialMode)
   const [draft, setDraft] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   useEffect(() => {

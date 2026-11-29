@@ -100,6 +100,7 @@ describe('HTML preview iframe sandbox', () => {
     const store = createSidebarStore()
     const html = renderToString(createElement(TextEditor, viewerProps(store, {
       viewerId: 'markdown',
+      initialMode: 'preview',
       path: '/p/readme.md',
       content: '# hi',
     })))
