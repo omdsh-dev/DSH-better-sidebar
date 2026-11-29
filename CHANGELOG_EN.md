@@ -7,6 +7,7 @@
 ### Unreleased
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
+- **Optionally collapse the sidebar after background work finishes** ([#738](https://github.com/omdsh-dev/DSH-better-sidebar/pull/738)): enable it in the Tasks card settings to collapse only an automatically opened column after the current session has been idle for three seconds, keeping its tabs. Unrelated feed updates do not postpone the deadline; floating or replacing the Tasks page preserves the current layout.
 
 ### v0.34.0-alpha.2
 
