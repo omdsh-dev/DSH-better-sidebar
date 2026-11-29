@@ -8,6 +8,16 @@
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
 
+### v0.34.0-alpha.2
+
+- 🧪 **DSH 0.2.3-alpha.3 (alpha line)**: the 14 DSH peers and `engines.dsh` move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`. The host moved the Client packages' browser half to the `./client` subpath, so the plugin's component imports and build externals moved with it; subagent descriptors now accept only `mode/provider/label`, and a side chat's model choice rides the child's own `model/selection` event. This build serves 0.2.3-alpha.3+ only — hosts still on 0.2.3-alpha.2 should stay on v0.34.0-alpha.1.
+
+- ✨ **A choice of side-chat engines**: the Side chat card's settings now carry an engine row. The default is still the plugin's own sub-session (snapshot at click time, keeping the tool tree, attachments and per-thread drafts); with the official Side chat plugin installed you can switch to the official implementation — a fork at the last completed turn, with the host drawing the message area and composer. Start-page cards, selections, clues and rewrites pre-fill the host's composer with their content.
+
+- 🪟 **Coexistence with the official side-chat plugin, and ownership of its tab content**: the side-chat page now registers under a package-prefixed host tab kind, so installing both plugins no longer knocks either tab out; for a tab opened by the official `/side`, our plugin draws the conversation area (still the host Chat view) while the official tab shell and title stay as they are. Tabs opened by older releases keep restoring.
+
+- 🌐 The new row is translated into all seven official languages, appears only while the official plugin is installed, and the official engine has an end-to-end case.
+
 ### v0.34.0-alpha.1
 
 - 🩹 **Side Chat could not send after its tab was closed and reopened** ([#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)): closing the tab archived the thread session, and the host refuses every wake of an archived session — the prompt was accepted, then the turn silently ended `blocked` with no reply and no message. Closing now only releases the runtime and never archives; a thread that is already archived is unarchived when it is re-bound or before the next prompt (reopening the tab brings the conversation back); and a turn the host still refuses leaves a visible "blocked by the host" row instead of nothing.

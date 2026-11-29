@@ -7,7 +7,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 基线宿主 | **DSH 0.2.3-alpha.3**（下一版 alpha 起；安装下限与 peer 同批抬到 alpha 线） |
+| 基线宿主 | **DSH 0.2.3-alpha.3**（v0.34.0-alpha.2 起；安装下限与 peer 同批抬到 alpha 线） |
 | DSH peer 数量 | **14 条** `@deepseek-ai/dsh-*`，下限全部 `^0.2.3-alpha.3` |
 | devDependencies | 每条 DSH 包精确钉 `0.2.3-alpha.3`（**30 条**：传递 peer `@deepseek-ai/dsh-error` 在 0.2.2 线已提升进 devDependencies） |
 | 伴随依赖 | Cordis peer `^4.2.0-alpha.2` / dev `4.2.0-alpha.2`、group `~1.2.0-alpha.2`、schemastery `~3.20.0-alpha.2` 解析、include `1.2.0-alpha.2` |
@@ -20,7 +20,7 @@
 
 | 用户的 DSH | 应安装的插件 |
 | --- | --- |
-| **0.2.3-alpha.3+** | 下一版 alpha（待发布） |
+| **0.2.3-alpha.3+** | v0.34.0-alpha.2 |
 | 0.2.3-alpha.2 | **v0.34.0-alpha.1**（alpha 线） |
 | **0.2.2-rc.3+** | **v0.33.0**（稳定线） |
 | 0.2.2-rc.2 | **v0.32.1** |
@@ -31,7 +31,7 @@
 | 0.2.0-rc.1 | v0.24.1 |
 | 0.1.7-rc.1 ~ 0.1.7 | v0.22.1 |
 
-下一版起 `package.json#engines.dsh` 为 `>=0.2.3-alpha.3 <0.3.0`；0.2.3-alpha.2 宿主固定 v0.34.0-alpha.1，0.2.2-rc.3+ 宿主固定 v0.33.0，v0.32.1 仍接受 0.2.2-rc.2。
+v0.34.0-alpha.2 起 `package.json#engines.dsh` 为 `>=0.2.3-alpha.3 <0.3.0`；0.2.3-alpha.2 宿主固定 v0.34.0-alpha.1，0.2.2-rc.3+ 宿主固定 v0.33.0，v0.32.1 仍接受 0.2.2-rc.2。
 
 ## 3. 为什么「一个构建只服务一条宿主线」
 
@@ -101,7 +101,7 @@
 验证（2026-11-24）：`pnpm peers check` / `typecheck` / `lint` / `test` 全绿——真实破损只有 `dsh-llm/brand` 一处。
 
 
-## 10. 0.2.3-alpha.2 → 0.2.3-alpha.3（下一版 alpha）
+## 10. 0.2.3-alpha.2 → 0.2.3-alpha.3（v0.34.0-alpha.2）
 
 | 变化 | 影响 | 处理 |
 | --- | --- | --- |
