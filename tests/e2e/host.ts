@@ -126,16 +126,18 @@ export async function gotoPage(page: Page, extra: Record<string, string> = {}, o
 
 /** Dismiss keyless onboarding before interacting with the shell. */
 export async function dismissOnboarding(page: Page): Promise<void> {
-  // alpha.5's Close belongs to Get started, not to another panel or dialog.
   const getStarted = page.getByRole('dialog', { name: 'Get started', exact: true })
+  // Provider loading can leave a gap after Continue. Dismiss this optional
+  // second step even if it first appears during the next shell interaction.
+  const closeGetStarted = getStarted.getByRole('button', { name: 'Close', exact: true })
+  await page.addLocatorHandler(closeGetStarted, close => close.click(), { times: 1 })
   const buttons = [
-    getStarted.getByRole('button', { name: 'Close', exact: true }),
     page.getByRole('button', { name: 'Continue', exact: true }),
     page.getByRole('button', { name: 'Configure later', exact: true }),
   ]
   try {
     await expect.poll(async () => {
-      const counts = await Promise.all(buttons.map(button => button.count()))
+      const counts = await Promise.all([closeGetStarted, ...buttons].map(button => button.count()))
       return counts.reduce((total, count) => total + count, 0)
     }, { timeout: 60_000 }).toBeGreaterThan(0)
   } catch {
