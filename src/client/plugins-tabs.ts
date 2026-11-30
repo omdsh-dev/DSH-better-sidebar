@@ -197,6 +197,17 @@ export const builtinTabPlugins: readonly PluginEntry[] = [
     install: 'cd ~/.dsh && dsh plugin --profile web add dsh-ide-git',
   },
   {
+    id: 'dsh-live-markdown',
+    name: () => t('pluginLiveMarkdownName'),
+    url: 'https://github.com/HASAWEIS/dsh-live-markdown',
+    description: () => t('pluginLiveMarkdownDesc'),
+    // Live (instant-rendering) Markdown page plus a .md file viewer: click a
+    // Markdown file and edit it as rendered content. Published on npm; the
+    // Vditor / Lute / highlight.js / KaTeX assets are vendored inside the
+    // package, so it installs with no build step and no CDN access.
+    install: 'cd ~/.dsh && dsh plugin --profile web add dsh-live-markdown',
+  },
+  {
     id: 'dsh-memory-delta',
     name: () => t('pluginDshMemoryDeltaName'),
     url: 'https://github.com/lpf20200901/dsh-memory-delta',

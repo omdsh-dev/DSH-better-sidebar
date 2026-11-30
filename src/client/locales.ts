@@ -844,6 +844,8 @@ export const zh = {
   pluginPrInboxDesc: '按「我提的 / 待我审 / 我合并的」三桶看当前工作区的 GitHub PR；点开可读正文、评论摘要与改动文件清单，复用本机 gh 登录，只读',
   pluginBioviewerName: 'BioViewer 分子预览',
   pluginBioviewerDesc: '为 better-sidebar 预览 PDB / mmCIF / MRC 密度图 / 小分子和 Chimera .cmm 标记（含 .gz），提供 BioViewer 工作区标签，以及 bio_open / bio_add 工具',
+  pluginLiveMarkdownName: 'dsh-live-markdown 即时渲染 Markdown',
+  pluginLiveMarkdownDesc: '点开 .md 就在右侧栏即时渲染编辑：单栏所见即所得、语法标记悬停才显形、即时/源码一键切换，⌘S 保存带 mtime 冲突保护；同时接管文件树里的 Markdown 预览，Vditor/Lute/highlight.js/KaTeX 全部内置离线',
   // ── S8: grouped settings navigation ──
   settingsGroupTabs: '标签页',
   settingsGroupSources: '线索来源',
@@ -2121,6 +2123,8 @@ export const en: Record<keyof typeof zh, string> = {
   pluginPrInboxDesc: 'The current workspace\'s GitHub PRs in three buckets — authored by me / needs my review / merged by me — with in-panel body, comment summaries and changed files; read-only through your local gh login',
   pluginBioviewerName: 'BioViewer',
   pluginBioviewerDesc: 'Mol* file preview (PDB / mmCIF / MRC maps / small molecules and Chimera .cmm, including .gz) for the better-sidebar editor, plus a BioViewer workspace tab and bio_open / bio_add tools',
+  pluginLiveMarkdownName: 'dsh-live-markdown Live Markdown',
+  pluginLiveMarkdownDesc: 'Open a .md file and edit it as rendered content: single-pane live preview, syntax markers revealed on hover, instant/source toggle, and ⌘S save with an mtime conflict guard; it also takes over the file tree Markdown preview. Vditor/Lute/highlight.js/KaTeX are vendored, so it works offline',
   // ── S8: grouped settings navigation ──
   settingsGroupTabs: 'Tabs',
   settingsGroupSources: 'Clue sources',
