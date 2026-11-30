@@ -6,9 +6,12 @@
 
 ### Unreleased
 
-- **Clear Side Chat waiting indicators after the host blocks a prompt** ([#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)). If the host accepts and blocks a message between UI refreshes, the queued and thinking indicators disappear and the blocked notice stays visible. Later messages keep their own status.
+- ✨ **"Generate commit message" no longer always fails on session-routed providers such as opencode-go** ([#1278](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1278)): `git.suggest-message` called `ctx.llm.stream` without a `sessionId`, and the adapter only writes transport metadata when that field is present — opencode.ai's gateway requires the `x-opencode-session` header and answers `400 MissingSessionID` without it, so this one auxiliary call failed every time (direct OpenAI / DeepSeek endpoints ignore the header, which is why it went unnoticed). The route now passes the conversation's session id through, and the empty-message branch carries `finish.failure.message`, so the error is no longer just `finish=error` and the real 400 reason is visible.
+  - 🧪 Tests: `tests/git-suggest-route.spec.ts` adds two cases — `llm.stream` receives the request's own session id, and a failing finish puts the provider's text into the error message (`finish=error: …`).
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
+
+- **Clear Side Chat waiting indicators after the host blocks a prompt** ([#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)). If the host accepts and blocks a message between UI refreshes, the queued and thinking indicators disappear and the blocked notice stays visible. Later messages keep their own status.
 
 ### v0.34.0-alpha.2
 
