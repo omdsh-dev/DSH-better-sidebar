@@ -682,6 +682,8 @@ const { value } = await res.json()   // 错误时 { ok: false, error: { code, me
 
 > **绝不写前导斜杠**（v0.25.0+，issue #753）：`fetch('/sidebar/api/…')` 与 `new URL('/sidebar/ws/…', base)` 会把请求钉在**源站根**。反代把 GUI 挂在子路径时（如 `https://host/dataops/proxy/3080/`），请求会甩掉前缀 → JSON API 404、懒加载 chunk 加载不出来、媒体/HTML 预览空白、WebSocket 1006；桌面壳下 `dsh-app://app/` 更是直接不可达。`hostRouteUrl()` 用宿主同款的传输基底（壳注入的 `__DSH_TRANSPORT__.streamBaseUrl` 优先，回落 `document.baseURI`）解析相对路径，并把前缀原样保留；`features` 含 `'hostRouteUrl'` 时可用，旧版本回退到自查 `document.baseURI`（但拿不到桌面壳的真实基底）。你自己的 HTTP/WS 路由同理：一律**相对路径 + 页面前缀**。
 
+> **远端配对页面：下载/预览这类「导航」URL 会自动带上 `/remote`**（尚未发布，见 [docs/plans/2026-12-01-remote-channel-route-prefix.md](plans/2026-12-01-remote-channel-route-prefix.md)）：手机经 `@linxin666/dsh-remote-web-ui` 配对后，页面只有走它的 `/remote` 网关才能到达宿主——宿主的浏览器认证 cookie 与 authority 绑定，手机手里没有，裸 `/sidebar/*` 一律被插件自己的围栏（`connection.admit`）拒成 403。fetch / WebSocket / 资源 `src` 由该插件自行改写，但**导航**（下载锚点、`window.open`、预览 iframe）带不上设备凭据，只能靠 URL 自己点名通道。所以插件内置的导航类 URL（`downloadUrl`/`mediaUrl`、`archiveDownloadUrl`、`htmlUrl`）在该通道安装期间（页面存在 `__DSH_REMOTE_CHANNEL_BOOT__` 这个全局）会自动补 `/remote` 且不叠加；**`hostRouteUrl()` 刻意不加前缀**——被 fetch 的路由必须留在裸路径上，否则通道的 fetch 补丁既不会重写、也不会附上无 cookie 模式所需的 `x-dsh-remote-device`。`hostWebSocketUrl()` 同样不加：通道只注册了固定几条升级路由，名单外的 socket 加前缀只会把 403 换成 404。**结论不变：永远经这些助手拼路由，不要手写 `/sidebar/...`。**
+
 常用方法（完整清单见 `src/client/api.ts`）：
 
 | 方法 | 说明 |
@@ -901,7 +903,8 @@ interface BetterSidebarService {
   /** 把插件自有 host 路由（如 `'sidebar/api/fs.read'`）解析成绝对 URL，
    *  保留反代子路径前缀（v0.25.0+，features 含 'hostRouteUrl'）。前导斜杠会被
    *  去掉——带着它就会甩掉前缀、钉到源站根；桌面壳的真实基底也由它给出。
-   *  详见 §6 的前缀安全说明。 */
+   *  这是 FETCH 用的解析；下载/预览等「导航」URL 走 `hostNavigationUrl()`，
+   *  它在远端配对页面上会自动补通道前缀 `/remote`。详见 §6 的前缀安全说明。 */
   hostRouteUrl(path: string): string
 }
 

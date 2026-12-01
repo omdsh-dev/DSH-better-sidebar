@@ -4,6 +4,9 @@
 
 ### 未发布
 
+- 🩹 **配对远端下文件下载与预览不再整页跳到 `forbidden`**：手机经远程 Web UI 配对后，文件树「下载」、查看器里的下载链接、压缩下载与 HTML 预览都会整页变成一行 `forbidden`（HTTP 403）。根因在发起方：这些入口用 `<a href>` 做**顶层导航**，而远程通道只改写了 fetch / WebSocket / 资源 `src`，导航带不上设备凭据，裸 `/sidebar/file` 于是被宿主围栏（`connection.admit`）拒掉。现在插件内置的下载/预览 URL 经新增的 `hostNavigationUrl()` 解析：通道安装期间（页面存在 `__DSH_REMOTE_CHANNEL_BOOT__`）自动补 `/remote` 且不叠加，而 `hostRouteUrl()`（fetch 用）与 `hostWebSocketUrl()` 保持裸路径——通道只注册了固定几条升级路由，名单外加前缀只会把 403 换成 404；通道退役后自动回到裸路径。
+  - 🧪 测试：`tests/base-path.spec.ts` 新增四例——四类 HTTP 路由在前缀下的精确形状、重复前缀不叠加、WebSocket 不被改写、通道退役后回到裸路径，以及 `ctx.betterSidebar.hostRouteUrl()` 对外部插件同样生效。
+
 - ✨ **opencode-go 这类按会话路由的供应商下，「生成提交信息」不再恒失败**（[#1278](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1278)）：`git.suggest-message` 调用 `ctx.llm.stream` 时没有传 `sessionId`，而适配器只在它存在时才写传输层元数据——opencode.ai 的网关要求 `x-opencode-session` 头，缺了就直接回 `400 MissingSessionID`，这条辅助调用因此必现失败（直连 OpenAI / DeepSeek 不校验该头，所以一直没被发现）。现在路由把会话 id 透传进 `llm.stream`；同时空消息分支会带上 `finish.failure.message`，报错不再只剩一句 `finish=error`，400 的真实原因能直接看到。
   - 🧪 测试：`tests/git-suggest-route.spec.ts` 新增两例——`llm.stream` 收到请求自己的会话 id；失败的 finish 把供应商原文带进错误文案（`finish=error: …`）。
 

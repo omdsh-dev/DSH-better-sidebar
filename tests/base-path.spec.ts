@@ -16,7 +16,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import './browser-globals.ts'
-import { hostRouteUrl, hostWebSocketUrl } from '../src/client/host-route-url.ts'
+import { channelRoutePrefix, hostNavigationUrl, hostRouteUrl, hostWebSocketUrl } from '../src/client/host-route-url.ts'
 import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaUrl, type SessionScope } from '../src/client/api.ts'
 import { createBetterSidebarService } from '../src/client/service.ts'
 import { createSidebarStore } from '../src/client/state.ts'
@@ -152,6 +152,70 @@ describe('the real call sites resolve through the page prefix', () => {
       'https://host.example.test/dataops/proxy/3080/sidebar/api/settings.get',
       'https://host.example.test/dataops/proxy/3080/sidebar/api/fs.tree',
     ])
+  })
+
+  it('names the gated channel on the URLs the browser NAVIGATES to', async () => {
+    // A paired remote page reaches the Host only through the remote Web UI
+    // plugin's /remote gateway: the plugin's own fence answers 403 to a plain
+    // /sidebar/* request, and a NAVIGATION (download anchor, window.open, a
+    // preview iframe) cannot carry the device header that would authenticate
+    // it. Naming the channel in the URL is the only way such a request
+    // arrives, and the pairing cookie it carries authenticates it.
+    vi.stubGlobal('__DSH_REMOTE_CHANNEL_BOOT__', {})
+    expect(channelRoutePrefix()).toBe('/remote')
+    await withPageBase(PROXY, () => {
+      expect(downloadUrl(scope, '/ws/img/a.png'))
+        .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws&download=1')
+      expect(mediaUrl(scope, '/ws/img/a.png'))
+        .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws')
+      expect(htmlUrl({ sessionId: 's1' }, '/ws/index.html'))
+        .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/html/s1/ws/index.html')
+      expect(archiveDownloadUrl({ sessionId: 's1' }, 'job-1'))
+        .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/archive?sessionId=s1&id=job-1')
+    })
+  })
+
+  it('leaves FETCHED routes on their plain path so the channel can still attach the device credential', async () => {
+    // The channel's fetch patch only rewrites a path it recognises; a URL that
+    // already carries /remote skips that branch AND loses the cookieless
+    // device credential it would have attached. The JSON API must therefore
+    // stay unprefixed — the rewrite is the channel's job, not ours.
+    vi.stubGlobal('__DSH_REMOTE_CHANNEL_BOOT__', {})
+    await withPageBase(PROXY, () => {
+      expect(hostRouteUrl('sidebar/api/fs.tree').href)
+        .toBe('https://host.example.test/dataops/proxy/3080/sidebar/api/fs.tree')
+      expect(hostRouteUrl('sidebar/upload?sessionId=s1').href)
+        .toBe('https://host.example.test/dataops/proxy/3080/sidebar/upload?sessionId=s1')
+    })
+  })
+
+  it('never doubles the channel prefix', () => {
+    vi.stubGlobal('__DSH_REMOTE_CHANNEL_BOOT__', {})
+    expect(hostNavigationUrl('/remote/sidebar/file?x=1', PROXY).pathname)
+      .toBe('/dataops/proxy/3080/remote/sidebar/file')
+    expect(hostNavigationUrl('remote/sidebar/file?x=1', PROXY).pathname)
+      .toBe('/dataops/proxy/3080/remote/sidebar/file')
+  })
+
+  it('keeps WebSocket paths off the channel: its gated twins are a fixed list', () => {
+    vi.stubGlobal('__DSH_REMOTE_CHANNEL_BOOT__', {})
+    // /sidebar/ws/fs-watch and /sidebar/ws/sidechat are NOT registered upgrade
+    // routes on the channel; prefixing them would turn the fence's 403 into a
+    // 404 without ever connecting.
+    expect(hostWebSocketUrl('sidebar/ws/fs-watch', PROXY).href)
+      .toBe('wss://host.example.test/dataops/proxy/3080/sidebar/ws/fs-watch')
+    expect(hostWebSocketUrl('sidebar/ws/sidechat', PROXY).href)
+      .toBe('wss://host.example.test/dataops/proxy/3080/sidebar/ws/sidechat')
+  })
+
+  it('keeps every plain path once the channel retires', async () => {
+    vi.stubGlobal('__DSH_REMOTE_CHANNEL_BOOT__', {})
+    vi.unstubAllGlobals()
+    expect(channelRoutePrefix()).toBe('')
+    await withPageBase(PROXY, () => {
+      expect(downloadUrl(scope, '/ws/a.bin'))
+        .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fa.bin&cwd=%2Fws&download=1')
+    })
   })
 
   it('exposes the same resolution to consumer plugins through the service', async () => {
