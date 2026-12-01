@@ -3,7 +3,6 @@
  * the guide's "More" menu renders it inside a dialog. Both act on the same
  * catalog/order/visibility vocabulary.
  */
-import { createElement } from 'react'
 import {
   IconChevronDownOutlineRegular,
   IconChevronUpOutlineRegular,
@@ -11,6 +10,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 import type { NativeGuideEntry } from './guide-catalog.ts'
+import { GuideEntryIcon } from './guide-icon.tsx'
 import { t } from '../locales.ts'
 import { ToggleSwitch } from '../ui/index.ts'
 import { GuideRowsInput } from './guide-rows.tsx'
@@ -35,7 +35,7 @@ export function GuideOrderList({ entries, hidden, onMove, onToggle }: GuideOrder
         return (
           <div className={clsx(css.orderRow, !shown && css.orderRowHidden)} key={entry.key}>
             <span className={css.orderIcon} aria-hidden="true">
-              {entry.icon === undefined ? null : createElement(entry.icon, { size: 16 })}
+              <GuideEntryIcon icon={entry.icon} />
             </span>
             <span className={css.orderText}>
               <span className={css.orderTitle}>{title}</span>

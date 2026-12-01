@@ -6,6 +6,8 @@
 
 ### Unreleased
 
+- Start-page cards, the More menu, and the card list in Settings now show the host's cube icon when a third-party plugin omits its own. [#1268](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1268)
+
 - ✨ **"Generate commit message" no longer always fails on session-routed providers such as opencode-go** ([#1278](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1278)): `git.suggest-message` called `ctx.llm.stream` without a `sessionId`, and the adapter only writes transport metadata when that field is present — opencode.ai's gateway requires the `x-opencode-session` header and answers `400 MissingSessionID` without it, so this one auxiliary call failed every time (direct OpenAI / DeepSeek endpoints ignore the header, which is why it went unnoticed). The route now passes the conversation's session id through, and the empty-message branch carries `finish.failure.message`, so the error is no longer just `finish=error` and the real 400 reason is visible.
   - 🧪 Tests: `tests/git-suggest-route.spec.ts` adds two cases — `llm.stream` receives the request's own session id, and a failing finish puts the provider's text into the error message (`finish=error: …`).
 
