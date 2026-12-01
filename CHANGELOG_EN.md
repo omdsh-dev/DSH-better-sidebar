@@ -6,6 +6,8 @@
 
 ### Unreleased
 
+- 🩹 **UTF-16/UTF-32 paged previews render correctly on the first open** ([#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)): the first page keeps complete encoded line breaks, so later pages start on character boundaries and show the same content before and after a refresh.
+
 - **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **The start page and sidebar card settings** now display plain-text descriptions from third-party cards. Other cards remain available when a description is invalid or fails to load. [#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)

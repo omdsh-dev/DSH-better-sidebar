@@ -4,6 +4,8 @@
 
 ### 未发布
 
+- 🩹 **UTF-16/UTF-32 文件首次分页预览不再乱码**（[#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)）：首次加载也按实际编码保留完整换行，后续页不会从半个字符开始；第一次打开与刷新后的内容保持一致。
+
 - **减少后台编辑器的布局开销**。原生编辑器页签隐藏时暂停插件的尺寸观察和布局测量，重新显示时恢复测量并保留未保存编辑。[#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **开始页和侧栏卡片设置**现在可以显示第三方卡片提供的纯文本说明。某张卡片的说明无效或读取失败时，其余卡片仍可正常使用。[#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)
