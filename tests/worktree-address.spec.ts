@@ -180,6 +180,23 @@ describe('address base (worktree sessions)', () => {
     expect(resolveAddressPath('/repo', 'a\\b.ts')).toBe('/repo/a\\b.ts')
   })
 
+  it('strips a stray root separator before a Windows drive letter (#1304)', () => {
+    // Chat links and model output spell Windows paths POSIX-style
+    // (`/E:/repo/README.md`) or with a leading backslash (`\E:\repo\...`).
+    // Windows file names cannot contain `:`, so the drive letter is never a
+    // literal child of the root: both spellings must fold to `E:\repo\...`.
+    expect(resolveAddressPath('E:\\Repository\\Github\\dbx-readme', '/E:/Repository/Github/dbx-readme/README.md'))
+      .toBe('E:\\Repository\\Github\\dbx-readme\\README.md')
+    expect(resolveAddressPath('E:\\Repository\\Github\\dbx-readme', '\\E:\\Repository\\Github\\dbx-readme\\README.md'))
+      .toBe('E:\\Repository\\Github\\dbx-readme\\README.md')
+    // POSIX keeps `/C:/...` as a literal root directory, not a drive path.
+    expect(resolveAddressPath('/repo', '/C:/repo/a.ts')).toBe('/C:/repo/a.ts')
+    // Already-qualified drive paths and UNC roots are left alone.
+    expect(resolveAddressPath('E:\\repo', 'E:\\repo\\a.ts')).toBe('E:\\repo\\a.ts')
+    expect(resolveAddressPath('\\\\server\\share\\repo', '\\\\server\\share\\repo\\a.ts'))
+      .toBe('\\\\server\\share\\repo\\a.ts')
+  })
+
   it('keeps a UNC prefix when folding separators (Windows + WSL workspace)', () => {
     // A UNC root is ONE path root, not a separator run: folding its `\\` into
     // `\` left a drive-root-relative path, which the host then re-anchored on

@@ -6,6 +6,9 @@
 
 ### Unreleased
 
+- 🪟 **Fix Windows drive paths being folded into `\E:\...` in chat links** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell Windows absolute paths as `/E:/repo/README.md`; `resolveAddressPath` treated the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md` and a "file not found" tab. Address parsing now strips the stray root separator before a drive letter, so both `/E:/...` and `\E:\...` resolve to `E:\...`; POSIX `/C:/...` and UNC roots are unchanged.
+  - 🧪 Tests: `tests/worktree-address.spec.ts` adds the `#1304` case covering `/E:/...`, `\E:\...`, POSIX `/C:/...` and UNC non-regression.
+
 - ✨ **"Generate commit message" no longer always fails on session-routed providers such as opencode-go** ([#1278](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1278)): `git.suggest-message` called `ctx.llm.stream` without a `sessionId`, and the adapter only writes transport metadata when that field is present — opencode.ai's gateway requires the `x-opencode-session` header and answers `400 MissingSessionID` without it, so this one auxiliary call failed every time (direct OpenAI / DeepSeek endpoints ignore the header, which is why it went unnoticed). The route now passes the conversation's session id through, and the empty-message branch carries `finish.failure.message`, so the error is no longer just `finish=error` and the real 400 reason is visible.
   - 🧪 Tests: `tests/git-suggest-route.spec.ts` adds two cases — `llm.stream` receives the request's own session id, and a failing finish puts the provider's text into the error message (`finish=error: …`).
 
