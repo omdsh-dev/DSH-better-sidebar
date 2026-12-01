@@ -20,8 +20,8 @@
  * supersedes them with the assembled message once it lands (settled rows).
  *
  * Failures: a provider/agent error used to end a turn with nothing on screen.
- * The terminal `turn/end` reason and a failed attempt's embedded finish chunk
- * both map onto one visible `error` row per turn.
+ * The last failed attempt or the turn's final error supplies one visible
+ * `error` row. Transient failures remain in their retry row.
  *
  * Deliveries: a `present` call maps onto a compact deliverables card, and the
  * authoritative `deliverables/presented` event the tool appends attaches to
@@ -145,8 +145,7 @@ export type SidechatTranscriptRow =
   /** A provider/agent FAILURE, which used to end a turn silently: either a
    *  `turn/end` carrying `reason.kind === 'error'` or a failed
    *  `assistant/attempt` (its stream's terminal `finish` chunk). One row per
-   *  turn — the attempt error and the turn/end that follows it are the same
-   *  failure. */
+   *  turn, after any retries. */
   | { kind: 'error'; seq: number; text: string }
   /** `settled` distinguishes an assembled message from a still-streaming
    *  chunk accumulation. Original content-block indexes are never compacted;
@@ -516,6 +515,13 @@ function attachmentsEqual(a: readonly SidechatAttachment[] | undefined, b: reado
   })
 }
 
+/** Only a retry that can produce a retry row supersedes the failed attempt. */
+function isRetryRecord(data: Record<string, unknown>): data is Record<string, unknown> & { retryId: string; retry: number } {
+  const { retryId, retry } = data
+  return typeof retryId === 'string' && retryId !== ''
+    && typeof retry === 'number' && Number.isInteger(retry) && retry >= 1
+}
+
 /** The provider failure message of one `llm/retry` (`{ kind, message? }`), or
  *  undefined when the producer recorded none — the row then carries no meta. */
 function retryFailureMessage(failure: unknown): string | undefined {
@@ -825,24 +831,37 @@ function resultCard(
   return previous
 }
 
-/**
- * The human-readable text of one FAILURE reason, or undefined when the reason
- * is not an error. `turn/end` records the failure as `reason.error.message`
- * (the agent loop's own shape); an attempt's terminal `finish` chunk carries
- * the adapter-failure shape `reason.failure.message` (dsh-llm's
- * `adapterFailureChunk`). Neither present falls back to a plain string
- * rendering of the reason, so the row is never blank.
- */
-function failureText(reason: unknown): string | undefined {
+interface ProviderFailure {
+  message?: string
+  code?: string
+}
+
+/** The turn reason uses `error`; the adapter finish chunk uses `failure`. */
+function providerFailure(reason: unknown): ProviderFailure | undefined {
   if (reason === null || typeof reason !== 'object' || Array.isArray(reason)) return undefined
   const record = reason as Record<string, unknown>
   if (record.kind !== 'error') return undefined
   for (const candidate of [record.error, record.failure]) {
     if (candidate === null || typeof candidate !== 'object') continue
-    const message = (candidate as { message?: unknown }).message
-    if (typeof message === 'string' && message !== '') return message
+    const { message, code } = candidate as Record<string, unknown>
+    if (typeof message === 'string' && message !== '') {
+      return { message, ...(typeof code === 'string' && code !== '' ? { code } : {}) }
+    }
+    if (typeof code === 'string' && code !== '') return { code }
   }
-  return String(reason)
+  return {}
+}
+
+function failureText(failure: ProviderFailure): string {
+  const { message, code } = failure
+  if (message === undefined) return code ?? String(failure)
+  return code === undefined || message.includes(code) ? message : `${message} (${code})`
+}
+
+/** A matching or abbreviated turn/end can reuse the more detailed attempt. */
+function describesEnd(attempt: ProviderFailure, end: ProviderFailure): boolean {
+  return (end.code === undefined || attempt.code === end.code)
+    && (end.message === undefined || attempt.message?.includes(end.message) === true)
 }
 
 /**
@@ -852,7 +871,7 @@ function failureText(reason: unknown): string | undefined {
  * reading the finish reason instead of the text chunks. Undefined when the
  * attempt ended any other way (`stop`, `max-tokens`, `aborted`, …).
  */
-function attemptFailure(stream: unknown): string | undefined {
+function attemptFailure(stream: unknown): ProviderFailure | undefined {
   if (!Array.isArray(stream)) return undefined
   for (const record of stream) {
     if (record === null || typeof record !== 'object') continue
@@ -860,8 +879,8 @@ function attemptFailure(stream: unknown): string | undefined {
     if (entry.type !== 'chunk') continue
     const chunk = entry.chunk as { type?: unknown; reason?: unknown } | undefined
     if (chunk === null || typeof chunk !== 'object' || chunk.type !== 'finish') continue
-    const text = failureText(chunk.reason)
-    if (text !== undefined) return text
+    const failure = providerFailure(chunk.reason)
+    if (failure !== undefined) return failure
   }
   return undefined
 }
@@ -911,8 +930,7 @@ function attemptTerminal(stream: unknown): 'aborted' | 'max-tokens' | 'blocked' 
  * superseded by the assembled `assistant/message`, and tool invocations
  * render one expandable line each (arguments, paired result text, failure
  * marker; a still-executing call is marked until its result lands). A failed
- * turn renders exactly one `error` row — the attempt's stream error and the
- * `turn/end` reason are the same failure.
+ * turn renders exactly one `error` row with the final provider failure.
  * @param entries - history rows (event + host-computed view) in seq order,
  *   the live deltas of the in-flight attempt appended after the durable tail.
  * @returns display rows in log order.
@@ -935,8 +953,7 @@ export function transcriptRows(entries: readonly SidebarHistoryEntry[], prev?: r
   const presentCalls = new Map<string, { rowIndex: number; args: string | undefined }>()
   /** turn → envelope time of its `turn/start` (turn-tail duration basis). */
   const turnStarts = new Map<number, number>()
-  /** Turns that already rendered a failure row (an attempt error and the
-   *  `turn/end` that follows it are the SAME failure — one row per turn). */
+  /** Turns whose final attempt already surfaced the turn/end failure. */
   const errorTurns = new Set<number>()
   /** Turns that already rendered a terminal row (same dedupe rule: the attempt's
    *  stop/limit finish reason and the `turn/end` that repeats it are one turn). */
@@ -954,17 +971,18 @@ export function transcriptRows(entries: readonly SidebarHistoryEntry[], prev?: r
   let lastCompaction: CompactionFacts | undefined
   /** retryId → index of its retry row (a chain folds into one row). */
   const retryRows = new Map<string, number>()
-  /**
-   * Turns whose `turn/end` is in this log. Read UP FRONT (not while rows are
-   * being built) so a work row can carry its turn's settledness at creation:
-   * annotating afterwards would replace row objects on every pull and defeat
-   * the identity pass below.
-   */
-  const endedTurns = new Set<number>()
+  // Look ahead so each row is emitted in log order. A scheduled retry or a
+  // successful message supersedes the previous attempt, even on a partial pull.
+  const endedTurns = new Map<number, ProviderFailure | undefined>()
+  const latestAttempts = new Map<number, number>()
   for (const event of events) {
-    if (event.type !== 'turn/end') continue
-    const turn = (event.data as Record<string, unknown>).turn
-    if (typeof turn === 'number' && Number.isInteger(turn)) endedTurns.add(turn)
+    const data = event.data as Record<string, unknown> | null
+    if (data == null) continue
+    const turn = data.turn
+    if (typeof turn !== 'number' || !Number.isInteger(turn)) continue
+    if (event.type === 'turn/end') endedTurns.set(turn, providerFailure(data.reason))
+    else if (event.type === 'assistant/attempt') latestAttempts.set(turn, event.seq)
+    else if (event.type === 'assistant/message' || (event.type === 'llm/retry' && isRetryRecord(data))) latestAttempts.delete(turn)
   }
   /** The turn annotations of one row, from its event's `data.turn`. */
   const turnFields = (turn: unknown): { turn?: number; turnEnded?: boolean } => {
@@ -1072,10 +1090,10 @@ export function transcriptRows(entries: readonly SidebarHistoryEntry[], prev?: r
       case 'turn/end': {
         const turn = data.turn
         if (typeof turn !== 'number' || !Number.isInteger(turn)) break
-        const failure = failureText(data.reason)
+        const failure = endedTurns.get(turn)
         if (failure !== undefined && !errorTurns.has(turn)) {
           errorTurns.add(turn)
-          rows.push({ kind: 'error', seq: event.seq, text: failure })
+          rows.push({ kind: 'error', seq: event.seq, text: failureText(failure) })
         }
         // A stop or an output-limit cut is not an error, but it must not look
         // like a deliberate finish either: one terminal row per turn.
@@ -1100,16 +1118,14 @@ export function transcriptRows(entries: readonly SidebarHistoryEntry[], prev?: r
         break
       }
       case 'assistant/attempt': {
-        // A failed attempt settles durably WITHOUT a message: the visible
-        // error row is the finish chunk's reason (the turn/end that follows
-        // repeats the same failure and must not render it twice).
         const turn = data.turn
         if (typeof turn !== 'number' || !Number.isInteger(turn)) break
-        if (!errorTurns.has(turn)) {
+        if (latestAttempts.get(turn) === event.seq) {
           const failure = attemptFailure(data.stream)
-          if (failure !== undefined) {
+          const end = endedTurns.get(turn)
+          if (failure !== undefined && (!endedTurns.has(turn) || (end !== undefined && describesEnd(failure, end)))) {
             errorTurns.add(turn)
-            rows.push({ kind: 'error', seq: event.seq, text: failure })
+            rows.push({ kind: 'error', seq: event.seq, text: failureText(failure) })
           }
         }
         // A stopped / output-limit attempt settles the same way, with the same
@@ -1213,10 +1229,8 @@ export function transcriptRows(entries: readonly SidebarHistoryEntry[], prev?: r
       case 'llm/retry': {
         // One row per retryId (the producer's chain identity), so a chain of
         // attempts reads as "retried N times" instead of N silent gaps.
-        const retryId = data.retryId
-        if (typeof retryId !== 'string' || retryId === '') break
-        const retry = data.retry
-        if (typeof retry !== 'number' || !Number.isInteger(retry) || retry < 1) break
+        if (!isRetryRecord(data)) break
+        const { retryId, retry } = data
         const maxRetries = data.maxRetries
         const delayMs = data.delayMs
         const provider = data.provider
