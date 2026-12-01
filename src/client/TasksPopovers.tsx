@@ -35,7 +35,7 @@ import type { TasksAgentNode, TasksWorkflowNode } from './tasks-model.ts'
 import type { ContextDiagnosticTarget } from './context-diagnostics.ts'
 import { ContextDiagnosticsButton, diagnosticAddressOf } from './context-diagnostics-ui.tsx'
 import {
-  activityLine, AgentGlyph, WorkflowGlyph, flatten, modeLabel, nodeDotState, taskDotState,
+  activityLine, AgentGlyph, agentModelLabels, WorkflowGlyph, flatten, modeLabel, nodeDotState, taskDotState,
   taskStatusLabel, taskTone, workflowStatusKey,
 } from './tasks-shared.tsx'
 import { elapsedMs, totalTokens } from './session-metrics.ts'
@@ -214,6 +214,7 @@ export function AgentNodePopover(props: {
   const { node, onJump, onOpenTask } = props
   /** The row's mode word; `unknown` claims no mode and this row is omitted. */
   const nodeMode = modeLabel(node.mode)
+  const model = agentModelLabels(node)
   const liveText = node.live?.text !== undefined ? flatten(node.live.text) : undefined
   /** Tokens the node's own session was billed for (host projection). */
   const usage = node.metrics?.usage
@@ -263,6 +264,11 @@ export function AgentNodePopover(props: {
         <PopRow label={t('tasksNodeState')}>
           <StateDot state={nodeDotState(node.state)} size={6} /> {t(stateKey(node.state))}
         </PopRow>
+        {model !== undefined && (
+          <PopRow label={t('tasksNodeModel')} mono>
+            <span className={css.popModel}>{model.route}</span>
+          </PopRow>
+        )}
         {nodeMode !== undefined && (
           <PopRow label={t('tasksNodeMode')}>{nodeMode}</PopRow>
         )}
