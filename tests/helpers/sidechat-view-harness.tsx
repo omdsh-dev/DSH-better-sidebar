@@ -105,6 +105,8 @@ export interface SidechatHarness {
   /** Extra view props merged over the defaults at mount() — the seam for the
    *  view's configurable behavior (`submitKey`). Set before mount(). */
   extraProps: Record<string, unknown>
+  /** Re-render the mounted view with the current extraProps. */
+  rerender: () => void
   /** A promise the `sidechat.prompt` route awaits before it answers, or null
    *  for an immediate answer. Settable at any time: a spec holds a send IN
    *  FLIGHT (the promise is what makes the request outlive the interaction),
@@ -132,7 +134,10 @@ function jsonResponse(value: unknown): Response {
  * event-poking surface. Call it from `beforeEach`, and `cleanup()` from
  * `afterEach`.
  */
-export function installSidechatHarness(overrides: Partial<SidechatWire> = {}): SidechatHarness {
+export function installSidechatHarness(
+  overrides: Partial<SidechatWire> = {},
+  services: Readonly<Record<string, unknown>> = {},
+): SidechatHarness {
   const wire: SidechatWire = {
     events: [],
     live: [],
@@ -188,7 +193,7 @@ export function installSidechatHarness(overrides: Partial<SidechatWire> = {}): S
 
   const ctx = {
     sessions: { list: store },
-    get: (key: string) => (key === 'betterSidebar' ? host : undefined),
+    get: (key: string) => (key === 'betterSidebar' ? host : services[key]),
   } as unknown as Context
 
   const tab: SidebarTab = { id: 'tab1', type: 'sidechat', title: '线程一', meta: { threadId: 't1' } }
@@ -213,6 +218,9 @@ export function installSidechatHarness(overrides: Partial<SidechatWire> = {}): S
     mount: () => {
       mounted = renderRoot(createElement(SideChatView, { ...props, ...extraProps }))
       return mounted
+    },
+    rerender: () => {
+      mounted?.rerender(createElement(SideChatView, { ...props, ...extraProps }))
     },
     flush: async (rounds = 2) => {
       for (let round = 0; round < rounds; round += 1) await act(async () => {})
