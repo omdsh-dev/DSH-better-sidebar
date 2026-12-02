@@ -65,12 +65,15 @@ export function SidechatApproval({ ctx, approval, read, history }: {
   const copy = locale.bind('approval')
   const title = copy('escalation', { toolName: approval.toolName })
   const reason = approval.displayReason === undefined ? approval.reason : locale.resolveText(approval.displayReason)
-  // Like the host approval detail, show the matched call's command if its
-  // arguments are available, even when the transcript's work rows are folded.
-  const call = approval.callId === undefined ? undefined : history.find(({ event }) =>
-    event.type === 'tool/call' && event.data.callId === approval.callId)
-  const args = call?.event.data.arguments
-  const command = typeof args === 'string' ? parseArgsObject(args)?.command : undefined
+  // The PTC start carries the command while its subcall is still waiting
+  // for approval. Its settlement event arrives after the decision.
+  const callId = approval.callId
+  const call = callId === undefined ? undefined : history.find(({ event }) =>
+    (event.type === 'tool/call' && event.data.callId === callId)
+    || (event.type === 'tool/ptc-dispatch-start' && event.data.subCallId === callId))
+  const rawArgs = call?.event.data.arguments
+  const args = typeof rawArgs === 'string' ? parseArgsObject(rawArgs) : rawArgs
+  const command = args !== null && typeof args === 'object' && 'command' in args ? args.command : undefined
 
   const answer = async (decision: Decision): Promise<void> => {
     if (read() !== approval || !approval.answerable || submitting) return

@@ -48,6 +48,24 @@ describe('SideChatView tool approvals', () => {
         type: 'tool/call', seq: 2, time: 100,
         data: { name: 'bash', callId: 'tool-for-approval', arguments: JSON.stringify({ command: 'printf "<button>"' }) },
       },
+      {
+        type: 'tool/call', seq: 3, time: 110,
+        data: { name: 'run_code', callId: 'program-call', arguments: '{"code":"test code"}' },
+      },
+      {
+        type: 'tool/ptc-dispatch-start', seq: 4, time: 120,
+        data: {
+          name: 'bash', rootCallId: 'program-call', parentCallId: 'program-call', subCallId: 'program-call:ptc:1',
+          arguments: { command: 'pwd' },
+        },
+      },
+      {
+        type: 'tool/ptc-dispatch-start', seq: 5, time: 130,
+        data: {
+          name: 'bash', rootCallId: 'program-call', parentCallId: 'program-call', subCallId: 'program-call:ptc:2',
+          arguments: { command: 'printf "<child>"' },
+        },
+      },
     ]
     view = harness.mount()
     await harness.flush()
@@ -140,5 +158,13 @@ describe('SideChatView tool approvals', () => {
       reject.click()
     })
     expect(child.answer).not.toHaveBeenCalled()
+  })
+
+  it('shows the command of the exact pending tool subcall before it completes', async () => {
+    const child = { ...request('t1', 'child'), toolName: 'bash', callId: 'program-call:ptc:2' }
+    act(() => publish(child))
+    expect(view.container.querySelector('[data-sidechat-approval] code')?.textContent).toBe('printf "<child>"')
+    await act(async () => { action('Reject').click() })
+    expect(child.answer).toHaveBeenCalledExactlyOnceWith('rejected')
   })
 })
