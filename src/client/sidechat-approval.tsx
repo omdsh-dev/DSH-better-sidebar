@@ -1,7 +1,8 @@
 import { useCallback, useId, useState, useSyncExternalStore } from 'react'
 import { Button } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context, SidebarLocaleService } from '../context-types.ts'
+import type { Context, SidebarHistoryEntry, SidebarLocaleService } from '../context-types.ts'
 import { t } from './locales.ts'
+import { parseArgsObject } from './sidechat-transcript.ts'
 import css from './SideChatView.module.css'
 
 type Decision = 'allowed-once' | 'rejected'
@@ -12,6 +13,7 @@ interface PendingApproval {
   readonly key: string
   readonly sessionId: string
   readonly toolName: string
+  readonly callId?: string
   readonly reason?: string
   readonly displayReason?: { readonly en: string; readonly [locale: string]: string }
   readonly answerable: boolean
@@ -48,10 +50,11 @@ export function useSidechatApproval(ctx: Context, threadId: string | undefined) 
 }
 
 /** Answer the existing request, without opening or retargeting a host session. */
-export function SidechatApproval({ ctx, approval, read }: {
+export function SidechatApproval({ ctx, approval, read, history }: {
   ctx: Context
   approval: PendingApproval
   read: () => PendingApproval | undefined
+  history: readonly SidebarHistoryEntry[]
 }) {
   const titleId = useId()
   const [submitting, setSubmitting] = useState(false)
@@ -62,6 +65,12 @@ export function SidechatApproval({ ctx, approval, read }: {
   const copy = locale.bind('approval')
   const title = copy('escalation', { toolName: approval.toolName })
   const reason = approval.displayReason === undefined ? approval.reason : locale.resolveText(approval.displayReason)
+  // Like the host approval detail, show the matched call's command if its
+  // arguments are available, even when the transcript's work rows are folded.
+  const call = approval.callId === undefined ? undefined : history.find(({ event }) =>
+    event.type === 'tool/call' && event.data.callId === approval.callId)
+  const args = call?.event.data.arguments
+  const command = typeof args === 'string' ? parseArgsObject(args)?.command : undefined
 
   const answer = async (decision: Decision): Promise<void> => {
     if (read() !== approval || !approval.answerable || submitting) return
@@ -81,6 +90,7 @@ export function SidechatApproval({ ctx, approval, read }: {
     <div className={css.sidechatApproval} data-sidechat-approval="" role="group" aria-labelledby={titleId}>
       <strong id={titleId}>{title}</strong>
       {reason !== undefined && <div>{reason}</div>}
+      {typeof command === 'string' && command !== '' && <code>{command}</code>}
       <div className={css.sidechatApprovalActions}>
         <Button type="button" variant="outline" disabled={disabled} onClick={() => void answer('rejected')}>{copy('reject')}</Button>
         <Button type="button" variant="primary" disabled={disabled} onClick={() => void answer('allowed-once')}>{copy('allowOnce')}</Button>

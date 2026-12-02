@@ -11,6 +11,7 @@ function request(sessionId: string, key: string) {
     key,
     sessionId,
     toolName: 'example_tool',
+    callId: 'tool-for-approval',
     reason: 'Example tool needs permission',
     answerable: true,
     answer: vi.fn(async () => {}),
@@ -41,6 +42,13 @@ describe('SideChatView tool approvals', () => {
       },
       locale: { bind: () => (key: string) => copy[key] },
     })
+    harness.wire.events = [
+      { type: 'tool/call', seq: 1, time: 100, data: { name: 'bash', callId: 'other-tool', arguments: '{"command":"pwd"}' } },
+      {
+        type: 'tool/call', seq: 2, time: 100,
+        data: { name: 'bash', callId: 'tool-for-approval', arguments: JSON.stringify({ command: 'printf "<button>"' }) },
+      },
+    ]
     view = harness.mount()
     await harness.flush()
   })
@@ -70,6 +78,8 @@ describe('SideChatView tool approvals', () => {
     expect(view.container.querySelector('[data-sidechat-approval]')).toBeNull()
     act(() => publish(parent, child, other))
     expect(view.container.textContent).toContain(child.reason)
+    const card = view.container.querySelector('[data-sidechat-approval]')
+    expect(card?.querySelector('code')?.textContent).toBe('printf "<button>"')
 
     await act(async () => { action('Allow once').click() })
     expect(child.answer).toHaveBeenCalledExactlyOnceWith('allowed-once')
