@@ -1266,4 +1266,10 @@ export const es: Record<string, string> = {
   clueTabWorkspaceAria: "Cambiar el espacio de trabajo de exploración",
   clueDetailUnsaved: "Cambios sin guardar: guárdalos primero o descártalos desde el pie de página.",
   clueDetailDiscard: "Descartar cambios",
+  viewerDrawio: 'draw.io',
+  drawioNoContent: 'La vista previa de draw.io necesita el archivo completo',
+  drawioLargeFile: 'Este archivo es demasiado grande para la vista previa lateral ({size} bytes)',
+  drawioMalformed: 'No es un archivo draw.io válido',
+  drawioCannotRender: 'No se pudo representar este diagrama de draw.io',
+  drawioPreviewAlt: 'Diagrama de draw.io: {name}',
 }
