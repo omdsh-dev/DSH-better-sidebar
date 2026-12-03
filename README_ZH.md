@@ -126,6 +126,15 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 `ctx.betterSidebar` 向所有插件开放 `registerTab` / `registerFileViewer` / `registerFileIcon` / `registerFileAction` / `registerTabAction` 五个扩展点，内置 6 tab + 5 viewer 与第三方插件走同一套 API。GitHub topic [`dsh-better-sidebar`](https://github.com/topics/dsh-better-sidebar) 下已有 **30+ 生态插件**；完整接入文档见 **[docs/external-plugin-guide.md](./docs/external-plugin-guide.md)**。
 
+侧边对话另有一个**退役出口**：`ctx.betterSidebar.forgetSidechatThread(sessionId)`。
+
+侧边对话页会记住每个主会话「上次所在的线程」，关闭标签页后重开时据此恢复原对话（v0.34.0-alpha.1 起不再归档，正是为了守住这一点）。如果你的插件会**主动退休**某条侧边对话——例如"每次提问新开一条、旧的归档，同一时刻只留一条"——归档后请调用它清掉这条记忆，否则重开侧边对话会把已经退休的那条接回来：
+
+```ts
+ctx.betterSidebar.forgetSidechatThread(sessionId)  // 只清"上次线程"记忆，不动线程与归档状态
+```
+
+
 ```ts
 import type {} from 'dsh-better-sidebar'  // 触发 ctx.betterSidebar 类型合并
 export const inject = ['betterSidebar']

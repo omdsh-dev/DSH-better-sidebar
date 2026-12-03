@@ -126,6 +126,15 @@ If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bett
 
 `ctx.betterSidebar` offers five extension points to every plugin — `registerTab` / `registerFileViewer` / `registerFileIcon` / `registerFileAction` / `registerTabAction`; the built-in 6 tabs + 5 viewers use the very same API. The GitHub topic [`dsh-better-sidebar`](https://github.com/topics/dsh-better-sidebar) already lists **30+ ecosystem plugins**; the full integration guide is at **[docs/external-plugin-guide.md](./docs/external-plugin-guide.md)**.
 
+Side chat adds one **retirement exit**: `ctx.betterSidebar.forgetSidechatThread(sessionId)`.
+
+The side-chat page remembers which thread each main session was last bound to and restores it when the tab is reopened (since v0.34.0-alpha.1 a closed tab no longer archives the thread, precisely so that reopen keeps working). If your plugin **retires** a side chat on the user's behalf — "one ask at a time, archive the old one" — call this after archiving, or reopening the side chat hands the retired thread back:
+
+```ts
+ctx.betterSidebar.forgetSidechatThread(sessionId)  // drops only the "last thread" hint, nothing else
+```
+
+
 ```ts
 import type {} from 'dsh-better-sidebar'  // triggers the ctx.betterSidebar type merge
 export const inject = ['betterSidebar']
