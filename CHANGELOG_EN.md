@@ -6,6 +6,8 @@
 
 ### Unreleased
 
+- **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
+
 - **The start page and sidebar card settings** now display plain-text descriptions from third-party cards. Other cards remain available when a description is invalid or fails to load. [#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)
 
 - 🪟 **The start page's Reorder arrows no longer snap back, and rapid presses accumulate** ([#1339](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1339)): every press used to fire its own settings write while a write took seconds; the reply (or the settings refresh that followed it) still carried the order from before the press, so the list was overwritten, and two fast presses computed the same next order from one render. A press now lands in the local store first (two presses inside one render accumulate one place each), a burst becomes a single write, and a reply only adopts the rest of the document — the order, visibility, row count and switches this dialog writes stay local. The 4–6 s settings round trip is a host-side property tracked separately.
