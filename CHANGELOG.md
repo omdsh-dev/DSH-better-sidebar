@@ -15,6 +15,8 @@
 
 - **修复线索文件搜索、分享导入和 Windows 工具安装**。文件搜索还有下一页时不再提前显示最终总数。线索存储路径被普通文件占用时，导入预览会报告存储错误。Windows 安装依赖时优先使用系统自带的 tar，以支持带盘符的归档路径和 ZIP 包。[#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
 
+- 修复从压缩过的会话新建侧聊后无法重新打开的问题。如果缩短历史会丢掉模型重试所需的请求记录，新侧聊会保留完整的继承历史。[#1158](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1158)
+
 ### v0.34.0-alpha.2
 
 - 🧪 **DSH 0.2.3-alpha.3（alpha 线）适配**：14 条 DSH peer 与 `engines.dsh` 抬到 `0.2.3-alpha.3`，Cordis 依赖线同步到 `4.2.0-alpha.2`。宿主把 Client 包的浏览器实现移到了 `./client` 子路径，插件的组件引入与构建外部表随之上移；子会话描述符只接受 `mode/provider/label`，侧边对话的模型选择改由子会话自己的 `model/selection` 事件承载。这一版只服务 0.2.3-alpha.3+，仍在 0.2.3-alpha.2 的宿主请固定 v0.34.0-alpha.1。
