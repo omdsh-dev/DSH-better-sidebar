@@ -45,6 +45,22 @@ export function addressBaseOf(ctx: Context, sessionId: string | undefined): stri
 }
 
 /**
+ * Fold a Windows drive path that carries a stray root separator.
+ *
+ * Windows file names cannot contain `:`, so a drive letter directly under a
+ * root separator (`/E:/repo/a.ts`, `\E:\repo\a.ts`) can never be a literal
+ * path: it is a model/chat-spelled drive path that picked up a stray leading
+ * separator. Fold it back to the fully qualified spelling before resolving.
+ * POSIX bases keep `/C:/...` untouched — there it is a legal root directory.
+ *
+ * @param path - a path that may carry a stray root separator before a drive.
+ * @returns the path with that stray separator removed.
+ */
+export function stripSlashedDrive(path: string): string {
+  return path.replace(/^[\\/]([A-Za-z]:[\\/])/, '$1')
+}
+
+/**
  * Resolve an address's path against its base, spelled the way the base is.
  *
  * The address grammar is `/`-separated on every platform, so joining one onto
@@ -70,7 +86,8 @@ export function addressBaseOf(ctx: Context, sessionId: string | undefined): stri
  * @returns the resolved path in `base`'s separator style.
  */
 export function resolveAddressPath(base: string | undefined, path: string): string {
-  const resolved = resolveSidebarPath(base, path)
+  const normalized = base !== undefined && base.includes('\\') ? stripSlashedDrive(path) : path
+  const resolved = resolveSidebarPath(base, normalized)
   if (base === undefined || !base.includes('\\')) return resolved
   const folded = resolved.replace(/[/\\]+/g, '\\')
   return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : folded
