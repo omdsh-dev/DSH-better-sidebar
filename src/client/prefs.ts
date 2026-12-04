@@ -18,6 +18,10 @@ import {
   SIDECHAT_PREFS_ID,
   SIDECHAT_SUBMIT_KEY_SETTING,
   SIDECHAT_TABS_SETTING,
+  TIMELINE_AUTO_FOLD_DONE_SETTING,
+  TIMELINE_FOLD_LEVEL_SETTING,
+  TIMELINE_PREFS_ID,
+  TIMELINE_TAKEOVER_SETTING,
   isCluePacksMentionEnabled,
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
@@ -25,11 +29,14 @@ import {
   parseSidechatEngine,
   parseSidechatSubmitKey,
   parseSidechatTabsMode,
+  parseTimelineFoldLevel,
+  parseTimelineTakeover,
   type ClueWindowSurface,
   type SidebarPrefs,
   type SidechatEngine,
   type SidechatSubmitKey,
   type SidechatTabsMode,
+  type TimelineFoldLevel,
 } from '../prefs-shared.ts'
 
 export {
@@ -237,6 +244,17 @@ export function sidechatSubmitKeyOf(prefs: SidebarPrefs): SidechatSubmitKey {
  */
 export function sidechatTabsModeOf(prefs: SidebarPrefs): SidechatTabsMode {
   return parseSidechatTabsMode(prefs.pluginSettings[SIDECHAT_PREFS_ID]?.[SIDECHAT_TABS_SETTING])
+}
+
+/** Whether Better Sidebar covers the official Timeline tab body. */
+export function timelineTakeoverOf(prefs: SidebarPrefs): boolean {
+  return parseTimelineTakeover(prefs.pluginSettings[TIMELINE_PREFS_ID]?.[TIMELINE_TAKEOVER_SETTING])
+}
+
+/** Configured auto-fold level for completed Timeline tasks (`stage` | `leaf` | `none`). */
+export function timelineFoldLevelOf(prefs: SidebarPrefs): TimelineFoldLevel {
+  const bag = prefs.pluginSettings[TIMELINE_PREFS_ID]
+  return parseTimelineFoldLevel(bag?.[TIMELINE_FOLD_LEVEL_SETTING], bag?.[TIMELINE_AUTO_FOLD_DONE_SETTING])
 }
 
 /**

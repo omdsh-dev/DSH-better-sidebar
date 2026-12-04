@@ -37,6 +37,7 @@ import { api, call } from './api.ts'
 import { insertReferenceOrText } from './conversation-draft.ts'
 import { openSelectionSidechat } from './selection-sidechat.tsx'
 import { registerOfficialSidechatCover, sidechatUsesOfficialEngine, startSideConversation } from './sidechat-official.tsx'
+import { registerOfficialTimelineCover } from './timeline/official-cover.tsx'
 import { selectionSettingsOf } from '../selection-settings.ts'
 import { serializeClueToken } from '../clues/context/tokens.ts'
 import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/selection-actions.tsx'
@@ -264,6 +265,12 @@ export function apply(ctx: Context): void {
   ctx.effect(
     () => registerOfficialSidechatCover(ctx),
     'dsh-better-sidebar: official side-chat cover',
+  )
+  // Cover the OFFICIAL Timeline tab's body (`sidebar.right.pane.tab` keyed at
+  // `@deepseek-ai/dsh-timeline`, priority -1) when enabled in settings.
+  ctx.effect(
+    () => registerOfficialTimelineCover(ctx, sidebarStore),
+    'dsh-better-sidebar: official timeline cover',
   )
   ctx.effect(() => {
     let active = true

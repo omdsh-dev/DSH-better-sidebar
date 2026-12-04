@@ -304,6 +304,35 @@ export function parseClueWindowSurface(value: unknown): ClueWindowSurface {
   return value === 'floating' ? 'floating' : CLUE_WINDOW_SURFACE_DEFAULT
 }
 
+// ── Timeline official-tab takeover preferences ──────────────────────────────
+
+/** The Timeline feature's plugin-owned settings key under `pluginSettings`. */
+export const TIMELINE_PREFS_ID = 'timeline'
+
+/** Whether Better Sidebar covers the official Timeline tab body. */
+export const TIMELINE_TAKEOVER_SETTING = 'takeover'
+export const TIMELINE_TAKEOVER_DEFAULT = true
+
+/** Auto-fold aggressiveness for completed Timeline tasks (`stage` = highest). */
+export const TIMELINE_FOLD_LEVEL_SETTING = 'foldLevel'
+export type TimelineFoldLevel = 'stage' | 'leaf' | 'none'
+export const TIMELINE_FOLD_LEVEL_DEFAULT: TimelineFoldLevel = 'stage'
+
+/** Legacy boolean key kept for backward-compatible pref reads. */
+export const TIMELINE_AUTO_FOLD_DONE_SETTING = 'autoFoldDone'
+
+/** Normalize a stored Timeline takeover flag (absent or non-false = enabled). */
+export function parseTimelineTakeover(value: unknown): boolean {
+  return value !== false
+}
+
+/** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
+export function parseTimelineFoldLevel(value: unknown, legacyAutoFoldDone?: unknown): TimelineFoldLevel {
+  if (value === 'stage' || value === 'leaf' || value === 'none') return value
+  if (legacyAutoFoldDone === false) return 'none'
+  return TIMELINE_FOLD_LEVEL_DEFAULT
+}
+
 /** The stock exclude list (VS Code ships a similar files.exclude default). */
 export const EXPLORER_EXCLUDE_DEFAULTS: readonly string[] = ['.DS_Store', 'Thumbs.db']
 
