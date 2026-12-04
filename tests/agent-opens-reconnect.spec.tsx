@@ -109,8 +109,16 @@ afterEach(() => {
 })
 
 describe('agent-opens push socket', () => {
+  it('does not open a socket when unmounted before the initial timer fires', () => {
+    const mounted = mountFeeds()
+    mounted.unmount()
+    vi.advanceTimersByTime(0)
+    expect(FakeSocket.instances).toHaveLength(0)
+  })
+
   it('connects to the session-scoped endpoint', () => {
     const mounted = mountFeeds()
+    vi.advanceTimersByTime(0)
     expect(FakeSocket.instances).toHaveLength(1)
     expect(socketAt(0).url).toContain('/sidebar/ws/agent-opens')
     expect(socketAt(0).url).toContain('sessionId=session-1')
@@ -119,6 +127,7 @@ describe('agent-opens push socket', () => {
 
   it('sends a heartbeat every interval once open, and nothing before', () => {
     const mounted = mountFeeds()
+    vi.advanceTimersByTime(0)
     const socket = socketAt(0)
 
     vi.advanceTimersByTime(60_000)
@@ -141,6 +150,7 @@ describe('agent-opens push socket', () => {
   it('never stops reconnecting after repeated successful connections (#836)', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     const mounted = mountFeeds()
+    vi.advanceTimersByTime(0)
 
     // Three connections that each OPEN, deliver a frame and then drop — the
     // failure series must restart every time instead of accumulating into a stop.
@@ -162,6 +172,7 @@ describe('agent-opens push socket', () => {
 
   it('backs off exponentially for attempts that never open, and never gives up', () => {
     const mounted = mountFeeds()
+    vi.advanceTimersByTime(0)
 
     socketAt(0).drop()
     vi.advanceTimersByTime(1_999)
@@ -193,6 +204,7 @@ describe('agent-opens push socket', () => {
 
   it('stops reconnecting after unmount', () => {
     const mounted = mountFeeds()
+    vi.advanceTimersByTime(0)
     socketAt(0).drop()
     vi.advanceTimersByTime(2_000)
     expect(FakeSocket.instances).toHaveLength(2)

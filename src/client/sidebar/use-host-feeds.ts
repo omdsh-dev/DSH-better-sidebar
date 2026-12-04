@@ -250,7 +250,8 @@ export function useHostFeeds(feeds: {
       }
       socket.onerror = () => { socket?.close() }
     }
-    connect()
+    // Let effects cleaned up in the same turn cancel before opening a socket.
+    retry = window.setTimeout(connect, 0)
     return () => {
       closed = true
       stopHeartbeat()
