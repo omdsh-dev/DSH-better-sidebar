@@ -2,7 +2,7 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
-### 未发布
+### v0.34.0-alpha.3
 
 - ✨ **增强版「时间线」Tab（替代官方 Timeline 界面）**：当安装官方 `@deepseek-ai/dsh-timeline` 插件时，自动在原位接管其右侧栏页签体，保留官方全部数据源、`timeline_*` 工具、报告调度、`TaskDock` 进度条、对话内进展卡片与 `/timeline` 命令入口，采用全套侧边栏统一 UI 组件重构为「统一任务层级 + 时间脉络」视图：
   - 🌲 **统一任务层级视图（串行树 + 原生并行泳道）**：整合为单一清晰视图，L0 计划总览展示状态徽章、连续分段进度条、真实活跃工作时长与剩余时间预估；L1 主阶段采用抬升标题栏与 `2px` 底部进度线，L2+ 串行子任务保留清晰树形折线，并行任务组原地并排展开为双栏泳道（窄屏自动回落单栏）；支持页内快速切换折叠等级与行内悬停暂停/继续、快速讨论。

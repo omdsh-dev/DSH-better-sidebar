@@ -4,7 +4,7 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
-### Unreleased
+### v0.34.0-alpha.3
 
 - ✨ **Enhanced Timeline Tab (in-place replacement for official Timeline UI)**: when `@deepseek-ai/dsh-timeline` is active, Better Sidebar shadows its right-sidebar tab body while keeping all official data, `timeline_*` tools, report scheduling, composer `TaskDock`, in-chat progress cards, and `/timeline` command intact, rebuilt on Better Sidebar's unified UI kit:
   - 🌲 **Unified Task Hierarchy (Serial Tree + Native Parallel Swimlanes)**: one cohesive task view with an L0 plan overview (status badge, segmented progress bar, active-work duration, and pace ETA), elevated L1 stage bars with 2px progress underlines, crisp L2+ serial tree elbows, and in-place side-by-side parallel swimlanes for `parallel` groups (auto-stacking on narrow widths), plus inline hover pause/resume, quick comment, and fold-level switching.
