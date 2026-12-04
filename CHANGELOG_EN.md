@@ -4,6 +4,10 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- **Reduce redundant work while typing in Side Chat**: recompute save/resume flags only when the bound thread's durable history changes, and reuse rewritten parent-context text while drafting or toggling its disclosure. This is not a confirmed fix for native renderer crashes during IME composition.
+
 ### v0.34.0-alpha.3
 
 - ✨ **Enhanced Timeline Tab (in-place replacement for official Timeline UI)**: when `@deepseek-ai/dsh-timeline` is active, Better Sidebar shadows its right-sidebar tab body while keeping all official data, `timeline_*` tools, report scheduling, composer `TaskDock`, in-chat progress cards, and `/timeline` command intact, rebuilt on Better Sidebar's unified UI kit:

@@ -603,6 +603,17 @@ function ForkBlock(props: {
   // toggle event — the only reliable report of a native open/close — is the
   // single source of truth.
   const [open, setOpen] = useState(false)
+  // The disclosure stays mounted while collapsed. Draft updates and toggles
+  // must not repeat the inherited exchange's session-scoped prose passes.
+  const { user, answer, rewrite } = props
+  const userText = useMemo(
+    () => user === undefined ? undefined : rewrite(user),
+    [user, rewrite],
+  )
+  const answerText = useMemo(
+    () => answer === undefined || answer === '' ? answer : rewrite(answer),
+    [answer, rewrite],
+  )
   return (
     <details
       className={css.sidechatForkPoint}
@@ -626,20 +637,20 @@ function ForkBlock(props: {
       {/* The body stays mounted (a closed `<details>` hides it natively), so
           expanding costs no refetch and the exchange is already there. */}
       <div className={css.sidechatForkPointBody}>
-        {props.user === undefined
+        {userText === undefined
           ? null
           : (
             // The same presentation block a user row renders, so the inherited
             // question can never drift from the thread's own bubbles.
             <div className={css.sidechatUser} data-sidechat-fork-question="">
-              <MarkdownText {...markdownTextProps(props.rewrite(props.user), props.labels)} />
+              <MarkdownText {...markdownTextProps(userText, props.labels)} />
             </div>
           )}
-        {props.answer === undefined || props.answer === ''
+        {answerText === undefined || answerText === ''
           ? null
           : (
             <div className={css.sidechatAssistant}>
-              <MarkdownText {...markdownTextProps(props.rewrite(props.answer), props.labels)} />
+              <MarkdownText {...markdownTextProps(answerText, props.labels)} />
             </div>
           )}
         {/* The same line closes the block: the inherited context stops here, so
@@ -1251,6 +1262,8 @@ export function SideChatView(props: {
     cwd: scope.cwd,
     allLocalFiles: true,
   })
+  /** The media URL base the rewrite bakes into image destinations. */
+  const transportBase = hostTransportBase()
   /**
    * The prose pass every row runs before rendering: LOCAL image destinations
    * become absolute `/sidebar/file` media URLs FIRST (the host renderer only
@@ -1262,12 +1275,10 @@ export function SideChatView(props: {
    */
   const rewriteChatText = useCallback(
     (text: string): string => rewriteChatLinks(
-      rewriteProseLocalImageUrls(text, scope, scope.cwd, hostTransportBase()),
+      rewriteProseLocalImageUrls(text, scope, scope.cwd, transportBase),
     ),
-    [rewriteChatLinks, scope],
+    [rewriteChatLinks, scope, transportBase],
   )
-  /** The media URL base the rewrite bakes into image destinations. */
-  const transportBase = hostTransportBase()
   /**
    * The row-level prose pass, memoized by ROW OBJECT: the transcript reuses an
    * unchanged row's object across updates (`sidechat-transcript.ts`), so a
@@ -1719,8 +1730,15 @@ export function SideChatView(props: {
   }, [echo, busy, pendingRows, rows])
   const showEcho = echo !== null && !pendingRows.some(item => item.id === echo.messageId) && !rows.some(row => row.kind === 'user' && row.messageId === echo.messageId)
 
-  const canSave = threadId !== undefined && threadHasCompletedTurn(cacheRef.current.entries)
-  const trailingPending = threadId !== undefined && threadTrailingPending(cacheRef.current.entries)
+  // Durable entries are replaced by mergeBySeq, never mutated in place.
+  // fetchThread publishes that replacement with setRevision; draft-only and
+  // live/pending-only renders keep the same array and need no history scan.
+  // Do not read the previous binding's log while its reset effect is pending.
+  const threadEntries = cacheRef.current.threadId === threadId ? cacheRef.current.entries : undefined
+  const { canSave, trailingPending } = useMemo(() => ({
+    canSave: threadId !== undefined && threadEntries !== undefined && threadHasCompletedTurn(threadEntries),
+    trailingPending: threadId !== undefined && threadEntries !== undefined && threadTrailingPending(threadEntries),
+  }), [threadId, threadEntries])
   const freshThread = threadId !== undefined && rows.length === 0
   /** Whether the transcript shows model output yet: until it does, a
    *  just-sent thread gets the immediate thinking row even before the host
