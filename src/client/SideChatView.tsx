@@ -33,6 +33,7 @@
  */
 import { SidechatImages } from './SidechatImages.tsx'
 import { useSidechatDraft, encodeSidechatImages } from './sidechat-draft.ts'
+import { SidechatApproval, useSidechatApproval } from './sidechat-approval.tsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSyncExternalStore } from 'react'
 import clsx from 'clsx'
@@ -1191,6 +1192,7 @@ export function SideChatView(props: {
 
   // The thread this tab is bound to rides tab.meta (refresh-restored).
   const threadId = sidechatThreadIdOf(tab)
+  const { approval, read: readApproval } = useSidechatApproval(ctx, visible ? threadId : undefined)
   const autoCreate = (tab.meta as { autoCreate?: unknown } | undefined)?.autoCreate === true
 
   // An archived side thread cannot run a turn: the host's archived-session gate
@@ -2373,7 +2375,7 @@ export function SideChatView(props: {
           </div>
         )}
       </div>
-      {showThinking && (
+      {showThinking && approval === undefined && (
         <div className={css.sidechatStatus}>
           <StateDot state="ongoing" size={8} />
           <span className={css.sidechatStatusText}>{t('sideChatThinking')}</span>
@@ -2388,6 +2390,15 @@ export function SideChatView(props: {
         && <div className={css.sidechatHint}>{t('sideChatPendingDrop')}</div>}
       {saved && <div className={css.sidechatHint}>{t('sideChatSaved')}</div>}
       {error !== null && <div className={css.sidechatError}>{t('sideChatError', { message: error })}</div>}
+      {approval !== undefined && (
+        <SidechatApproval
+          key={approval.key}
+          ctx={ctx}
+          approval={approval}
+          read={readApproval}
+          history={cacheRef.current.threadId === threadId ? cacheRef.current.entries : []}
+        />
+      )}
       <div className={css.sidechatComposer}>
         <input ref={fileInputRef} type="file" accept={SIDECHAT_IMAGE_MEDIA_TYPES.join(',')} multiple hidden
           aria-label={t('sideChatAddImages')} onChange={event => { addImages(Array.from(event.target.files ?? [])); event.target.value = '' }} />

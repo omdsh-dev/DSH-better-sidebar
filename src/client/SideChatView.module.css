@@ -699,6 +699,29 @@
   animation: sidechatSweep 2.6s linear infinite;
 }
 
+.sidechatApproval {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  margin: 0 8px 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 40%;
+  overflow: auto;
+}
+
+.sidechatApprovalActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
 /* ── composer (capsule card, InputBar-aligned) ──────────────────────── */
 .sidechatComposer {
   flex: none;
