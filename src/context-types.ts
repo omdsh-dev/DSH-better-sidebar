@@ -542,9 +542,8 @@ export interface SidebarSessionHandle {
 export interface SidebarSessionList {
   byId: Record<string, SidebarSessionSummary>
   /**
-   * Host-computed projection values per session (DSH 0.1.7). The only field
-   * this plugin reads is `subagentCatalog`, the direct-child list the 0.1.6
-   * runtime published as `subagentsByParent`.
+   * Host-computed projection values per session (DSH 0.1.7+), including
+   * `subagentCatalog`, the direct-child list that replaced `subagentsByParent`.
    *
    * Three facts the 0.1.6 snapshot carried are gone and must not be brought
    * back: there is no `current` session id (`ctx.sidebarRight.mounted` is the
@@ -558,10 +557,18 @@ export interface SidebarSessionList {
   projectionsBySession?: Readonly<Record<string, SidebarProjectionSnapshot>>
 }
 
+export interface SidebarModelRoute {
+  provider: string
+  model: string
+  reasoningEffort?: string
+}
+
 /** One session's projection values, as the client snapshot publishes them. */
 export interface SidebarProjectionSnapshot {
   values: {
     subagentCatalog?: readonly SidebarSubagentCatalogEntry[]
+    /** Routes recorded by the host for this session's last request and next request. */
+    modelSelection?: { lastUsed: SidebarModelRoute | null; next: SidebarModelRoute | null }
     /** The Lead Session's team board (only the team's Lead carries one). */
     agentTeam?: SidebarTeamProjection
     /** Provider-reported token usage, accumulated over the session's log. */

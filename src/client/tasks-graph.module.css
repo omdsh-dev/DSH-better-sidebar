@@ -337,6 +337,10 @@
   text-overflow: ellipsis;
 }
 
+.modelText {
+  color: var(--dsw-alias-label-primary);
+}
+
 /* ── The state bar ──────────────────────────────────────────────────────── */
 
 .cardBar {
@@ -795,6 +799,11 @@
   opacity: 0.62;
 }
 
+.nodeSettled:has(.modelText),
+.treeRowSettled:has(.modelText) {
+  opacity: 0.85;
+}
+
 /* Children hang on a hairline thread, never a box. The indent is what the
    CHILD rows measure their elbow against (see .treeChild): the thread runs down
    the parent's marker column (8px row padding + half the 6px dot), so the line
@@ -1126,6 +1135,11 @@
 .popValueMono {
   font-family: var(--ds-font-family-code, monospace);
   font-size: 11px;
+}
+
+.popModel {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* A section inside a card opens with the family's one hairline: 8px of air on
