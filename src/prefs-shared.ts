@@ -23,6 +23,16 @@ export interface SidebarPrefs {
    */
   autoOpenJobs: boolean
   /**
+   * Whether a column that the background auto-activation expanded is handed
+   * back once the conversation's own activity has settled: after its live
+   * jobs and running direct subagents are gone and stay gone for
+   * `AUTO_COLLAPSE_IDLE_MS`, that column is collapsed again (its tab stays
+   * open). Only the column the plugin itself opened is owned — one the reader
+   * had already expanded is never touched, and neither is the narrow-viewport
+   * park.
+   */
+  autoCollapseAfterIdle: boolean
+  /**
    * The Tasks page's default presentation: the workflow graph canvas or the
    * classic indentation tree (the in-page toggle still flips it ad hoc).
    */
@@ -340,6 +350,7 @@ export const EXPLORER_EXCLUDE_DEFAULTS: readonly string[] = ['.DS_Store', 'Thumb
 export const SIDEBAR_PREFS_DEFAULTS: SidebarPrefs = {
   autoOpenSubagent: true,
   autoOpenJobs: true,
+  autoCollapseAfterIdle: false,
   tasksViewMode: 'graph',
   tasksAutoFoldSettled: true,
   tasksAutoFoldBranches: true,
