@@ -10,6 +10,9 @@
   - 🪟 **统一组件重构的详情浮窗与导入删除弹窗**：点击任意计划、任务或报告打开可拖拽调大小的详情浮窗，顶栏集中承载状态、优先级（`P0`–`P3`）与暂停/继续操作，正文采用侧边栏统一 `FactList`、`Callout`、`SectionHeader`、`ListRow`、`Disclosure`、`StatusBadge` 与 `Dialog` 组件，支持 Markdown 全量渲染、改动历史、关联报告跳转、逐目标草稿持久化、底部讨论抽屉与 `.timeline.json` 导入导出/删除。
   - ⚙️ **设置可配默认折叠等级**：侧边栏设置「标签页 → 时间线（官方插件增强）」支持随时开关接管（关闭即恢复官方原版界面）与配置默认折叠等级（默认开启最高等级折叠：完成的主任务默认折叠子任务，亦可选仅折叠已完成叶子任务或全部展开）；八种官方语言词典同步。
 
+- 🩹 **配对远端下文件下载与预览不再整页跳到 `forbidden`**：手机经远程 Web UI 配对后，文件树「下载」、查看器里的下载链接、压缩下载与 HTML 预览都会整页变成一行 `forbidden`（HTTP 403）。根因在发起方：这些入口用 `<a href>` 做**顶层导航**，而远程通道只改写了 fetch / WebSocket / 资源 `src`，导航带不上设备凭据，裸 `/sidebar/file` 于是被宿主围栏（`connection.admit`）拒掉。现在插件内置的下载/预览 URL 经新增的 `hostNavigationUrl()` 解析：通道安装期间（页面存在 `__DSH_REMOTE_CHANNEL_BOOT__`）自动补 `/remote` 且不叠加，而 `hostRouteUrl()`（fetch 用）与 `hostWebSocketUrl()` 保持裸路径——通道只注册了固定几条升级路由，名单外加前缀只会把 403 换成 404；通道退役后自动回到裸路径。
+  - 🧪 测试：`tests/base-path.spec.ts` 新增四例——四类 HTTP 路由在前缀下的精确形状、重复前缀不叠加、WebSocket 不被改写、通道退役后回到裸路径，以及 `ctx.betterSidebar.hostRouteUrl()` 对外部插件同样生效。
+
 - ✨ **opencode-go 这类按会话路由的供应商下，「生成提交信息」不再恒失败**（[#1278](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1278)）：`git.suggest-message` 调用 `ctx.llm.stream` 时没有传 `sessionId`，而适配器只在它存在时才写传输层元数据——opencode.ai 的网关要求 `x-opencode-session` 头，缺了就直接回 `400 MissingSessionID`，这条辅助调用因此必现失败（直连 OpenAI / DeepSeek 不校验该头，所以一直没被发现）。现在路由把会话 id 透传进 `llm.stream`；同时空消息分支会带上 `finish.failure.message`，报错不再只剩一句 `finish=error`，400 的真实原因能直接看到。
   - 🧪 测试：`tests/git-suggest-route.spec.ts` 新增两例——`llm.stream` 收到请求自己的会话 id；失败的 finish 把供应商原文带进错误文案（`finish=error: …`）。
 
