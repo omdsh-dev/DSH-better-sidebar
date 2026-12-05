@@ -17,6 +17,8 @@
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
 
+- **Clear Side Chat waiting indicators after the host blocks a prompt** ([#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)). If the host accepts and blocks a message between UI refreshes, the queued and thinking indicators disappear and the blocked notice stays visible. Later messages keep their own status.
+
 ### v0.34.0-alpha.2
 
 - 🧪 **DSH 0.2.3-alpha.3 (alpha line)**: the 14 DSH peers and `engines.dsh` move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`. The host moved the Client packages' browser half to the `./client` subpath, so the plugin's component imports and build externals moved with it; subagent descriptors now accept only `mode/provider/label`, and a side chat's model choice rides the child's own `model/selection` event. This build serves 0.2.3-alpha.3+ only — hosts still on 0.2.3-alpha.2 should stay on v0.34.0-alpha.1.
