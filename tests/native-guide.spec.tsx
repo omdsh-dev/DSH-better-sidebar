@@ -8,6 +8,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { act } from 'react-dom/test-utils'
 import { GuideGrid, NativeGuide } from '../src/client/native/guide.tsx'
+import { GuideOrderList } from '../src/client/native/guide-order.tsx'
 import { createNativeGuideCatalog, mergeGuideEntries } from '../src/client/native/guide-catalog.ts'
 import { registerNativeSurface } from '../src/client/native/index.ts'
 import { createNativeTabRecords } from '../src/client/native/tab-adapter.tsx'
@@ -499,6 +500,17 @@ describe('mergeGuideEntries', () => {
   })
 })
 
+/** Bind an external registry through the same injected service the host uses. */
+function catalogFromRegistry(registry: { guide: () => readonly unknown[]; subscribe: (listener: () => void) => () => void }) {
+  const ctx = {
+    inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
+      const cleanup = callback({ get: () => registry })
+      return { dispose: () => { if (typeof cleanup === 'function') cleanup() } }
+    },
+  }
+  return createNativeGuideCatalog(ctx as never)
+}
+
 describe('createNativeGuideCatalog', () => {
   it('maps guide cards to stable keys and the owning descriptor', () => {
     const registry = {
@@ -509,13 +521,7 @@ describe('createNativeGuideCatalog', () => {
       ],
       subscribe: () => () => {},
     }
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
-        const cleanup = callback({ get: () => registry })
-        return { dispose: () => { if (typeof cleanup === 'function') cleanup() } }
-      },
-    }
-    const created = createNativeGuideCatalog(ctx as never)
+    const created = catalogFromRegistry(registry)
     const snapshot = created.catalog.getSnapshot()
     expect(snapshot.map(item => item.key)).toEqual([
       'dsh-better-sidebar:files::files',
@@ -529,6 +535,45 @@ describe('createNativeGuideCatalog', () => {
     created.dispose()
   })
 
+  it.each([
+    ['plain text', 'Sidecar details', 'Sidecar details'],
+    ['a number', 42, undefined],
+    ['an object', { text: 'invalid' }, undefined],
+    ['a callback that throws', () => { throw new Error('unavailable') }, undefined],
+    ['a callback that returns an object', () => ({ text: 'invalid' }), undefined],
+  ] as const)('renders the guide and settings when a third-party description is %s (#1277)', (_case, description, expected) => {
+    let healthyCopy = 'Initial copy'
+    const created = catalogFromRegistry({
+      guide: () => [
+        { id: 'sidecar', kind: 'sidecar-tab', providerId: 'third-party', title: () => 'Sidecar', description },
+        { id: 'healthy', kind: 'healthy', providerId: 'host', title: () => 'Healthy', description: () => healthyCopy },
+      ],
+      subscribe: () => () => {},
+    })
+    const snapshot = created.catalog.getSnapshot()
+    healthyCopy = 'Updated copy'
+    const grid = htmlOf({ entries: snapshot })
+    const settings = renderToString(createElement(GuideOrderList, {
+      entries: snapshot, hidden: {}, onMove: () => {}, onToggle: () => {},
+    }))
+    expect(grid).toContain(expected === undefined ? 'aria-label="Sidecar"' : 'aria-label="Sidecar Sidecar details"')
+    expect(settings).toContain('>Sidecar<')
+    expect(settings).toContain('>' + (expected ?? 'sidecar-tab') + '<')
+    for (const html of [grid, settings]) expect(html).toContain('>Updated copy<')
+    created.dispose()
+  })
+
+  it('keeps the receiver of a third-party description method (#1277)', () => {
+    const card = {
+      id: 'sidecar', kind: 'sidecar-tab', providerId: 'third-party',
+      title: () => 'Sidecar',
+      description() { return this.title() + ' details' },
+    }
+    const created = catalogFromRegistry({ guide: () => [card], subscribe: () => () => {} })
+    expect(htmlOf({ entries: created.catalog.getSnapshot() })).toContain('>Sidecar details<')
+    created.dispose()
+  })
+
   it('notifies subscribers when the registry changes', () => {
     let cards: Array<{ id: string; kind: string; providerId: string; title: () => string }> = []
     const listeners = new Set<() => void>()
@@ -539,13 +584,7 @@ describe('createNativeGuideCatalog', () => {
         return () => { listeners.delete(listener) }
       },
     }
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
-        const cleanup = callback({ get: () => registry })
-        return { dispose: () => { if (typeof cleanup === 'function') cleanup() } }
-      },
-    }
-    const created = createNativeGuideCatalog(ctx as never)
+    const created = catalogFromRegistry(registry)
     const listener = vi.fn()
     created.catalog.subscribe(listener)
     cards = [{ id: 'x', kind: 'x', providerId: 'p', title: () => 'X' }]
