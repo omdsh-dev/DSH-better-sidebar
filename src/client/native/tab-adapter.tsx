@@ -715,14 +715,18 @@ export function NativeTabTitle(props: NativeTitleInjected & NativeBodyFrameworkP
   useEffect(() => {
     if (visible && unread) service.clearUnread(type, sessionId)
   }, [visible, unread, type, sessionId, service])
+  // The chip's tooltip is the file's path when it has one: the host draws
+  // every expanded tab's title and sets no tooltip itself, so this span is
+  // the only place a reader can tell two same-named files apart.
+  const chipTitle = <span title={path !== undefined && path !== '' ? path : title}>{title}</span>
   if (glyph === undefined || glyph === null) {
-    return unread ? <>{title}<UnreadDot /></> : title
+    return unread ? <>{chipTitle}<UnreadDot /></> : chipTitle
   }
   return (
     <>
       {/* Decorative: the chip's accessible name stays the title. */}
       <span className={css.chipIcon} aria-hidden="true">{glyph}</span>
-      {title}
+      {chipTitle}
       {unread ? <UnreadDot /> : null}
     </>
   )
