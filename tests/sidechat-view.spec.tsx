@@ -821,6 +821,72 @@ describe('SideChatView queue, echo and model picker', () => {
     unmount()
   })
 
+  it('dismisses the thread tooltip when the host hides the side chat and leaves keyboard tips available on return', async () => {
+    const props = viewProps(makeCtx(threadStore()))
+    const mounted = renderRoot(createElement(SideChatView, props))
+    try {
+      await act(async () => {})
+      const threadButton = mounted.container.querySelector<HTMLButtonElement>('button[aria-label="切换线程 / 新建"]')!
+      expect(await tooltipOf(threadButton)).toBe('切换线程 / 新建')
+
+      // The native sidebar can hide this mounted tab without a pointerleave.
+      mounted.container.hidden = true
+      mounted.rerender(createElement(SideChatView, { ...props, visible: false }))
+      expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+
+      mounted.container.hidden = false
+      mounted.rerender(createElement(SideChatView, props))
+      expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+      const restoreObserver = stubResizeObserver()
+      try {
+        await act(async () => {
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+          threadButton.focus()
+        })
+        expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('切换线程 / 新建')
+        await act(async () => { mounted.container.querySelector('textarea')?.focus() })
+        expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+      } finally {
+        restoreObserver()
+      }
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it('suppresses composer tooltips while the thread menu is open and after a mouse selection', async () => {
+    const sidebar = { updateTab: vi.fn(), openTab: vi.fn() }
+    const store = makeStore({
+      byId: {
+        root: { id: 'root', displayTitle: '主会话', running: false },
+        t1: { id: 't1', displayTitle: 'Side: 线程一', origin: 'subagent', parentId: 'root', running: false },
+        t2: { id: 't2', displayTitle: 'Side: 旧线程', origin: 'subagent', parentId: 'root', running: false },
+      },
+    })
+    const ctx = makeCtx(store, undefined, sidebar)
+    const mounted = renderRoot(createElement(SideChatView, viewProps(ctx, true)))
+    try {
+      await act(async () => {})
+      const threadButton = mounted.container.querySelector<HTMLButtonElement>('button[aria-label="切换线程 / 新建"]')!
+      expect(await tooltipOf(threadButton)).toBe('切换线程 / 新建')
+      await act(async () => {
+        threadButton.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
+        threadButton.click()
+      })
+      const oldThread = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .find(item => item.textContent === '旧线程')
+      expect(oldThread).toBeDefined()
+      expect(await tooltipOf(threadButton)).toBe('')
+
+      await act(async () => { oldThread!.click() })
+      expect(sidebar.openTab).toHaveBeenCalledWith({ type: 'sidechat', meta: { threadId: 't2' } }, { sessionId: 'root', cwd: '/p' })
+      expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
+      expect(document.body.querySelector('[role="menuitem"]')).toBeNull()
+    } finally {
+      mounted.unmount()
+    }
+  })
+
   it('mirrors the main composer bar: icons left, model selector right', async () => {
     // A thread with no completed turn: save is disabled and its hint shows,
     // so the hint must land in the same band as the controls it explains.

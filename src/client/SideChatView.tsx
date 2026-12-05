@@ -418,15 +418,17 @@ const TIP_DELAY_MS = 120
  * inside the viewport from a bar pinned to the panel's bottom edge.
  * @param props.label - bubble text.
  * @param props.children - the control (a button, or a Menu whose trigger is one).
+ * @param props.disabled - whether the side chat or a menu has hidden the bubble.
  */
 function ComposerTip(props: {
   label: string
   children: React.ReactNode
+  disabled: boolean
   /** Extra class on the anchor box (the model capsule needs to be shrinkable). */
   className?: string
 }): React.ReactNode {
   return (
-    <Tooltip label={props.label} side="top" portal delayMs={TIP_DELAY_MS} maxWidth={220}>
+    <Tooltip label={props.label} side="top" portal delayMs={TIP_DELAY_MS} maxWidth={220} disabled={props.disabled}>
       <span className={clsx(css.sidechatTipAnchor, props.className)}>{props.children}</span>
     </Tooltip>
   )
@@ -1220,6 +1222,9 @@ export function SideChatView(props: {
   const [info, setInfo] = useState<SidechatThreadInfo | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [modelMenuOpen, setModelMenuOpen] = useState(false)
+  // The portaled bubbles outlive CSS hiding of a mounted tab or menu trigger.
+  // Disable them explicitly so a missing pointerleave cannot leave one up.
+  const suppressComposerTips = !visible || menuOpen || modelMenuOpen
   const [catalog, setCatalog] = useState<SidechatModelCatalog | null>(null)
   /** Rows the reader explicitly revealed above the tail window (one
    *  {@link TRANSCRIPT_REVEAL_STEP} per activation). */
@@ -2487,11 +2492,11 @@ export function SideChatView(props: {
               a hover bubble (ComposerTip) so its meaning is readable without
               leaving the input. */}
           <div className={css.sidechatComposerTools}>
-            <ComposerTip label={info?.images?.available === true ? t('sideChatAddImages') : t('sideChatImagesDisabled')}>
+            <ComposerTip label={info?.images?.available === true ? t('sideChatAddImages') : t('sideChatImagesDisabled')} disabled={suppressComposerTips}>
               <button type="button" className={css.sidechatIconBtn} aria-label={t('sideChatAddImages')}
                 disabled={info?.images?.available !== true} onClick={() => { fileInputRef.current?.click() }}><IconPaperclipOutlineRegular size={16} /></button>
             </ComposerTip>
-            <ComposerTip label={t('sideChatNew')}>
+            <ComposerTip label={t('sideChatNew')} disabled={suppressComposerTips}>
               <button
                 type="button"
                 className={css.sidechatIconBtn}
@@ -2502,7 +2507,7 @@ export function SideChatView(props: {
                 <IconPlusOutlineRegular size={16} />
               </button>
             </ComposerTip>
-            <ComposerTip label={t('sideChatThreads')}>
+            <ComposerTip label={t('sideChatThreads')} disabled={suppressComposerTips}>
               <Menu
                 open={menuOpen}
                 listClassName={menuCss.menu}
@@ -2525,7 +2530,7 @@ export function SideChatView(props: {
                 dense
               />
             </ComposerTip>
-            <ComposerTip label={`${t('sideChatSave')} — ${t('sideChatSaveTitle')}`}>
+            <ComposerTip label={`${t('sideChatSave')} — ${t('sideChatSaveTitle')}`} disabled={suppressComposerTips}>
               <button
                 type="button"
                 className={css.sidechatIconBtn}
@@ -2536,7 +2541,7 @@ export function SideChatView(props: {
                 <IconSaveOutline16 />
               </button>
             </ComposerTip>
-            <ComposerTip label={archiveTip}>
+            <ComposerTip label={archiveTip} disabled={suppressComposerTips}>
               <button
                 type="button"
                 className={css.sidechatIconBtn}
@@ -2551,6 +2556,7 @@ export function SideChatView(props: {
           <span className={css.sidechatComposerSpacer} />
           <ComposerTip
             label={agentBadge === '' ? t('sideChatModel') : `${t('sideChatModel')} — ${agentBadge}`}
+            disabled={suppressComposerTips}
             className={css.sidechatTipShrink}
           >
             <Menu
@@ -2583,7 +2589,7 @@ export function SideChatView(props: {
               sending, and `busy` alone gates both. The stop control exists only
               while the thread runs. */}
           {running && (
-            <ComposerTip label={t('sideChatCancelTitle')}>
+            <ComposerTip label={t('sideChatCancelTitle')} disabled={suppressComposerTips}>
               <button
                 type="button"
                 className={css.sidechatSendBtn}
@@ -2595,7 +2601,7 @@ export function SideChatView(props: {
               </button>
             </ComposerTip>
                     )}
-            <ComposerTip label={t('sideChatSend')}>
+            <ComposerTip label={t('sideChatSend')} disabled={suppressComposerTips}>
               <button
                 key="send"
                 type="button"
