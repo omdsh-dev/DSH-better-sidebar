@@ -17,6 +17,8 @@
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
 
+- **Side Chat shows the final error after a retry.** If the provider rejects the retry with HTTP 413, the error row shows the full provider message and error code. The earlier timeout remains in the retry history. A successful retry clears the failure indicator. [#1287](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1287)
+
 ### v0.34.0-alpha.2
 
 - 🧪 **DSH 0.2.3-alpha.3 (alpha line)**: the 14 DSH peers and `engines.dsh` move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`. The host moved the Client packages' browser half to the `./client` subpath, so the plugin's component imports and build externals moved with it; subagent descriptors now accept only `mode/provider/label`, and a side chat's model choice rides the child's own `model/selection` event. This build serves 0.2.3-alpha.3+ only — hosts still on 0.2.3-alpha.2 should stay on v0.34.0-alpha.1.

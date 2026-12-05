@@ -225,6 +225,58 @@ describe('transcriptRows', () => {
 })
 
 describe('failure rows', () => {
+  const timeout = { message: 'pi-ai stream idle timeout after 90000ms' }
+  const tooLarge = { message: '413: {"type":"request_too_large","code":"egress_window_fuse","retryable":false}', code: 'CONTEXT_WINDOW_EXCEEDED' }
+
+  function failedAttempt(seq: number, failure: { message: string; code?: string }) {
+    return entry(ev('assistant/attempt', seq, {
+      turn: 42, step: 1, stream: [{ type: 'chunk', chunk: { type: 'finish', reason: { kind: 'error', failure } } }],
+    }))
+  }
+
+  const retry = entry(ev('llm/retry', 2, { turn: 42, step: 1, retryId: 'r1', retry: 1, failure: timeout }))
+  const started = entry(ev('llm/retry-started', 3, { turn: 42, step: 1, retryId: 'r1', retry: 1 }))
+
+  it('shows each failure at its own place as the retry settles, retaining the final provider details', () => {
+    const entries = [failedAttempt(1, timeout), retry, started, failedAttempt(4, tooLarge)]
+    const first = transcriptRows(entries.slice(0, 1))
+    expect(first).toEqual([{ kind: 'error', seq: 1, text: timeout.message }])
+    const retrying = transcriptRows(entries.slice(0, 3), first)
+    expect(retrying).toEqual([expect.objectContaining({ kind: 'retry', state: 'started', failureMessage: timeout.message })])
+    const lastAttempt = transcriptRows(entries, retrying)
+    expect(lastAttempt).toEqual([retrying[0], { kind: 'error', seq: 4, text: `${tooLarge.message} (${tooLarge.code})` }])
+
+    const settled = transcriptRows([...entries, entry(ev('turn/end', 5, {
+      turn: 42, reason: { kind: 'error', error: { code: tooLarge.code, message: '413' } },
+    }))], lastAttempt)
+    expect(settled).toEqual(lastAttempt)
+    expect(settled[1]).toBe(lastAttempt[1])
+  })
+
+  it('keeps the attempt visible when a malformed retry produces no row', () => {
+    const failed = failedAttempt(1, timeout)
+    for (const data of [{ retry: 1 }, { retryId: 'r1', retry: 0 }]) {
+      expect(transcriptRows([failed, entry(ev('llm/retry', 2, { turn: 42, ...data }))])).toEqual([
+        { kind: 'error', seq: 1, text: timeout.message },
+      ])
+    }
+  })
+
+  it('keeps a successful retry out of the failure rows, including when the retry event is outside the window', () => {
+    const failed = failedAttempt(1, timeout)
+    const message = entry(ev('assistant/message', 4, { turn: 42, step: 1, message: { content: textBlocks('recovered') } }))
+    const end = entry(ev('turn/end', 5, { turn: 42, reason: { kind: 'completed' } }))
+    for (const events of [[failed, retry, started, message, end], [failed, message], [failed, end]]) {
+      expect(transcriptRows(events).filter(row => row.kind === 'error')).toEqual([])
+    }
+  })
+
+  it('shows a distinct turn/end error even when the final attempt is missing', () => {
+    const end = entry(ev('turn/end', 4, { turn: 42, reason: { kind: 'error', error: tooLarge } }))
+    const rows = transcriptRows([failedAttempt(1, timeout), end])
+    expect(rows).toEqual([{ kind: 'error', seq: 4, text: `${tooLarge.message} (${tooLarge.code})` }])
+  })
+
   it('renders a turn/end error through the reason message', () => {
     const entries = [
       entry(ev('session/end-seed', 0)),
@@ -233,7 +285,7 @@ describe('failure rows', () => {
     ]
     const rows = transcriptRows(entries)
     // The visible failure comes first, the turn's duration tail after it.
-    expect(rows[0]).toEqual({ kind: 'error', seq: 2, text: 'provider exploded' })
+    expect(rows[0]).toEqual({ kind: 'error', seq: 2, text: 'provider exploded (X)' })
     expect(rows[1]).toMatchObject({ kind: 'turnSummary', seq: 2 })
   })
 
@@ -260,7 +312,7 @@ describe('failure rows', () => {
         ],
       })),
     ]
-    expect(transcriptRows(entries)[0]).toEqual({ kind: 'error', seq: 2, text: 'quota exceeded' })
+    expect(transcriptRows(entries)[0]).toEqual({ kind: 'error', seq: 2, text: 'quota exceeded (QUOTA)' })
   })
 
   it('renders ONE error row when the failed attempt is followed by its turn/end', () => {
@@ -277,7 +329,7 @@ describe('failure rows', () => {
       entry(ev('turn/end', 3, { turn: 1, reason: { kind: 'error', error: { message: 'quota exceeded', code: 'QUOTA' } } })),
     ]
     const errors = transcriptRows(entries).filter(row => row.kind === 'error')
-    expect(errors).toEqual([{ kind: 'error', seq: 2, text: 'quota exceeded' }])
+    expect(errors).toEqual([{ kind: 'error', seq: 2, text: 'quota exceeded (QUOTA)' }])
   })
 
   it('renders nothing for an attempt that finished without an error', () => {
