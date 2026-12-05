@@ -28,6 +28,7 @@ import {
 } from './state.ts'
 import { baseName, extOf } from './paths.ts'
 import { hostRouteUrl as resolveHostRoute } from './host-route-url.ts'
+import { forgetSidechatThread } from './sidechat-thread-memory.ts'
 import { builtinFileIcon, builtinFolderIcon } from './file-icons.tsx'
 import { createCluesClientRegistry, type BetterSidebarCluesClientFace } from './clues/registry.ts'
 import { createWindowHost } from './windows/host.ts'
@@ -1028,6 +1029,17 @@ export interface BetterSidebarService {
    */
   clearUnread(type: TabType, sessionId: string): void
   /**
+   * Drop this session's remembered side-chat thread, so the next open of the
+   * shared side-chat page does not reattach a thread the caller retired.
+   *
+   * The remembered thread is what `SideChatView` reattaches to on mount; a
+   * consumer that archives a side chat on the user's behalf ("one ask at a
+   * time") needs it gone, or reopening hands the retired transcript back. Only
+   * the hint is cleared: the thread, its log and its archive state are
+   * untouched, and an undo is just binding it again.
+   */
+  forgetSidechatThread(sessionId: string): void
+  /**
    * Install (or clear) the native right-Sidebar write face.
    * @internal Called once by the client half; not part of the consumer API.
    */
@@ -1869,6 +1881,7 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
     setSurface: (next: SidebarSurface | undefined) => { surface = next },
     nativePathTabs: () => surface?.pathTabs?.() ?? [],
     clearUnread: clearUnreadFor,
+    forgetSidechatThread,
   }
   const registerSidechatSurfaceAdapter = bindSidechatSurfaces(service)
   return service
