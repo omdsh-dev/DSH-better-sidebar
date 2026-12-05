@@ -20,7 +20,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../src/index.ts'
-import { encodeText } from '../src/text-encoding.ts'
+import { encodeText, type TextEncoding } from '../src/text-encoding.ts'
 import { PAGE_BYTES } from '../src/editor-limits.ts'
 import type { SidebarWebRoute } from '../src/context-types.ts'
 import { removeTree } from './temp-tree.ts'
@@ -215,6 +215,20 @@ describe('fs.readPage', () => {
     expect(walked.text).toBe(asciiBlock + gbkPart)
   })
 
+  it.each<TextEncoding>([
+    'utf16le', 'utf16le-bom', 'utf16be', 'utf16be-bom', 'utf32le-bom', 'utf32be-bom',
+  ])('reassembles %s from the first page without warming the encoding cache', async (encoding) => {
+    // #1303: the first response itself must end on a complete encoded newline.
+    // An extra read of offset 0 before walking the file would warm the cache
+    // and hide the little-endian first-page split.
+    const text = `${'a'.repeat(100)}\n`.repeat(1000)
+    const workspace = workspaceWith(encoding, encodeText(text, encoding))
+    const route = mountApi(workspace)
+    const walked = await readWhole(route, join(workspace, 'f.txt'))
+    expect(walked.pages).toBeGreaterThan(1)
+    expect(walked.text).toBe(text)
+  })
+
   it('locks a WIDE encoding for the whole file even when a page cannot prove it', async () => {
     // The mirror image of the case above, and the reason the lock exists at
     // all. BOM-less UTF-16 is detected from its NUL pattern over a SAMPLE, and
@@ -234,11 +248,12 @@ describe('fs.readPage', () => {
     expect(Buffer.byteLength(cjkTail, 'utf16le')).toBeGreaterThan(PAGE_BYTES * 2)
     const workspace = workspaceWith('utf16', content)
     const route = mountApi(workspace)
-    const first = await readPage(route, join(workspace, 'f.txt'), 0)
-    expect(first.value!.encoding).toBe('utf16le')
+    // Walk the cold file before any separate encoding probe (#1303).
     const walked = await readWhole(route, join(workspace, 'f.txt'))
     expect(walked.pages).toBeGreaterThan(2)
     expect(walked.text).toBe(asciiPrefix + cjkTail)
+    const first = await readPage(route, join(workspace, 'f.txt'), 0)
+    expect(first.value!.encoding).toBe('utf16le')
   })
 
   it('refuses a directory with its dedicated wire code', async () => {

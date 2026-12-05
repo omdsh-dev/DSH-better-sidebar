@@ -192,19 +192,23 @@ export async function readPage(path: string, offset: number): Promise<ReadPageRe
     let nextOffset = offset + bytesRead
     const cacheKey = `${path}\u0000${size}\u0000${info.mtimeMs}`
     const locked = wideEncodingCache.get(cacheKey)
+    // The first page has no cached encoding yet. Detect before trimming so
+    // a UTF-16/32 newline is kept whole even on that first read (#1303).
+    let decoded = decodeTextBytes(slice, true)
     if (nextOffset < size) {
       // Trim back to a line break so a page is a whole number of lines — and,
       // for JSONL, a whole number of records. Judged in the encoding's own
       // character width, because a naive byte search for 0x0A cuts UTF-16
       // characters in half (see lastLineBreakEnd). A window with no break at
       // all is returned untrimmed and stitched by the client.
-      const lastBreak = lastLineBreakEnd(slice, locked ?? 'utf8')
-      if (lastBreak >= 0) {
+      const lastBreak = lastLineBreakEnd(slice, locked ?? decoded?.encoding ?? 'utf8')
+      if (lastBreak >= 0 && lastBreak < slice.length) {
         slice = slice.subarray(0, lastBreak)
         nextOffset = offset + lastBreak
+        // Return only the retained lines, including the usual BOM handling.
+        decoded = decodeTextBytes(slice, true)
       }
     }
-    const decoded = decodeTextBytes(slice, true)
     let encoding: TextEncoding
     let text: string
     if (locked !== undefined) {
