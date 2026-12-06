@@ -14,11 +14,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import { hostSurfaceKit } from './session-compat.ts'
-import { createDetachedSession } from './session-compat.ts'
 import { foldSurface } from '@deepseek-ai/dsh-session-store'
+import { createDetachedSession } from './session-compat.ts'
 import { deriveEventMessage } from '@deepseek-ai/dsh-session/src/surface.ts'
 import { SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
-import { Session } from '@deepseek-ai/dsh-session-store'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { buildSidechatInheritance } from '../src/sidechat-core.ts'
 import type { SidebarSessionEvent } from '../src/context-types.ts'

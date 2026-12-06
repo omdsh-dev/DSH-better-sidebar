@@ -7,7 +7,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { hostSurfaceKit } from './session-compat.ts'
-import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { createToolResultMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SidebarHistoryEntry, SidebarSessionEvent, SidebarSessionSummary } from '../src/context-types.ts'
 import type { AssistantLiveChunk } from '../src/assistant-live.ts'

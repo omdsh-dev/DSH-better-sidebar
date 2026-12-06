@@ -3,7 +3,7 @@
  * 在 DSH 0.2.3-alpha.4 中拆为 checkSessionLog + ArraySessionData + Session.fromData。
  * 测试经此工厂保持原语义(合成最小 header 的行为与老 create 一致)。
  */
-import { checkSessionLog, isSurfaceEligibleType, SESSION_FORMAT_VERSION, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import { checkSessionLog, isSurfaceEligibleType, SessionLogOffset } from '@deepseek-ai/dsh-session'
 import type { SessionEvent, SessionHeader, SessionId, SessionSeedEventState } from '@deepseek-ai/dsh-session'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { foldSurface } from '@deepseek-ai/dsh-session-store'
