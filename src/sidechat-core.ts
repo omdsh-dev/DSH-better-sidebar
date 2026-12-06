@@ -23,7 +23,19 @@
 import type { SidebarHistoryEntry, SidebarSessionSummary } from './context-types.ts'
 import { projectSidechatContent, type SidechatImageLimits, type SidechatImageOccurrence } from './sidechat-images.ts'
 import type { AssistantLiveChunk } from './assistant-live.ts'
-import { foldSurface, isSurfaceEligibleType } from '@deepseek-ai/dsh-session/surface'
+import type { SurfaceFoldResult } from '@deepseek-ai/dsh-session/src/surface.ts'
+
+/** Host-supplied canonical surface kit: the fold and the surface-eligibility
+ * predicate (dsh-session-store's foldSurface + dsh-session's
+ * isSurfaceEligibleType), passed in by the host route layer so the shared
+ * core never statically imports host-only entry paths: the client purity
+ * gate forbids value imports of dsh-session-store, and the host bundle
+ * cannot import the /src/surface.ts subpath (Node refuses type stripping
+ * under node_modules). */
+export interface SurfaceKit {
+  readonly fold: (events: readonly SidechatLogEvent[]) => SurfaceFoldResult
+  readonly isSurfaceEligibleType: (type: string) => boolean
+}
 
 /** The durable thread-label prefix (also the row filter in the client list). */
 export const SIDE_LABEL_PREFIX = 'Side: '
@@ -299,7 +311,7 @@ const SNAPSHOT_TOTAL_CAP = 8000
  * @param events - the parent's log (live or persisted).
  * @returns the rebased log, or undefined when the full copy is required.
  */
-function compactionTail(events: readonly SidechatLogEvent[]): SidechatLogEvent[] | undefined {
+function compactionTail(events: readonly SidechatLogEvent[], surface: SurfaceKit): SidechatLogEvent[] | undefined {
   const cut = lastCheckpointIndex(events)
   if (cut === undefined) return undefined
   const checkpoint = events[cut]
@@ -307,12 +319,12 @@ function compactionTail(events: readonly SidechatLogEvent[]): SidechatLogEvent[]
   let parentNodes: readonly number[]
   let checkpointShadowed: ReadonlySet<number> | undefined
   try {
-    const fold = foldSurface(events as unknown as Parameters<typeof foldSurface>[0])
-    parentNodes = fold.nodes
+    const folded = surface.fold(events)
+    parentNodes = folded.nodes
     // The checkpoint's declared [startSeq,endSeq] range is not its shadowed
     // set once a replacement sits inside it: use the surface entries the fold
     // recorded as actually removed.
-    const replacement = fold.replacements.find(item => item.seq === checkpoint.seq)
+    const replacement = folded.replacements.find(item => item.seq === checkpoint.seq)
     checkpointShadowed = replacement === undefined ? undefined : new Set<number>(replacement.shadowedSeqs)
   } catch {
     return undefined
@@ -400,7 +412,7 @@ function compactionTail(events: readonly SidechatLogEvent[]): SidechatLogEvent[]
   for (const event of headEvents) emittedSeqs.add(event.seq)
   emittedSeqs.add(checkpoint.seq)
   const keepSkip = (event: SidechatLogEvent): boolean =>
-    (isSurfaceEligibleType(event.type) && !surviving.has(event.seq) && !replaceCovered.has(event.seq))
+    (surface.isSurfaceEligibleType(event.type) && !surviving.has(event.seq) && !replaceCovered.has(event.seq))
     || (event.type === 'tool/call' && !survivingCallIds.has(String(dataOf(event).callId)))
   for (const [from, to] of [[keepStart, cut], [cut + 1, events.length]] as const) {
     for (let index = from; index < to; index++) {
@@ -516,12 +528,12 @@ function compactionTail(events: readonly SidechatLogEvent[]): SidechatLogEvent[]
   // rules (turn/start runs 1, 2, …; steps open and close inside their turn;
   // a trailing open turn is the caller's to close).
   try {
-    const child = foldSurface(seed as unknown as Parameters<typeof foldSurface>[0])
+    const child = surface.fold(seed)
     if (!sameVisibleSequence(events, parentNodes, child.nodes, seed)) return undefined
   } catch {
     return undefined
   }
-  if (!turnSequenceValid(seed)) return undefined
+  if (!turnSequenceValid(seed, surface)) return undefined
   if (!inboxSplicesValid(seed)) return undefined
   if (!bracketsValid(seed)) return undefined
   return seed
@@ -609,7 +621,7 @@ function inboxSplicesValid(seed: readonly SeedEvent[]): boolean {
  * caller closes it. This is a core mirror, not the full host contract;
  * anything it cannot prove falls back to the full copy.
  */
-function turnSequenceValid(seed: readonly SeedEvent[]): boolean {
+function turnSequenceValid(seed: readonly SeedEvent[], surface: SurfaceKit): boolean {
   let nextTurn = 1
   let nextStep = 1
   let openTurn: number | undefined
@@ -654,7 +666,7 @@ function turnSequenceValid(seed: readonly SeedEvent[]): boolean {
       if (typeof data.step === 'number' && data.step !== openStep) return false
       const callId = toolResultCallIdOf(event)
       if (callId !== undefined && !pendingCalls.delete(callId)) return false
-    } else if (isSurfaceEligibleType(event.type)) {
+    } else if (surface.isSurfaceEligibleType(event.type)) {
       if (typeof data.turn === 'number' && data.turn !== openTurn) return false
       if (typeof data.step === 'number' && data.step !== openStep) return false
     }
@@ -1036,10 +1048,11 @@ function rebaseEvent(
  */
 export function buildSidechatInheritance(
   events: readonly SidechatLogEvent[],
+  surface: SurfaceKit,
   live: readonly AssistantLiveChunk[] = [],
 ): SidechatInheritance {
   if (events.length === 0) return { seed: [], snapshot: null }
-  const trimmed = compactionTail(events)
+  const trimmed = compactionTail(events, surface)
   const log = trimmed ?? events
   const boundary = lastTurnBoundary(log)
   if (boundary < 0 || log[boundary]?.type === 'turn/end') {

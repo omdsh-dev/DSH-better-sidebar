@@ -58,6 +58,7 @@ import {
   SIDE_INJECTION_SOURCE_KIND,
   SIDE_NEW_THREAD_TITLE,
   sideLabel,
+  type SurfaceKit,
   type SeedEvent,
   type SidechatLiveEvent,
   type SidechatLogEvent,
@@ -73,6 +74,8 @@ import type { AssistantLiveBuffer } from './assistant-live.ts'
 import { resolveSidebarConfig, type ResolvedSidebarConfig } from './config.ts'
 import { requireString, SidebarError } from './wire.ts'
 import { readPersistedSession } from './session-store.ts'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
+import { isSurfaceEligibleType } from '@deepseek-ai/dsh-session'
 
 /**
  * The plugin's producer-owned message source kind. Message sources are a
@@ -747,6 +750,7 @@ export function buildSidechatApi(
       const routeModel = parentSelection?.model ?? parent.options.model
       const inheritance = buildSidechatInheritance(
         parentSession.snapshotEvents() as unknown as readonly SidechatLogEvent[],
+        { fold: foldSurface as unknown as SurfaceKit['fold'], isSurfaceEligibleType },
         live?.chunksFor(sessionId) ?? [],
       )
       const { agentPreset, setup } = await composeChildSetup(

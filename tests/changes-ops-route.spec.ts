@@ -1,15 +1,29 @@
 import { Context as CordisContext } from '@deepseek-ai/cordis'
-import { SessionStore } from '@deepseek-ai/dsh-session'
+import { checkSessionLog, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import type { SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { SessionStore } from '@deepseek-ai/dsh-session-store'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { describe, expect, it } from 'vitest'
 import { createChangesOpsApi } from '../src/changes-ops.ts'
 import type { Context } from '../src/context-types.ts'
 
+/** DSH 0.2.3-alpha.4 起 SessionStore 用 prepare/enter/announce 取代 create()。 */
+function createEmptyStoreSession(runtime: CordisContext): { id: SessionId, append: (type: string, data: unknown) => unknown } {
+  const id = ('changes-ops-' + Math.random().toString(36).slice(2)) as SessionId
+  const header = { version: SESSION_FORMAT_VERSION, id, createdAt: Date.now(), isSeeded: false }
+  const data = new ArraySessionData(checkSessionLog(id, header, undefined, undefined, 'detached'))
+  const session = runtime.sessions.prepare(data, { mode: 'create' })
+  runtime.sessions.enter(session)
+  runtime.sessions.announce(session)
+  return session
+}
+
 describe('changes.ops waiting form', () => {
   it('parks an empty window and answers a real seq-0 event promptly', async () => {
     const runtime = new CordisContext()
     const fiber = await runtime.plugin(SessionStore)
-    const session = runtime.sessions.create()
+    const session = createEmptyStoreSession(runtime)
     const changesOps = createChangesOpsApi(runtime as Context)
     try {
       const baseline = await changesOps({ sessionId: session.id })
@@ -54,7 +68,7 @@ describe('changes.ops waiting form', () => {
   it('ends the empty-window wait when the client disconnects', async () => {
     const runtime = new CordisContext()
     const fiber = await runtime.plugin(SessionStore)
-    const session = runtime.sessions.create()
+    const session = createEmptyStoreSession(runtime)
     const changesOps = createChangesOpsApi(runtime as Context)
     const controller = new AbortController()
     try {

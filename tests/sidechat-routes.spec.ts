@@ -8,10 +8,14 @@
  * afterSeq deltas, tail cap, live/persisted sources).
  */
 import { describe, expect, it, vi } from 'vitest'
+import { hostSurfaceKit } from './session-compat.ts'
+import { createDetachedSession } from './session-compat.ts'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { resolve } from 'node:path'
 import { Service } from '@deepseek-ai/cordis'
 import WorkingDirectoryService from '@deepseek-ai/dsh-working-directory'
-import { Session, SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
 import type { SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import { SUBAGENT_DESCRIPTOR_VERSION } from '@deepseek-ai/dsh-subagent'
 import { buildSidechatApi } from '../src/sidechat-routes.ts'
@@ -221,7 +225,11 @@ describe('sidechat.start', () => {
     const workingDirectory = new WorkingDirectoryService({
       reflect: { provide: () => {} },
       sessionProjections: {
-        register: (definition: DirectoryProjection) => { registered = definition; return { stateOf } },
+        register: (definition: DirectoryProjection & { key: string }) => {
+          // DSH 0.2.3-alpha.4 起该服务还注册 environment 投影;只捕获目录投影。
+          if (definition.key === 'workingDirectory') registered = definition
+          return { stateOf }
+        },
       },
       systemPrompt: { context: () => {}, getContextOrder: () => 0 },
       on: () => {},
@@ -238,10 +246,10 @@ describe('sidechat.start', () => {
     const projection = registered!
     // Control proves that merely changing meta.cwd is insufficient: the
     // dangling-call cut dropped current but retained previous in the seed.
-    const unstamped = buildSidechatInheritance(parent.session.snapshotEvents() as never).seed
+    const unstamped = buildSidechatInheritance(parent.session.snapshotEvents() as never, hostSurfaceKit).seed
     expect(unstamped.map(event => event.type)).toEqual(['workspace-root/change'])
     expect(unstamped.reduce((cwd, event) => projection.apply(cwd, event as SessionEvent), projection.init({ cwd: current }))).toBe(previous)
-    const child = Session.create(options.sessionId, options.seed, {
+    const child = createDetachedSession(options.sessionId, options.seed, {
       ...options.meta, id: options.sessionId, version: SESSION_FORMAT_VERSION, createdAt: Date.now(), isSeeded: true,
     }, SessionLogOffset(options.inheritedEventCount))
     // The attach cwd is the parent HEADER cwd (the workspace path); the STAMP

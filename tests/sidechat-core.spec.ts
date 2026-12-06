@@ -6,6 +6,8 @@
  * the preset resolution.
  */
 import { describe, expect, it } from 'vitest'
+import { hostSurfaceKit } from './session-compat.ts'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { createToolResultMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
 import type { SidebarHistoryEntry, SidebarSessionEvent, SidebarSessionSummary } from '../src/context-types.ts'
 import type { AssistantLiveChunk } from '../src/assistant-live.ts'
@@ -120,7 +122,7 @@ function expectContiguous(seed: readonly SeedEvent[]): void {
 
 describe('buildSidechatInheritance', () => {
   it('returns an empty seed for an empty log', () => {
-    const { seed, snapshot } = buildSidechatInheritance([])
+    const { seed, snapshot } = buildSidechatInheritance([], hostSurfaceKit)
     expect(seed).toEqual([])
     expect(snapshot).toBeNull()
   })
@@ -130,7 +132,7 @@ describe('buildSidechatInheritance', () => {
       ...completedTurn(0, 1, { text: 'a' }),
       ev('user/message', 6, { content: [{ type: 'text', text: 'pending?' }], source: { kind: 'user' } }),
     ]
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expectContiguous(seed)
     expect(seed).toHaveLength(events.length)
     expect(seed.at(-1)?.type).toBe('user/message')
@@ -156,7 +158,7 @@ describe('buildSidechatInheritance', () => {
       ev('step/end', 6, { turn: 1, step: 1 }),
       ev('turn/end', 7, { turn: 1, reason: { kind: 'completed' } }),
     ]
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(seed.filter(event => event.type === 'user/message').every(event => event.surfaceOp === 'append')).toBe(true)
     expect(seed.filter(event => event.type === 'assistant/message').every(event => event.surfaceOp === 'append')).toBe(true)
     expect(seed.filter(event => event.type === 'tool/result').every(event => event.surfaceOp === 'append')).toBe(true)
@@ -166,7 +168,7 @@ describe('buildSidechatInheritance', () => {
 
   it('copies a log with no turns at all', () => {
     const events = [ev('user/message', 0, { content: [{ type: 'text', text: 'hi' }], source: { kind: 'user' } })]
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expectContiguous(seed)
     expect(seed).toHaveLength(1)
   })
@@ -178,7 +180,7 @@ describe('buildSidechatInheritance', () => {
       ev('turn/start', 7, { turn: 2 }),
       ev('step/start', 8, { turn: 2, step: 1 }),
     ]
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expectContiguous(seed)
     expect(seed).toHaveLength(events.length + 2)
     const stepEnd = seed.at(-2)!
@@ -207,7 +209,7 @@ describe('buildSidechatInheritance', () => {
       }),
       ev('assistant/message', 5, { turn: 1, step: 1, message: { content: [{ type: 'text', text: 'found it' }] }, stream: [] }),
     ]
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expectContiguous(seed)
     expect(seed.at(-1)?.type).toBe('turn/end')
     expect(hasDanglingToolCall(events, 1)).toBe(false)
@@ -224,7 +226,7 @@ describe('buildSidechatInheritance', () => {
     expect(hasDanglingToolCall(events, 1)).toBe(true)
     // The in-flight text is process-local on 0.1.5: it reaches the snapshot
     // through the live buffer, not through the log.
-    const { seed, snapshot } = buildSidechatInheritance(events, [live(1, 1, 'running ')])
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit, [live(1, 1, 'running ')])
     expectContiguous(seed)
     // The seed stops BEFORE the open turn; the pending user message stays.
     expect(seed.at(-1)?.type).toBe('user/message')
@@ -244,7 +246,7 @@ describe('buildSidechatInheritance', () => {
       ev('step/end', 4, { turn: 1, step: 1 }),
       ev('step/start', 5, { turn: 1, step: 2 }),
     ]
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expectContiguous(seed)
     expect(seed.at(-2)).toMatchObject({ type: 'step/end', data: { turn: 1, step: 2 } })
     expect(seed.at(-1)).toMatchObject({ type: 'turn/end', data: { turn: 1 } })

@@ -13,8 +13,12 @@
  * equivalent, the builder falls back to today's verbatim full copy.
  */
 import { describe, expect, it } from 'vitest'
-import { deriveEventMessage, foldSurface } from '@deepseek-ai/dsh-session/surface'
-import { Session, SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { hostSurfaceKit } from './session-compat.ts'
+import { createDetachedSession } from './session-compat.ts'
+import { foldSurface } from '@deepseek-ai/dsh-session-store'
+import { deriveEventMessage } from '@deepseek-ai/dsh-session/src/surface.ts'
+import { SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
+import { Session } from '@deepseek-ai/dsh-session-store'
 import type { SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { buildSidechatInheritance } from '../src/sidechat-core.ts'
 import type { SidebarSessionEvent } from '../src/context-types.ts'
@@ -328,7 +332,7 @@ function expectContiguous(seed: readonly { seq: number }[]): void {
 /** Validate a complete inherited seed through the same real constructor as the routes. */
 function expectAcceptedSeed(seed: readonly SidebarSessionEvent[]): void {
   const id = 'session-compaction-seed-acceptance' as SessionId
-  const session = Session.create(
+  const session = createDetachedSession(
     id,
     seed as unknown as readonly SessionEvent[],
     { version: SESSION_FORMAT_VERSION, id, createdAt: Date.now(), isSeeded: true },
@@ -342,7 +346,7 @@ function expectAcceptedSeed(seed: readonly SidebarSessionEvent[]): void {
 describe('buildSidechatInheritance compaction tail', () => {
   it('reuses the last summarizing compaction instead of copying the shadowed span', () => {
     const events = compactedLog()
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     // The shadowed old turn is dropped entirely — its visible nodes AND its
     // log-only scaffolding and tool/call — while the protected head keeps
@@ -373,14 +377,14 @@ describe('buildSidechatInheritance compaction tail', () => {
     const events = compactedLog()
     const parent = visibleSequence(events)
     expect(parent.length).toBeGreaterThan(0)
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     const child = visibleSequence(seed)
     expect(child).toEqual(parent)
   })
 
   it('is accepted by the real dsh-session seed validator', () => {
     const events = compactedLog()
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     // The REAL validator, exactly as the routes call it (isSeeded + the
     // inherited cut) — this is the layer that once rejected a seed whose
     // surfaceOp markers were stripped, so it gates every envelope decision
@@ -391,7 +395,7 @@ describe('buildSidechatInheritance compaction tail', () => {
 
   it('falls back to the verbatim full copy when the log has no compaction', () => {
     const events = turn(0, 1, { callId: 'c1' }).events
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expectContiguous(seed)
     expect(seed.map(event => event.type)).toEqual(events.map(event => event.type))
   })
@@ -409,7 +413,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       source: { kind: 'developer' },
       headerSeq: 1,
     })]
-    const { seed, snapshot } = buildSidechatInheritance(withDangling)
+    const { seed, snapshot } = buildSidechatInheritance(withDangling, hostSurfaceKit)
     expect(snapshot).toBeNull()
     // Event-for-event deep equality with the verbatim copy (envelope fields
     // plus the shared data objects), not just a type sequence.
@@ -433,7 +437,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       surfaceOp: { op: 'replace', startSeq: keepUserSeq, endSeq: keepUserSeq },
       sourceEventSeqs: [keepUserSeq],
     } as SidebarSessionEvent)
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.map(event => [event.type, event.seq, event.time, event.data])).toEqual(
       events.map(event => [event.type, event.seq, event.time, event.data]),
@@ -446,7 +450,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     // mid-turn with a plain pending assistant message. The trim must fire
     // AND the synthetic interrupted-closers must land — the open turn's
     // skeleton is kept verbatim, so the open-turn detection still sees it.
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.length).toBeLessThan(events.length)
     expectContiguous(seed)
@@ -462,7 +466,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     // providers reject dangling assistant calls, so the builder must cut
     // before the open turn and deliver the structured snapshot — exactly as
     // the full-copy path does.
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(seed.length).toBeLessThan(events.length)
     expectContiguous(seed)
     expect(seed.at(-1)?.type).not.toBe('tool/call')
@@ -473,7 +477,7 @@ describe('buildSidechatInheritance compaction tail', () => {
 
   it('skips shadowed nodes and orphaned calls when the region ends mid-turn', () => {
     const events = midSpanLog()
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     // The region ended inside turn 2: its early user+tool pair are shadowed,
     // the later assistant survives. The trim must fire, the keep interval
     // must NOT re-emit the shadowed events (nor the orphaned tool/call),
@@ -507,7 +511,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       sourceEventSeqs: replacedSeqs,
     } as SidebarSessionEvent)
     const parent = visibleSequence(events)
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     // The trim must still fire here (the replace reorders only tail nodes —
     // no fallback), which is what makes the remap assertions meaningful.
     expect(seed.length).toBeLessThan(events.length)
@@ -555,7 +559,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     events.push(...keep.events)
     events.push(...compactionGroup(events.length, [3, 4]))
     events.push(...turn(events.length, 3, { callId: 'c-tail', result: 'tail result' }).events)
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.length).toBeLessThan(events.length)
     // The surviving head is the REWRITTEN prompt, skeleton-normalized to
@@ -594,7 +598,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       lo('step/end', at + 5, { turn: 5, step: 1 }),
       lo('turn/end', at + 6, { turn: 5, reason: { kind: 'completed' } }),
     )
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.length).toBeLessThan(events.length)
     // The switched prompt is the surviving head; the original prompt is gone.
@@ -646,7 +650,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       lo('step/end', second + 5, { turn: 6, step: 1 }),
       lo('turn/end', second + 6, { turn: 6, reason: { kind: 'completed' } }),
     )
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(seed.length).toBeLessThan(events.length)
     expect(seed.some(event => JSON.stringify(event).includes('second switch'))).toBe(true)
     expect(seed.some(event => JSON.stringify(event).includes('first switch'))).toBe(false)
@@ -705,7 +709,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       lo('step/end', at + 5, { turn: 4, step: 1 }),
       lo('turn/end', at + 6, { turn: 4, reason: { kind: 'completed' } }),
     )
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(seed.length).toBeLessThan(events.length)
     expect(seed.some(event => JSON.stringify(event).includes('post-cut switch'))).toBe(true)
     expect(seed.some(event => JSON.stringify(event).includes('pre-cut rewrite'))).toBe(false)
@@ -752,7 +756,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     )
     // A valid parent log, not a malformed one that trips the fold's fallback.
     expect(visibleSequence(events).length).toBeGreaterThan(0)
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(seed).toHaveLength(events.length)
     expect(seed[0]?.seq).toBe(0)
     expect(seed[seed.length - 1]?.seq).toBe(events.length - 1)
@@ -791,7 +795,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     )
     events.push(...compactionGroup(events.length, [3, 5, 6]))
     events.push(...turn(events.length, 3, { callId: 'c-tail', result: 'tail result' }).events)
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.length).toBeLessThan(events.length)
     // Both the original result (fold target) and its replacement survive,
@@ -831,7 +835,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     )
     events.push(...compactionGroup(events.length, [3, 5, 6, 11, 13, 14]))
     events.push(...turn(events.length, 4, { callId: 'c-tail', result: 'tail result' }).events)
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.length).toBeLessThan(events.length)
     // The insert rode along ahead of the keep window's turn/start, so the
@@ -896,7 +900,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     // fold moment: cp0's checkpoint (which replaced turn 1's nodes) plus
     // turn 2 step 1's messages.
     events.push(...compactionGroup(events.length, [14, 9, 10]))
-    const { seed, snapshot } = buildSidechatInheritance(events)
+    const { seed, snapshot } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(snapshot).toBeNull()
     expect(seed.length).toBeLessThan(events.length)
     // cp0's whole bracket is gone — no lone end without its summary.
@@ -909,7 +913,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     // Control: the same log without the consumed group (its four trailing
     // events) cuts at cp0 instead and also trims.
     const control = events.slice(0, -4)
-    const controlSeed = buildSidechatInheritance(control).seed
+    const controlSeed = buildSidechatInheritance(control, hostSurfaceKit).seed
     expect(controlSeed.length).toBeLessThan(control.length)
     expectAcceptedSeed(controlSeed)
   })
@@ -946,7 +950,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       ...turn(15, 3, { callId: 'c-tail', result: 'tail result' }).events,
     ]
     events.push(...compactionGroup(events.length, [4, 5]))
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     // The done drops ATOMICALLY with its dropped run — no lone done the
     // host's commands invariant rejects, and the trim still fires.
     expect(seed.length).toBeLessThan(events.length)
@@ -972,7 +976,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       ...turn(16, 3, { callId: 'c-tail', result: 'tail result' }).events,
     ]
     together.push(...compactionGroup(together.length, [4, 5]))
-    const trimmed = buildSidechatInheritance(together)
+    const trimmed = buildSidechatInheritance(together, hostSurfaceKit)
     expect(trimmed.seed.length).toBeLessThan(together.length)
     const done = trimmed.seed.find(event => event.type === 'command/done') as { data?: { sourceEventSeq?: number } }
     const citedIdx = trimmed.seed.findIndex((event, index) => index === (done?.data?.sourceEventSeq ?? -1))
@@ -1004,7 +1008,7 @@ describe('buildSidechatInheritance compaction tail', () => {
       }),
       lo('compaction/end', at + 2, { compactionId: 'cp-dead', turn: null, error: 'summarizer failed' }),
     )
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     // The trim fired through the EARLIER compaction: the old span is gone
     // while the orphaned group's log-only records may ride along (the fold
     // never sees them, and they keep the parent's metering history honest).
@@ -1030,7 +1034,7 @@ describe('buildSidechatInheritance compaction tail', () => {
     // carries markers whose watermark survived AND markers whose watermark
     // was shadowed — the remap and the drop branch in one parent log.
     const events = withDeliveries(midSpanLog())
-    const { seed } = buildSidechatInheritance(events)
+    const { seed } = buildSidechatInheritance(events, hostSurfaceKit)
     expect(seed.length).toBeLessThan(events.length)
     const markersOf = (log: readonly SidebarSessionEvent[]): SidebarSessionEvent[] =>
       log.filter(event => event.type === 'session-log-deepseek/delivery-accepted')
