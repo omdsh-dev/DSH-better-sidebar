@@ -4,6 +4,11 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.
+  - 🧪 Tests: `tests/worktree-address.spec.ts` adds a drive-root case covering both `/D:/...` and `/D:\...`, the `session//D:/...` address through `fileParamsOf`, a rooted path without a drive letter, and the unchanged POSIX base.
+
 ### v0.34.0-alpha.3
 
 - ✨ **Enhanced Timeline Tab (in-place replacement for official Timeline UI)**: when `@deepseek-ai/dsh-timeline` is active, Better Sidebar shadows its right-sidebar tab body while keeping all official data, `timeline_*` tools, report scheduling, composer `TaskDock`, in-chat progress cards, and `/timeline` command intact, rebuilt on Better Sidebar's unified UI kit:
@@ -16,9 +21,6 @@
   - 🧪 Tests: `tests/git-suggest-route.spec.ts` adds two cases — `llm.stream` receives the request's own session id, and a failing finish puts the provider's text into the error message (`finish=error: …`).
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
-
-- 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.
-  - 🧪 Tests: `tests/worktree-address.spec.ts` adds a drive-root case covering both `/D:/...` and `/D:\...`, the `session//D:/...` address through `fileParamsOf`, a rooted path without a drive letter, and the unchanged POSIX base.
 
 ### v0.34.0-alpha.2
 
