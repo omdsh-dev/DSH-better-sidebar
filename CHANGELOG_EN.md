@@ -17,6 +17,9 @@
 
 - **Fix Clues file search, import previews, and Windows tool installation.** File search keeps the total open when more matches are available. Import previews report a storage error if a file blocks the store directory. On Windows, dependency installation prefers the system tar for drive-qualified archive paths and ZIP packages. [#1271](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1271)
 
+- 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.
+  - 🧪 Tests: `tests/worktree-address.spec.ts` adds a drive-root case covering both `/D:/...` and `/D:\...`, the `session//D:/...` address through `fileParamsOf`, a rooted path without a drive letter, and the unchanged POSIX base.
+
 ### v0.34.0-alpha.2
 
 - 🧪 **DSH 0.2.3-alpha.3 (alpha line)**: the 14 DSH peers and `engines.dsh` move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`. The host moved the Client packages' browser half to the `./client` subpath, so the plugin's component imports and build externals moved with it; subagent descriptors now accept only `mode/provider/label`, and a side chat's model choice rides the child's own `model/selection` event. This build serves 0.2.3-alpha.3+ only — hosts still on 0.2.3-alpha.2 should stay on v0.34.0-alpha.1.

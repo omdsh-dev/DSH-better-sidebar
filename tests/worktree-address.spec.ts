@@ -180,6 +180,23 @@ describe('address base (worktree sessions)', () => {
     expect(resolveAddressPath('/repo', 'a\\b.ts')).toBe('/repo/a\\b.ts')
   })
 
+  it('drops a POSIX root in front of a drive letter (Windows path written as /D:/…)', () => {
+    // A chat link authored as `[a.ts](</D:/repo/src/a.ts>)` carries the
+    // spelling Git Bash and WSL tools print, and folding it produced
+    // `\D:\repo\src\a.ts`: the drive letter no longer started the path, so
+    // the host resolved it against its own current drive (`C:\D:\repo\...`,
+    // ENOENT) and the editor reported a missing file for one that exists.
+    expect(resolveAddressPath('C:\\repo', '/D:/repo/src/a.ts')).toBe('D:\\repo\\src\\a.ts')
+    expect(resolveAddressPath('C:\\repo', '/D:\\repo\\src\\a.ts')).toBe('D:\\repo\\src\\a.ts')
+    expect(fileParamsOf(infoOf('dsh-resource://file/session/s1//D:/repo/src/a.ts'), 'C:\\repo'))
+      .toEqual({ path: 'D:\\repo\\src\\a.ts' })
+    // Only a drive letter names a volume: a rooted path without one keeps its
+    // drive-relative spelling, and POSIX keeps `/D:/…` verbatim (there it is
+    // a directory named `D:`).
+    expect(resolveAddressPath('C:\\repo', '/src/a.ts')).toBe('\\src\\a.ts')
+    expect(resolveAddressPath('/repo', '/D:/repo/src/a.ts')).toBe('/D:/repo/src/a.ts')
+  })
+
   it('keeps a UNC prefix when folding separators (Windows + WSL workspace)', () => {
     // A UNC root is ONE path root, not a separator run: folding its `\\` into
     // `\` left a drive-root-relative path, which the host then re-anchored on
