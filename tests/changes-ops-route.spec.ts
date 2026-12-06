@@ -11,7 +11,7 @@ import type { Context } from '../src/context-types.ts'
 /** DSH 0.2.3-alpha.4 起 SessionStore 用 prepare/enter/announce 取代 create()。 */
 function createEmptyStoreSession(runtime: CordisContext): { id: SessionId, append: (type: string, data: unknown) => unknown } {
   const id = ('changes-ops-' + Math.random().toString(36).slice(2)) as SessionId
-  const header = { version: SESSION_FORMAT_VERSION, id, createdAt: Date.now(), isSeeded: false }
+  const header = { version: SESSION_FORMAT_VERSION as 4, id, createdAt: Date.now(), isSeeded: false }
   const data = new ArraySessionData(checkSessionLog(id, header, undefined, undefined, 'detached'))
   const session = runtime.sessions.prepare(data, { mode: 'create' })
   runtime.sessions.enter(session)

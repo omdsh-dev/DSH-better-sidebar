@@ -321,7 +321,7 @@ function visibleSequence(events: readonly SidebarSessionEvent[]): string[] {
   return fold.nodes.map(seq => {
     const event = events[seq]
     if (event === undefined) return `missing:${seq}`
-    return `${event.type}:${JSON.stringify(deriveEventMessage(event as unknown as SessionEvent))}`
+    return `${event.type}:${JSON.stringify(deriveEventMessage(event as never))}`
   })
 }
 

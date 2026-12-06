@@ -15,7 +15,9 @@ export function createDetachedSession(
   header?: SessionHeader,
   inheritedEventCount?: SessionLogOffset,
 ): Session {
-  const hdr: SessionHeader = header ?? { version: SESSION_FORMAT_VERSION, id, createdAt: Date.now(), isSeeded: false }
+  // CI 从 npm 安装(解析 lib/types 面),本地 dev 树解析 src 面;两面的 SessionHeader/SessionEvent
+  // 名义不同,交叉断言会互相报 TS2345,统一桥到 never 再落构造。
+  const hdr = (header ?? { version: 4 as const, id, createdAt: Date.now(), isSeeded: false }) as never as SessionHeader
   const log = checkSessionLog(id, hdr, seed, inheritedEventCount, 'detached')
   return Session.fromData(new ArraySessionData(log), { mode: 'create' })
 }
