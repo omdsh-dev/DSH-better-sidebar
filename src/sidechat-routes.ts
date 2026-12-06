@@ -75,7 +75,9 @@ import { resolveSidebarConfig, type ResolvedSidebarConfig } from './config.ts'
 import { requireString, SidebarError } from './wire.ts'
 import { readPersistedSession } from './session-store.ts'
 import { foldSurface } from '@deepseek-ai/dsh-session-store'
-import { isSurfaceEligibleType } from '@deepseek-ai/dsh-session'
+
+/** 表面可见(计入折叠)的事件类型;镜像 dsh-session 的 isSurfaceEligibleType。宿主侧不能从 dsh-session 值导入任何符号(宿主运行面缺其运行时导出,host-runtime-imports.spec 门禁),故在此内联。 */
+const isSurfaceEligibleHost = (type: string): boolean => type === 'user/message' || type === 'assistant/message' || type === 'tool/result'
 
 /**
  * The plugin's producer-owned message source kind. Message sources are a
@@ -750,7 +752,7 @@ export function buildSidechatApi(
       const routeModel = parentSelection?.model ?? parent.options.model
       const inheritance = buildSidechatInheritance(
         parentSession.snapshotEvents() as unknown as readonly SidechatLogEvent[],
-        { fold: foldSurface as unknown as SurfaceKit['fold'], isSurfaceEligibleType },
+        { fold: foldSurface as unknown as SurfaceKit['fold'], isSurfaceEligibleType: isSurfaceEligibleHost },
         live?.chunksFor(sessionId) ?? [],
       )
       const { agentPreset, setup } = await composeChildSetup(
