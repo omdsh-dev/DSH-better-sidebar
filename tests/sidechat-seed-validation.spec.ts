@@ -12,7 +12,6 @@
 import { describe, expect, it } from 'vitest'
 import { hostSurfaceKit } from './session-compat.ts'
 import { createDetachedSession } from './session-compat.ts'
-import { foldSurface } from '@deepseek-ai/dsh-session-store'
 import { SessionLogOffset, SESSION_FORMAT_VERSION } from '@deepseek-ai/dsh-session'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import type { SessionId } from '@deepseek-ai/dsh-session'
