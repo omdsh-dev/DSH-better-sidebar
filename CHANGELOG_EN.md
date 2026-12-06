@@ -6,6 +6,8 @@
 
 ### Unreleased
 
+- **Markdown formula quotes preserve LaTeX.** Adding an inline or display formula from Markdown preview to a conversation keeps its TeX source, math delimiters, and any selected prose. [#1253](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1253)
+
 - 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.
   - 🧪 Tests: `tests/worktree-address.spec.ts` adds a drive-root case covering both `/D:/...` and `/D:\...`, the `session//D:/...` address through `fileParamsOf`, a rooted path without a drive letter, and the unchanged POSIX base.
 

@@ -4,6 +4,8 @@
 
 ### 未发布
 
+- **Markdown 公式引用保留 LaTeX**：从 Markdown 预览选中行内或独立公式并添加到对话时，引用保留公式源码、数学标记和同一选区内的正文。 [#1253](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1253)
+
 - 🪟 **修复聊天里的 Windows 盘符路径被折叠成 `\E:\...`**（[#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)）：模型和 Markdown 常把 Windows 绝对路径写成 `/E:/repo/README.md`，`resolveAddressPath` 先把前导 `/` 当 POSIX 根原样保留，再按 Windows 分隔符折叠，于是得到 `\E:\repo\README.md`——盘符不再位于路径开头，宿主按自己的当前盘解析（`C:\D:\repo\...`）必然 ENOENT，侧栏只能报「文件不存在」。现在折叠分隔符后会剥掉盘符前的多余根分隔符，`/E:/...` 与 `\E:\...` 都回到 `E:\...`；POSIX 的 `/C:/...`（在那里是合法目录名）与 UNC 根保持原样。
   - 🧪 测试：`tests/worktree-address.spec.ts` 新增盘符前导根用例，覆盖 `/D:/...` 与 `/D:\...` 两种拼写、经 `fileParamsOf` 的 `session//D:/...` 地址、无盘符的 rooted 路径，以及 POSIX base 下不变。
 

@@ -52,6 +52,7 @@ import { useSelectionPopup } from './selection-popup.ts'
 import { buildSelectionInsert, linesOfSelection, type SelectionLines } from './selection-payload.ts'
 import { insertQuoteChip, type QuoteSelection } from './selection-quote.ts'
 import { analyzeMarkdownHtml } from './markdown-html.ts'
+import { markdownSelectionText } from './markdown-selection.ts'
 import { LazyMermaidMarkdown, MarkdownDocument, type MarkdownHtmlMedia } from './MarkdownHtml.tsx'
 import { LargeFileView } from './LargeFileView.tsx'
 import { useMarkdownSurface } from './use-markdown-surface.ts'
@@ -1045,7 +1046,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       selectionPopup.hide()
       return
     }
-    const text = sel.toString()
+    const text = markdownSelectionText(sel, host)
     if (text.trim() === '') {
       selectionPopup.hide()
       return
