@@ -4,12 +4,10 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
-### Unreleased
+### v0.34.0-alpha.4
 
 - 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.
   - 🧪 Tests: `tests/worktree-address.spec.ts` adds a drive-root case covering both `/D:/...` and `/D:\...`, the `session//D:/...` address through `fileParamsOf`, a rooted path without a drive letter, and the unchanged POSIX base.
-
-### v0.34.0-alpha.4
 
 - 🧪 **DSH 0.2.3-alpha.4 (alpha line) support**: all 14 DSH peers and `engines.dsh` move to `0.2.3-alpha.4`, with Cordis `4.2.0-alpha.3`, group/include `1.2.0-alpha.3`, schemastery, CI pins, install scripts, baseline tests and the support-line docs updated. The host reduced `@deepseek-ai/dsh-session` to interfaces (`Session`/`SessionStore` are no longer values), so the tests rebuild the old semantics with `checkSessionLog` + `Session.fromData`; the browser bundle can no longer value-import `foldSurface`, which is now injected by the host entry. This release serves 0.2.3-alpha.4+ only; pin v0.34.0-alpha.3 on older hosts.
 

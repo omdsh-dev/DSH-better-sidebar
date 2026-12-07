@@ -20,7 +20,7 @@
 
 | 用户的 DSH | 应安装的插件 |
 | --- | --- |
-| **0.2.3-alpha.4+** | 下一版 alpha（待发布） |
+| **0.2.3-alpha.4+** | **v0.34.0-alpha.4**（alpha 线） |
 | **0.2.3-alpha.3** | v0.34.0-alpha.3 |
 | 0.2.3-alpha.2 | **v0.34.0-alpha.1**（alpha 线） |
 | **0.2.2-rc.3+** | **v0.33.0**（稳定线） |
@@ -32,7 +32,7 @@
 | 0.2.0-rc.1 | v0.24.1 |
 | 0.1.7-rc.1 ~ 0.1.7 | v0.22.1 |
 
-下一版 alpha 起 `package.json#engines.dsh` 为 `>=0.2.3-alpha.4 <0.3.0`；0.2.3-alpha.3 宿主固定 v0.34.0-alpha.3，0.2.3-alpha.2 宿主固定 v0.34.0-alpha.1，0.2.2-rc.3+ 宿主固定 v0.33.0，v0.32.1 仍接受 0.2.2-rc.2。
+v0.34.0-alpha.4 起 `package.json#engines.dsh` 为 `>=0.2.3-alpha.4 <0.3.0`；0.2.3-alpha.3 宿主固定 v0.34.0-alpha.3，0.2.3-alpha.2 宿主固定 v0.34.0-alpha.1，0.2.2-rc.3+ 宿主固定 v0.33.0，v0.32.1 仍接受 0.2.2-rc.2。
 
 ## 3. 为什么「一个构建只服务一条宿主线」
 
@@ -113,13 +113,13 @@
 
 验证（2026-11-28）：`pnpm typecheck` / `lint` / `test` 全绿（366 文件、4632 通过、18 skipped）；`pnpm peers check` 无失配。真实宿主挂载见下一批 commit 的验证记录。
 
-## 11. 0.2.3-alpha.3 → 0.2.3-alpha.4（下一版 alpha）
+## 11. 0.2.3-alpha.3 → 0.2.3-alpha.4（v0.34.0-alpha.4）
 
 | 变化 | 影响 | 本插件的处理 |
 | --- | --- | --- |
 | `@deepseek-ai/dsh-session` 只保留接口 | `Session` / `SessionStore` 不再是从该包导出的值；构造会话改为 `Session.fromData(data, { mode })` + `@deepseek-ai/dsh-session-data` 的 `ArraySessionData`，服务实现移到 `@deepseek-ai/dsh-session-store` | 生产代码只消费接口，无需改动；测试新增 `tests/helpers/session-fixture.ts` 重建原 `Session.create` 语义（`checkSessionLog` + `ArraySessionData` + `Session.fromData`），`SessionStore` 服务改用新包，store 会话用 `prepare`/`enter`/`announce` 三步进入 |
-| 移除 `dsh-session/surface` 子路径 | `foldSurface` 迁到 `dsh-session-store`，`isSurfaceEligibleType` 留在根入口；浏览器侧不能 value-import 宿主运行时包 | `sidechat-core` 不再导入宿主包：surface 类型集合本地镜像（测试与宿主实现对照钉死），真正的 fold 由 host 入口 `src/sidechat-fold.ts` 注入 |
-| 官方侧边对话改为 Remote 插件（实验性） | `/side` 经 `remote.sidechat.fork` 在**最近一个事件**处分叉（进行中的回合也算），不再嵌套；子会话进入 `sideConversations` 投影，可从会话面板重新打开 | 官方引擎（设置里那一档）改走 `remote.sidechat.fork` 并打开 `dsh-resource://sidechat/session/<child>`；官方插件未安装时该档仍不出现 |
+| 移除 `dsh-session/surface` 子路径 | `foldSurface` 迁到 `dsh-session-store`，`isSurfaceEligibleType` 留在根入口；浏览器侧不能 value-import 宿主运行时包 | 自建转录路线整体退役（`sidechat-core` 等删除），不再需要 surface 类型镜像与 fold 注入；插件只走官方 `remote.sidechat.fork` 与公开 slots |
+| 官方侧边对话改为 Remote 插件（实验性） | `/side` 经 `remote.sidechat.fork` 在**最近一个事件**处分叉（进行中的回合也算），不再嵌套；子会话进入 `sideConversations` 投影，可从会话面板重新打开 | 官方插件成为唯一后端：入口统一走 `remote.sidechat.fork` 并打开 `dsh-resource://sidechat/session/<child>`；插件未安装时给出安装页，不再有「引擎」设置 |
 | Cordis 4.2.0-alpha.3 / group、include、schemastery 1.2.0-alpha.3 | 伴随依赖线同步 | peer / devDeps / CI 钉版 / 安装脚本同批更新 |
 
 ## 12. 适配记录索引

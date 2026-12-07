@@ -46,14 +46,15 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.2.3-alpha.2+**.
 
-> **Compatibility warning — match the plugin to the host line.** As of 2026-11-24, DSH's npm `latest` and `next` are both **0.2.2-rc.5**. **v0.34.0-alpha.3 requires DSH 0.2.3-alpha.3+** (alpha line), while the stable **v0.33.0** needs DSH 0.2.2-rc.3+; hosts on **0.2.2-rc.2** must pin `dsh-better-sidebar@0.32.1`, and hosts on **0.2.2-rc.1** must pin `dsh-better-sidebar@0.32.0`. Hosts on the 0.2.1 line (**0.2.1-rc.1 ~ rc.5**) must pin `dsh-better-sidebar@0.28.2` — v0.29.0 was never published to npm. DSH 0.2.1-alpha.5 users must pin `dsh-better-sidebar@0.28.0-alpha.0`, and hosts still on **0.2.0-rc.2** must pin `dsh-better-sidebar@0.26.1`. A 0.x caret never spans a minor version, so one plugin build cannot serve two host lines. The marketplace installer picks the plugin's `latest` regardless of host version, so an old host gets a version-rejection error — upgrade the host or pin the version explicitly. The two packages' `latest` tags are independent.
+> **Compatibility warning — match the plugin to the host line.** As of 2026-11-24, DSH's npm `latest` and `next` are both **0.2.2-rc.5**. **v0.34.0-alpha.4 requires DSH 0.2.3-alpha.4+** (alpha line; hosts still on 0.2.3-alpha.3 must pin `dsh-better-sidebar@0.34.0-alpha.3`), while the stable **v0.33.0** needs DSH 0.2.2-rc.3+; hosts on **0.2.2-rc.2** must pin `dsh-better-sidebar@0.32.1`, and hosts on **0.2.2-rc.1** must pin `dsh-better-sidebar@0.32.0`. Hosts on the 0.2.1 line (**0.2.1-rc.1 ~ rc.5**) must pin `dsh-better-sidebar@0.28.2` — v0.29.0 was never published to npm. DSH 0.2.1-alpha.5 users must pin `dsh-better-sidebar@0.28.0-alpha.0`, and hosts still on **0.2.0-rc.2** must pin `dsh-better-sidebar@0.26.1`. A 0.x caret never spans a minor version, so one plugin build cannot serve two host lines. The marketplace installer picks the plugin's `latest` regardless of host version, so an old host gets a version-rejection error — upgrade the host or pin the version explicitly. The two packages' `latest` tags are independent.
 
 <details>
 <summary><b>Pick the plugin version for your DSH version</b></summary>
 
 | Your DSH version | Install command |
 | --- | --- |
-| **0.2.3-alpha.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
+| **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
+| **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
 | **0.2.2-rc.2** | `dsh plugin --profile web add dsh-better-sidebar@0.32.1` |
 | **0.2.2-rc.1** | `dsh plugin --profile web add dsh-better-sidebar@0.32.0` |
@@ -76,12 +77,12 @@ Always pin **exact versions** for older releases (`latest` moves forward with ea
 
 ```text
 Install the dsh-better-sidebar plugin (a sidebar workbench for DSH):
-1. Confirm DSH is 0.2.3-alpha.2 (alpha line) or newer, then run dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3
+1. Confirm DSH is 0.2.3-alpha.4 (alpha line) or newer, then run dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4
 2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards
 If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
 ```
 
-**One-line script** — clone this repo and run `bash scripts/install.sh 0.34.0-alpha.3` (macOS / Linux / Windows Git Bash; `./scripts/install.ps1 -Version 0.34.0-alpha.3` for native Windows). It handles installation + bundle registration.
+**One-line script** — clone this repo and run `bash scripts/install.sh 0.34.0-alpha.4` (macOS / Linux / Windows Git Bash; `./scripts/install.ps1 -Version 0.34.0-alpha.4` for native Windows). It handles installation + bundle registration.
 
 **Updating**: just re-run the install command, then hard-refresh the browser.
 
@@ -99,11 +100,18 @@ If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bett
 | **Two sidebars** on the page | Double mounting. Remove the legacy manual mount line (`- insert: ... better-sidebar ...`) from `~/.dsh/profiles/web/cordis.patch.yml`; aggregate packages mounting this package under a different id are auto-yielded, no action needed. |
 | Settings values gone after upgrade | Since DSH 0.1.7, preferences live on this plugin's mount row in the profile (default entry id `better-sidebar`). The plugin migrates your old `settings.yaml` values once on first start and never overwrites newer values. |
 | Terminal unavailable | Terminals are provided by **DSH itself** (this plugin ships no PTY) — see DSH docs; "host provides no terminal capability" in the bottom terminal means this deployment has no terminal controller mounted. |
-| `dsh: command not found` | Install DSH first; or use `npx -y --package @deepseek-ai/dsh@0.2.3-alpha.3 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3`. |
+| `dsh: command not found` | Install DSH first; or use `npx -y --package @deepseek-ai/dsh@0.2.3-alpha.4 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4`. |
 
 </details>
 
 ## 🆕 Recent Updates
+
+**v0.34.0-alpha.4 — side conversations move to the official plugin backend**
+
+- **Official side-chat backend**: `@deepseek-ai/dsh-client-ui-sidechat` is now the only implementation, and the plugin's own subagent backend with its second transcript/composer is fully retired. Clicking Side Chat forks at the current progress and opens the conversation immediately, one page per conversation (host transcript + host composer); closing the tab only closes the view, and the conversation reopens from the host Session panel.
+- **Controls live in the composer**: new / switch / save-as-new-session glyphs on the left fold into a single "more" menu when the row is narrow; the host's permission-mode and model selectors collapse to icon-only first in the side pane.
+- **DSH 0.2.3-alpha.4 support**: all 14 DSH peers and the install floor move to `0.2.3-alpha.4`, with Cordis `4.2.0-alpha.3`; hosts still on 0.2.3-alpha.3 must pin v0.34.0-alpha.3.
+- A missing official side-chat plugin is installed and enabled from one page.
 
 **v0.34.0-alpha.3 — the enhanced Timeline tab, plus the commit-message fix for session-routed providers**
 
@@ -116,10 +124,6 @@ If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bett
 - **DSH 0.2.3-alpha.3 (alpha line)**: the DSH peers and install floor move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`; hosts still on 0.2.3-alpha.2 stay on v0.34.0-alpha.1.
 - **A choice of side-chat engines**: the default is still the plugin's own sub-session (snapshot at click time); with the official Side chat plugin installed you can switch to the official implementation — a fork at the last completed turn, with the host drawing the message area and composer, and selections, clues and rewrites pre-filling the host composer.
 - **Coexistence with the official plugin**: the side-chat page registers under a package-prefixed tab kind, so both plugins can be installed at once; the conversation area of a tab opened by the official `/side` is drawn by this plugin.
-
-**v0.34.0-alpha.1 — Side Chat keeps working after its tab is closed and reopened**
-
-- **Side Chat no longer goes silent after a tab reopen**: closing a Side Chat tab archived its thread session, and the host refuses every wake of an archived session — the message looked sent, but no reply ever came. Closing now only releases the runtime and never archives, so reopening the panel restores the conversation; a thread that is already archived is unarchived when the panel binds to it or before the next prompt, with no need to rebuild it; and if the host still refuses, the transcript says so instead of showing nothing.
 
 ## 🔌 Plugin Ecosystem
 
