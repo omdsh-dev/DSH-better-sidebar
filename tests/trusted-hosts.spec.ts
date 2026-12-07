@@ -116,11 +116,11 @@ describe('native Connection admission', () => {
         '/sidebar/clues/share/import-preview', '/sidebar/clues/share/import',
         // Two approved exact loopback POST exceptions (not a generic API bypass).
         '/sidebar/agent/clues/read', '/sidebar/agent/clues/commit',
-        '/sidebar/api', '/sidebar/sidechat-image', '/sidebar/upload', '/sidebar/write', '/sidebar/bundle',
+        '/sidebar/api', '/sidebar/upload', '/sidebar/write', '/sidebar/bundle',
         '/sidebar/archive', '/sidebar/file', '/sidebar/html',
       ])
       expect(mounted.upgrades.map(route => route.path)).toEqual([
-        '/sidebar/ws/agent-opens', '/sidebar/ws/fs-watch', '/sidebar/ws/sidechat',
+        '/sidebar/ws/agent-opens', '/sidebar/ws/fs-watch',
       ])
       const agentPaths = ['/sidebar/agent/clues/read', '/sidebar/agent/clues/commit']
       for (const route of mounted.routes) {

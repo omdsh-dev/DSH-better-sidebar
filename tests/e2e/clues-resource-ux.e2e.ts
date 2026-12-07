@@ -63,7 +63,7 @@ test('Clues previews decode local PNG, SVG and relative Markdown media', async (
   } finally { await api.dispose() }
 })
 
-test('scratch host admits a Clues explanation to main and side without a composer draft', async () => {
+test('scratch host admits a Clues explanation to main and refuses the side target without the official plugin', async () => {
   const api = await createHostApi()
   const root = join(process.env.DSH_E2E_WORKSPACE ?? tmpdir(), 'action-admission-' + Date.now())
   mkdirSync(root, { recursive: true })
@@ -72,14 +72,18 @@ test('scratch host admits a Clues explanation to main and side without a compose
     const workspaceId = workspace.value.workspace.workspaceId
     const { value: { sessionId } } = await hostRpc<{ sessionId: string }>(api, 'session.create', { workspaceId })
     const resource = { sourceId: 'builtin.files', typeId: 'builtin.files.markdown', locator: { path: 'readme.md' } }
-    for (const target of ['main', 'side'] as const) {
-      const request = { workspaceId, sessionId, resource, target, requestId: 'clues-smoke-' + target, action: 'explain', selection: 'fixture content' }
-      const response = await api.post(sidebarApi('clues.actions.start'), { data: request })
-      const body = await response.json()
-      expect(body, JSON.stringify(body)).toMatchObject({ ok: true, value: { target, deliveryId: target === 'main' ? sessionId : expect.any(String) } })
-      const retry = await api.post(sidebarApi('clues.actions.start'), { data: request })
-      expect(await retry.json()).toEqual(body)
-    }
+    const requestFor = (target: 'main' | 'side'): Record<string, unknown> =>
+      ({ workspaceId, sessionId, resource, target, requestId: 'clues-smoke-' + target, action: 'explain', selection: 'fixture content' })
+    const main = await api.post(sidebarApi('clues.actions.start'), { data: requestFor('main') })
+    const body = await main.json()
+    expect(body, JSON.stringify(body)).toMatchObject({ ok: true, value: { target: 'main', deliveryId: sessionId } })
+    const retry = await api.post(sidebarApi('clues.actions.start'), { data: requestFor('main') })
+    expect(await retry.json()).toEqual(body)
+    // Side delivery is the official plugin's fork now; this scratch profile
+    // does not install it, so the retired subagent backend must NOT pretend to
+    // succeed — the caller gets one honest `unsupported`.
+    const side = await api.post(sidebarApi('clues.actions.start'), { data: requestFor('side') })
+    expect(await side.json()).toMatchObject({ ok: false, error: { code: 'unsupported' } })
   } finally { await api.dispose() }
 })
 

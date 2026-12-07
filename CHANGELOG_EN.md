@@ -4,6 +4,21 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### v0.34.0-alpha.4
+
+- 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.
+  - 🧪 Tests: `tests/worktree-address.spec.ts` adds a drive-root case covering both `/D:/...` and `/D:\...`, the `session//D:/...` address through `fileParamsOf`, a rooted path without a drive letter, and the unchanged POSIX base.
+
+- 🧪 **DSH 0.2.3-alpha.4 (alpha line) support**: all 14 DSH peers and `engines.dsh` move to `0.2.3-alpha.4`, with Cordis `4.2.0-alpha.3`, group/include `1.2.0-alpha.3`, schemastery, CI pins, install scripts, baseline tests and the support-line docs updated. The host reduced `@deepseek-ai/dsh-session` to interfaces (`Session`/`SessionStore` are no longer values), so the tests rebuild the old semantics with `checkSessionLog` + `Session.fromData`; the browser bundle can no longer value-import `foldSurface`, which is now injected by the host entry. This release serves 0.2.3-alpha.4+ only; pin v0.34.0-alpha.3 on older hosts.
+
+- ✨ **Side conversations now use the official plugin's backend exclusively**: `@deepseek-ai/dsh-client-ui-sidechat` is the only implementation, and the plugin's own subagent backend — with its second transcript, composer and thread bindings — is retired.
+  - Forking goes through the host's `sidechat.fork` (fork at the current progress, no nesting); each side conversation is a page of the official tab, and the transcript, composer, model, queue and Session-panel list are all drawn by the host — so "one page per conversation" is now the default behaviour.
+  - Clicking the Side Chat card forks and opens a conversation immediately, with no intermediate page; only a missing or disabled official plugin opens the install page, which installs/enables it in one click and says whether a reload or an app restart is required.
+  - Closing a tab only closes the view: the conversation stays under "Side conversations" in the host Session panel and reopens with one click.
+  - The side composer's left cluster carries three glyphs — new, switch, save as new session — that fold into a single "more" menu when the row is too narrow; the host's permission-mode and model selectors collapse to icon-only first, leaving the room to the input.
+  - "Switch" lists every side conversation of the same source; "Save as new session" uses `sessions.fork` to promote the conversation into an ordinary top-level session and keeps its title. Selection/clue/rewrite entries keep pre-filling the draft, now into the official tab's host composer.
+  - Removed the `/sidebar/api/sidechat.*` routes, the side-chat push WebSocket, the self-drawn transcript/composer and image routes, plus the engine/page-mode/submit-key settings; `ctx.betterSidebar.registerSidechatSurfaceAdapter` is retired too — the host renders the official transcript, so the plugin no longer owns mountable rows.
+
 ### v0.34.0-alpha.3
 
 - ✨ **Enhanced Timeline Tab (in-place replacement for official Timeline UI)**: when `@deepseek-ai/dsh-timeline` is active, Better Sidebar shadows its right-sidebar tab body while keeping all official data, `timeline_*` tools, report scheduling, composer `TaskDock`, in-chat progress cards, and `/timeline` command intact, rebuilt on Better Sidebar's unified UI kit:

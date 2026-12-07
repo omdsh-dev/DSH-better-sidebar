@@ -65,6 +65,13 @@ export function addressBaseOf(ctx: Context, sessionId: string | undefined): stri
  * `\\wsl.localhost\<distro>\...` workspace failed that way. Keep exactly the
  * two leading separators and fold only the rest.
  *
+ * A POSIX root in front of a drive letter is not a root either: `/D:/repo/a.ts`
+ * is how Git Bash and WSL tools spell a Windows absolute path, and a reply
+ * that quotes such output carries it into a chat link. Folding produced
+ * `\D:\repo\a.ts`, whose drive letter no longer starts the path, so the host
+ * resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and
+ * every link written that way opened "file not found".
+ *
  * @param base - the workspace root whose separator style decides the answer.
  * @param path - an address path (relative to `base`) or an absolute path.
  * @returns the resolved path in `base`'s separator style.
@@ -73,5 +80,15 @@ export function resolveAddressPath(base: string | undefined, path: string): stri
   const resolved = resolveSidebarPath(base, path)
   if (base === undefined || !base.includes('\\')) return resolved
   const folded = resolved.replace(/[/\\]+/g, '\\')
-  return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : folded
+  return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : driveRooted(folded)
+}
+
+/**
+ * Drop the POSIX root a fold leaves in front of a drive letter, so `\D:\repo`
+ * becomes the drive path it names (see {@link resolveAddressPath}).
+ * @param folded - A Windows-spelled path that may start with `\<letter>:`.
+ * @returns `folded` without that stray root, or `folded` itself.
+ */
+function driveRooted(folded: string): string {
+  return /^\\[A-Za-z]:\\/.test(folded) ? folded.slice(1) : folded
 }

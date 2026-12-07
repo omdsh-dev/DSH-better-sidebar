@@ -39,5 +39,6 @@ dsh-better-sidebar is built with the community. This file records the PR authors
 | @lpf20200901 | Catalog: dsh-memory-delta pin | [#957](https://github.com/omdsh-dev/DSH-better-sidebar/pull/957) |
 | @kp-z | Catalog: dsh-dev-git-graph repository URL | [#1184](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1184) |
 | @g-yixuan | Sidenote catalog copy and install notes | [#1187](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1187) |
+| @HuanLinOTO | Chat links to Windows drive paths (`/D:/…`) stop folding into a drive-relative `\D:\…` | [#1329](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1329) |
 
 Maintainer-authored work in the same cycle (issue implementations, fixes, integration and tests) is recorded in the changelog. Add a row here when integrating a contributor PR; the release note is the authoritative, versioned copy.
