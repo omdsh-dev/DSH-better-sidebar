@@ -14,10 +14,6 @@ import {
   CLUE_WINDOW_SURFACE_SETTING,
   EXPLORER_EXCLUDE_DEFAULTS,
   SIDEBAR_PREFS_DEFAULTS,
-  SIDECHAT_ENGINE_SETTING,
-  SIDECHAT_PREFS_ID,
-  SIDECHAT_SUBMIT_KEY_SETTING,
-  SIDECHAT_TABS_SETTING,
   TIMELINE_AUTO_FOLD_DONE_SETTING,
   TIMELINE_FOLD_LEVEL_SETTING,
   TIMELINE_PREFS_ID,
@@ -26,16 +22,10 @@ import {
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
   parseClueWindowSurface,
-  parseSidechatEngine,
-  parseSidechatSubmitKey,
-  parseSidechatTabsMode,
   parseTimelineFoldLevel,
   parseTimelineTakeover,
   type ClueWindowSurface,
   type SidebarPrefs,
-  type SidechatEngine,
-  type SidechatSubmitKey,
-  type SidechatTabsMode,
   type TimelineFoldLevel,
 } from '../prefs-shared.ts'
 
@@ -173,16 +163,6 @@ function pluginSettingsMapOf(value: unknown): Record<string, Record<string, unkn
       out[id] = blob as Record<string, unknown>
     }
   }
-  const sidechat = out[SIDECHAT_PREFS_ID]
-  if (sidechat !== undefined) {
-    // Copy, never mutate the wire payload: the resolved document is shared
-    // with the settings page's revision bookkeeping.
-    out[SIDECHAT_PREFS_ID] = {
-      ...sidechat,
-      [SIDECHAT_ENGINE_SETTING]: parseSidechatEngine(sidechat[SIDECHAT_ENGINE_SETTING]),
-      [SIDECHAT_SUBMIT_KEY_SETTING]: parseSidechatSubmitKey(sidechat[SIDECHAT_SUBMIT_KEY_SETTING]),
-    }
-  }
   const clues = out[CLUE_PREFS_ID]
   if (clues !== undefined && CLUE_WINDOW_SURFACE_SETTING in clues) {
     out[CLUE_PREFS_ID] = {
@@ -210,40 +190,6 @@ export function syncClueWindowSurface(prefs: SidebarPrefs): ClueWindowSurface {
 /** Current preferred clue window surface ('sidebar' by default). */
 export function preferredClueWindowSurface(): ClueWindowSurface {
   return activeClueWindowSurface
-}
-
-/**
- * The engine backing a side conversation: the plugin's own continuable
- * subagent threads (default) or the host's official fork flow. The value is a
- * feature-scoped plugin-owned setting, so a document that never chose one
- * reads the plugin's historic behavior.
- * @param prefs - the parsed side card preferences.
- * @returns the configured side-chat engine.
- */
-export function sidechatEngineOf(prefs: SidebarPrefs): SidechatEngine {
-  return parseSidechatEngine(prefs.pluginSettings[SIDECHAT_PREFS_ID]?.[SIDECHAT_ENGINE_SETTING])
-}
-
-/**
- * The side-chat composer's submission mode from the parsed preferences. The
- * value is the side-chat feature's own plugin-owned setting (see
- * `prefs-shared.ts`), so a document that never chose one reads the default.
- * @param prefs - the parsed side card preferences.
- * @returns the configured submit-key mode.
- */
-export function sidechatSubmitKeyOf(prefs: SidebarPrefs): SidechatSubmitKey {
-  return parseSidechatSubmitKey(prefs.pluginSettings[SIDECHAT_PREFS_ID]?.[SIDECHAT_SUBMIT_KEY_SETTING])
-}
-
-/**
- * The side-chat page mode: one shared native page (the default) or one page
- * per thread. The value is the feature's own plugin-owned setting, so a
- * document that never chose one reads the default.
- * @param prefs - the parsed side card preferences.
- * @returns the configured page mode.
- */
-export function sidechatTabsModeOf(prefs: SidebarPrefs): SidechatTabsMode {
-  return parseSidechatTabsMode(prefs.pluginSettings[SIDECHAT_PREFS_ID]?.[SIDECHAT_TABS_SETTING])
 }
 
 /** Whether Better Sidebar covers the official Timeline tab body. */

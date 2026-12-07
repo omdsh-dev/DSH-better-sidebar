@@ -9,19 +9,21 @@
  * selection/clue entry points carry.
  */
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest'
-import { parsePrefs, sidechatEngineOf } from '../src/client/prefs.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   OFFICIAL_SIDECHAT_PLUGIN_ID,
+  bindOfficialSidechatFork,
   officialSidechatInstalled,
   openOfficialSidechat,
+  sidechatSourceOf,
   sidechatUsesOfficialEngine,
 } from '../src/client/sidechat-official.tsx'
 
 function contextWith(opts: {
   official?: string | undefined
   engine?: string
-  fork?: (options: unknown) => Promise<string>
+  fork?: (request: { sessionId: string }) => Promise<unknown>
+  remoteAvailable?: boolean
   binding?: unknown
   scope?: unknown
   openResourceIn?: (sessionId: string, address: string) => void
@@ -34,7 +36,7 @@ function contextWith(opts: {
     drafts: [] as string[],
   }
   const store = {
-    getSnapshot: () => ({ prefs: parsePrefs({ pluginSettings: { sidechat: { engine: opts.engine ?? 'official' } } }) }),
+    getSnapshot: () => ({ prefs: {} }),
     subscribeState: () => () => {},
   }
   const ctx = {
@@ -43,14 +45,7 @@ function contextWith(opts: {
         return { get: (kind: string) => (kind === 'sidechat' && opts.official !== undefined ? { id: opts.official } : undefined) }
       }
       if (key === 'sessions') {
-        return {
-          fork: (options: unknown) => {
-            calls.fork.push(options)
-            return (opts.fork ?? (async () => 'child-1'))(options)
-          },
-          binding: () => opts.binding,
-          scope: () => opts.scope,
-        }
+        return { binding: () => opts.binding, scope: () => opts.scope }
       }
       if (key === 'sidebarRight') {
         return {
@@ -68,8 +63,22 @@ function contextWith(opts: {
       return undefined
     },
   }
+  // The Remote method is bound by the client entry from a `ctx.inject`
+  // callback; the spec stands in for it.
+  if (opts.remoteAvailable === false) {
+    bindOfficialSidechatFork(undefined)
+  } else {
+    const fork = opts.fork ?? (async () => ({ ok: true, value: { sessionId: 'child-1' } }))
+    bindOfficialSidechatFork((sessionId) => {
+      const request = { sessionId }
+      calls.fork.push(request)
+      return fork(request) as Promise<never>
+    })
+  }
   return { ctx: ctx as never, calls }
 }
+
+afterEach(() => { bindOfficialSidechatFork(undefined) })
 
 describe('official side-chat detection', () => {
   it('is installed only while the official plugin holds the sidechat kind', () => {
@@ -78,18 +87,23 @@ describe('official side-chat detection', () => {
     expect(officialSidechatInstalled(contextWith({ official: 'someone-else' }).ctx)).toBe(false)
   })
 
-  it('uses the official engine only for the stored choice AND an installed plugin', () => {
+  it('uses the official backend whenever the plugin is installed, ignoring the legacy preference', () => {
     expect(sidechatUsesOfficialEngine(contextWith({ official: OFFICIAL_SIDECHAT_PLUGIN_ID, engine: 'official' }).ctx)).toBe(true)
-    expect(sidechatUsesOfficialEngine(contextWith({ official: OFFICIAL_SIDECHAT_PLUGIN_ID, engine: 'subagent' }).ctx)).toBe(false)
+    expect(sidechatUsesOfficialEngine(contextWith({ official: OFFICIAL_SIDECHAT_PLUGIN_ID, engine: 'subagent' }).ctx)).toBe(true)
     expect(sidechatUsesOfficialEngine(contextWith({ official: undefined, engine: 'official' }).ctx)).toBe(false)
   })
 })
 
-describe('engine preference', () => {
-  it('defaults to the subagent implementation and normalizes unknown values', () => {
-    expect(sidechatEngineOf(parsePrefs({}))).toBe('subagent')
-    expect(sidechatEngineOf(parsePrefs({ pluginSettings: { sidechat: { engine: 'official' } } }))).toBe('official')
-    expect(sidechatEngineOf(parsePrefs({ pluginSettings: { sidechat: { engine: 'nonsense' } } }))).toBe('subagent')
+describe('side-conversation source', () => {
+  it('forks from the parent when the entry point fires inside a side conversation', () => {
+    const ctx = {
+      get: (key: string) => (key === 'sessions'
+        ? { list: { getSnapshot: () => ({ byId: { main: { origin: undefined }, side: { origin: 'side', parentId: 'main' } } }) } }
+        : undefined),
+    } as never
+    expect(sidechatSourceOf(ctx, 'side')).toBe('main')
+    expect(sidechatSourceOf(ctx, 'main')).toBe('main')
+    expect(sidechatSourceOf({ get: () => undefined } as never, 'x')).toBe('x')
   })
 })
 
@@ -100,7 +114,7 @@ describe('official fork flow', () => {
       const h = contextWith({ official: OFFICIAL_SIDECHAT_PLUGIN_ID, scope: {} })
       const childId = await openOfficialSidechat(h.ctx, 'main-1', '  hello draft  ')
       expect(childId).toBe('child-1')
-      expect(h.calls.fork).toEqual([{ sessionId: 'main-1', origin: 'side', increaseTitle: true }])
+      expect(h.calls.fork).toEqual([{ sessionId: 'main-1' }])
       expect(h.calls.open).toEqual([{ sessionId: 'main-1', address: 'dsh-resource://sidechat/session/child-1' }])
       // The draft is seeded once the tab retains the child; the first attempt
       // is already enough in this fake.
@@ -120,9 +134,23 @@ describe('official fork flow', () => {
   it('reports a fork refusal to the caller instead of opening a dead tab', async () => {
     const h = contextWith({
       official: OFFICIAL_SIDECHAT_PLUGIN_ID,
-      fork: async () => { throw new Error('session/fork-unavailable') },
+      fork: async () => ({ ok: false, error: { code: 'session/fork-unavailable' } }),
     })
     await expect(openOfficialSidechat(h.ctx, 'main-1')).rejects.toThrow('session/fork-unavailable')
     expect(h.calls.open).toHaveLength(0)
+  })
+
+  it('opens the child a failed workspace attachment still published', async () => {
+    const h = contextWith({
+      official: OFFICIAL_SIDECHAT_PLUGIN_ID,
+      fork: async () => ({ ok: false, error: { code: 'session/workspace-attach-failed', details: { sessionId: 'child-9' } } }),
+    })
+    await expect(openOfficialSidechat(h.ctx, 'main-1')).resolves.toBe('child-9')
+    expect(h.calls.open).toEqual([{ sessionId: 'main-1', address: 'dsh-resource://sidechat/session/child-9' }])
+  })
+
+  it('refuses to run without the official Remote', async () => {
+    const h = contextWith({ official: OFFICIAL_SIDECHAT_PLUGIN_ID, remoteAvailable: false })
+    await expect(openOfficialSidechat(h.ctx, 'main-1')).rejects.toThrow('official side conversation API is unavailable')
   })
 })

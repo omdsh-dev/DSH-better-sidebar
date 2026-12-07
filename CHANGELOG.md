@@ -7,6 +7,18 @@
 - 🪟 **修复聊天里的 Windows 盘符路径被折叠成 `\E:\...`**（[#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)）：模型和 Markdown 常把 Windows 绝对路径写成 `/E:/repo/README.md`，`resolveAddressPath` 先把前导 `/` 当 POSIX 根原样保留，再按 Windows 分隔符折叠，于是得到 `\E:\repo\README.md`——盘符不再位于路径开头，宿主按自己的当前盘解析（`C:\D:\repo\...`）必然 ENOENT，侧栏只能报「文件不存在」。现在折叠分隔符后会剥掉盘符前的多余根分隔符，`/E:/...` 与 `\E:\...` 都回到 `E:\...`；POSIX 的 `/C:/...`（在那里是合法目录名）与 UNC 根保持原样。
   - 🧪 测试：`tests/worktree-address.spec.ts` 新增盘符前导根用例，覆盖 `/D:/...` 与 `/D:\...` 两种拼写、经 `fileParamsOf` 的 `session//D:/...` 地址、无盘符的 rooted 路径，以及 POSIX base 下不变。
 
+### v0.34.0-alpha.4
+
+- 🧪 **DSH 0.2.3-alpha.4（alpha 线）适配**：14 条 DSH peer 与 `engines.dsh` 抬到 `0.2.3-alpha.4`，Cordis `4.2.0-alpha.3`、group/include `1.2.0-alpha.3`、schemastery 同步，CI 钉版、安装脚本、基线测试与支持线文档一并更新。宿主把 `@deepseek-ai/dsh-session` 收窄为纯接口（`Session`/`SessionStore` 不再是值），测试改用 `checkSessionLog` + `Session.fromData` 重建原语义；浏览器 bundle 不能 value-import `foldSurface`，改为宿主入口注入。这一版只服务 0.2.3-alpha.4+，更早的宿主请固定 v0.34.0-alpha.3。
+
+- ✨ **侧边对话全面改用官方插件的后端**：官方 `@deepseek-ai/dsh-client-ui-sidechat` 成为唯一实现，插件自建的 subagent 后端与它带来的第二套转录、输入框和线程绑定全部退役。
+  - 分叉走宿主 `sidechat.fork`（从当前进度分叉、不允许嵌套），每个侧边对话是官方 Tab 的一页，转录、composer、模型、队列与会话面板列表都由宿主绘制——「每个会话单独一页」因此成为默认行为。
+  - 点侧边栏的 Side Chat 卡片即直接分叉并打开新对话，没有中间页；未安装或未启用官方插件时才进入安装页，一键安装并启用（已安装则只启用），按结果提示刷新页面或重启 DSH。
+  - 关闭 Tab 只是关视图：对话仍在宿主会话面板的 Side conversations 分组里，点一下即可重开。
+  - 侧边对话 composer 左侧提供「新建 / 切换 / 保存为新会话」三个图标，宽度不够时自动折叠成一个「…」菜单；宿主自带的权限模式与模型选择器在侧栏里优先折叠成图标，把位置留给输入区。
+  - 「切换」列出同一源会话的全部侧边对话；「保存为新会话」用 `sessions.fork` 把该对话提升为顶层普通会话并沿用标题。划选、线索、改写入口照旧预填草稿，直接写进官方 Tab 的宿主 composer。
+  - 移除 `/sidebar/api/sidechat.*` 路由、侧聊推送 WebSocket、自绘转录/输入框与图片路由，以及「引擎」「页面模式」「发送键」三个设置项；`ctx.betterSidebar.registerSidechatSurfaceAdapter` 一并退役——官方转录由宿主渲染，插件不再拥有可挂载的行。
+
 ### v0.34.0-alpha.3
 
 - ✨ **增强版「时间线」Tab（替代官方 Timeline 界面）**：当安装官方 `@deepseek-ai/dsh-timeline` 插件时，自动在原位接管其右侧栏页签体，保留官方全部数据源、`timeline_*` 工具、报告调度、`TaskDock` 进度条、对话内进展卡片与 `/timeline` 命令入口，采用全套侧边栏统一 UI 组件重构为「统一任务层级 + 时间脉络」视图：

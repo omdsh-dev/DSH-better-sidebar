@@ -25,7 +25,6 @@ import { addressBaseOf } from '../address-base.ts'
 import { fileAddressFor } from '../resource-address.ts'
 import type { NativePathTab, NativeTabParams, SidebarSurface } from '../service.ts'
 import type { NativeTabRecords } from './tab-adapter.tsx'
-import { SIDECHAT_NATIVE_KIND, isSidechatOccurrence } from './sidechat-bindings.ts'
 import type { SidebarTab } from '../state.ts'
 
 /** One open the surface could not place yet. */
@@ -142,33 +141,9 @@ export function mountedSessionId(ctx: Context): string | undefined {
  * @param records - the plugin's native tab record registry.
  * @returns the surface, plus a disposer unbinding its two feed subscriptions.
  */
-export function createNativeSurface(ctx: Context, records: NativeTabRecords, onClose?: (tab: SidebarTab, sessionId: string) => void): NativeSurface {
+export function createNativeSurface(ctx: Context, records: NativeTabRecords): NativeSurface {
   const pending: Pending[] = []
   const controller = (): NativeController | undefined => controllerOf(ctx)
-  let closeController: NativeController | undefined
-  let disposeClose: (() => void) | undefined
-  const bindClose = (): void => {
-    const api = controller()
-    if (api === closeController || api?.registerCloseHandler === undefined) return
-    disposeClose?.()
-    closeController = api
-    disposeClose = api.registerCloseHandler(SIDECHAT_NATIVE_KIND, (sessionId, nativeTab) => {
-      const tab = records.tabAt(sessionId, nativeTab.id, nativeTab.kind, nativeTab.contentId)
-      // A service.close already claimed the lifecycle; native x/context-menu
-      // closes arrive here with the binding still present. Never run on unload.
-      records.drop(sessionId, nativeTab.id)
-      records.sidechatBindings.delete(sessionId, nativeTab.contentId)
-      if (tab !== undefined) onClose?.(tab, sessionId)
-    })
-  }
-  const rememberSeed = (entry: Extract<Pending, { kind: 'tab' }>, opened: OpenTab): void => {
-    if (!isSidechatOccurrence(entry.tabKind, opened.contentId)) return
-    const meta = entry.params.meta as { threadId?: unknown } | undefined
-    if (typeof meta?.threadId === 'string') {
-      records.sidechatBindings.set(entry.sessionId, opened.contentId, meta.threadId, entry.params.title ?? '')
-    }
-  }
-
   const findTab = (sessionId: string, kind: string, match: (tab: SidebarTab) => boolean): string | undefined => {
     const opened = controller()?.openTabs?.getSnapshot().find(row => {
       if (row.sessionId !== sessionId || row.kind !== kind) return false
@@ -203,11 +178,6 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords, onC
           }
         }
         api.openTab(entry.tabKind, options)
-        // Seed the durable binding before React mounts: two synchronous opens
-        // of an existing thread must dedupe even with no body record yet.
-        const opened = api.openTabs?.getSnapshot().find(tab => tab.sessionId === entry.sessionId
-          && tab.kind === entry.tabKind && !before.some(old => old.sessionId === tab.sessionId && old.tabId === tab.tabId))
-        if (opened !== undefined) rememberSeed(entry, opened)
         return true
       }
       // Do not hand a non-current session's open to openTabIn(): for a session
@@ -301,7 +271,6 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords, onC
   // pulse additionally reclaims the records of sessions that are gone.
   let mountedUnsubscribe: (() => void) | undefined
   const onListChange = (): void => {
-    bindClose()
     if (mountedUnsubscribe === undefined) {
       const mounted = controller()?.mounted
       if (typeof mounted?.subscribe === 'function') mountedUnsubscribe = mounted.subscribe(flushPending)
@@ -309,17 +278,8 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords, onC
     flushPending()
     evictGoneSessions()
   }
-  const closeSeat = typeof ctx.inject === 'function' ? ctx.inject(['sidebarRight'], () => {
-    bindClose()
-    return () => {
-      disposeClose?.()
-      disposeClose = undefined
-      closeController = undefined
-    }
-  }) : undefined
   const unsubscribeList = ctx.sessions.list.subscribe(onListChange)
   evictGoneSessions()
-  bindClose()
   return {
     findTab,
     openTab({ sessionId, kind, params, revealIfOpened, preferNewPane, matchTab, reveal, reuseTab }) {
@@ -353,9 +313,7 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords, onC
       const record = records.get(sessionId, tabId)
       const tab = record?.tab ?? (nativeTab === undefined ? undefined : records.tabAt(sessionId, tabId, nativeTab.kind, nativeTab.contentId))
       if (tab === undefined) return undefined
-      const contentId = nativeTab?.contentId ?? record?.contentId
       records.drop(sessionId, tabId)
-      if (contentId !== undefined) records.sidechatBindings.delete(sessionId, contentId)
       if (api !== undefined) {
         if (sessionId === mountedSessionId(ctx)) api.close(tabId)
         else if (api.closeIn !== undefined) api.closeIn(sessionId, tabId)
@@ -385,8 +343,6 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords, onC
     pathTabs: () => records.pathTabs(),
     flushPending,
     dispose: () => {
-      void closeSeat?.dispose()
-      disposeClose?.()
       unsubscribeList()
       mountedUnsubscribe?.()
     },
