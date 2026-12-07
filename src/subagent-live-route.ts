@@ -27,7 +27,7 @@ import type {
   SidebarChildLiveView,
   SidebarSubagentsService,
 } from './context-types.ts'
-import { SIDE_LABEL_PREFIX } from './sidechat-core.ts'
+import { SIDE_LABEL_PREFIX } from './side-label.ts'
 import { foldProcess } from './process-activity.ts'
 import { requireString, SidebarError } from './wire.ts'
 

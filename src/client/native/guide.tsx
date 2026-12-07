@@ -22,7 +22,7 @@ import type { HostShellCatalog } from '../terminal-client.ts'
 import type { SidebarStore } from '../state.ts'
 import type { BetterSidebarService } from '../service.ts'
 import { t } from '../locales.ts'
-import { sidechatUsesOfficialEngine, startSideConversation } from '../sidechat-official.tsx'
+import { forkOfficialSidechat, officialSidechatAddress, officialSidechatInstalled, sidechatSourceOf } from '../sidechat-official.tsx'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './guide-catalog.ts'
 import { columnsForWidth, computeGuideLayout, orderGuideEntries } from './guide-layout.ts'
 import { GuideOrderDialog } from './guide-order.tsx'
@@ -38,6 +38,7 @@ export interface GuideShellMenu {
 /** The native tab actions a guide card opens through (structurally the host's). */
 interface GuideActions {
   openTab: (kind: string, options: { replaceTab?: boolean; params?: Record<string, unknown> }) => void
+  openResource?: (address: string, options?: { replaceTab?: boolean }) => void
   close: () => void
 }
 
@@ -398,18 +399,36 @@ export function NativeGuide(props: NativeGuideProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useGuideWidth(rootRef)
   const actions = useTabInfo?.()?.tab.actions
+  // A fork needs a started turn; when the click cannot start one, say so
+  // instead of leaving the guide silently unchanged.
+  const [forkNotice, setForkNotice] = useState(false)
 
   const open = (entry: NativeGuideEntry, params?: Record<string, unknown>): void => {
     if (actions === undefined) return
-    // The Side chat card follows the engine setting: with the official engine
-    // the plugin's own page would be the WRONG surface (its composer is the
-    // subagent one), so the card starts a host fork and opens the official tab.
+    // One click, one new side conversation: with the official plugin in force
+    // the card forks the current conversation and opens the official tab —
+    // there is no intermediate page to click through. Only a deployment
+    // WITHOUT the plugin opens the plugin's install page instead.
     if (entry.descriptorId === 'sidechat' && ctx !== undefined && sessionId !== undefined
-      && sidechatUsesOfficialEngine(ctx)) {
-      void startSideConversation(ctx, sessionId, '').catch((error: unknown) => {
-        console.error('[dsh-better-sidebar] official side chat failed to start:', error)
+      && officialSidechatInstalled(ctx)) {
+      // Fork first, then REPLACE this guide tab with the conversation: the
+      // guide sheet disappears exactly like the host's own card opens, instead
+      // of leaving a "Start" tab beside the new conversation.
+      setForkNotice(false)
+      void forkOfficialSidechat(ctx, sidechatSourceOf(ctx, sessionId), '').then(childId => {
+        const address = officialSidechatAddress(childId)
+        if (actions.openResource !== undefined) {
+          actions.openResource(address, { replaceTab: true })
+          return
+        }
+        actions.openTab(entry.kind, { replaceTab: true })
+        actions.close()
+        const right = ctx.get('sidebarRight') as { openResourceIn?: (session: string, address: string) => void } | undefined
+        right?.openResourceIn?.(sessionId, address)
+      }).catch((error: unknown) => {
+        console.error('[dsh-better-sidebar] new side conversation failed:', error)
+        setForkNotice(true)
       })
-      actions.close()
       return
     }
     actions.openTab(entry.kind, { replaceTab: true, ...(params === undefined ? {} : { params }) })
@@ -443,6 +462,11 @@ export function NativeGuide(props: NativeGuideProps) {
         onOpenSettings={onOpenSettings}
         shellMenu={shellMenu}
       />
+      {forkNotice && (
+        <div className={css.forkNotice} role="status" data-better-sidechat-fork-notice="">
+          {t('sideChatNeedsTurn')}
+        </div>
+      )}
     </div>
   )
 }

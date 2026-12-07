@@ -38,9 +38,8 @@ import {
   activityLine, AgentGlyph, WorkflowGlyph, flatten, modeLabel, nodeDotState, taskDotState,
   taskStatusLabel, taskTone, workflowStatusKey,
 } from './tasks-shared.tsx'
-import { elapsedMs, totalTokens } from './session-metrics.ts'
+import { elapsedMs, formatTokens, totalTokens } from './session-metrics.ts'
 import { formatJobDuration } from './subagent-jobs.ts'
-import { formatTokens } from './sidechat-transcript.ts'
 import { chatT, t, type CopyKey } from './locales.ts'
 import { MenuSurface } from './ui/index.ts'
 import css from './tasks-graph.module.css'

@@ -77,23 +77,6 @@ async function keyboardFocus(page: Page, control: Locator): Promise<void> {
   expect(focus.style).toBe('solid')
 }
 
-async function menuStyle(page: Page, trigger: Locator) {
-  await trigger.click()
-  const menu = page.getByRole('menu')
-  await expect(menu).toBeVisible()
-  expect(await menu.evaluate(node => node.closest('[data-sidebar-right-panel]') === null)).toBe(true)
-  const surface = await controlStyle(menu)
-  expect(surface.borderWidth).toBe('1px')
-  expect(surface.borderStyle).toBe('solid')
-  expect(surface.boxShadow).toBe('none')
-  expect(surface.backgroundImage).toBe('none')
-  const item = await controlStyle(menu.getByRole('menuitem').first())
-  expect(Number.parseFloat(item.minHeight)).toBeGreaterThanOrEqual(await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 26)
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
-  await expect(trigger).toBeFocused()
-  return { surface, item }
-}
 
 for (const touch of [false, true]) {
   test('all main surfaces share controls and fit themes and mobile' + (touch ? ' with touch' : ''), async ({ browser }, info) => {
@@ -244,16 +227,12 @@ for (const touch of [false, true]) {
       metrics.workflowFixtureReads = workflowReads
 
       await openGuide(page, 'dsh-better-sidebar:sidechat')
-      const sidechat = panel.locator('[data-sidebar-surface="sidechat"]:visible')
-      const draft = sidechat.getByRole('textbox', { name: 'Ask the first question — context inherited…', exact: true })
-      await expect(draft).toBeVisible({ timeout: 30_000 })
-      const send = sidechat.getByRole('button', { name: 'Send', exact: true })
-      await expect(send).toBeDisabled()
-      await draft.fill('Unsent acceptance draft — keep this text local.')
-      await expect(send).toBeEnabled()
-      await screenshotMatrix(page, sidechat, 'sidechat', info)
-      await expect(draft).toHaveValue('Unsent acceptance draft — keep this text local.')
-      metrics.sidechatMenu = await menuStyle(page, sidechat.getByRole('button', { name: 'Model', exact: true }))
+      const hub = panel.locator('[data-sidebar-surface="sidechat-hub"]:visible')
+      await expect(hub).toBeVisible({ timeout: 30_000 })
+      // This lane has no official side-chat plugin, so the hub must show the
+      // one action that installs/enables it instead of a second composer.
+      await expect(hub.getByRole('button', { name: 'Install and enable', exact: true })).toBeVisible()
+      await screenshotMatrix(page, hub, 'sidechat', info)
 
       await openGuide(page, 'clues')
       const clues = panel.locator('[data-clue-tab]:visible')

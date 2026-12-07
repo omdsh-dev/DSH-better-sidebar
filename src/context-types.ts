@@ -189,9 +189,9 @@ export interface SidebarSessionSummary {
   id: string
   cwd?: string
   displayTitle: string
-  /** Coarse durable origin for navigation filtering (subagent children). */
-  origin?: 'subagent'
-  /** Durable direct parent session id (present on subagent children). */
+  /** Coarse durable origin for navigation filtering (subagent children, side conversations). */
+  origin?: 'subagent' | 'side'
+  /** Durable direct parent session id (present on subagent children and side conversations). */
   parentId?: string
   /** Whether the session's agent is currently running. */
   running?: boolean
