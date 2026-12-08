@@ -9,7 +9,7 @@
  */
 import type { EditLimitReason } from '../editor-limits.ts'
 import { encodeHtmlUrl } from '../html-route.ts'
-import { hostRouteUrl } from './host-route-url.ts'
+import { hostNavigationUrl, hostRouteUrl } from './host-route-url.ts'
 import { resolveSidebarPath } from './paths.ts'
 import type {
   SidebarCreateTeamTaskRequest,
@@ -668,7 +668,7 @@ export function archiveStatus(scope: SessionScope, id: string): Promise<ArchiveB
  * scope rides along because the host answers only the session that built it.
  */
 export function archiveDownloadUrl(scope: SessionScope, id: string): string {
-  return hostRouteUrl(`sidebar/archive?${new URLSearchParams({ sessionId: scope.sessionId, id }).toString()}`).href
+  return hostNavigationUrl(`sidebar/archive?${new URLSearchParams({ sessionId: scope.sessionId, id }).toString()}`).href
 }
 
 /** Shared URL builder for the /sidebar/file route (media vs download). */
@@ -676,7 +676,7 @@ function fileUrl(scope: SessionScope, path: string, download: boolean): string {
   const params = new URLSearchParams({ sessionId: scope.sessionId, path: resolveSidebarPath(scope.cwd, path) })
   if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
   if (download) params.set('download', '1')
-  return hostRouteUrl(`sidebar/file?${params.toString()}`).href
+  return hostNavigationUrl(`sidebar/file?${params.toString()}`).href
 }
 
 /**
@@ -688,7 +688,7 @@ function fileUrl(scope: SessionScope, path: string, download: boolean): string {
  * client-side platform signal is needed.
  */
 export function htmlUrl(scope: SessionScope, path: string): string {
-  return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
+  return hostNavigationUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
 }
 
 /** One session-phase read: whether the session is still blank (no messages). */
