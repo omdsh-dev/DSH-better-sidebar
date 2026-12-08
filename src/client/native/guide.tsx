@@ -237,6 +237,9 @@ export function GuideGrid(props: GuideGridProps) {
     reserveMore: true,
   })
   const orderedAll = orderGuideEntries(inventory, prefs.guideOrder)
+  const orderedKeys = orderedAll.map(entry => entry.key)
+  const latestKeysRef = useRef(orderedKeys)
+  latestKeysRef.current = orderedKeys
   const switchHidden: Record<string, boolean> = {}
   for (const entry of orderedAll) {
     switchHidden[entry.key] = entry.descriptorId === undefined
@@ -245,7 +248,7 @@ export function GuideGrid(props: GuideGridProps) {
   }
 
   const move = (key: string, delta: -1 | 1): void => {
-    const keys = orderedAll.map(entry => entry.key)
+    const keys = latestKeysRef.current
     const at = keys.indexOf(key)
     const to = at + delta
     if (at < 0 || to < 0 || to >= keys.length) return
@@ -253,6 +256,7 @@ export function GuideGrid(props: GuideGridProps) {
     const [moved] = next.splice(at, 1)
     if (moved === undefined) return
     next.splice(to, 0, moved)
+    latestKeysRef.current = next
     onSaveOrder?.(next)
   }
 

@@ -3,10 +3,11 @@
  * Start-page component and catalog: the chain component's cards, the More
  * card, hidden entries, the terminal shell menu, and the registry catalog.
  */
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { act } from 'react-dom/test-utils'
+import { applyGuidePrefsSync, beginGuidePrefsSync, saveGuideOrder, setGuideEntryEnabled, setGuideEntryHidden } from '../src/client/native/guide-prefs.ts'
 import { GuideGrid, NativeGuide } from '../src/client/native/guide.tsx'
 import { createNativeGuideCatalog, mergeGuideEntries } from '../src/client/native/guide-catalog.ts'
 import { registerNativeSurface } from '../src/client/native/index.ts'
@@ -553,5 +554,104 @@ describe('createNativeGuideCatalog', () => {
     expect(listener).toHaveBeenCalled()
     expect(created.catalog.getSnapshot()).toHaveLength(1)
     created.dispose()
+  })
+})
+
+describe('start-page preference writes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    settingsUpdate.mockReset()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('composes repeated moves before render and debounces from the last press', async () => {
+    const store = createSidebarStore()
+    store.setSession('s1')
+    const catalog = { getSnapshot: () => entries, subscribe: () => () => {} }
+    const mounted = renderRoot(createElement(NativeGuide, { catalog, store, service: createBetterSidebarService(store) }))
+    try {
+      act(() => { mounted.container.querySelector<HTMLButtonElement>('[data-guide-more]')!.click() })
+      const reorder = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find(node => node.textContent?.includes('Reorder'))!
+      act(() => { reorder.click() })
+      const up = document.querySelector<HTMLButtonElement>('[aria-label$="D ↑"]')!
+      act(() => { up.click(); up.click() })
+      await vi.advanceTimersByTimeAsync(100)
+      act(() => { up.click() })
+      const order = ['d', 'a', 'b', 'c', 'e']
+      expect(store.getPrefs().guideOrder).toEqual(order)
+      expect([...document.querySelectorAll('[aria-label$=" ↑"]')].map(button =>
+        button.getAttribute('aria-label')!.slice(-3, -2).toLowerCase())).toEqual(order)
+      await vi.advanceTimersByTimeAsync(199)
+      expect(settingsUpdate).not.toHaveBeenCalled()
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(settingsUpdate.mock.calls).toEqual([[{ guideOrder: order }]])
+    } finally {
+      mounted.unmount()
+    }
+  })
+
+  it.each([undefined, { guideOrder: ['a', 'b'] }])('keeps the local order after reply %j', async value => {
+    const store = createSidebarStore()
+    settingsUpdate.mockResolvedValueOnce({ value, revision: 2 })
+    saveGuideOrder(store, ['b', 'a'])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(store.getPrefs().guideOrder).toEqual(['b', 'a'])
+  })
+
+  it('preserves outstanding edits across stale reads and serialized replies', async () => {
+    const store = createSidebarStore()
+    const incoming = { ...store.getPrefs(), guideOrder: [], autoOpenJobs: false }
+    let finish!: () => void
+    settingsUpdate.mockImplementationOnce(() => new Promise(resolve => {
+      finish = () => resolve({ value: { guideOrder: ['a'] }, revision: 2 })
+    }))
+    saveGuideOrder(store, ['a'])
+    const sync = beginGuidePrefsSync(store)
+    const read = () => applyGuidePrefsSync(store, incoming, sync)
+    expect(read()).toEqual({ ...incoming, guideOrder: ['a'] })
+    await vi.advanceTimersByTimeAsync(200)
+    const inFlight = beginGuidePrefsSync(store)
+    saveGuideOrder(store, ['b'])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(read().guideOrder).toEqual(['b'])
+    expect(settingsUpdate).toHaveBeenCalledTimes(1)
+    let finishSecond!: () => void
+    settingsUpdate.mockImplementationOnce(() => new Promise(resolve => {
+      finishSecond = () => resolve({ value: { guideOrder: ['a'] }, revision: 3 })
+    }))
+    finish()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settingsUpdate).toHaveBeenCalledTimes(2)
+    expect(store.getPrefs().guideOrder).toEqual(['b'])
+    finishSecond()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.getPrefs().guideOrder).toEqual(['b'])
+    expect(applyGuidePrefsSync(store, incoming, inFlight).guideOrder).toEqual(['b'])
+    expect(applyGuidePrefsSync(store, incoming, beginGuidePrefsSync(store))).toBe(incoming)
+  })
+
+  it('merges sparse toggles and recovers after a rejected write', async () => {
+    const store = createSidebarStore()
+    const error = new Error('write failed')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    settingsUpdate.mockRejectedValueOnce(error)
+    saveGuideOrder(store, ['b'])
+    for (const key of ['a', 'b']) {
+      setGuideEntryHidden(store, key, true)
+      setGuideEntryEnabled(store, key, false)
+    }
+    await vi.advanceTimersByTimeAsync(200)
+    expect(settingsUpdate.mock.calls).toEqual([[{
+      guideOrder: ['b'], guideHidden: { a: true, b: true }, tabsEnabled: { a: false, b: false },
+    }]])
+    expect(log).toHaveBeenCalledWith('start page settings write failed', error)
+    expect(beginGuidePrefsSync(store).active).toBe(false)
+    saveGuideOrder(store, ['a'])
+    await vi.advanceTimersByTimeAsync(200)
+    expect(settingsUpdate).toHaveBeenLastCalledWith({ guideOrder: ['a'] })
   })
 })

@@ -30,6 +30,7 @@ import { registerQuoteSource } from './selection-quote.ts'
 import { IconSideCardNav } from './icons.tsx'
 import { registerChatMarkdownMentions } from './chat-mentions.ts'
 import type { SettingsSectionIconOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
+import { applyGuidePrefsSync, beginGuidePrefsSync } from './native/guide-prefs.ts'
 import { awaitBootDecision, type BootDecision } from './prefs.ts'
 import { SideCardSection } from './SideCardSection.tsx'
 import { api, call } from './api.ts'
@@ -525,11 +526,12 @@ export function apply(ctx: Context): void {
         // still adopted — a late answer must not strand the store on its
         // defaults (#1159). The external-disable check rides the same fetch,
         // so one round trip covers both decisions.
+        const guideSync = beginGuidePrefsSync(sidebarStore)
         const generation = ++syncGeneration
         const apply = (decision: BootDecision): void => {
           if (disposed || generation < appliedGeneration) return
           appliedGeneration = generation
-          sidebarStore.setPrefs(decision.prefs)
+          sidebarStore.setPrefs(applyGuidePrefsSync(sidebarStore, decision.prefs, guideSync))
           // Mutual exclusion with the dsh-web-ui family right panel: while the
           // aionui-panel provider is selected, the sidebar must not mount at
           // all. Re-evaluated on every settings-document update (live switch).
