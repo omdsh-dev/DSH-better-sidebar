@@ -506,17 +506,29 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   const [commitContent, setCommitContent] = useState<
     { status: 'idle' | 'loading' } | { status: 'text'; text: string } | { status: 'missing' } | { status: 'error'; error: string }
   >({ status: 'idle' })
+  /** The scope the commit's blob reads must run in: the commit's OWN
+   *  repository. A container workspace (session cwd = the aggregate repo)
+   *  previews child-repo commits, and without `repoRoot` the read runs in the
+   *  container, where the commit does not exist — git fails, `git.show`
+   *  answers null, and every file of the commit read as deleted. */
+  const commitScope = useMemo<SessionScope>(() => ({
+    sessionId: scope.sessionId,
+    cwd: scope.cwd,
+    ...(gitCommit?.repoRoot !== undefined ? { repoRoot: gitCommit.repoRoot } : {}),
+  }), [scope.sessionId, scope.cwd, gitCommit?.repoRoot])
   useEffect(() => {
     // Nothing to read until the content view is the one on screen: opening a
     // commit's patch must not also pull a file of that revision.
-    if (gitCommit === null || active !== 'content' || commitFile === undefined
-      || commitFile.binary || commitFile.deleted) {
+    if (gitCommit === null || active !== 'content' || commitFile === undefined || commitFile.binary) {
       setCommitContent({ status: 'idle' })
       return
     }
     const controller = new AbortController()
     setCommitContent({ status: 'loading' })
-    api.gitShow(scope, gitCommit.hashFull, commitFile.path, gitCommit.worktree, controller.signal)
+    // A file the commit DELETED has no blob at that revision; its content
+    // lives in the parent, which is exactly what a deletion review reads.
+    const rev = commitFile.deleted ? `${gitCommit.hashFull}^` : gitCommit.hashFull
+    api.gitShow(commitScope, rev, commitFile.path, gitCommit.worktree, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return
         setCommitContent(result.content === null ? { status: 'missing' } : { status: 'text', text: result.content })
@@ -526,7 +538,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         setCommitContent({ status: 'error', error: reason instanceof Error ? reason.message : String(reason) })
       })
     return () => { controller.abort() }
-  }, [gitCommit, commitFile, scope, active, refreshSeq])
+  }, [gitCommit, commitFile, commitScope, active, refreshSeq])
   const commitLines = useMemo(
     () => (commitContent.status === 'text'
       ? commitContent.text.split('\n').map((text, index) => ({ line: index + 1, text }))
@@ -667,21 +679,28 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
           : gitCommit !== null
             ? (commitFile === undefined
               ? <PaneEmpty text={t('changesNoContent')} />
-              : commitFile.deleted
-                ? <div className={css.paneBody}><Notice kind="empty" tone="page">{t('commitFileDeleted')}</Notice></div>
-                : commitFile.binary
-                  ? <div className={css.paneBody}><Notice kind="empty" tone="page">{t('commitFileBinary')}</Notice></div>
-                  : commitContent.status === 'loading' || commitContent.status === 'idle'
-                    ? <div className={css.paneBody}><Notice kind="loading" tone="page">{t('loading')}</Notice></div>
-                    : commitContent.status === 'error'
-                      ? <div className={css.paneBody}><Notice kind="error">{t('diffLoadError')}: {commitContent.error}</Notice></div>
-                      : commitContent.status === 'missing'
-                        ? <div className={css.paneBody}><Notice kind="empty" tone="page">{t('commitFileDeleted')}</Notice></div>
-                        : (
-                          <div className={css.paneBody}>
-                            <ReadRows lines={commitLines} lang={langOfPath(commitFile.path)} />
-                          </div>
-                        ))
+              : commitFile.binary
+                ? <div className={css.paneBody}><Notice kind="empty" tone="page">{t('commitFileBinary')}</Notice></div>
+                : commitContent.status === 'loading' || commitContent.status === 'idle'
+                  ? <div className={css.paneBody}><Notice kind="loading" tone="page">{t('loading')}</Notice></div>
+                  : commitContent.status === 'error'
+                    ? <div className={css.paneBody}><Notice kind="error">{t('diffLoadError')}: {commitContent.error}</Notice></div>
+                    : commitContent.status === 'missing'
+                      // A deleted file whose parent cannot be read keeps the
+                      // label alone; anything else is a real load failure.
+                      ? (
+                        <div className={css.paneBody}>
+                          {commitFile.deleted
+                            ? <Notice kind="hint" tone="inline">{t('commitFileDeleted')}</Notice>
+                            : <Notice kind="error">{t('diffLoadError')}: {commitFile.path}</Notice>}
+                        </div>
+                      )
+                      : (
+                        <div className={css.paneBody}>
+                          {commitFile.deleted && <Notice kind="hint" tone="inline">{t('commitFileDeleted')}</Notice>}
+                          <ReadRows lines={commitLines} lang={langOfPath(commitFile.path)} />
+                        </div>
+                      ))
             : gitWorktree !== null
             ? (gitContent.status === 'loading' || gitContent.status === 'idle'
               ? <div className={css.paneBody}><Notice kind="loading" tone="page">{t('loading')}</Notice></div>
