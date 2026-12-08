@@ -54,9 +54,10 @@ export interface GitGraphSectionProps {
   onContextMenu?: (event: MouseEvent<HTMLButtonElement>, entry: GraphEntry) => void
 }
 
-/** One-line rows: the GitLens-style picture is rail + ref pills + subject on
- *  a single 28px line; author, date and hash live in the details card (and
- *  the row's tooltip). */
+/** One-line rows: the GitLens-style picture is rail + ref pills + subject,
+ *  with the author and relative time pinned to the trailing edge so history
+ *  is scannable without hovering. The exact timestamp, the hash and the full
+ *  message live in the hover card and the details card. */
 const ROW_HEIGHT = 28
 /** The lane palette is five theme slots. Every painter — lane paths, the node
  *  dot and the ref pills — resolves through this ONE mapping; the colors
@@ -398,6 +399,9 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
             {refPills(entry.refs, remotes).map(pill => <RefPill key={pill.name} pill={pill} slot={slot} />)}
           </span>}
           <span className={css.subject}>{entry.subject}</span>
+          <span className={css.rowMeta}>
+            {[entry.author, relativeTime(entry.date)].filter(part => part !== '').join(' · ')}
+          </span>
         </button>
       })}
       {range.bottom > 0 && <div aria-hidden="true" data-graph-spacer="bottom" style={{ height: range.bottom }} />}

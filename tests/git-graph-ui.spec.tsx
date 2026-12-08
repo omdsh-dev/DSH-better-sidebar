@@ -315,10 +315,10 @@ describe('graph toolbar', () => {
 })
 
 describe('graph commit rows and details', () => {
-  it('lays a commit row out as ONE line: rail, ref pills, then the subject', async () => {
-    // The GitLens-style picture: no hash chip and no author·time on the row —
-    // those live in the details card and the hover card (tested below), which
-    // is also why the row carries NO native tooltip any more.
+  it('lays a commit row out as ONE line: rail, ref pills, subject, then author · time', async () => {
+    // The GitLens-style picture plus the trailing metadata column: the author
+    // and relative time ride the row so history is scannable without hovering;
+    // the hash, the exact timestamp and the message stay in the cards.
     const date = new Date(Date.now() - 5.5 * 60_000).toISOString()
     const row = { ...entry(HASH_A), subject: 'Fix the flaky test', author: 'Ada Lovelace', date, refs: ['main'] }
     vi.spyOn(api, 'gitGraph').mockResolvedValue(graphPage([row]))
@@ -326,8 +326,8 @@ describe('graph commit rows and details', () => {
     try {
       await flush()
       const rowNode = mounted.container.querySelector<HTMLElement>(`[data-graph-commit="${HASH_A}"]`)!
-      // Exactly three cells on one line: the rail svg, the pills, the subject.
-      expect(rowNode.children).toHaveLength(3)
+      // Exactly four cells on one line: rail svg, pills, subject, metadata.
+      expect(rowNode.children).toHaveLength(4)
       expect(rowNode.children[0]!.tagName.toLowerCase()).toBe('svg')
       const pills = [...rowNode.querySelectorAll<HTMLElement>('[data-tone]')]
       expect(pills.map(pill => [pill.textContent, pill.getAttribute('data-tone')])).toEqual([['main', 'local']])
@@ -335,11 +335,15 @@ describe('graph commit rows and details', () => {
       const subject = rowNode.children[2] as HTMLElement
       expect(subject.textContent).toBe('Fix the flaky test')
       expect(subject.className).toContain('subject')
-      // The row says nothing about hash or author any more …
+      // The trailing cell is exactly `author · relative time`; the hash never
+      // rides the row (it belongs to the cards).
+      const meta = rowNode.children[3] as HTMLElement
+      expect(meta.className).toContain('rowMeta')
+      expect(meta.textContent).toBe(`Ada Lovelace · ${relativeTime(date)}`)
       expect(rowNode.textContent).not.toContain(HASH_A.slice(0, 7))
-      expect(rowNode.textContent).not.toContain('Ada Lovelace')
-      expect(rowNode.textContent).not.toContain(relativeTime(date))
-      // … and the browser's own tooltip is gone: the hover card replaced it.
+      // The exact timestamp is card material too: the row stays relative.
+      expect(rowNode.textContent).not.toContain(date)
+      // The browser's own tooltip is gone: the hover card replaced it.
       expect(rowNode.getAttribute('title')).toBeNull()
     } finally { mounted.unmount() }
   })

@@ -19,6 +19,8 @@
 
 - 🧷 **底部工作台的空面板卡片可滚动**（[#1086](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1086)，贡献者 PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc）：面板高度不足时，可打开类型卡片的网格原来被 `overflow: hidden` 裁掉最后一行，用户看不到也点不到；现在内容超出时网格滚动，矮面板 / 窄栏里的所有类型都能到达。
 - 🩺 **Git 状态刷新失败保留真实原因**（[#1189](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1189)，贡献者 PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc）：客户端不再吞掉异常，抓到的错误先以 `console.warn` 输出，排查「加载失败」时能区分缺 git、超时和仓库错误；界面文案不变。
+- 🕘 **提交图每行末尾显示作者与相对时间**：以前每行只有提交标题，是谁提交的、什么时候提交只能悬停或点开详情才看得到。现在行尾固定一列「作者 · 相对时间」（刚刚 / N 分钟前 / 昨天 / 日期，与悬停卡同一口径），扫历史时不必悬停即可核对；精确时间戳、短哈希与完整提交信息仍留在悬停卡和详情卡，行高仍 28px、长标题省略号与窗口化分页均不变。
+  - 🧪 测试：`tests/git-graph-ui.spec.tsx` 断言提交行仍是单行四格布局（轨道 / 引用徽标 / 标题 / 作者·时间），行尾文本为 `作者 · 相对时间`，且哈希与精确时间不落在行内。
 
 ### v0.34.0-alpha.4
 

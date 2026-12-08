@@ -21,6 +21,8 @@
 
 - 🧷 **Empty-pane cards in the bottom workbench can scroll** ([#1086](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1086), contributor PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc): when the pane is too short, the openable-type card grid used to clip its last row behind `overflow: hidden`, leaving cards unreachable. The grid now scrolls, so every type stays reachable in a short or narrow pane.
 - 🩺 **Git status failures keep the real reason** ([#1189](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1189), contributor PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc): the client no longer swallows the thrown error; it logs it with `console.warn` first, so a missing git binary, a timeout and a broken repository can be told apart. The UI copy is unchanged.
+- 🕘 **The commit graph now shows the author and relative time at the end of every row**: rows used to carry the subject alone, so who made the commit and when it landed were visible only on hover or in the details card. A trailing `author · relative time` column (just now / N minutes ago / yesterday / date, the same wording as the hover card) now lets you check history without hovering; the exact timestamp, short hash and full message stay in the hover and details cards, and the row height (28px), subject ellipsis and windowed paging are unchanged.
+  - 🧪 Tests: `tests/git-graph-ui.spec.tsx` pins the single-line four-cell row (rail / ref pills / subject / author·time), the exact trailing text, and that neither the hash nor the exact timestamp rides the row.
 
 ### v0.34.0-alpha.4
 
