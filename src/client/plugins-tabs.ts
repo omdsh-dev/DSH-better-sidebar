@@ -215,7 +215,7 @@ export const builtinTabPlugins: readonly PluginEntry[] = [
     // Read-only product-progress panel for DSH. It only registers a tab through
     // better-sidebar (there is no native fallback), so the install line installs
     // the prerequisite first, then the pinned plugin (v0.1.1).
-    install: 'cd ~/.dsh && dsh plugin --profile web add dsh-better-sidebar && dsh plugin --profile web add "github:lpf20200901/dsh-product-flow#v0.1.1"',
+    install: 'cd ~/.dsh && dsh plugin --profile web add dsh-better-sidebar && dsh plugin --profile web add "github:lpf20200901/dsh-product-flow#v0.1.2"',
   },
   {
     id: 'dsh-pr-inbox',
