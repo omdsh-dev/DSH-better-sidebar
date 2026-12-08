@@ -25,6 +25,8 @@
   - 🪟 **统一组件重构的详情浮窗与导入删除弹窗**：点击任意计划、任务或报告打开可拖拽调大小的详情浮窗，顶栏集中承载状态、优先级（`P0`–`P3`）与暂停/继续操作，正文采用侧边栏统一 `FactList`、`Callout`、`SectionHeader`、`ListRow`、`Disclosure`、`StatusBadge` 与 `Dialog` 组件，支持 Markdown 全量渲染、改动历史、关联报告跳转、逐目标草稿持久化、底部讨论抽屉与 `.timeline.json` 导入导出/删除。
   - ⚙️ **设置可配默认折叠等级**：侧边栏设置「标签页 → 时间线（官方插件增强）」支持随时开关接管（关闭即恢复官方原版界面）与配置默认折叠等级（默认开启最高等级折叠：完成的主任务默认折叠子任务，亦可选仅折叠已完成叶子任务或全部展开）；八种官方语言词典同步。
 
+- **任务管理显示各 Agent 的模型**。主代理和子代理的图卡显示模型和已记录的推理档位。树状图和节点详情也显示提供方，方便对照各 Agent 的实际路由。[#1178](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1178)
+
 - ✨ **opencode-go 这类按会话路由的供应商下，「生成提交信息」不再恒失败**（[#1278](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1278)）：`git.suggest-message` 调用 `ctx.llm.stream` 时没有传 `sessionId`，而适配器只在它存在时才写传输层元数据——opencode.ai 的网关要求 `x-opencode-session` 头，缺了就直接回 `400 MissingSessionID`，这条辅助调用因此必现失败（直连 OpenAI / DeepSeek 不校验该头，所以一直没被发现）。现在路由把会话 id 透传进 `llm.stream`；同时空消息分支会带上 `finish.failure.message`，报错不再只剩一句 `finish=error`，400 的真实原因能直接看到。
   - 🧪 测试：`tests/git-suggest-route.spec.ts` 新增两例——`llm.stream` 收到请求自己的会话 id；失败的 finish 把供应商原文带进错误文案（`finish=error: …`）。
 
