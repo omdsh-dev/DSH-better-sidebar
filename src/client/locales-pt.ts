@@ -595,6 +595,7 @@ export const pt: Record<string, string> = {
   tasksZoomIn: 'Aproximar',
   tasksZoomOut: 'Afastar',
   tasksZoomFit: 'Ajustar à tela',
+  tasksCanvasHint: 'Gire a roda do mouse ou arraste o fundo para mover a tela · Zoom no ponteiro: Ctrl + roda ou gesto de pinça · +/−: 10 pontos percentuais por clique',
   tasksNodeJump: 'Abrir transcrição',
   tasksNodeDetail: 'Detalhes do nó',
   workflowRun: 'Workflow',

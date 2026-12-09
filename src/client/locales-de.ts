@@ -598,6 +598,7 @@ export const de: Record<string, string> = {
   tasksZoomIn: 'Vergrößern',
   tasksZoomOut: 'Verkleinern',
   tasksZoomFit: 'An die Canvas anpassen',
+  tasksCanvasHint: 'Verschieben: scrollen oder auf freier Fläche ziehen · Zoom am Mauszeiger: Strg + Mausrad oder Pinch-Geste · +/−: 10 Prozentpunkte pro Klick',
   tasksNodeJump: 'Transkript öffnen',
   tasksNodeDetail: 'Knotendetails',
   workflowRun: 'Workflow',

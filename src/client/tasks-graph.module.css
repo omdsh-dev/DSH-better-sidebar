@@ -2,10 +2,11 @@
  * Tasks page chrome — the plugin's native scale, the same one the other tabs
  * (sidebar / changes / sidechat) are cut to: 12px body (`--dsw-font-xxs-*`),
  * 11px meta (`--dsw-font-xxxs-11`), 10px micro labels, 28px controls (the host
- * `Button sm`), 1px `--dsw-alias-border-l2` edges with `-l1` hairlines, hover
- * fill `--dsw-alias-interactive-bg-hover`, no shadow on any in-flow panel, and
- * `--dsw-shadow-lv2/3` reserved for the floating layers. One accent, used
- * sparingly (current node, team/workflow relations, live lines).
+ * `Button sm`). Dotted graph paper, softly tinted phase trays and
+ * lightly raised cards sit on that SAME geometry. Role owns the hue in BOTH
+ * graph and tree; depth only adjusts the wash. Phase and state stay independent.
+ * Every tint, outline and micro-shadow derives from the host's live tokens;
+ * floating layers keep their existing `--dsw-shadow-lv2/3` elevation.
  *
  * Design target: the native right sidebar at its NARROW width (~360px). Every
  * block must be readable there — nothing may rely on horizontal room.
@@ -32,9 +33,12 @@
   touch-action: none;
   /* Panning must never turn into a text selection. */
   user-select: none;
-  /* Graph paper: the dotted grid is part of the language. */
-  background-image: radial-gradient(circle, var(--dsw-alias-border-l1) 0.6px, transparent 0.6px);
-  background-size: 16px 16px;
+  /* Quiet graph paper: the grid supports the connectors, never competes. */
+  background-color: var(--dsw-alias-bg-base);
+  background-image: radial-gradient(
+    circle, color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, var(--dsw-alias-border-l2)) 0.7px, transparent 0.7px
+  );
+  background-size: 20px 20px;
   background-position: 0 0;
 }
 
@@ -89,26 +93,17 @@
   opacity: 0.5;
 }
 
-/* A phase frame is a BACKDROP: a dashed 1px `-l2` contour — the same 1px edge
-   rung as the cards, and one rung above the `-l1` dotted grid — so the frame
-   groups its members without competing with the solid cards and the ink
-   connectors drawn over it. Its label is the part a reader actually reads, so
-   the label — and only the label — climbs onto a text ink. */
-/* The phase frame is the SPATIAL grouping of one workflow phase; the phase
-   badges on its member cards carry the same colour, so the reader can match
-   frame ↔ member without reading the frame's own label. It stays a hairline:
-   the frame must not compete with the cards it encloses. */
+/* A phase tray is a BACKDROP, paired with its member badges by the same local
+   token. Its translucent wash leaves connectors visible beneath it; the solid
+   hairline groups a phase while dashed outlines remain the fold affordance.
+   No geometry changes: frame coordinates still come entirely from layout. */
 .phaseFrame {
   position: absolute;
-  border: 1px dashed var(--dsw-alias-border-l2);
-  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-tasks-phase-accent) 34%, var(--dsw-alias-border-l2));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-tasks-phase-accent) 3%, transparent);
   pointer-events: none;
 }
-
-.phaseFrame.phase0 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 42%, transparent); }
-.phaseFrame.phase1 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 34%, transparent); }
-.phaseFrame.phase2 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 27%, transparent); }
-.phaseFrame.phase3 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 21%, transparent); }
 
 .phaseLabel {
   position: absolute;
@@ -116,6 +111,7 @@
   left: 8px;
   padding: 0 5px;
   background: var(--dsw-alias-bg-layer-1);
+  border-radius: 4px;
   font-family: var(--ds-font-family-code, monospace);
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -157,18 +153,18 @@
   flex-direction: column;
   padding: 0;
   background: var(--dsw-alias-bg-layer-1);
-  border: 1px solid var(--dsw-alias-border-l2);
-  /* 8px, the same rounding the floating window wears: the page's cards and
-     its windows are one family, and the square-ish 4px read as a table cell
-     next to them. The border is INSIDE the box (border-box + the layout's
-     min-height), so a thicker border never changes the card's outer size. */
-  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-tasks-role-border);
+  /* Rounding and a short shadow soften the card without spending any of the
+     190px width or the row-height budget. No hover translate/scale. */
+  border-radius: 10px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
   cursor: pointer;
   overflow: hidden;
 }
 
 .node:hover {
   background: var(--dsw-alias-interactive-bg-hover);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
 }
 
 /* The current session: a THICKER accent edge (the reader's ask was "边框加粗
@@ -180,42 +176,50 @@
    where the "thicker" edge was indistinguishable from the plain one. The border
    sits inside the border box, so the layout's height/width budgets are
    untouched (the card's own content absorbs the extra pixel). */
-.nodeCurrent {
-  border-color: var(--dsw-alias-state-business-primary);
+.nodeCurrent,
+.node.nodeCurrent {
+  border-color: var(--dsw-alias-tasks-role-accent);
   border-width: 2px;
 }
 
-/* Teammates and the workflow run wear the accent edge; the run adds its
-   tint, so the two read apart without a second border weight. */
+/* Keep these existing class exports; role comes only from the kind badge, not
+   a name, a state or the presence of a team/workflow edge. */
 .nodeTeam {
-  border-color: var(--dsw-alias-state-business-primary);
+  border-color: var(--dsw-alias-tasks-role-border);
 }
 
 .nodeWorkflow {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 6%, var(--dsw-alias-bg-layer-1));
+  border-color: var(--dsw-alias-tasks-role-border);
+  background: var(--dsw-alias-bg-layer-1);
 }
 
+/* Finished content remains readable and keeps its role hue. Only elevation
+   and auxiliary mode/meta ink recede, never the title, kind or state bar. */
 .nodeSettled {
-  opacity: 0.62;
+  --dsw-alias-tasks-role-meta-ink: color-mix(in srgb, var(--dsw-alias-label-secondary) 85%, var(--dsw-alias-label-tertiary));
+  box-shadow: none;
 }
 
-.nodeError {
+.nodeSettled .kindChip,
+.nodeSettled .cardMeta {
+  color: var(--dsw-alias-tasks-role-meta-ink);
+}
+
+/* Equal specificity to current, later in the cascade: an error keeps its red
+   edge even on the current teammate. The role wash/badge still identify it. */
+.nodeError,
+.node.nodeError {
   border-color: var(--dsw-alias-state-error-primary);
 }
 
 /* ── The two-segment card: identity on top, state bar at the bottom ─────── */
 
-/* The group colour of a node is its DEPTH. The host ships no chart palette and
-   the skin contract forbids literal colours, so the ramp mixes the one accent
-   token. The level is carried by the TOP SEGMENT'S FAINT TINT alone — the 2px
-   left edge it used to add was the one piece of card chrome the reader asked
-   to remove ("就是左侧的竖条，这个去掉"), and the tint was lifted a notch
-   (7/5/3.5/2.5% → 9/7/5/3.5%) to compensate for the lost contrast. */
-.depth0 { --card-tint: 9%; }
-.depth1 { --card-tint: 7%; }
-.depth2 { --card-tint: 5%; }
-.depth3 { --card-tint: 3.5%; }
+/* DEPTH only adjusts the strength of the ROLE wash. The hue is stable for a
+   given kind at every level; the neutral state bar keeps its own vocabulary. */
+.depth0 { --card-tint: 14%; }
+.depth1 { --card-tint: 12%; }
+.depth2 { --card-tint: 10%; }
+.depth3 { --card-tint: 8%; }
 
 .cardTop {
   position: relative;
@@ -226,7 +230,7 @@
   min-width: 0;
   padding: 6px 8px 5px;
   background: color-mix(
-    in srgb, var(--dsw-alias-state-business-primary) var(--card-tint, 6%), var(--dsw-alias-bg-layer-1)
+    in srgb, var(--dsw-alias-tasks-role-accent) var(--card-tint, 12%), var(--dsw-alias-bg-layer-1)
   );
 }
 
@@ -243,10 +247,11 @@
 .kindBadge {
   flex: none;
   padding: 0 4px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 48%, var(--dsw-alias-border-l2));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 10%, var(--dsw-alias-bg-layer-1));
   font: var(--dsw-font-xxxs-11);
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-tasks-role-ink);
 }
 
 /* The identity chip (the node's mode word) rides the badge row: it is the same
@@ -262,38 +267,38 @@
   text-overflow: ellipsis;
 }
 
-/* The workflow phase badge: the SECOND grouping axis. It takes the ink family
-   (the level edge owns the accent family) so the two never read as one. */
+/* PHASE is the second grouping axis: matching tray/badge paint, not status.
+   Aqua / leaf / violet / amber are derived from host tokens rather than a fixed
+   palette, so skins remain in charge. The badge's WORD keeps full label ink at
+   every phase; neither a late phase nor a green tray means completed work. */
 .phaseBadge {
   flex: none;
   max-width: 62%;
   padding: 0 4px;
-  border: 1px solid;
-  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-tasks-phase-accent) 45%, var(--dsw-alias-border-l2));
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-tasks-phase-accent) 9%, var(--dsw-alias-bg-layer-1));
   font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .phase0 {
-  color: var(--dsw-alias-label-primary);
-  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 45%, transparent);
+  --dsw-alias-tasks-phase-accent: color-mix(in srgb, var(--dsw-alias-state-business-primary) 65%, var(--dsw-alias-state-success-primary));
 }
 
 .phase1 {
-  color: color-mix(in srgb, var(--dsw-alias-label-primary) 78%, transparent);
-  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 38%, transparent);
+  --dsw-alias-tasks-phase-accent: var(--dsw-alias-state-success-primary);
 }
 
 .phase2 {
-  color: color-mix(in srgb, var(--dsw-alias-label-primary) 58%, transparent);
-  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 30%, transparent);
+  --dsw-alias-tasks-phase-accent: color-mix(in srgb, var(--dsw-alias-state-business-primary) 72%, var(--dsw-alias-state-error-primary));
 }
 
 .phase3 {
-  color: color-mix(in srgb, var(--dsw-alias-label-primary) 42%, transparent);
-  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent);
+  --dsw-alias-tasks-phase-accent: var(--dsw-alias-state-warn-primary);
 }
 
 .cardName {
@@ -306,12 +311,12 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* The aggregate carries a count instead of a name: one rung down in weight and
-   ink, so a settled summary never competes with a live node. */
+/* The aggregate keeps its plain weight, but not faded text: the dashed neutral
+   frame already distinguishes a summary from a live node. */
 .cardNamePlain {
   -webkit-line-clamp: 1;
   font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-primary);
 }
 
 /* The newest assistant text under the name: the card's smallest voice, clamped
@@ -476,7 +481,7 @@
 
 /* The fold aggregate mirrors the tree's dashed fold row (`treeFoldRow`). */
 .nodeFold {
-  border: 1px dashed var(--dsw-alias-border-l2);
+  border: 1px dashed var(--dsw-alias-tasks-role-border);
   background: var(--dsw-alias-bg-base);
 }
 
@@ -657,7 +662,8 @@
   overflow: hidden;
   background: var(--dsw-alias-bg-layer-1);
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 3px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
 }
 
 /* Every cell of the cluster is the host `Button sm` square: 28px tall, and a
@@ -758,26 +764,28 @@
   align-items: flex-start;
   gap: 7px;
   padding: 0 8px;
-  border-radius: 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 5%, var(--dsw-alias-bg-layer-1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 24%, var(--dsw-alias-border-l1));
   cursor: pointer;
 }
 
 .treeRow:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 9%, var(--dsw-alias-bg-layer-1));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 44%, var(--dsw-alias-border-l1));
 }
 
 .treeRow:focus-visible {
-  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline: 2px solid var(--dsw-alias-state-business-primary);
   outline-offset: -1px;
 }
 
-/* The current session: the row keeps the native selected fill and gains the
-   2px accent bar the design asks for — a pseudo element, so the row stays
-   shadowless and its metrics never shift between rows. The bar is inset 4px
-   inside the 32px row (the graph card's own inset), so it reads as a marker on
-   the row rather than a full-height rule. */
-.treeRowActive {
-  background: var(--dsw-alias-interactive-bg-hover);
+/* Current stays distinct from hover: a quiet inset contour and the existing
+   2px marker. Neither paint consumes space or alters the tree's 32px rhythm. */
+.treeRowActive,
+.treeRowActive:hover {
+  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 12%, var(--dsw-alias-bg-layer-1));
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-tasks-role-border);
 }
 
 .treeRowActive::before {
@@ -788,11 +796,21 @@
   bottom: 4px;
   width: 2px;
   border-radius: 1px;
-  background: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-tasks-role-accent);
 }
 
+/* Keep title, kind glyph and state dot/word at full strength. The mode chip is
+   auxiliary; the disclosure is decoration, not the status signal. */
 .treeRowSettled {
-  opacity: 0.62;
+  --dsw-alias-tasks-role-meta-ink: color-mix(in srgb, var(--dsw-alias-label-secondary) 85%, var(--dsw-alias-label-tertiary));
+}
+
+.treeRowSettled .treeChip {
+  color: var(--dsw-alias-tasks-role-meta-ink);
+}
+
+.treeRowSettled .treeDisclosure:not(:hover):not(:focus-visible) {
+  opacity: 0.72;
 }
 
 /* Children hang on a hairline thread, never a box. The indent is what the
@@ -844,7 +862,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: var(--dsw-alias-border-l1);
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 24%, var(--dsw-alias-border-l2));
 }
 
 .treeChildLast::before {
@@ -895,10 +913,52 @@
 }
 
 .treeFoldRow {
-  border: 1px dashed var(--dsw-alias-border-l2);
-  border-radius: 4px;
+  border: 1px dashed var(--dsw-alias-tasks-role-border);
+  border-radius: 6px;
   margin: 2px 0;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 60%, var(--dsw-alias-bg-layer-1));
+  box-shadow: none;
   color: var(--dsw-alias-label-secondary);
+}
+
+/* Role identity is local to node cards and tree rows. The graph reads ONLY its
+   own badge path; the tree gets the same kind from the existing model. These
+   assignments paint no status and introduce no CSS-module classes. Never use
+   agent names, team membership strings or a global palette override here. */
+.node,
+.treeRow {
+  --dsw-alias-tasks-role-accent: var(--dsw-alias-label-secondary);
+  --dsw-alias-tasks-role-border: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 72%, var(--dsw-alias-border-l2));
+  --dsw-alias-tasks-role-ink: color-mix(in srgb, var(--dsw-alias-label-primary) 90%, var(--dsw-alias-tasks-role-accent));
+}
+
+.node:has(> .cardTop > .cardBadges > .kindBadge[data-card-kind='main']),
+.treeRow[data-card-kind='main'] {
+  --dsw-alias-tasks-role-accent: var(--dsw-alias-state-business-primary);
+}
+
+.node:has(> .cardTop > .cardBadges > .kindBadge[data-card-kind='subagent']),
+.treeRow[data-card-kind='subagent'] {
+  --dsw-alias-tasks-role-accent: color-mix(in oklch, var(--dsw-alias-state-success-primary) 82%, var(--dsw-alias-state-business-primary));
+}
+
+.node:has(> .cardTop > .cardBadges > .kindBadge[data-card-kind='teammate']),
+.treeRow[data-card-kind='teammate'] {
+  --dsw-alias-tasks-role-accent: color-mix(in oklch, var(--dsw-alias-state-business-primary) 72%, var(--dsw-alias-state-error-primary));
+}
+
+.node:has(> .cardTop > .cardBadges > .kindBadge[data-card-kind='workflow']),
+.treeRow[data-card-kind='workflow'] {
+  --dsw-alias-tasks-role-accent: var(--dsw-alias-state-warn-primary);
+}
+
+.node:has(> .cardTop > .cardBadges > .kindBadge[data-card-kind='fold']),
+.treeRow[data-card-kind='fold'] {
+  --dsw-alias-tasks-role-accent: var(--dsw-alias-label-secondary);
+}
+
+.treeRow > .treeGlyph {
+  color: var(--dsw-alias-tasks-role-ink);
 }
 
 /* ── Popover card ──────────────────────────────────────────────────────── */
@@ -1549,8 +1609,8 @@
 
 .teamBoard {
   flex: none;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-1);
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 2%, var(--dsw-alias-bg-layer-1));
 }
 
 /* The collapsible bar above a section: the host's own bar type (12px strong,
@@ -1566,8 +1626,8 @@
   height: 28px;
   padding: 0 12px;
   border: none;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-state-business-primary) 14%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 6%, var(--dsw-alias-bg-layer-1));
   font: var(--dsw-font-xxs-strong-12);
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
@@ -1575,7 +1635,13 @@
 }
 
 .teamBoardBar:hover {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-label-primary);
+}
+
+.teamBoardBar:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: -2px;
 }
 
 .teamBoardCount {
@@ -1590,7 +1656,7 @@
 
 .teamBoardIcon {
   display: inline-flex;
-  color: var(--dsw-alias-label-tertiary);
+  color: var(--dsw-alias-state-business-primary);
 }
 
 /* The board is four stacked blocks — bar / filters / rows / footer. Each keeps
@@ -1640,6 +1706,13 @@
   display: flex;
   align-items: center;
   gap: 2px;
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l1);
+}
+
+.teamTaskRow:hover {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-state-business-primary) 20%, var(--dsw-alias-border-l1));
 }
 
 /* The row's press target takes the width the trailing Menu leaves, so a long
@@ -1653,7 +1726,7 @@
   width: 100%;
   min-height: 24px;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: 6px;
   text-align: left;
 }
 
