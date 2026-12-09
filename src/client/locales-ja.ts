@@ -312,6 +312,7 @@ export const ja: Record<string, string> = {
   error: '読み込みに失敗',
   retry: '再試行',
   notRepo: 'このディレクトリは git リポジトリではありません',
+  initRepo: 'Git リポジトリを初期化',
   statusTruncated: '変更が多すぎるため、最初の 2000 件のみ表示しています',
   stage: 'ステージ',
   unstage: 'ステージ解除',

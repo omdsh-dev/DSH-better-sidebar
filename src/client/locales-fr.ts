@@ -306,6 +306,7 @@ export const fr: Record<string, string> = {
   error: 'Échec du chargement',
   retry: 'Réessayer',
   notRepo: 'Ce répertoire n’est pas un dépôt git',
+  initRepo: 'Initialiser le dépôt Git',
   statusTruncated: 'Trop de modifications ; seules les 2000 premières entrées sont affichées',
   stage: 'Mettre en scène',
   unstage: 'Annuler la mise en scène',

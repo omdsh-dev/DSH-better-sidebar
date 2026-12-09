@@ -302,6 +302,7 @@ export const es: Record<string, string> = {
   error: "Error al cargar",
   retry: "Reintentar",
   notRepo: "Este directorio no es un repositorio de Git",
+  initRepo: 'Inicializar repositorio Git',
   statusTruncated: "Demasiados cambios; se muestran las primeras 2.000 entradas",
   stage: "Preparar",
   unstage: "Quitar de preparación",

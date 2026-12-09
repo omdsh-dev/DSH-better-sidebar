@@ -297,6 +297,7 @@ export const pt: Record<string, string> = {
   error: 'Falha ao carregar',
   retry: 'Tentar novamente',
   notRepo: 'Este diretório não é um repositório git',
+  initRepo: 'Inicializar repositório Git',
   statusTruncated: 'Muitas alterações; exibindo apenas as primeiras 2000 entradas',
   stage: 'Preparar (stage)',
   unstage: 'Desfazer stage',
