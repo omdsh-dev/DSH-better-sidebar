@@ -348,6 +348,11 @@ interface ArchiveSessionFace {
   archiveSession?: (sessionId: string, options: { stopActivity: boolean }) => Promise<void>
 }
 
+/** The workspace face's "show this conversation" verb (save-as-new-session). */
+interface ConversationNavigation {
+  openSession?(target: string): void
+}
+
 /** A stable "nothing is archived" snapshot: the archive set feeds
  *  `useSyncExternalStore`, and a fresh `[]` per read would re-render forever. */
 const NO_ARCHIVED_SESSIONS: readonly string[] = []
@@ -1297,7 +1302,7 @@ export function SideChatView(props: {
   const composingUntilRef = useRef(0)
 
   const summary = threadId === undefined ? undefined : list.byId[threadId]
-  const running = summary?.running === true
+  const running = summary?.running === true || info?.status === "running"
   /** The fork point the first pull reported — only when the parent prefix had
    *  something to summarise (a `cutSeq`-only field draws no banner). */
   const forkReport = cacheRef.current.fork
@@ -1505,10 +1510,19 @@ export function SideChatView(props: {
   // last rows).
   const pollTick = useCallback(async (): Promise<void> => {
     if (threadId === undefined) return
-    void fetchThread(threadId)
-    void fetchInfo(threadId)
+    await Promise.all([fetchThread(threadId), fetchInfo(threadId)])
   }, [threadId, fetchThread, fetchInfo])
-  usePolling(visible && running && threadId !== undefined, pollTick, { intervalMs: POLL_MS })
+  // A fresh thread can miss its pre-membership session summary and never
+  // flip `running` (the summary is the only run-state source after a missed
+  // `add` event). Start the fallback poll on the accepted prompt instead and
+  // keep it until the turn settles: the accepted prompt shows as the echo or
+  // an unclaimed inbox row until its durable user/message arrives.
+  const awaitingReply = echo !== null || cacheRef.current.pending.length > 0 ||
+    threadTrailingPending(cacheRef.current.entries)
+  usePolling(visible && threadId !== undefined && (running || awaitingReply), pollTick, {
+    intervalMs: summary?.running === true ? POLL_MS : 2500,
+    mode: 'self-scheduling',
+  })
 
   // The host's staleness notices for the ONE thread this tab holds: coalesce
   // a burst into a single pull (fetchThread's own abort guard drops the
@@ -1688,7 +1702,7 @@ export function SideChatView(props: {
    *  reports it running. A RUNNING thread keeps the row regardless (the
    *  long-tool-call window has no streaming text to show progress). */
   const hasOutputRow = rows.some(row => row.kind === 'assistant' || row.kind === 'reasoning')
-  const showThinking = threadId !== undefined && (running || ((echo !== null || busy === 'sending') && !hasOutputRow))
+  const showThinking = threadId !== undefined && (running || ((awaitingReply || busy === 'sending') && !hasOutputRow))
 
   // Follow the stream: while the reader is at (or near) the bottom, growth
   // pins the scroller to the BOTTOM OFFSET (scrollHeight - clientHeight) — the
@@ -2110,7 +2124,16 @@ export function SideChatView(props: {
       if (binding !== undefined && title !== '') {
         await binding.session.rename(title)
       }
-      ctx.sessions.open?.(newId)
+      // A member may miss the `add` event emitted before the Workspace
+      // attachment arrived, leaving the fresh session outside the list:
+      // refresh the session catalog, then open the id explicitly.
+      await ctx.sessions.refresh?.()
+      const surface = ctx.get('uiWorkspace') as unknown as ConversationNavigation | undefined
+      if (typeof surface?.openSession === 'function') {
+        surface.openSession(newId)
+      } else {
+        ctx.sessions.open?.(newId)
+      }
       setSaved(true)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))

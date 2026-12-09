@@ -607,6 +607,12 @@ export interface SidebarSessionsService {
    */
   open?(id: string): void
   /**
+   * Refresh the session catalog (mirror of the runtime ISessions.refresh) —
+   * the save-as-new-session path uses it before opening a freshly forked
+   * session that may have missed its `add` event on the shared page.
+   */
+  refresh?(): Promise<void>
+  /**
    * Fork a session from a completed-turn prefix of the source and resolve
    * the child session id (mirror of the runtime ISessions.fork — throws on
    * failure). The Side Chat "save as new session" action uses this to
