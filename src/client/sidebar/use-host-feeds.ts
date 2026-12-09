@@ -5,7 +5,7 @@
  * jump-back). All of it reacts to the host's live feeds for the CURRENT
  * session; the sidebar shell only consumes the returned jump-back ref.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Context, SidebarJobView, SidebarSessionList } from '../../context-types.ts'
 import type { SidebarStore } from '../state.ts'
 import { isNarrowWidth } from '../breakpoints.ts'
@@ -338,7 +338,7 @@ export function useHostFeeds(feeds: {
    * first frame of a session that already had running jobs must not surface
    * them as new work.
    */
-  const jobsService = clientJobs(ctx)
+  const jobsService = useMemo(() => clientJobs(ctx), [ctx])
   const jobsSnapshot = useJobsSnapshot(jobsService)
   const jobBaselineRef = useRef<readonly SidebarJobView[] | undefined>(undefined)
   const jobWatchStartRef = useRef<number | undefined>(undefined)
