@@ -220,13 +220,23 @@ export function DockFallback({ store }: { store: SidebarStore }): ReactNode {
   const onResize = useCallback((): void => {
     // 页面不可见时什么都不做：看不到的版面不值得测量，state 也不需要写。
     if (document.hidden) return
+    // 入口此刻没渲染（非 blank 会话 / 会话头入口在场）时**不量版面**：`measure()` 的
+    // 让位走查最多 100 步、每步采 5 个点做命中测试，正常会话里一个看不见的入口不该在
+    // 每次 resize 上烧这些测量（长会话里聊天记录是几万个元素，命中测试每次都要
+    // 栈上每个元素各算一次 rect）。会话头入口的去留仍要跟着 resize 更新——见下面
+    // 常驻监听的注释；入口重新可见时坐标由 `rendered` 那条 effect 现场补测。
+    if (!rendered) {
+      setHeaderEntry(headerEntryPresent())
+      return
+    }
     // 坐标没变就不换 state 对象：周期重测在版面静止时不该引起重渲染。
     const next = measure(rightOpen)
     setPos(prev => (prev.top === next.top && prev.left === next.left ? prev : next))
     setHeaderEntry(headerEntryPresent())
-  }, [rightOpen])
-  // 窗口 resize 常驻（不随渲染门控）：入口此刻没渲染（非 blank 会话 / 会话头入口在场）
-  // 时的一次尺寸变化也必须落到 state 里，等它重新出现时坐标才是对的。
+  }, [rendered, rightOpen])
+  // 窗口 resize 常驻（不随渲染门控）：入口没渲染时，「会话头那套入口是否还在场」仍要
+  // 跟着尺寸变化更新——否则它被宿主搬走后本入口会一直让位下去。坐标不在这里算：
+  // 入口重新可见时由下面 `rendered` 那条 effect 现场补测（见 onResize 的早退）。
   useEffect(() => {
     window.addEventListener('resize', onResize)
     return () => { window.removeEventListener('resize', onResize) }
