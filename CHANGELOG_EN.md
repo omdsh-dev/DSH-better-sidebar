@@ -4,6 +4,11 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- 🪟 **The start page's Reorder arrows no longer snap back, and rapid presses accumulate** ([#1339](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1339)): every press used to fire its own settings write while a write took seconds; the reply (or the settings refresh that followed it) still carried the order from before the press, so the list was overwritten, and two fast presses computed the same next order from one render. A press now lands in the local store first (two presses inside one render accumulate one place each), a burst becomes a single write, and a reply only adopts the rest of the document — the order, visibility, row count and switches this dialog writes stay local. The 4–6 s settings round trip is a host-side property tracked separately.
+  - 🧪 Tests: `tests/native-guide.spec.tsx` covers accumulating presses into one coalesced write and an older document reply not rolling the order back; `tests/guide-layout.spec.ts` covers the one-place move and its edges.
+
 ### v0.34.0-alpha.4
 
 - 🪟 **Chat links to Windows drive paths no longer fold into `\E:\...`** ([#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)): models and Markdown often spell a Windows absolute path as `/E:/repo/README.md`. `resolveAddressPath` kept the leading `/` as a POSIX root and then folded separators for the Windows base, producing `\E:\repo\README.md`: the drive letter no longer started the path, so the host resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and the sidebar reported "file not found". Folding now drops the stray root in front of a drive letter, so `/E:/...` and `\E:\...` both resolve to `E:\...`; POSIX `/C:/...` (a legal directory name there) and UNC roots are unchanged.

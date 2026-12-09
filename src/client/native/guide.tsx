@@ -24,7 +24,7 @@ import type { BetterSidebarService } from '../service.ts'
 import { t } from '../locales.ts'
 import { forkOfficialSidechat, officialSidechatAddress, officialSidechatInstalled, sidechatSourceOf } from '../sidechat-official.tsx'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './guide-catalog.ts'
-import { columnsForWidth, computeGuideLayout, orderGuideEntries } from './guide-layout.ts'
+import { columnsForWidth, computeGuideLayout, moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
 import { GuideOrderDialog } from './guide-order.tsx'
 import { saveGuideOrder, saveGuideRows, setGuideEntryEnabled, setGuideEntryHidden } from './guide-prefs.ts'
 import css from './guide.module.css'
@@ -71,7 +71,12 @@ export interface GuideGridProps {
   /** Pane width in CSS pixels. */
   width: number
   onOpen: (entry: NativeGuideEntry, params?: Record<string, unknown>) => void
-  onSaveOrder?: (order: readonly string[]) => void
+  /**
+   * Move one card one place. The CALLER owns the order computation so it can
+   * read the latest local order at click time (two presses inside one render
+   * must accumulate, #1339).
+   */
+  onMove?: (key: string, delta: -1 | 1) => void
   onToggleHidden?: (entry: NativeGuideEntry, hidden: boolean) => void
   onSaveRows?: (rows: number) => void
   /** The editable inventory (live cards plus disabled plugin descriptors). */
@@ -214,7 +219,7 @@ function GuideCard(props: {
 /** The whole start-page grid, including the More card and the order dialog. */
 export function GuideGrid(props: GuideGridProps) {
   const {
-    entries, prefs, width, onOpen, onSaveOrder, onToggleHidden, onSaveRows,
+    entries, prefs, width, onOpen, onMove, onToggleHidden, onSaveRows,
     onBrowsePlugins, onCreatePlugin, onOpenSettings, shellMenu,
   } = props
   const inventory = props.inventory ?? entries
@@ -242,18 +247,6 @@ export function GuideGrid(props: GuideGridProps) {
     switchHidden[entry.key] = entry.descriptorId === undefined
       ? prefs.guideHidden[entry.key] === true
       : prefs.tabsEnabled[entry.descriptorId] === false
-  }
-
-  const move = (key: string, delta: -1 | 1): void => {
-    const keys = orderedAll.map(entry => entry.key)
-    const at = keys.indexOf(key)
-    const to = at + delta
-    if (at < 0 || to < 0 || to >= keys.length) return
-    const next = [...keys]
-    const [moved] = next.splice(at, 1)
-    if (moved === undefined) return
-    next.splice(to, 0, moved)
-    onSaveOrder?.(next)
   }
 
   const hostActions = [
@@ -354,7 +347,7 @@ export function GuideGrid(props: GuideGridProps) {
         onClose={() => { setOrderOpen(false) }}
         entries={orderedAll}
         hidden={switchHidden}
-        onMove={move}
+        onMove={(key, delta) => { onMove?.(key, delta) }}
         onToggle={(entry, hidden) => { onToggleHidden?.(entry, hidden) }}
         rows={prefs.guideRows}
         onRows={(next) => { onSaveRows?.(next) }}
@@ -402,6 +395,21 @@ export function NativeGuide(props: NativeGuideProps) {
   // A fork needs a started turn; when the click cannot start one, say so
   // instead of leaving the guide silently unchanged.
   const [forkNotice, setForkNotice] = useState(false)
+
+  /**
+   * The order a reorder press builds on, read at CLICK time. The store is
+   * updated on every press, so two presses inside one render still accumulate
+   * instead of both computing the same next array (#1339).
+   */
+  const moveOrder = (key: string, delta: -1 | 1): void => {
+    const current = store.getPrefs()
+    const keys = orderGuideEntries(
+      mergeGuideEntries(entries, service.getTabs(), current.tabsEnabled),
+      current.guideOrder,
+    ).map(entry => entry.key)
+    const next = moveGuideEntry(keys, key, delta)
+    if (next !== null) saveGuideOrder(store, next)
+  }
 
   const open = (entry: NativeGuideEntry, params?: Record<string, unknown>): void => {
     if (actions === undefined) return
@@ -451,7 +459,7 @@ export function NativeGuide(props: NativeGuideProps) {
         prefs={prefs}
         width={width}
         onOpen={open}
-        onSaveOrder={(order) => { saveGuideOrder(store, order) }}
+        onMove={moveOrder}
         onToggleHidden={(entry, hidden) => {
           if (entry.descriptorId === undefined) setGuideEntryHidden(store, entry.key, hidden)
           else setGuideEntryEnabled(store, entry.descriptorId, !hidden)
