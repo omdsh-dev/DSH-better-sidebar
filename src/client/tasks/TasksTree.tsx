@@ -10,7 +10,7 @@
  * Enter / Space activation, and the fold rows (a fold row reveals its OWN
  * group; the control cluster keeps the page-level switch).
  *
- * A 2px accent bar marks the current session. Settled rows recede and
+ * A 2px accent bar marks the current session. Each role has its own tint,
  * truncated labels, workflow names and fold previews keep their full text
  * in `title`.
  */
@@ -223,6 +223,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
           aria-level={depth + 1}
           aria-label={`${foldTally(node)} · ${t('tasksFoldExpand')}`}
           className={clsx(css.treeRow, css.treeFoldRow)}
+          data-card-kind="fold"
           data-tree-node={node.id}
           data-tree-expandable={children.length > 0 ? 'true' : undefined}
           aria-expanded={children.length === 0 ? undefined : !collapsed}
@@ -255,6 +256,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
             tabIndex={0}
             aria-level={depth + 1}
             aria-label={`${node.run.name} ${workflowMeta(node)}`}
+            data-card-kind="workflow"
             data-tree-node={node.id}
             data-tree-expandable={children.length > 0 ? 'true' : undefined}
             aria-expanded={children.length === 0 ? undefined : !collapsed}
@@ -281,6 +283,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
             tabIndex={0}
             aria-level={depth + 1}
             aria-label={agentAccessibleLabel(node)}
+            data-card-kind={node.team?.role === 'teammate' ? 'teammate' : node.parentId === undefined ? 'main' : 'subagent'}
             data-tree-node={node.id}
             data-tree-expandable={children.length > 0 ? 'true' : undefined}
             aria-expanded={children.length === 0 ? undefined : !collapsed}
