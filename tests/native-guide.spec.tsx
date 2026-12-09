@@ -73,6 +73,21 @@ function htmlOf(props: {
   }))
 }
 
+/** Open the reorder dialog through the More menu (its rows are the order list). */
+async function openReorder(container: HTMLElement): Promise<void> {
+  await act(async () => {
+    ;(container.querySelector('[data-guide-more]') as HTMLButtonElement).click()
+    await Promise.resolve()
+  })
+  const reorder = [...document.querySelectorAll('[role="menuitem"]')]
+    .find(node => node.textContent?.includes('Reorder'))
+  expect(reorder).toBeDefined()
+  await act(async () => {
+    ;(reorder as HTMLElement).click()
+    await Promise.resolve()
+  })
+}
+
 describe('GuideGrid', () => {
   it('draws two columns and one data entry per card, with the persistent More card', () => {
     const html = htmlOf({})
@@ -356,6 +371,60 @@ describe('NativeGuide', () => {
         expect(store.getPrefs().guideHidden.a).not.toBe(true)
       })
     })
+    mounted.unmount()
+  })
+
+  it('accumulates rapid reorder presses and sends one coalesced write (#1339)', async () => {
+    settingsUpdate.mockClear()
+    settingsUpdate.mockResolvedValue({ value: { guideOrder: [] }, revision: 2 })
+    const store = createSidebarStore()
+    store.setSession('s1')
+    const service = createBetterSidebarService(store)
+    // One stable snapshot: useSyncExternalStore loops on a fresh array.
+    const catalogEntries = [entry('a'), entry('b'), entry('c')]
+    const catalog = { getSnapshot: () => catalogEntries, subscribe: () => () => {} }
+    const mounted = renderRoot(createElement(NativeGuide, { catalog, store, service }))
+    await openReorder(mounted.container)
+    // Two presses inside one commit: both handlers run before React re-renders,
+    // so each move must build on the previous LOCAL order, not the snapshot.
+    await act(async () => {
+      ;(document.querySelector('button[aria-label="Reorder: A ↓"]') as HTMLButtonElement).click()
+      ;(document.querySelector('button[aria-label="Reorder: A ↓"]') as HTMLButtonElement).click()
+    })
+    expect(store.getPrefs().guideOrder.slice(0, 3)).toEqual(['b', 'c', 'a'])
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(settingsUpdate).toHaveBeenCalledWith({ guideOrder: ['b', 'c', 'a'] })
+      })
+      // The debounce collapsed the burst into that one request.
+      await new Promise(resolve => setTimeout(resolve, 250))
+    })
+    expect(settingsUpdate).toHaveBeenCalledTimes(1)
+    mounted.unmount()
+  })
+
+  it('keeps the pressed order when a write reply carries an older document (#1339)', async () => {
+    settingsUpdate.mockClear()
+    // The reply acknowledges the write but returns a document that predates
+    // it: the old order plus a field this press never touched (guideAlign),
+    // which proves the reply WAS adopted.
+    settingsUpdate.mockResolvedValue({
+      value: { guideOrder: ['e', 'd', 'c', 'b', 'a'], guideAlign: 'top' },
+      revision: 2,
+    })
+    const store = createSidebarStore()
+    store.setSession('s1')
+    store.setPrefs({ ...store.getPrefs(), guideOrder: ['a', 'b', 'c', 'd', 'e'] })
+    const service = createBetterSidebarService(store)
+    const catalogEntries = ['a', 'b', 'c', 'd', 'e'].map(key => entry(key))
+    const catalog = { getSnapshot: () => catalogEntries, subscribe: () => () => {} }
+    const mounted = renderRoot(createElement(NativeGuide, { catalog, store, service }))
+    await openReorder(mounted.container)
+    await act(async () => {
+      ;(document.querySelector('button[aria-label="Reorder: A ↓"]') as HTMLButtonElement).click()
+      await vi.waitFor(() => { expect(store.getPrefs().guideAlign).toBe('top') })
+    })
+    expect(store.getPrefs().guideOrder).toEqual(['b', 'a', 'c', 'd', 'e'])
     mounted.unmount()
   })
 })

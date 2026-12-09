@@ -2,6 +2,11 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### 未发布
+
+- 🪟 **启动页「调整顺序」的箭头不再回弹，连点也能累积**（[#1339](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1339)）：此前每次按下箭头都立刻发一次设置写入，而一次写回要数秒；写回的响应（或随之而来的设置刷新）带的还是按下前的顺序，列表于是被那份旧文档覆盖回去，同一渲染里的多次连点又会算出同一个结果。现在按下先落到本地 store，连点在同一个渲染里也逐次累积；同一串连点合并成一次写入，写回只采纳文档的其余字段——本次对话框改的顺序、显隐、行数与开关始终以本地为准。设置路由 4–6 秒的往返属于宿主侧，另行跟踪。
+  - 🧪 测试：`tests/native-guide.spec.tsx` 新增「连点累积并合并为一次写入」与「旧文档写回不回滚顺序」两例；`tests/guide-layout.spec.ts` 覆盖单步移动与越界边界。
+
 ### v0.34.0-alpha.4
 
 - 🪟 **修复聊天里的 Windows 盘符路径被折叠成 `\E:\...`**（[#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)）：模型和 Markdown 常把 Windows 绝对路径写成 `/E:/repo/README.md`，`resolveAddressPath` 先把前导 `/` 当 POSIX 根原样保留，再按 Windows 分隔符折叠，于是得到 `\E:\repo\README.md`——盘符不再位于路径开头，宿主按自己的当前盘解析（`C:\D:\repo\...`）必然 ENOENT，侧栏只能报「文件不存在」。现在折叠分隔符后会剥掉盘符前的多余根分隔符，`/E:/...` 与 `\E:\...` 都回到 `E:\...`；POSIX 的 `/C:/...`（在那里是合法目录名）与 UNC 根保持原样。
