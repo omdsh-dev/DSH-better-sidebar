@@ -773,6 +773,11 @@ function buildApi(
       const base = selected !== undefined ? await git.repoRoot(cwd, selected).catch(() => cwd) : cwd
       return git.worktrees(base)
     },
+    'git.init': async (payload) => {
+      const { cwd } = await cwdOf(payload)
+      await git.init(cwd)
+      return { ok: true }
+    },
     'git.status': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       return git.status(cwd, selectedRepoOf(payload))

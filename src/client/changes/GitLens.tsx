@@ -1131,7 +1131,15 @@ export function GitLens(props: GitLensProps) {
 
         {snapshot === null && status.loading && <Notice kind="loading" tone="page">{t('loading')}</Notice>}
         {snapshot === null && !status.loading && status.error && <Notice kind="error" tone="page">{t('error')}</Notice>}
-        {snapshot !== null && !isRepo && <Notice kind="empty" tone="page">{t('notRepo')}</Notice>}
+        {snapshot !== null && !isRepo && <>
+          <Notice kind="empty" tone="page">
+            <div>{t('notRepo')}</div>
+            <ActionButton busy={busy} disabled={busy} onClick={() => {
+              void runAction(() => api.gitInit(scope.cwd === undefined ? { sessionId: scope.sessionId } : { sessionId: scope.sessionId, cwd: scope.cwd }))
+            }}>{t('initRepo')}</ActionButton>
+          </Notice>
+          {actionError !== null && <Notice kind="error" role="alert">{actionError}</Notice>}
+        </>}
         {snapshot?.truncated === true && <Notice kind="warn">{t('statusTruncated')}</Notice>}
 
         {/* A container workspace can hold several independent repositories, and

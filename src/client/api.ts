@@ -495,6 +495,8 @@ export const api = {
     fetchUpload<{ path: string; size: number }>(scope, dir, relativePath, body, signal),
   gitWorktrees: (scope: SessionScope, signal?: AbortSignal) =>
     call<GitWorktree[]>('git.worktrees', scopePayload(scope, {}), signal),
+  gitInit: (scope: SessionScope) =>
+    call<{ ok: true }>('git.init', scopePayload(scope, {})),
   gitStatus: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<GitStatusResult>('git.status', gitPayload(scope, worktree, {}), signal),
   gitDiff: (scope: SessionScope, path: string | undefined, staged: boolean, worktree?: string, signal?: AbortSignal) =>

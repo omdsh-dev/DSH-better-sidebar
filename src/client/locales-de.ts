@@ -300,6 +300,7 @@ export const de: Record<string, string> = {
   error: 'Laden fehlgeschlagen',
   retry: 'Erneut versuchen',
   notRepo: 'Dieses Verzeichnis ist kein Git-Repository',
+  initRepo: 'Git-Repository initialisieren',
   statusTruncated: 'Zu viele Änderungen; nur die ersten 2000 Einträge werden angezeigt',
   stage: 'Stagen',
   unstage: 'Unstagen',
