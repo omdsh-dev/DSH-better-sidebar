@@ -31,7 +31,8 @@ const options = [
   { value: 'refs/heads/gone', label: 'gone', disabled: true },
 ]
 const field = (): HTMLInputElement => view!.container.querySelector<HTMLInputElement>('input[role="combobox"]')!
-const rows = (): HTMLElement[] => [...view!.container.querySelectorAll<HTMLElement>('[role="option"]')]
+// The list is portalled to the body, so rows are read from the document.
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="option"]')]
 const labels = (): string[] => rows().map(row => row.textContent ?? '')
 const open = async (): Promise<void> => { await act(async () => { field().focus() }) }
 /** React reads the native setter plus an input event as a real change. */
@@ -107,9 +108,23 @@ it('never commits a disabled or absent row', async () => {
   // A query with no hit says so and still commits nothing.
   await type('nothing-matches')
   expect(labels()).toEqual([])
-  expect(view.container.textContent).toContain(t('filterNoMatch'))
+  expect(document.body.textContent).toContain(t('filterNoMatch'))
   await key('Enter')
   expect(onChange).not.toHaveBeenCalled()
+})
+
+it('commits on the press, so a host that steals focus cannot eat the choice', async () => {
+  // The host pane moves focus on mousedown; if the choice waited for `click`,
+  // our blur handler would unmount the row first and the value would be lost.
+  const onChange = vi.fn()
+  view = renderRoot(createElement(SearchSelect, { value: 'refs/heads/main', options, onChange, ariaLabel: 'Branch' }))
+  await open()
+  const row = rows().find(node => node.textContent === 'topic')!
+  await act(async () => { row.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })) })
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('refs/heads/topic')
+  // The row is gone by now, so the browser's click cannot commit again.
+  await act(async () => { row.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+  expect(onChange).toHaveBeenCalledTimes(1)
 })
 
 it('offers the empty row only when the caller labels it', async () => {

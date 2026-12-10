@@ -72,8 +72,9 @@ const picker = (container: HTMLElement): HTMLInputElement => {
 }
 
 /** Rows of the open listbox (closed controls render none). */
-const rows = (container: HTMLElement): HTMLElement[] => [...container.querySelectorAll<HTMLElement>('[role="option"]')]
-const rowLabels = (container: HTMLElement): string[] => rows(container).map(row => row.textContent ?? '')
+// Rows live in the body-level portal, not inside the mounted container.
+const rows = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+const rowLabels = (): string[] => rows().map(row => row.textContent ?? '')
 /** Focus opens the list; a control already holding focus opens on click. */
 async function openPicker(container: HTMLElement): Promise<void> {
   await act(async () => {
@@ -95,7 +96,7 @@ async function typePicker(container: HTMLElement, text: string): Promise<void> {
 }
 async function choosePicker(container: HTMLElement, label: string): Promise<void> {
   await openPicker(container)
-  const row = rows(container).find(node => node.textContent === label)
+  const row = rows().find(node => node.textContent === label)
   if (row === undefined) throw new Error('repository option missing: ' + label)
   await act(async () => { row.click() })
 }
@@ -174,12 +175,12 @@ it('switches the same list to a filtering picker when the row does not fit', asy
   const caption = node.closest('[data-scm-repos]')!.querySelector('span')
   expect(caption?.textContent).toBe(t('gitRepository'))
   await openPicker(view.container)
-  expect(rowLabels(view.container)).toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
+  expect(rowLabels()).toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
 
   // Typing part of a name or root narrows the list instead of scrolling it.
   await typePicker(view.container, 'admin')
-  expect(rowLabels(view.container)).toEqual(['work-admin (C:\\)'])
-  await act(async () => { rows(view.container)[0]!.click() })
+  expect(rowLabels()).toEqual(['work-admin (C:\\)'])
+  await act(async () => { rows()[0]!.click() })
   await flush()
   await flush()
   expect(view.scopes.at(-1)?.repoRoot).toBe(ADMIN)
@@ -200,7 +201,7 @@ it('renders no switcher for a single-repository workspace', async () => {
 it('labels deeper repositories with their relative parent', async () => {
   const view = await mount({ sessionId: 'scm-repos-labels', repositories: [CWD, DEEP_A, DEEP_B], widths: { host: 120, content: 300 } })
   await openPicker(view.container)
-  expect(rowLabels(view.container)).toEqual(['work', 'alpha (pack)', 'beta (pack)'])
+  expect(rowLabels()).toEqual(['work', 'alpha (pack)', 'beta (pack)'])
 })
 
 it('shares the same disambiguated labels with the More Repository submenu', async () => {
@@ -222,8 +223,8 @@ it('shows the server-fallback root as a disabled stand-in, never as a silent fir
   const node = picker(view.container)
   expect(node.title).toBe(FALLBACK)
   await openPicker(view.container)
-  const standIn = rows(view.container).find(row => row.textContent === 'checkout (elsewhere)')
+  const standIn = rows().find(row => row.textContent === 'checkout (elsewhere)')
   expect(standIn?.getAttribute('aria-disabled')).toBe('true')
-  expect(rows(view.container).filter(row => row.getAttribute('aria-disabled') !== 'true').map(row => row.textContent))
+  expect(rows().filter(row => row.getAttribute('aria-disabled') !== 'true').map(row => row.textContent))
     .toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
 })

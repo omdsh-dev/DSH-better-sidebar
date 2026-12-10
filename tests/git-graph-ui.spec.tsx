@@ -19,8 +19,9 @@ function button(container: HTMLElement, text: string): HTMLButtonElement {
  *  click commits a row, exactly like a reader. These drive that contract. */
 const combobox = (container: HTMLElement, ariaLabel: string): HTMLInputElement =>
   container.querySelector<HTMLInputElement>(`input[role="combobox"][aria-label="${ariaLabel}"]`)!
-const optionLabels = (container: HTMLElement): string[] =>
-  [...container.querySelectorAll<HTMLElement>('[role="option"]')].map(node => node.textContent ?? '')
+// Rows live in the body-level portal, not inside the mounted container.
+const optionLabels = (): string[] =>
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(node => node.textContent ?? '')
 async function openFilter(container: HTMLElement, ariaLabel: string): Promise<void> {
   await act(async () => {
     const field = combobox(container, ariaLabel)
@@ -32,7 +33,7 @@ async function openFilter(container: HTMLElement, ariaLabel: string): Promise<vo
 }
 async function chooseFilter(container: HTMLElement, ariaLabel: string, label: string): Promise<void> {
   await openFilter(container, ariaLabel)
-  const row = [...container.querySelectorAll<HTMLElement>('[role="option"]')].find(node => node.textContent === label)
+  const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node => node.textContent === label)
   if (row === undefined) throw new Error(`no option ${label} under ${ariaLabel}`)
   await act(async () => { row.click() })
 }
@@ -147,11 +148,11 @@ describe('read-only graph', () => {
       await flush()
       const field = () => combobox(mounted.container, t('graphAuthorFilter'))
       await openFilter(mounted.container, t('graphAuthorFilter'))
-      expect(optionLabels(mounted.container)).toEqual([t('graphAllAuthors'), 'Ada Lovelace <ada@example.test>', 'Grace Hopper <grace@example.test>'])
+      expect(optionLabels()).toEqual([t('graphAllAuthors'), 'Ada Lovelace <ada@example.test>', 'Grace Hopper <grace@example.test>'])
       // Typing the address narrows the list instead of scrolling it.
       await typeFilter(mounted.container, t('graphAuthorFilter'), 'grace@')
-      expect(optionLabels(mounted.container)).toEqual(['Grace Hopper <grace@example.test>'])
-      await act(async () => { [...mounted.container.querySelectorAll<HTMLElement>('[role="option"]')][0]!.click() })
+      expect(optionLabels()).toEqual(['Grace Hopper <grace@example.test>'])
+      await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="option"]')][0]!.click() })
       expect(clear).toHaveBeenCalled()
       expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: 'Grace Hopper <grace@example.test>', cursor: undefined })
       expect(mounted.container.textContent).not.toContain(`subject ${HASH_A}`)
@@ -159,9 +160,9 @@ describe('read-only graph', () => {
       // identity must still read as selected instead of silently resetting.
       expect(field().value).toBe('Grace Hopper <grace@example.test>')
       await openFilter(mounted.container, t('graphAuthorFilter'))
-      expect(optionLabels(mounted.container)).toContain('Grace Hopper <grace@example.test>')
+      expect(optionLabels()).toContain('Grace Hopper <grace@example.test>')
       // Clearing goes back to every author, still from the first page.
-      await act(async () => { [...mounted.container.querySelectorAll<HTMLElement>('[role="option"]')]
+      await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="option"]')]
         .find(node => node.textContent === t('graphAllAuthors'))!.click() })
       expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: undefined, cursor: undefined })
     } finally { mounted.unmount() }
@@ -178,7 +179,7 @@ describe('read-only graph', () => {
     try {
       await flush()
       await openFilter(mounted.container, t('graphAuthorFilter'))
-      expect(optionLabels(mounted.container)).toEqual([t('graphAllAuthors')])
+      expect(optionLabels()).toEqual([t('graphAllAuthors')])
       expect(mounted.container.textContent).toContain('subject a')
     } finally { mounted.unmount() }
   })
@@ -297,16 +298,16 @@ describe('graph toolbar', () => {
       const branch = combobox(mounted.container, t('graphBranchFilter'))
       expect(branch.value).toBe(t('graphAllBranches'))
       await openFilter(mounted.container, t('graphBranchFilter'))
-      expect(optionLabels(mounted.container)).toEqual([t('graphAllBranches'), 'topic'])
+      expect(optionLabels()).toEqual([t('graphAllBranches'), 'topic'])
       // Escape closes the list without committing anything.
       await act(async () => { branch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-      expect(optionLabels(mounted.container)).toEqual([])
+      expect(optionLabels()).toEqual([])
       const author = combobox(mounted.container, t('graphAuthorFilter'))
       // The author filter is the branch filter's peer: the same identity
       // string the server matches on is the label, so the picker never
       // promises a filter it cannot express.
       await openFilter(mounted.container, t('graphAuthorFilter'))
-      expect(optionLabels(mounted.container)).toEqual([t('graphAllAuthors'), 'Author <author@example.test>'])
+      expect(optionLabels()).toEqual([t('graphAllAuthors'), 'Author <author@example.test>'])
       const toolbar = branch.closest('[data-search-select]')!.parentElement!
       // The two filters are the toolbar's ONLY interactive controls — a
       // re-added hint, legend trigger or action has to fail here.

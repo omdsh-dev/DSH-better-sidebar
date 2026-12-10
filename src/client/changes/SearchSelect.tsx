@@ -8,12 +8,22 @@
  * still a list — every option is one click away — so this is the select
  * contract plus filtering, not a replacement for it.
  *
+ * The open list is PORTALLED to the document body and positioned in viewport
+ * coordinates. Inside the side panel an in-flow dropdown inherits the host's
+ * clipped, composited and reflowing ancestors: the rows paint in the right
+ * place but real pointer input keeps hit-testing whatever sits at that point in
+ * the host layer, so a press landed on the input wrapper instead of the row
+ * (reproduced end-to-end in the mount lane, invisible to `elementFromPoint`).
+ * A body-level fixed list is hit-tested against the viewport, the same reason
+ * the host renders its own menus through a portal.
+ *
  * Typing never commits a free-form value: only a listed option can be chosen,
  * because the callers pass these values straight to git (a branch ref, a
  * commit identity, a repository root) where an invented string is an error
  * rather than a filter.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { t } from '../locales.ts'
 import css from './search-select.module.css'
@@ -40,6 +50,13 @@ export interface SearchSelectProps {
   readonly className?: string
 }
 
+/** Where the portalled list goes, in viewport coordinates. */
+interface Anchor {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+}
+
 /**
  * Render the filtering dropdown.
  * @param props - committed value, option list and the caller's change callback.
@@ -49,8 +66,10 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  const [anchor, setAnchor] = useState<Anchor | null>(null)
   const host = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLUListElement>(null)
   const listId = useId()
 
   const rows: readonly SearchSelectOption[] = emptyLabel === undefined
@@ -72,8 +91,37 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
     if (disabled === true) setOpen(false)
   }, [disabled])
 
+  // The list is fixed to the viewport, so any scroll or resize invalidates the
+  // anchor; closing is honest, re-measuring on every frame is not.
+  useEffect(() => {
+    if (!open) return
+    const dismiss = (): void => { setOpen(false); setQuery('') }
+    window.addEventListener('resize', dismiss)
+    document.addEventListener('scroll', dismiss, true)
+    return () => {
+      window.removeEventListener('resize', dismiss)
+      document.removeEventListener('scroll', dismiss, true)
+    }
+  }, [open])
+
+  // A press anywhere else closes the menu; a press on a row is left to the
+  // row's own handler, which commits before any focus shift can unmount it.
+  useEffect(() => {
+    if (!open) return
+    const onPress = (event: MouseEvent): void => {
+      const target = event.target as Node | null
+      if (target !== null && (host.current?.contains(target) === true || list.current?.contains(target) === true)) return
+      setOpen(false)
+      setQuery('')
+    }
+    document.addEventListener('mousedown', onPress, true)
+    return () => document.removeEventListener('mousedown', onPress, true)
+  }, [open])
+
   const openMenu = (): void => {
     if (disabled === true) return
+    const box = input.current?.getBoundingClientRect()
+    if (box !== undefined) setAnchor({ left: box.left, top: box.bottom + 2, width: box.width })
     setQuery('')
     setActive(Math.max(0, rows.findIndex(row => row.value === value)))
     setOpen(true)
@@ -139,8 +187,9 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
             closeMenu()
           }
         }} />
-      {open && (
-        <ul id={listId} className={css.list} role="listbox" aria-label={ariaLabel}>
+      {open && anchor !== null && createPortal(
+        <ul id={listId} ref={list} className={css.list} role="listbox" aria-label={ariaLabel}
+          style={{ left: anchor.left, top: anchor.top, width: anchor.width }}>
           {shown.length === 0 && <li className={css.none} role="presentation">{t('filterNoMatch')}</li>}
           {shown.map((row, index) => (
             <li key={row.value} id={`${listId}-${index}`} role="option" className={css.option}
@@ -148,14 +197,18 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
               aria-selected={row.value === value}
               aria-disabled={row.disabled === true ? 'true' : undefined}
               title={row.title ?? row.label}
-              // Keep focus in the query field so typing survives the click.
-              onMouseDown={event => { event.preventDefault() }}
+              // Commit on the PRESS, not the click: the host pane may move
+              // focus on mousedown (it does), and our blur handler would then
+              // drop the list before a click could land. Pressing first also
+              // keeps focus in the query field while the pointer is down.
+              onMouseDown={event => { event.preventDefault(); commit(row) }}
               onMouseEnter={() => { setActive(index) }}
-              onClick={() => { commit(row) }}>
+              onClick={() => { if (open) commit(row) }}>
               {row.label}
             </li>
           ))}
-        </ul>
+        </ul>,
+        document.body,
       )}
     </div>
   )
