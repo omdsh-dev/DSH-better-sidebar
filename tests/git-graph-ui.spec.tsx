@@ -9,7 +9,7 @@ import { relativeTime, t } from '../src/client/locales.ts'
 import { renderRoot, setupReactAct } from './test-utils.ts'
 setupReactAct()
 const entry = (hashFull: string, parents: string[] = []) => ({ hash: hashFull.slice(0, 7), hashFull, parents, subject: `subject ${hashFull}`, author: 'Author', date: '2026-01-01', refs: ['main'], message: 'Full commit message' })
-const page = (hash = 'a', more = false) => ({ isRepo: true, root: '/repo', entries: [entry(hash)], branches: [{ ref: 'refs/heads/topic', name: 'topic', hashFull: hash }], hasMore: more, nextCursor: more ? 'opaque' : undefined, snapshot: 'snapshot' })
+const page = (hash = 'a', more = false) => ({ isRepo: true, root: '/repo', entries: [entry(hash)], branches: [{ ref: 'refs/heads/topic', name: 'topic', hashFull: hash }], authors: [{ name: 'Author', email: 'author@example.test' }], hasMore: more, nextCursor: more ? 'opaque' : undefined, snapshot: 'snapshot' })
 const defaults: GitGraphSectionProps = { scope: { sessionId: 'one', cwd: '/repo', repoRoot: '/repo' }, worktree: '/linked', visible: true, onPreview: () => {}, selectedRef: null }
 const flush = async () => { await act(async () => { await Promise.resolve() }) }
 function button(container: HTMLElement, text: string): HTMLButtonElement {
@@ -101,6 +101,46 @@ describe('read-only graph', () => {
       expect(mounted.container.textContent).not.toContain('subject a')
     } finally { mounted.unmount() }
   })
+  it('filters by author identity, resets the page, and keeps the option while selected', async () => {
+    // The author filter is the branch filter's peer: it sends the identity the
+    // server matches on, drops the cursor (a cursor belongs to the previous
+    // filter), and keeps rendering its own selection even when the filtered
+    // page's inventory no longer contains that author.
+    const authors = [{ name: 'Ada Lovelace', email: 'ada@example.test' }, { name: 'Grace Hopper', email: 'grace@example.test' }]
+    const graph = vi.spyOn(api, 'gitGraph')
+      .mockResolvedValueOnce(graphPage([commit(HASH_A, ['main'])], [{ ref: 'refs/heads/main', name: 'main', hashFull: HASH_A }], authors))
+      .mockResolvedValue(graphPage([commit(HASH_B, ['main'])], [{ ref: 'refs/heads/main', name: 'main', hashFull: HASH_B }], []))
+    const clear = vi.fn()
+    const mounted = renderRoot(createElement(GitGraphSection, { ...defaults, onClearPreview: clear }))
+    try {
+      await flush()
+      const authorSelect = () => mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphAuthorFilter')}"]`)!
+      expect([...authorSelect().options].map(option => option.value)).toEqual(['', 'Ada Lovelace <ada@example.test>', 'Grace Hopper <grace@example.test>'])
+      await act(async () => { const select = authorSelect(); select.value = 'Grace Hopper <grace@example.test>'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+      expect(clear).toHaveBeenCalled()
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: 'Grace Hopper <grace@example.test>', cursor: undefined })
+      expect(mounted.container.textContent).not.toContain(`subject ${HASH_A}`)
+      // The filtered page carries no inventory of its own; the selected
+      // identity must still read as selected instead of silently resetting.
+      expect(authorSelect().value).toBe('Grace Hopper <grace@example.test>')
+      expect([...authorSelect().options].map(option => option.value)).toContain('Grace Hopper <grace@example.test>')
+      // Clearing goes back to every author, still from the first page.
+      await act(async () => { const select = authorSelect(); select.value = ''; select.dispatchEvent(new Event('change', { bubbles: true })) })
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: undefined, cursor: undefined })
+    } finally { mounted.unmount() }
+  })
+
+  it('sends the branch and author filters together', async () => {
+    const graph = vi.spyOn(api, 'gitGraph').mockResolvedValue(page())
+    const mounted = renderRoot(createElement(GitGraphSection, defaults))
+    try {
+      await flush()
+      await act(async () => { const select = mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphBranchFilter')}"]`)!; select.value = 'refs/heads/topic'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+      await act(async () => { const select = mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphAuthorFilter')}"]`)!; select.value = 'Author <author@example.test>'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ branch: 'refs/heads/topic', author: 'Author <author@example.test>' })
+    } finally { mounted.unmount() }
+  })
+
   it('aborts hidden and old-session requests and ignores late answers', async () => {
     let resolve!: (value: ReturnType<typeof page>) => void
     const graph = vi.spyOn(api, 'gitGraph').mockImplementationOnce(() => new Promise(yes => { resolve = yes })).mockResolvedValue(page('new'))
@@ -185,11 +225,11 @@ type GraphPage = Awaited<ReturnType<typeof api.gitGraph>>
  *  colour cases need to control exactly which names a row carries. */
 const commit = (hashFull: string, refs: string[], parents: string[] = []): GraphEntry => ({ ...entry(hashFull, parents), refs })
 /** A page of hand-built rows; `page()` carries only one synthetic commit. */
-const graphPage = (entries: GraphEntry[], branches: GraphPage['branches'] = []): GraphPage => ({ isRepo: true, root: '/repo', entries, branches, hasMore: false, nextCursor: undefined, snapshot: 'snapshot' })
+const graphPage = (entries: GraphEntry[], branches: GraphPage['branches'] = [], authors: GraphPage['authors'] = []): GraphPage => ({ isRepo: true, root: '/repo', entries, branches, authors, hasMore: false, nextCursor: undefined, snapshot: 'snapshot' })
 const dialog = (): HTMLElement | null => document.body.querySelector<HTMLElement>('[role="dialog"]')
 
 describe('graph toolbar', () => {
-  it('carries ONLY the branch select — no hints, no legend, no extra actions', async () => {
+  it('carries ONLY the branch and author selects — no hints, no legend, no extra actions', async () => {
     // The legend was removed outright: a colour says "a different line", not
     // "a unique branch" (lanes outlive the branches that opened them), so a
     // colour legend answers a question nobody should be asking — the ref
@@ -197,21 +237,28 @@ describe('graph toolbar', () => {
     // tool shares. The three released wordings are pinned literally because
     // the keys no longer exist to be read back through `t()`.
     const REMOVED_LEGEND = ['Branch colors', '分支颜色说明', 'Colors follow the line, not the branch', '颜色跟随连线，不跟随分支', 'No branches loaded', '暂无分支']
-    vi.spyOn(api, 'gitGraph').mockResolvedValue(graphPage([], [{ ref: 'refs/heads/topic', name: 'topic', hashFull: HASH_A }]))
+    vi.spyOn(api, 'gitGraph').mockResolvedValue(graphPage([], [{ ref: 'refs/heads/topic', name: 'topic', hashFull: HASH_A }], [{ name: 'Author', email: 'author@example.test' }]))
     const mounted = renderRoot(createElement(GitGraphSection, defaults))
     try {
       await flush()
       const select = mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphBranchFilter')}"]`)!
       expect(select).not.toBeNull()
       expect([...select.options].map(option => option.textContent)).toEqual([t('graphAllBranches'), 'topic'])
+      const author = mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphAuthorFilter')}"]`)!
+      // The author filter is the branch filter's peer: the same identity
+      // string the server matches on is the label, so the picker never
+      // promises a filter it cannot express.
+      expect([...author.options].map(option => option.textContent)).toEqual([t('graphAllAuthors'), 'Author <author@example.test>'])
       const toolbar = select.parentElement!
-      // The select is the toolbar's ONLY interactive control — a re-added
-      // hint, legend trigger or action has to fail here.
-      expect([...toolbar.querySelectorAll('select, button, input, textarea, a[href], [role="button"]')]).toEqual([select])
+      // The two filters are the toolbar's ONLY interactive controls — a
+      // re-added hint, legend trigger or action has to fail here.
+      expect([...toolbar.querySelectorAll('select, button, input, textarea, a[href], [role="button"]')]).toEqual([select, author])
+      expect(toolbar).toBe(author.parentElement)
       for (const hint of REMOVED_READ_ONLY_HINTS) expect(mounted.container.textContent).not.toContain(hint)
       for (const wording of REMOVED_LEGEND) expect(mounted.container.textContent).not.toContain(wording)
       // The old select tooltip carried the removed read-only copy.
       expect(select.getAttribute('title')).toBeNull()
+      expect(author.getAttribute('title')).toBeNull()
       // Nothing in the lens opens a floating card on hover any more …
       await act(async () => { toolbar.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: null })) })
       expect(dialog()).toBeNull()

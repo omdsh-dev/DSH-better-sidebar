@@ -20,6 +20,9 @@
 - 🧷 **底部工作台的空面板卡片可滚动**（[#1086](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1086)，贡献者 PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc）：面板高度不足时，可打开类型卡片的网格原来被 `overflow: hidden` 裁掉最后一行，用户看不到也点不到；现在内容超出时网格滚动，矮面板 / 窄栏里的所有类型都能到达。
 - 🩺 **Git 状态刷新失败保留真实原因**（[#1189](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1189)，贡献者 PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc）：客户端不再吞掉异常，抓到的错误先以 `console.warn` 输出，排查「加载失败」时能区分缺 git、超时和仓库错误；界面文案不变。
 
+- 🧑 **提交图按提交人筛选**：分支筛选旁并列一个提交人下拉，列出当前范围内出现过的全部提交人（`姓名 <邮箱>`，按提交数从多到少），选中后只显示该提交人的提交；两个筛选条件同时生效、各自独立重置分页。列表按 mailmap 归一后的身份展示与匹配，所以同一人的多个邮箱不会拆成多项，改过名字的历史也能一次筛出来；匹配是整条身份的精确比对（选 `Li` 不会把 `Lin` 带进来），身份里的正则符号按字面处理。
+  - 🧪 测试：`tests/git-graph.spec.ts` 覆盖清单生成、按分支收敛、mailmap 归一、带筛选的分页游标与非法身份拒绝；`tests/git-graph-ui.spec.tsx` 覆盖两个下拉并列、切换即重置分页、选中项在细筛后的列表里仍然保留，以及工具栏除这两个下拉外没有其他交互控件。
+
 ### v0.34.0-alpha.4
 
 - ⚡ **长会话里缩放窗口，空白会话兜底入口不再跟着烧测量**（[#1340](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1340)）：`dock-fallback` 的窗口 resize 监听是常驻的，而入口没渲染（非 blank 会话 / 会话头已经有入口）时它也照跑一遍 `measure()`——最多 100 步、每步 5 个采样点的 `elementsFromPoint` 命中测试，命中的元素还要逐个 `getBoundingClientRect()` + `getComputedStyle()`，代价正比于聊天记录的 DOM 规模。实测 47k 元素的长会话里，一次 resize 期间 12,064 次 rect 读取（占全过程的 73%）来自这里；同一段 5 次 resize 的 JS 耗时 16.5ms，把命中测试置空后降到 3.4ms（−79%）。现在入口没渲染时只更新「会话头那套入口是否还在场」（一次 `querySelectorAll`），坐标等入口重新可见时由 `rendered` 那条 effect 现场补测；周期表的门控口径不变。

@@ -349,6 +349,8 @@ export const es: Record<string, string> = {
   changesGitLens: "Git",
   graphAllBranches: "Todas las ramas",
   graphBranchFilter: "Filtro de ramas",
+  graphAllAuthors: "Todos los autores",
+  graphAuthorFilter: "Filtro de autores",
   graphEmpty: "No hay commits",
   graphLoadError: "No se pudo cargar el historial de commits",
   graphLinearFallback: "Demasiadas ramas; se muestra una lista lineal del historial (no la topología de ramas)",
