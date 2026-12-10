@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../locales.ts'
 import type { RepositoryLabel } from './repo-labels.ts'
+import { SearchSelect } from './SearchSelect.tsx'
 import css from './changes.module.css'
 
 /** The switcher's current presentation. */
@@ -104,17 +105,18 @@ export function RepoSwitcher({ labels, value, standInLabel, disabled, visible, o
           </div>
         )
         : (
-          <label className={css.repoPick}>
+          <div className={css.repoPick}>
             <span className={css.repoPickLabel}>{t('gitRepository')}</span>
-            <select className={css.repoPickSelect} aria-label={t('gitRepository')}
+            <SearchSelect className={css.repoPickSelect} ariaLabel={t('gitRepository')}
               value={value ?? ''} disabled={disabled}
-              onChange={event => { onChoose(event.target.value) }}>
-              {value === undefined && <option value="" disabled>{t('gitRepository')}</option>}
-              {value !== undefined && standInLabel !== undefined &&
-                <option value={value} disabled>{standInLabel}</option>}
-              {labels.map(item => <option key={item.root} value={item.root}>{item.label}</option>)}
-            </select>
-          </label>
+              options={options.map(item => ({
+                value: item.root,
+                label: item.label,
+                title: item.root,
+                ...(item.standIn === true ? { disabled: true } : {}),
+              }))}
+              onChange={onChoose} />
+          </div>
         )}
 
       {/* Natural-width measurement copy. Hidden from layout, AT and tests. */}

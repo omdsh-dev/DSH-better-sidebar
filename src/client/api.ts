@@ -20,7 +20,7 @@ import type {
 } from '../context-types.ts'
 import type { WorkflowRunView } from '../workflow-runs.ts'
 import type { GitGraphOptions, GitGraphResult } from '../git-graph.ts'
-export type { GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch } from '../git-graph.ts'
+export type { GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch, GitGraphAuthor } from '../git-graph.ts'
 
 /** One wire failure. */
 export class SidebarApiError extends Error {

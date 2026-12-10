@@ -192,6 +192,23 @@ describe('skin contract: the plugin owns no color of its own', () => {
     }
   })
 
+  it('the filtering dropdown keeps its text inset on the field, never the shell', () => {
+    // Born from a native <select>: its UA padding used to inset the text. The
+    // input carries the inset now, so a caller whose shell has no padding (the
+    // repository picker) still never draws the value against the border — and
+    // the graph shell drops its own padding so the two cannot stack.
+    const strip = (file: string): string =>
+      readFileSync(resolve(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const ruleOf = (source: string, name: string): string => {
+      const body = new RegExp(`\\.${name}\\s*\\{([^}]+)\\}`).exec(source)?.[1]
+      expect(body, name).toBeDefined()
+      return body!
+    }
+    expect(ruleOf(strip('src/client/changes/search-select.module.css'), 'input')).toContain('padding: 0 6px')
+    expect(ruleOf(strip('src/client/changes/graph.module.css'), 'select')).toContain('padding: 0;')
+    expect(ruleOf(strip('src/client/changes/changes.module.css'), 'repoPickSelect')).toContain('padding: 0;')
+  })
+
   it('the clue chrome separates surfaces with flat fills, never decorative shadows', () => {
     const source = readFileSync(resolve(ROOT, 'src/client/clues/tab/clues-tab.module.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const header = /\.header\s*\{([^}]+)\}/.exec(source)?.[1]

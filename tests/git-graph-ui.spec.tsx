@@ -9,11 +9,43 @@ import { relativeTime, t } from '../src/client/locales.ts'
 import { renderRoot, setupReactAct } from './test-utils.ts'
 setupReactAct()
 const entry = (hashFull: string, parents: string[] = []) => ({ hash: hashFull.slice(0, 7), hashFull, parents, subject: `subject ${hashFull}`, author: 'Author', date: '2026-01-01', refs: ['main'], message: 'Full commit message' })
-const page = (hash = 'a', more = false) => ({ isRepo: true, root: '/repo', entries: [entry(hash)], branches: [{ ref: 'refs/heads/topic', name: 'topic', hashFull: hash }], hasMore: more, nextCursor: more ? 'opaque' : undefined, snapshot: 'snapshot' })
+const page = (hash = 'a', more = false) => ({ isRepo: true, root: '/repo', entries: [entry(hash)], branches: [{ ref: 'refs/heads/topic', name: 'topic', hashFull: hash }], authors: [{ name: 'Author', email: 'author@example.test' }], hasMore: more, nextCursor: more ? 'opaque' : undefined, snapshot: 'snapshot' })
 const defaults: GitGraphSectionProps = { scope: { sessionId: 'one', cwd: '/repo', repoRoot: '/repo' }, worktree: '/linked', visible: true, onPreview: () => {}, selectedRef: null }
 const flush = async () => { await act(async () => { await Promise.resolve() }) }
 function button(container: HTMLElement, text: string): HTMLButtonElement {
   return [...container.querySelectorAll('button')].find(node => node.textContent === text)!
+}
+/** Both graph filters are SearchSelect controls: focus opens the list and a
+ *  click commits a row, exactly like a reader. These drive that contract. */
+const combobox = (container: HTMLElement, ariaLabel: string): HTMLInputElement =>
+  container.querySelector<HTMLInputElement>(`input[role="combobox"][aria-label="${ariaLabel}"]`)!
+// Rows live in the body-level portal, not inside the mounted container.
+const optionLabels = (): string[] =>
+  [...document.querySelectorAll<HTMLElement>('[role="option"]')].map(node => node.textContent ?? '')
+async function openFilter(container: HTMLElement, ariaLabel: string): Promise<void> {
+  await act(async () => {
+    const field = combobox(container, ariaLabel)
+    field.focus()
+    // Focus opens the list, but a control that already holds focus (the row
+    // click returns focus there) opens on click instead.
+    if (container.querySelector('[role="listbox"]') === null) field.click()
+  })
+}
+async function chooseFilter(container: HTMLElement, ariaLabel: string, label: string): Promise<void> {
+  await openFilter(container, ariaLabel)
+  const row = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(node => node.textContent === label)
+  if (row === undefined) throw new Error(`no option ${label} under ${ariaLabel}`)
+  await act(async () => { row.click() })
+}
+/** Type into a filter: React reads the native setter + input event as a change. */
+async function typeFilter(container: HTMLElement, ariaLabel: string, text: string): Promise<void> {
+  const field = combobox(container, ariaLabel)
+  await act(async () => {
+    field.focus()
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(field, text)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
 }
 /** jsdom ships no IntersectionObserver, so the sentinel effect is inert there;
  *  these tests install a fake one on globalThis and restore the saved value. */
@@ -94,13 +126,75 @@ describe('read-only graph', () => {
       expect(mounted.container.querySelectorAll('[data-graph-commit]')).toHaveLength(2)
       await act(async () => { mounted.container.querySelector<HTMLButtonElement>('[data-graph-commit]')!.click() })
       expect(preview).toHaveBeenCalledWith(expect.objectContaining({ kind: 'commit', worktree: '/linked', repoRoot: '/repo', hashFull: 'a' }))
-      await act(async () => { const select = mounted.container.querySelector('select')!; select.value = 'refs/heads/topic'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+      await chooseFilter(mounted.container, t('graphBranchFilter'), 'topic')
       expect(clear).toHaveBeenCalled()
       expect(graph.mock.calls.at(-1)![1]).toMatchObject({ branch: 'refs/heads/topic', cursor: undefined })
       expect(checkout).not.toHaveBeenCalled()
       expect(mounted.container.textContent).not.toContain('subject a')
     } finally { mounted.unmount() }
   })
+  it('filters by author identity, resets the page, and keeps the option while selected', async () => {
+    // The author filter is the branch filter's peer: it sends the identity the
+    // server matches on, drops the cursor (a cursor belongs to the previous
+    // filter), and keeps rendering its own selection even when the filtered
+    // page's inventory no longer contains that author.
+    const authors = [{ name: 'Ada Lovelace', email: 'ada@example.test' }, { name: 'Grace Hopper', email: 'grace@example.test' }]
+    const graph = vi.spyOn(api, 'gitGraph')
+      .mockResolvedValueOnce(graphPage([commit(HASH_A, ['main'])], [{ ref: 'refs/heads/main', name: 'main', hashFull: HASH_A }], authors))
+      .mockResolvedValue(graphPage([commit(HASH_B, ['main'])], [{ ref: 'refs/heads/main', name: 'main', hashFull: HASH_B }], []))
+    const clear = vi.fn()
+    const mounted = renderRoot(createElement(GitGraphSection, { ...defaults, onClearPreview: clear }))
+    try {
+      await flush()
+      const field = () => combobox(mounted.container, t('graphAuthorFilter'))
+      await openFilter(mounted.container, t('graphAuthorFilter'))
+      expect(optionLabels()).toEqual([t('graphAllAuthors'), 'Ada Lovelace <ada@example.test>', 'Grace Hopper <grace@example.test>'])
+      // Typing the address narrows the list instead of scrolling it.
+      await typeFilter(mounted.container, t('graphAuthorFilter'), 'grace@')
+      expect(optionLabels()).toEqual(['Grace Hopper <grace@example.test>'])
+      await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="option"]')][0]!.click() })
+      expect(clear).toHaveBeenCalled()
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: 'Grace Hopper <grace@example.test>', cursor: undefined })
+      expect(mounted.container.textContent).not.toContain(`subject ${HASH_A}`)
+      // The filtered page carries no inventory of its own; the selected
+      // identity must still read as selected instead of silently resetting.
+      expect(field().value).toBe('Grace Hopper <grace@example.test>')
+      await openFilter(mounted.container, t('graphAuthorFilter'))
+      expect(optionLabels()).toContain('Grace Hopper <grace@example.test>')
+      // Clearing goes back to every author, still from the first page.
+      await act(async () => { [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+        .find(node => node.textContent === t('graphAllAuthors'))!.click() })
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: undefined, cursor: undefined })
+    } finally { mounted.unmount() }
+  })
+
+  it('tolerates a host half that answers without the author inventory', async () => {
+    // The client bundle is re-read from disk on every request while the host
+    // half only reloads on restart, so a freshly installed client can talk to
+    // a host that does not know the field yet. That must degrade to "all
+    // authors", not crash the whole section.
+    const legacy = { isRepo: true, root: '/repo', entries: [entry('a')], branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: 'a' }], hasMore: false, nextCursor: undefined, snapshot: 'snapshot' }
+    vi.spyOn(api, 'gitGraph').mockResolvedValue(legacy as unknown as ReturnType<typeof page>)
+    const mounted = renderRoot(createElement(GitGraphSection, defaults))
+    try {
+      await flush()
+      await openFilter(mounted.container, t('graphAuthorFilter'))
+      expect(optionLabels()).toEqual([t('graphAllAuthors')])
+      expect(mounted.container.textContent).toContain('subject a')
+    } finally { mounted.unmount() }
+  })
+
+  it('sends the branch and author filters together', async () => {
+    const graph = vi.spyOn(api, 'gitGraph').mockResolvedValue(page())
+    const mounted = renderRoot(createElement(GitGraphSection, defaults))
+    try {
+      await flush()
+      await chooseFilter(mounted.container, t('graphBranchFilter'), 'topic')
+      await chooseFilter(mounted.container, t('graphAuthorFilter'), 'Author <author@example.test>')
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ branch: 'refs/heads/topic', author: 'Author <author@example.test>' })
+    } finally { mounted.unmount() }
+  })
+
   it('aborts hidden and old-session requests and ignores late answers', async () => {
     let resolve!: (value: ReturnType<typeof page>) => void
     const graph = vi.spyOn(api, 'gitGraph').mockImplementationOnce(() => new Promise(yes => { resolve = yes })).mockResolvedValue(page('new'))
@@ -123,10 +217,10 @@ describe('read-only graph', () => {
     const mounted = renderRoot(createElement(GitGraphSection, defaults))
     try {
       await flush()
-      const change = async (value: string) => act(async () => { const select = mounted.container.querySelector('select')!; select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
-      await change('refs/heads/topic')
+      const change = (label: string) => chooseFilter(mounted.container, t('graphBranchFilter'), label)
+      await change('topic')
       const signal = graph.mock.calls[1]![3]!
-      await change('')
+      await change(t('graphAllBranches'))
       expect(signal.aborted).toBe(true)
       await act(async () => { resolve(page('late-topic')) })
       expect(mounted.container.textContent).toContain('subject all')
@@ -185,11 +279,11 @@ type GraphPage = Awaited<ReturnType<typeof api.gitGraph>>
  *  colour cases need to control exactly which names a row carries. */
 const commit = (hashFull: string, refs: string[], parents: string[] = []): GraphEntry => ({ ...entry(hashFull, parents), refs })
 /** A page of hand-built rows; `page()` carries only one synthetic commit. */
-const graphPage = (entries: GraphEntry[], branches: GraphPage['branches'] = []): GraphPage => ({ isRepo: true, root: '/repo', entries, branches, hasMore: false, nextCursor: undefined, snapshot: 'snapshot' })
+const graphPage = (entries: GraphEntry[], branches: GraphPage['branches'] = [], authors: GraphPage['authors'] = []): GraphPage => ({ isRepo: true, root: '/repo', entries, branches, authors, hasMore: false, nextCursor: undefined, snapshot: 'snapshot' })
 const dialog = (): HTMLElement | null => document.body.querySelector<HTMLElement>('[role="dialog"]')
 
 describe('graph toolbar', () => {
-  it('carries ONLY the branch select — no hints, no legend, no extra actions', async () => {
+  it('carries ONLY the branch and author filters — no hints, no legend, no extra actions', async () => {
     // The legend was removed outright: a colour says "a different line", not
     // "a unique branch" (lanes outlive the branches that opened them), so a
     // colour legend answers a question nobody should be asking — the ref
@@ -197,21 +291,35 @@ describe('graph toolbar', () => {
     // tool shares. The three released wordings are pinned literally because
     // the keys no longer exist to be read back through `t()`.
     const REMOVED_LEGEND = ['Branch colors', '分支颜色说明', 'Colors follow the line, not the branch', '颜色跟随连线，不跟随分支', 'No branches loaded', '暂无分支']
-    vi.spyOn(api, 'gitGraph').mockResolvedValue(graphPage([], [{ ref: 'refs/heads/topic', name: 'topic', hashFull: HASH_A }]))
+    vi.spyOn(api, 'gitGraph').mockResolvedValue(graphPage([], [{ ref: 'refs/heads/topic', name: 'topic', hashFull: HASH_A }], [{ name: 'Author', email: 'author@example.test' }]))
     const mounted = renderRoot(createElement(GitGraphSection, defaults))
     try {
       await flush()
-      const select = mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphBranchFilter')}"]`)!
-      expect(select).not.toBeNull()
-      expect([...select.options].map(option => option.textContent)).toEqual([t('graphAllBranches'), 'topic'])
-      const toolbar = select.parentElement!
-      // The select is the toolbar's ONLY interactive control — a re-added
-      // hint, legend trigger or action has to fail here.
-      expect([...toolbar.querySelectorAll('select, button, input, textarea, a[href], [role="button"]')]).toEqual([select])
+      const branch = combobox(mounted.container, t('graphBranchFilter'))
+      expect(branch.value).toBe(t('graphAllBranches'))
+      await openFilter(mounted.container, t('graphBranchFilter'))
+      expect(optionLabels()).toEqual([t('graphAllBranches'), 'topic'])
+      // Escape closes the list without committing anything.
+      await act(async () => { branch.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+      expect(optionLabels()).toEqual([])
+      const author = combobox(mounted.container, t('graphAuthorFilter'))
+      // The author filter is the branch filter's peer: the same identity
+      // string the server matches on is the label, so the picker never
+      // promises a filter it cannot express.
+      await openFilter(mounted.container, t('graphAuthorFilter'))
+      expect(optionLabels()).toEqual([t('graphAllAuthors'), 'Author <author@example.test>'])
+      const toolbar = branch.closest('[data-search-select]')!.parentElement!
+      // The two filters are the toolbar's ONLY interactive controls — a
+      // re-added hint, legend trigger or action has to fail here.
+      expect([...toolbar.querySelectorAll('select, button, input, textarea, a[href], [role="button"]')]).toEqual([branch, author])
+      expect(toolbar).toBe(author.closest('[data-search-select]')!.parentElement)
       for (const hint of REMOVED_READ_ONLY_HINTS) expect(mounted.container.textContent).not.toContain(hint)
       for (const wording of REMOVED_LEGEND) expect(mounted.container.textContent).not.toContain(wording)
-      // The old select tooltip carried the removed read-only copy.
-      expect(select.getAttribute('title')).toBeNull()
+      // The tooltip now carries the current choice, never the removed copy.
+      for (const hint of REMOVED_READ_ONLY_HINTS) {
+        expect(branch.getAttribute('title') ?? '').not.toContain(hint)
+        expect(author.getAttribute('title') ?? '').not.toContain(hint)
+      }
       // Nothing in the lens opens a floating card on hover any more …
       await act(async () => { toolbar.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: null })) })
       expect(dialog()).toBeNull()

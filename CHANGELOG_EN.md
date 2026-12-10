@@ -6,6 +6,9 @@
 
 ### Unreleased
 
+- 🔎 **The commit-graph filters and the repository picker now take typing**: the branch filter, the author filter and the multi-root repository dropdown could only be scrolled; they are input fields now — focusing one still lists every choice, and typing part of a branch name, an author name or address, or a repository path narrows the list to the matches (a branch matches on its display name AND on its full `refs/heads/...` form). `↑`/`↓` move the highlight, `Enter` chooses, `Esc` closes without changing anything. Typing never commits a value that is not in the list (these values go straight to git, where an invented ref or identity is an error), so free text filters and never creates. Repository switching keeps its chips while the row fits and becomes this control only when it does not.
+  - 🧪 Tests: `tests/search-select.spec.tsx` (closed state shows the choice, filtering by label and by raw value, keyboard commit, `Esc` without commit, disabled rows and no-match queries never commit, the empty row appears only when labelled), `tests/git-graph-ui.spec.tsx` (an address fragment narrows the author list, `Esc` closes, the toolbar still carries only these two filters), `tests/git-repo-switcher.spec.tsx` (a narrow card switches to the control, typing `admin` narrows to that root, the root path is still the committed value).
+
 - **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **The start page and sidebar card settings** now display plain-text descriptions from third-party cards. Other cards remain available when a description is invalid or fails to load. [#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)
@@ -21,6 +24,9 @@
 
 - 🧷 **Empty-pane cards in the bottom workbench can scroll** ([#1086](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1086), contributor PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc): when the pane is too short, the openable-type card grid used to clip its last row behind `overflow: hidden`, leaving cards unreachable. The grid now scrolls, so every type stays reachable in a short or narrow pane.
 - 🩺 **Git status failures keep the real reason** ([#1189](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1189), contributor PR [#1226](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1226) @whalestar-doc): the client no longer swallows the thrown error; it logs it with `console.warn` first, so a missing git binary, a timeout and a broken repository can be told apart. The UI copy is unchanged.
+
+- 🧑 **The commit graph can be filtered by author**: an author picker sits beside the branch picker and lists every author of the current scope (`Name <email>`, most commits first); picking one shows only that author's commits. Both filters apply together and each resets paging on its own. The list presents and matches mailmap-resolved identities, so one person's several addresses do not split into several entries and history committed under an old name is still found; an identity is matched as a whole (`Li` does not drag in `Lin`), and regex metacharacters in it are treated literally.
+  - 🧪 Tests: `tests/git-graph.spec.ts` covers inventory generation, branch scoping, mailmap resolution, filtered paging cursors and malformed identities; `tests/git-graph-ui.spec.tsx` covers the two pickers side by side, paging reset on change, the selection surviving a narrowed list, and the toolbar carrying no other interactive control.
 
 ### v0.34.0-alpha.4
 

@@ -81,7 +81,7 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await expect(card.getByText(parents[1]!.slice(0, 7), { exact: true }).first()).toBeVisible()
     await expect(panel.getByText(/first parent/i)).toHaveCount(0)
     // The current branch's pill (HEAD folds into it) sits on the merge row.
-    // Scoped to the row: the bare name also lives in the branch select.
+    // Scoped to the row: the bare name also lives in the branch filter.
     const mergeRow = graph.locator('[data-graph-commit]', { hasText: 'Graph merge' }).first()
     await expect(mergeRow.getByText('main', { exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('git-graph.png'), fullPage: true })
@@ -99,8 +99,14 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await expect(paneRoot.getByRole('button', { name: 'Close preview', exact: true })).toHaveCount(1)
     await closeButton.click()
     await expect(paneRoot).toHaveCount(0)
-    const branchFilter = page.locator('[data-git-graph] select').filter({ has: page.locator('option[value="refs/heads/feature"]') })
-    await branchFilter.selectOption('refs/heads/feature')
+    // The branch filter is a typing dropdown now: open it, type the branch and
+    // commit the matching row — the reader's own path, and it never checks out.
+    const branchFilter = page.locator('[data-git-graph] input[role="combobox"]').first()
+    await branchFilter.click()
+    await branchFilter.fill('feature')
+    // The open rows are portalled to the body, so they are matched there.
+    await expect(page.locator('[role="option"]')).toHaveCount(1)
+    await page.locator('[role="option"]').filter({ hasText: /^feature$/ }).first().click()
     await expect(graph.getByText('Graph merge', { exact: true })).toHaveCount(0)
     await expect(graph.getByText('Graph feature', { exact: true }).first()).toBeVisible()
     expect({ head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }).toEqual(before)

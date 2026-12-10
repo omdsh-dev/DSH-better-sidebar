@@ -59,6 +59,7 @@ function graphFor(target?: string, index = 0, hasMore = false): Awaited<ReturnTy
       message: `${agent ? 'Agent' : 'Main'} checkout commit ${index}\n`,
     }],
     branches: [{ ref: `refs/heads/${agent ? 'agent' : 'main'}`, name: agent ? 'agent' : 'main', hashFull: `${digit.repeat(32)}${suffix}` }],
+    authors: [{ name: 'Author', email: 'author@example.test' }],
     hasMore,
     snapshot: `${digit}${suffix}`,
   }
@@ -165,8 +166,10 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       expect(branch).toHaveBeenCalledWith(expect.anything(), AGENT)
       expect(graph).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ count: 50 }), AGENT, expect.anything())
       // The repo / worktree pickers moved into More Actions (#944); the only
-      // select left is the Graph section's own branch filter.
-      expect([...container.querySelectorAll('select')]).toHaveLength(1)
+      // dropdowns left are the Graph section's own branch and author filters,
+      // both typing controls rather than native selects.
+      expect([...container.querySelectorAll('[role="combobox"]')]).toHaveLength(2)
+      expect([...container.querySelectorAll('select')]).toHaveLength(0)
       const options = openMoreSubmenu(container, t('worktree'))
       expect(options.map(button => button.textContent)).toEqual(['main · main (0)', 'agent · agent (1)'])
       await act(async () => { options[0]!.click() })
