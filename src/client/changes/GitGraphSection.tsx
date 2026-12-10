@@ -267,7 +267,10 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
       setBranches(next.branches)
       // The inventory rides the FIRST page only (it is its own full-history
       // read); an appended page answers empty and must not wipe the picker.
-      if (!append) setAuthors(next.authors)
+      // `?? []` also covers a host half older than this client bundle (the
+      // bundle is re-read from disk on every request while the host half only
+      // reloads on restart), which answers without the field at all.
+      if (!append) setAuthors(next.authors ?? [])
       const selection = selectionRef.current
       if (!append && selection?.kind === 'commit'
         && selection.worktree === worktree

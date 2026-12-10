@@ -130,6 +130,22 @@ describe('read-only graph', () => {
     } finally { mounted.unmount() }
   })
 
+  it('tolerates a host half that answers without the author inventory', async () => {
+    // The client bundle is re-read from disk on every request while the host
+    // half only reloads on restart, so a freshly installed client can talk to
+    // a host that does not know the field yet. That must degrade to "all
+    // authors", not crash the whole section.
+    const legacy = { isRepo: true, root: '/repo', entries: [entry('a')], branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: 'a' }], hasMore: false, nextCursor: undefined, snapshot: 'snapshot' }
+    vi.spyOn(api, 'gitGraph').mockResolvedValue(legacy as unknown as ReturnType<typeof page>)
+    const mounted = renderRoot(createElement(GitGraphSection, defaults))
+    try {
+      await flush()
+      const authorSelect = mounted.container.querySelector<HTMLSelectElement>(`select[aria-label="${t('graphAuthorFilter')}"]`)!
+      expect([...authorSelect.options].map(option => option.value)).toEqual([''])
+      expect(mounted.container.textContent).toContain('subject a')
+    } finally { mounted.unmount() }
+  })
+
   it('sends the branch and author filters together', async () => {
     const graph = vi.spyOn(api, 'gitGraph').mockResolvedValue(page())
     const mounted = renderRoot(createElement(GitGraphSection, defaults))
