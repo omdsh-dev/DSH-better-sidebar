@@ -209,6 +209,7 @@ export const pt: Record<string, string> = {
   newTab: 'Nova aba',
   brokenSymlink: 'Symlink quebrado',
   close: 'Fechar',
+  closeWindow: 'Fechar janela',
   windowMaximize: 'Maximizar',
   windowRestore: 'Restaurar',
   windowBack: 'Voltar',

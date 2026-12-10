@@ -224,6 +224,7 @@ export const ja: Record<string, string> = {
   newTab: '新しいタブ',
   brokenSymlink: '無効なシンボリックリンク',
   close: '閉じる',
+  closeWindow: 'ウィンドウを閉じる',
   windowMaximize: '最大化',
   windowRestore: '元のサイズに戻す',
   windowBack: '戻る',

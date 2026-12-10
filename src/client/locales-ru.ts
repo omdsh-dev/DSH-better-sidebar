@@ -222,6 +222,7 @@ export const ru: Record<string, string> = {
   newTab: 'Новая вкладка',
   brokenSymlink: 'Сломанная символическая ссылка',
   close: 'Закрыть',
+  closeWindow: 'Закрыть окно',
   windowMaximize: 'Развернуть',
   windowRestore: 'Восстановить',
   windowBack: 'Назад',

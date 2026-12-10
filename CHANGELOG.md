@@ -4,6 +4,9 @@
 
 ### 未发布
 
+- 🪟 **桌面版新增「一键关闭窗口」按钮：会话头右排、底部工作台开关旁边，点一下收起窗口**：宿主的关窗通道（`shortcuts.closeWindow()` → preload `window.dshDesktop.keyboard.closeWindow(revision)` → 主进程 `window.close()`）此前没有任何插件入口，而 macOS 走 `titleBarStyle: "hiddenInset"`，连原生关窗按钮都没有。控件注册进 `conversation.session.header.utilities`（`order: 30`，排在 `order: 10` 的工作台开关与 `order: 20` 的 dsh-context 诊断入口之后），只在 Electron preload 打过 `<html data-platform>` 的桌面窗口里渲染——Web 部署没有 keyboard 桥，`closeWindow()` 必然 throw，所以整个控件不出现。关窗是异步的：点击后按钮进入 `data-busy` 禁用态，失败（例如窗口没焦点）恢复可用并只打一条 `Window close failed` 控制台错误。主进程的 `window.on('close')` 是 preventDefault + hide，因此这个按钮等于「收起窗口到后台」，不退出进程——退出仍是 Cmd+Q。
+  - 🧪 测试：`tests/close-window.spec.tsx`（桌面渲染 / Web 缺席 / 点击走上宿主通道 / 失败恢复可用 / inject 把方法绑回服务本身 / `shortcuts` 缺席时报明确错误）。
+
 - **减少后台编辑器的布局开销**。原生编辑器页签隐藏时暂停插件的尺寸观察和布局测量，重新显示时恢复测量并保留未保存编辑。[#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **开始页和侧栏卡片设置**现在可以显示第三方卡片提供的纯文本说明。某张卡片的说明无效或读取失败时，其余卡片仍可正常使用。[#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)
