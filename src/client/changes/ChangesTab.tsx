@@ -27,12 +27,12 @@ import { IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives
 import type { SidebarSessionEvent } from '../../context-types.ts'
 import type { TabComponentProps } from '../service.ts'
 import { t } from '../locales.ts'
-import { api } from '../api.ts'
+import { api, type SessionScope } from '../api.ts'
 import { usePolling } from '../use-polling.ts'
 import type { SidebarDiffRef } from '../state.ts'
 import { IconButton, Notice } from '../ui/index.ts'
 import { GitLens } from './GitLens.tsx'
-import { CommitDetails } from './CommitDetails.tsx'
+import { CommitDetails, type CommitFileChange, type CommitInfo } from './CommitDetails.tsx'
 import type { GraphDetailsSelection } from './GitGraphSection.tsx'
 import { SessionLens } from './SessionLens.tsx'
 import { DiffPane, clampPaneHeight, diffTabOf, type ChangesPreview } from './DiffPane.tsx'
@@ -350,9 +350,19 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
           activeTab={bottomTab ?? 'diff'}
           onSelectTab={(id) => { if (id === 'details' || id === 'content' || id === 'diff') chooseBottomTab(id) }}
           bodies={{
-            details: graphDetails === null
-              ? <div className={css.altBody}><Notice kind="empty" tone="page">{t('changesNoCommit')}</Notice></div>
-              : <CommitDetails entry={graphDetails.entry} remotes={graphDetails.remotes} slot={graphDetails.slot} />,
+            // A function, not a node: the pane hands over the patch it already
+            // parsed (the commit's file list and counts), so the card never
+            // loads the same commit twice just to say what it touched.
+            details: ({ files, onOpenFile, selectedPath }) => (
+              <CommitDetailsBody
+                scope={scope}
+                commitRef={previewTarget.kind === 'git' ? previewTarget.ref : null}
+                graph={graphDetails}
+                files={files}
+                selectedPath={selectedPath}
+                onOpenFile={onOpenFile}
+              />
+            ),
           }}
         />
       )}
@@ -368,5 +378,89 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
         </div>
       )}
     </div>
+  )
+}
+
+/**
+ * The `details` tab's body for ANY previewed commit. The graph page carries a
+ * commit's full metadata for the rows it loaded, but a history row does not —
+ * and the graph's selection can be stale while another commit is previewed.
+ * So: use the graph entry only when it IS this commit, otherwise ask the host
+ * for the same shape (`git.commit-info`). The file list and its counts ride in
+ * from the pane's patch parse, which is what makes the card complete.
+ */
+export function CommitDetailsBody(props: {
+  scope: SessionScope
+  commitRef: SidebarDiffRef | null
+  graph: GraphDetailsSelection | null
+  files: readonly CommitFileChange[]
+  selectedPath: string
+  onOpenFile: (path: string) => void
+}) {
+  const commit = props.commitRef !== null && props.commitRef.kind === 'commit' ? props.commitRef : null
+  const graph = props.graph !== null && commit !== null && props.graph.entry.hashFull === commit.hashFull
+    ? props.graph
+    : null
+  const graphEntry = graph?.entry ?? null
+  const { sessionId, cwd } = props.scope
+  const worktree = commit?.worktree
+  const hash = commit?.hashFull ?? ''
+  const [info, setInfo] = useState<CommitInfo | null>(graphEntry)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (hash === '') {
+      setInfo(null)
+      setError(null)
+      setLoading(false)
+      return
+    }
+    if (graphEntry !== null) {
+      setInfo(graphEntry)
+      setError(null)
+      setLoading(false)
+      return
+    }
+    const controller = new AbortController()
+    setInfo(null)
+    setError(null)
+    setLoading(true)
+    api.gitCommitInfo({ sessionId, cwd }, hash, worktree, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return
+        setInfo(next)
+        setLoading(false)
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        setError(reason instanceof Error ? reason.message : String(reason))
+        setLoading(false)
+      })
+    return () => { controller.abort() }
+  }, [hash, worktree, graphEntry, sessionId, cwd])
+
+  if (commit === null) {
+    return <div className={css.altBody}><Notice kind="empty" tone="page">{t('changesNoCommit')}</Notice></div>
+  }
+  if (error !== null) {
+    return <div className={css.altBody}><Notice kind="error">{t('graphLoadError')}: {error}</Notice></div>
+  }
+  if (info === null) {
+    return (
+      <div className={css.altBody}>
+        <Notice kind="loading" tone="page">{loading ? t('loading') : t('changesNoCommit')}</Notice>
+      </div>
+    )
+  }
+  return (
+    <CommitDetails
+      entry={info}
+      {...(graph?.remotes !== undefined ? { remotes: graph.remotes } : {})}
+      {...(graph?.slot !== undefined ? { slot: graph.slot } : {})}
+      files={props.files}
+      selectedPath={props.selectedPath}
+      onOpenFile={props.onOpenFile}
+    />
   )
 }
