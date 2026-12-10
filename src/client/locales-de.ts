@@ -212,6 +212,7 @@ export const de: Record<string, string> = {
   newTab: 'Neuer Tab',
   brokenSymlink: 'Defekter Symlink',
   close: 'Schließen',
+  closeWindow: 'Fenster schließen',
   windowMaximize: 'Maximieren',
   windowRestore: 'Wiederherstellen',
   windowBack: 'Zurück',

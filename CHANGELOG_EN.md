@@ -6,6 +6,9 @@
 
 ### Unreleased
 
+- 🪟 **Desktop-only "close window" button, sitting right beside the bottom-workbench toggle in the session header**: the host's only window-close channel (`shortcuts.closeWindow()` → preload `window.dshDesktop.keyboard.closeWindow(revision)` → main-process `window.close()`) had no plugin entry point, and macOS runs `titleBarStyle: "hiddenInset"` so there is no native close button either. The control registers into `conversation.session.header.utilities` (`order: 30`, after the `order: 10` dock toggle and the `order: 20` dsh-context diagnostics entry) and renders **only** in a desktop window whose Electron preload stamped `<html data-platform>` — on Web deployments there is no keyboard bridge, `closeWindow()` always throws, and the control does not appear at all. Closing is asynchronous: the button drops into a `data-busy` disabled state, and a failure (an unfocused window, say) restores it and logs exactly one `Window close failed` console error. The main process's `window.on('close')` is preventDefault + hide, so this button tucks the window away without quitting the app — quitting is still Cmd+Q.
+  - 🧪 `tests/close-window.spec.tsx` (renders on desktop, absent on Web, the click goes through the host channel, a failure restores the button, the inject binds the method back to the service, and a missing `shortcuts` service reports an explicit error).
+
 - **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **The start page and sidebar card settings** now display plain-text descriptions from third-party cards. Other cards remain available when a description is invalid or fails to load. [#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)

@@ -215,6 +215,7 @@ export const es: Record<string, string> = {
   newTab: "Nueva pestaña",
   brokenSymlink: "Enlace simbólico roto",
   close: "Cerrar",
+  closeWindow: "Cerrar ventana",
   windowMaximize: "Maximizar",
   windowRestore: "Restaurar",
   windowBack: "Atrás",
