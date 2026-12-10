@@ -842,10 +842,10 @@ function buildApi(
       await git.checkout(cwd, requireString(payload, 'branch'), selectedRepoOf(payload))
       return { ok: true }
     },
-    'git.graph': async (payload) => {
+    'git.graph': async (payload, signal) => {
       const { cwd } = await gitCwdOf(payload)
       try {
-        return await gitGraph(cwd, payload as GitGraphOptions, selectedRepoOf(payload))
+        return await gitGraph(cwd, payload as GitGraphOptions, selectedRepoOf(payload), signal)
       } catch (error) {
         // The shared Git mapper collapses legacy command codes. Preserve the
         // graph cursor's refresh signal rather than reporting a generic error.

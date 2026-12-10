@@ -95,7 +95,7 @@ async function mount(options: {
   vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
   vi.spyOn(api, 'gitCommitModel').mockResolvedValue({ pinned: false })
   vi.spyOn(api, 'gitGraph').mockResolvedValue({
-    isRepo: true, root: CWD, entries: [], branches: [], hasMore: false, snapshot: 'one',
+    isRepo: true, root: CWD, entries: [], branches: [], authors: [], hasMore: false, snapshot: 'one',
   })
   const view = renderRoot(
     <GitLens scope={{ sessionId: options.sessionId, cwd: CWD }} visible

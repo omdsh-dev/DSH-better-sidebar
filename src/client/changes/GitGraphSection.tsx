@@ -25,6 +25,12 @@ type GraphPage = Awaited<ReturnType<typeof api.gitGraph>>
 /** One commit row of the graph page. */
 export type GraphEntry = GraphPage['entries'][number]
 type Branch = GraphPage['branches'][number]
+type Author = GraphPage['authors'][number]
+
+/** The wire value of one author option: the identity the server matches
+ *  against (`Name <email>`). The picker's label is the same string, so what the
+ *  user reads is exactly what was filtered by. */
+const authorValue = (author: Author): string => `${author.name} <${author.email}>`
 
 /** The selected graph commit plus the render context only the lens owns: the
  *  remote ref names that tone the details card's ref pills, and the palette
@@ -138,8 +144,11 @@ export function RefPill({ pill, slot }: { pill: RefPillModel; slot?: number }) {
 
 export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onPreview, selectedRef, onClearPreview, onDetailsChange, onContextMenu }: GitGraphSectionProps) {
   const [branch, setBranch] = useState('')
+  /** The selected author identity (`Name <email>`); `''` is every author. */
+  const [author, setAuthor] = useState('')
   const [page, setPage] = useState<GraphPage | null>(null)
   const [branches, setBranches] = useState<GraphPage['branches']>([])
+  const [authors, setAuthors] = useState<GraphPage['authors']>([])
   const [linearFallback, setLinearFallback] = useState(false)
   const selectionRef = useRef(selectedRef)
   selectionRef.current = selectedRef
@@ -228,18 +237,18 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
       let fallback = linearFallback
       if (append && linearFallback) {
         const history = await api.gitHistory(scope, { count: 50, cursor: previous?.nextCursor }, worktree, controller.signal)
-        result = { ...history, branches: [] }
+        result = { ...history, branches: [], authors: [] }
       } else {
         try {
           result = await api.gitGraph(scope, {
-            branch: branch || undefined, count: 50,
+            branch: branch || undefined, author: author || undefined, count: 50,
             cursor: append ? previous?.nextCursor : undefined,
           }, worktree, controller.signal)
           fallback = false
         } catch (reason) {
           if (append || !(reason instanceof SidebarApiError) || reason.code !== 'graph-limit') throw reason
           const history = await api.gitHistory(scope, { count: 50 }, worktree, controller.signal)
-          result = { ...history, branches: [] }
+          result = { ...history, branches: [], authors: [] }
           fallback = true
         }
       }
@@ -256,6 +265,12 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
       pageRef.current = next
       setPage(next)
       setBranches(next.branches)
+      // The inventory rides the FIRST page only (it is its own full-history
+      // read); an appended page answers empty and must not wipe the picker.
+      // `?? []` also covers a host half older than this client bundle (the
+      // bundle is re-read from disk on every request while the host half only
+      // reloads on restart), which answers without the field at all.
+      if (!append) setAuthors(next.authors ?? [])
       const selection = selectionRef.current
       if (!append && selection?.kind === 'commit'
         && selection.worktree === worktree
@@ -280,7 +295,9 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     pageRef.current = null
     setPage(null)
     setBranch('')
+    setAuthor('')
     setBranches([])
+    setAuthors([])
     setLinearFallback(false)
   }, [scope.sessionId, scope.cwd, scope.repoRoot, worktree])
   useEffect(() => {
@@ -288,7 +305,7 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     return () => { generation.current += 1; active.current?.abort() }
     // Scope identity is deliberately excluded: its scalar fields are the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, scope.sessionId, scope.cwd, scope.repoRoot, worktree, branch, refreshTick, retry])
+  }, [visible, scope.sessionId, scope.cwd, scope.repoRoot, worktree, branch, author, refreshTick, retry])
 
   /** Infinite scroll: the next page is requested as soon as the end sentinel
    *  scrolls into view. The button below the rows stays as the fallback path
@@ -341,12 +358,14 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     kind: 'commit', hash: entry.hash, hashFull: entry.hashFull, subject: entry.subject,
     worktree, repoRoot: scope.repoRoot ?? page?.root,
   })
-  const chooseBranch = (value: string): void => {
+  /** Both filters reset the loaded page: the cursor belongs to the previous
+   *  filter, so the next read must start from the beginning. */
+  const chooseFilter = (apply: (value: string) => void, value: string): void => {
     onClearPreview?.()
     active.current?.abort()
     generation.current += 1
     cancelHover()
-    setBranch(value)
+    apply(value)
     pageRef.current = null
     setPage(null)
   }
@@ -355,12 +374,28 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     data-graph-count={page?.entries.length ?? 0}>
     <div className={css.toolbar}>
       {linearFallback && <Notice kind="hint" tone="inline" role="status">{t('graphLinearFallback')}</Notice>}
-      {!linearFallback && <select className={css.select} aria-label={t('graphBranchFilter')}
-        value={branch} onChange={event => { chooseBranch(event.target.value) }}>
-        <option value="">{t('graphAllBranches')}</option>
-        {branches.map(item => <option key={item.ref} value={item.ref}>{item.name}</option>)}
-        {branch && !branches.some(item => item.ref === branch) && <option value={branch}>{branch}</option>}
-      </select>}
+      {!linearFallback && <>
+        <select className={css.select} aria-label={t('graphBranchFilter')}
+          value={branch} onChange={event => { chooseFilter(setBranch, event.target.value) }}>
+          <option value="">{t('graphAllBranches')}</option>
+          {branches.map(item => <option key={item.ref} value={item.ref}>{item.name}</option>)}
+          {branch && !branches.some(item => item.ref === branch) && <option value={branch}>{branch}</option>}
+        </select>
+        {/* The author filter is the branch filter's peer: same native control,
+            same row, same reset-on-change contract. Its options are the first
+            page's author inventory, so the list always describes this history;
+            a selected identity survives a page whose (filtered) inventory no
+            longer carries it. */}
+        <select className={css.select} aria-label={t('graphAuthorFilter')}
+          value={author} onChange={event => { chooseFilter(setAuthor, event.target.value) }}>
+          <option value="">{t('graphAllAuthors')}</option>
+          {authors.map(item => {
+            const value = authorValue(item)
+            return <option key={value} value={value}>{value}</option>
+          })}
+          {author !== '' && !authors.some(item => authorValue(item) === author) && <option value={author}>{author}</option>}
+        </select>
+      </>}
     </div>
     <div className={css.scroll} aria-busy={loading} ref={scrollRef} data-graph-scroll
       onScroll={() => {
