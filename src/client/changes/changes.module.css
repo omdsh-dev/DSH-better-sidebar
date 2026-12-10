@@ -155,6 +155,8 @@
   min-width: 0;
   max-width: 100%;
   height: 28px;
+  /* No padding here: SearchSelect's field carries the text inset. */
+  padding: 0;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 3px;
   background: var(--dsw-alias-bg-base);

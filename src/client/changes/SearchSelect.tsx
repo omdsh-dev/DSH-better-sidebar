@@ -91,16 +91,24 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
     if (disabled === true) setOpen(false)
   }, [disabled])
 
-  // The list is fixed to the viewport, so any scroll or resize invalidates the
-  // anchor; closing is honest, re-measuring on every frame is not.
+  // The list is fixed to the viewport, so a scroll elsewhere (or a resize)
+  // invalidates the anchor; closing is honest, re-measuring on every frame is
+  // not. Scrolling INSIDE the list is the reader browsing a long branch /
+  // author / root list, so those events must not close it — the capture
+  // listener on `document` sees them all, hence the origin check.
   useEffect(() => {
     if (!open) return
     const dismiss = (): void => { setOpen(false); setQuery('') }
+    const onScroll = (event: Event): void => {
+      const target = event.target
+      if (target instanceof Node && (list.current?.contains(target) === true || host.current?.contains(target) === true)) return
+      dismiss()
+    }
     window.addEventListener('resize', dismiss)
-    document.addEventListener('scroll', dismiss, true)
+    document.addEventListener('scroll', onScroll, true)
     return () => {
       window.removeEventListener('resize', dismiss)
-      document.removeEventListener('scroll', dismiss, true)
+      document.removeEventListener('scroll', onScroll, true)
     }
   }, [open])
 

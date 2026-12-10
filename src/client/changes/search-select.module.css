@@ -7,12 +7,17 @@
   align-items: center;
   min-width: 0;
 }
+/* The text inset belongs to the FIELD, not to the shell that hosts it: the
+   shell used to inherit it from the native <select>'s UA padding, and a caller
+   without its own padding (the repository picker) would then draw the value
+   flush against the border. */
 .input {
   flex: 1;
   min-width: 0;
   width: 100%;
+  box-sizing: border-box;
   border: 0;
-  padding: 0;
+  padding: 0 6px;
   background: transparent;
   color: inherit;
   font: inherit;

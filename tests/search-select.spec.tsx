@@ -127,6 +127,21 @@ it('commits on the press, so a host that steals focus cannot eat the choice', as
   expect(onChange).toHaveBeenCalledTimes(1)
 })
 
+it('keeps the list open while it is being scrolled, and closes on a scroll elsewhere', async () => {
+  // The list scrolls itself for long branch / author / root lists; the
+  // document-level capture listener must not read that as "the page moved".
+  view = renderRoot(createElement(SearchSelect, { value: '', options, onChange: () => {}, ariaLabel: 'Branch', emptyLabel: 'All branches' }))
+  await open()
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  await act(async () => { list.dispatchEvent(new Event('scroll')) })
+  expect(document.querySelector('[role="listbox"]')).not.toBeNull()
+  expect(field().getAttribute('aria-expanded')).toBe('true')
+  // Any other scroll invalidates the (fixed) anchor and closes the list.
+  await act(async () => { document.documentElement.dispatchEvent(new Event('scroll')) })
+  expect(document.querySelector('[role="listbox"]')).toBeNull()
+  expect(field().getAttribute('aria-expanded')).toBe('false')
+})
+
 it('offers the empty row only when the caller labels it', async () => {
   view = renderRoot(createElement(SearchSelect, { value: 'refs/heads/main', options, onChange: () => {}, ariaLabel: 'Branch' }))
   await open()

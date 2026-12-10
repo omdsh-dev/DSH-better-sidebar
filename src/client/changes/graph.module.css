@@ -13,7 +13,9 @@
   max-width: 100%;
   box-sizing: border-box;
   min-height: 32px;
-  padding: 0 6px;
+  /* The inner inset lives on the field (SearchSelect), so the shell keeps none
+     and the two never stack. */
+  padding: 0;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 0;
   background: var(--dsw-alias-bg-base);
