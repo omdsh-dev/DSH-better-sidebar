@@ -210,4 +210,41 @@ describe('TextEditor visibility recovery', () => {
     act(() => { root!.unmount() })
     expect(observer!.disconnected).toBe(true)
   })
+
+  it('stops measuring a parked editor and resumes its existing unsaved document when revealed', () => {
+    const editorProps = props(createSidebarStore())
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const render = (visible: boolean): void => {
+      act(() => { root!.render(createElement(TextEditor, { ...editorProps, visible })) })
+    }
+    render(true)
+
+    const host = container.querySelector('[class*="editorCm"]') as HTMLDivElement
+    const view = EditorView.findFromDOM(host.querySelector('.cm-editor') as HTMLElement)!
+    const readWidth = vi.fn(() => 480)
+    Object.defineProperties(host, {
+      offsetWidth: { configurable: true, get: readWidth },
+      offsetHeight: { configurable: true, value: 640 },
+    })
+    const resize = instances.find(candidate => candidate.targets.includes(host))!
+    const intersection = intersectionInstances.find(candidate => candidate.targets.includes(host))!
+    act(() => { view.dispatch({ changes: { from: 0, insert: '// unsaved\n' } }) })
+
+    render(false)
+    readWidth.mockClear()
+    window.dispatchEvent(new Event('resize'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(readWidth).not.toHaveBeenCalled()
+    expect(resize.disconnected).toBe(true)
+    expect(intersection.disconnected).toBe(true)
+
+    const requestMeasure = vi.spyOn(view, 'requestMeasure')
+    render(true)
+    expect(requestMeasure).toHaveBeenCalled()
+    expect(instances.filter(candidate => candidate.targets.includes(host))).toHaveLength(1)
+    expect(EditorView.findFromDOM(host.querySelector('.cm-editor') as HTMLElement)).toBe(view)
+    expect(view.state.doc.toString()).toContain('// unsaved')
+  })
 })
