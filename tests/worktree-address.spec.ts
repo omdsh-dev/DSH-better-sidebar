@@ -180,19 +180,27 @@ describe('address base (worktree sessions)', () => {
     expect(resolveAddressPath('/repo', 'a\\b.ts')).toBe('/repo/a\\b.ts')
   })
 
-  it('drops a POSIX root in front of a drive letter (Windows path written as /D:/…)', () => {
-    // A chat link authored as `[a.ts](</D:/repo/src/a.ts>)` carries the
-    // spelling Git Bash and WSL tools print, and folding it produced
-    // `\D:\repo\src\a.ts`: the drive letter no longer started the path, so
-    // the host resolved it against its own current drive (`C:\D:\repo\...`,
-    // ENOENT) and the editor reported a missing file for one that exists.
+  it('drops the root before a drive letter in every spelling it arrives in', () => {
+    // A chat link authored as `[a.ts](</D:/repo/src/a.ts>)`, and the tool
+    // output it quotes, can put one or two, forward or backward, separators in
+    // front of the drive letter. Every one of those names the volume D: — a
+    // drive letter counts only at the START of a path — and folding the
+    // separators without stripping the root produced `\D:\repo\src\a.ts`,
+    // which the host anchored on its own current drive (`C:\D:\repo\...`,
+    // ENOENT), so the editor reported a missing file for one that exists. A
+    // two-separator run also reads as UNC, which is why the strip happens
+    // BEFORE the path is resolved and before the UNC check.
     expect(resolveAddressPath('C:\\repo', '/D:/repo/src/a.ts')).toBe('D:\\repo\\src\\a.ts')
     expect(resolveAddressPath('C:\\repo', '/D:\\repo\\src\\a.ts')).toBe('D:\\repo\\src\\a.ts')
+    expect(resolveAddressPath('C:\\repo', '\\D:\\repo\\src\\a.ts')).toBe('D:\\repo\\src\\a.ts')
+    expect(resolveAddressPath('C:\\repo', '//D:/repo/src/a.ts')).toBe('D:\\repo\\src\\a.ts')
+    expect(resolveAddressPath('C:\\repo', '\\\\D:\\repo\\src\\a.ts')).toBe('D:\\repo\\src\\a.ts')
     expect(fileParamsOf(infoOf('dsh-resource://file/session/s1//D:/repo/src/a.ts'), 'C:\\repo'))
       .toEqual({ path: 'D:\\repo\\src\\a.ts' })
-    // Only a drive letter names a volume: a rooted path without one keeps its
-    // drive-relative spelling, and POSIX keeps `/D:/…` verbatim (there it is
-    // a directory named `D:`).
+    // A UNC root carries no drive letter and keeps its two leading separators;
+    // a rooted path without a drive keeps its drive-relative spelling; POSIX
+    // keeps `/D:/…` verbatim (there it is a directory named `D:`).
+    expect(resolveAddressPath('C:\\repo', '\\\\server\\share\\a.ts')).toBe('\\\\server\\share\\a.ts')
     expect(resolveAddressPath('C:\\repo', '/src/a.ts')).toBe('\\src\\a.ts')
     expect(resolveAddressPath('/repo', '/D:/repo/src/a.ts')).toBe('/D:/repo/src/a.ts')
   })

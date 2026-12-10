@@ -77,18 +77,22 @@ export function addressBaseOf(ctx: Context, sessionId: string | undefined): stri
  * @returns the resolved path in `base`'s separator style.
  */
 export function resolveAddressPath(base: string | undefined, path: string): string {
-  const resolved = resolveSidebarPath(base, path)
-  if (base === undefined || !base.includes('\\')) return resolved
+  const windows = base !== undefined && base.includes('\\')
+  const resolved = resolveSidebarPath(base, windows ? stripSlashedDrive(path) : path)
+  if (!windows) return resolved
   const folded = resolved.replace(/[/\\]+/g, '\\')
-  return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : driveRooted(folded)
+  return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : folded
 }
 
 /**
- * Drop the POSIX root a fold leaves in front of a drive letter, so `\D:\repo`
- * becomes the drive path it names (see {@link resolveAddressPath}).
- * @param folded - A Windows-spelled path that may start with `\<letter>:`.
- * @returns `folded` without that stray root, or `folded` itself.
+ * Drop the root separators a drive path carries in front of its letter: /D:/x,
+ * //D:/x, \D:\x and \\D:\x all name the volume D:. A drive letter names a
+ * volume only at the START of a path, and a two-separator run would otherwise
+ * read as a UNC root, so the strip must happen BEFORE the path is resolved and
+ * before the UNC check. A UNC root carries no drive letter and never matches.
+ * @param path - A path that may start with root separators before a drive.
+ * @returns The path with that separator run removed, or path itself.
  */
-function driveRooted(folded: string): string {
-  return /^\\[A-Za-z]:\\/.test(folded) ? folded.slice(1) : folded
+function stripSlashedDrive(path: string): string {
+  return path.replace(/^[\\/]+([A-Za-z]:[\\/])/, '$1')
 }
