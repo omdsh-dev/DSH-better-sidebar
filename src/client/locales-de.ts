@@ -349,6 +349,7 @@ export const de: Record<string, string> = {
   graphBranchFilter: 'Branch-Filter',
   graphAllAuthors: 'Alle Autoren',
   graphAuthorFilter: 'Autor-Filter',
+  filterNoMatch: 'Keine Treffer',
   graphEmpty: 'Keine Commits',
   graphLoadError: 'Commit-Verlauf konnte nicht geladen werden',
   graphLinearFallback: 'Zu viele Branches; der Commit-Verlauf wird als Liste ohne Branch-Grafik angezeigt',

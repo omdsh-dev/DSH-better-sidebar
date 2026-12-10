@@ -885,11 +885,13 @@ describe('ChangesTab', () => {
       const changes = scroller!.querySelector('[data-scm-section="changes"]')
       const graph = scroller!.querySelector('[data-scm-section="graph"]')
       // The repo / worktree pickers moved into More Actions (#944), so the
-      // Graph section's two filters — branch and author — are the only selects
-      // left in the lens.
-      const selects = [...container.querySelectorAll('select')]
-      expect(selects).toHaveLength(2)
-      for (const select of selects) expect(graph!.contains(select)).toBe(true)
+      // Graph section's two filters — branch and author — are the only
+      // dropdowns left in the lens. They are typing controls (SearchSelect),
+      // not native selects, and both are still the graph's own.
+      const combos = [...container.querySelectorAll('[role="combobox"]')]
+      expect(combos).toHaveLength(2)
+      for (const combo of combos) expect(graph!.contains(combo)).toBe(true)
+      expect([...container.querySelectorAll('select')]).toHaveLength(0)
       const message = changes!.querySelector('[data-message-box]')
       const unstaged = changes!.querySelector('[data-group="unstaged"]')
       expect(message!.querySelector('textarea')).not.toBeNull()

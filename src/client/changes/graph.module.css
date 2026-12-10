@@ -1,11 +1,12 @@
 .root { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-primary); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
 /* The graph's two filters — branch and author — are the changes lens's ONE
-   native control kind (#944), side by side on the same row: the desktop and
-   touch sizes of the kit's controls, token borders and copy colours so they do
-   not fall back to the OS chrome inside a dark panel. They share the row
+   control kind (#944), side by side on the same row: the kit's desktop and
+   touch sizes, token borders and copy colours. Both are SearchSelect controls
+   (a dropdown you can type into), so a long history is narrowed by typing a
+   branch name or an author address instead of scrolling. They share the row
    evenly and shrink together; a long author identity ellipsizes inside the
-   closed select instead of pushing its sibling off the panel. */
+   closed field instead of pushing its sibling off the panel. */
 .select {
   flex: 1 1 0;
   min-width: 0;

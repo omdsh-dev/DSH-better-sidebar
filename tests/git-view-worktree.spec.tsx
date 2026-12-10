@@ -166,8 +166,10 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       expect(branch).toHaveBeenCalledWith(expect.anything(), AGENT)
       expect(graph).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ count: 50 }), AGENT, expect.anything())
       // The repo / worktree pickers moved into More Actions (#944); the only
-      // selects left are the Graph section's own branch and author filters.
-      expect([...container.querySelectorAll('select')]).toHaveLength(2)
+      // dropdowns left are the Graph section's own branch and author filters,
+      // both typing controls rather than native selects.
+      expect([...container.querySelectorAll('[role="combobox"]')]).toHaveLength(2)
+      expect([...container.querySelectorAll('select')]).toHaveLength(0)
       const options = openMoreSubmenu(container, t('worktree'))
       expect(options.map(button => button.textContent)).toEqual(['main · main (0)', 'agent · agent (1)'])
       await act(async () => { options[0]!.click() })

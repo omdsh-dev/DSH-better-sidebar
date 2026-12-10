@@ -361,6 +361,7 @@ export const ja: Record<string, string> = {
   graphBranchFilter: 'ブランチの絞り込み',
   graphAllAuthors: 'すべての作成者',
   graphAuthorFilter: '作成者の絞り込み',
+  filterNoMatch: '一致する項目なし',
   graphEmpty: 'コミットはありません',
   graphLoadError: 'コミット履歴を読み込めませんでした',
   graphLinearFallback: 'ブランチが多すぎるため、ブランチ構造を示さない履歴リストを表示しています',

@@ -6,6 +6,9 @@
 
 ### Unreleased
 
+- 🔎 **The commit-graph filters and the repository picker now take typing**: the branch filter, the author filter and the multi-root repository dropdown could only be scrolled; they are input fields now — focusing one still lists every choice, and typing part of a branch name, an author name or address, or a repository path narrows the list to the matches (a branch matches on its display name AND on its full `refs/heads/...` form). `↑`/`↓` move the highlight, `Enter` chooses, `Esc` closes without changing anything. Typing never commits a value that is not in the list (these values go straight to git, where an invented ref or identity is an error), so free text filters and never creates. Repository switching keeps its chips while the row fits and becomes this control only when it does not.
+  - 🧪 Tests: `tests/search-select.spec.tsx` (closed state shows the choice, filtering by label and by raw value, keyboard commit, `Esc` without commit, disabled rows and no-match queries never commit, the empty row appears only when labelled), `tests/git-graph-ui.spec.tsx` (an address fragment narrows the author list, `Esc` closes, the toolbar still carries only these two filters), `tests/git-repo-switcher.spec.tsx` (a narrow card switches to the control, typing `admin` narrows to that root, the root path is still the committed value).
+
 - **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **The start page and sidebar card settings** now display plain-text descriptions from third-party cards. Other cards remain available when a description is invalid or fails to load. [#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)

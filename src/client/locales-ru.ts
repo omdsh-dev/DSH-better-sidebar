@@ -359,6 +359,7 @@ export const ru: Record<string, string> = {
   graphBranchFilter: 'Фильтр по ветке',
   graphAllAuthors: 'Все авторы',
   graphAuthorFilter: 'Фильтр по автору',
+  filterNoMatch: 'Совпадений нет',
   graphEmpty: 'Нет коммитов',
   graphLoadError: 'Не удалось загрузить историю коммитов',
   graphLinearFallback: 'Слишком много веток; история коммитов показана списком без графа веток',

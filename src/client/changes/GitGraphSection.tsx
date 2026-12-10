@@ -19,6 +19,7 @@ import { AnchoredPopover } from '../AnchoredPopover.tsx'
 import { edgePath, layoutGraph } from './graph-layout.ts'
 import { createFrameBatcher } from '../frame-batcher.ts'
 import { windowedRange } from './git-graph-windowing.ts'
+import { SearchSelect } from './SearchSelect.tsx'
 import css from './graph.module.css'
 
 type GraphPage = Awaited<ReturnType<typeof api.gitGraph>>
@@ -375,26 +376,29 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     <div className={css.toolbar}>
       {linearFallback && <Notice kind="hint" tone="inline" role="status">{t('graphLinearFallback')}</Notice>}
       {!linearFallback && <>
-        <select className={css.select} aria-label={t('graphBranchFilter')}
-          value={branch} onChange={event => { chooseFilter(setBranch, event.target.value) }}>
-          <option value="">{t('graphAllBranches')}</option>
-          {branches.map(item => <option key={item.ref} value={item.ref}>{item.name}</option>)}
-          {branch && !branches.some(item => item.ref === branch) && <option value={branch}>{branch}</option>}
-        </select>
+        <SearchSelect className={css.select} ariaLabel={t('graphBranchFilter')}
+          value={branch} emptyLabel={t('graphAllBranches')}
+          options={[
+            ...branches.map(item => ({ value: item.ref, label: item.name })),
+            // A branch remembered across a ref change stays visible even after
+            // it leaves the inventory (same rule the native list had).
+            ...(branch !== '' && !branches.some(item => item.ref === branch) ? [{ value: branch, label: branch }] : []),
+          ]}
+          onChange={next => { chooseFilter(setBranch, next) }} />
         {/* The author filter is the branch filter's peer: same native control,
             same row, same reset-on-change contract. Its options are the first
             page's author inventory, so the list always describes this history;
             a selected identity survives a page whose (filtered) inventory no
             longer carries it. */}
-        <select className={css.select} aria-label={t('graphAuthorFilter')}
-          value={author} onChange={event => { chooseFilter(setAuthor, event.target.value) }}>
-          <option value="">{t('graphAllAuthors')}</option>
-          {authors.map(item => {
-            const value = authorValue(item)
-            return <option key={value} value={value}>{value}</option>
-          })}
-          {author !== '' && !authors.some(item => authorValue(item) === author) && <option value={author}>{author}</option>}
-        </select>
+        <SearchSelect className={css.select} ariaLabel={t('graphAuthorFilter')}
+          value={author} emptyLabel={t('graphAllAuthors')}
+          options={[
+            ...authors.map(item => ({ value: authorValue(item), label: authorValue(item) })),
+            // The selection survives a page whose (filtered) inventory no
+            // longer carries it, so the picker never shows a blank control.
+            ...(author !== '' && !authors.some(item => authorValue(item) === author) ? [{ value: author, label: author }] : []),
+          ]}
+          onChange={next => { chooseFilter(setAuthor, next) }} />
       </>}
     </div>
     <div className={css.scroll} aria-busy={loading} ref={scrollRef} data-graph-scroll
