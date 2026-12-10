@@ -341,6 +341,8 @@ export const fr: Record<string, string> = {
   graphSelectedCount: '{count} sélectionné(s)',
   confirm: 'Confirmer',
   graphBranchFilter: 'Filtre par branche',
+  graphAllAuthors: 'Tous les auteurs',
+  graphAuthorFilter: 'Filtre par auteur',
   graphEmpty: 'Aucun commit',
   graphLoadError: 'Impossible de charger l’historique des commits',
   graphLinearFallback: 'Trop de branches ; l’historique des commits est affiché sans graphe des branches',

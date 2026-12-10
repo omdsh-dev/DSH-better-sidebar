@@ -33,7 +33,7 @@ function mockGit(entries: Array<{ path: string; xy: string }>): void {
   vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
   // The lens's history surface is the Graph section (#969): a quiet page.
   vi.spyOn(api, 'gitGraph').mockResolvedValue({
-    isRepo: true, root: MAIN, entries: [], branches: [], hasMore: false, snapshot: 'one',
+    isRepo: true, root: MAIN, entries: [], branches: [], authors: [], hasMore: false, snapshot: 'one',
   })
 }
 

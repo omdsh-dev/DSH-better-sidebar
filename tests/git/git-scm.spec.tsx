@@ -53,6 +53,7 @@ async function mount(readStatus: (scope: SessionScope) => GitStatusResult) {
       subject: 'Initial', author: 'Ada', date: '2026-10-13', refs: ['HEAD', 'main'], message: 'Initial\n',
     }],
     branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: 'a'.repeat(40) }],
+    authors: [{ name: 'Author', email: 'author@example.test' }],
     hasMore: false,
     snapshot: 'one',
   })

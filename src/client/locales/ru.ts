@@ -345,6 +345,8 @@ export const ru: Record<string, string> = {
   graphSelectedCount: 'Выбрано: {count}',
   confirm: 'Подтвердить',
   graphBranchFilter: 'Фильтр по ветке',
+  graphAllAuthors: 'Все авторы',
+  graphAuthorFilter: 'Фильтр по автору',
   graphEmpty: 'Нет коммитов',
   graphLoadError: 'Не удалось загрузить историю коммитов',
   graphLinearFallback: 'Слишком много веток; история коммитов показана списком без графа веток',

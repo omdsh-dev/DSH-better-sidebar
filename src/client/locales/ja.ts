@@ -347,6 +347,8 @@ export const ja: Record<string, string> = {
   graphSelectedCount: '{count} 件選択',
   confirm: '確定',
   graphBranchFilter: 'ブランチの絞り込み',
+  graphAllAuthors: 'すべての作成者',
+  graphAuthorFilter: '作成者の絞り込み',
   graphEmpty: 'コミットはありません',
   graphLoadError: 'コミット履歴を読み込めませんでした',
   graphLinearFallback: 'ブランチが多すぎるため、ブランチ構造を示さない履歴リストを表示しています',

@@ -43,8 +43,13 @@ export interface GitGraphBranch {
   hashFull: string
 }
 
+/** One author identity of the inventory: the mailmap-resolved `Name <email>`
+ *  key the filter matches on. */
+export interface GitGraphAuthor { name: string; email: string }
+
 export interface GitGraphOptions {
   branch?: string
+  author?: string
   count?: number
   cursor?: string
 }
@@ -54,6 +59,10 @@ export interface GitGraphResult {
   root?: string
   entries: GitGraphEntry[]
   branches: GitGraphBranch[]
+  /** Every author of the current scope (the branch filter applies), most
+   *  active first. Independent of the author filter, so the picker keeps its
+   *  options while one of them is selected. */
+  authors: GitGraphAuthor[]
   hasMore: boolean
   nextCursor?: string
   snapshot: string

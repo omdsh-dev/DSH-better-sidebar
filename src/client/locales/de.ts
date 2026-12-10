@@ -335,6 +335,8 @@ export const de: Record<string, string> = {
   graphSelectedCount: '{count} ausgewählt',
   confirm: 'Bestätigen',
   graphBranchFilter: 'Branch-Filter',
+  graphAllAuthors: 'Alle Autoren',
+  graphAuthorFilter: 'Autor-Filter',
   graphEmpty: 'Keine Commits',
   graphLoadError: 'Commit-Verlauf konnte nicht geladen werden',
   graphLinearFallback: 'Zu viele Branches; der Commit-Verlauf wird als Liste ohne Branch-Grafik angezeigt',

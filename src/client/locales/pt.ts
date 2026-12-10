@@ -332,6 +332,8 @@ export const pt: Record<string, string> = {
   graphSelectedCount: '{count} selecionados',
   confirm: 'Confirmar',
   graphBranchFilter: 'Filtro de branch',
+  graphAllAuthors: 'Todos os autores',
+  graphAuthorFilter: 'Filtro de autor',
   graphEmpty: 'Nenhum commit',
   graphLoadError: 'Falha ao carregar o histórico de commits',
   graphLinearFallback: 'Ramos demais; o histórico de commits é exibido como lista sem gráfico de ramificações',
