@@ -35,9 +35,7 @@ import type { BetterSidebarWindowsClientFace, WindowHostController } from './win
 import type { SessionScope } from './api.ts'
 import type { SidebarPrefs } from '../prefs-shared.ts'
 import type { EditLimitReason } from '../editor-limits.ts'
-import { bindSidechatSurfaces, type SidechatSurfaceAdapter } from './sidechat-surface.ts'
 import { armLineEnd } from './line-target.ts'
-export type { SidechatSurface, SidechatSurfaceAdapter } from './sidechat-surface.ts'
 
 export type { BetterSidebarCluesClientFace } from './clues/registry.ts'
 export type { CluesClientApi } from './clues/api.ts'
@@ -193,6 +191,9 @@ export interface TabComponentProps {
   revealed?: string[]
   onToggleDir?: (path: string) => void
   onReferenceFile?: (path: string, isDir: boolean) => void
+  /** Append the row's absolute path to the composer draft (the explorer's
+   *  "add to conversation" row; absent → that row is not rendered). */
+  onAddToConversation?: (path: string, isDir: boolean) => void
   onOpenFile?: (path: string) => void
   onOpenDiff?: (tab: SidebarTab) => void
   onSubagentJump?: (childSessionId: string) => void
@@ -809,8 +810,6 @@ export interface SidebarSurface {
  * The registry service published as `ctx.betterSidebar`.
  */
 export interface BetterSidebarService {
-  /** Proposed opt-in bridge for settled assistant Markdown in sidechat only. */
-  registerSidechatSurfaceAdapter(adapter: SidechatSurfaceAdapter): () => void
   registerTab(descriptor: TabDescriptor): () => void
   registerFileViewer(descriptor: FileViewerDescriptor): () => void
   registerFileIcon(descriptor: FileIconDescriptor): () => void
@@ -1089,7 +1088,7 @@ export function matchUrlTarget(tabs: readonly TabDescriptor[], url: URL): TabDes
  * The plugin version this service instance reports. Keep in lockstep with
  * `package.json`'s version — `tests/service.spec.ts` asserts the pair.
  */
-export const SIDEBAR_SERVICE_VERSION = '0.34.0-alpha.2'
+export const SIDEBAR_SERVICE_VERSION = '0.34.0-alpha.4'
 
 /**
  * Monotonic capability list consumers use to gate new API usage (features
@@ -1828,7 +1827,6 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
   }
 
   const service: BetterSidebarServiceHost = {
-    registerSidechatSurfaceAdapter: adapter => registerSidechatSurfaceAdapter(adapter),
     registerTab,
     registerFileViewer,
     registerFileIcon,
@@ -1870,7 +1868,6 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
     nativePathTabs: () => surface?.pathTabs?.() ?? [],
     clearUnread: clearUnreadFor,
   }
-  const registerSidechatSurfaceAdapter = bindSidechatSurfaces(service)
   return service
 }
 

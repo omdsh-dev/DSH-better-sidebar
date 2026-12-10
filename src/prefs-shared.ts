@@ -206,87 +206,6 @@ export interface SidebarPrefs {
   guideTakeover: boolean
 }
 
-// ── Side-chat composer preferences ──────────────────────────────────────────
-//
-// The composer's submit gesture is a FEATURE-scoped preference, so it rides the
-// feature's own plugin-owned settings blob
-// (`pluginSettings['sidechat']`) instead of adding a top-level field: that is
-// the seam the settings page already renders for a tab descriptor
-// (`settings.pluginToggles`) and persists through the same settings route, with
-// no host PrefsSchema field needed. The vocabulary lives here (and not in the
-// client keymap module) because `prefs.ts` validates it — see
-// `parseSidechatSubmitKey` and `parsePrefs`.
-
-/** The side-chat tab descriptor id; also the key of its settings blob. */
-export const SIDECHAT_PREFS_ID = 'sidechat'
-
-/** The plugin-owned setting key holding the native page mode. */
-export const SIDECHAT_TABS_SETTING = 'tabs'
-
-/** Whether side chats share one native page or each thread gets its own. */
-export type SidechatTabsMode = 'single' | 'multiple'
-
-/** Pages every document that never chose a mode gets: today's shared page. */
-export const SIDECHAT_TABS_DEFAULT: SidechatTabsMode = 'single'
-
-/**
- * Validate one stored page-mode value. Anything that is not a known mode (an
- * absent value, a hand-edited document) falls back to the shared page, so a
- * bad preference can never make a plain + -> Side Chat open vanish.
- * @param value - the raw stored value.
- * @returns a known side-chat page mode.
- */
-export function parseSidechatTabsMode(value: unknown): SidechatTabsMode {
-  return value === 'multiple' ? 'multiple' : SIDECHAT_TABS_DEFAULT
-}
-
-/** The plugin-owned setting key holding which engine backs a side conversation. */
-export const SIDECHAT_ENGINE_SETTING = 'engine'
-
-/**
- * How a side conversation is backed:
- * - `subagent` — the plugin's own continuable subagent thread, seeded with the
- *   parent's log at the moment of the click (the historic behavior);
- * - `official` — the host's own fork-at-the-latest-completed-turn flow, opened
- *   in the official Side chat tab. Only offered while the official
- *   `@deepseek-ai/dsh-client-ui-sidechat` plugin is installed.
- */
-export type SidechatEngine = 'subagent' | 'official'
-
-/** The engine every document that never chose one gets. */
-export const SIDECHAT_ENGINE_DEFAULT: SidechatEngine = 'subagent'
-
-/**
- * Normalize a stored engine preference. Anything that is not the official
- * mode (an absent value, a hand-edited document, an older release's blob)
- * falls back to the plugin's own subagent threads.
- * @param value - the raw stored value.
- * @returns a known side-chat engine.
- */
-export function parseSidechatEngine(value: unknown): SidechatEngine {
-  return value === 'official' ? 'official' : SIDECHAT_ENGINE_DEFAULT
-}
-
-/** The plugin-owned setting key holding the composer's submit gesture. */
-export const SIDECHAT_SUBMIT_KEY_SETTING = 'submitKey'
-
-/** Which gesture submits a side-chat message. */
-export type SidechatSubmitKey = 'enter' | 'mod-enter'
-
-/** The submit key every document that never chose one gets (host semantics). */
-export const SIDECHAT_SUBMIT_KEY_DEFAULT: SidechatSubmitKey = 'enter'
-
-/**
- * Validate one stored submit-key value. Anything that is not a known mode (an
- * absent value, a legacy string, a hand-edited document) falls back to the
- * default, so a bad preference can never wedge the composer.
- * @param value - the raw stored value.
- * @returns a known submit-key mode.
- */
-export function parseSidechatSubmitKey(value: unknown): SidechatSubmitKey {
-  return value === 'mod-enter' ? 'mod-enter' : SIDECHAT_SUBMIT_KEY_DEFAULT
-}
-
 /** The clue tab descriptor id; also the key of its settings blob. */
 export const CLUE_PREFS_ID = 'clues'
 
@@ -302,6 +221,35 @@ export const CLUE_WINDOW_SURFACE_DEFAULT: ClueWindowSurface = 'sidebar'
 /** Normalize a stored clue window surface preference. */
 export function parseClueWindowSurface(value: unknown): ClueWindowSurface {
   return value === 'floating' ? 'floating' : CLUE_WINDOW_SURFACE_DEFAULT
+}
+
+// ── Timeline official-tab takeover preferences ──────────────────────────────
+
+/** The Timeline feature's plugin-owned settings key under `pluginSettings`. */
+export const TIMELINE_PREFS_ID = 'timeline'
+
+/** Whether Better Sidebar covers the official Timeline tab body. */
+export const TIMELINE_TAKEOVER_SETTING = 'takeover'
+export const TIMELINE_TAKEOVER_DEFAULT = true
+
+/** Auto-fold aggressiveness for completed Timeline tasks (`stage` = highest). */
+export const TIMELINE_FOLD_LEVEL_SETTING = 'foldLevel'
+export type TimelineFoldLevel = 'stage' | 'leaf' | 'none'
+export const TIMELINE_FOLD_LEVEL_DEFAULT: TimelineFoldLevel = 'stage'
+
+/** Legacy boolean key kept for backward-compatible pref reads. */
+export const TIMELINE_AUTO_FOLD_DONE_SETTING = 'autoFoldDone'
+
+/** Normalize a stored Timeline takeover flag (absent or non-false = enabled). */
+export function parseTimelineTakeover(value: unknown): boolean {
+  return value !== false
+}
+
+/** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
+export function parseTimelineFoldLevel(value: unknown, legacyAutoFoldDone?: unknown): TimelineFoldLevel {
+  if (value === 'stage' || value === 'leaf' || value === 'none') return value
+  if (legacyAutoFoldDone === false) return 'none'
+  return TIMELINE_FOLD_LEVEL_DEFAULT
 }
 
 /** The stock exclude list (VS Code ships a similar files.exclude default). */

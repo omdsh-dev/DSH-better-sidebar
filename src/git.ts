@@ -764,6 +764,14 @@ export async function isGitRepo(cwd: string): Promise<boolean> {
   }
 }
 
+/** Initialize the current workspace after an explicit user action. */
+export async function init(cwd: string): Promise<void> {
+  if (!await isGitRepo(cwd)) await runGit(cwd, ['init'])
+  // A discovery begun before init may still publish its empty result.
+  await repoRootsInFlight.get(cwd)?.catch(() => undefined)
+  repoRootsCache.delete(cwd)
+}
+
 /** The repository top level containing `cwd` (`git rev-parse --show-toplevel`). */
 async function directRepoRoot(cwd: string): Promise<string> {
   const out = await runGit(cwd, ['rev-parse', '--show-toplevel'], DISCOVERY_TIMEOUT_MS)

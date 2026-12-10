@@ -22,10 +22,10 @@ import type { HostShellCatalog } from '../terminal-client.ts'
 import type { SidebarStore } from '../state.ts'
 import type { BetterSidebarService } from '../service.ts'
 import { t } from '../locales.ts'
-import { sidechatUsesOfficialEngine, startSideConversation } from '../sidechat-official.tsx'
+import { forkOfficialSidechat, officialSidechatAddress, officialSidechatInstalled, sidechatSourceOf } from '../sidechat-official.tsx'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './guide-catalog.ts'
 import { GuideEntryIcon } from './guide-icon.tsx'
-import { columnsForWidth, computeGuideLayout, orderGuideEntries } from './guide-layout.ts'
+import { columnsForWidth, computeGuideLayout, moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
 import { GuideOrderDialog } from './guide-order.tsx'
 import { saveGuideOrder, saveGuideRows, setGuideEntryEnabled, setGuideEntryHidden } from './guide-prefs.ts'
 import css from './guide.module.css'
@@ -39,6 +39,7 @@ export interface GuideShellMenu {
 /** The native tab actions a guide card opens through (structurally the host's). */
 interface GuideActions {
   openTab: (kind: string, options: { replaceTab?: boolean; params?: Record<string, unknown> }) => void
+  openResource?: (address: string, options?: { replaceTab?: boolean }) => void
   close: () => void
 }
 
@@ -71,7 +72,12 @@ export interface GuideGridProps {
   /** Pane width in CSS pixels. */
   width: number
   onOpen: (entry: NativeGuideEntry, params?: Record<string, unknown>) => void
-  onSaveOrder?: (order: readonly string[]) => void
+  /**
+   * Move one card one place. The CALLER owns the order computation so it can
+   * read the latest local order at click time (two presses inside one render
+   * must accumulate, #1339).
+   */
+  onMove?: (key: string, delta: -1 | 1) => void
   onToggleHidden?: (entry: NativeGuideEntry, hidden: boolean) => void
   onSaveRows?: (rows: number) => void
   /** The editable inventory (live cards plus disabled plugin descriptors). */
@@ -208,7 +214,7 @@ function GuideCard(props: {
 /** The whole start-page grid, including the More card and the order dialog. */
 export function GuideGrid(props: GuideGridProps) {
   const {
-    entries, prefs, width, onOpen, onSaveOrder, onToggleHidden, onSaveRows,
+    entries, prefs, width, onOpen, onMove, onToggleHidden, onSaveRows,
     onBrowsePlugins, onCreatePlugin, onOpenSettings, shellMenu,
   } = props
   const inventory = props.inventory ?? entries
@@ -236,18 +242,6 @@ export function GuideGrid(props: GuideGridProps) {
     switchHidden[entry.key] = entry.descriptorId === undefined
       ? prefs.guideHidden[entry.key] === true
       : prefs.tabsEnabled[entry.descriptorId] === false
-  }
-
-  const move = (key: string, delta: -1 | 1): void => {
-    const keys = orderedAll.map(entry => entry.key)
-    const at = keys.indexOf(key)
-    const to = at + delta
-    if (at < 0 || to < 0 || to >= keys.length) return
-    const next = [...keys]
-    const [moved] = next.splice(at, 1)
-    if (moved === undefined) return
-    next.splice(to, 0, moved)
-    onSaveOrder?.(next)
   }
 
   const hostActions = [
@@ -348,7 +342,7 @@ export function GuideGrid(props: GuideGridProps) {
         onClose={() => { setOrderOpen(false) }}
         entries={orderedAll}
         hidden={switchHidden}
-        onMove={move}
+        onMove={(key, delta) => { onMove?.(key, delta) }}
         onToggle={(entry, hidden) => { onToggleHidden?.(entry, hidden) }}
         rows={prefs.guideRows}
         onRows={(next) => { onSaveRows?.(next) }}
@@ -393,18 +387,51 @@ export function NativeGuide(props: NativeGuideProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useGuideWidth(rootRef)
   const actions = useTabInfo?.()?.tab.actions
+  // A fork needs a started turn; when the click cannot start one, say so
+  // instead of leaving the guide silently unchanged.
+  const [forkNotice, setForkNotice] = useState(false)
+
+  /**
+   * The order a reorder press builds on, read at CLICK time. The store is
+   * updated on every press, so two presses inside one render still accumulate
+   * instead of both computing the same next array (#1339).
+   */
+  const moveOrder = (key: string, delta: -1 | 1): void => {
+    const current = store.getPrefs()
+    const keys = orderGuideEntries(
+      mergeGuideEntries(entries, service.getTabs(), current.tabsEnabled),
+      current.guideOrder,
+    ).map(entry => entry.key)
+    const next = moveGuideEntry(keys, key, delta)
+    if (next !== null) saveGuideOrder(store, next)
+  }
 
   const open = (entry: NativeGuideEntry, params?: Record<string, unknown>): void => {
     if (actions === undefined) return
-    // The Side chat card follows the engine setting: with the official engine
-    // the plugin's own page would be the WRONG surface (its composer is the
-    // subagent one), so the card starts a host fork and opens the official tab.
+    // One click, one new side conversation: with the official plugin in force
+    // the card forks the current conversation and opens the official tab —
+    // there is no intermediate page to click through. Only a deployment
+    // WITHOUT the plugin opens the plugin's install page instead.
     if (entry.descriptorId === 'sidechat' && ctx !== undefined && sessionId !== undefined
-      && sidechatUsesOfficialEngine(ctx)) {
-      void startSideConversation(ctx, sessionId, '').catch((error: unknown) => {
-        console.error('[dsh-better-sidebar] official side chat failed to start:', error)
+      && officialSidechatInstalled(ctx)) {
+      // Fork first, then REPLACE this guide tab with the conversation: the
+      // guide sheet disappears exactly like the host's own card opens, instead
+      // of leaving a "Start" tab beside the new conversation.
+      setForkNotice(false)
+      void forkOfficialSidechat(ctx, sidechatSourceOf(ctx, sessionId), '').then(childId => {
+        const address = officialSidechatAddress(childId)
+        if (actions.openResource !== undefined) {
+          actions.openResource(address, { replaceTab: true })
+          return
+        }
+        actions.openTab(entry.kind, { replaceTab: true })
+        actions.close()
+        const right = ctx.get('sidebarRight') as { openResourceIn?: (session: string, address: string) => void } | undefined
+        right?.openResourceIn?.(sessionId, address)
+      }).catch((error: unknown) => {
+        console.error('[dsh-better-sidebar] new side conversation failed:', error)
+        setForkNotice(true)
       })
-      actions.close()
       return
     }
     actions.openTab(entry.kind, { replaceTab: true, ...(params === undefined ? {} : { params }) })
@@ -427,7 +454,7 @@ export function NativeGuide(props: NativeGuideProps) {
         prefs={prefs}
         width={width}
         onOpen={open}
-        onSaveOrder={(order) => { saveGuideOrder(store, order) }}
+        onMove={moveOrder}
         onToggleHidden={(entry, hidden) => {
           if (entry.descriptorId === undefined) setGuideEntryHidden(store, entry.key, hidden)
           else setGuideEntryEnabled(store, entry.descriptorId, !hidden)
@@ -438,6 +465,11 @@ export function NativeGuide(props: NativeGuideProps) {
         onOpenSettings={onOpenSettings}
         shellMenu={shellMenu}
       />
+      {forkNotice && (
+        <div className={css.forkNotice} role="status" data-better-sidechat-fork-notice="">
+          {t('sideChatNeedsTurn')}
+        </div>
+      )}
     </div>
   )
 }

@@ -64,6 +64,27 @@ async function mount(readStatus: (scope: SessionScope) => GitStatusResult) {
   return { ...view, switchTo: async (session: string) => { view.rerender(render(session)); await flush(); await flush() } }
 }
 
+it('offers initialization only for a non-repository and refreshes after success', async () => {
+  let initialized = false
+  const init = vi.spyOn(api, 'gitInit').mockImplementation(async () => {
+    initialized = true
+    return { ok: true }
+  })
+  const view = await mount(() => initialized ? tracked() : { isRepo: false, entries: [] })
+  try {
+    const button = () => [...view.container.querySelectorAll('button')].find(el => el.textContent === t('initRepo'))
+    expect(init).not.toHaveBeenCalled()
+    expect(button()).toBeDefined()
+    await click(button()!)
+    await flush()
+    expect(init).toHaveBeenCalledWith({ sessionId: 'scm-A', cwd: CWD })
+    expect(button()).toBeUndefined()
+    expect(view.container.querySelector('[data-git-footer]')).not.toBeNull()
+  } finally {
+    view.unmount()
+  }
+})
+
 it('orders distinct conflict/index/worktree groups, folds independently, and keeps the footer', async () => {
   const snapshot = { ...tracked(), operation: 'merge' as const, entries: [...tracked().entries, { path: 'conflict.ts', xy: 'UU' }] }
   const view = await mount(() => snapshot)

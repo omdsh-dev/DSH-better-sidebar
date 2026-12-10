@@ -124,37 +124,64 @@ export async function gotoPage(page: Page, extra: Record<string, string> = {}, o
   await page.goto(pageUrl(extra), { waitUntil: 'domcontentloaded' })
 }
 
-/** Dismiss keyless onboarding before interacting with the shell. */
+/**
+ * Dismiss the host's first-run surfaces before interacting with the shell.
+ *
+ * The host does not draw one onboarding dialog: it drains a QUEUE of stacked
+ * modals, mounting the next only after the one on top closes. On 0.2.3-alpha.4
+ * a keyless scratch profile shows `Preview Notice` first and `Get started`
+ * about a second later. A helper that stops at the first moment its known
+ * buttons are gone returns in that gap; the late `Get started` then re-arms the
+ * modal mask and swallows the spec's next click (or trips the final
+ * visibility assertion) — the dev-branch flake this loop was rewritten for.
+ * Keep dismissing whatever is reachable until no surface has appeared for a
+ * settle window, so the caller always starts on a shell without a mask.
+ */
 export async function dismissOnboarding(page: Page): Promise<void> {
   // alpha.5's Close belongs to Get started, not to another panel or dialog.
   const getStarted = page.getByRole('dialog', { name: 'Get started', exact: true })
-  const buttons = [
+  const previewNotice = page.getByRole('dialog', { name: 'Preview Notice', exact: true })
+  const dismissals = [
     getStarted.getByRole('button', { name: 'Close', exact: true }),
+    previewNotice.getByRole('button', { name: 'Continue', exact: true }),
     page.getByRole('button', { name: 'Continue', exact: true }),
     page.getByRole('button', { name: 'Configure later', exact: true }),
   ]
-  try {
-    await expect.poll(async () => {
-      const counts = await Promise.all(buttons.map(button => button.count()))
-      return counts.reduce((total, count) => total + count, 0)
-    }, { timeout: 60_000 }).toBeGreaterThan(0)
-  } catch {
-    // A previously acknowledged onboarding may not appear again.
-    return
-  }
-  for (let round = 0; round < 8; round++) {
-    let dismissed = false
-    for (const button of buttons) {
-      if (await button.count() === 0) continue
+  // Observed hand-off on alpha.4 is ~1s; keep a wide margin for a loaded CI
+  // runner, where the next surface mounted only after the previous one faded.
+  const SETTLE_MS = 5_000
+  // Before the first surface shows there is no measured hand-off to ride on:
+  // allow for a slow shell boot, but never the old fixed 60s wait when this
+  // profile has already acknowledged onboarding.
+  const FIRST_SURFACE_MS = 15_000
+  const deadline = Date.now() + 60_000
+  let seenAny = false
+  let quietSince: number | null = null
+  while (Date.now() < deadline) {
+    const counts = await Promise.all(dismissals.map(button => button.count()))
+    if (counts.every(count => count === 0)) {
+      // Nothing reachable right now: stay a little longer in case the host is
+      // still mounting the next surface of the queue.
+      quietSince ??= Date.now()
+      if (Date.now() - quietSince >= (seenAny ? SETTLE_MS : FIRST_SURFACE_MS)) break
+      await page.waitForTimeout(200)
+      continue
+    }
+    seenAny = true
+    quietSince = null
+    // Try every surface, not just the first match: a stacked one above can
+    // intercept the click on the one below, and only the top one is clickable.
+    for (const [index, count] of counts.entries()) {
+      if (count === 0) continue
+      const dismissal = dismissals[index]
+      if (dismissal === undefined) continue
       try {
-        await button.click({ timeout: 4_000 })
-        dismissed = true
-        await page.waitForTimeout(1_000)
+        await dismissal.click({ timeout: 4_000 })
       } catch {
-        // A stacked welcome notice can mask another onboarding step.
+        // Intercepted by the surface above; the next pass retries.
       }
     }
-    if (!dismissed) break
+    await page.waitForTimeout(500)
   }
   await expect(getStarted).not.toBeVisible()
 }

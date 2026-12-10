@@ -59,10 +59,5 @@ describe('host runtime imports', () => {
     expect(offenders).toEqual([])
   })
 
-  it('still imports the branded type it needs', () => {
-    const source = readFileSync(resolve(SRC, 'sidechat-routes.ts'), 'utf8')
-    expect(source).toContain(`import type { SessionEvent, SessionId, SessionLogOffset } from '${TYPE_ONLY_PACKAGE}'`)
-    // The cast carries the brand; the runtime stamp is what the host surface lacks.
-    expect(source).toContain('inheritedEventCount: seed.length as SessionLogOffset')
-  })
+
 })

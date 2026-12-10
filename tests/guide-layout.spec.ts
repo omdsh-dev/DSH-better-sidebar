@@ -8,6 +8,7 @@ import {
   GUIDE_TWO_COLUMN_MIN_WIDTH,
   columnsForWidth,
   computeGuideLayout,
+  moveGuideEntry,
   normalizeGuideRows,
   orderGuideEntries,
 } from '../src/client/native/guide-layout.ts'
@@ -38,6 +39,20 @@ describe('start-page layout', () => {
     // Duplicate order keys keep the first occurrence.
     expect(orderGuideEntries(entries, ['c', 'c', 'a']).map(entry => entry.key))
       .toEqual(['c', 'a', 'b', 'd', 'e'])
+  })
+
+  it('moves one key one place and refuses to leave the list', () => {
+    expect(moveGuideEntry(entries.map(entry => entry.key), 'b', -1))
+      .toEqual(['b', 'a', 'c', 'd', 'e'])
+    expect(moveGuideEntry(entries.map(entry => entry.key), 'b', 1))
+      .toEqual(['a', 'c', 'b', 'd', 'e'])
+    // The move is cumulative: a second press builds on the first result.
+    const once = moveGuideEntry(entries.map(entry => entry.key), 'a', 1)
+    expect(once).toEqual(['b', 'a', 'c', 'd', 'e'])
+    expect(moveGuideEntry(once ?? [], 'a', 1)).toEqual(['b', 'c', 'a', 'd', 'e'])
+    expect(moveGuideEntry(entries.map(entry => entry.key), 'a', -1)).toBeNull()
+    expect(moveGuideEntry(entries.map(entry => entry.key), 'e', 1)).toBeNull()
+    expect(moveGuideEntry(entries.map(entry => entry.key), 'missing', 1)).toBeNull()
   })
 
   it('removes hidden cards before the capacity check', () => {

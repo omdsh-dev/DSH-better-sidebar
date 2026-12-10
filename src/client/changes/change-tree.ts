@@ -38,7 +38,8 @@ export interface ChangeFile {
 /** One directory row: its children plus the number of changed files beneath. */
 export interface ChangeDir {
   kind: 'dir'
-  /** The display label: one segment, or the compressed chain ('src/client'). */
+  /** The sort label: one segment, or the compressed chain ('src/client').
+   *  The ROW renders `path`; this stays the ordering key. */
   name: string
   /** The deepest directory this row stands for. */
   path: string

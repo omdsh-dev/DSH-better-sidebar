@@ -540,4 +540,78 @@ describe('dock fallback（空白会话入口）', () => {
       chip.remove()
     }
   })
+
+  // 常驻 resize 监听里的另一半开销：入口没渲染时也在做让位走查。
+  // 命中测试是 `elementsFromPoint` + 栈上每个元素各一次 rect 读取；长会话的聊天记录是
+  // 几万个元素，一次 resize 就是成千上万次 rect 计算——而看不见的入口根本不需要坐标。
+  it('does not measure on resize while the entry is not rendered', async () => {
+    phaseIs(false)
+    const anchor = appendAnchor(500)
+    const hit = stubHitTest(() => [])
+    const { unmount } = renderDockFallback()
+    try {
+      await settle()
+      expect(document.querySelector('[data-dsh-dock-fallback]')).toBeNull()
+      hit.reset()
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      expect(hit.hits(), '看不见的入口不该在 resize 上做命中测试走查').toBe(0)
+    } finally {
+      unmount()
+      hit.restore()
+      anchor.remove()
+    }
+  })
+
+  it('keeps re-aligning on resize while the entry is rendered', async () => {
+    phaseIs(true)
+    const anchor = appendAnchor(500)
+    const hit = stubHitTest(() => [])
+    const { unmount } = renderDockFallback()
+    try {
+      await settle()
+      const shell = document.querySelector<HTMLElement>('[data-dsh-dock-fallback]')
+      expect(shell, '空白会话里备用入口应当在').not.toBeNull()
+      expect(shell!.style.left).toBe('464px')
+      hit.reset()
+      // 宿主角落控件跟着窗口挪了位置（开合右栏、侧栏宽度变化都会改变它的 rect）。
+      anchor.getBoundingClientRect = () => ({
+        x: 400, y: 10, left: 400, top: 10, width: 28, height: 28, right: 428, bottom: 38,
+        toJSON: () => ({}),
+      }) as DOMRect
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      expect(hit.hits(), '渲染中的入口必须跟着 resize 重测').toBe(5)
+      expect(shell!.style.left, '跟随新锚点重排').toBe('364px')
+    } finally {
+      unmount()
+      hit.restore()
+      anchor.remove()
+    }
+  })
+
+  // 早退不能吃掉 resize 监听另一半的职责：跟踪「会话头那套入口是否还在场」。
+  it('still notices the header entry disappearing on resize while not rendered', async () => {
+    phaseIs(true)
+    const header = document.createElement('div')
+    header.innerHTML = '<button data-dsh-bottom-toggle aria-label="Expand bottom panel"></button>'
+    document.body.append(header)
+    const anchor = appendAnchor(500)
+    const hit = stubHitTest(() => [])
+    const { unmount } = renderDockFallback()
+    try {
+      await settle()
+      expect(document.querySelector('[data-dsh-dock-fallback]'), '会话头入口在场时让位').toBeNull()
+      header.remove()
+      act(() => { window.dispatchEvent(new Event('resize')) })
+      await settle()
+      expect(
+        document.querySelector('[data-dsh-dock-fallback]'),
+        '会话头入口走了，下一次 resize 就得把备用入口补上',
+      ).not.toBeNull()
+    } finally {
+      unmount()
+      hit.restore()
+      anchor.remove()
+      header.remove()
+    }
+  })
 })

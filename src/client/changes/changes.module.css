@@ -273,7 +273,12 @@
 .chevron { flex: none; display: inline-flex; color: var(--dsw-alias-label-tertiary); transition: transform 140ms var(--ds-ease-in-out); }
 .chevron[data-open='true'] { transform: rotate(90deg); }
 
-.dirName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxs-12); }
+/* The directory row's path. The prefix and the leaf are ONE label (no flex
+   gap between them), and the prefix ellipsizes first so the leaf segment —
+   the part that names THIS folder — stays readable in a narrow pane. */
+.dirLabel { flex: 1; min-width: 0; display: flex; align-items: center; }
+.dirPath { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-tertiary); }
+.dirName { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxs-12); }
 
 /* One changed file: file artwork + porcelain badge + name + the trailing
    action (revealed on hover/focus). */
@@ -337,8 +342,10 @@
 /* The row's icons are content at the plugin's own scale, not chrome. */
 .rowIcon { flex: none; display: inline-flex; align-items: center; }
 
-.rowName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-primary); }
-.rowPath { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxxs-11); color: var(--dsw-alias-label-tertiary); }
+/* The file's own name (the directory row above already spells the path out).
+   It takes the row's free space, so the porcelain badge and the line counts
+   stay right-aligned and a long name ellipsizes instead of pushing them. */
+.rowName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-primary); }
 
 /* A row's / band's line counts (#131): `+N −M` in the diff pane's own ink (the
    `.statAdd` / `.statDel` atoms of `diff.module.css`, reused rather than
