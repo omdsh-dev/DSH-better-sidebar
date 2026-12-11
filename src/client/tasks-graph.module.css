@@ -1932,21 +1932,24 @@
    Tag (the tag ran 195-244, the chip started at 214) and clipped the tag's own
    glyph. Taking part in the row's layout instead lets the columns ellipsize
    into what is left — every state stays whole, and the chip's right edge does
-   not move, so the second click still lands on it. */
-.jobsRow:has(.jobsKill[data-armed='true']) .jobsKillSlot {
+   not move, so the second click still lands on it.
+   The armed state rides the ROW (`data-armed`, written by JobsDrawer): the
+   previous `:has()` form re-evaluated these three rules on every jobs-list
+   update (issue #1365), and the row already knows its own armed state. */
+.jobsRow[data-armed='true'] .jobsKillSlot {
   display: flex;
   align-items: center;
   width: auto;
 }
 
-.jobsRow:has(.jobsKill[data-armed='true']) .jobsKill {
+.jobsRow[data-armed='true'] .jobsKill {
   position: static;
 }
 
 /* The confirmation is what the row is about for as long as it is armed, and
    the owner · duration line is the first thing to go: squeezed to its 4px
    remainder it painted half a glyph beside the chip. */
-.jobsRow:has(.jobsKill[data-armed='true']) .jobsMeta {
+.jobsRow[data-armed='true'] .jobsMeta {
   display: none;
 }
 

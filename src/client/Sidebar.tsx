@@ -49,6 +49,7 @@ import { confirmDiscardDraft, dirtyCount, editorDirtyRevision, subscribeEditorDi
 import { createOpenInApp } from './open-in-app.ts'
 import { useCenterColumn } from './sidebar/use-center-column.ts'
 import { useHostFeeds } from './sidebar/use-host-feeds.ts'
+import { installRightPanelFullscreenFlag } from './sidebar/right-panel-fullscreen.ts'
 import { mountedSessions } from './native/surface.ts'
 import type { TabDragPayload } from './TabBar.tsx'
 import { localeSignature, t } from './locales.ts'
@@ -465,6 +466,11 @@ export function Sidebar(props: { ctx: Context; store: SidebarStore }) {
     if (draggingBottom) document.body.setAttribute('data-dsh-sidebar-dragging', '')
     else document.body.removeAttribute('data-dsh-sidebar-dragging')
   }, [draggingBottom])
+  // 宿主右侧栏全屏时收起工作台：全屏态由宿主写在 panel 的
+  // data-sidebar-right-panel 上，这里把它镜像成 body 上的布尔标签，CSS 只读标签
+  // （见 sidebar/right-panel-fullscreen.ts）。卸载即摘掉标签，工作台连同原展开
+  // 状态一起恢复。
+  useEffect(() => installRightPanelFullscreenFlag(), [])
 
   const actions: WorkbenchActions = useMemo(() => ({
     closeTab: (paneId, tabId) => {

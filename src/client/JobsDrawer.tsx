@@ -202,6 +202,10 @@ export function JobsDrawer(props: JobsDrawerProps): ReactNode {
             const { job } = row
             const live = isJobLive(job)
             const armed = armedId === job.id
+            // The row carries the armed state the CSS keys on (it used to be a
+            // `:has()` on the chip below — issue #1365). Only a running job
+            // renders the chip, so only a running job can be armed.
+            const killArmed = armed && job.status === 'running'
             const killing = killingId === job.id
             const killFailed = killErrorId === job.id
             // Everything here is row-stable: the ticking duration is the
@@ -220,6 +224,7 @@ export function JobsDrawer(props: JobsDrawerProps): ReactNode {
                 className={css.jobsRow}
                 data-settled={live ? 'false' : 'true'}
                 data-open={openJobId === job.id ? 'true' : 'false'}
+                data-armed={killArmed ? 'true' : 'false'}
               >
                 <ActionButton
                   variant="ghost"
@@ -255,7 +260,6 @@ export function JobsDrawer(props: JobsDrawerProps): ReactNode {
                       variant="outline"
                       size="sm"
                       className={css.jobsKill}
-                      data-armed={armed ? 'true' : 'false'}
                       aria-label={armed ? t('jobKillConfirm') : t('jobKill')}
                       title={armed ? t('jobKillConfirm') : t('jobKill')}
                       disabled={killing}
