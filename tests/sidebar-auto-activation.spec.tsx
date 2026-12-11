@@ -249,7 +249,13 @@ function setViewport(width: number): void {
 function mountSidebar(
   width: number,
   bottomOpen = false,
-  options: { columnExpanded?: boolean; activeKind?: string; prefs?: Record<string, unknown> } = {},
+  options: {
+    columnExpanded?: boolean
+    activeKind?: string
+    prefs?: Record<string, unknown>
+    /** Wrap `ctx.get('jobs')` in a fresh Proxy per call, mirroring real Cordis service proxies. */
+    proxyJobsService?: boolean
+  } = {},
 ): MountedSidebar {
   setViewport(width)
   vi.stubGlobal('WebSocket', FakeWebSocket)
@@ -288,7 +294,11 @@ function mountSidebar(
     betterSidebar: service,
     get: (name: string) => name === 'betterSidebar'
       ? service
-      : name === 'sidebarRight' ? column.face : name === 'jobs' ? jobs.service : undefined,
+      : name === 'sidebarRight'
+        ? column.face
+        : name === 'jobs'
+          ? (options.proxyJobsService === true ? new Proxy(jobs.service, {}) : jobs.service)
+          : undefined,
   } as unknown as Context
   const container = document.createElement('div')
   document.body.append(container)
@@ -592,6 +602,40 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
     switchToChild(sidebar)
     expectNativeTasksOpen(sidebar, 'child')
     expect(sidebar.column.toggles).toBe(0)
+  })
+
+  it('does not re-subscribe watchRows in a loop when ctx.get("jobs") returns a fresh proxy each render', async () => {
+    const sidebar = mountSidebar(1024, false, { proxyJobsService: true })
+    expect(sidebar.jobs.watched).toEqual([sidebar.sessionId])
+    expect(sidebar.jobs.released).toEqual([])
+
+    // Simulate the host jobs model pushing a non-empty settled roster (which
+    // notifies subscribers on every frame) and re-triggering Sidebar renders.
+    const settledJob: SidebarJobView = {
+      id: 'bash-settled',
+      kind: 'bash',
+      label: 'already finished',
+      status: 'completed',
+      startedAt: Date.now() - 10_000,
+    }
+    const origWatch = sidebar.jobs.service.watchRows
+    sidebar.jobs.service.watchRows = (sessionId: string) => {
+      const release = origWatch(sessionId)
+      if (sidebar.jobs.watched.length <= 20) {
+        sidebar.jobs.publish(sessionId, [settledJob])
+      }
+      return release
+    }
+
+    sidebar.jobs.publish(sidebar.sessionId, [settledJob])
+    await flushFeeds()
+    sidebar.jobs.publish(sidebar.sessionId, [settledJob])
+    await flushFeeds()
+
+    // Memoizing `clientJobs(ctx)` keeps the proxy identity stable across
+    // renders, so the single initial watch stays open with zero churn.
+    expect(sidebar.jobs.watched).toEqual([sidebar.sessionId])
+    expect(sidebar.jobs.released).toEqual([])
   })
 
   it('a page that loads with jobs already running never triggers; the next NEW job does', async () => {
