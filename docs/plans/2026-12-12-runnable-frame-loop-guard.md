@@ -37,7 +37,24 @@
 
 ## 4. 实测
 
-见下方「实测数据」小节（同一台机、同一宿主、同一构建方式）。
+### 4.1 节拍（已测，确定性）
+
+用 Node 直接执行 `src/client/frame-loop.ts`（确定性帧驱动，1 秒窗口，每帧推进 `1000/hz`）：
+
+| 刷新率 | 裸自调度循环 | 走守则 |
+| --- | --- | --- |
+| 300 Hz | **300 趟/秒** | **60 趟/秒** |
+| 240 Hz | — | 60 |
+| 144 Hz | 144 | 48（整帧向下取整） |
+| 120 Hz | — | 60 |
+| 60 Hz | 60 | 60（不变） |
+| `fps: 30` @ 240 Hz | — | 30 |
+
+### 4.2 真机（未跑，待补）
+
+`tests/e2e/perf.e2e.ts` 的 `degraded-sync` 用例给出真机 pass 率与强制布局毫秒数（`PERF_SUMMARY degraded-sync 5.0s: passes=… rate=…/s forcedLayout=…ms`），断言 ≤ 75 趟/秒。
+
+本轮开发机上 `pnpm install --frozen-lockfile` 没能完成（冷装把 628 个包从 store 导入只有约 0.2–3 包/秒，多次尝试含 `--offline`，累计一个多小时 `node_modules` 仍为空），因此 **e2e lane、`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 都没跑**。这一段数字与仓库门禁一样，需要在能装依赖的机器上补。
 
 ## 5. 明确不做
 
