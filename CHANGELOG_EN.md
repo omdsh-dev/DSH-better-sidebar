@@ -6,6 +6,9 @@
 
 ### Unreleased
 
+- 🩹 **Branch switching in the Git panel works again** ([#1362](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1362)): switching ran `git checkout --end-of-options <branch>`, but `checkout` does not implement that sentinel — on 2.43.0 both operands were rejected as pathspecs, so no branch could be switched. It now uses `git switch --end-of-options <branch>`, the subcommand that owns branch switching and the sentinel; a `-`-prefixed branch name still stays an operand and can never be parsed as an option.
+  - 🧪 Tests: a new `tests/git-checkout.spec.ts` pins the argv handed to git — branch switching must be `switch --end-of-options`, with `-f` still after the sentinel — so the regression is caught without an old git binary.
+
 - 🩹 **UTF-16/UTF-32 paged previews render correctly on the first open** ([#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)): the first page keeps complete encoded line breaks, so later pages start on character boundaries and show the same content before and after a refresh.
 
 - **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
