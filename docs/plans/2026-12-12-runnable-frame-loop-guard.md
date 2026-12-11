@@ -33,7 +33,7 @@
 - `src/client/index.tsx`：降级视口同步改走 `createFrameLoop`，几何对齐后 `return false` 自停；卸载时 `stopHostSync()` 取消，不再留裸 `cancelAnimationFrame` 分支。
 - `tests/frame-loop.spec.ts`（新增）：确定性帧驱动，把「300 Hz 下裸循环 300 趟/秒 → 守则 60 趟/秒」钉成断言，并覆盖 60 Hz 不变、144 Hz 取整、隐藏零趟、内部 `stop()`、幂等。
 - `tests/steady-state.spec.tsx`：两份清单（站点 / 归属）。
-- `tests/e2e/perf.e2e.ts`：新增 `degraded-sync` 指标——用 init script 在页面脚本之前给 `<html>` 加 `scale(0.9)` 强制降级模式，启动参数关掉 vsync 让 rAF 脱离 60 Hz，5 秒空闲窗里数**面板宿主自己的 rect 读取次数**（即那条循环的 pass 数）。
+- `tests/e2e/degraded-sync.e2e.ts`（新增，独立文件是硬约束：`launchOptions` 只能在文件作用域，放进 describe 组会被 Playwright 拒绝）：`degraded-sync` 指标——用 init script 在页面脚本之前给 `<html>` 加 `scale(0.9)` 强制降级模式，启动参数关掉 vsync 让 rAF 脱离 60 Hz，5 秒空闲窗里数**面板宿主自己的 rect 读取次数**（即那条循环的 pass 数）。
 
 ## 4. 实测
 
@@ -52,7 +52,7 @@
 
 ### 4.2 真机（未跑，待补）
 
-`tests/e2e/perf.e2e.ts` 的 `degraded-sync` 用例给出真机 pass 率与强制布局毫秒数（`PERF_SUMMARY degraded-sync 5.0s: passes=… rate=…/s forcedLayout=…ms`），断言 ≤ 75 趟/秒。
+`tests/e2e/degraded-sync.e2e.ts` 的用例给出真机 pass 率与强制布局毫秒数（`PERF_SUMMARY degraded-sync 5.0s: passes=… rate=…/s forcedLayout=…ms`），断言 ≤ 75 趟/秒。
 
 本轮开发机上 `pnpm install --frozen-lockfile` 没能完成（冷装把 628 个包从 store 导入只有约 0.2–3 包/秒，多次尝试含 `--offline`，累计一个多小时只写进 `node_modules/.pnpm` 约 69 MB、顶层仍没有可用的包），因此 **e2e lane、`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 都没跑**。这一段数字与仓库门禁一样，需要在能装依赖的机器上补。
 
