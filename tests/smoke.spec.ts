@@ -501,6 +501,7 @@ describe('git destructive operations (scratch repository)', () => {
       await expect(git.show(dir, 'HEAD', 'a.txt')).resolves.toContain('one')
       await expect(git.show(dir, hash, 'a.txt')).resolves.toContain('one')
       await expect(git.commitDiff(dir, hash)).resolves.toContain('a.txt')
+      await expect(git.commitInfo(dir, hash)).resolves.toMatchObject({ hashFull: hash, subject: 'base' })
       // Operand-shaped option strings must NOT be honoured as flags. Before
       // --end-of-options, `show(dir, '--stat', ...)` was consumed as a flag and
       // returned empty, blanking the Changes tab's diff/blame panes.
@@ -509,6 +510,7 @@ describe('git destructive operations (scratch repository)', () => {
         expect(content, hostile).toBeNull()
       }
       await expect(git.commitDiff(dir, '--stat')).rejects.toThrow()
+      await expect(git.commitInfo(dir, '--stat')).rejects.toThrow()
       await expect(git.revert(dir, '--abort')).rejects.toThrow()
       await expect(git.cherryPick(dir, '--abort')).rejects.toThrow()
     } finally {

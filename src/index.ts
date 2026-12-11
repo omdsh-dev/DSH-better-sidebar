@@ -880,6 +880,12 @@ function buildApi(
       const { cwd } = await gitCwdOf(payload)
       return { diff: await git.commitDiff(cwd, requireString(payload, 'hash'), selectedRepoOf(payload)) }
     },
+    // The details card's metadata for a commit the graph page did not load
+    // (a history row): the same shape a graph entry has, message included.
+    'git.commit-info': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      return git.commitInfo(cwd, requireString(payload, 'hash'), selectedRepoOf(payload))
+    },
     'git.discard': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       const repoRoot = selectedRepoOf(payload)

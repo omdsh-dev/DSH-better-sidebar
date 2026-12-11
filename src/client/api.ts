@@ -20,7 +20,9 @@ import type {
 } from '../context-types.ts'
 import type { WorkflowRunView } from '../workflow-runs.ts'
 import type { GitGraphOptions, GitGraphResult } from '../git-graph.ts'
+import type { GitCommitInfo } from '../git.ts'
 export type { GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch } from '../git-graph.ts'
+export type { GitCommitInfo } from '../git.ts'
 
 /** One wire failure. */
 export class SidebarApiError extends Error {
@@ -549,6 +551,11 @@ export const api = {
   /** Full patch text of one commit (diff display for the history rows). */
   gitCommitDiff: (scope: SessionScope, hash: string, worktree?: string, signal?: AbortSignal) =>
     call<{ diff: string }>('git.commit-diff', gitPayload(scope, worktree, { hash }), signal),
+  /** Metadata of ONE commit (message, author, parents, refs), the shape the
+   *  details card renders. The graph page carries it for its own rows; a
+   *  history row asks the host for it. */
+  gitCommitInfo: (scope: SessionScope, hash: string, worktree?: string, signal?: AbortSignal) =>
+    call<GitCommitInfo>('git.commit-info', gitPayload(scope, worktree, { hash }), signal),
   /** One file's content at a revision (`git show <rev>:<path>`); null when the
    *  revision has no such path. The diff views' on-demand hunk-fold expansion
    *  reads both sides' full contents through this. */

@@ -93,6 +93,70 @@ export interface GitLogEntry {
   refs: string
 }
 
+/** One commit's metadata, exactly what the details card renders (the graph
+ *  page has the same shape; a history row does not, which is why the card can
+ *  ask the host for it). */
+export interface GitCommitInfo {
+  /** Short hash (7 chars, display). */
+  hash: string
+  /** Full 40-char hash (the card's copy chip, and the revision the content
+   *  view reads a file from). */
+  hashFull: string
+  /** Full parent hashes in Git's order; root commits have none. */
+  parents: string[]
+  subject: string
+  author: string
+  /** ISO 8601 author date (`%ai`). */
+  date: string
+  /** Decoration names in the graph's vocabulary (`main`, `origin/main`,
+   *  `tag: v1`, `HEAD`), never Git's `HEAD -> main` arrow form. */
+  refs: string[]
+  /** Raw message body (`%B`): the first line is the subject, the rest is the
+   *  markdown block the card renders under it. */
+  message: string
+}
+
+/**
+ * Parse the NUL-framed record behind {@link commitInfo}: `%H\0%P\0%an\0%ai\0%s\0%D\0%B`.
+ * The message is the LAST field and holds newlines, but never a NUL, so the
+ * tail joins back losslessly (a message that somehow carried one still round
+ * trips instead of being truncated at it).
+ */
+export function parseCommitInfo(raw: string): GitCommitInfo {
+  const fields = raw.replace(/\r?\n$/, '').split('\u0000')
+  const [hashFull = '', parents = '', author = '', date = '', subject = '', decoration = ''] = fields
+  return {
+    hash: hashFull.slice(0, 7),
+    hashFull,
+    parents: parents === '' ? [] : parents.split(' '),
+    subject,
+    author,
+    date,
+    refs: decorationNames(decoration),
+    message: fields.slice(6).join('\u0000'),
+  }
+}
+
+/**
+ * Turn `%D`'s single string into the graph's ref list: `HEAD -> main` is TWO
+ * names (the commit IS head, and it is main), while `origin/HEAD -> origin/main`
+ * contributes both of its own spellings. Every other entry is already one name.
+ */
+export function decorationNames(decoration: string): string[] {
+  const names: string[] = []
+  for (const entry of decoration.split(', ')) {
+    const name = entry.trim()
+    if (name === '') continue
+    const arrow = name.indexOf(' -> ')
+    if (arrow === -1) {
+      names.push(name)
+      continue
+    }
+    names.push(name.slice(0, arrow), name.slice(arrow + 4))
+  }
+  return names
+}
+
 /** One git failure (stderr text as the message). */
 export class GitCommandError extends Error {
   constructor(
@@ -1213,6 +1277,23 @@ export async function show(cwd: string, rev: string, path: string, selected?: st
  *  `--end-of-options` keeps a caller-supplied hash from parsing as an option. */
 export async function commitDiff(cwd: string, hash: string, selected?: string): Promise<string> {
   return runGit(await repoRoot(cwd, selected), ['show', '--no-ext-diff', '--no-color', '--format=', '-m', '--first-parent', '--end-of-options', hash])
+}
+
+/**
+ * Metadata of ONE commit (`git show -s`, message included).
+ *
+ * The graph page carries this for the commits it loaded, but a history row
+ * does not, so the details card asks for it when the previewed commit is not
+ * the graph's selection. `--end-of-options` keeps a caller-supplied hash from
+ * parsing as an option, exactly like show/commitDiff.
+ */
+export async function commitInfo(cwd: string, hash: string, selected?: string): Promise<GitCommitInfo> {
+  const raw = await runGit(await repoRoot(cwd, selected), [
+    'show', '-s', '--no-color', '--decorate=short',
+    '--format=%H%x00%P%x00%an%x00%ai%x00%s%x00%D%x00%B',
+    '--end-of-options', hash,
+  ])
+  return parseCommitInfo(raw)
 }
 
 /** Discard the worktree changes of one path (`git checkout -- <path>`; the index is untouched). */
