@@ -508,7 +508,7 @@ export const ru: Record<string, string> = {
   settingsViewersTitle: 'Просмотрщики файлов',
   settingsMobileTitle: "Мобильный",
   settingsMobileNoAutoOpenTitle: "Не открывать автоматически на узком экране",
-  settingsMobileNoAutoOpenDesc: "На телефоне / узком экране новый субагент или фоновая задача больше не переключает на страницу задач само (открыть вручную можно)",
+  settingsMobileNoAutoOpenDesc: "На телефоне / планшете / узком экране новый субагент или фоновая задача больше не переключает на страницу задач само (открыть вручную можно)",
   settingsMobileTreeTitle: "Страница задач по умолчанию — дерево",
   settingsMobileTreeDesc: "На телефоне / узком экране страница задач открывается классическим деревом, а не графом процесса; переключатель на странице продолжает работать",
   settingsGeneralTitle: 'Общие',

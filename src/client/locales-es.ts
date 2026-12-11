@@ -500,7 +500,7 @@ export const es: Record<string, string> = {
   settingsViewersTitle: "Visores de archivos",
   settingsMobileTitle: "Móvil",
   settingsMobileNoAutoOpenTitle: "No abrir automáticamente en pantallas estrechas",
-  settingsMobileNoAutoOpenDesc: "En un teléfono o una ventana estrecha, un nuevo subagente o trabajo en segundo plano ya no cambia a la página Tareas por sí solo (aún puedes abrirla a mano)",
+  settingsMobileNoAutoOpenDesc: "En un teléfono, una tablet o una ventana estrecha, un nuevo subagente o trabajo en segundo plano ya no cambia a la página Tareas por sí solo (aún puedes abrirla a mano)",
   settingsMobileTreeTitle: "Usar el árbol como vista predeterminada de la página Tareas",
   settingsMobileTreeDesc: "En un teléfono o una ventana estrecha, la página Tareas se abre como el árbol clásico en lugar del grafo de flujo de trabajo; el conmutador de la página sigue cambiándolo de forma puntual",
   settingsGeneralTitle: "General",
