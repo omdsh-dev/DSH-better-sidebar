@@ -56,8 +56,23 @@ const DEGRADED_TRANSFORM_PROBE = `(() => {
   // exist before any page script. scale(0.9) leaves the fixed panel host 10%
   // narrower than the viewport — the mismatch the probe looks for. (A pure
   // translate would be compensated by the first pass and the loop would settle.)
-  document.documentElement.style.setProperty('transform', 'scale(0.9)', 'important')
-  document.documentElement.style.setProperty('transform-origin', '0 0', 'important')
+  const apply = () => {
+    document.documentElement.style.setProperty('transform', 'scale(0.9)', 'important')
+    document.documentElement.style.setProperty('transform-origin', '0 0', 'important')
+  }
+  // An init script can run before the parser has created <html>: apply now if
+  // it exists, otherwise on the first mutation that brings it in. Both paths
+  // land long before the plugin's mount-time geometry probe.
+  if (document.documentElement === null) {
+    const observer = new MutationObserver(() => {
+      if (document.documentElement === null) return
+      observer.disconnect()
+      apply()
+    })
+    observer.observe(document, { childList: true, subtree: true })
+  } else {
+    apply()
+  }
   // Each pass reads the panel host's rect right after the previous pass wrote a
   // transform, so that read IS the forced layout; timing it is the loop's
   // main-thread cost.
@@ -80,6 +95,11 @@ test('measure: the resident viewport sync runs at the frame budget, not at the p
   await expect(page.locator('#root > *')).not.toHaveCount(0, { timeout: 90_000 })
   await expect(page.locator('[data-dsh-panel-host]')).toBeAttached({ timeout: 90_000 })
   await dismissOnboarding(page)
+
+  // A failed init script (or one that ran before <html> existed) would leave
+  // the page untransformed, and every number below would then be worthless.
+  const forced = await page.evaluate(() => getComputedStyle(document.documentElement).transform)
+  expect(forced, 'the forced page-level transform must have reached the page').not.toBe('none')
 
   // Degraded mode is the probe's decision, taken once on mount; wait for it
   // rather than assuming, and fail loudly if the forced transform never reached

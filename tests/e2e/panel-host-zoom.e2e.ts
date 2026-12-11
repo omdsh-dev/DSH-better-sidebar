@@ -12,6 +12,13 @@ const start = source.indexOf('const scheduleHostCheck =')
 const end = source.indexOf('const mount =', start)
 if (start < 0 || end < 0) throw new Error('Mount geometry check not found')
 const check = ts.transpile(source.slice(start, end), { target: ts.ScriptTarget.ES2022 })
+// The sync loop runs behind `createFrameLoop` (#1355), so the page needs the
+// real guard too — extracted from its module, with the module's `export`
+// keywords stripped so it can execute as a classic script.
+const guard = ts.transpile(
+  readFileSync('src/client/frame-loop.ts', 'utf8').replace(/^export /gm, ''),
+  { target: ts.ScriptTarget.ES2022 },
+)
 const sheet = readFileSync('src/client/sidebar.module.css', 'utf8')
 const rules = [
   ':global([data-dsh-panel-host]) {',
@@ -34,6 +41,12 @@ const mount = async (page: import('@playwright/test').Page, styles: string) => {
     html,body { margin:0; overflow:hidden } ${styles}
     ${rules}</style><div id="root"><div data-dsh-panel-host></div></div>
     <script>let host = document.querySelector('#root'); let hostCheckFrame = null;
+    ${guard}
+    // The production mount keeps these two lines beside `unmount()`; the slice
+    // above starts at `scheduleHostCheck`, so the page supplies the same
+    // two-line lifecycle instead of the file's own.
+    let hostSync = null;
+    const stopHostSync = () => { if (hostSync !== null) hostSync.stop(); hostSync = null };
     ${check}; scheduleHostCheck();</script>`)
   await settle(page)
 }
