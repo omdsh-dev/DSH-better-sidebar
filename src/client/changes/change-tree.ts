@@ -58,7 +58,15 @@ interface DirDraft {
 }
 
 /**
- * Directories before files, then by name — case-insensitively.
+ * Directories before files, then by name — case-insensitively, and with runs
+ * of digits compared by value: `v2.tex` before `v10.tex`, a
+ * 20-digit number keeping every digit (BigInt), and equal values falling back to
+ * their leading-zero count (fewer first: `v1` before `v01`) so the change list
+ * matches the file tree's number-aware order.
+ *
+ * Only digit runs are handled that way. Letters, punctuation, accents and
+ * non-Latin names still go through the pinned collation below, untouched, so
+ * their relative order is exactly what it was before.
  *
  * The collation is PINNED (`'en'`, `sensitivity: 'base'`) rather than left to
  * the runtime's default locale: `localeCompare(other)` alone follows whatever
@@ -68,7 +76,51 @@ interface DirDraft {
  * a total order that does not move when the input order changes.
  */
 function compareNames(left: string, right: string): number {
-  const collated = left.localeCompare(right, 'en', { sensitivity: 'base' })
+  const collate = (a: string, b: string): number => a.localeCompare(b, 'en', { sensitivity: 'base' })
+  const isDigit = (code: number) => code >= 48 && code <= 57
+  let i = 0
+  let j = 0
+  while (i < left.length && j < right.length) {
+    let ie = i
+    let je = j
+    if (isDigit(left.charCodeAt(i)) && isDigit(right.charCodeAt(j))) {
+      while (ie < left.length && isDigit(left.charCodeAt(ie))) ie++
+      while (je < right.length && isDigit(right.charCodeAt(je))) je++
+      const sa = left.slice(i, ie)
+      const sb = right.slice(j, je)
+      const va = BigInt(sa)
+      const vb = BigInt(sb)
+      if (va !== vb) return va < vb ? -1 : 1
+      let za = 0
+      let zb = 0
+      while (sa.charCodeAt(za) === 48) za++
+      while (sb.charCodeAt(zb) === 48) zb++
+      if (za !== zb) return za < zb ? -1 : 1
+    } else {
+      if (isDigit(left.charCodeAt(i)) !== isDigit(right.charCodeAt(j))) {
+        // 一边是数字、另一边不是（`1.ts` 对 `_x.ts`）：官方没有"段"的概念，整段交回官方的比较
+        // （先 'en' 基准排序，平手再按码位），这样这类名字的顺序与改动前逐字一致。
+        const ra = left.slice(i)
+        const rb = right.slice(j)
+        const cross = collate(ra, rb)
+        if (cross !== 0) return cross
+        if (ra === rb) return 0
+        return ra < rb ? -1 : 1
+      }
+      // 两边这一段都不是数字：按段比一次（这一段里没有数字）。
+      while (ie < left.length && !isDigit(left.charCodeAt(ie))) ie++
+      while (je < right.length && !isDigit(right.charCodeAt(je))) je++
+      const collated = collate(left.slice(i, ie), right.slice(j, je))
+      if (collated !== 0) return collated
+    }
+    // 保险：两边这一段都没往前走就整串比一次（走不到，防止任何意外死循环）
+    if (ie === i && je === j) return collate(left, right)
+    i = ie
+    j = je
+  }
+  if (i < left.length) return 1
+  if (j < right.length) return -1
+  const collated = collate(left, right)
   if (collated !== 0) return collated
   if (left === right) return 0
   return left < right ? -1 : 1
