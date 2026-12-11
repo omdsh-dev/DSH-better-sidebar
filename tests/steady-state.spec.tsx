@@ -336,7 +336,7 @@ const FRAME_SITE_LEDGER: Array<{
   { file: 'tasks-layout-tween.ts', sites: 2, kind: 'bounded', why: '任务卡布局 tween：同上，进度到 1 即停' },
   { file: 'breakpoints.ts', sites: 1, kind: 'one-shot', why: 'resize 合帧：frame === null 时才登记，回调里清空' },
   { file: 'frame-batcher.ts', sites: 1, kind: 'one-shot', why: '指针合帧器：每串事件一帧，flushNow / dispose 取消' },
-  { file: 'index.tsx', sites: 1, kind: 'one-shot', why: '宿主几何探针跑一次；探针之后常驻的降级同步循环走 createFrameLoop' },
+  { file: 'index.tsx', sites: 2, kind: 'one-shot', why: '宿主几何探针：宿主还没渲染时下一帧再看（有界重试），判定一次就结束；探针之后常驻的降级同步循环走 createFrameLoop' },
   { file: 'sidebar/use-center-column.ts', sites: 1, kind: 'one-shot', why: 'MutationObserver 合帧：locateFrame 非空即跳过' },
   { file: 'ui/use-scroll-load.ts', sites: 1, kind: 'one-shot', why: '布局后补一次可见性复查，卸载时取消' },
 ]
