@@ -14,20 +14,18 @@
  * terminal, which is `bottomOnly` and therefore contributes no native tab
  * type. It is the one built-in whose carrier surface is asserted here.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ReactElement } from 'react'
 import { VscCommentDiscussion, VscGitCommit, VscLayers } from 'react-icons/vsc'
 // First import: browser globals before the xterm-carrying builtin graph loads.
 import './browser-globals.ts'
 
 import type { Context } from '../src/context-types.ts'
-import { api } from '../src/client/api.ts'
-import { createBetterSidebarService, isMultipleTab } from '../src/client/service.ts'
+import { createBetterSidebarService } from '../src/client/service.ts'
 import { planFsReadOutcome } from '../src/client/editor-load.ts'
 import { createSidebarStore } from '../src/client/state.ts'
 import { builtinTabs } from '../src/client/builtins/tabs.tsx'
 import { registerBuiltins } from '../src/client/builtins/index.ts'
-import { parkSidechatReopen } from '../src/client/SideChatView.tsx'
 import { terminalInstanceOf } from '../src/client/terminal-client.ts'
 import { orderGuideEntries } from '../src/client/native/guide-layout.ts'
 import { zh, en } from '../src/client/locales.ts'
@@ -172,39 +170,7 @@ describe('built-in tab registrations', () => {
     expect(sidechat?.hidden).not.toBe(true)
   })
 
-  it('side chat page mode is dynamic and defaults to the shared page', () => {
-    const store = createSidebarStore()
-    const service = createBetterSidebarService(store)
-    const ctx = { get: (key: string) => key === 'betterSidebar' ? service : undefined } as unknown as Context
-    const descriptor = builtinTabs(ctx).find(tab => tab.id === 'sidechat')
-    if (descriptor === undefined) throw new Error('sidechat descriptor missing')
-    expect(isMultipleTab(descriptor)).toBe(false)
-    store.setPrefs({ ...store.getPrefs(), pluginSettings: { sidechat: { tabs: 'multiple' } } })
-    expect(isMultipleTab(descriptor)).toBe(true)
-  })
-
-  it('side chat mints one tab per thread (Codex-style multi-instance)', () => {
-    const { service } = setup()
-    const sidechat = service.getTab('sidechat')
-    expect(sidechat?.single).not.toBe(true)
-    // A plain open mints a fresh autoCreate tab (the view creates the
-    // thread on mount); two opens never collide. (createTab ignores the
-    // state argument for sidechat — the cast stands in for it.)
-    const first = sidechat?.createTab?.(undefined as never)
-    const second = sidechat?.createTab?.(undefined as never)
-    expect(first?.tab.meta).toEqual({ autoCreate: true })
-    expect(first?.tab.id).not.toBe(second?.tab.id)
-    // A parked reopen target mints the deterministic reattach tab, and
-    // dedupeKey focuses an already-open thread instead of duplicating it.
-    parkSidechatReopen('session-t1')
-    const reopen = sidechat?.createTab?.(undefined as never)
-    expect(reopen?.tab.id).toBe('sidechat:session-t1')
-    expect(reopen?.tab.meta).toEqual({ threadId: 'session-t1' })
-    expect(sidechat?.dedupeKey?.(reopen!.tab)).toBe('session-t1')
-    expect(sidechat?.dedupeKey?.(first!.tab)).toBeUndefined()
-  })
-
-  it('mints Side Chat and terminal tab ids without crypto.randomUUID (#1166)', () => {
+  it('mints terminal tab ids without crypto.randomUUID (#1166)', () => {
     // A GUI served over plain http:// on a LAN address is an INSECURE context:
     // `crypto` exists but `randomUUID` does not. The unguarded calls threw
     // here, so the host left a dead <div data-slot-error> instead of a tab.
@@ -216,12 +182,7 @@ describe('built-in tab registrations', () => {
     vi.stubGlobal('crypto', insecure)
     try {
       const tabs = builtinTabs({} as Context)
-      const sidechat = tabs.find(tab => tab.id === 'sidechat')
       const terminal = tabs.find(tab => tab.id === 'terminal-bottom')
-      const firstChat = sidechat?.createTab?.(undefined as never)
-      const secondChat = sidechat?.createTab?.(undefined as never)
-      expect(firstChat?.tab.id).toBeTruthy()
-      expect(firstChat?.tab.id).not.toBe(secondChat?.tab.id)
       const firstShell = terminal?.createTab?.({} as never)
       const secondShell = terminal?.createTab?.({} as never)
       expect(firstShell?.tab.id).toBeTruthy()
@@ -306,80 +267,6 @@ describe('built-in tab registrations', () => {
     expect(glyphOf('subagent')).toBe(VscLayers)
     expect(glyphOf('git')).toBe(VscGitCommit)
     expect(glyphOf('sidechat')).toBe(VscCommentDiscussion)
-  })
-})
-
-describe('side chat close releases the live agent without archiving the thread', () => {
-  const scope = { sessionId: 'parent' }
-
-  function bound(threadId: string) {
-    return { id: `sidechat:${threadId}`, type: 'sidechat', title: 'Side Chat', meta: { threadId } }
-  }
-
-  function ctxWithArchive(
-    archiveSession?: (sessionId: string, options: { stopActivity: boolean }) => Promise<void>,
-  ): Context {
-    return {
-      get: (name: string) => (
-        name === 'uiWorkspace' && archiveSession !== undefined ? { archiveSession } : undefined
-      ),
-    } as unknown as Context
-  }
-
-  function sidechatClose(ctx: Context) {
-    return builtinTabs(ctx).find(tab => tab.id === 'sidechat')?.onClose
-  }
-
-  afterEach(() => { vi.restoreAllMocks() })
-
-  it('disposes the live agent and never archives the thread (#1265)', async () => {
-    // Archiving on close is what made a reopened side chat unable to send:
-    // every later prompt was accepted and then silently ended `blocked`, and
-    // the archive control is disabled for side threads because the UI cannot
-    // unarchive them (#949). Close now only releases the runtime; the session
-    // stays persisted so the panel can reattach and continue it.
-    const archiveSession = vi.fn(async () => {})
-    const dispose = vi.spyOn(api, 'sidechatDispose').mockResolvedValue({ accepted: true })
-    sidechatClose(ctxWithArchive(archiveSession))?.(bound('child-1'), scope)
-    await vi.waitFor(() => {
-      expect(dispose).toHaveBeenCalledWith('child-1')
-    })
-    expect(archiveSession).not.toHaveBeenCalled()
-  })
-
-  it('swallows a dispose rejection and resolves when the workspace service throws', async () => {
-    const rejections: unknown[] = []
-    const onRejection = (reason: unknown): void => { rejections.push(reason) }
-    process.on('unhandledRejection', onRejection)
-    const dispose = vi.spyOn(api, 'sidechatDispose').mockRejectedValue(new Error('dispose failed'))
-    try {
-      const throwing = {
-        get: () => { throw new Error('no workspace service') },
-      } as unknown as Context
-      sidechatClose(throwing)?.(bound('child-throw'), scope)
-      await vi.waitFor(() => {
-        expect(dispose).toHaveBeenCalledWith('child-throw')
-      })
-      await new Promise(resolve => { setTimeout(resolve, 0) })
-      expect(rejections).toEqual([])
-    } finally {
-      process.off('unhandledRejection', onRejection)
-    }
-  })
-
-  it('neither dispatches nor releases an unbound autoCreate tab', async () => {
-    const archiveSession = vi.fn(async () => {})
-    const dispose = vi.spyOn(api, 'sidechatDispose').mockResolvedValue({ accepted: true })
-    sidechatClose(ctxWithArchive(archiveSession))?.({
-      id: 'sidechat:new-1',
-      type: 'sidechat',
-      title: 'Untitled',
-      meta: { autoCreate: true },
-    }, scope)
-    await Promise.resolve()
-    await Promise.resolve()
-    expect(archiveSession).not.toHaveBeenCalled()
-    expect(dispose).not.toHaveBeenCalled()
   })
 })
 

@@ -61,9 +61,22 @@ import { selectionSettingsOf } from '../selection-settings.ts'
 // Type-only: pulls the settings shell's SlotMap merges ('settings.section').
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { CLUE_PREFS_ID, CLUE_WINDOW_SURFACE_SETTING, type SidebarPrefs } from '../prefs-shared.ts'
+import {
+  CLUE_PREFS_ID,
+  CLUE_WINDOW_SURFACE_SETTING,
+  TIMELINE_FOLD_LEVEL_SETTING,
+  TIMELINE_PREFS_ID,
+  TIMELINE_TAKEOVER_SETTING,
+  type SidebarPrefs,
+} from '../prefs-shared.ts'
 import { api } from './api.ts'
-import { parsePrefs, syncClueWindowSurface } from './prefs.ts'
+import {
+  parsePrefs,
+  syncClueWindowSurface,
+  timelineFoldLevelOf,
+  timelineTakeoverOf,
+} from './prefs.ts'
+import { OFFICIAL_TIMELINE_PLUGIN_ID } from './timeline/projection.ts'
 import { AddPluginModal, type PluginKind } from './add-plugin-modal.tsx'
 import { t } from './locales.ts'
 import type { SidebarStore } from './state.ts'
@@ -1812,6 +1825,34 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
           </span>
         </button>
       </div>
+      {guideEntries.some(entry => entry.providerId === OFFICIAL_TIMELINE_PLUGIN_ID) && (
+        <>
+          <div className={css.subHeading}>{t('settingsTimelineTitle')}</div>
+          <SettingRow label={t('settingsTimelineTakeoverTitle')} description={t('settingsTimelineTakeoverDesc')} className={css.row}>
+            <ToggleSwitch
+              aria-label={t('settingsTimelineTakeoverTitle')}
+              checked={timelineTakeoverOf(prefs)}
+              onChange={(next) => { applyPluginSetting(TIMELINE_PREFS_ID, TIMELINE_TAKEOVER_SETTING, next) }}
+            />
+            {renderWriteError(`plugin:${TIMELINE_PREFS_ID}:${TIMELINE_TAKEOVER_SETTING}`)}
+          </SettingRow>
+          {timelineTakeoverOf(prefs) && (
+            <SettingRow label={t('settingsTimelineFoldLevelTitle')} description={t('settingsTimelineFoldLevelDesc')} className={css.row}>
+              <SelectMenu
+                ariaLabel={t('settingsTimelineFoldLevelTitle')}
+                value={timelineFoldLevelOf(prefs)}
+                options={[
+                  { value: 'stage', label: t('settingsTimelineFoldStage') },
+                  { value: 'leaf', label: t('settingsTimelineFoldLeaf') },
+                  { value: 'none', label: t('settingsTimelineFoldNone') },
+                ]}
+                onChange={(next) => { applyPluginSetting(TIMELINE_PREFS_ID, TIMELINE_FOLD_LEVEL_SETTING, next) }}
+              />
+              {renderWriteError(`plugin:${TIMELINE_PREFS_ID}:${TIMELINE_FOLD_LEVEL_SETTING}`)}
+            </SettingRow>
+          )}
+        </>
+      )}
     </div>
   )
 

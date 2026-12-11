@@ -120,7 +120,7 @@ describe('createSelectionTranslationHandler', () => {
     expect(call.messages).toHaveLength(1)
     expect(call.messages[0]?.role).toBe('user')
     expect(userTextOf(call)).toBe('Hello, world')
-    expect(call.messages[0]?.source).toEqual({ kind: 'plugin:dsh-better-sidebar' })
+    expect(call.messages[0]?.source).toEqual({ kind: 'plugin:dsh-better-sidebar:llm', form: 'catalog' })
     // No session identity, agent state, tools, or draft reaches the model.
     expect(call.sessionId).toBeUndefined()
     expect(call.tools).toBeUndefined()

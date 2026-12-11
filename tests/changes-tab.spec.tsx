@@ -17,7 +17,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act, Simulate } from 'react-dom/test-utils'
-import { ChangesTab, opCountOf } from '../src/client/changes/ChangesTab.tsx'
+import { ChangesTab, CommitDetailsBody, opCountOf } from '../src/client/changes/ChangesTab.tsx'
 import { createSidebarStore } from '../src/client/state.ts'
 import { api, type GitGraphEntry, type GitStatusEntry, type GitStatusResult, type GitWorktree } from '../src/client/api.ts'
 import { t } from '../src/client/locales.ts'
@@ -105,8 +105,31 @@ const COMMIT_DIFF = [
   '@@ -1 +1 @@',
   '-old line',
   '+graph-only-diff-line',
+  'diff --git a/docs/b.md b/docs/b.md',
+  '--- a/docs/b.md',
+  '+++ b/docs/b.md',
+  '@@ -1,1 +1,2 @@',
+  ' kept',
+  '+doc-only-line',
   '',
 ].join('\n')
+/** What `git show <hash>:<path>` answers for the mocked commit. */
+const COMMIT_FILE_BODY = 'graph commit file body\nsecond line'
+/** The child repository a container workspace previews (the session cwd is the
+ *  aggregate repo; commits live in the child). */
+const CHILD = 'C:/repo/main/child'
+/** A commit that only DELETES a file: the content view reads the parent. */
+const DELETED_DIFF = [
+  'diff --git a/src/gone.ts b/src/gone.ts',
+  'deleted file mode 100644',
+  '--- a/src/gone.ts',
+  '+++ /dev/null',
+  '@@ -1,2 +0,0 @@',
+  '-line one',
+  '-line two',
+  '',
+].join('\n')
+const DELETED_PARENT_BODY = 'line one\nline two'
 const WORKTREE_DIFF = [
   'diff --git a/src/a.ts b/src/a.ts',
   '--- a/src/a.ts',
@@ -146,6 +169,7 @@ function mockGraph(): void {
     snapshot: 'one',
   })
   vi.spyOn(api, 'gitCommitDiff').mockResolvedValue({ diff: COMMIT_DIFF })
+  vi.spyOn(api, 'gitShow').mockResolvedValue({ content: COMMIT_FILE_BODY })
 }
 
 /** A repository with history: the Graph section renders its own empty state. */
@@ -1048,12 +1072,18 @@ describe('ChangesTab bottom pane tabs', () => {
       await openGraphCommit(container)
       expect(paneOf(container).querySelector(detailsSelector)).not.toBeNull()
 
-      // The CONTENT tab of a commit target has no file to show: its empty
-      // state stands in rather than the tab disappearing.
+      // The CONTENT tab of a commit target now shows a FILE OF THAT REVISION:
+      // the pane reads the first text file through `git.show <hash>:<path>`
+      // and names it in its own head, instead of the empty state.
       await act(async () => { paneTabs(container)[1]!.click() })
       await settle()
       expect(paneOf(container).querySelector(detailsSelector)).toBeNull()
-      expect(paneOf(container).textContent).toContain(t('changesNoContent'))
+      expect(paneOf(container).textContent).toContain('src/a.ts')
+      // ReadRows renders a line-number gutter beside each line, so the body is
+      // asserted line by line rather than as one joined string.
+      expect(paneOf(container).textContent).toContain('graph commit file body')
+      expect(paneOf(container).textContent).toContain('second line')
+      expect(paneOf(container).textContent).not.toContain(t('changesNoContent'))
 
       // The diff tab renders the pane's OWN head and body for the commit.
       await act(async () => { paneTabs(container)[2]!.click() })
@@ -1308,3 +1338,192 @@ describe('ChangesTab bottom pane tabs', () => {
   })
 })
 
+
+/**
+ * The details card's completeness: the commit's changed files (with counts) and
+ * the row click that opens one of them at that revision, plus the fetch path
+ * for a commit the graph page did not carry.
+ */
+describe('commit details: changed files and commit file content', () => {
+  it('lists every changed file with its counts, and opens one at that revision', async () => {
+    mockGit([])
+    mockGraph()
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    try {
+      mount(root)
+      await flushEffects()
+      await openGraphCommit(container)
+
+      const details = paneOf(container).querySelector<HTMLElement>(`section[aria-label="${t('graphDetails')}"]`)!
+      // The summary row is the card's own count, off the SAME patch the diff
+      // renders: one file each, +1 −1 and +1 −0.
+      expect(details.textContent).toContain(t('commitFiles', { count: 2 }))
+      const rows = [...details.querySelectorAll<HTMLButtonElement>('[class*="detailFileRow"]')]
+      expect(rows.map(row => row.textContent)).toEqual([
+        expect.stringContaining('src/a.ts'),
+        expect.stringContaining('docs/b.md'),
+      ])
+      // Per-file counts are on the row, not just in the total.
+      expect(rows[0]!.textContent).toContain('+1')
+      expect(rows[1]!.textContent).toContain('+1')
+
+      // The FIRST text file is what the content tab opens by default.
+      await act(async () => { paneTabs(container)[1]!.click() })
+      await settle()
+      expect(vi.mocked(api.gitShow).mock.calls.at(-1)?.[2]).toBe('src/a.ts')
+
+      // A file row switches the content tab to THAT file's blob.
+      await act(async () => { paneTabs(container)[0]!.click() })
+      await settle()
+      const docRow = [...paneOf(container).querySelectorAll<HTMLButtonElement>('[class*="detailFileRow"]')]
+        .find(row => row.textContent?.includes('docs/b.md'))
+      expect(docRow).not.toBeUndefined()
+      await act(async () => { docRow!.click() })
+      await settle()
+      expect(paneTabs(container)[1]!.getAttribute('aria-selected')).toBe('true')
+      expect(vi.mocked(api.gitShow).mock.calls.at(-1)?.[2]).toBe('docs/b.md')
+      expect(paneOf(container).textContent).toContain('docs/b.md')
+    } finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+
+  it('fetches the commit itself when the graph page did not carry it', async () => {
+    const fetched: GitGraphEntry = {
+      ...graphEntry(),
+      message: 'graph commit subject\n\nfetched details body',
+    }
+    const info = vi.spyOn(api, 'gitCommitInfo').mockResolvedValue(fetched)
+    const openFile = vi.fn()
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    try {
+      act(() => {
+        root.render(createElement(CommitDetailsBody, {
+          scope: { sessionId: 'session', cwd: MAIN },
+          commitRef: { kind: 'commit', hash: GRAPH_HASH.slice(0, 7), hashFull: GRAPH_HASH, subject: GRAPH_SUBJECT },
+          graph: null,
+          files: [{ path: 'src/a.ts', additions: 2, deletions: 1, binary: false, deleted: false }],
+          selectedPath: '',
+          onOpenFile: openFile,
+        }))
+      })
+      await flushEffects()
+
+      expect(info).toHaveBeenCalledTimes(1)
+      const card = container.querySelector<HTMLElement>(`section[aria-label="${t('graphDetails')}"]`)!
+      expect(card.querySelector('strong')!.textContent).toBe(GRAPH_SUBJECT)
+      expect(card.textContent).toContain('fetched details body')
+      const row = card.querySelector<HTMLButtonElement>('[class*="detailFileRow"]')!
+      expect(row.textContent).toContain('src/a.ts')
+      act(() => { row.click() })
+      expect(openFile).toHaveBeenCalledWith('src/a.ts')
+    } finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+})
+
+/**
+ * The commit content view's two scoping rules, both regressions from the first
+ * cut:
+ *  - the blob must be read in the COMMIT's repository (a container workspace
+ *    previews child-repo commits, and reading the container repo made every
+ *    file look deleted);
+ *  - a file the commit deleted is read from the PARENT, not answered with an
+ *    empty state.
+ */
+describe('commit file content: repository scope and deletions', () => {
+  it('reads the blob in the commit repository, not the container workspace', async () => {
+    mockGit([])
+    vi.spyOn(api, 'gitGraph').mockResolvedValue({
+      isRepo: true,
+      root: CHILD,
+      entries: [graphEntry()],
+      branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH }],
+      hasMore: false,
+      snapshot: 'one',
+    })
+    vi.spyOn(api, 'gitCommitDiff').mockResolvedValue({ diff: COMMIT_DIFF })
+    vi.spyOn(api, 'gitShow').mockResolvedValue({ content: COMMIT_FILE_BODY })
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    try {
+      act(() => {
+        root.render(createElement(ChangesTab, {
+          ctx: fakeContext(),
+          store: createSidebarStore(),
+          // The session lives in the aggregate repo; the graph shows a child.
+          scope: { sessionId: 'session', cwd: MAIN },
+          tab: { id: 'git', type: 'git', title: 'Changes' },
+          visible: true,
+          onOpenFile: () => {},
+          onOpenDiff: () => {},
+        }))
+      })
+      await flushEffects()
+      await openGraphCommit(container)
+      await act(async () => { paneTabs(container)[1]!.click() })
+      await settle()
+
+      const call = vi.mocked(api.gitShow).mock.calls.at(-1)
+      expect(call?.[0]).toMatchObject({ cwd: MAIN, repoRoot: CHILD })
+      expect(call?.[1]).toBe(GRAPH_HASH)
+    } finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+
+  it('shows the pre-deletion content of a file the commit removed', async () => {
+    mockGit([])
+    vi.spyOn(api, 'gitGraph').mockResolvedValue({
+      isRepo: true,
+      root: MAIN,
+      entries: [graphEntry()],
+      branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH }],
+      hasMore: false,
+      snapshot: 'one',
+    })
+    vi.spyOn(api, 'gitCommitDiff').mockResolvedValue({ diff: DELETED_DIFF })
+    vi.spyOn(api, 'gitShow').mockResolvedValue({ content: DELETED_PARENT_BODY })
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    try {
+      mount(root)
+      await flushEffects()
+      await openGraphCommit(container)
+
+      // The details row marks the deletion.
+      const row = paneOf(container).querySelector<HTMLButtonElement>('[class*="detailFileRow"]')!
+      expect(row.textContent).toContain('src/gone.ts')
+      expect(row.textContent).toContain(t('diffDeleted'))
+
+      await act(async () => { paneTabs(container)[1]!.click() })
+      await settle()
+
+      // The read targets the PARENT revision, and the pane says why.
+      const call = vi.mocked(api.gitShow).mock.calls.at(-1)
+      expect(call?.[1]).toBe(`${GRAPH_HASH}^`)
+      expect(call?.[2]).toBe('src/gone.ts')
+      const pane = paneOf(container)
+      expect(pane.textContent).toContain(t('commitFileDeleted'))
+      expect(pane.textContent).toContain('line one')
+      expect(pane.textContent).not.toContain(t('changesNoContent'))
+    } finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+})

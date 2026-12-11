@@ -65,13 +65,34 @@ export function addressBaseOf(ctx: Context, sessionId: string | undefined): stri
  * `\\wsl.localhost\<distro>\...` workspace failed that way. Keep exactly the
  * two leading separators and fold only the rest.
  *
+ * A POSIX root in front of a drive letter is not a root either: `/D:/repo/a.ts`
+ * is how Git Bash and WSL tools spell a Windows absolute path, and a reply
+ * that quotes such output carries it into a chat link. Folding produced
+ * `\D:\repo\a.ts`, whose drive letter no longer starts the path, so the host
+ * resolved it against its own current drive (`C:\D:\repo\...`, ENOENT) and
+ * every link written that way opened "file not found".
+ *
  * @param base - the workspace root whose separator style decides the answer.
  * @param path - an address path (relative to `base`) or an absolute path.
  * @returns the resolved path in `base`'s separator style.
  */
 export function resolveAddressPath(base: string | undefined, path: string): string {
-  const resolved = resolveSidebarPath(base, path)
-  if (base === undefined || !base.includes('\\')) return resolved
+  const windows = base !== undefined && base.includes('\\')
+  const resolved = resolveSidebarPath(base, windows ? stripSlashedDrive(path) : path)
+  if (!windows) return resolved
   const folded = resolved.replace(/[/\\]+/g, '\\')
   return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : folded
+}
+
+/**
+ * Drop the root separators a drive path carries in front of its letter: /D:/x,
+ * //D:/x, \D:\x and \\D:\x all name the volume D:. A drive letter names a
+ * volume only at the START of a path, and a two-separator run would otherwise
+ * read as a UNC root, so the strip must happen BEFORE the path is resolved and
+ * before the UNC check. A UNC root carries no drive letter and never matches.
+ * @param path - A path that may start with root separators before a drive.
+ * @returns The path with that separator run removed, or path itself.
+ */
+function stripSlashedDrive(path: string): string {
+  return path.replace(/^[\\/]+([A-Za-z]:[\\/])/, '$1')
 }

@@ -220,6 +220,46 @@ export function Notice(props: {
   )
 }
 
+/** Props of {@link Dialog}. */
+export interface DialogProps {
+  readonly open: boolean
+  readonly title: string
+  readonly description?: string
+  readonly closeLabel: string
+  readonly busy?: boolean
+  readonly footer?: ReactNode
+  readonly className?: string | undefined
+  readonly onClose: () => void
+  readonly children?: ReactNode
+}
+
+/**
+ * The ONE flat Linear modal shell of Better Sidebar: shares the exact token
+ * chrome, 1px hairline border, gutter spacing and footer separator of
+ * {@link ConfirmDialog}, without requiring raw host `Modal` + ad-hoc styles.
+ */
+export function Dialog({
+  open, title, description, closeLabel, busy, footer, className, onClose, children,
+}: DialogProps): ReactNode {
+  return (
+    <Modal
+      open={open}
+      onClose={() => { if (busy !== true) onClose() }}
+      backdropBlur={false}
+      title={title}
+      className={clsx(design.surface, css.confirmDialog, className)}
+      contentClassName={css.confirmContent}
+      closeLabel={closeLabel}
+      footer={footer}
+    >
+      <div className={css.dialogBody}>
+        {description !== undefined && <p className={css.confirmDesc}>{description}</p>}
+        {children}
+      </div>
+    </Modal>
+  )
+}
+
 /**
  * The ONE confirmation dialog: a quiet single-question body and a
  * Cancel/Confirm footer, with `busy` locking both actions while the action
@@ -258,22 +298,32 @@ export function ConfirmDialog(props: {
 }
 
 /**
- * The status vocabulary shared by git rows, session-op rows and diff kinds.
+ * The status vocabulary shared by git rows, session-op rows, diff kinds, and
+ * semantic badges (`business` / `success` / `warn` / `error`).
  * `neutral` is the fallback for a kind the caller has no tone for.
  */
 export type StatusTone =
   | 'modified' | 'added' | 'deleted' | 'untracked' | 'renamed'
   | 'conflict' | 'read' | 'write' | 'edit' | 'neutral'
+  | 'business' | 'success' | 'warn' | 'error'
 
-/** A compact status badge: a git letter, an op kind, a diff tag. */
+/** A compact status badge: a git letter, an op kind, a diff tag, or a soft semantic status pill. */
 export function StatusBadge(props: {
   tone: StatusTone
+  /** `plain` (default) is bare colored text; `soft` adds a quiet tinted badge fill. */
+  surface?: 'plain' | 'soft'
+  leading?: ReactNode
   title?: string
   className?: string | undefined
   children: ReactNode
 }): ReactNode {
   return (
-    <span className={clsx(css.statusBadge, props.className)} data-tone={props.tone} title={props.title}>
+    <span
+      className={clsx(css.statusBadge, props.surface === 'soft' && css.statusBadgeSoft, props.className)}
+      data-tone={props.tone}
+      title={props.title}
+    >
+      {props.leading !== undefined && <span className={css.statusBadgeLeading} aria-hidden="true">{props.leading}</span>}
       {props.children}
     </span>
   )

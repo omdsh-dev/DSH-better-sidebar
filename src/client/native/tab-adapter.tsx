@@ -31,6 +31,7 @@ import { OrphanedTab } from '../OrphanedTab.tsx'
 import { ContextDiagnosticsHost } from '../context-diagnostics-ui.tsx'
 import type { ContextDiagnostics } from '../context-diagnostics.ts'
 import { referenceInChat } from '../reference-in-chat.ts'
+import { appendPathToConversation } from '../path-in-chat.ts'
 import { useSessionRoot } from '../use-session-root.ts'
 import { useSessionScope } from '../session-scope.ts'
 import type { BetterSidebarService, NativePathTab } from '../service.ts'
@@ -38,7 +39,6 @@ import { t } from '../locales.ts'
 import { isUnread, toggleExpanded } from '../state.ts'
 import type { SidebarStore, SidebarTab, TabType } from '../state.ts'
 import css from '../sidebar.module.css'
-import { SIDECHAT_TAB_TYPE, createSidechatBindings, isSidechatOccurrence } from './sidechat-bindings.ts'
 import design from '../ui/design.module.css'
 
 /** The chip glyph's size: the tab strip's own icon scale. */
@@ -127,7 +127,6 @@ function viewKey(sessionId: string, id: string): string {
 
 /** The plugin-side record registry for native tabs. */
 export interface NativeTabRecords {
-  readonly sidechatBindings: ReturnType<typeof createSidechatBindings>
   /** Read a live or durably bound occurrence, including an unmounted tab. */
   tabAt(sessionId: string, id: string, kind: string, contentId: string): SidebarTab | undefined
   /**
@@ -220,35 +219,20 @@ function samePaths(left: readonly string[], right: readonly string[]): boolean {
 /** Create the record registry for one client activation. */
 export function createNativeTabRecords(): NativeTabRecords {
   const views = new Map<string, View>()
-  const sidechatBindings = createSidechatBindings()
-  const persist = (view: View): void => {
-    const contentId = view.contentId
-    if (contentId === undefined || !isSidechatOccurrence(view.tab.type, contentId)) return
-    const meta = view.tab.meta as { threadId?: unknown } | undefined
-    if (typeof meta?.threadId === 'string' && meta.threadId !== '') {
-      sidechatBindings.set(view.seat, contentId, meta.threadId, view.tab.title)
-    } else {
-      sidechatBindings.delete(view.seat, contentId)
-    }
-  }
   const instances = new Map<string, number>()
   /**
    * Record key -> the navigation revision whose seed meta was last adopted.
    *
-   * `meta` has two writers: an opener's navigation (a page kind is
-   * re-delivered with fresh `params` on every open — the side chat switches
-   * threads that way) and the view itself through `updateTab` (a tab that
-   * minted a thread binds its id there). The native surface re-delivers the
-   * SAME navigation on every render, so adopting the seed unconditionally
-   * would let the plugin's own write be overwritten on the next pass: the tab
-   * would fall back to "unbound" and mint thread after thread. Only a
-   * revision this record has not adopted yet may seed.
+   * `meta` has two writers: an opener's navigation and the view itself through
+   * `updateTab`. The native surface re-delivers the SAME navigation on every
+   * render, so adopting the seed unconditionally would let the plugin's own
+   * write be overwritten on the next pass. Only a revision this record has not
+   * adopted yet may seed.
    */
   const navigationRevisions = new Map<string, number>()
   const listeners = new Set<() => void>()
   const notify = (): void => { for (const listener of listeners) listener() }
   const put = (key: string, view: View): void => {
-    persist(view)
     views.set(key, { ...view, version: view.version + 1 })
     notify()
   }
@@ -282,12 +266,9 @@ export function createNativeTabRecords(): NativeTabRecords {
     if (changed) notify()
   }
   return {
-    sidechatBindings,
     tabAt(sessionId, id, kind, contentId) {
       const live = views.get(viewKey(sessionId, id))
-      if (live !== undefined && (live.contentId === undefined || live.contentId === contentId)) return live.tab
-      const binding = isSidechatOccurrence(kind, contentId) ? sidechatBindings.get(sessionId, contentId) : undefined
-      return binding === undefined ? undefined : { id, type: SIDECHAT_TAB_TYPE, title: binding.title, meta: { threadId: binding.threadId } }
+      return live !== undefined && (live.contentId === undefined || live.contentId === contentId) ? live.tab : undefined
     },
     attachStore(next) {
       if (store === next) return
@@ -302,18 +283,10 @@ export function createNativeTabRecords(): NativeTabRecords {
       const held = views.get(key)
       const existing = held?.contentId === contentId ? held : undefined
       if (existing === undefined) {
-        // A new open gets a NEW contentId. The same occurrence may remount
-        // with revision zero (reload) or its original autoCreate navigation
-        // (client entry replacement); neither may replace its bound thread.
-        const explicit = params?.meta as { threadId?: unknown } | undefined
-        const perOccurrence = isSidechatOccurrence(kind, contentId)
-        const binding = perOccurrence && contentId !== undefined && typeof explicit?.threadId !== 'string'
-          ? sidechatBindings.get(sessionId, contentId) : undefined
-        const restoring = perOccurrence && revision === 0 && params?.meta === undefined
-        const seeded = binding !== undefined || restoring
-          ? { title: binding?.title, meta: binding === undefined ? {} : { threadId: binding.threadId } }
-          : params?.title === undefined && params?.meta === undefined ? mint?.() : undefined
-        const meta = binding !== undefined ? seeded?.meta : params?.meta ?? seeded?.meta
+        // A new open mint the record from its navigation; a caller with no
+        // title/meta of its own may supply a factory default.
+        const seeded = params?.title === undefined && params?.meta === undefined ? mint?.() : undefined
+        const meta = params?.meta ?? seeded?.meta
         // A url seed lands on `path`: the browser tab reads its address from
         // there and persists navigations back to the same field, so a record
         // that dropped it opened with an empty address bar.
@@ -322,7 +295,7 @@ export function createNativeTabRecords(): NativeTabRecords {
           tab: {
             id,
             type: kind as TabType,
-            title: binding?.title ?? params?.title ?? seeded?.title ?? title,
+            title: params?.title ?? seeded?.title ?? title,
             ...(path === undefined ? {} : { path }),
             ...(params?.line === undefined ? {} : { line: params.line }),
             ...(params?.diff === undefined ? {} : { diff: params.diff }),
@@ -335,7 +308,6 @@ export function createNativeTabRecords(): NativeTabRecords {
           revealed: revealedOf(scope.sessionId),
           version: 0,
         }
-        persist(minted)
         views.set(key, minted)
         // The seed meta of THIS navigation is what the mint just adopted: a
         // re-delivery of the same navigation must not re-adopt it (it would
@@ -389,7 +361,6 @@ export function createNativeTabRecords(): NativeTabRecords {
       }
       if (Object.keys(patch).length === 0) return existing
       const next: View = { ...existing, tab: { ...existing.tab, ...patch } }
-      persist(next)
       views.set(key, next)
       return next
     },
@@ -608,6 +579,7 @@ export function NativeTabBody(props: NativeBodyInjected & NativeBodyFrameworkPro
           revealed: view.revealed,
           onToggleDir: (path: string) => { records.toggleExpanded(seatSessionId, nativeTab.id, path) },
           onReferenceFile: (path: string, isDir: boolean) => { referenceInChat(ctx, scopeSessionId, path, isDir) },
+          onAddToConversation: (path: string) => { appendPathToConversation(ctx, scopeSessionId, path) },
           onOpenDiff: (tab: SidebarTab) => {
             service.openTab({
               type: 'diff',

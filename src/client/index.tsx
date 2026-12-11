@@ -13,7 +13,6 @@ import { createRoot, type Root } from 'react-dom/client'
 import type { Context } from '../context-types.ts'
 import { createSidebarStore } from './state.ts'
 import { createBetterSidebarService, matchUrlTarget } from './service.ts'
-import { disposeSidechatSurfaces } from './sidechat-surface.ts'
 import { revalidateChunksOnReactivate, setChunkModuleSystem } from './chunk-loader.ts'
 import { registerBuiltins } from './builtins/index.ts'
 import { Sidebar } from './Sidebar.tsx'
@@ -35,8 +34,9 @@ import { awaitBootDecision, type BootDecision } from './prefs.ts'
 import { SideCardSection } from './SideCardSection.tsx'
 import { api, call } from './api.ts'
 import { insertReferenceOrText } from './conversation-draft.ts'
-import { openSelectionSidechat } from './selection-sidechat.tsx'
-import { registerOfficialSidechatCover, sidechatUsesOfficialEngine, startSideConversation } from './sidechat-official.tsx'
+import { bindOfficialSidechatFork, registerOfficialSidechatCover, startSideConversation } from './sidechat-official.tsx'
+import { registerSidechatComposerMenu } from './sidechat-header.tsx'
+import { registerOfficialTimelineCover } from './timeline/official-cover.tsx'
 import { selectionSettingsOf } from '../selection-settings.ts'
 import { serializeClueToken } from '../clues/context/tokens.ts'
 import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/selection-actions.tsx'
@@ -167,7 +167,6 @@ export function apply(ctx: Context): void {
   // are ready by the time the sidebar renders.
   const service = createBetterSidebarService(sidebarStore)
   ctx.provide('betterSidebar', service)
-  ctx.effect(() => () => { disposeSidechatSurfaces(service) }, 'dsh-better-sidebar: sidechat surface adapters')
   ctx.effect(() => registerChatMarkdownMentions(ctx), 'dsh-better-sidebar: chat Markdown mentions')
   // The shared draft-insert helpers (file tree / Tab) report refusals through
   // the plugin's ONE visible notice sink. Without this wiring they fell back
@@ -234,9 +233,7 @@ export function apply(ctx: Context): void {
   // released with this activation.
   const nativeGuide = createNativeGuideCatalog(ctx)
   ctx.effect(() => () => { nativeGuide.dispose() }, 'dsh-better-sidebar: native guide catalog')
-  const nativeSurface = createNativeSurface(ctx, nativeRecords, (tab, sessionId) => {
-    service.getTab(tab.type)?.onClose?.(tab, { sessionId })
-  })
+  const nativeSurface = createNativeSurface(ctx, nativeRecords)
   service.setSurface(nativeSurface)
   // The optional dsh-context diagnostics: ONE controller per activation. It
   // re-proves the optional runtime faces itself, so the plugin needs no new
@@ -264,6 +261,44 @@ export function apply(ctx: Context): void {
   ctx.effect(
     () => registerOfficialSidechatCover(ctx),
     'dsh-better-sidebar: official side-chat cover',
+  )
+  // The side-conversation menu in the host composer's tool row: new /
+  // switch / save, rebuilt on `sessions.fork` and the `sideConversations`
+  // projection (see sidechat-header.tsx). Inert on every other Session.
+  ctx.effect(
+    () => registerSidechatComposerMenu(ctx),
+    'dsh-better-sidebar: side-chat composer menu',
+  )
+  // The official engine calls the official plugin's `sidechat/fork` Remote.
+  // Cordis only resolves a NESTED Remote namespace for a context that injects
+  // it, so the method is bound while the official plugin is loaded and cleared
+  // when it unloads; without it the engine simply reports unavailable.
+  ctx.effect(() => {
+    const handle = ctx.inject(['remote'], (scoped) => {
+      const bind = (): void => {
+        // The namespace is its own Cordis service (`remote.sidechat`), mounted
+        // by the official plugin through `remote.$mount`; `ctx.get` reaches it
+        // without the nested-property inject gate, and the service event keeps
+        // the binding in step with a load/unload.
+        const read = scoped.get as unknown as (key: string) => unknown
+        const namespace = read.call(scoped, 'remote.sidechat') as {
+          fork(request: { sessionId: string }): Promise<never>
+        } | undefined
+        bindOfficialSidechatFork(namespace === undefined
+          ? undefined
+          : sessionId => namespace.fork({ sessionId }) as never)
+      }
+      bind()
+      const off = scoped.on('internal/service', (name: string) => { if (name === 'remote.sidechat') bind() })
+      return () => { off(); bindOfficialSidechatFork(undefined) }
+    })
+    return () => { void handle.dispose() }
+  }, 'dsh-better-sidebar: official side-chat Remote')
+  // Cover the OFFICIAL Timeline tab's body (`sidebar.right.pane.tab` keyed at
+  // `@deepseek-ai/dsh-timeline`, priority -1) when enabled in settings.
+  ctx.effect(
+    () => registerOfficialTimelineCover(ctx, sidebarStore),
+    'dsh-better-sidebar: official timeline cover',
   )
   ctx.effect(() => {
     let active = true
@@ -302,12 +337,6 @@ export function apply(ctx: Context): void {
         if (childId !== undefined) refresh.track(request, { ...result, deliveryId: childId })
       } else {
         refresh.track(request, result)
-        // A profile-delivered side chat is a plugin-side subagent thread; the
-        // official engine owns its own fork flow, so this legacy delivery only
-        // opens when the subagent engine is in force.
-        if (request.target === 'side' && result.deliveryId !== undefined && !sidechatUsesOfficialEngine(ctx)) {
-          openSelectionSidechat(ctx, request.sessionId, result.deliveryId)
-        }
       }
       return result
     })

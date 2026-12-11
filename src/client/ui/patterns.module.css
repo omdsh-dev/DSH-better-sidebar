@@ -489,6 +489,54 @@
   .actionFooter { min-height: 44px; }
 }
 
+/* ── Callout ────────────────────────────────────────────────────────────── */
+
+.callout {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-sidebar-space-1);
+  min-width: 0;
+  padding: var(--ds-sidebar-space-2) var(--ds-sidebar-space-3);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+}
+
+.callout[data-tone='business'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 26%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 5%, var(--dsw-alias-bg-base));
+}
+.callout[data-tone='warn'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 5%, var(--dsw-alias-bg-base));
+}
+.callout[data-tone='error'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 5%, var(--dsw-alias-bg-base));
+}
+.callout[data-tone='success'] {
+  border-color: color-mix(in srgb, var(--ds-sidebar-success-ink) 26%, var(--dsw-alias-border-l1));
+  background: color-mix(in srgb, var(--ds-sidebar-success-fill) 5%, var(--dsw-alias-bg-base));
+}
+
+.calloutLabel {
+  font: var(--dsw-font-xxxs-strong-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.callout[data-tone='business'] .calloutLabel { color: var(--dsw-alias-state-business-primary); }
+.callout[data-tone='warn'] .calloutLabel { color: var(--dsw-alias-state-warn-primary); }
+.callout[data-tone='error'] .calloutLabel { color: var(--dsw-alias-state-error-primary); }
+.callout[data-tone='success'] .calloutLabel { color: var(--ds-sidebar-success-ink); }
+
+.calloutBody {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ── Disclosure ─────────────────────────────────────────────────────────── */
 
 .disclosure {

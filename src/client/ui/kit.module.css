@@ -295,6 +295,13 @@
   color: var(--dsw-alias-label-primary);
 }
 
+.dialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-sidebar-space-3);
+  min-width: 0;
+}
+
 @media (pointer: coarse) {
   .confirmAction { min-height: 44px; }
   .confirmContent > div:first-child > button { width: 44px; height: 44px; }
@@ -304,6 +311,9 @@
 
 .statusBadge {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 0 4px;
   border-radius: 2px;
   font: var(--dsw-font-xxxs-strong-11);
@@ -311,16 +321,51 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-.statusBadge[data-tone='modified'] { color: var(--dsw-alias-state-warn-primary); }
-.statusBadge[data-tone='added'] { color: var(--dsw-alias-state-success-primary); }
-.statusBadge[data-tone='untracked'] { color: var(--dsw-alias-state-success-primary); }
-.statusBadge[data-tone='deleted'] { color: var(--dsw-alias-state-error-primary); }
-.statusBadge[data-tone='renamed'] { color: var(--dsw-alias-state-business-primary); }
-.statusBadge[data-tone='conflict'] { color: var(--dsw-alias-state-error-primary); }
+.statusBadgeLeading {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.statusBadgeSoft {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+}
+
+.statusBadge[data-tone='modified'],
+.statusBadge[data-tone='warn'] { color: var(--dsw-alias-state-warn-primary); }
+.statusBadge[data-tone='added'],
+.statusBadge[data-tone='untracked'],
+.statusBadge[data-tone='success'] { color: var(--ds-sidebar-success-ink); }
+.statusBadge[data-tone='deleted'],
+.statusBadge[data-tone='conflict'],
+.statusBadge[data-tone='error'] { color: var(--dsw-alias-state-error-primary); }
+.statusBadge[data-tone='renamed'],
+.statusBadge[data-tone='write'],
+.statusBadge[data-tone='business'] { color: var(--dsw-alias-state-business-primary); }
 .statusBadge[data-tone='read'] { color: var(--dsw-alias-state-success-primary); }
-.statusBadge[data-tone='write'] { color: var(--dsw-alias-state-business-primary); }
 .statusBadge[data-tone='edit'] { color: var(--dsw-alias-state-warn-primary); }
 .statusBadge[data-tone='neutral'] { color: var(--dsw-alias-label-tertiary); }
+
+.statusBadgeSoft[data-tone='business'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 30%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-bg-base));
+}
+.statusBadgeSoft[data-tone='success'] {
+  border-color: color-mix(in srgb, var(--ds-sidebar-success-ink) 28%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--ds-sidebar-success-fill) 9%, var(--dsw-alias-bg-base));
+}
+.statusBadgeSoft[data-tone='warn'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 32%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, var(--dsw-alias-bg-base));
+}
+.statusBadgeSoft[data-tone='error'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, var(--dsw-alias-bg-base));
+}
 
 /* The one download affordance (kit.tsx’s DownloadLink): a bordered pill in a
    fallback pane, or the underlined escape hatch inside a notice bar. */
