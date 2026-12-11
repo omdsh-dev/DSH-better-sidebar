@@ -268,14 +268,14 @@ const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
   },
 ]
 
-/** `src/client` 下的 .ts/.tsx（跳过惰性 chunk 目录：它们不是常驻面；跳过
+/** `src/client` 下的 .ts/.tsx（默认跳过惰性 chunk 目录：轮询面不在那里；跳过
  * `*.generated.ts`：构建产出的资产（如内联的 mermaid UMD）不是手写源码）。 */
-function clientSources(dir: string, out: string[] = []): string[] {
+function clientSources(dir: string, out: string[] = [], includeChunks = false): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (entry.name === 'chunks') continue
-      clientSources(path, out)
+      if (entry.name === 'chunks' && !includeChunks) continue
+      clientSources(path, out, includeChunks)
     } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.generated.ts')) {
       out.push(path)
     }
@@ -307,6 +307,84 @@ describe('steady state: the recurring-timer inventory is explicit', () => {
         source.includes(entry.gate),
         `${entry.file} is declared as gated by "${entry.gate}" (${entry.why}) but no longer mentions it`,
       ).toBe(true)
+    }
+  })
+})
+
+// ── rAF 清单（静态绊线：#1355） ─────────────────────────────────────────────
+/**
+ * 客户端每一个 `requestAnimationFrame(` 站点都要在这里登记，并写明它属于哪一类：
+ *   - `one-shot`：一次性请求（拖拽合帧、布局后补一次测量），跑完即止；
+ *   - `bounded`：有界动画（tween / glide），自带终点，代价随时长封顶；
+ *   - `resident`：常驻循环——**必须**经 `createFrameLoop`（60/s 预算 + 隐藏停跑），
+ *     因此它不会以裸 rAF 站点的形态出现，而是在下面的常驻清单里登记归属。
+ *
+ * 理由见 #1355：自调度的 rAF 循环按面板刷新率跑，300 Hz 屏上就是每秒 300 次；一次性
+ * 请求与有界动画各有自己的契约（延迟 / 平滑），只有常驻循环的代价必须与面板解耦。
+ * 新增站点而不更新清单 → 红；把常驻循环改回裸 rAF → 红（站点数先变，归属清单再兜底）。
+ * 守卫自身（`frame-loop.ts`）持有 rAF 链，不是「消费方」，故不参与本清单。
+ */
+const FRAME_SITE_LEDGER: Array<{
+  file: string
+  sites: number
+  kind: 'one-shot' | 'bounded' | 'resident'
+  why: string
+}> = [
+  { file: 'Sidebar.tsx', sites: 2, kind: 'one-shot', why: 'visualViewport 尺寸合帧 + 拖拽高度合帧，都是一帧内只跑一次的合帧器' },
+  { file: 'TextEditor.tsx', sites: 7, kind: 'one-shot', why: '滚动位置还原标志、行跳转后的二次 measure 与按钮触发的定位：每次导航各跑一次' },
+  { file: 'TasksGraph.tsx', sites: 2, kind: 'bounded', why: 'fit glide：progress < 1 才续帧，跑满即停' },
+  { file: 'tasks-layout-tween.ts', sites: 2, kind: 'bounded', why: '任务卡布局 tween：同上，进度到 1 即停' },
+  { file: 'breakpoints.ts', sites: 1, kind: 'one-shot', why: 'resize 合帧：frame === null 时才登记，回调里清空' },
+  { file: 'frame-batcher.ts', sites: 1, kind: 'one-shot', why: '指针合帧器：每串事件一帧，flushNow / dispose 取消' },
+  { file: 'index.tsx', sites: 1, kind: 'one-shot', why: '宿主几何探针跑一次；探针之后常驻的降级同步循环走 createFrameLoop' },
+  { file: 'sidebar/use-center-column.ts', sites: 1, kind: 'one-shot', why: 'MutationObserver 合帧：locateFrame 非空即跳过' },
+  { file: 'ui/use-scroll-load.ts', sites: 1, kind: 'one-shot', why: '布局后补一次可见性复查，卸载时取消' },
+]
+
+/** 常驻循环的归属：这里的自调度循环必须经 `createFrameLoop`，不得裸写 rAF。 */
+const RESIDENT_LOOP_LEDGER: Array<{ file: string; why: string }> = [
+  {
+    file: 'index.tsx',
+    why: '宿主角落降级同步：每趟都读布局（getBoundingClientRect + 祖先 zoom 计算样式走查），跑在 createFrameLoop 的 60/s 预算里',
+  },
+]
+
+describe('steady state: every frame request is classified', () => {
+  const root = join(process.cwd(), 'src/client')
+  const guard = 'frame-loop.ts'
+  const posix = (path: string): string => relative(root, path).split(sep).join('/')
+  /** 每个文件的裸 rAF 站点数（守卫自身除外）。 */
+  const sites = (): Record<string, number> => {
+    const found: Record<string, number> = {}
+    for (const path of clientSources(root, [], true)) {
+      if (posix(path).endsWith(guard)) continue
+      const count = readFileSync(path, 'utf8').split('requestAnimationFrame(').length - 1
+      if (count > 0) found[posix(path)] = count
+    }
+    return found
+  }
+
+  it('every requestAnimationFrame site is declared with its kind', () => {
+    const declared: Record<string, number> = {}
+    for (const entry of FRAME_SITE_LEDGER) declared[entry.file] = entry.sites
+    expect(
+      sites(),
+      'a new frame request must be declared in FRAME_SITE_LEDGER with its kind (one-shot / bounded / resident)',
+    ).toEqual(declared)
+  })
+
+  it('the ledger stays honest: a resident loop goes through the guard, and nothing else does', () => {
+    const guarded = clientSources(root, [], true)
+      .filter(path => !posix(path).endsWith(guard))
+      .filter(path => readFileSync(path, 'utf8').includes('createFrameLoop('))
+      .map(posix)
+      .sort()
+    expect(
+      guarded,
+      'a resident frame loop must be declared in RESIDENT_LOOP_LEDGER and run behind createFrameLoop',
+    ).toEqual(RESIDENT_LOOP_LEDGER.map(entry => entry.file).sort())
+    for (const entry of RESIDENT_LOOP_LEDGER) {
+      expect(readFileSync(join(root, entry.file), 'utf8'), entry.why).toContain('createFrameLoop(')
     }
   })
 })

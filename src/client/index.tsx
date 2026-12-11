@@ -14,6 +14,7 @@ import type { Context } from '../context-types.ts'
 import { createSidebarStore } from './state.ts'
 import { createBetterSidebarService, matchUrlTarget } from './service.ts'
 import { revalidateChunksOnReactivate, setChunkModuleSystem } from './chunk-loader.ts'
+import { createFrameLoop, type FrameLoop } from './frame-loop.ts'
 import { registerBuiltins } from './builtins/index.ts'
 import { Sidebar } from './Sidebar.tsx'
 import { WindowHost, registerWindowSidebarSurface } from './windows/index.ts'
@@ -399,11 +400,18 @@ export function apply(ctx: Context): void {
       let mounted = false
       let bodyObserver: MutationObserver | undefined
       let hostCheckFrame: number | null = null
+      /** The degraded-mode viewport sync (see scheduleHostCheck), while it runs. */
+      let hostSync: FrameLoop | undefined
+      const stopHostSync = (): void => {
+        hostSync?.stop()
+        hostSync = undefined
+      }
       const unmount = (): void => {
         if (!mounted) return
         mounted = false
         bodyObserver?.disconnect()
         bodyObserver = undefined
+        stopHostSync()
         if (hostCheckFrame !== null) {
           cancelAnimationFrame(hostCheckFrame)
           hostCheckFrame = null
@@ -428,9 +436,15 @@ export function apply(ctx: Context): void {
       /** One-shot geometry self-check: if the host page transforms
        *  <html>/<body> itself (exotic shells), a fixed panel host would
        *  track the transformed box instead of the viewport. Flip the
-       *  degraded mode and pin the host to the viewport every frame until
-       *  the ancestor transform is actually gone. The normal path (no
-       *  page-level transform) never runs the sync loop. */
+       *  degraded mode and pin the host to the viewport until the ancestor
+       *  transform is actually gone. The normal path (no page-level
+       *  transform) never runs the sync loop.
+       *
+       *  The sync is a RESIDENT loop that reads layout on every pass
+       *  (getBoundingClientRect + a computed-zoom walk up the ancestor chain),
+       *  so it runs behind `createFrameLoop`: an uncapped one forces layout at
+       *  the panel's refresh rate — five times the work for the same answer on
+       *  a 300 Hz display (#1355). */
       const scheduleHostCheck = (): void => {
         hostCheckFrame ??= requestAnimationFrame(() => {
           hostCheckFrame = null
@@ -463,7 +477,7 @@ export function apply(ctx: Context): void {
           // our correction applies would otherwise look "fixed" and the
           // offset would return immediately (CR #232 P1).
           let applied = { x: 0, y: 0 }
-          const sync = (): void => {
+          const sync = (): boolean => {
             const r = layer.getBoundingClientRect()
             const rawLeft = r.left - applied.x
             const rawTop = r.top - applied.y
@@ -471,16 +485,18 @@ export function apply(ctx: Context): void {
               && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - expectedHeight()) <= 1) {
               layer.removeAttribute('data-dsh-panel-host-degraded')
               layer.style.transform = ''
-              return
+              return false
             }
             const next = { x: -rawLeft, y: -rawTop }
             if (next.x !== applied.x || next.y !== applied.y) {
               applied = next
               layer.style.transform = `translate(${applied.x}px, ${applied.y}px)`
             }
-            hostCheckFrame = requestAnimationFrame(sync)
+            return true
           }
-          hostCheckFrame = requestAnimationFrame(sync)
+          stopHostSync()
+          hostSync = createFrameLoop(sync)
+          hostSync.start()
         })
       }
       const mount = (): void => {
