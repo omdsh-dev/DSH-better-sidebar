@@ -278,6 +278,15 @@ export function useHostFeeds(feeds: {
    * phone the Tasks page costs the whole screen, and the reader has not asked
    * for it. The viewport is read when the trigger FIRES, like the park gate.
    *
+   * SETTINGS: the store starts on the schema defaults, where BOTH auto-open
+   * switches are ON, and only learns the user's values once the boot settings
+   * read lands. Until then this trigger refuses to act
+   * (`store.isPrefsReady()`): a remote / tablet client can spend seconds on
+   * that read, and a session-list transition inside the window used to pop the
+   * Tasks page open although the switch was OFF (#923 — measured on a 1024 px
+   * tablet with no gesture). The transition is DROPPED, not replayed: after the
+   * read lands it no longer describes new work.
+   *
    * The decision is DEBOUNCED (AUTO_OPEN_DEBOUNCE_MS): a Side Chat thread
    * is also a subagent-origin child, and its 'Side: ' title lands one frame
    * after its origin — an immediate check would misread that first frame as
@@ -297,6 +306,7 @@ export function useHostFeeds(feeds: {
     const timer = window.setTimeout(() => {
       autoOpenPendingRef.current = null
       if (!detectNewDirectSubagent(baseline, ctx.sessions.list.getSnapshot(), sessionId)) return
+      if (!store.isPrefsReady()) return
       if (!store.getPrefs().autoOpenSubagent) return
       if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth)) return
       if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false) return
@@ -326,6 +336,12 @@ export function useHostFeeds(feeds: {
    * MOBILE: `mobileNoAutoOpen` suppresses this one too on a narrow viewport
    * (one switch for both triggers — a phone should not be taken over by either
    * kind of background work).
+   *
+   * SETTINGS: like the subagent trigger, this one refuses to act until the boot
+   * settings read has landed (`store.isPrefsReady()`) — the store's seed
+   * defaults have `autoOpenJobs` ON, and a tablet / remote client sits on them
+   * for seconds while the settings route answers (#923). The event is dropped,
+   * not replayed.
    *
    * The roster is PUSHED by the host's own client jobs service: one
    * reference-counted `watchRows` stream for the current session replaces the
@@ -361,6 +377,7 @@ export function useHostFeeds(feeds: {
     jobBaselineRef.current = rows
     if (prev === undefined) return
     if (!detectNewJob(prev, rows, jobWatchStartRef.current)) return
+    if (!store.isPrefsReady()) return
     if (!store.getPrefs().autoOpenJobs) return
     if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth)) return
     if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false) return

@@ -1092,4 +1092,14 @@ describe('session-state retention (v0.26.x)', () => {
     expect(store.getSessionStates()).toBe(after)
     expect(after.get('s2')?.expanded).toEqual(['/x'])
   })
+
+  it('reports the side card prefs ready only after a settings document is applied', () => {
+    // The seed defaults have both auto-open switches ON; a false readiness flag
+    // is how the background triggers tell "not the user's choice yet" from
+    // "the user chose defaults" (#923).
+    const store = createSidebarStore()
+    expect(store.isPrefsReady()).toBe(false)
+    store.setPrefs(store.getPrefs())
+    expect(store.isPrefsReady()).toBe(true)
+  })
 })

@@ -6,6 +6,9 @@
 
 ### Unreleased
 
+- 🩹 **The right column no longer opens itself on the default preferences before the settings read lands** ([#923](https://github.com/omdsh-dev/DSH-better-sidebar/issues/923)): both "auto-open on a new subagent / new background job" switches default to ON, while a remote or tablet client spends seconds fetching the settings document. A task-list change inside that window expanded the Tasks page for users who had turned the switch OFF — measured on a 1024 px tablet with no gesture. The two auto-open triggers now decide only after the settings read has settled; a change observed during the window is dropped rather than surfaced late, and a failed read still falls back to the defaults. The switches and the narrow/wide behaviour are unchanged.
+  - 🧪 Tests: `tests/sidebar-auto-activation.spec.tsx` covers "no activation while the read is in flight", "the in-flight change is not replayed", and "the resolved switch still decides"; `tests/state.spec.ts` pins that readiness flips only when a real settings document is applied.
+
 - 🩹 **Branch switching in the Git panel works again** ([#1362](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1362)): switching ran `git checkout --end-of-options <branch>`, but `checkout` does not implement that sentinel — on 2.43.0 both operands were rejected as pathspecs, so no branch could be switched. It now uses `git switch --end-of-options <branch>`, the subcommand that owns branch switching and the sentinel; a `-`-prefixed branch name still stays an operand and can never be parsed as an option.
   - 🧪 Tests: a new `tests/git-checkout.spec.ts` pins the argv handed to git — branch switching must be `switch --end-of-options`, with `-f` still after the sentinel — so the regression is caught without an old git binary.
 
