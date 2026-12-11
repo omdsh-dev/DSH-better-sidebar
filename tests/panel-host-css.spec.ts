@@ -161,22 +161,40 @@ describe('mermaid zoom modal surface css (issue #683)', () => {
 })
 
 describe('bottom workbench vs host right-panel fullscreen', () => {
-  /** Body of the fullscreen-collapse rule, up to the un-indented closing brace. */
+  /** 收起规则的声明体（到顶格 `}` 为止）。 */
   const fullscreenRule = stripComments(css).match(
-    /body:has\(\[data-sidebar-right-panel="fullscreen"\]\) \.bottomPanel \{([\s\S]*?)\n\}/,
+    /body\[data-dsh-sidebar-fullscreen\] \.bottomPanel \{([\s\S]*?)\n\}/,
   )?.[1]
+
+  /** 把宿主的 `data-sidebar-right-panel` 搬成 body 标签的唯一搬运工。 */
+  const flagModule = readFileSync('src/client/sidebar/right-panel-fullscreen.ts', 'utf8')
+  /** 装它/卸它的那一侧：侧栏外壳。 */
+  const shell = readFileSync('src/client/Sidebar.tsx', 'utf8')
 
   it('collapses the workbench while the host right panel is fullscreen', () => {
     expect(fullscreenRule, 'a fullscreen-collapse rule must exist').toBeDefined()
     expect(fullscreenRule, 'slide it off-screen').toMatch(/transform:\s*translateY\(102%\)/)
     expect(fullscreenRule, 'make it non-interactive').toMatch(/pointer-events:\s*none/)
     expect(fullscreenRule, 'hide it from view').toMatch(/visibility:\s*hidden/)
+    // 主语是 body 上的**布尔标签**，不是 `body:has(...)`：后者对每一次 DOM 变更
+    // 都要重新求值（issue #1365）。标签的判据仍然是宿主的 panel 属性，
+    // 与旧规则的匹配条件逐字一致。
+    expect(stripComments(css)).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
+    expect(stripComments(css), 'the :has() form must not come back').not.toContain('body:has(')
+    expect(flagModule).toContain("data-sidebar-right-panel")
+    expect(flagModule).toContain('="fullscreen"')
+    expect(shell).toContain('installRightPanelFullscreenFlag()')
   })
 
   it('restores the original open state on exit by only changing visuals, never store state', () => {
     // The rule is pure CSS: it never touches bottomOpen, so no remember/restore
     // bookkeeping is needed and leaving fullscreen simply stops the rule applying.
     expect(fullscreenRule).not.toMatch(/bottomOpen/)
-    expect(stripComments(css)).toContain('data-sidebar-right-panel="fullscreen"')
+    // 退出全屏 = 那个标签被摘掉：搬运工只在宿主的属性变化时重写它，且在答案变化
+    // 时才动 DOM（写与摘走同一条判断），所以工作台连同原展开状态一起回来。
+    expect(flagModule).toContain('setAttribute(FULLSCREEN_BODY_ATTR')
+    expect(flagModule).toContain('removeAttribute(FULLSCREEN_BODY_ATTR)')
+    // 卸载（侧栏换掉 / 插件停用）也要摘干净，否则工作台会永久收起。
+    expect(flagModule).toContain('watcher.disconnect()')
   })
 })
