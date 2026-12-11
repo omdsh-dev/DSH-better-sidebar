@@ -170,7 +170,7 @@
 .cardText { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 4px; }
 .cardTitle { min-width: 0; font-weight: 500; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .cardDesc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
-/* A read-only inventory row (a type the host owns, #874): it carries no switch,
+/* A read-only inventory row (a type the host owns, issue 874): it carries no switch,
    so its title stays secondary to the switchable cards above it. */
 .cardHost .cardTitle { color: var(--dsw-alias-label-secondary); }
 .addCard {
