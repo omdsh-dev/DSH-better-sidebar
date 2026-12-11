@@ -199,6 +199,7 @@ export const ja: Record<string, string> = {
   deleteSelected: '選択項目を削除',
   deleteSelectedTitle: '選択した {count} 件を削除しますか？',
   deleteSelectedDesc: 'これらのファイルとフォルダーは完全に削除され、元に戻せません。',
+  collapseToParent: '親フォルダーまで折りたたむ',
   newFolder: '新しいフォルダー',
   newFolderPlaceholder: 'フォルダー名',
   newFolderInvalid: 'フォルダー名が無効です',

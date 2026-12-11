@@ -6,6 +6,8 @@
 
 ### Unreleased
 
+- **Collapse to parent in the file tree** ([#1363](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1363)): right-click a nested folder to collapse its visible parent, including compact folder chains, while preserving expansion state elsewhere and in descendants.
+
 - 🩹 **UTF-16/UTF-32 paged previews render correctly on the first open** ([#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)): the first page keeps complete encoded line breaks, so later pages start on character boundaries and show the same content before and after a refresh.
 
 - **Reduce layout work in background editors.** The plugin pauses its size observers and layout measurements for hidden native editor tabs. Returning to a tab remeasures it and keeps unsaved edits. [#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)

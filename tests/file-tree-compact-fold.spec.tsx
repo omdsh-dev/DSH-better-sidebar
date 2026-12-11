@@ -221,6 +221,57 @@ afterEach(() => {
 })
 
 describe('FileTree breadcrumb folding', () => {
+  it('collapses the entire visible parent chain from a nested directory menu', async () => {
+    fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
+      levels: paths.map(path => path === '/tmp/a/b/c'
+        ? { path, entries: [dir('/tmp/a/b/c/nested'), file('/tmp/a/b/c/leaf.txt')], truncated: false }
+        : levelOf(path)),
+    }))
+    harness = mountTree(['/tmp/a', '/tmp/a/b', '/tmp/a/b/c'])
+    await flush()
+    openMenu(harness.container, 'nested')
+    clickMenuitem('Collapse to parent')
+    expect(harness.toggled).toEqual(['/tmp/a', '/tmp/a/b', '/tmp/a/b/c'])
+    harness.rerender([])
+    await flush()
+    expect(rowLabels(harness.container).some(label => label.includes('nested'))).toBe(false)
+    expect(rowLabels(harness.container).some(label => label.includes('a/b/c'))).toBe(true)
+  })
+
+  it('collapses only the immediate ordinary parent without changing siblings or descendants', async () => {
+    const levels = {
+      '/tmp': [dir('/tmp/a'), dir('/tmp/sibling')],
+      '/tmp/a': [dir('/tmp/a/b'), file('/tmp/a/a.txt')],
+      '/tmp/a/b': [dir('/tmp/a/b/c'), file('/tmp/a/b/b.txt')],
+      '/tmp/a/b/c': [file('/tmp/a/b/c/leaf.txt')],
+      '/tmp/sibling': [file('/tmp/sibling/other.txt')],
+    } as Record<string, unknown[]>
+    fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
+      levels: paths.map(path => ({ path, entries: levels[path] ?? [], truncated: false })),
+    }))
+    const expanded = ['/tmp/a', '/tmp/a/b', '/tmp/a/b/c', '/tmp/sibling']
+    harness = mountTree(expanded)
+    await flush()
+    openMenu(harness.container, 'c')
+    clickMenuitem('Collapse to parent')
+    expect(harness.toggled).toEqual(['/tmp/a/b'])
+    harness.rerender(expanded.filter(path => path !== '/tmp/a/b'))
+    await flush()
+    expect(rowLabels(harness.container).some(label => label.startsWith('c'))).toBe(false)
+    expect(rowLabels(harness.container).some(label => label.includes('a.txt'))).toBe(true)
+    expect(rowLabels(harness.container).some(label => label.includes('other.txt'))).toBe(true)
+  })
+
+  it('does not offer parent collapse on the root, a top-level folded row or a file', async () => {
+    harness = mountTree()
+    await flush()
+    for (const name of ['tmp', 'a/b/c', 'readme.md']) {
+      openMenu(harness.container, name)
+      expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent))
+        .not.toContain('Collapse to parent')
+    }
+  })
+
   it('folds a singleton chain into ONE a/b/c row and preloads the collapsed links', async () => {
     harness = mountTree()
     await flush()

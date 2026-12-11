@@ -190,6 +190,7 @@ export const es: Record<string, string> = {
   deleteSelected: "Eliminar seleccionados",
   deleteSelectedTitle: "¿Eliminar {count} elementos seleccionados?",
   deleteSelectedDesc: "Estos archivos y carpetas se eliminarán de forma permanente. Esta acción no se puede deshacer.",
+  collapseToParent: 'Contraer hasta la carpeta superior',
   newFolder: "Nueva carpeta",
   newFolderPlaceholder: "Nombre de la carpeta",
   newFolderInvalid: "Nombre de carpeta no válido",

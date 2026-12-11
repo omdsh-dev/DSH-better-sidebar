@@ -197,6 +197,7 @@ export const ru: Record<string, string> = {
   deleteSelected: 'Удалить выбранное',
   deleteSelectedTitle: 'Удалить выбранные элементы ({count})?',
   deleteSelectedDesc: 'Эти файлы и папки будут удалены безвозвратно. Отменить это действие нельзя.',
+  collapseToParent: 'Свернуть до родительской папки',
   newFolder: 'Новая папка',
   newFolderPlaceholder: 'Имя папки',
   newFolderInvalid: 'Недопустимое имя папки',
