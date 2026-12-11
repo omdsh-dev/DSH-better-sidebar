@@ -21,9 +21,10 @@
 }
 .hint { color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); }
 .scroll { flex: 1; min-height: 0; overflow: auto; }
-/* A commit row is ONE 28px line — rail, ref pills, subject (the GitLens-style
-   picture): author, date and hash live in the details card, with the tooltip
-   still carrying them. Selected and hover use the shared active and hover fills. */
+/* A commit row is ONE 28px line — rail, ref pills, subject, then the author
+   and relative time pinned to the trailing edge (the GitLens-style picture):
+   the exact timestamp, hash and full message live in the cards. Selected and
+   hover use the shared active and hover fills. */
 .row { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; height: 28px; padding: 0 8px 0 4px; border: 0; text-align: start; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer; }
 .row[aria-pressed="true"] { background: var(--dsw-alias-interactive-bg-active); }
 .row:hover { background: var(--dsw-alias-interactive-bg-hover); }
@@ -46,6 +47,9 @@
    same-coloured pills on one commit; border and text come from the lane. */
 .ref[data-tone="head"] { background: var(--dsw-alias-interactive-bg-active); }
 .subject { flex: 1; min-width: 0; padding-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-primary); }
+/* The trailing `author · time` column: muted and capped, so a long author name
+   cannot starve the subject, and it ellipsizes instead of wrapping in a row. */
+.rowMeta { flex: 0 1 auto; min-width: 0; max-width: 40%; padding-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--dsw-font-xxxs-11); color: var(--dsw-alias-label-tertiary); }
 .notice { padding: 8px 12px; }
 
 /* ── Floating card (commit hover) ────────────────────────────────────────── */
