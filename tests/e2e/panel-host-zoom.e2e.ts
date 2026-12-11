@@ -42,8 +42,8 @@ const mount = async (page: import('@playwright/test').Page, styles: string) => {
     ${rules}</style><div id="root"><div data-dsh-panel-host></div></div>
     <script>let host = document.querySelector('#root'); let hostCheckFrame = null;
     ${guard}
-    // The production mount keeps these two lines beside `unmount()`; the slice
-    // above starts at `scheduleHostCheck`, so the page supplies the same
+    // The production mount keeps these two lines beside unmount(); the slice
+    // above starts at scheduleHostCheck, so the page supplies the same
     // two-line lifecycle instead of the file's own.
     let hostSync = null;
     const stopHostSync = () => { if (hostSync !== null) hostSync.stop(); hostSync = null };
