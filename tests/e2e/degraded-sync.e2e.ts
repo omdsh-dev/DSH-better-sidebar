@@ -103,14 +103,30 @@ test('measure: the resident viewport sync runs at the frame budget, not at the p
 
   // Degraded mode is the probe's decision, taken once on mount; wait for it
   // rather than assuming, and fail loudly if the forced transform never reached
-  // the probe (the numbers below would then mean nothing).
+  // the probe (the numbers below would then mean nothing). The polled value is
+  // JSON so a failure prints what the page actually saw — layer present or not,
+  // the rect the probe would have judged, and the viewport it compared against.
   await expect
     .poll(
-      async () => page.evaluate(() =>
-        document.querySelector('[data-dsh-panel-host]')?.hasAttribute('data-dsh-panel-host-degraded') ?? false),
+      async () => page.evaluate(() => {
+        const layer = document.querySelector<HTMLElement>('[data-dsh-panel-host]')
+        const rect = layer === null ? null : layer.getBoundingClientRect()
+        return JSON.stringify({
+          state: layer === null
+            ? 'no-layer'
+            : layer.hasAttribute('data-dsh-panel-host-degraded') ? 'degraded' : 'ready',
+          rect: rect === null ? null : {
+            left: Math.round(rect.left),
+            top: Math.round(rect.top),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height),
+          },
+          viewport: [window.innerWidth, window.innerHeight],
+        })
+      }),
       { timeout: 30_000 },
     )
-    .toBe(true)
+    .toContain('"state":"degraded"')
 
   await page.evaluate(() => (window as unknown as { __degraded: { reset: () => void } }).__degraded.reset())
   const started = Date.now()
