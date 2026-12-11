@@ -473,6 +473,8 @@ export const de: Record<string, string> = {
   settingsShellArgsDesc: 'Explizite Shell-Startargumente, durch Leerzeichen getrennt; wenn nicht leer, ersetzen sie die Standardargumente vollständig (gleicher Vertrag wie shellArgs in der yaml)',
   settingsShellArgsPlaceholder: 'z. B. -l (leer = Standardargumente)',
   settingsTabsTitle: 'Seitenleisten-Inhalt',
+  settingsHostTabsTitle: 'Von DSH oder einem anderen Plugin bereitgestellt (hier nicht abschaltbar)',
+  settingsEditorFilesNote: 'Beim Ausschalten übernimmt wieder die integrierte Dateien-Seite von DSH',
   settingsStartPageTitle: 'Startseite',
   settingsStartPageDesc: 'Kartenzeilen, Sichtbarkeit und Reihenfolge der Startseite einstellen; diese Schalter betreffen nur die Einträge der Startseite',
   settingsGuideRowsTitle: 'Maximale Zeilen',

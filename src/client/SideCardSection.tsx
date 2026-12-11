@@ -81,7 +81,9 @@ import { AddPluginModal, type PluginKind } from './add-plugin-modal.tsx'
 import { t } from './locales.ts'
 import type { SidebarStore } from './state.ts'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './native/guide-catalog.ts'
+import { EDITOR_KIND } from './native/guide-ids.ts'
 import { orderGuideEntries } from './native/guide-layout.ts'
+import type { HostTabCatalog, HostTabEntry } from './native/host-tabs.ts'
 import { GuideOrderList } from './native/guide-order.tsx'
 import { GuideRowsInput } from './native/guide-rows.tsx'
 import type {
@@ -126,6 +128,12 @@ export interface SideCardSectionInjected {
   service: BetterSidebarService
   /** Live host guide cards; absent in harness renders that do not mount the start page. */
   guideCatalog?: NativeGuideCatalog
+  /**
+   * Live host tab types this plugin does NOT own (terminal, browser, a
+   * third-party direct registration). Absent in harness renders and hosts
+   * without the native registry; the tabs grid then lists plugin types only.
+   */
+  hostTabs?: HostTabCatalog
   /**
    * Settings wire seam. Production omits it (the plugin's own fenced route);
    * tests/exotic hosts may inject the same two calls. Both entry points share
@@ -285,6 +293,9 @@ function tabInventory(tabs: readonly TabDescriptor[]): TabDescriptor[] {
 
 /** An empty, reference-stable guide inventory for harness renders without a catalog. */
 const EMPTY_GUIDE_ENTRIES: readonly NativeGuideEntry[] = []
+
+/** An empty, reference-stable host-type inventory for renders without the registry. */
+const EMPTY_HOST_TABS: readonly HostTabEntry[] = []
 const NOOP_SUBSCRIBE = (): (() => void) => () => {}
 
 /** Viewer inventory order: priority desc (the catch-all `code` comes last). */
@@ -810,7 +821,7 @@ function sourceNeedsKey(source: ClueSourceDescriptor): string {
  * @returns the section element tree.
  */
 export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRuntime<'settings.section'>>) {
-  const { store, service, guideCatalog } = props
+  const { store, service, guideCatalog, hostTabs } = props
   const settingsId = useId()
   const settingsFace = props.settings ?? api
   const clues = props.clues ?? service.clues
@@ -866,6 +877,13 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
     ? () => EMPTY_GUIDE_ENTRIES
     : () => guideCatalog.getSnapshot()
   const guideEntries = useSyncExternalStore(subscribeGuide, snapshotGuide, snapshotGuide)
+  // The host's OWN tab types: the read-only rows of the 侧边栏内容 grid (#874).
+  // Same optional-catalog rule as the guide inventory above.
+  const subscribeHostTabs = hostTabs?.subscribe ?? NOOP_SUBSCRIBE
+  const snapshotHostTabs = hostTabs === undefined
+    ? () => EMPTY_HOST_TABS
+    : () => hostTabs.getSnapshot()
+  const hostTabEntries = useSyncExternalStore(subscribeHostTabs, snapshotHostTabs, snapshotHostTabs)
   const guideInventory = mergeGuideEntries(guideEntries, tabs, prefs.tabsEnabled)
   const orderedGuide = orderGuideEntries(guideInventory, prefs.guideOrder)
   const guideSwitchHidden: Record<string, boolean> = {}
@@ -1744,6 +1762,8 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
     enabled: boolean
     rowKey: string
     error?: string
+    /** Optional second line (the editor's files-takeover note, say). */
+    note?: string
     onToggle: (next: boolean) => void
     /** An absent handler leaves the aligned settings action disabled. */
     onOpenSettings?: () => void
@@ -1760,7 +1780,9 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
           )}
           <span className={css.cardText}>
             <span className={css.cardTitle}>{props.title}</span>
-            {props.rowKey.startsWith('viewer:') && <span className={css.cardDesc}>{props.desc}</span>}
+            {(props.note !== undefined || props.rowKey.startsWith('viewer:')) && (
+              <span className={css.cardDesc}>{props.note ?? props.desc}</span>
+            )}
           </span>
           <ToggleSwitch
             aria-label={props.title}
@@ -1785,6 +1807,30 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
   }
 
   /**
+   * One READ-ONLY card: a tab type the host or another plugin owns. The host
+   * registry only lets a registrant release its own kind — there is no
+   * per-kind visibility switch to flip — so these rows inform the reader that
+   * the page exists and that this plugin cannot turn it off (#874).
+   */
+  const renderHostCard = (entry: HostTabEntry) => {
+    const Icon = entry.icon
+    return (
+      // NO `data-settings-row`: that attribute marks a SWITCHABLE row (the
+      // mount lane asserts every such row carries exactly one toggle), and this
+      // row is deliberately an inventory entry with nothing to flip.
+      <div className={clsx(css.card, css.cardHost)} data-host-tab={entry.kind}>
+        <div className={css.cardMain} title={entry.kind}>
+          {Icon === undefined ? null : <span className={css.cardIconChip} aria-hidden="true"><Icon size={16} /></span>}
+          <span className={css.cardText}>
+            <span className={css.cardTitle}>{entry.title()}</span>
+            <span className={css.cardDesc}>{entry.kind}</span>
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+  /**
    * The tab inventory: one card per registered tab type + the dashed
    * add-plugin entry (the same cards as before the grouping refactor).
    */
@@ -1792,7 +1838,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
     <div className={css.group}>
       <h2 className={css.groupHeading}>
         <span>{t('settingsGroupTabs')}</span>
-        <span className={css.count}>{tabs.length}</span>
+        <span className={css.count}>{tabs.length + hostTabEntries.length}</span>
       </h2>
       <div className={css.grid}>
         {tabs.map(tab => (
@@ -1804,6 +1850,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
               enabled: prefs.tabsEnabled[tab.id] !== false,
               rowKey: `tab:${tab.id}`,
               error: writeErrors[`tab:${tab.id}`],
+              ...(tab.id === EDITOR_KIND ? { note: t('settingsEditorFilesNote') } : {}),
               onToggle: (next) => { onToggleTab(tab.id, next) },
               onOpenSettings: hasSettings(tab)
                 ? () => { setSettingsFor(tab) }
@@ -1811,6 +1858,16 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
             })}
           </Fragment>
         ))}
+        {/* Types this plugin does NOT own: visible, but read-only (no switch to
+            flip — see renderHostCard). One shared subheading explains why. */}
+        {hostTabEntries.length > 0 && (
+          <>
+            <div className={css.subHeading}>{t('settingsHostTabsTitle')}</div>
+            {hostTabEntries.map(entry => (
+              <Fragment key={`host:${entry.kind}`}>{renderHostCard(entry)}</Fragment>
+            ))}
+          </>
+        )}
         {/* The "add tab plugin" entry: same card size as the inventory,
             but a dashed border — it opens the TAB-registration plugin
             modal instead of toggling a feature. */}

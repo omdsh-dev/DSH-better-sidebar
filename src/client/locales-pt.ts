@@ -470,6 +470,8 @@ export const pt: Record<string, string> = {
   settingsShellArgsDesc: 'Argumentos explícitos do shell, separados por espaço; quando não vazios, substituem totalmente os padrões (mesmo contrato do shellArgs do yaml)',
   settingsShellArgsPlaceholder: 'ex.: -l (vazio = padrões)',
   settingsTabsTitle: 'Conteúdo da barra lateral',
+  settingsHostTabsTitle: 'Fornecido pelo DSH ou por outro plugin (não pode ser desativado aqui)',
+  settingsEditorFilesNote: 'Ao desativar, a página Arquivos volta à implementação integrada do DSH',
   settingsStartPageTitle: 'Página inicial',
   settingsStartPageDesc: 'Defina linhas de cartões, visibilidade e ordem da página inicial; estes interruptores afetam apenas as entradas dela',
   settingsGuideRowsTitle: 'Máximo de linhas',

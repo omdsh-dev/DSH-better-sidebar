@@ -11,6 +11,7 @@
 import { createElement } from 'react'
 import type { SidebarStore } from '../../state.ts'
 import type { NativeGuideCatalog } from '../../native/guide-catalog.ts'
+import type { HostTabCatalog } from '../../native/host-tabs.ts'
 import type { BetterSidebarService } from '../../service.ts'
 import type { BetterSidebarWindowsClientFace, WindowHandle } from '../../windows/types.ts'
 
@@ -29,6 +30,8 @@ interface OpenClueSettingsWindowOptions {
   readonly service: BetterSidebarService
   readonly group?: ClueSettingsGroup
   readonly guideCatalog?: NativeGuideCatalog
+  /** Read-only host tab types for the 侧边栏内容 grid (#874). */
+  readonly hostTabs?: HostTabCatalog
 }
 
 /**
@@ -50,6 +53,7 @@ export function openClueSettingsWindow(options: OpenClueSettingsWindowOptions): 
       service: options.service,
       initialGroup: group,
       guideCatalog: options.guideCatalog,
+      hostTabs: options.hostTabs,
     }),
   })
 }

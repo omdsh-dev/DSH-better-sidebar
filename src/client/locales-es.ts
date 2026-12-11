@@ -476,6 +476,8 @@ export const es: Record<string, string> = {
   settingsShellArgsPlaceholder: "p. ej., -l (vacío = predeterminados)",
   settingsFontSizeDesc: "Tamaño de fuente del terminal en px (9–32, predeterminado 13)",
   settingsTabsTitle: "Contenido de la barra lateral",
+  settingsHostTabsTitle: "Proporcionado por DSH u otro plugin (no se puede desactivar aquí)",
+  settingsEditorFilesNote: "Al desactivarlo, la página Archivos vuelve a la implementación integrada de DSH",
   settingsStartPageTitle: "Página de inicio",
   settingsStartPageDesc: "Elige las filas de tarjetas de la página de inicio, su visibilidad y su orden; estos interruptores solo afectan a las entradas de la página de inicio",
   settingsGuideRowsTitle: "Máximo de filas",
