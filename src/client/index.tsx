@@ -446,10 +446,19 @@ export function apply(ctx: Context): void {
        *  the panel's refresh rate — five times the work for the same answer on
        *  a 300 Hz display (#1355). */
       const scheduleHostCheck = (): void => {
-        hostCheckFrame ??= requestAnimationFrame(() => {
+        // The panel host commits with `mount()`, but this probe's frame can land
+        // BEFORE React's commit — a one-shot check that gives up on the first
+        // empty frame therefore leaves a transformed shell permanently
+        // un-degraded (the observed #1355 lane failure). Wait for the host
+        // instead, bounded, and keep the check itself one-shot otherwise.
+        let attempts = 0
+        const probe = (): void => {
           hostCheckFrame = null
           const layer = host?.querySelector<HTMLElement>('[data-dsh-panel-host]')
-          if (layer === null || layer === undefined) return
+          if (layer === null || layer === undefined) {
+            if (attempts++ < 120) hostCheckFrame = requestAnimationFrame(probe)
+            return
+          }
           // Viewport height units are scaled by CSS zoom even though the
           // fixed inset width still fits the viewport. Only normalize that
           // expected height; rect/offset ratios would also hide real transforms.
@@ -497,7 +506,8 @@ export function apply(ctx: Context): void {
           stopHostSync()
           hostSync = createFrameLoop(sync)
           hostSync.start()
-        })
+        }
+        hostCheckFrame ??= requestAnimationFrame(probe)
       }
       const mount = (): void => {
         if (mounted || disposed) return

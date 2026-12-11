@@ -30,7 +30,7 @@
 ## 3. 实施
 
 - `src/client/frame-loop.ts`（新增）：`createFrameLoop(pass, { fps, hidden })` —— 保持 rAF 链（恢复仍落在下一显示帧），但按预算丢帧；`pass` 返回 `false` 即停，`stop()` 可从 `pass` 内部调用。
-- `src/client/index.tsx`：降级视口同步改走 `createFrameLoop`，几何对齐后 `return false` 自停；卸载时 `stopHostSync()` 取消，不再留裸 `cancelAnimationFrame` 分支。
+- `src/client/index.tsx`：降级视口同步改走 `createFrameLoop`，几何对齐后 `return false` 自停；卸载时 `stopHostSync()` 取消，不再留裸 `cancelAnimationFrame` 分支。挂载探针改成「面板宿主还没渲染就下一帧再看」，上限 120 帧：原实现只看一帧，React 的提交晚一帧就永久错过降级（#1355 的 e2e lane 正是这么暴露出来的）。
 - `tests/frame-loop.spec.ts`（新增）：确定性帧驱动，把「300 Hz 下裸循环 300 趟/秒 → 守则 60 趟/秒」钉成断言，并覆盖 60 Hz 不变、144 Hz 取整、隐藏零趟、内部 `stop()`、幂等。
 - `tests/steady-state.spec.tsx`：两份清单（站点 / 归属）。
 - `tests/e2e/degraded-sync.e2e.ts`（新增，独立文件是硬约束：`launchOptions` 只能在文件作用域，放进 describe 组会被 Playwright 拒绝）：`degraded-sync` 指标——用 init script 在页面脚本之前给 `<html>` 加 `scale(0.9)` 强制降级模式，启动参数关掉 vsync 让 rAF 脱离 60 Hz，5 秒空闲窗里数**面板宿主自己的 rect 读取次数**（即那条循环的 pass 数）。
