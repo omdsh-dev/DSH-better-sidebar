@@ -54,7 +54,7 @@
 
 `tests/e2e/perf.e2e.ts` 的 `degraded-sync` 用例给出真机 pass 率与强制布局毫秒数（`PERF_SUMMARY degraded-sync 5.0s: passes=… rate=…/s forcedLayout=…ms`），断言 ≤ 75 趟/秒。
 
-本轮开发机上 `pnpm install --frozen-lockfile` 没能完成（冷装把 628 个包从 store 导入只有约 0.2–3 包/秒，多次尝试含 `--offline`，累计一个多小时 `node_modules` 仍为空），因此 **e2e lane、`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 都没跑**。这一段数字与仓库门禁一样，需要在能装依赖的机器上补。
+本轮开发机上 `pnpm install --frozen-lockfile` 没能完成（冷装把 628 个包从 store 导入只有约 0.2–3 包/秒，多次尝试含 `--offline`，累计一个多小时只写进 `node_modules/.pnpm` 约 69 MB、顶层仍没有可用的包），因此 **e2e lane、`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 都没跑**。这一段数字与仓库门禁一样，需要在能装依赖的机器上补。
 
 ## 5. 明确不做
 
