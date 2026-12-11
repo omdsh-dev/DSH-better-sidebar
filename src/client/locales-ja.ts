@@ -615,6 +615,7 @@ export const ja: Record<string, string> = {
   tasksZoomIn: '拡大',
   tasksZoomOut: '縮小',
   tasksZoomFit: 'キャンバスに合わせる',
+  tasksCanvasHint: 'スクロールか余白のドラッグで移動 ・ Ctrl＋スクロールかピンチでポインターを中心に拡大・縮小 ・ ＋／−ボタンで倍率を10ポイントずつ調整',
   tasksNodeJump: 'トランスクリプトを開く',
   tasksNodeDetail: 'ノード詳細',
   workflowRun: 'ワークフロー',

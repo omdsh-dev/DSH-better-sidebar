@@ -615,6 +615,7 @@ export const ru: Record<string, string> = {
   tasksZoomIn: 'Увеличить',
   tasksZoomOut: 'Уменьшить',
   tasksZoomFit: 'По размеру холста',
+  tasksCanvasHint: 'Сдвиг холста: прокрутите колёсико или потяните за фон · Масштабирование вокруг указателя: Ctrl + колёсико или щипок двумя пальцами · +/−: шаг 10 процентных пунктов',
   tasksNodeJump: 'Открыть транскрипт',
   tasksNodeDetail: 'Сведения об узле',
   workflowRun: 'Рабочий процесс',

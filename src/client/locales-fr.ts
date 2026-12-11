@@ -609,6 +609,7 @@ export const fr: Record<string, string> = {
   tasksZoomIn: 'Zoom avant',
   tasksZoomOut: 'Zoom arrière',
   tasksZoomFit: 'Ajuster au canevas',
+  tasksCanvasHint: 'Déplacer la vue : molette ou glisser sur le fond · Zoom centré sur le pointeur : Ctrl + molette ou pincement · +/− : 10 points de pourcentage par clic',
   tasksNodeJump: 'Ouvrir la transcription',
   tasksNodeDetail: 'Détails du nœud',
   workflowRun: 'Workflow',

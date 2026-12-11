@@ -621,7 +621,12 @@ describe('Tasks page graph interactions and team board', () => {
     unmount()
   })
 
-  it('coalesces wheel zooms into one update per animation frame without losing steps', async () => {
+  /** jsdom has no layout; a zero-size canvas deliberately ignores wheel input. */
+  function measureCanvas(canvas: HTMLElement): void {
+    Object.defineProperties(canvas, { clientWidth: { value: 400 }, clientHeight: { value: 300 } })
+  }
+
+  it('coalesces small Ctrl+wheel zooms into one update per frame without losing steps', async () => {
     const store = makeStore(snapshotWithChildren(2))
     const { container, unmount } = renderRoot(
       createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store) }),
@@ -630,18 +635,17 @@ describe('Tasks page graph interactions and team board', () => {
     const inner = canvas.querySelector('div[style*="transform"]') as HTMLElement
     const scaleOf = (style: string | null): number => Number(/scale\(([\d.]+)\)/.exec(style ?? '')?.[1] ?? NaN)
     await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
+    measureCanvas(canvas)
     const settled = inner.getAttribute('style')
     const baseScale = scaleOf(settled)
 
-    // A trackpad reports several wheel events between two frames. None may
-    // commit on its own, and the frame must apply the SUM of the deltas (the
-    // old code re-read the drawn transform for every event, so only one step
-    // survived).
-    const steps = 5
+    // Pinch reports Ctrl+wheel. Below the 6% frame budget the whole burst
+    // composes, not just the last event before paint.
+    const steps = 3
     await act(async () => {
       for (let step = 0; step < steps; step += 1) {
         canvas.dispatchEvent(new WheelEvent('wheel', {
-          deltaY: -10, clientX: 100, clientY: 100, bubbles: true, cancelable: true,
+          ctrlKey: true, deltaY: -10, clientX: 100, clientY: 100, bubbles: true, cancelable: true,
         }))
       }
     })
@@ -684,13 +688,20 @@ describe('Tasks page graph interactions and team board', () => {
     // One event per frame: the reference the coalesced frame must match.
     const sequential = mount()
     await settle()
-    // Zoom out far enough that the first step hits the pan bound (PAN_KEEP=72
-    // with a zero-width jsdom canvas), then zoom back in around the same point.
+    measureCanvas(sequential.canvas)
+    const start = transformOf(sequential.inner.getAttribute('style'))
+    // A large plain wheel pan reaches the bound; the reverse step must start
+    // from the clamped position, not from the unreachable destination.
     await act(async () => { wheel(sequential.canvas, 990) })
     await settle()
-    await act(async () => { wheel(sequential.canvas, -290) })
+    const bound = transformOf(sequential.inner.getAttribute('style'))
+    expect(bound.y).toBeLessThan(start.y)
+    expect(bound.y).toBeGreaterThan(start.y - 990)
+    await act(async () => { wheel(sequential.canvas, -24) })
     await settle()
     const stepwise = transformOf(sequential.inner.getAttribute('style'))
+    expect(stepwise.k).toBe(start.k)
+    expect(stepwise.y).toBeCloseTo(bound.y + 24, 5)
     sequential.unmount()
 
     // Both events in one frame must compose to the SAME transform. Clamping
@@ -698,7 +709,8 @@ describe('Tasks page graph interactions and team board', () => {
     // intermediate transform hit a pan bound.
     const batched = mount()
     await settle()
-    await act(async () => { wheel(batched.canvas, 990); wheel(batched.canvas, -290) })
+    measureCanvas(batched.canvas)
+    await act(async () => { wheel(batched.canvas, 990); wheel(batched.canvas, -24) })
     await settle()
     const composed = transformOf(batched.inner.getAttribute('style'))
     batched.unmount()
@@ -716,18 +728,25 @@ describe('Tasks page graph interactions and team board', () => {
     const canvas = container.querySelector('[role="group"]') as HTMLElement
     const inner = canvas.querySelector('div[style*="transform"]') as HTMLElement
     await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
+    measureCanvas(canvas)
+    const start = transformOf(inner.getAttribute('style'))
 
     await act(async () => {
+      // A wheel frame already queued when the background drag starts must not win either.
+      canvas.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -200, bubbles: true, cancelable: true }))
       canvas.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 5, clientY: 5 }))
-      window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 205, clientY: 205 }))
+      window.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 45, clientY: 45 }))
     })
     await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
     const dragged = inner.getAttribute('style')
+    expect(transformOf(dragged)).toEqual({ x: start.x + 40, y: start.y + 40, k: start.k })
 
     await act(async () => {
-      canvas.dispatchEvent(new WheelEvent('wheel', {
-        deltaY: -200, clientX: 100, clientY: 100, bubbles: true, cancelable: true,
-      }))
+      for (const ctrlKey of [false, true]) {
+        canvas.dispatchEvent(new WheelEvent('wheel', {
+          ctrlKey, deltaY: -200, clientX: 100, clientY: 100, bubbles: true, cancelable: true,
+        }))
+      }
     })
     await act(async () => { await new Promise<void>(resolve => requestAnimationFrame(() => resolve())) })
     expect(inner.getAttribute('style'), 'the pan gesture owns the transform').toBe(dragged)

@@ -2,8 +2,9 @@
  * The workflow-graph mode of the Tasks page: layered agent / workflow nodes
  * over bezier edges on a dotted grid, drag-pan from the BACKGROUND only
  * (never from a node — capturing pointers on the container retargets the
- * derived click and silently swallows node clicks), wheel zoom to the cursor,
- * dashed phase frames, fold aggregate nodes, and the bottom-right horizontal
+ * derived click and silently swallows node clicks), wheel pan and Ctrl+wheel /
+ * trackpad pinch zoom to the cursor,
+ * tinted phase frames, fold aggregate nodes, and the bottom-right horizontal
  * control cluster (view toggle / fold / zoom out / level / zoom in / fit)
  * that stays reachable in BOTH modes.
  *
@@ -23,6 +24,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -67,6 +69,13 @@ import canvasCss from './tasks-canvas.module.css'
  *  (FIT_MAX_SCALE) is what keeps a two-node tree from ballooning. */
 const ZOOM_MIN = 0.4
 const ZOOM_MAX = 2
+/** One display frame, not each wheel event, gets at most ~6% of zoom. */
+const WHEEL_ZOOM_FACTOR = 1.06
+const WHEEL_ZOOM_RATE = 0.0014
+const WHEEL_LINE_PX = 16
+/** Native controls/editors keep their own wheel behavior (nodes remain a canvas). */
+const WHEEL_NATIVE_TARGET = '[data-graph-controls], button, input, textarea, select, a[href], '
+  + '[role="slider"], [role="spinbutton"], [contenteditable]:not([contenteditable="false"])'
 /** Upper bound of the auto-fit scale (never balloon a two-node tree). */
 const FIT_MAX_SCALE = 1.3
 /** Breathing room the fit leaves around the CONTENT box, per axis. */
@@ -106,7 +115,7 @@ function totalMembers(node: TasksWorkflowNode): number {
   return total
 }
 
-/** One phase frame of a run node (the dashed box behind its members). */
+/** One phase frame of a run node (the tinted box behind its members). */
 interface PhaseFrame {
   key: string
   title: string | undefined
@@ -217,7 +226,35 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
   /** The reader moved/zoomed: stop auto-fitting over their view. */
   const touchedRef = useRef(false)
   const tfRef = useRef(tf)
-  tfRef.current = tf
+  /** Event handoffs in one frame must see the latest commit, before React paints. */
+  const commitTf = useCallback((next: ViewTransform): void => {
+    tfRef.current = next
+    setTf(next)
+  }, [])
+
+  const wheelBatcher = useRef(createFrameBatcher()).current
+  const pendingWheelRef = useRef<{ tf: ViewTransform; startK: number } | null>(null)
+  /** A newer pointer/button/fit intent wins over an unpainted wheel frame. */
+  const cancelWheel = useCallback((): void => {
+    wheelBatcher.dispose()
+    pendingWheelRef.current = null
+  }, [wheelBatcher])
+
+  const panBatcher = useRef(createFrameBatcher()).current
+  const pendingPanRef = useRef<ViewTransform | null>(null)
+  const panActiveRef = useRef(false)
+  const draggingRef = useRef(false)
+  const panCleanupRef = useRef<(() => void) | null>(null)
+  /** End pointer ownership without applying a stale queued pan. */
+  const cancelPan = useCallback((): void => {
+    panCleanupRef.current?.()
+    panCleanupRef.current = null
+    panBatcher.dispose()
+    pendingPanRef.current = null
+    panActiveRef.current = false
+    draggingRef.current = false
+    setDragging(false)
+  }, [panBatcher])
 
   /** Container width drives the sibling-band wrap (see bandColsFor). */
   const [width, setWidth] = useState(0)
@@ -279,22 +316,25 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
    * @param animate - glide instead of snapping.
    */
   const applyFit = useCallback((animate: boolean): void => {
+    // Cancel before measuring: a hidden/zero-size re-fit must still retire old input.
+    cancelWheel()
+    cancelPan()
+    stopGlide()
     const target = fitTarget()
     if (target === undefined) return
-    stopGlide()
     if (!animate || prefersReducedMotion()) {
-      setTf(target)
+      commitTf(target)
       return
     }
     const from = tfRef.current
     const started = performance.now()
     const step = (): void => {
       const progress = glideEase((performance.now() - started) / GLIDE_MS)
-      setTf(lerpTransform(from, target, progress))
+      commitTf(lerpTransform(from, target, progress))
       glideRef.current = progress < 1 ? requestAnimationFrame(step) : 0
     }
     glideRef.current = requestAnimationFrame(step)
-  }, [fitTarget, stopGlide])
+  }, [cancelPan, cancelWheel, commitTf, fitTarget, stopGlide])
 
   /** The reader's own re-fit (the ⌂ button and a background double-click). */
   const fit = useCallback((): void => { applyFit(true) }, [applyFit])
@@ -334,8 +374,8 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
 
   // A different tree is a different canvas: re-fit AND hand the view back to the
   // auto-fit, whatever the reader did to the previous one. Snapped, because the
-  // content changes wholesale.
-  useEffect(() => {
+  // content changes wholesale. Retire pending input before the new root paints.
+  useLayoutEffect(() => {
     touchedRef.current = false
     fitRef.current(false)
   }, [rootId])
@@ -361,74 +401,78 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
   }, [fit])
 
   /**
-   * Wheel zoom is applied at most once per animation frame, for the same
-   * reason the pan is: a trackpad (and a high-report-rate mouse) delivers
-   * several wheel events per display frame, and every one of them
-   * used to commit a full canvas re-render. Each event chains off the PENDING
-   * transform rather than the last drawn one, so coalescing never loses a zoom
-   * step — the old code re-read `tfRef` for every event and only one step
-   * survived the frame.
+   * Plain wheel pans; Ctrl+wheel (also trackpad pinch) zooms to the cursor.
+   * Compose/clamp every event but paint once per frame. The scale budget is
+   * relative to the FRAME'S starting scale, never a fresh 6% per event: a large
+   * delta or a burst cannot compound straight to a zoom bound.
+   * A background pointer pan owns its whole gesture, so wheel cannot race it.
    */
-  const wheelBatcher = useRef(createFrameBatcher()).current
-  const pendingWheelRef = useRef<{ x: number; y: number; k: number } | null>(null)
-  /**
-   * A background pan gesture owns the transform from pointerdown to release.
-   * Wheel zoom and the pan both commit a WHOLE transform, so a wheel mid-drag
-   * would be overwritten by the pan's next frame (or vice versa); the wheel is
-   * ignored while the gesture is live instead.
-   */
-  const panActiveRef = useRef(false)
-
-  // Wheel-zoom to cursor (non-passive: the page must not scroll).
   useEffect(() => {
     const container = containerRef.current
     if (container === null) return
     const onWheel = (event: WheelEvent): void => {
+      if (event.target instanceof Element && event.target.closest(WHEEL_NATIVE_TARGET) !== null) return
+      const cw = container.clientWidth
+      const ch = container.clientHeight
+      // Hidden canvases cannot consume gestures or give up their future auto-fit.
+      if (cw <= 0 || ch <= 0) return
       event.preventDefault()
       if (panActiveRef.current) return
-      const rect = container.getBoundingClientRect()
-      const mx = event.clientX - rect.left
-      const my = event.clientY - rect.top
-      const base = pendingWheelRef.current ?? tfRef.current
-      // Wheel deltas arrive in pixels, lines or pages depending on the device;
-      // normalise first, or a line-scrolling mouse zooms 30× slower than a
-      // trackpad (and a trackpad pinch, which reports ctrlKey, feels stuck).
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1
-      const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, base.k * Math.exp(-event.deltaY * unit * 0.0014)))
-      if (next === base.k) return
+      const unitX = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? cw : 1
+      const unitY = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? ch : 1
+      const dx = event.deltaX * unitX
+      const dy = event.deltaY * unitY
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return
+      const pending = pendingWheelRef.current
+      const base = pending?.tf ?? tfRef.current
+      const startK = pending?.startK ?? base.k
+      let next: ViewTransform
+      if (event.ctrlKey) {
+        const k = Math.min(ZOOM_MAX, startK * WHEEL_ZOOM_FACTOR,
+          Math.max(ZOOM_MIN, startK / WHEEL_ZOOM_FACTOR, base.k * Math.exp(-dy * WHEEL_ZOOM_RATE)))
+        if (k === base.k) return
+        const rect = container.getBoundingClientRect()
+        const mx = event.clientX - rect.left
+        const my = event.clientY - rect.top
+        next = { x: mx - (mx - base.x) * (k / base.k), y: my - (my - base.y) * (k / base.k), k }
+      } else {
+        if (dx === 0 && dy === 0) return
+        next = { x: base.x - dx, y: base.y - dy, k: base.k }
+      }
       touchedRef.current = true
       stopGlide()
-      // Clamp EACH composed step, not just the frame's final value: the old
-      // one-event-per-frame code clamped every step, and a later step's anchor
-      // math must start from the in-bounds transform the earlier one would
-      // have shown (otherwise coalescing changes where the zoom lands).
-      pendingWheelRef.current = clampTf({
-        x: mx - (mx - base.x) * (next / base.k),
-        y: my - (my - base.y) * (next / base.k),
-        k: next,
-      })
+      // Anchor math must start from each prior in-bounds step, even in a batch.
+      pendingWheelRef.current = { tf: clampTf(next), startK }
       wheelBatcher.schedule(() => {
-        const pending = pendingWheelRef.current
-        if (pending === null) return
+        const latest = pendingWheelRef.current
+        if (latest === null) return
         pendingWheelRef.current = null
-        setTf(clampTf(pending))
+        // A queued frame may outlive the visible size without a new wheel event.
+        if (container.clientWidth <= 0 || container.clientHeight <= 0) return
+        commitTf(clampTf(latest.tf))
       })
     }
     container.addEventListener('wheel', onWheel, { passive: false })
-    return () => { container.removeEventListener('wheel', onWheel) }
-  }, [clampTf, stopGlide, wheelBatcher])
+    return () => {
+      container.removeEventListener('wheel', onWheel)
+      cancelWheel()
+    }
+  }, [cancelWheel, clampTf, commitTf, stopGlide, wheelBatcher])
 
-  const zoomBy = useCallback((factor: number): void => {
+  /** Toolbar steps are absolute percentage points, not scale multipliers. */
+  const zoomBy = useCallback((step: number): void => {
+    cancelWheel()
+    cancelPan()
+    stopGlide()
     const container = containerRef.current
     const { x, y, k } = tfRef.current
-    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k * factor))
-    if (next === k || container === null) return
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, k + step))
+    if (next === k || container === null || container.clientWidth <= 0 || container.clientHeight <= 0) return
     touchedRef.current = true
-    stopGlide()
     const mx = container.clientWidth / 2
     const my = container.clientHeight / 2
-    setTf(clampTf({ x: mx - (mx - x) * (next / k), y: my - (my - y) * (next / k), k: next }))
-  }, [clampTf, stopGlide])
+    commitTf(clampTf({ x: mx - (mx - x) * (next / k), y: my - (my - y) * (next / k), k: next }))
+  }, [cancelPan, cancelWheel, clampTf, commitTf, stopGlide])
 
   /**
    * Drag-pan. The gesture only ever starts on the BACKGROUND: a pointerdown
@@ -457,23 +501,28 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
    * ref and the frame task reads it, so coalescing loses nothing; release
    * flushes synchronously so the final position is never dropped.
    */
-  const panBatcher = useRef(createFrameBatcher()).current
-  const pendingPanRef = useRef<{ x: number; y: number; k: number } | null>(null)
-  const draggingRef = useRef(false)
   useEffect(() => () => {
+    // No flush/state writes on unmount; remove a drag's window listeners too.
+    panCleanupRef.current?.()
+    panCleanupRef.current = null
+    panActiveRef.current = false
+    pendingPanRef.current = null
     panBatcher.dispose()
-    wheelBatcher.dispose()
-  }, [panBatcher, wheelBatcher])
+    cancelWheel()
+    stopGlide()
+  }, [cancelWheel, panBatcher, stopGlide])
 
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0) return
+    cancelWheel()
+    cancelPan()
     stopGlide()
     // Click suppression belongs to ONE gesture. A node's next pointerdown
     // must release the previous background pan before the node guard returns.
     travelRef.current = 0
     const target = event.target as HTMLElement
     if (target.closest('[data-graph-node]') !== null) return
-    if (target.closest('[data-graph-controls]') !== null) return
+    if (target.closest(WHEEL_NATIVE_TARGET) !== null) return
     const startX = event.clientX
     const startY = event.clientY
     panActiveRef.current = true
@@ -493,22 +542,27 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
         const pending = pendingPanRef.current
         if (pending === null) return
         pendingPanRef.current = null
-        setTf(clampTf(pending))
+        commitTf(clampTf(pending))
       })
     }
-    const onUp = (): void => {
+    const cleanup = (): void => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
+    }
+    const onUp = (): void => {
+      cleanup()
+      panCleanupRef.current = null
       panBatcher.flushNow()
       panActiveRef.current = false
       draggingRef.current = false
       setDragging(false)
     }
+    panCleanupRef.current = cleanup
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onUp)
-  }, [clampTf, panBatcher, stopGlide])
+  }, [cancelPan, cancelWheel, clampTf, commitTf, panBatcher, stopGlide])
 
   /** Suppress node clicks that ended a drag gesture. */
   const clickAllowed = useCallback((): boolean => travelRef.current <= CLICK_TOLERANCE_PX, [])
@@ -579,6 +633,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
         className={clsx(css.canvas, dragging && css.canvasDragging)}
         role="group"
         aria-label={t('tasksViewGraph')}
+        aria-description={t('tasksCanvasHint')}
         onPointerDown={onPointerDown}
         onDoubleClick={onDoubleClick}
       >
@@ -661,7 +716,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             return renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFoldNode)
           })}
         </div>
-        <div className={css.controls} data-graph-controls>
+        <div className={css.controls} data-graph-controls title={t('tasksCanvasHint')}>
           <ViewModeToggle mode={mode} onModeChange={onModeChange} />
           <FoldToggleButton folded={folded} onToggleFold={onToggleFold} />
           <Button
@@ -670,7 +725,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             className={css.controlBtn}
             aria-label={t('tasksZoomOut')}
             title={t('tasksZoomOut')}
-            onClick={() => { zoomBy(1 / 1.2) }}
+            onClick={() => { zoomBy(-0.1) }}
           >
             −
           </Button>
@@ -681,7 +736,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             className={css.controlBtn}
             aria-label={t('tasksZoomIn')}
             title={t('tasksZoomIn')}
-            onClick={() => { zoomBy(1.2) }}
+            onClick={() => { zoomBy(0.1) }}
           >
             +
           </Button>
