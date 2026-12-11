@@ -7,20 +7,10 @@
  * is still hydrating at page load (a detached session would otherwise fail the
  * request). Failures surface as {@link SidebarApiError} with the wire code.
  */
-import type { SidechatImageUpload } from '../sidechat-images.ts'
 import type { EditLimitReason } from '../editor-limits.ts'
 import { encodeHtmlUrl } from '../html-route.ts'
 import { hostRouteUrl } from './host-route-url.ts'
 import { resolveSidebarPath } from './paths.ts'
-import type {
-  SidechatForkPoint,
-  SidechatLiveEvent,
-  SidechatLogEvent,
-  SidechatModelCatalog,
-  SidechatModelSelection,
-  SidechatPendingInput,
-  SidechatThreadInfo,
-} from '../sidechat-core.ts'
 import type {
   SidebarCreateTeamTaskRequest,
   SidebarChildLiveView,
@@ -30,7 +20,9 @@ import type {
 } from '../context-types.ts'
 import type { WorkflowRunView } from '../workflow-runs.ts'
 import type { GitGraphOptions, GitGraphResult } from '../git-graph.ts'
+import type { GitCommitInfo } from '../git.ts'
 export type { GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch } from '../git-graph.ts'
+export type { GitCommitInfo } from '../git.ts'
 
 /** One wire failure. */
 export class SidebarApiError extends Error {
@@ -505,6 +497,8 @@ export const api = {
     fetchUpload<{ path: string; size: number }>(scope, dir, relativePath, body, signal),
   gitWorktrees: (scope: SessionScope, signal?: AbortSignal) =>
     call<GitWorktree[]>('git.worktrees', scopePayload(scope, {}), signal),
+  gitInit: (scope: SessionScope) =>
+    call<{ ok: true }>('git.init', scopePayload(scope, {})),
   gitStatus: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<GitStatusResult>('git.status', gitPayload(scope, worktree, {}), signal),
   gitDiff: (scope: SessionScope, path: string | undefined, staged: boolean, worktree?: string, signal?: AbortSignal) =>
@@ -557,6 +551,11 @@ export const api = {
   /** Full patch text of one commit (diff display for the history rows). */
   gitCommitDiff: (scope: SessionScope, hash: string, worktree?: string, signal?: AbortSignal) =>
     call<{ diff: string }>('git.commit-diff', gitPayload(scope, worktree, { hash }), signal),
+  /** Metadata of ONE commit (message, author, parents, refs), the shape the
+   *  details card renders. The graph page carries it for its own rows; a
+   *  history row asks the host for it. */
+  gitCommitInfo: (scope: SessionScope, hash: string, worktree?: string, signal?: AbortSignal) =>
+    call<GitCommitInfo>('git.commit-info', gitPayload(scope, worktree, { hash }), signal),
   /** One file's content at a revision (`git show <rev>:<path>`); null when the
    *  revision has no such path. The diff views' on-demand hunk-fold expansion
    *  reads both sides' full contents through this. */
@@ -613,71 +612,6 @@ export const api = {
   /** CAS-mutate one shared task; a stale revision yields `team-conflict`. */
   teamsTaskUpdate: (rootSessionId: string, req: TeamsTaskUpdateRequest) =>
     writeTask('teams.taskUpdate', { rootSessionId, ...req }),
-  /** Create a Side Chat thread: a child session seeded with the parent's
-   *  full log up to now. Empty question = immediate create (Codex-style):
-   *  the thread opens empty, the first prompt carries the boundary. */
-  sidechatStart: (sessionId: string, question?: string) =>
-    call<{ childId: string }>('sidechat.start', { sessionId, question: question ?? '' }),
-  /** Deliver one follow-up message to a Side Chat thread. */
-  sidechatPrompt: (childId: string, text: string, images?: readonly SidechatImageUpload[]) =>
-    call<{ accepted: true; messageId: string }>('sidechat.prompt', { childId, text, ...(images === undefined || images.length === 0 ? {} : { images }) }),
-  /** Abort a Side Chat thread's running turn (queued work is preserved). */
-  sidechatCancel: (childId: string) =>
-    call<{ accepted: true }>('sidechat.cancel', { childId }),
-  /** Release a Side Chat thread's live agent (history stays persisted). */
-  sidechatDispose: (childId: string) =>
-    call<{ accepted: true }>('sidechat.dispose', { childId }),
-  /** Live state + agent identity (provider/model/preset) of a thread. */
-  sidechatInfo: (childId: string) =>
-    call<SidechatThreadInfo>('sidechat.info', { childId }),
-  /** One transcript pull of a Side Chat thread: the thread's OWN events
-   *  (the inherited seed is cut host-side and never crosses the wire).
-   *  `afterSeq` narrows the response to the delta beyond it (poll tail).
-   *  `live` is the thread's in-flight model deltas (DSH 0.1.5 publishes them
-   *  outside the session log) — the CURRENT attempt on every pull, never a
-   *  delta, so the caller replaces its live set instead of appending.
-   *  `pending` is the thread's live UNCLAIMED inbox in claim order (all
-   *  `next-step` entries, then the queued turns): the view renders those as
-   *  pending bubbles, deduped by id against the durable `user/message` rows
-   *  the claim later writes. */
-  sidechatEvents: (childId: string, afterSeq?: number, signal?: AbortSignal) =>
-    call<{
-      events: SidechatLogEvent[]
-      live: SidechatLiveEvent[]
-      pending: SidechatPendingInput[]
-      /** The route cut the head of the log to its event cap: `events` is a TAIL
-       *  slice, so the transcript must say history is missing above it. */
-      truncated?: boolean
-      /** The FIRST pull of a seeded thread: where it forked off the parent
-       *  conversation, and the parent's last exchange there (additive). */
-      fork?: SidechatForkPoint
-    }>('sidechat.events', {
-      childId,
-      ...(afterSeq !== undefined ? { afterSeq } : {}),
-    }, signal),
-  /** Drop one pending inbox message (no `messageId` = drop the whole queue).
-   *  `removed` is how many the host actually took out; a cold thread answers
-   *  `0` rather than failing. */
-  sidechatDequeue: (childId: string, messageId?: string) =>
-    call<{ accepted: true; removed: number }>('sidechat.dequeue', {
-      childId,
-      ...(messageId !== undefined ? { messageId } : {}),
-    }),
-  /** The host's own model catalog for the per-thread picker. `available:
-   *  false` means no catalog was readable (headless or older host) — the
-   *  picker then offers only "inherit the parent conversation". */
-  sidechatModels: () =>
-    call<SidechatModelCatalog>('sidechat.models', {}),
-  /** Pin one Side Chat thread's model route (the host disables its own picker
-   *  for subagent-origin sessions, so this is the only switch a side thread
-   *  has). `reasoningEffort` is omitted unless chosen. */
-  sidechatModel: (childId: string, provider: string, model: string, reasoningEffort?: string) =>
-    call<{ accepted: true; selection: SidechatModelSelection }>('sidechat.model', {
-      childId,
-      provider,
-      model,
-      ...(reasoningEffort !== undefined ? { reasoningEffort } : {}),
-    }),
   /** Read the side card preferences (plugin-global, no session scope). */
   settingsGet: () =>
     call<{ value?: unknown; revision?: number; externalDisable?: boolean }>('settings.get', {}),

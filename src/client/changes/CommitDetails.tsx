@@ -17,18 +17,47 @@ import {
 import { relativeTime, t } from '../locales.ts'
 import { markdownTextProps } from '../markdown-labels.tsx'
 import { IconButton } from '../ui/index.ts'
-import { refPills, RefPill, type GraphEntry } from './GitGraphSection.tsx'
+import { refPills, RefPill } from './GitGraphSection.tsx'
+import type { GitCommitInfo } from '../../git.ts'
 import css from './graph.module.css'
 
+/** The commit metadata the card renders: a graph entry is one of these, and a
+ *  history row fetches the same shape from the host — one type, so the two
+ *  sources cannot drift. */
+export type CommitInfo = GitCommitInfo
+
+/** One file the commit touched, in patch order (the diff pane's own parse, so
+ *  the list and the patch can never disagree about what changed). */
+export interface CommitFileChange {
+  path: string
+  additions: number
+  deletions: number
+  /** The diff carried no line counts (a binary file). */
+  binary: boolean
+  /** The commit removed the file (`/dev/null` on the new side). */
+  deleted: boolean
+}
+
+/** How many file rows the card lists before summarizing the rest. A commit
+ *  that rewrites a vendor tree must not mount thousands of rows in the pane. */
+const DETAIL_FILE_LIMIT = 30
+
 export interface CommitDetailsProps {
-  /** The graph page's entry for the selected commit. */
-  entry: GraphEntry
+  /** The selected commit's metadata. */
+  entry: CommitInfo
   /** The graph's remote ref names, so `origin/main`-style pills read muted;
    *  only the lens holds the branch inventory this set is derived from. */
   remotes?: ReadonlySet<string>
   /** The palette slot of the commit's lane, so the card's pills wear the same
    *  colour as the graph row the commit sits on. */
   slot?: number
+  /** The files the commit changed (absent while the patch is still loading). */
+  files?: readonly CommitFileChange[]
+  /** Open one file at this revision: the pane's content tab answers "what is
+   *  in it" for the commit, next to the patch. */
+  onOpenFile?: (path: string) => void
+  /** The file the content tab currently shows, highlighted in the list. */
+  selectedPath?: string
 }
 
 /**
@@ -38,15 +67,21 @@ export interface CommitDetailsProps {
  * subject — a hand-written message whose `%s` was folded differently — the
  * whole body renders rather than silently dropping a line.
  */
-export function messageBodyOf(entry: GraphEntry): string {
+export function messageBodyOf(entry: CommitInfo): string {
   const lines = entry.message.replace(/\r\n/g, '\n').split('\n')
   const head = (lines[0] ?? '').trim()
   const rest = head === entry.subject.trim() ? lines.slice(1) : lines
   return rest.join('\n').trim()
 }
 
-export function CommitDetails({ entry, remotes = new Set<string>(), slot }: CommitDetailsProps) {
+export function CommitDetails({ entry, remotes = new Set<string>(), slot, files, onOpenFile, selectedPath }: CommitDetailsProps) {
   const body = messageBodyOf(entry)
+  /** The commit's line totals: the header row's `+n −m` and nothing invented
+   *  for a binary-only commit (both stay 0 and the pair is not drawn). */
+  const totals = (files ?? []).reduce(
+    (sum, file) => ({ additions: sum.additions + file.additions, deletions: sum.deletions + file.deletions }),
+    { additions: 0, deletions: 0 },
+  )
   // The host renderer falls back to hardcoded Chinese when the nested chrome
   // labels are omitted, so the code-card labels ride the plugin dictionary.
   const labels = {
@@ -88,5 +123,61 @@ export function CommitDetails({ entry, remotes = new Set<string>(), slot }: Comm
     {body !== '' && <div className={css.messageBody}>
       <MarkdownText {...markdownTextProps(body, labels)} />
     </div>}
+    {files !== undefined && files.length > 0 && (
+      <div className={css.detailFiles}>
+        <div className={css.detailFilesHead}>
+          <span className={css.metaLabel}>{t('commitFiles', { count: files.length })}</span>
+          <span className={css.detailFileTotals}>
+            {totals.additions > 0 && <span className={css.fileAdd}>+{String(totals.additions)}</span>}
+            {totals.deletions > 0 && <span className={css.fileDel}>−{String(totals.deletions)}</span>}
+          </span>
+        </div>
+        <ul className={css.detailFileList}>
+          {files.slice(0, DETAIL_FILE_LIMIT).map(file => (
+            <li key={file.path} className={css.detailFileItem}>
+              {onOpenFile === undefined
+                ? (
+                  <span className={css.detailFileRow}>
+                    <FileRow file={file} />
+                  </span>
+                )
+                : (
+                  <button
+                    type="button"
+                    className={css.detailFileRow}
+                    aria-current={file.path === selectedPath ? 'true' : undefined}
+                    title={file.path}
+                    onClick={() => { onOpenFile(file.path) }}
+                  >
+                    <FileRow file={file} />
+                  </button>
+                )}
+            </li>
+          ))}
+        </ul>
+        {files.length > DETAIL_FILE_LIMIT && (
+          <span className={css.detailFileMore}>{t('commitFilesMore', { count: files.length - DETAIL_FILE_LIMIT })}</span>
+        )}
+      </div>
+    )}
   </section>
+}
+
+/** One file row's inner text: the path, its badge and its counts. Shared by
+ *  the actionable (button) and read-only (span) shapes so one row's text can
+ *  never depend on whether clicking is available. */
+function FileRow({ file }: { file: CommitFileChange }) {
+  return (
+    <>
+      <span className={css.detailFilePath}>{file.path}</span>
+      {file.deleted && <span className={css.detailFileTag}>{t('diffDeleted')}</span>}
+      {file.binary && <span className={css.detailFileTag}>{t('diffBinary')}</span>}
+      {!file.binary && (
+        <span className={css.detailFileStats}>
+          {file.additions > 0 && <span className={css.fileAdd}>+{String(file.additions)}</span>}
+          {file.deletions > 0 && <span className={css.fileDel}>−{String(file.deletions)}</span>}
+        </span>
+      )}
+    </>
+  )
 }

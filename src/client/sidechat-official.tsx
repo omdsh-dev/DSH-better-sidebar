@@ -1,40 +1,34 @@
 /**
- * The OFFICIAL side-conversation engine: the host's own fork at the latest
+ * The OFFICIAL side-conversation backend: the host's own fork at the latest
  * completed turn, rendered in the host's Side chat tab.
  *
- * The plugin ships two engines for the same feature (the "engine" row under the
- * Side Chat card's gear):
+ * The official `@deepseek-ai/dsh-client-ui-sidechat` plugin is the product
+ * backend now. Everything downstream of an entry point belongs to the host:
+ * the child is a plain `origin: 'side'` fork, the host Chat composer drives
+ * it, and the tab is the official plugin's tab (one tab per conversation,
+ * listed in the host Session panel). This module only holds the seams the
+ * plugin still owns: detection, the fork call, the draft seed, and the
+ * `sidechat.conversation` cover that keeps the tab's conversation area in our
+ * code so a loading/phase treatment cannot drift from the host's.
  *
- * - `subagent` (default) — the plugin's own continuable subagent thread, seeded
- *   with the parent's log at the click moment (see `sidechat-routes.ts`). It
- *   keeps its own composer because the host fences generic session RPCs away
- *   from subagent-origin identities.
- * - `official` — this module. Everything downstream of the entry point belongs
- *   to the host: the child is a plain `origin: 'side'` fork, so the host Chat
- *   composer drives it, and the tab is the official plugin's tab.
- *
- * The official plugin's tab body renders the `sidechat.conversation` slot. We
- * register an occupant at a NEGATIVE priority: the slot lets a lower priority
- * shadow a higher one, so the official tab keeps the host's chrome while its
- * conversation area is drawn by us — the same host Conversation content the
- * official plugin draws, plus the plugin's own loading/phase handling. This is
- * the whole "cover the official tab" surface: one place, no reimplementation of
- * the official tab, title or notice logic.
+ * The plugin's own subagent engine survives as the fallback for a deployment
+ * that has not installed the official plugin yet (entry points offer to
+ * install and enable it); it is not a user-selectable peer.
  */
-import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { Context } from '../context-types.ts'
-import { api } from './api.ts'
-import { sidechatEngineOf } from './prefs.ts'
-import { seedSidechatDraft } from './sidechat-draft.ts'
-import { openSelectionSidechat } from './selection-sidechat.tsx'
 
 /** The official side-conversation plugin's package id (its tab type id too). */
 export const OFFICIAL_SIDECHAT_PLUGIN_ID = '@deepseek-ai/dsh-client-ui-sidechat'
 
 /** The host resource address of one side conversation child. */
 const OFFICIAL_SIDECHAT_ADDRESS = 'dsh-resource://sidechat/session/'
+
+/** The host resource address that opens one side conversation tab. */
+export function officialSidechatAddress(childId: string): string {
+  return `${OFFICIAL_SIDECHAT_ADDRESS}${encodeURIComponent(childId)}`
+}
 
 /** The host tab registry slice this module probes (never injects). */
 interface OfficialTabRegistry {
@@ -50,14 +44,30 @@ interface OfficialSidebarRight {
 
 /** The session service slice the official flow uses (structurally the host's). */
 interface OfficialSessions {
-  fork?(options: {
-    sessionId: string
-    origin?: 'side'
-    increaseTitle?: boolean
-    onCreated?: (id: string) => void
-  }): Promise<string>
   binding?(id: string): unknown
   scope?(id: string): Context | undefined
+}
+
+/** One Remote result, structurally (the plugin never imports the Remote package). */
+type RemoteResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: { readonly code?: string; readonly details?: { readonly sessionId?: string } } }
+
+/** The `sidechat/fork` Remote method the official plugin mounts (alpha.4+). */
+export type OfficialSidechatFork = (sessionId: string) => Promise<RemoteResult<{ readonly sessionId: string }>>
+
+/**
+ * The bound Remote method. Cordis resolves NESTED Remote namespaces only for a
+ * context that injects them (`remote.sidechat`), and this plugin must not
+ * require the optional official plugin — so the host entry binds the method
+ * from a `ctx.inject(['remote.sidechat'], …)` callback and clears it again
+ * when the official plugin unloads.
+ */
+let officialFork: OfficialSidechatFork | undefined
+
+/** Bind or clear the official `sidechat/fork` Remote (called by the client entry). */
+export function bindOfficialSidechatFork(fork: OfficialSidechatFork | undefined): void {
+  officialFork = fork
 }
 
 /**
@@ -100,9 +110,11 @@ export function officialSidechatInstalled(ctx: Context): boolean {
 
 /** Whether the plugin should use the official engine for a new side chat. */
 export function sidechatUsesOfficialEngine(ctx: Context): boolean {
-  const service = ctx.get('betterSidebar')
-  if (service === undefined) return false
-  return sidechatEngineOf(service.getSnapshot().prefs) === 'official' && officialSidechatInstalled(ctx)
+  // One backend, no preference: while the official plugin is installed and
+  // holds the `sidechat` kind, EVERY side conversation is its fork. The old
+  // engine setting is gone — an uninstalled plugin is answered with the
+  // install/enable entry instead of a second, differently-behaved backend.
+  return officialSidechatInstalled(ctx)
 }
 
 /**
@@ -148,40 +160,81 @@ function seedOfficialDraft(ctx: Context, childId: string, text: string): void {
  * @param draft - text to pre-fill into the child's composer.
  * @returns the child Session id.
  */
+export async function forkOfficialSidechat(ctx: Context, sessionId: string, draft = ''): Promise<string> {
+  const fork = officialFork
+  if (fork === undefined) throw new Error('the official side conversation API is unavailable')
+  // DSH 0.2.3-alpha.4 moved the side conversation to the official plugin's
+  // `sidechat` Remote: the HOST cuts at the latest event (a running turn
+  // included), numbers the title, rejects side/subagent sources, and records
+  // the child in the source's `sideConversations` projection — which is what
+  // lets the Session panel reopen it. A bare `sessions.fork` no longer does
+  // any of that.
+  const forked = await fork(sessionId)
+  if (!forked.ok) {
+    const partial = forked.error.details?.sessionId
+    if (forked.error.code === 'session/workspace-attach-failed' && partial !== undefined) {
+      // Published child whose Workspace attachment failed: still return it.
+      seedOfficialDraft(ctx, partial, draft)
+      return partial
+    }
+    throw new Error(forked.error.code ?? 'sidechat/fork failed')
+  }
+  const childId = forked.value.sessionId
+  seedOfficialDraft(ctx, childId, draft)
+  return childId
+}
+
 export async function openOfficialSidechat(ctx: Context, sessionId: string, draft = ''): Promise<string> {
-  const sessions = ctx.get('sessions') as unknown as OfficialSessions | undefined
   const right = ctx.get('sidebarRight') as unknown as OfficialSidebarRight | undefined
-  if (sessions?.fork === undefined || right?.openResourceIn === undefined) {
+  if (right?.openResourceIn === undefined) {
     throw new Error('the official side conversation API is unavailable')
   }
+  const childId = await forkOfficialSidechat(ctx, sessionId, draft)
   const mounted = right.mounted?.getSnapshot()
   const main = mounted !== undefined && mounted !== '' ? mounted : sessionId
-  const childId = await sessions.fork({ sessionId, origin: 'side', increaseTitle: true })
-  seedOfficialDraft(ctx, childId, draft)
-  right.openResourceIn(main, `${OFFICIAL_SIDECHAT_ADDRESS}${encodeURIComponent(childId)}`)
+  right.openResourceIn(main, officialSidechatAddress(childId))
   return childId
 }
 
 /**
- * Start a side conversation for a draft-bearing entry point (selection, clue,
- * rewrite) on the engine the user chose.
+ * Resolve the conversation a new side chat forks from.
  *
- * Both branches hand the same text to the new conversation: the subagent branch
- * seeds the thread's draft and opens the plugin's own tab (or floating window),
- * the official branch seeds the host composer of the fork.
+ * Side conversations do not nest, and the Host refuses a side source. When an
+ * entry point fires while a side conversation is the one on screen (the start
+ * page card lives in that tab too), the source is therefore its parent — the
+ * main conversation that lists it — not the side child.
  * @param ctx - the client context.
- * @param sessionId - the parent conversation.
+ * @param sessionId - the conversation the entry point saw on screen.
+ * @returns the main conversation to fork from.
+ */
+export function sidechatSourceOf(ctx: Context, sessionId: string): string {
+  const sessions = ctx.get('sessions') as unknown as {
+    list?: { getSnapshot(): { byId?: Record<string, { origin?: string; parentId?: string }> } }
+  } | undefined
+  try {
+    const row = sessions?.list?.getSnapshot().byId?.[sessionId]
+    if (row?.origin === 'side' && typeof row.parentId === 'string' && row.parentId !== '') return row.parentId
+  } catch {
+    // A list that cannot answer leaves the entry point on its own session.
+  }
+  return sessionId
+}
+
+/**
+ * Start a side conversation for a draft-bearing entry point (selection, clue,
+ * rewrite, the hub's new button).
+ *
+ * There is ONE backend now: the official plugin's `sidechat.fork`. A
+ * deployment without that plugin has no side conversations at all, and the
+ * entry point's caller (the hub) offers the install action instead of falling
+ * back to the retired subagent engine.
+ * @param ctx - the client context.
+ * @param sessionId - the conversation the entry point saw on screen.
  * @param text - the draft to pre-fill (empty opens an empty side chat).
- * @returns the created thread/fork id, or undefined when the open failed.
+ * @returns the forked child id.
  */
 export async function startSideConversation(ctx: Context, sessionId: string, text: string): Promise<string | undefined> {
-  if (sidechatUsesOfficialEngine(ctx)) {
-    return openOfficialSidechat(ctx, sessionId, text)
-  }
-  const { childId } = await api.sidechatStart(sessionId)
-  seedSidechatDraft(childId, text)
-  openSelectionSidechat(ctx, sessionId, childId)
-  return childId
+  return openOfficialSidechat(ctx, sidechatSourceOf(ctx, sessionId), text)
 }
 
 /** The embedded Chat view for a side conversation: the host's own chat tab. */
@@ -238,37 +291,4 @@ export function registerOfficialSidechatCover(ctx: Context): () => void {
     console.error('[dsh-better-sidebar] official side-chat cover registration failed:', error)
     return () => {}
   }
-}
-
-/**
- * Whether a side chat is currently openable at all (used by entry points that
- * would otherwise wait on a tab nothing can draw).
- */
-export function canStartSideConversation(ctx: Context): boolean {
-  if (sidechatUsesOfficialEngine(ctx)) return true
-  return typeof api.sidechatStart === 'function'
-}
-
-/** A human-readable child title for the official engine's tab strip fallback. */
-export function officialSidechatTitle(ctx: Context, childId: string): string | undefined {
-  const sessions = ctx.get('sessions')
-  const list = sessions?.list?.getSnapshot() as { byId?: Record<string, { displayTitle?: string }> } | undefined
-  return list?.byId?.[childId]?.displayTitle
-}
-
-/**
- * Bind one panel to the live engine preference. Kept as a hook so a settings
- * flip reaches an already-mounted surface without a reload.
- * @param ctx - the client context.
- * @returns the current engine and whether the official implementation exists.
- */
-export function useSidechatEngine(ctx: Context): { engine: 'subagent' | 'official'; official: boolean } {
-  const service = ctx.get('betterSidebar')
-  const [prefs, setPrefs] = useState(() => service?.getSnapshot().prefs)
-  useEffect(() => {
-    if (service === undefined) return
-    return service.subscribeState(() => setPrefs(service.getSnapshot().prefs))
-  }, [service])
-  const engine = useMemo(() => (prefs === undefined ? 'subagent' : sidechatEngineOf(prefs)), [prefs])
-  return { engine, official: officialSidechatInstalled(ctx) }
 }

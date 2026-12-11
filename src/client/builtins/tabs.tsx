@@ -19,7 +19,6 @@
  * own. See docs/plans/2026-10-05-bottom-terminal-tab.md.
  */
 import { IconCodeOutlineRegular, IconPanelLeftOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useCallback, useSyncExternalStore } from 'react'
 import {
   changesTabIcon, filesTabIcon, sidechatTabIcon, tasksTabIcon, terminalTabIcon,
 } from './tab-icons.tsx'
@@ -31,62 +30,12 @@ import { CommitModelSettings } from '../changes/CommitModelSettings.tsx'
 import { ChangesTab, opCountOf } from '../changes/ChangesTab.tsx'
 import { DiffTab } from '../DiffTab.tsx'
 import { SubagentView } from '../SubagentView.tsx'
-import { consumeSidechatSeed, SideChatView, sidechatThreadIdOf } from '../SideChatView.tsx'
 import { LazyTerminalBottom } from '../terminal-lazy.tsx'
 import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal-client.ts'
-import { api } from '../api.ts'
-import { sidechatSubmitKeyOf, sidechatTabsModeOf } from '../prefs.ts'
-import { SIDECHAT_NATIVE_KIND } from '../native/sidechat-bindings.ts'
-import { officialSidechatInstalled } from '../sidechat-official.tsx'
-import {
-  SIDECHAT_ENGINE_DEFAULT, SIDECHAT_ENGINE_SETTING,
-  SIDECHAT_SUBMIT_KEY_DEFAULT, SIDECHAT_SUBMIT_KEY_SETTING,
-  SIDECHAT_TABS_DEFAULT, SIDECHAT_TABS_SETTING,
-} from '../../prefs-shared.ts'
+import { SIDECHAT_NATIVE_KIND } from '../native/tab-kinds.ts'
+import { SideChatHome } from '../SideChatHome.tsx'
 import type { Context } from '../../context-types.ts'
-import type { TabComponentProps, TabDescriptor } from '../service.ts'
-
-/**
- * Release a closed Side Chat thread's live agent. Deliberately does NOT archive
- * it: an archived side thread cannot be resumed — its next prompt is accepted
- * and then silently ends `blocked` (#1265) — and the archive control is
- * disabled for side threads because the UI cannot unarchive them (#949). The
- * session stays persisted (unarchived, hidden with its parent's other side
- * threads) so reopening the panel can reattach and continue it.
- */
-function releaseSidechat(threadId: string): void {
-  void api.sidechatDispose(threadId).catch(() => {})
-}
-
-/**
- * The side-chat tab body.
- *
- * The composer's submit gesture is a user preference, so it must not be frozen
- * at mount: this body subscribes to the sidebar store's prefs snapshot (its
- * identity only changes on a settings write) and hands the resolved mode to
- * the view, which makes flipping the setting in the Side card settings page
- * reach an ALREADY MOUNTED tab. The value itself lives in the side-chat
- * feature's own plugin-owned settings blob (see `prefs-shared.ts`).
- * @param props - the composed tab props (ctx / store / scope / tab / visible).
- * @returns the side-chat view bound to the live submit-key preference.
- */
-function SideChatTab(props: TabComponentProps) {
-  const { ctx, store, scope, tab, visible } = props
-  const prefs = useSyncExternalStore(
-    useCallback((notify: () => void) => store.subscribe(notify), [store]),
-    useCallback(() => store.getSnapshot().prefs, [store]),
-  )
-  return (
-    <SideChatView
-      ctx={ctx}
-      scope={scope}
-      tab={tab}
-      visible={visible}
-      submitKey={sidechatSubmitKeyOf(prefs)}
-      multipleTabs={sidechatTabsModeOf(prefs) === 'multiple'}
-    />
-  )
-}
+import type { TabDescriptor } from '../service.ts'
 
 /**
  * A fresh, collision-resistant id for a tab minted at open time.
@@ -173,7 +122,7 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
           <OpenWithSettings pluginSettings={pluginSettings} updatePluginSetting={updatePluginSetting} />
         ),
       },
-      component: ({ ctx, store, scope, tab, visible, expanded, revealed, onToggleDir, onReferenceFile }) => (
+      component: ({ ctx, store, scope, tab, visible, expanded, revealed, onToggleDir, onReferenceFile, onAddToConversation }) => (
         <EditorHost
           ctx={ctx}
           store={store}
@@ -184,6 +133,7 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
           revealed={revealed ?? []}
           onToggleDir={onToggleDir ?? (() => { /* no-op */ })}
           onReferenceFile={onReferenceFile ?? (() => { /* no-op */ })}
+          onAddToConversation={onAddToConversation}
         />
       ),
     },
@@ -291,126 +241,17 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
       // official side-conversation plugin when it is installed, and a second
       // extension implementation of one kind is rejected by the host.
       nativeKind: SIDECHAT_NATIVE_KIND,
-      // The page mode is a user preference: the shared page (today's default)
-      // keeps the host's one-page identity, while "one page per thread" opts
-      // into independent native occurrences. A predicate keeps the native
-      // registration and service dedupe in step with the settings write.
-      multiple: () => {
-        const service = ctx.get('betterSidebar')
-        return service !== undefined && sidechatTabsModeOf(service.getSnapshot().prefs) === 'multiple'
-      },
       title: () => t('sideChat'),
       description: () => t('guideDescSidechat'),
       icon: sidechatTabIcon,
       // The host's New terminal guide stays at 20; keep the other pages before it.
       order: 15,
-      // Codex-style: EVERY side conversation is its own tab. A plain open
-      // mints a fresh tab flagged `autoCreate` (the view creates the EMPTY
-      // thread on mount); a thread switch from the header menu parks the
-      // target id for a deterministic `sidechat:<threadId>` reattach tab.
-      createTab: () => {
-        const threadId = consumeSidechatSeed()
-        if (threadId !== undefined) {
-          return {
-            tab: {
-              id: `sidechat:${threadId}`,
-              type: 'sidechat',
-              title: t('sideChat'),
-              meta: { threadId },
-            },
-          }
-        }
-        return {
-          tab: {
-            id: `sidechat:new-${freshId()}`,
-            type: 'sidechat',
-            title: t('sideChatUntitled'),
-            meta: { autoCreate: true },
-          },
-        }
-      },
-      // One tab per thread: an already-open thread focuses instead of
-      // duplicating; unbound fresh tabs never dedupe (each mints its own).
-      dedupeKey: (tab) => sidechatThreadIdOf(tab),
-      // A bound thread is archived on close, then its live agent is released.
-      // Saving a copy first is the header's existing "save as new session";
-      // that action (and the explicit archive control) is unchanged. An
-      // unbound fresh tab has no session, so close cleans nothing up.
-      onClose: (tab) => {
-        const threadId = sidechatThreadIdOf(tab)
-        if (threadId !== undefined) releaseSidechat(threadId)
-      },
-      // The composer's submit gesture (Enter vs Cmd/Ctrl+Enter) is a
-      // plugin-owned setting: a select row under the side-chat card's gear in
-      // the Side card settings page, persisted in
-      // `pluginSettings.sidechat` — the feature-scoped seam, so no host
-      // PrefsSchema field is involved. `SideChatTab` reads it live, and
-      // `defaultValue` keeps the row honest before the first write (a fresh
-      // document has no blob, while the composer already sends on Enter).
-      settings: {
-        pluginToggles: [{
-          key: SIDECHAT_TABS_SETTING,
-          type: 'select',
-          defaultValue: SIDECHAT_TABS_DEFAULT,
-          title: () => t('settingsSidechatTabsTitle'),
-          desc: () => t('settingsSidechatTabsDesc'),
-          options: [
-            {
-              value: 'single',
-              title: () => t('settingsSidechatTabsSingle'),
-              desc: () => t('settingsSidechatTabsSingleDesc'),
-            },
-            {
-              value: 'multiple',
-              title: () => t('settingsSidechatTabsMultiple'),
-              desc: () => t('settingsSidechatTabsMultipleDesc'),
-            },
-          ],
-        }, {
-          // Which engine backs a new side conversation. The official engine is
-          // the host's own fork-at-the-latest-turn flow, rendered in the
-          // official plugin's tab — so the row only exists while that plugin is
-          // installed (a `when` row disappears with it, and an unknown stored
-          // value still reads as the subagent default).
-          key: SIDECHAT_ENGINE_SETTING,
-          type: 'select',
-          defaultValue: SIDECHAT_ENGINE_DEFAULT,
-          when: () => officialSidechatInstalled(ctx),
-          title: () => t('settingsSidechatEngineTitle'),
-          desc: () => t('settingsSidechatEngineDesc'),
-          options: [
-            {
-              value: 'subagent',
-              title: () => t('settingsSidechatEngineSubagent'),
-              desc: () => t('settingsSidechatEngineSubagentDesc'),
-            },
-            {
-              value: 'official',
-              title: () => t('settingsSidechatEngineOfficial'),
-              desc: () => t('settingsSidechatEngineOfficialDesc'),
-            },
-          ],
-        }, {
-          key: SIDECHAT_SUBMIT_KEY_SETTING,
-          type: 'select',
-          defaultValue: SIDECHAT_SUBMIT_KEY_DEFAULT,
-          title: () => t('settingsSidechatSubmitKeyTitle'),
-          desc: () => t('settingsSidechatSubmitKeyDesc'),
-          options: [
-            {
-              value: 'enter',
-              title: () => t('settingsSidechatSubmitEnter'),
-              desc: () => t('settingsSidechatSubmitEnterDesc'),
-            },
-            {
-              value: 'mod-enter',
-              title: () => t('settingsSidechatSubmitModEnter'),
-              desc: () => t('settingsSidechatSubmitModEnterDesc'),
-            },
-          ],
-        }],
-      },
-      component: SideChatTab,
+      // ONE page per conversation, and that page belongs to the official
+      // plugin (each side conversation is its own official tab). This page is
+      // the plugin's hub: start one, list them, install the official plugin
+      // when it is missing. It keeps the host's one-page identity per session
+      // instead of minting an occurrence per thread.
+      component: ({ ctx, scope }) => <SideChatHome ctx={ctx} sessionId={scope.sessionId} />,
     },
     {
       // The bottom workbench's terminal (#774). NOT the host's right-Sidebar

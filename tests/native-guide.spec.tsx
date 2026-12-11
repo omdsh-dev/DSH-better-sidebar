@@ -8,6 +8,7 @@ import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { act } from 'react-dom/test-utils'
 import { GuideGrid, NativeGuide } from '../src/client/native/guide.tsx'
+import { GuideOrderList } from '../src/client/native/guide-order.tsx'
 import { createNativeGuideCatalog, mergeGuideEntries } from '../src/client/native/guide-catalog.ts'
 import { registerNativeSurface } from '../src/client/native/index.ts'
 import { createNativeTabRecords } from '../src/client/native/tab-adapter.tsx'
@@ -71,6 +72,21 @@ function htmlOf(props: {
     onOpen: props.onOpen ?? (() => {}),
     ...(props.shellMenu === undefined ? {} : { shellMenu: props.shellMenu }),
   }))
+}
+
+/** Open the reorder dialog through the More menu (its rows are the order list). */
+async function openReorder(container: HTMLElement): Promise<void> {
+  await act(async () => {
+    ;(container.querySelector('[data-guide-more]') as HTMLButtonElement).click()
+    await Promise.resolve()
+  })
+  const reorder = [...document.querySelectorAll('[role="menuitem"]')]
+    .find(node => node.textContent?.includes('Reorder'))
+  expect(reorder).toBeDefined()
+  await act(async () => {
+    ;(reorder as HTMLElement).click()
+    await Promise.resolve()
+  })
 }
 
 describe('GuideGrid', () => {
@@ -358,6 +374,60 @@ describe('NativeGuide', () => {
     })
     mounted.unmount()
   })
+
+  it('accumulates rapid reorder presses and sends one coalesced write (#1339)', async () => {
+    settingsUpdate.mockClear()
+    settingsUpdate.mockResolvedValue({ value: { guideOrder: [] }, revision: 2 })
+    const store = createSidebarStore()
+    store.setSession('s1')
+    const service = createBetterSidebarService(store)
+    // One stable snapshot: useSyncExternalStore loops on a fresh array.
+    const catalogEntries = [entry('a'), entry('b'), entry('c')]
+    const catalog = { getSnapshot: () => catalogEntries, subscribe: () => () => {} }
+    const mounted = renderRoot(createElement(NativeGuide, { catalog, store, service }))
+    await openReorder(mounted.container)
+    // Two presses inside one commit: both handlers run before React re-renders,
+    // so each move must build on the previous LOCAL order, not the snapshot.
+    await act(async () => {
+      ;(document.querySelector('button[aria-label="Reorder: A ↓"]') as HTMLButtonElement).click()
+      ;(document.querySelector('button[aria-label="Reorder: A ↓"]') as HTMLButtonElement).click()
+    })
+    expect(store.getPrefs().guideOrder.slice(0, 3)).toEqual(['b', 'c', 'a'])
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(settingsUpdate).toHaveBeenCalledWith({ guideOrder: ['b', 'c', 'a'] })
+      })
+      // The debounce collapsed the burst into that one request.
+      await new Promise(resolve => setTimeout(resolve, 250))
+    })
+    expect(settingsUpdate).toHaveBeenCalledTimes(1)
+    mounted.unmount()
+  })
+
+  it('keeps the pressed order when a write reply carries an older document (#1339)', async () => {
+    settingsUpdate.mockClear()
+    // The reply acknowledges the write but returns a document that predates
+    // it: the old order plus a field this press never touched (guideAlign),
+    // which proves the reply WAS adopted.
+    settingsUpdate.mockResolvedValue({
+      value: { guideOrder: ['e', 'd', 'c', 'b', 'a'], guideAlign: 'top' },
+      revision: 2,
+    })
+    const store = createSidebarStore()
+    store.setSession('s1')
+    store.setPrefs({ ...store.getPrefs(), guideOrder: ['a', 'b', 'c', 'd', 'e'] })
+    const service = createBetterSidebarService(store)
+    const catalogEntries = ['a', 'b', 'c', 'd', 'e'].map(key => entry(key))
+    const catalog = { getSnapshot: () => catalogEntries, subscribe: () => () => {} }
+    const mounted = renderRoot(createElement(NativeGuide, { catalog, store, service }))
+    await openReorder(mounted.container)
+    await act(async () => {
+      ;(document.querySelector('button[aria-label="Reorder: A ↓"]') as HTMLButtonElement).click()
+      await vi.waitFor(() => { expect(store.getPrefs().guideAlign).toBe('top') })
+    })
+    expect(store.getPrefs().guideOrder).toEqual(['b', 'a', 'c', 'd', 'e'])
+    mounted.unmount()
+  })
 })
 
 describe('registerNativeSurface start-page takeover', () => {
@@ -499,6 +569,17 @@ describe('mergeGuideEntries', () => {
   })
 })
 
+/** Bind an external registry through the same injected service the host uses. */
+function catalogFromRegistry(registry: { guide: () => readonly unknown[]; subscribe: (listener: () => void) => () => void }) {
+  const ctx = {
+    inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
+      const cleanup = callback({ get: () => registry })
+      return { dispose: () => { if (typeof cleanup === 'function') cleanup() } }
+    },
+  }
+  return createNativeGuideCatalog(ctx as never)
+}
+
 describe('createNativeGuideCatalog', () => {
   it('maps guide cards to stable keys and the owning descriptor', () => {
     const registry = {
@@ -509,13 +590,7 @@ describe('createNativeGuideCatalog', () => {
       ],
       subscribe: () => () => {},
     }
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
-        const cleanup = callback({ get: () => registry })
-        return { dispose: () => { if (typeof cleanup === 'function') cleanup() } }
-      },
-    }
-    const created = createNativeGuideCatalog(ctx as never)
+    const created = catalogFromRegistry(registry)
     const snapshot = created.catalog.getSnapshot()
     expect(snapshot.map(item => item.key)).toEqual([
       'dsh-better-sidebar:files::files',
@@ -529,6 +604,45 @@ describe('createNativeGuideCatalog', () => {
     created.dispose()
   })
 
+  it.each([
+    ['plain text', 'Sidecar details', 'Sidecar details'],
+    ['a number', 42, undefined],
+    ['an object', { text: 'invalid' }, undefined],
+    ['a callback that throws', () => { throw new Error('unavailable') }, undefined],
+    ['a callback that returns an object', () => ({ text: 'invalid' }), undefined],
+  ] as const)('renders the guide and settings when a third-party description is %s (#1277)', (_case, description, expected) => {
+    let healthyCopy = 'Initial copy'
+    const created = catalogFromRegistry({
+      guide: () => [
+        { id: 'sidecar', kind: 'sidecar-tab', providerId: 'third-party', title: () => 'Sidecar', description },
+        { id: 'healthy', kind: 'healthy', providerId: 'host', title: () => 'Healthy', description: () => healthyCopy },
+      ],
+      subscribe: () => () => {},
+    })
+    const snapshot = created.catalog.getSnapshot()
+    healthyCopy = 'Updated copy'
+    const grid = htmlOf({ entries: snapshot })
+    const settings = renderToString(createElement(GuideOrderList, {
+      entries: snapshot, hidden: {}, onMove: () => {}, onToggle: () => {},
+    }))
+    expect(grid).toContain(expected === undefined ? 'aria-label="Sidecar"' : 'aria-label="Sidecar Sidecar details"')
+    expect(settings).toContain('>Sidecar<')
+    expect(settings).toContain('>' + (expected ?? 'sidecar-tab') + '<')
+    for (const html of [grid, settings]) expect(html).toContain('>Updated copy<')
+    created.dispose()
+  })
+
+  it('keeps the receiver of a third-party description method (#1277)', () => {
+    const card = {
+      id: 'sidecar', kind: 'sidecar-tab', providerId: 'third-party',
+      title: () => 'Sidecar',
+      description() { return this.title() + ' details' },
+    }
+    const created = catalogFromRegistry({ guide: () => [card], subscribe: () => () => {} })
+    expect(htmlOf({ entries: created.catalog.getSnapshot() })).toContain('>Sidecar details<')
+    created.dispose()
+  })
+
   it('notifies subscribers when the registry changes', () => {
     let cards: Array<{ id: string; kind: string; providerId: string; title: () => string }> = []
     const listeners = new Set<() => void>()
@@ -539,13 +653,7 @@ describe('createNativeGuideCatalog', () => {
         return () => { listeners.delete(listener) }
       },
     }
-    const ctx = {
-      inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
-        const cleanup = callback({ get: () => registry })
-        return { dispose: () => { if (typeof cleanup === 'function') cleanup() } }
-      },
-    }
-    const created = createNativeGuideCatalog(ctx as never)
+    const created = catalogFromRegistry(registry)
     const listener = vi.fn()
     created.catalog.subscribe(listener)
     cards = [{ id: 'x', kind: 'x', providerId: 'p', title: () => 'X' }]

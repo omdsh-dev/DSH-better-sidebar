@@ -165,6 +165,7 @@ export interface TextEditorSelectionProps {
 
 export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const { ctx, scope, path, viewerId, content, size, largeFile, line } = props
+  const visible = props.visible !== false
   const [mode, setMode] = useState<ViewMode>('preview')
   /** The editor's current text (null while clean); preview renders this. */
   const [draft, setDraft] = useState<string | null>(null)
@@ -261,7 +262,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     // A parked native tab stays MOUNTED (`keepMounted`), so the tab's own
     // visibility is what decides whether the gutter does git work at all: a
     // hidden editor holds no status subscription and no timer.
-    visible: props.visible !== false,
+    visible,
     scope,
     path,
     content,
@@ -612,7 +613,10 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   // itself; the rAF follow-up covers a reveal landing in the mount's own frame,
   // where CodeMirror's first measure may still have read a zero box. Each
   // reveal also re-applies the remembered scroll position for the same reason.
+  // Parked tabs keep their editor state, but a window resize must not read
+  // layout in every editor the reader has visited.
   useEffect(() => {
+    if (!visible) return
     const host = hostRef.current
     const view = viewRef.current
     if (host === null || view === null) return
@@ -650,7 +654,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('resize', measure)
     }
-  }, [content, path])
+  }, [content, path, visible])
 
   /** The landing line already honoured, as `${path}#${line}`. The host keeps a
    *  visited tab body mounted (`keepMounted`) and re-delivers its navigation on
@@ -1117,7 +1121,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         path={path}
         size={largeFile.size}
         reason={largeFile.reason}
-        visible={props.visible !== false}
+        visible={visible}
         revision={props.mtimeMs ?? 0}
       />
     )
@@ -1187,7 +1191,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           scope={scope}
           path={path}
           size={size ?? content?.length ?? 0}
-          visible={props.visible !== false}
+          visible={visible}
           revision={props.mtimeMs ?? 0}
         />
       )}

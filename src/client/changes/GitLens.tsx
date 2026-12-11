@@ -263,8 +263,10 @@ function worktreeRefOf(
   return { kind: 'worktree', path, staged, untracked, worktree, repoRoot }
 }
 
-/** One changed file's row: the host's file artwork + porcelain letter + name
- *  + the trailing stage action (revealed on hover/focus).
+/** One changed file's row: the host's file artwork + porcelain letter + the
+ *  file's own name + the trailing stage action (revealed on hover/focus).
+ *  The repo path is NOT repeated here: the tree already places this row under
+ *  its directory, and the directory row spells that path out.
  *
  *  Memoized, and every prop keeps its identity across a status poll that
  *  changed nothing: the tree is content-keyed (so `node` is the same object),
@@ -297,7 +299,6 @@ const FileRow = memo(function FileRow(props: {
       >
         <span className={css.rowIcon} aria-hidden="true">{props.glyph(node.path)}</span>
         <span className={css.rowName}>{node.name}</span>
-        <span className={css.rowPath}>{node.path.slice(0, -node.name.length).replace(/[\\/]+$/, '') || '/'}</span>
         <StatusBadge tone={BADGE_TONE[node.status.tone]} title={node.path}>{node.status.letter}</StatusBadge>
         {/* The row's own line counts (#131): read straight off the node, so a
             poll that answered different numbers re-renders this row with them. */}
@@ -315,12 +316,13 @@ const FileRow = memo(function FileRow(props: {
   )
 })
 
-/** One directory row: the disclosure chevron + folder artwork + the label
- *  (a compressed chain reads as one 'a/b/c' line) + how much changed below,
- *  plus the SAME trailing action a file row carries — applied to the whole
- *  subtree (only this group's paths when conflicts exist). The action is a
- *  sibling of the disclosure button, so a click can never fold the row; it stops propagation anyway so
- *  the intent survives a future nesting change. Memoized like {@link FileRow}. */
+/** One directory row: the disclosure chevron + folder artwork + the folder's
+ *  repo-relative path (with its leaf segment kept visible when the pane
+ *  truncates) + how much changed below, plus the SAME trailing action a file
+ *  row carries — applied to the whole subtree (only this group's paths when
+ *  conflicts exist). The action is a sibling of the disclosure button, so a
+ *  click can never fold the row; it stops propagation anyway so the intent
+ *  survives a future nesting change. Memoized like {@link FileRow}. */
 const DirRow = memo(function DirRow(props: {
   row: ChangeDir
   depth: number
@@ -335,6 +337,12 @@ const DirRow = memo(function DirRow(props: {
   const { row: node, staged, open, busy, merge } = props
   const key = `${merge ? 'm' : staged ? 's' : 'u'}:${node.path}`
   const action = staged ? t('unstageAll') : t('stageAll')
+  // The row's label is the folder's repo-relative path, split so the LEAF
+  // segment survives a narrow pane: the ancestors only say where the folder
+  // is, the leaf says which one it is.
+  const slashAt = node.path.lastIndexOf('/')
+  const dirPrefix = slashAt === -1 ? '' : node.path.slice(0, slashAt + 1)
+  const dirLeaf = slashAt === -1 ? node.path : node.path.slice(slashAt + 1)
   return (
     <div className={css.row} style={{ paddingLeft: props.depth * 12 + 8 }} data-row={node.path}>
       <IndentGuides depth={props.depth} />
@@ -350,7 +358,10 @@ const DirRow = memo(function DirRow(props: {
           <IconChevronRightOutlineRegular size={12} />
         </span>
         <span className={css.rowIcon} aria-hidden="true">{props.folderGlyph(node.path, open)}</span>
-        <span className={css.dirName}>{node.name}</span>
+        <span className={css.dirLabel}>
+          {dirPrefix !== '' && <span className={css.dirPath}>{dirPrefix}</span>}
+          <span className={css.dirName}>{dirLeaf}</span>
+        </span>
       </button>
       <IconButton
         size="sm"
@@ -1131,7 +1142,15 @@ export function GitLens(props: GitLensProps) {
 
         {snapshot === null && status.loading && <Notice kind="loading" tone="page">{t('loading')}</Notice>}
         {snapshot === null && !status.loading && status.error && <Notice kind="error" tone="page">{t('error')}</Notice>}
-        {snapshot !== null && !isRepo && <Notice kind="empty" tone="page">{t('notRepo')}</Notice>}
+        {snapshot !== null && !isRepo && <>
+          <Notice kind="empty" tone="page">
+            <div>{t('notRepo')}</div>
+            <ActionButton busy={busy} disabled={busy} onClick={() => {
+              void runAction(() => api.gitInit(scope.cwd === undefined ? { sessionId: scope.sessionId } : { sessionId: scope.sessionId, cwd: scope.cwd }))
+            }}>{t('initRepo')}</ActionButton>
+          </Notice>
+          {actionError !== null && <Notice kind="error" role="alert">{actionError}</Notice>}
+        </>}
         {snapshot?.truncated === true && <Notice kind="warn">{t('statusTruncated')}</Notice>}
 
         {/* A container workspace can hold several independent repositories, and

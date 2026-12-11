@@ -37,8 +37,9 @@ import { PdfView } from '../PdfView.tsx'
 import { BinaryDownload } from '../binary-download.tsx'
 import { DiffFiles } from '../diff/DiffFiles.tsx'
 import { langOfPath } from '../diff/highlight.ts'
-import { buildDiffSegments, diffLines, diffStats, parseUnifiedDiff, unifiedSegments, type DiffRow } from '../diff/rows.ts'
+import { buildDiffSegments, diffLines, diffStats, displayPath, parseUnifiedDiff, unifiedSegments, type DiffRow, type ParsedDiff } from '../diff/rows.ts'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
+import type { CommitFileChange } from './CommitDetails.tsx'
 import { parseReadContent, parseReadLines, type FileOp } from './ops.ts'
 import { redactText } from '../redact.ts'
 import { createMarkdownPathImages } from '../markdown-images.ts'
@@ -200,6 +201,18 @@ export function diffTabOf(ref: SidebarDiffRef): SidebarTab {
   }
 }
 
+/** What a caller-hosted view receives from the pane (see {@link DiffPaneProps.bodies}). */
+export interface PaneBodyContext {
+  /** The git target's patch parse, or null while it loads / for op targets. */
+  parsed: ParsedDiff | null
+  /** The commit's changed files, in patch order ([] for non-commit targets). */
+  files: readonly CommitFileChange[]
+  /** Show one file of the previewed commit in the content tab. */
+  onOpenFile(path: string): void
+  /** The file the content tab currently shows ('' before one is chosen). */
+  selectedPath: string
+}
+
 export interface DiffPaneProps {
   target: ChangesPreview
   ctx: Context
@@ -215,8 +228,12 @@ export interface DiffPaneProps {
    *  id with nothing to show renders its empty state instead of vanishing).
    *  Omitted, the set is composed from what this target actually offers. */
   tabs?: readonly PaneTab[]
-  /** Bodies for ids the pane does not build itself (the caller's views). */
-  bodies?: Readonly<Record<string, ReactNode>>
+  /** Bodies for ids the pane does not build itself (the caller's views). A
+   *  body may be a function: the pane hands it what only the pane holds — the
+   *  git target's patch parse, the changed-file summary and the commit file
+   *  opener — so the details card can list a commit's files without loading
+   *  the patch a second time. */
+  bodies?: Readonly<Record<string, ReactNode | ((body: PaneBodyContext) => ReactNode)>>
   /** The active tab id; an id not listed lands on the built-in home. */
   activeTab?: string
   onSelectTab?(id: string): void
@@ -234,6 +251,9 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   /** The git target when it is a WORKTREE file (the only git target with a
    *  content view, and the only one carrying a `path`). */
   const gitWorktree = gitRef !== null && gitRef.kind === 'worktree' ? gitRef : null
+  /** The git target when it is a COMMIT: the only one whose content view
+   *  reads a historical revision instead of the live worktree file. */
+  const gitCommit = gitRef !== null && gitRef.kind === 'commit' ? gitRef : null
   const { loading, error, diffText, untracked, refresh, resolveFold } = useGitDiffTarget(gitRef, scope)
   /** The host's "open / reveal outside the GUI" capability. Probed once per
    *  pane: a desktop-less deployment hides the two exits instead of offering
@@ -278,7 +298,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
    *  ops have one whatever they did, and a git WORKTREE file has one too (the
    *  file itself, next to its patch). */
   const hasContentTab = target.kind === 'git'
-    ? target.ref.kind === 'worktree'
+    ? target.ref.kind === 'worktree' || target.ref.kind === 'commit'
     : opKind !== null && !opError && (opKind === 'read' || mdOp || htmlOp || pdfOp)
   const hasDiffTab = target.kind === 'git' || (opKind !== null && (opKind !== 'read' || opError))
   /** The host may PIN the tab set (the changes tab pins details/content/diff
@@ -455,6 +475,95 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
     return { added, deleted }
   }, [gitParsed])
 
+  /** The commit's changed files, straight off the shared parse: the details
+   *  card lists exactly what the patch shows, counts included. */
+  const commitFiles = useMemo<readonly CommitFileChange[]>(() => {
+    if (gitCommit === null || gitParsed === null) return []
+    return gitParsed.files.map((file) => {
+      const stats = diffStats(unifiedSegments(file))
+      return {
+        path: displayPath(file.newPath === '/dev/null' ? file.oldPath : file.newPath),
+        additions: stats.added,
+        deletions: stats.deleted,
+        binary: file.binary,
+        deleted: file.newPath === '/dev/null',
+      }
+    })
+  }, [gitCommit, gitParsed])
+
+  // ── The `content` tab of a COMMIT target: one file of that revision, whole.
+  //    The diff answers "what changed"; this answers "what is in it" — the
+  //    question the pane used to answer with an empty state. The selected file
+  //    defaults to the first one the patch can show as text; the details
+  //    card's file rows switch it. ──────────────────────────────────────────
+  const [commitPath, setCommitPath] = useState('')
+  const commitFile = useMemo(() => {
+    if (commitFiles.length === 0) return undefined
+    return commitFiles.find(file => file.path === commitPath)
+      ?? commitFiles.find(file => !file.binary && !file.deleted)
+      ?? commitFiles[0]
+  }, [commitFiles, commitPath])
+  const [commitContent, setCommitContent] = useState<
+    { status: 'idle' | 'loading' } | { status: 'text'; text: string } | { status: 'missing' } | { status: 'error'; error: string }
+  >({ status: 'idle' })
+  /** The scope the commit's blob reads must run in: the commit's OWN
+   *  repository. A container workspace (session cwd = the aggregate repo)
+   *  previews child-repo commits, and without `repoRoot` the read runs in the
+   *  container, where the commit does not exist — git fails, `git.show`
+   *  answers null, and every file of the commit read as deleted. */
+  const commitScope = useMemo<SessionScope>(() => ({
+    sessionId: scope.sessionId,
+    cwd: scope.cwd,
+    ...(gitCommit?.repoRoot !== undefined ? { repoRoot: gitCommit.repoRoot } : {}),
+  }), [scope.sessionId, scope.cwd, gitCommit?.repoRoot])
+  useEffect(() => {
+    // Nothing to read until the content view is the one on screen: opening a
+    // commit's patch must not also pull a file of that revision.
+    if (gitCommit === null || active !== 'content' || commitFile === undefined || commitFile.binary) {
+      setCommitContent({ status: 'idle' })
+      return
+    }
+    const controller = new AbortController()
+    setCommitContent({ status: 'loading' })
+    // A file the commit DELETED has no blob at that revision; its content
+    // lives in the parent, which is exactly what a deletion review reads.
+    const rev = commitFile.deleted ? `${gitCommit.hashFull}^` : gitCommit.hashFull
+    api.gitShow(commitScope, rev, commitFile.path, gitCommit.worktree, controller.signal)
+      .then((result) => {
+        if (controller.signal.aborted) return
+        setCommitContent(result.content === null ? { status: 'missing' } : { status: 'text', text: result.content })
+      })
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return
+        setCommitContent({ status: 'error', error: reason instanceof Error ? reason.message : String(reason) })
+      })
+    return () => { controller.abort() }
+  }, [gitCommit, commitFile, commitScope, active, refreshSeq])
+  const commitLines = useMemo(
+    () => (commitContent.status === 'text'
+      ? commitContent.text.split('\n').map((text, index) => ({ line: index + 1, text }))
+      : []),
+    [commitContent],
+  )
+  /** Show ONE file of the previewed commit in the content tab (the details
+   *  card's file rows call this). */
+  const openCommitFile = (path: string): void => {
+    setCommitPath(path)
+    onSelectTab?.('content')
+  }
+  /** The caller-hosted views, resolved against this pane's own material. */
+  const bodyOf = (id: string): ReactNode => {
+    const body = bodies?.[id]
+    return typeof body === 'function'
+      ? body({
+        parsed: gitParsed,
+        files: commitFiles,
+        onOpenFile: openCommitFile,
+        selectedPath: commitFile?.path ?? '',
+      })
+      : body
+  }
+
   // ── Resize: drag the top handle; commit on release (persisted by the
   //    shell). Arrow keys resize by a step for keyboard users. ────────────
   const [dragHeight, setDragHeight] = useState<number | null>(null)
@@ -490,6 +599,11 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
   const title = target.kind === 'op'
     ? target.path
     : target.ref.kind === 'worktree' ? target.ref.path : `${target.ref.hash} ${target.ref.subject}`
+  /** The head's own caption: on a commit's content tab it names the FILE being
+   *  read, not the commit (the hash badge already carries the commit). */
+  const paneTitle = active === 'content' && gitCommit !== null && commitFile !== undefined
+    ? commitFile.path
+    : title
   const stats = gitStats ?? (target.kind === 'op' && op !== null && op.kind !== 'read' && !op.isError ? opStats : null)
 
   const handle = (
@@ -535,7 +649,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
       <div className={css.diffPane} style={{ height: paneHeight }}>
         {handle}
         {strip}
-        <div className={css.altBody}>{bodies?.[active] ?? <PaneEmpty text={t('changesNoContent')} />}</div>
+        <div className={css.altBody}>{bodyOf(active) ?? <PaneEmpty text={t('changesNoContent')} />}</div>
       </div>
     )
   }
@@ -562,7 +676,32 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         ? <HtmlRenderPreview src={htmlRenderSrc} title={title} />
         : contentView === 'md'
           ? <MdReadingView text={contentText} ctx={ctx} scope={scope} path={contentPath} filePath={contentAbs !== '' ? contentAbs : contentPath} />
-          : gitWorktree !== null
+          : gitCommit !== null
+            ? (commitFile === undefined
+              ? <PaneEmpty text={t('changesNoContent')} />
+              : commitFile.binary
+                ? <div className={css.paneBody}><Notice kind="empty" tone="page">{t('commitFileBinary')}</Notice></div>
+                : commitContent.status === 'loading' || commitContent.status === 'idle'
+                  ? <div className={css.paneBody}><Notice kind="loading" tone="page">{t('loading')}</Notice></div>
+                  : commitContent.status === 'error'
+                    ? <div className={css.paneBody}><Notice kind="error">{t('diffLoadError')}: {commitContent.error}</Notice></div>
+                    : commitContent.status === 'missing'
+                      // A deleted file whose parent cannot be read keeps the
+                      // label alone; anything else is a real load failure.
+                      ? (
+                        <div className={css.paneBody}>
+                          {commitFile.deleted
+                            ? <Notice kind="hint" tone="inline">{t('commitFileDeleted')}</Notice>
+                            : <Notice kind="error">{t('diffLoadError')}: {commitFile.path}</Notice>}
+                        </div>
+                      )
+                      : (
+                        <div className={css.paneBody}>
+                          {commitFile.deleted && <Notice kind="hint" tone="inline">{t('commitFileDeleted')}</Notice>}
+                          <ReadRows lines={commitLines} lang={langOfPath(commitFile.path)} />
+                        </div>
+                      ))
+            : gitWorktree !== null
             ? (gitContent.status === 'loading' || gitContent.status === 'idle'
               ? <div className={css.paneBody}><Notice kind="loading" tone="page">{t('loading')}</Notice></div>
               : gitContent.status === 'error'
@@ -597,7 +736,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
         {target.kind === 'git' && target.ref.kind === 'commit' && (
           <StatusBadge tone="neutral">{target.ref.hash}</StatusBadge>
         )}
-        <span className={css.diffPath} title={title}>{title}</span>
+        <span className={css.diffPath} title={paneTitle}>{paneTitle}</span>
         {active === 'diff' && stats !== null && (stats.added > 0 || stats.deleted > 0) && (
           <span className={css.diffStats}>
             {stats.added > 0 && <span className={diffCss.statAdd}>+{String(stats.added)}</span>}
@@ -626,7 +765,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
             />
           </>
         )}
-        {contentAbs !== '' && appReady && (
+        {(gitWorktree !== null || target.kind === 'op') && contentAbs !== '' && appReady && (
           <>
             <IconButton
               size="sm"
@@ -720,7 +859,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                       )}
                     </div>
                   ))
-        : (bodies?.[active] ?? <PaneEmpty text={t('changesNoContent')} />)}
+        : (bodyOf(active) ?? <PaneEmpty text={t('changesNoContent')} />)}
     </div>
   )
 }

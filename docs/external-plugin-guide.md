@@ -2,13 +2,13 @@
 
 > 面向 **消费插件开发者**：如何让你的插件向 better-sidebar 注册新的侧边栏页面（tab）和文件类型预览器。
 >
-> 适用版本：**v0.4.0+**（`ctx.betterSidebar` 服务）；声明式设置 **v0.4.1+**；text/number 设置行 **v0.11.0+**；badge/生命周期/定向打开/插件设置/版本探测 **v0.12.0+**；select 设置行（`settingSelect`）与外链认领（`urlTarget`）**v0.13.0+**；统一 `@deepseek-ai/cordis` 类型基底 **v0.15.2+**；路由前缀安全解析（`hostRouteUrl`）**v0.25.0+**。当前版本 **v0.34.0-alpha.3**（14 条 DSH peer 下限 `^0.2.3-alpha.3`，`engines.dsh` 为 `>=0.2.3-alpha.3 <0.3.0`，仅支持 DSH **0.2.3-alpha.3+**；0.2.2-rc.3+ 请固定 v0.33.0，0.2.2-rc.2 请固定 v0.32.1，0.2.2-rc.1 请固定 v0.32.0；0.2.1 线（0.2.1-rc.1 ~ rc.5）请固定 v0.28.2；0.2.1-alpha.5 请固定 v0.28.0-alpha.0，0.2.0-rc.2 请固定 v0.26.1（v0.27.0 尚未发布），0.2.0-rc.1 请用 v0.24.1，0.1.7 线请用 v0.22.1——caret 范围跨 minor 不成立，`^0.1.7-rc.1` 会被 0.2.0 宿主的启动预检静默禁用）。**v0.19.0 移除了自绘右侧面板与自由窗口**（见 §0、§11）；**自 v0.20.0 开发线起**（**注意：0.20.0 从未发布到 npm，这些变更全部落在 v0.21.1**）插件**移除了自带的终端**（宿主 0.1.6 的 `ui-sidebar-terminal` 取代，见 §4.4）、**移除了终端固定（pin）**，并在 0.1.7 上**把浏览器视图与只读文件预览整体让给宿主**（`ui-sidebar-browser` / `ui-sidebar-documentpreview`，见 §4.4、§5.4）、**收敛了外链接管**（见 §4.1）、**重写了设置接入面**（`SettingsForms`，见 §8.2）、**给文件树加了实时刷新**（见 §10）；同时**删除了轮尾产物行接管**（DSH 0.1.6 把 `conversation.chat.turnTail` 从 chain 改成只能追加的 list，替换语义不复存在）。
-> **版本对照提醒**：当前版本 **v0.34.0-alpha.3**（DSH 0.2.3-alpha.3+）；DSH **0.2.2-rc.3+** 请固定插件 **v0.33.0**，DSH **0.2.2-rc.2** 请固定插件 **v0.32.1**，DSH **0.2.2-rc.1** 请固定插件 **v0.32.0**。0.x 的 caret 不跨 minor，因此 0.2.1 线（0.2.1-rc.1 ~ 0.2.1-rc.5）必须固定插件 **v0.28.2**——v0.29.0 从未发布；DSH 0.2.1-alpha.5 固定 v0.28.0-alpha.0，0.2.0-rc.2 固定 v0.26.1。市场安装器按插件 `latest` 安装、不按宿主版本选版本。
+> 适用版本：**v0.4.0+**（`ctx.betterSidebar` 服务）；声明式设置 **v0.4.1+**；text/number 设置行 **v0.11.0+**；badge/生命周期/定向打开/插件设置/版本探测 **v0.12.0+**；select 设置行（`settingSelect`）与外链认领（`urlTarget`）**v0.13.0+**；统一 `@deepseek-ai/cordis` 类型基底 **v0.15.2+**；路由前缀安全解析（`hostRouteUrl`）**v0.25.0+**。当前版本 **v0.34.0-alpha.4**（14 条 DSH peer 下限 `^0.2.3-alpha.4`，`engines.dsh` 为 `>=0.2.3-alpha.4 <0.3.0`，仅支持 DSH **0.2.3-alpha.4+**；仍在 0.2.3-alpha.3 的宿主请固定 v0.34.0-alpha.3；0.2.2-rc.3+ 请固定 v0.33.0，0.2.2-rc.2 请固定 v0.32.1，0.2.2-rc.1 请固定 v0.32.0；0.2.1 线（0.2.1-rc.1 ~ rc.5）请固定 v0.28.2；0.2.1-alpha.5 请固定 v0.28.0-alpha.0，0.2.0-rc.2 请固定 v0.26.1（v0.27.0 尚未发布），0.2.0-rc.1 请用 v0.24.1，0.1.7 线请用 v0.22.1——caret 范围跨 minor 不成立，`^0.1.7-rc.1` 会被 0.2.0 宿主的启动预检静默禁用）。**v0.19.0 移除了自绘右侧面板与自由窗口**（见 §0、§11）；**自 v0.20.0 开发线起**（**注意：0.20.0 从未发布到 npm，这些变更全部落在 v0.21.1**）插件**移除了自带的终端**（宿主 0.1.6 的 `ui-sidebar-terminal` 取代，见 §4.4）、**移除了终端固定（pin）**，并在 0.1.7 上**把浏览器视图与只读文件预览整体让给宿主**（`ui-sidebar-browser` / `ui-sidebar-documentpreview`，见 §4.4、§5.4）、**收敛了外链接管**（见 §4.1）、**重写了设置接入面**（`SettingsForms`，见 §8.2）、**给文件树加了实时刷新**（见 §10）；同时**删除了轮尾产物行接管**（DSH 0.1.6 把 `conversation.chat.turnTail` 从 chain 改成只能追加的 list，替换语义不复存在）。
+> **版本对照提醒**：当前版本 **v0.34.0-alpha.4**（DSH 0.2.3-alpha.4+）；仍在 0.2.3-alpha.3 的宿主请固定插件 **v0.34.0-alpha.3**；DSH **0.2.2-rc.3+** 请固定插件 **v0.33.0**，DSH **0.2.2-rc.2** 请固定插件 **v0.32.1**，DSH **0.2.2-rc.1** 请固定插件 **v0.32.0**。0.x 的 caret 不跨 minor，因此 0.2.1 线（0.2.1-rc.1 ~ 0.2.1-rc.5）必须固定插件 **v0.28.2**——v0.29.0 从未发布；DSH 0.2.1-alpha.5 固定 v0.28.0-alpha.0，0.2.0-rc.2 固定 v0.26.1。市场安装器按插件 `latest` 安装、不按宿主版本选版本。
 > 上一次 0.2.2-rc.1 适配带来真实代码改动（`AgentModel` 取代可安装的 `ModelSelectionRef`、PTC 事件类型声明被移除、宿主图标改为 sprite），逐项记录见 [0.2.2-rc.1 适配记录](plans/2026-11-04-dsh-0.2.2-rc.1-adaptation.md)；**本次 0.2.2-rc.2 适配**迁移了宿主的新菜单定位 API（`getAnchorRect` → `anchorPoint`）与内置 Agent Team 服务（`tryMembership` → `isEnabled`），见 [0.2.2-rc.2 适配记录](plans/2026-11-12-dsh-0.2.2-rc.2-adaptation.md)；伴随依赖为 Cordis peer `^4.1.0` / dev `4.1.0`、group `~1.1.0`、schemastery `~3.19.0`、include `1.1.0`。
 > **线索收集（S1–S9：来源 / 线索 / 线索包 / 统一浮窗 / 分享 / 来源设置）随本线一起发布**，公共接入面见 §7.1。
 > 权威代码：`src/client/service.ts`（服务实现）、`src/client/builtins/`（内置 7 tab + 5 viewer 参考实现）、`lib/types/client/service.d.ts`（类型声明）。
 > alpha.5 已删除 `@deepseek-ai/dsh-invariants` 与上游 `/invariant` 子路径；本插件同步移除 invariant companion，不提供替代注册服务。HTTP/WS 准入遵循宿主 Connection（见 §6）。
-> 当前目录语义：**已 attach** 的会话里，文件 / Git / 终端与新建 sidechat 跟随会话 `working_directory`（live 读 `ctx.workingDirectory.get(session)`）；**cold / detached** 会话读存储 header（`ctx.sessionPersistence.stat(id)`，只读第一个 zstd 帧，不解码日志；进程内 memo + 在飞去重），`activeWorktreeRootOf` 对 detached 直接返回该工作区地址。不要为取一个 cwd 调 `ctx.sessionQuery.observeSession`：它会解码整份会话日志并水合全部投影，启动期 fs-watch 每目录一帧的扇出会把它放大成数十次整读（详见 [2026-10-27 记录](plans/2026-10-27-workspace-cwd-over-cold-reads.md)）。linked worktree 仍按 base 目录记账；新 sidechat seed 尾部盖章当前 cwd，防止继承历史目录覆盖它。
+> 当前目录语义：**已 attach** 的会话里，文件 / Git / 终端与新建 sidechat 跟随会话 `working_directory`（live 读 `ctx.workingDirectory.get(session)`）；**cold / detached** 会话读存储 header（`ctx.sessionPersistence.stat(id)`，只读第一个 zstd 帧，不解码日志；进程内 memo + 在飞去重），`activeWorktreeRootOf` 对 detached 直接返回该工作区地址。不要为取一个 cwd 调 `ctx.sessionQuery.observeSession`：它会解码整份会话日志并水合全部投影，启动期 fs-watch 每目录一帧的扇出会把它放大成数十次整读（详见 [2026-10-27 记录](plans/2026-10-27-workspace-cwd-over-cold-reads.md)）。linked worktree 仍按 base 目录记账。
 > alpha.5 的 `TerminalBlockLabels` 要求 `commandLine(line)`；两个渲染消费者与全部 21 份词典同步。宿主兼容性优先读 `package.json#engines.dsh`，缺席才读 DSH peers；本插件声明该字段（`>=0.2.2-rc.3 <0.3.0`），14 条 peers 仍描述包级依赖面（第三方 `dsh.plugin.json` 不参与）。
 > 仓库开发规则（硬约束 / CI / 发版）见 [AGENTS.md](../AGENTS.md)。
 
@@ -27,9 +27,9 @@
 
 | 事项 | 说明 |
 |---|---|
-| 生命周期回调 | 原生面的「打开」不区分新建/聚焦，因此 `onOpen` 每次打开都触发（`onActivate` 仅在插件自己的底部工作台里触发）。程序化 `closeTab` 与 `activateTab` 在原生 tab 上正常工作：关闭走宿主 per-session 面，回调拿到完整 `tab`（**含 `meta`**）；激活经 `ISidebarRight.focus` 聚焦 tab 与其 pane。**侧聊例外已修复**：sidechat 通过宿主 `registerCloseHandler` 接收原生 ×/菜单关闭，归档并释放该线程一次；组件卸载、折叠、刷新和插件卸载不触发归档。其他类型仍需自行注册宿主关闭处理器 |
-| 去重 | 原生页面默认每个 pane 同 kind 单实例，`createTab` / `revealIfOpened: false` 不能覆盖这条宿主规则。声明 `multiple: true`（或返回 boolean 的谓词）才会创建独立原生 occurrence；内置 sidechat 默认不声明，设置切到「每个对话独立页」后谓词为 true，原生类型随设置翻转重注册。多实例类型的 `dedupeKey` 在原生打开时参与查找；显式 `seed.meta` 的线程打开同时检查底部与原生栏，已有线程只聚焦其所属面。底部工厂返回值也会合并显式 `seed.meta` 再去重。 |
-| 布局持久化 | 原生宿主持久化布局及 contentId，但不持久化 navigation.params。sidechat 在**独立页模式**下按 `(sessionId, contentId)` 保存线程绑定和标题（最多 512 项），新建/恢复按该 occurrence 的精确身份；**共用页模式**的 contentId 是固定的 `sidebar://sidechat`，继续使用会话 last/newest 回退，且不读写 occurrence 绑定（否则单例页签会被旧绑定抢走）。缺失/损坏绑定的独立页显示空态与历史菜单，不自动猜测或创建替代线程。底部工作台继续保存 tab.meta。 |
+| 生命周期回调 | 原生面的「打开」不区分新建/聚焦，因此 `onOpen` 每次打开都触发（`onActivate` 仅在插件自己的底部工作台里触发）。程序化 `closeTab` 与 `activateTab` 在原生 tab 上正常工作：关闭走宿主 per-session 面，回调拿到完整 `tab`（**含 `meta`**）；激活经 `ISidebarRight.focus` 聚焦 tab 与其 pane。需要「关闭页签时释放资源」的类型要自己注册宿主关闭处理器（组件卸载、折叠、刷新和插件卸载都不触发关闭回调） |
+| 去重 | 原生页面默认每个 pane 同 kind 单实例，`createTab` / `revealIfOpened: false` 不能覆盖这条宿主规则。声明 `multiple: true`（或返回 boolean 的谓词）才会创建独立原生 occurrence，谓词翻转会重注册该原生类型。多实例类型的 `dedupeKey` 在原生打开时参与查找；显式 `seed.meta` 的打开同时检查底部与原生栏，已有实例只聚焦其所属面。底部工厂返回值也会合并显式 `seed.meta` 再去重。 |
+| 布局持久化 | 原生宿主持久化布局及 contentId，但不持久化 navigation.params。需要按 occurrence 记住内容的类型（如一个页签绑定一个资源 id）必须自己落绑定表，并按 `(sessionId, contentId)` 精确恢复；缺失/损坏绑定的页签显示空态，不自动猜测或创建替代资源。底部工作台继续保存 tab.meta。 |
 | 跨会话打开 | 目标会话的右侧栏 store 未挂载时，打开会排队到该会话上屏后重放 |
 | 内置类型接管 | 插件的 `editor` 类型以 `extension` 优先级认领 `dsh-resource://file/**`（压过内置 `ui-sidebar-documentpreview` 的 `text` 预览——即 `fallback` 带），并接管内置 `files` 页面 kind（`openTab('files')` 打开插件的文件树）；插件卸载/禁用时内置实现自动复位。**但认领是有选择的**：宿主自己的文档预览已经覆盖的格式（表格 / PDF / 图片 / Office，清单见 §5.4）由 `editor.canOpen` 主动**拒绝**，地址交回内置 `text` 档 |
 | 文件树实时刷新（v0.21.1+） | 插件接管了内置 `files` 页，所以宿主自己的按目录 watch 覆盖不到这棵树——插件自带一条 `/sidebar/ws/fs-watch` socket：客户端上报**已展开**的目录集，宿主侧按目录 `fs.watch`（150ms 去抖、每连接上限 64 个句柄），变动后只让那一层缓存失效并重列；目录折叠即退订。路径仍走 `fs.tree` 同一套词法解析 |
@@ -260,8 +260,7 @@ interface TabDescriptor {
   /**
    * 原生页面多实例：true 或返回 boolean 的谓词。谓词在每次打开与原生 sync
    * 时求值，设置翻转会重注册该原生类型（已有页签保持原 contentId）。
-   * 缺省为宿主单实例页面。内置 sidechat 用谓词跟随「侧边对话页面」设置：
-   * 默认共用一页，切到独立页后每个线程一个 occurrence。
+   * 缺省为宿主单实例页面。
    */
   multiple?: boolean | (() => boolean)
   /**
@@ -273,7 +272,7 @@ interface TabDescriptor {
   dedupeKey?: (tab: SidebarTab) => string | undefined
   /**
    * 自定义 tab 创建（minting SidebarTab + 状态 patch）。
-   * 返回 null 拒绝创建。sidechat 用它实现「一个线程一个 tab」。
+
    * 省略时用默认 { id, type, title } + seed 里的 path/diff。
    */
   createTab?: (state: SidebarState) => { tab: SidebarTab; patch?: Partial<SidebarState> } | null
@@ -323,8 +322,8 @@ interface TabDescriptor {
    * - onOpen：openTab 真正**新建** tab 后（dedupe/id 安全网聚焦不算打开；原生面每次打开都触发）；
    * - onActivate：tab 被聚焦时（dedupe 聚焦、id 安全网聚焦、tab 栏点击激活）；
    * - onClose：closeTab 关闭 tab 后（原生 tab 同样携带完整 tab，含 meta；用户点宿主 × 的关闭除外）。
-   * 内置专属流程（diff 拆分放置、sidechat 线程重开）直接改 state，不触发
-   * 回调——但它们只作用于内置类型（diff / sidechat），外部插件的 tab 永远走
+   * 内置专属流程（如 diff 拆分放置）直接改 state，不触发
+   * 回调——但它们只作用于内置类型（如 diff），外部插件的 tab 永远走
    * service 路径。回调抛错只 console.error，绝不打断打开/关闭流程。
    * openTab 回调 scope 携带调用者传入的 { sessionId, cwd? }；
    * closeTab/activateTab 仅显式传 scope 时带 cwd。
@@ -385,6 +384,11 @@ interface TabComponentProps {
   // warn——绝不产出猜测的相对路径或绝对路径。目录插入会带一个尾随分隔空格，
   // 使连续两次点击不会粘成一条 token。
   onReferenceFile?: (path: string, isDir: boolean) => void
+  // 文件树右键菜单的「添加到对话」：把该行的**绝对路径**作为纯文本追加到
+  // 会话 composer 草稿（与上面的 @ 引用不同，绝对路径无法成为宿主可解析的
+  // chip；工作区外的行也只有绝对路径这一种写法）。未提供时该菜单行不渲染，
+  // 老的调用方菜单保持原样。
+  onAddToConversation?: (path: string, isDir: boolean) => void
   onOpenFile?: (path: string) => void
   onOpenDiff?: (tab: SidebarTab) => void
   onSubagentJump?: (childSessionId: string) => void
@@ -491,7 +495,7 @@ ctx.effect(() => {
 | `editor` | 10 | 否（按 path 去重） | 否 | 唯一「文件窗口」（编辑/预览 + 资源管理）。chrome 恒合并形态：路径输入框 + 编辑器控件 + 可开关内嵌文件树（全局搜索 `fs.search`；状态存 `tab.meta.treeOpen/treeWidth`）。`editorExplorer`：关（默认）= 按 path 新开，无路径窗口 = 纯资源管理器；开 = 树点击/Enter 经 `updateTab` 原地切换（id/meta 不变），无路径窗口 = 带 chrome 空窗口。树右键「在新 Tab 中打开」「在侧边打开」（pane 右侧 split）。新会话**不 seed 任何页签**（右侧栏归宿主，插件只投 tab 类型；首开落在宿主开始页，即本插件接管的 `guideTakeover` 页面）；旧 `explorer` tab 经 `sanitizeState` 迁移为无路径的 `editor` 页签（`title:'Files'`、`meta.treeOpen:true`）。树 listing 与文件名搜索应用 `explorerExclude` 排除模式（editor 卡片齿轮弹窗可编辑；host 侧过滤，匹配条目彻底移除且永不阻塞折叠）；单目录链折叠为 `a/b/c` 面包屑行（POSIX 隐藏与排除条目不计入唯一子项判定） |
 | `git` | 16 | 是 | 是（本轮文件操作数） | 「Git」统一 tab（id 保留 `git` 以兼容持久化布局）：**Git 视角**（Source Control：独立折叠的 Changes / Graph；Changes 内为多行 Message + 仅填草稿的 Generate、Merge Changes → Staged Changes → Changes（资源组也独立折叠，计数常驻标题最右，文件行整行 hover）；Git 刷新仅留在 Changes 标题，外层本轮文件刷新保留；真实 parent hashes 泳道图；常驻底栏为可点击分支 + `*`/`+`/`!` 标记、upstream 的 behind↓ / ahead↑ 及安全 Pull-then-Push 同步；Push/Pull 与 worktree·子仓库选择移入 More Actions；提交只消费已暂存项，冲突/空消息/无暂存时禁止，草稿按会话·仓库·worktree 隔离）+ **本轮文件视角**（原 file-trace：模型读/写/编辑实时折叠，按操作时间倒序平铺、不按文件分组，每行「操作 → 文件路径 → 大小/时间」，支持类型筛选）；会话事件经插件自有宿主路由 `changes.ops` 供给（live 日志优先、冷会话回放持久化记录，`afterSeq` 增量），primed 后用 `wait` 挂在宿主侧等下一个工具事件而不是重放整窗），badge 读 tab 轮询写入的同步缓存。页头是插件自绘的下划线 Tabs（与宿主会话页同一视觉：13px/500、未选中三级文字、选中态品牌色 + 2px 下划线压在页头分隔线上、24px 间距；`role="tablist"` + `aria-selected`/`aria-controls` 关联、左右方向键与 Home/End 漫游焦点）。宿主没有公开的下划线 Tabs 组件，早期复用的宿主私有哈希类名会随宿主升级失效（#1098），所以样式只落在 `changes.module.css` 的主题 Token 上。两视角共用底部可拖拽预览面板（`tab.meta.lens/previewH` 持久化），diff 渲染统一走 `src/client/diff/`（`DiffRows`/`DiffFiles`：mod 配对 + 行内高亮 + 语法着色 + 上下文折叠）；Git 目标可展开为独立 diff tab（落进工作台的 diff 分栏） |
 | `subagent` | 18 | 是 | 否 | 任务管理（工作流图/树、团队任务板、后台任务抽屉） |
-| `sidechat` | 15 | 否（`sidechat:<uuid>`，按 `meta.threadId` 去重） | 否 | 侧边对话（默认共用一页；设置可切换「每个对话独立页」）：共用页再次打开聚焦同一页并回到本会话最近线程；独立页每个线程一个原生 occurrence，按 contentId 精确恢复。打开即建空线程（首条消息赢得标签并同步标题）；线程 = 插件自建子会话（种子继承父会话上下文，进行中回合以 `interrupted` 闭合；种子带合法 `subagent/descriptor`，SubagentView 按 `Side: ` 前缀过滤），`origin:'subagent'` 隐藏于主列表；走 `/sidebar/api/sidechat.*` 路由；头部菜单切换/重开（`parkSidechatReopen` + 确定性 id），关 Tab 释放 live agent；重开经 `collectOwnEvents` 回源到种子边界；「保存为新会话」= `session.fork`（`this` 敏感）。[设计文档](plans/2026-08-20-sidechat-tab-design.md) |
+| `sidechat` | 15 | 是 | 否 | 侧边对话的**中枢页**：列出当前会话的侧边对话（宿主 `sideConversations` 投影）、新建（宿主官方插件的 `sidechat.fork`）与安装入口。对话本身由官方 `@deepseek-ai/dsh-client-ui-sidechat` 插件渲染（每个侧边对话一个官方 Tab：宿主转录 + 宿主 composer，打开/切换/保存走宿主资源地址与 `sessions.fork`）；官方插件缺失时本页给出「安装并启用」按钮，不再提供插件自建的 subagent 后端。[设计文档](plans/2026-08-20-sidechat-tab-design.md) |
 | `diff` | -1 | 否（按 id 去重） | 是 | 差异查看（changes tab 的预览面板「展开为独立页签」触发，同一渲染栈） |
 | `terminal-bottom` | 40 | 否（`createTab` 每次铸新 id） | 否 | 底部工作台的终端（#774）。**`bottomOnly`**（见 §4 与「原生承载面」表的说明）：没有原生 tab 类型、不占 guide 条目，只在底部 `+` 菜单里。页面是插件自绘的 xterm（`lib/client-terminal.js` chunk），**进程由宿主的会话级终端服务 `ctx.webTerminals` 供给**（结构化探测，不写进 `dsh.client.inject`——缺服务只会让这一行置灰，不会把整行拖成 `pending`）。恢复靠宿主持久化的 `(sessionId, contentId) → 终端 id` 绑定（`contentId` 形如 `dsh-better-sidebar:terminal-bottom:<instance>`，**每个页签一个实例**，#926），关页签走 `onClose` → `webTerminals.close()` 结束进程（卸载**不**关：宿主的契约是「视图跨 DOM 卸载存活」，刷新要能认回同一个 shell），`tab.meta.terminalRun`（默认 0）是「新建终端」换代号用的代号位。[设计文档](plans/2026-10-05-bottom-terminal-tab.md) |
 
@@ -746,14 +750,6 @@ const url = ctx.betterSidebar.hostRouteUrl(
 
 > 注：内置的 `api.ts` 是 better-sidebar 内部模块，外部插件 **不要** value-import 它（构建纯度门会挡）；按上表模式自己 fetch 即可，路由一律经 `hostRouteUrl()`（或等价的「相对路径 + 页面前缀」解析）。所有 HTTP/WS 路由复用宿主 `ctx.connection.requestRejection(req)`：Host/Origin 与浏览器认证均由宿主裁决，只有返回 `undefined` 才准入；同源页面也必须先完成宿主登录。
 
-### 6.2 侧聊图片输入
-
-`POST /sidebar/api/sidechat.prompt` 接受 `{childId,text,images?}`，图片条目为 `{mediaType,data,name?}`，`data` 是原始图片字节的 base64，允许空文本加图片。成功返回 `{accepted:true,messageId}`，消息身份由宿主创建。`sidechat.info` 的 `images` 字段报告附件服务可用性和实际数量、单张及合计字节限制；图片是否适用于所选模型在发送时校验。像素预算与边长上限由宿主在准入时校验，超限回 **413**（wire 错误码 `too-large`，保留宿主 message）；存储失败回 **500** `sidechat-error`，不再冒充调用方的 400。
-
-请求体只在可能携带图片（超过 1 MiB 元数据上限）时计入并发图片准入；纯文本 prompt 不受该限制影响，超限回 413 而不是可重试的 503。
-
-转录与 pending 行携带图片出现位置和显示元数据，读取走经宿主鉴权的 `GET /sidebar/sidechat-image?childId=...&messageId=...&blockIndex=...`。路由核验侧聊归属与用户消息身份，禁止用附件 ID 或本地路径直接读取。图片请求只在页签可见时发出；冷历史读取不恢复 Agent。输入与读取边界详见[设计记录](plans/2026-11-02-sidechat-image-input.md)。
-
 ---
 
 ## 7. 服务方法完整清单
@@ -770,7 +766,15 @@ interface BetterSidebarService {
   registerFileAction(descriptor: FileActionDescriptor): () => void
   /** 编辑器头部的外部按钮（§7.4） */
   registerTabAction(descriptor: TabActionDescriptor): () => void
+  /** 文件树工具条的外部按钮（v0.33.0+，features 含 'treeToolbarActions'；§7.6）；返回 disposer */
+  registerTreeToolbarAction(descriptor: TreeToolbarActionDescriptor): () => void
+  /** 文件树列表下方的停靠面板（v0.33.0+，features 含 'treeDocks'；§7.6）；返回 disposer */
+  registerTreeDock(descriptor: TreeDockDescriptor): () => void
   getTabActions(): readonly TabActionDescriptor[]
+  /** 工具条动作快照，按渲染顺序（order 升序，同 order 注册序） */
+  getTreeToolbarActions(): readonly TreeToolbarActionDescriptor[]
+  /** 停靠面板快照，按渲染顺序（order 升序，同 order 注册序） */
+  getTreeDocks(): readonly TreeDockDescriptor[]
   /** 当前已注册的 tab 描述符快照（同步，供 useSyncExternalStore 用；含被设置页禁用的类型） */
   getTabs(): readonly TabDescriptor[]
   /** 当前已注册的 file viewer 描述符快照（含被设置页禁用的 viewer） */
@@ -846,7 +850,8 @@ interface BetterSidebarService {
    *  'badge' | 'tabLifecycle' | 'updateTab' | 'openFile' | 'targetedOpen' |
    *  'stateSubscription' | 'tabMeta' | 'pluginSettings' | 'urlTarget' |
    *  'settingSelect' | 'fileIcons' | 'rightActions' | 'settingPatterns' |
-   *  'hostRouteUrl' | 'fileActions' | 'tabActions' | 'clues' | 'windowHost'
+   *  'hostRouteUrl' | 'fileActions' | 'tabActions' | 'clues' |
+   *  'windowHost' | 'treeToolbarActions' | 'treeDocks'
    *  ——用 `features.includes('xxx')` 按能力 gate。 */
   readonly features: readonly string[]
   /** 当前快照：激活 sessionId + 其状态（面板几何/打开的 tabs/展开集）+ prefs。
@@ -1061,45 +1066,13 @@ ctx.effect(() =>
 
 结构化文档可通过 `WindowDocumentContent.pathImages` 提供宿主 Markdown 的图片解析器；内置本地 Markdown 仅在已取得真实文件基址时解析相对图片，第三方来源不共享本地文件基址。PNG、SVG 等本地图片使用宿主认证文件路由，以普通图片上下文渲染；不会把 SVG 作为 HTML 或可执行文档插入。
 
-### 7.1 侧边对话渲染适配器（新增提案，尚未发布）
-
-这是 v0.29.0 新增、配合 GenUI 0.15.0 的窄范围接入能力，关联 [dsh-genui #354](https://github.com/omdsh-dev/dsh-genui/issues/354)。消费方必须先探测方法存在；未安装、旧版本或未注册适配器时，侧边对话继续使用原有 `MarkdownText` 和 `markdownTextProps()`，不改变普通 Markdown 与代码围栏。
-
-```ts
-interface SidechatSurface {
-  readonly root: HTMLElement
-  readonly source: 'dsh-better-sidebar/sidechat'
-  readonly threadId: string
-  readonly eventSeq: number
-  readonly contentBlockIndex: number
-  readonly text: string
-  readonly sendPrompt: (text: string) => Promise<void>
-}
-interface SidechatSurfaceAdapter {
-  readonly id: string
-  readonly mount: (surface: SidechatSurface) => (() => void)
-}
-// BetterSidebarService 的新增消费入口：
-registerSidechatSurfaceAdapter(adapter: SidechatSurfaceAdapter): () => void
-```
-
-两个类型可从 `dsh-better-sidebar` 或 `dsh-better-sidebar/client/service` 做 type-only 导入。注册必须包在消费插件的 `ctx.effect()` 中；同一个 id 重复注册会抛错，返回的 disposer 可重复调用。
-
-- 只提供当前可见、已结算、身份有效的 assistant 文本块。用户消息、推理、工具、流式增量、隐藏页签及身份缺失的行不接入。`eventSeq` 与 `contentBlockIndex` 必须是非负安全整数；块序号保留原始 `message.content` 数组位置，包括非文本和空块留下的空位，不按过滤后的行号重新编号。
-- `root` 是该行真实的 Markdown 容器；`text` 是链接改写前的原始文本。侧边对话容器始终带 `data-genui-surface="dsh-better-sidebar/sidechat"`，包括流式与没有消费插件时，供主对话扫描器明确排除；**不伪造宿主的 `data-chat-*` 标记**。
-- 消费插件自行决定是否增强 `dsh-ui` 围栏，复用它自己的解析器、渲染器和状态，不把渲染实现放到 BetterSidebar，也不扫描该 root 之外的内容。挂载返回的 cleanup 必须释放监听器、观察者、计时器和渲染实例，并还原原始 Markdown；挂载中途失败须先回滚自身改动再抛错。单个适配器的挂载或释放异常会记录，但不会中断其余适配器和侧边对话。
-- 晚注册会接到当时仍可见的行。隐藏、行变更、线程切换或卸载会释放；再次可见时重新挂载。适配器卸载会释放它自己的所有行；BetterSidebar 卸载会释放所有行和注册。内部只保留当前活跃的 root，不积累隐藏页签的引用，也不新增轮询。
-- `sendPrompt(text)` 只调用当前行捕获的子线程 `sidechat.prompt` 路由。它不读取主会话、`scope.sessionId` 或任何兜底目标。行、适配器、线程绑定或插件失效之后，旧回调拒绝执行；请求失败同时通过现有侧边对话错误区显示并 reject 给消费方。调用方应处理 rejection，销毁时取消延迟动作。
-
-该提案仍需以真实 DSH `0.2.1-rc.2` profile 同时安装两个候选插件验收，不能把单元测试或模拟 DOM 结果写成已完成双插件验收。
-
 ### 7.2 划选「添加到对话」的引用 chip（v0.30.0+）
 
 内置编辑器（`code` / `markdown` / `jsonl` 的 CodeMirror 面，以及 markdown 预览）、线索正文和评论共用划选浮层。底部「插入主会话 / 插入到侧边」只写草稿，不发送：主会话 composer 使用引用 chip，侧边 composer 使用保留来源的原文。其他动作与设置见下。此处记录引用 chip 的契约与降级，第三方插件可复用。
 
 设置页「划选操作」复用原设置文档，配置存入 `pluginSettings.clues.selection`：`enabled`、`autoRun`、`disabled`（逐项禁用 map）、`menuOrder`（rewrite / translate）、`rewriteOrder`、`prompts`、`customActions`（id / name / prompt）、`translationLanguage`、`translationModel`（provider/model；空为跟随主会话）。两级排序独立，插入保留底部一组；空目标语言跟随实际 UI locale（由 page bridge 跨 lazy editor bundle 传递），不是浏览器语言。
 
-改写（扩写 / 去 AI 味 / 缩短 / 续写 / 自定义）固定进入新侧边会话；默认立即发送，关闭 `autoRun` 只准备指令并填写侧边草稿。本地文件直接操作原路径；远程正文仍用来源已有的草稿提交与并发保存流程。只读正文、评论和当前存在未保存编辑的表面不提供改写。宽度 `<768px` 使用原生 sidechat Tab，否则使用仅浮动窗口；打开后不因 resize 自动换面。关闭浮窗不归档历史，也不取消已准入操作。
+改写（扩写 / 去 AI 味 / 缩短 / 续写 / 自定义）固定进入新的**官方**侧边会话：客户端调用官方插件的 `sidechat.fork` 在当前进度分叉并打开官方 Tab，产物写进宿主 composer 的草稿；关闭 `autoRun` 只准备指令不发送。本地文件直接操作原路径；远程正文仍用来源已有的草稿提交与并发保存流程。只读正文、评论和当前存在未保存编辑的表面不提供改写。官方插件缺失时入口不建会话、报错返回，用户可在侧边对话中枢页一键安装并启用后再试。
 
 翻译走正常认证的 `selection.translate` 路由和宿主 LLM service；仅传选区、目标语言、会话模型路由及可选独立模型，不建立 Agent、侧边会话、资源草稿或写盘。译文在原浮层显示；失败/截断不当作成功，关闭取消请求。没有独立 API Key 配置或流式新通道。
 
@@ -1285,6 +1258,107 @@ if (ctx.betterSidebar.features.includes('tabActions')) {
 
 ---
 
+### 7.6 文件树工具条动作与下方停靠区（treeToolbarActions / treeDocks，v0.33.0+）
+
+文件树顶部那一行（搜索 / 刷新 / 排序 / 上传文件 / 上传文件夹）原本没有外部插槽，文件列表下方也被上传遮罩与搜索结果独占。`registerTreeToolbarAction` 在那一行最右侧加按钮，`registerTreeDock` 在文件列表下方挂一块插件自己的面板（终端、控制台、运行日志…）——和 §7.3 / §7.4 一样，树只管入口和失败出口，不替你做动作。
+
+为什么需要它：code studio 这类插件要把「启动 / 停止」放进文件树那一行（**不想**为此在每一个文件行上重复一个 `fileActions` 项），并让运行控制台贴着文件列表停靠，而不是占一个编辑器 tab。
+
+```ts
+interface TreeToolbarActionDescriptor {
+  /** 唯一 id（'my-plugin:launch'）；重复注册同一个 id 会抛错 */
+  id: string
+  /** 按钮的无障碍名 / tooltip 缺省（接受 thunk，随界面语言实时解析） */
+  label: string | ((context: TreeToolbarActionContext) => string)
+  /** tooltip / 无障碍名；缺省用 label */
+  title?: string | ((context: TreeToolbarActionContext) => string)
+  /** 图标；函数形式按 context 求值，返回**组件**时宿主以 size=14 渲染。
+   *  不提供 = 只留一个空图标位（label 仍进 aria-label） */
+  icon?: ReactNode
+    | ((context: TreeToolbarActionContext) => ReactNode | ComponentType<{ size: number }>)
+  /** 外部动作之间的排序（升序，默认 0）；内置按钮不受影响 */
+  order?: number
+  /** 只对部分状态出现；每次工具条渲染调一次，必须廉价且无副作用。
+   *  抛错 = 该注册自己隐藏，不会打断文件树 */
+  when?: (context: TreeToolbarActionContext) => boolean
+  /** 选中态：true 时 aria-pressed=true 并高亮；undefined = 该按钮没有选中语义 */
+  pressed?: boolean | ((context: TreeToolbarActionContext) => boolean)
+  /** 额外禁用（任一外部动作飞行期间宿主仍会全部禁用） */
+  disabled?: boolean | ((context: TreeToolbarActionContext) => boolean)
+  /** 真正干活。抛错或 reject 会以 error.message 落进文件树的错误条；
+   *  resolve 则静默（成功提示由注册方自己给）。同一 id 在飞行中的重复点击
+   *  会被忽略 */
+  onAction: (context: TreeToolbarActionContext) => void | Promise<void>
+}
+
+/** `label` / `title` / `icon` / `when` / `pressed` / `disabled` / `onAction` 看到的事实 */
+interface TreeToolbarActionContext {
+  sessionId: string
+  root: string | undefined   // 这棵树的工作区根；未限定 project 时 undefined
+  visible: boolean           // 拥有它的 tab 是否在前台；false 时点击被忽略
+  now(): number              // 本次渲染的 Date.now()：异步 settle 后下一次求值拿新值
+}
+
+interface TreeDockDescriptor {
+  /** 唯一 id（'my-plugin:console'）；重复注册同一个 id 会抛错 */
+  id: string
+  /** 停靠面板之间的排序（升序，默认 0） */
+  order?: number
+  /** 只对部分状态出现；抛错 = 该注册自己隐藏 */
+  when?: (context: TreeDockContext) => boolean
+  /** 面板组件；切到后台不卸载，只把 visible 置 false */
+  component: (props: TreeDockProps) => ReactNode
+}
+
+interface TreeDockContext {
+  sessionId: string
+  root: string | undefined
+  visible: boolean
+}
+
+/** 停靠组件收到的 props（与 context 同形） */
+type TreeDockProps = TreeDockContext
+```
+
+**用法**（工具条上的「启动 / 停止」，加一块只在该会话运行时出现的控制台）：
+
+```ts
+const api = ctx.betterSidebar
+if (api.features.includes('treeToolbarActions')) {
+  ctx.effect(() => api.registerTreeToolbarAction({
+    id: 'code-studio:launch',
+    order: 20,
+    label: () => 'Code Studio',
+    title: context => running(context.sessionId) ? t('stop') : t('start'),
+    icon: () => size => <IconPlay size={size} />,
+    pressed: context => running(context.sessionId),
+    disabled: context => context.root === undefined,
+    onAction: async context => {
+      // 二次确认、目录校验都在这里做
+      await toggleStudio(context.sessionId, context.root!)
+    },
+  }))
+}
+if (api.features.includes('treeDocks')) {
+  ctx.effect(() => api.registerTreeDock({
+    id: 'code-studio:console',
+    order: 10,
+    when: context => running(context.sessionId),
+    component: props => <StudioConsole sessionId={props.sessionId} root={props.root} visible={props.visible} />,
+  }))
+}
+```
+
+**渲染位置**：工具条按钮排在「上传文件夹」按钮之后、隐藏的 `<input type=file>` 之前，`order` 升序（同序按注册序）；按钮是**纯图标按钮**，`aria-label` 取 `label`，`title` 缺省同 `label`，`data-dsh-tree-action` 带 id，`pressed === true` 时用激活底色（`.editorTreeToggleActive`）。错误条紧贴在工具条下方、上传状态行之前（`role="alert"`，`data-dsh-tree-action-error`）。停靠区接在文件列表之后、上传遮罩之前，纵向排列、不参与滚动，`visible: false` 的面板仍挂载（终端 / 进程状态不因切 tab 丢失），与底部工作台的可见性语义一致。
+
+**三条约定**：
+
+- **树不替你做确认**。启动 / 停止进程、写入文件这类动作的二次确认在 `onAction` 里自己做。
+- **一次只跑一个动作**。任一外部 `onAction` 在飞行期间，工具条上的全部外部按钮都会禁用（避免两个插件同时抢端口或写同一份运行状态）；需要并发请在插件内部排队。
+- **`root` 不是安全边界**。它是树给出的工作区根原文，是否允许在该目录启动进程、写文件由你校验——见 §10 的平台约束。
+
+---
+
 ## 8. 声明式设置（v0.4.1+）
 
 每个注册的 tab / viewer **自动**出现在 DSH 设置页「侧边卡片」分区（`SideCardSection` 按注册表驱动渲染，无硬编码），**`hidden: true` 的 tab 类型除外**：
@@ -1422,7 +1496,7 @@ interface SettingsDescriptor {
 | **懒加载 chunk** | 重依赖（CodeMirror / mermaid / 6 份官方语言词典）在独立 bundle（`lib/client-<name>.js`，现存 `editor` / `mermaid` / `locale` 三个），经 `/sidebar/bundle` 按需下发；factory 赋到 `globalThis.__dshChunks__[<name>]`，由 `src/client/chunk-loader.ts` 物化，**不经** `__ModuleLoader__`。对消费插件透明 |
 | **聊天文件打开漏斗（0.1.5 宿主）** | 聊天里一切文件打开（工具行 / 产物行 / 正文提及 / 行内代码路径）统一走 DSH 原生右侧栏的 `ctx.sidebarRight.openResource(fileAddressFor(sessionId, cwd, path))`（`packages/client/ui-chat/src/client/apply.ts` 是唯一调用点）；`remote.session.openWorkspacePath` 在 0.1.5 客户端**已无调用者**，better-sidebar 的 openpath 拦截随之删除。你的插件若要观测/旁路聊天文件打开，注册原生 tab 类型认领 `dsh-resource://file/**`（见本文 §4 的原生 tab 类型）；不要假设 `ctx.workspaces.openPath`（已删除）或旧 `remote.session` 漏斗存在 |
 | **会话地址的基准是会话 header cwd（#947 / #950 的根因）** | `dsh-resource://file/session/<sid>/<path>` 里的路径总是相对**会话存储的 header cwd**：宿主构造端（`ui-chat` 的 `openFile` → `fileAddressFor(sessionId, sessions.list.byId[sid].cwd, path)`）与解析端（`api-workspace-files` 的 `resolve()` → `sessions.get(sid).header.cwd`）用的就是同一个值。本插件的 fs 路由自 #802 起跟随**活动 worktree 根**，两者在「会话 header cwd 是主检出、agent 在 linked worktree 里干活」时不同，于是地址里的相对路径被活动根**再拼一次**：路径翻倍 → ENOENT（#947），或在两个检出都存在同名文件时**静默**读到另一份（#950，可保存写回）。所以**构造端**（`native/surface.ts` 的 `fileAddress`、`sidebar-file.ts` 的 `openClaimedNativeFile`）与**消费端**（`native/index.ts` 的 `fileParamsOf(info, base)`）都经 `src/client/address-base.ts` 的 `addressBaseOf(ctx, sessionId)` 取基准，并在边界处把地址路径解析成**绝对路径**（绝对路径在任何基准下都一样，下游再无可重定基的余地）；只有用户/插件**意图**的相对路径（文件树、编辑器路径输入框、文档内相对链接）才走活根（`useSessionRoot`）。你的插件若自己解析文件地址，请照同一条规则做 |
-| **原生 tab 体的高度契约** | 你的 tab 组件被挂在**全高列 flex 宿主**里：native 适配层给每个 tab 体（含 orphaned 回退）包一层 `height:100%` 的 `sidebar.module.css` `.nativeTabHost`（带 `data-dsh-native-tab-host`）——根用 `flex: 1` / `height: 100%` 并加 `min-height: 0` 填满面板。宿主的面板体 `.paneBody`（`dsh-client-ui-dockkit`）是**有确定高度的块级滚动容器，不是 flex 容器**，因此只靠外层 flex 容器支撑的根会塌成内容高度（sidechat 的输入框就贴不到面板底）；DSH 自己的 tab 体（`ui-sidebar-documentpreview` 的文档预览、`ui-sidebar-files` 的 FilesBody）正是因此在根上声明 `height: 100%` |
+| **原生 tab 体的高度契约** | 你的 tab 组件被挂在**全高列 flex 宿主**里：native 适配层给每个 tab 体（含 orphaned 回退）包一层 `height:100%` 的 `sidebar.module.css` `.nativeTabHost`（带 `data-dsh-native-tab-host`）——根用 `flex: 1` / `height: 100%` 并加 `min-height: 0` 填满面板。宿主的面板体 `.paneBody`（`dsh-client-ui-dockkit`）是**有确定高度的块级滚动容器，不是 flex 容器**，因此只靠外层 flex 容器支撑的根会塌成内容高度；DSH 自己的 tab 体（`ui-sidebar-documentpreview` 的文档预览、`ui-sidebar-files` 的 FilesBody）正是因此在根上声明 `height: 100%` |
 
 ---
 
@@ -1440,7 +1514,7 @@ interface SettingsDescriptor {
 
 > better-sidebar 所有视觉值消费 DSH 的 `--dsw-alias-*` / `--dsw-font-*` / `--ds-*` 令牌（无硬编码颜色），**不做每皮肤适配**。已与 dsh-web-ui 皮肤中心兼容（10 款皮肤全覆盖 `--dsw-alias-*` 层；`tests/theme.spec.ts` 守护）。你的 tab/viewer 组件遵循同样的令牌规则即可自动兼容全部皮肤。
 >
-> **文字尺寸是这条规则的延长线，不是例外**：文本的字号与行高读宿主的「内容字号」设置轴 `--dsh-content-font-size(-secondary)` / `--dsh-content-font-delta(-secondary)`（宿主 `ui-theme` 在 `body` 上定义；`--dsw-font-markdown-base-font-size` 是它对同一轴的另一种拼写）。这些 `--dsh-content-font-*` 变量**只准出现在 `font` / `font-size` / `line-height` 声明里**，绝不能拿去当颜色、边框或间距——它们是读者设置的数字，不是皮肤令牌。`tests/sidechat-typography-contract.spec.tsx` 守护这条边界。
+> **文字尺寸是这条规则的延长线，不是例外**：文本的字号与行高读宿主的「内容字号」设置轴 `--dsh-content-font-size(-secondary)` / `--dsh-content-font-delta(-secondary)`（宿主 `ui-theme` 在 `body` 上定义；`--dsw-font-markdown-base-font-size` 是它对同一轴的另一种拼写）。这些 `--dsh-content-font-*` 变量**只准出现在 `font` / `font-size` / `line-height` 声明里**，绝不能拿去当颜色、边框或间距——它们是读者设置的数字，不是皮肤令牌。宿主内容字号轴的通用约束，由仓库主题检查守护。
 >
 > **没有任何豁免面**：文件与文件夹图标是 **DSH 官方的 `FileTypeIcon` 图形**（宿主自己
 > 的调色板，插件不画像素也不存数据），插件画的每个 glyph（含内置 tab 的彩色图标）颜色
@@ -1451,7 +1525,7 @@ interface SettingsDescriptor {
 
 ### 12.1 规则
 
-- **文字尺寸跟随宿主的「内容字号」**：转录正文（用户气泡、助手叙述、队列气泡）用主字号轴 `font-size: var(--dsh-content-font-size, 14px)` + `line-height: calc(22px + var(--dsh-content-font-delta, 0px))`；转录 chrome（工具/思考行、原始工具文本、用量尾行、交付卡标题与行、提示行、错误条与失败行、队列 meta）用次级轴 `-secondary` 那一对（基准 13px / 18px）。**不再用固定 12/13/14px 的 `--dsw-font-*` 组合令牌**表达转录文字尺寸：那一族写死了像素与行高，读者把内容字号调大时只有 markdown 正文变大、周边 chrome 不变，层级与节奏就会散掉。**固定的控件档位是例外**（浮标 `--dsw-font-xs-13`、运行状态行 `--dsw-font-xxs-12`、hero 主按钮）：它们是控件，不随内容字号缩放。**字号声明里只准出现宿主真实定义的令牌**——`--dsw-font-s-12` / `-s-13` 这类名字在宿主里零定义，`font:` 简写引用未定义变量会让整条声明在计算值阶段被丢弃（元素退回继承字号）；同理 `--dsw-font-mono` 也不存在，等宽场景要写兜底 `var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)`，不要裸引。`tests/sidechat-typography-contract.spec.tsx` 与 `tests/sidechat-pill-typography.spec.tsx` 分别守护字号轴与「令牌必须真实存在」这两条（颜色/间距/气泡几何另有逐条快照）。
+- **文字尺寸跟随宿主的「内容字号」**：转录正文（用户气泡、助手叙述、队列气泡）用主字号轴 `font-size: var(--dsh-content-font-size, 14px)` + `line-height: calc(22px + var(--dsh-content-font-delta, 0px))`；转录 chrome（工具/思考行、原始工具文本、用量尾行、交付卡标题与行、提示行、错误条与失败行、队列 meta）用次级轴 `-secondary` 那一对（基准 13px / 18px）。**不再用固定 12/13/14px 的 `--dsw-font-*` 组合令牌**表达转录文字尺寸：那一族写死了像素与行高，读者把内容字号调大时只有 markdown 正文变大、周边 chrome 不变，层级与节奏就会散掉。**固定的控件档位是例外**（浮标 `--dsw-font-xs-13`、运行状态行 `--dsw-font-xxs-12`、hero 主按钮）：它们是控件，不随内容字号缩放。**字号声明里只准出现宿主真实定义的令牌**——`--dsw-font-s-12` / `-s-13` 这类名字在宿主里零定义，`font:` 简写引用未定义变量会让整条声明在计算值阶段被丢弃（元素退回继承字号）；同理 `--dsw-font-mono` 也不存在，等宽场景要写兜底 `var(--dsw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)`，不要裸引。「令牌必须真实存在」的检查由仓库的 CSS 令牌审计守护。
 - **面板表面**：右/底面板背景 = `var(--dsw-alias-bg-layer-1)`。**绝不消费 `--dsw-specific-sidebar-fill`**（宿主左导航专属，皮肤按左导航语义覆盖它，面板消费会失去填充）。换面板表面 = 覆写 `--dsw-alias-bg-layer-1`。
 - **终端/编辑器表面**：`effectiveTokenValue` 读 `--dsw-alias-bg-base`——`transparent` 与 alpha < 0.9 的半透明值回退不透明底色（文字不叠背景画，issue #90）；≥ 0.9 放行。
 - **根锚点**：宿主 div 带 `data-dsh-better-sidebar`（append 到 body）；其内**面板宿主层** `[data-dsh-panel-host]`（`fixed; inset:0; height:100vh 兜底 + 100dvh; z-25; pointer-events:none; overflow:hidden+clip`，v0.13.1+），面板/开关簇 absolute 定位，免疫中间层 transform 劫持；页面级 transform 触发 `data-dsh-panel-host-degraded` 降级。显式高度同样**契约**（`tests/panel-host-css.spec.ts` 守护）：不得依赖包含块（`100%` / `auto`，issue #616）；`dvh` 必须排在 `vh` 之后——`vh` 取的是大视口，手机地址栏展开时该层高于布局视口，会误触发挂载自检、把宿主降级成 `absolute` 并撑高文档（issue #1014）。`overflow` 级联是**契约**（`hidden` 兜底 + `clip` 收尾，`tests/panel-host-css.spec.ts` 守护）：`hidden` 盒子仍是滚动容器，脚本滚动或浏览器 scroll-into-view 修正（焦点移入视口外区域、嵌套 iframe/工作台加载时抢焦点、面板滑出动画中 focus() 落点）会沿最近可滚祖先滚走整层——面板与开关簇集体偏离视口角（computed left/right 仍"正确"，偏移藏在盒子自身 scroll offset 里）；`clip` 裁剪语义相同但不产生滚动盒，任何路径都滚不动这层。皮肤作用域覆盖限定在 `[data-dsh-better-sidebar]` 内。
@@ -1465,7 +1539,6 @@ interface SettingsDescriptor {
 - **拖拽区退出（视口层）**：宿主把每个**直挂 body 的子元素**都设成 `no-drag`（`html[data-platform=darwin] body > :not(#root)`，选择器含 id，只能靠 `!important` 压过），而 app-region **无视 `pointer-events`**——插件宿主就是这样一个 body 子元素，在 Electron 里该值还会传到它内部的**铺满视口的面板层**（#772 的 CDP 实测；挂载 lane 用的浏览器引擎不传播该属性，所以面板层自己也声明了同一条规则），于是它把下面每条 `[data-window-drag]` 拖拽带一起抵消（窗口拖一次就失效，同时丢掉 macOS 双击标题栏缩放，issue #772）。契约：装饰性的视口层用**中性值** `-webkit-app-region: initial !important` 退出计算（`initial` 的计算值 `none` 不扣减拖拽区；注意**字面量 `none` 不是中性值**——它计算成 `no-drag`，是扣减值），层内的面板/控件再声明 `no-drag` 保住点击；当前覆盖 `[data-dsh-better-sidebar]`、`[data-dsh-panel-host]`（`> *` 保持 `no-drag`）与 `.mermaidModal`（放大视图是第二个**持久**铺满视口的 body 直挂层）。**交互弹层不要加 `initial`**（`.selectionPopup` 是 `<button>`，`FloatingWindow` / `AnchoredPopover` 自带指针拖拽、不是遮罩层）：宿主 `:is(button, a, input, …)` 已给它们 `no-drag`，反过来声明 `initial !important` 会让按下变成拖窗（重演 #103/#111）。放大视图是**遮罩层例外**——它是模态，只有其中的控件必须保持 `no-drag`；代价是它覆盖在顶部拖拽带上时，点背景会变成拖窗而不是关闭（为「放大图时窗口仍可拖」付的账）。**未纳入**：`FileTree` 的 `.uploadDropChatHint` 同样是 body 直挂的装饰层，但它只在 OS 文件拖拽悬停期间存在且 `pointer-events: none`，收益极小、暂不处理（`FloatingWindow` / `AnchoredPopover` 是交互层，按上面的判据本就该保持 `no-drag`）。形状由 `tests/panel-host-css.spec.ts` 在 Linux 的 `pnpm test` 里守护（无 macOS runner；`tests/theme.spec.ts` 只守颜色，故本轮不涉及），真实级联由挂载 lane 的探针按宿主规则断言计算值（面板宿主探针复现宿主两条 darwin 规则，放大视图探针直接用页面里宿主自己的规则）。
 - **z-index**：面板宿主层 25、按钮簇 45——低于 DSH ui-cordis 插件面板（30）与浮层栈（100/1000+），浮层天然盖住侧边栏。
 - **更改行选中态**：Git 文件行和本轮操作行保持原有布局；选中只绘制 `--dsw-alias-interactive-bg-active` 背景，以及行内 inset 4px、宽 2px 的 `--dsw-alias-state-business-primary` 标记。选中规则与缩进参考线的绝对定位规则必须分开；`tests/theme.spec.ts` 解析实际 CSS 规则守护，挂载测试验证点击后文件行仍在原分组内。
-- **侧聊图片**：草稿预览与历史图片使用同一缩略图布局，长宽保持比例且限制在输入框与转录列内；草稿边框使用 `--dsw-alias-hairline`，移除按钮是自绘的图标按钮（`<button className={css.sidechatIconBtn}>` + 宿主 `IconCloseFillRegular`，14 px），不是宿主 `Button`。隐藏页签停止图片读取并释放 blob URL，切回后按消息身份重新读取。图片内容本身保留用户的原始颜色。
 - **提交图高度**：更改区保持自然高度，提交图区填满固定底栏上方的剩余空间，不设 `vh` 或固定最大高度。展开的图谱分区以 248px（28px 标题 + 220px 视口）为最小高度参与 flex 分配，避免自动最小内容高度把长历史撑到外层；折叠后只保留标题，长历史在内部滚动；更改列表过长时仍由原外层滚动容器承载。预览区展开或窗口缩放后随可用空间调整，无需额外尺寸观察器。
 - **提交图的 ref pills（含 tag）**：分支/远端/HEAD 按 lane 调色板上色（五个 `--dsw-alias-state-*`）；tag 是装饰而非 lane，使用中性 `--dsw-alias-label-secondary` + 虚线边框，不占 `data-color` 槽位，并以服务端返回的 `tag: ` 名称前缀作为文字 kind 标记（不新增图标/文案）。HEAD 只折叠进本地分支，tag 永不成为 current（detached HEAD 场景同样）；`tests/theme.spec.ts` 钉住 tag 的 CSS 规则，`tests/git-graph-ui.spec.tsx` 钉住 tone / current / 无调色板槽位。
 

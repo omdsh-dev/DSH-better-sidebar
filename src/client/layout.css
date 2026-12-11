@@ -60,3 +60,28 @@ body[data-dsh-sidebar-dragging] #root [data-dsh-center-col] {
     transition: none;
   }
 }
+
+/* The official side-conversation pane is narrow, and the two widest controls
+   in its Host composer are the ones the Host owns. Fold exactly those two down
+   to their icons first — the permission mode and the model selector — so the
+   composer row keeps its room for the input affordances. The current values
+   stay available through each trigger's `aria-label`/`title` and through the
+   menus they open; the main conversation keeps its labelled controls because
+   this is scoped to the side pane. */
+[data-sidechat] [data-slot="conversation.input.permission"] button > span:not(:first-child),
+[data-sidechat] [data-slot="conversation.input.model"] button > span,
+[data-sidechat] [data-slot="conversation.input.model"] button > :last-child {
+  display: none;
+}
+
+/* The Host hides the model glyph while the label is visible, so the collapsed
+   variant has to bring it back; that glyph is the whole control now. */
+[data-sidechat] [data-slot="conversation.input.model"] button > svg:first-child {
+  display: block;
+  flex: none;
+}
+
+[data-sidechat] [data-slot="conversation.input.permission"] button,
+[data-sidechat] [data-slot="conversation.input.model"] button {
+  padding-inline: 8px;
+}

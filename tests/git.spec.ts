@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { parseUnifiedDiff } from '../src/client/diff/rows.ts'
-import { branches, checkout, currentBranch, diff, discard, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, repoRoots, stage, status, unstage } from '../src/git.ts'
+import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, repoRoots, stage, status, unstage } from '../src/git.ts'
 import { removeTree } from './temp-tree.ts'
 
 const execFileAsync = promisify(execFile)
@@ -20,6 +20,17 @@ const normalizePath = (path: string): string => path.replaceAll('\\', '/')
 const canonical = (path: string): string => normalizePath(realpathSync.native(path))
 
 describe('git parsing', () => {
+  it('initializes an empty workspace and refreshes cached repository discovery', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'sidebar-init-'))
+    try {
+      await expect(status(workspace)).resolves.toMatchObject({ isRepo: false })
+      await init(workspace)
+      await expect(status(workspace)).resolves.toMatchObject({ isRepo: true, root: canonical(workspace) })
+    } finally {
+      await rm(workspace, { recursive: true, force: true })
+    }
+  })
+
   it('discovers and selects direct child repositories under a workspace directory', async () => {
     const workspace = await mkdtemp(join(tmpdir(), 'dsh-better-sidebar-git-'))
     const first = join(workspace, 'first-repo')
