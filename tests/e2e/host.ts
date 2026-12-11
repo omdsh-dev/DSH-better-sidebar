@@ -184,6 +184,10 @@ export async function dismissOnboarding(page: Page): Promise<void> {
     await page.waitForTimeout(500)
   }
   await expect(getStarted).not.toBeVisible()
+  // If provider loading finishes only after the settle window, the caller's
+  // next shell interaction can still encounter this optional second step.
+  const closeGetStarted = getStarted.getByRole('button', { name: 'Close', exact: true })
+  await page.addLocatorHandler(closeGetStarted, close => close.click(), { times: 1 })
 }
 
 /** Authenticated request context for host RPC seeding (cookie attached). */
