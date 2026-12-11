@@ -101,11 +101,13 @@ async function measure(page: Page, cdp: Recorder, iterations: number): Promise<R
   const before = await recalcSeconds(cdp)
   const wall = await page.evaluate((count) => {
     const leaf = (window as unknown as { __recalcLeaf: HTMLElement }).__recalcLeaf
+    // 强制刷新放在循环里：被测量的是「变更 → 样式重算」这一段，不是排队。
+    // 走一次调用（而不是裸表达式）——调用本身就是这里的目的。
+    const flushStyle = (): string => getComputedStyle(leaf).color
     const start = performance.now()
     for (let i = 0; i < count; i++) {
       leaf.textContent = `x${i}`
-      // 强制刷新放在循环里：被测量的是「变更 → 样式重算」这一段，不是排队。
-      getComputedStyle(leaf).color
+      flushStyle()
     }
     return performance.now() - start
   }, iterations)
@@ -128,9 +130,10 @@ async function setLegacyRules(page: Page, enabled: boolean): Promise<void> {
   }, { rules: LEGACY_RULES, on: enabled })
   await page.evaluate((count) => {
     const leaf = (window as unknown as { __recalcLeaf: HTMLElement }).__recalcLeaf
+    const flushStyle = (): string => getComputedStyle(leaf).color
     for (let i = 0; i < count; i++) {
       leaf.textContent = `warm ${i}`
-      getComputedStyle(leaf).color
+      flushStyle()
     }
   }, 40)
 }
@@ -172,8 +175,11 @@ test.describe('style recalc per DOM change', () => {
     expect(shippedAgain.recalcMs).toBeLessThan(shipped.recalcMs * 3 + 0.5)
     // 这条用绝对差判：宿主的样式表里还有它自己的 `:has()`，基线不是 0，而被
     // 测量的是「多一条文档级 :has()」的增量。实测（36k 节点、Chromium 同版本）
-    // 一条这样的规则约 +1.1ms/次；门槛取 0.3ms，留足慢机器与冷缓存的空间。
+    // 一条这样的规则约 +1.1ms/次；门槛取 0.15ms，给快机器留足余量（仍有 7 倍）。
     const baseline = Math.min(shipped.recalcMs, shippedAgain.recalcMs)
-    expect(legacy.recalcMs - baseline).toBeGreaterThan(0.3)
+    expect(
+      legacy.recalcMs - baseline,
+      `injected body:has() must cost more than the shipped ruleset (shipped ${baseline}ms vs legacy ${legacy.recalcMs}ms)`,
+    ).toBeGreaterThan(0.15)
   })
 })

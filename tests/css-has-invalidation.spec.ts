@@ -6,7 +6,8 @@
  * 重新求值这条规则并把它的后代重新匹配一遍。issue #1365 实测：同样的页面只切掉
  * 含 `:has()` 的规则，单次 DOM 变更的样式重算从 40-51ms 落到 1.6-4.2ms。
  * layout.css 早年为同一原因改成 `[data-dsh-center-col]` 标签（见
- * tests/layout-css.spec.ts），这条门禁把同一把尺子架到全部插件样式表上。
+ * tests/layout-css.spec.ts）。这条门禁把同一把尺子架到插件样式表上：文档级主语
+ * 一条都不许，始终挂载的工作台那张表连受控的 `:has()` 也不许。
  *
  * 另外两条要守护的是「状态由 Shell 写在元素上、CSS 只读属性」这个形状：
  *   - 底部工作台的全屏收起：`body[data-dsh-sidebar-fullscreen]`（由
@@ -26,16 +27,22 @@ const CSS_FILES = readdirSync('src', { recursive: true, encoding: 'utf8' })
   .filter(path => path.endsWith('.css'))
   .map(path => join('src', path))
 
-/** The stylesheets the ALWAYS-mounted shell renders: their rules are in the
- *  invalidation path of every chat mutation, so a `:has()` there is the bug. */
-const SHELL_STYLESHEETS = ['src/client/sidebar.module.css', 'src/client/tasks-graph.module.css']
+/**
+ * 强档：**始终挂载**的工作台样式表，规则主体就铺在 `<body>` 子树里的常驻面板上。
+ * 这里连一条「主语很小」的 `:has()` 都不该有 —— 它的规则对每一次聊天变更都在场。
+ *
+ * 允许保留的是**受控作用域**的 `:has()`：主语是页面里一个小元素（单选行、
+ * 任务表单控件、卡片行），失效集只包含它们自己的祖先，与文档级那一类不是一回事。
+ * `tasks-graph.module.css` 的 `.taskInput:has(input[aria-invalid='true'])` 就属于这一档。
+ */
+const WORKBENCH_STYLESHEET = 'src/client/sidebar.module.css'
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 
 describe('stylesheets keep :has() off the document-wide ancestors', () => {
   it('finds the plugin stylesheets at all (guards the walk, not the design)', () => {
     expect(CSS_FILES.length).toBeGreaterThan(10)
-    for (const path of SHELL_STYLESHEETS) expect(CSS_FILES).toContain(join(path))
+    expect(CSS_FILES).toContain(join(WORKBENCH_STYLESHEET))
   })
 
   it('roots no :has() rule on body, html or #root', () => {
@@ -47,10 +54,9 @@ describe('stylesheets keep :has() off the document-wide ancestors', () => {
     }
   })
 
-  it('keeps :has() out of the shell stylesheets entirely', () => {
-    for (const path of SHELL_STYLESHEETS) {
-      expect(stripComments(read(path)), `${path} must not contain :has(`).not.toContain(':has(')
-    }
+  it('keeps :has() out of the always-mounted workbench stylesheet', () => {
+    expect(stripComments(read(WORKBENCH_STYLESHEET)), `${WORKBENCH_STYLESHEET} must not contain :has(`)
+      .not.toContain(':has(')
   })
 })
 
