@@ -189,6 +189,15 @@ const MINUS_ICON = <svg width={12} height={12} viewBox="0 0 16 16" fill="none" a
   <path d="M2 8H14" stroke="currentColor" strokeWidth={1} />
 </svg>
 
+// The unstaged row's discard affordance: VS Code's `$(discard)` undo arrow,
+// drawn here like the Minus above — the host kit ships no discard glyph, and its
+// Trash already reads as "unstage" on a staged row. Same 12px box and 1px
+// currentColor stroke, so the row's glyphs keep one weight.
+const DISCARD_ICON = <svg width={12} height={12} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+  <path d="M5.4 3.2 2.3 6.3l3.1 3.1" stroke="currentColor" strokeWidth={1} strokeLinejoin="round" />
+  <path d="M2.3 6.3h6.5a4.2 4.2 0 0 1 0 8.4H6.2" stroke="currentColor" strokeWidth={1} strokeLinecap="round" />
+</svg>
+
 /** The tree's indent guides: one hairline per level ABOVE the row (the group's
  *  own column carries no line), drawn in the same 12px column the old nested
  *  tree used to draw at — 17px for the first level, +12 per level — so a deep
@@ -264,7 +273,8 @@ function worktreeRefOf(
 }
 
 /** One changed file's row: the host's file artwork + porcelain letter + the
- *  file's own name + the trailing stage action (revealed on hover/focus).
+ *  file's own name + the trailing action pair — a discard (left) then the stage
+ *  / unstage, the Source Control order — revealed on hover/focus.
  *  The repo path is NOT repeated here: the tree already places this row under
  *  its directory, and the directory row spells that path out.
  *
@@ -283,9 +293,16 @@ const FileRow = memo(function FileRow(props: {
   onPreview: (node: ChangeFile, staged: boolean) => void
   onContextMenu: (event: MouseEvent, node: ChangeFile, staged: boolean) => void
   onToggleStage: (path: string, staged: boolean) => void
+  onDiscard: (node: ChangeFile) => void
 }): ReactNode {
   const { row: node, staged, busy, selected } = props
   const action = staged ? t('unstage') : t('stage')
+  // Only the WORKTREE side can be discarded, and only for a tracked path: the
+  // backend restores the path from the index (`git checkout -- <path>`), which
+  // is what leaves a partly staged file's staged half intact. An untracked path
+  // has no index entry to restore and an unmerged one is git's to resolve, so
+  // neither gets a button — a hidden control rather than one that always errors.
+  const discardable = !staged && !isUntrackedStatus(node.status) && node.status.tone !== 'conflict'
   return (
     <div className={css.row} style={{ paddingLeft: props.depth * 12 + 8 }} data-row={node.path} data-selected={selected ? 'true' : undefined}>
       <IndentGuides depth={props.depth} />
@@ -304,6 +321,15 @@ const FileRow = memo(function FileRow(props: {
             poll that answered different numbers re-renders this row with them. */}
         <LineCounts counts={node.counts} />
       </button>
+      {discardable && <IconButton
+        size="sm"
+        className={css.rowAction}
+        danger
+        disabled={busy}
+        label={t('discard')}
+        icon={DISCARD_ICON}
+        onClick={() => { props.onDiscard(node) }}
+      />}
       <IconButton
         size="sm"
         className={css.rowAction}
@@ -951,6 +977,18 @@ export function GitLens(props: GitLensProps) {
     void runAction(pending.onConfirm)
   }
 
+  /** Arm the confirmation for one unstaged row's discard. The same dialog the
+   *  row menu arms: a destructive worktree write always asks first, and the
+   *  description names the path and says the change is not recoverable. */
+  const discardEntry = (node: ChangeFile): void => {
+    runConfirmed({
+      title: t('discardTitle'),
+      description: t('discardDesc', { path: node.path }),
+      confirmLabel: t('discard'),
+      onConfirm: () => api.gitDiscard(gitScopeNow(), node.path, selectedWorktree),
+    })
+  }
+
 
   /** Copy `text` to the clipboard (best-effort; no visual feedback needed — the menu closes). */
   const copy = (text: string): void => {
@@ -1054,6 +1092,7 @@ export function GitLens(props: GitLensProps) {
   const rowActions = useRef({
     preview: (_node: ChangeFile, _staged: boolean): void => { /* replaced below */ },
     stage: (_path: string, _staged: boolean, _merge?: boolean): void => { /* replaced below */ },
+    discard: (_node: ChangeFile): void => { /* replaced below */ },
   })
   useEffect(() => {
     rowActions.current = {
@@ -1061,6 +1100,7 @@ export function GitLens(props: GitLensProps) {
         onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, chosenPathRef.current, repoRootRef.current))
       },
       stage: (path, staged, merge) => { stageEntry(path, staged, merge) },
+      discard: (node) => { discardEntry(node) },
     }
   })
 
@@ -1070,6 +1110,9 @@ export function GitLens(props: GitLensProps) {
   }, [])
   const stagePath = useCallback((path: string, staged: boolean, merge = false): void => {
     rowActions.current.stage(path, staged, merge)
+  }, [])
+  const discardFile = useCallback((node: ChangeFile): void => {
+    rowActions.current.discard(node)
   }, [])
   const openRowMenu = useCallback((event: MouseEvent, node: ChangeFile, staged: boolean): void => {
     event.preventDefault()
@@ -1090,6 +1133,7 @@ export function GitLens(props: GitLensProps) {
       onPreview={previewFile}
       onContextMenu={openRowMenu}
       onToggleStage={stagePath}
+      onDiscard={discardFile}
     />
   )
 
