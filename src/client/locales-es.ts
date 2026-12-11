@@ -754,6 +754,8 @@ export const es: Record<string, string> = {
   pluginTurnOutlineName: "dsh-turn-outline Esquema de turnos",
   pluginTurnOutlineDesc: "Pliega la sesión en turnos de usuario (entrada + pasos de herramientas + salida) y haz clic en cualquier paso para volver a su punto exacto en la conversación; sin llamadas al modelo, solo lectura",
   pluginDshMemoryDeltaName: "dsh-memory-delta Memoria",
+  pluginDshProductFlowName: "dsh-product-flow Product Progress",
+  pluginDshProductFlowDesc: "A read-only product-progress panel for DSH: stage, gate readiness, missing docs, releases and market numbers in one screen.No writes, no network, no priority judgments.La tabla de versiones también incluye las etiquetas del .git del propio proyecto.",
   settingsGroupTabs: "Pestañas",
   settingsGroupSources: "Fuentes de pistas",
   settingsGroupAppearance: "Apariencia",

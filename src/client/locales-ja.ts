@@ -763,6 +763,8 @@ export const ja: Record<string, string> = {
   pluginZoteroWorkspaceName: 'dsh-zotero-workspace Zotero ワークスペース',
   pluginZoteroWorkspaceDesc: 'Zotero ライブラリを右サイドバーに：コレクションツリー、アイテム一覧/詳細、サーバー側検索、レンダリング済み PDF と解析済み Markdown をその場で閲覧し、引用とファイルパスを現在の会話へワンクリックで挿入。ローカル API のみ・読み取り専用・MCP 不要',
   pluginDshMemoryDeltaName: 'dsh-memory-delta メモリ',
+  pluginDshProductFlowName: "dsh-product-flow プロダクト進捗",
+  pluginDshProductFlowDesc: "DSH の読み取り専用プロダクト進捗パネル。ステージ、ゲートの充足状況、不足ドキュメント、リリース、市場指標を 1 画面で表示します。書き込み・通信・優先度の判断は行いません。バージョン表はプロジェクト自身の .git にあるタグも取り込みます。",
   pluginDshMemoryDeltaDesc: 'セッションをまたぐ記憶：変化した部分だけを注入し（変化がなければ何も注入しません）、レビュー期日のリマインド、関連度順の検索、サイドバーのタブを備えます。',
   pluginPrInboxName: 'dsh-pr-inbox PR 受信箱',
   pluginPrInboxDesc: '現在のワークスペースの GitHub PR を「自分が出した / レビュー待ち / 自分がマージした」の 3 バケットで表示。本文・コメント概要・変更ファイルをパネル内で読め、ローカルの gh ログインを利用する読み取り専用プラグイン',
