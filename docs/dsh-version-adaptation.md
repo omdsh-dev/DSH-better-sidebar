@@ -7,19 +7,18 @@
 
 | 项 | 值 |
 | --- | --- |
-| 基线宿主 | **DSH 0.2.3-alpha.4**（下一版 alpha 起；安装下限与 peer 同批抬到 alpha 线） |
-| DSH peer 数量 | **14 条** `@deepseek-ai/dsh-*`，下限全部 `^0.2.3-alpha.4` |
-| devDependencies | 每条 DSH 包精确钉 `0.2.3-alpha.4`（**30 条**：传递 peer `@deepseek-ai/dsh-error` 在 0.2.2 线已提升进 devDependencies） |
-| 伴随依赖 | Cordis peer `^4.2.0-alpha.2` / dev `4.2.0-alpha.2`、group `~1.2.0-alpha.2`、schemastery `~3.20.0-alpha.2` 解析、include `1.2.0-alpha.2` |
-| `engines.dsh` | **`>=0.2.3-alpha.4 <0.3.0`**（package.json 与 `dsh.plugin.json` 同值；字段存在时宿主只按它判定，peer 不再参与） |
-| 守护测试 | tests/market-manifest.spec.ts（peer 形状）+ tests/dsh-baseline.spec.ts（CI / 脚本 / 文档同版） |
-
-14 条 peer 里包含 `dsh-client-ui-input-trigger`（划选引用 chip 的 `ctx.inputTriggers` 服务）；新增 peer 必须同批更新 AGENTS、本文件、指南与 README 的计数。
+| 基线宿主 | **DSH 0.3.0-alpha.1**（安装下限与 peer 同期抬到该线） |
+| DSH peer 数量 | **14 个** `@deepseek-ai/dsh-*`，下限全是 `^0.3.0-alpha.1` |
+| devDependencies | 每条 DSH 包精确钉 `0.3.0-alpha.1`，**30 个** |
+| 构建工具链 | Cordis peer `^4.2.0-alpha.3` / dev `4.2.0-alpha.4`；group `~1.2.0-alpha.4`；include `1.2.0-alpha.4`；schemastery `>=3.20.0-alpha.3 <4` |
+| `engines.dsh` | **`>=0.3.0-alpha.1 <0.4.0`**（package.json 与 dsh.plugin.json 同值；字段存在时宿主只按它判定，peer 不再参与） |
+| 回归护栏 | tests/market-manifest.spec.ts（peer 形状）+ tests/dsh-baseline.spec.ts（CI / 脚本 / 文档同值） |
 
 ## 2. 支持线（用户侧）
 
 | 用户的 DSH | 应安装的插件 |
 | --- | --- |
+| **0.3.0-alpha.1+** | **v0.34.0-alpha.5**（alpha 线） |
 | **0.2.3-alpha.4+** | **v0.34.0-alpha.4**（alpha 线） |
 | **0.2.3-alpha.3** | v0.34.0-alpha.3 |
 | 0.2.3-alpha.2 | **v0.34.0-alpha.1**（alpha 线） |
@@ -122,7 +121,18 @@ v0.34.0-alpha.4 起 `package.json#engines.dsh` 为 `>=0.2.3-alpha.4 <0.3.0`；0.
 | 官方侧边对话改为 Remote 插件（实验性） | `/side` 经 `remote.sidechat.fork` 在**最近一个事件**处分叉（进行中的回合也算），不再嵌套；子会话进入 `sideConversations` 投影，可从会话面板重新打开 | 官方插件成为唯一后端：入口统一走 `remote.sidechat.fork` 并打开 `dsh-resource://sidechat/session/<child>`；插件未安装时给出安装页，不再有「引擎」设置 |
 | Cordis 4.2.0-alpha.3 / group、include、schemastery 1.2.0-alpha.3 | 伴随依赖线同步 | peer / devDeps / CI 钉版 / 安装脚本同批更新 |
 
-## 12. 适配记录索引
+## 12. 0.2.3-alpha.4 → 0.3.0-alpha.1（v0.34.0-alpha.5）
+
+| 变化 | 影响 | 本仓的处理 |
+| --- | --- | --- |
+| 文件打开能力从 `remote.session` 挪到 `remote.desktopFiles` | `canOpenWorkspacePath` / `workspacePathApplications` / `openWorkspacePath` 在 0.3.0 已从 host 删除，远端会是 404；旧的 `typeof === "function"` 探测只会让「在外部应用打开」静默失效 | `src/client/open-in-app.ts` 的 `remoteOf()` 改从 `remote.desktopFiles` 取 `canOpen` / `applications` / `open`；`src/client/index.tsx` 的 inject 只声明 `remote`，嵌套命名空间仍用带守卫的 `ctx.get("remote")` 读取，宿主编排缺 Remote 时降级为「无此能力」 |
+| `ArraySessionData` 必须绑定创建它的 `sessionData` 服务 | 测试夹具里的 `new ArraySessionData(log)` 变成 `new ArraySessionData(log, service)` | `tests/helpers/session-fixture.ts` 补一个惰性绑定（只实现 `getState` / `getStates`）；夹具只做 surface 回放，不读投影状态 |
+| Cordis `4.2.0-alpha.4`、group/include `1.2.0-alpha.4`、schemastery `3.20.0-alpha.4` | 与 0.3.0 vendored 版本对齐 | peer / devDeps / CI 钉版 / 安装脚本 / e2e fallback 同步 |
+| 兼容性闸门：`engines.dsh` + `@deepseek-ai/*` peer 会被宿主强制校验 | 不匹配的 bundle 直接 `skipping profile bundle` 跳过（注意 `<0.3.0` 会接受 `0.3.0-alpha.1` 这样的预发布） | `engines.dsh` 抬到 `>=0.3.0-alpha.1 <0.4.0`，peer 下限 `^0.3.0-alpha.1` |
+
+验证：`pnpm typecheck` 0 错；`pnpm test` 320 个文件、4179 条用例中，除本机既有的语言环境用例（`builtins` / `selection-quote` 期望英文、本机是中文）与三个 Windows 时序用例（与 `main` 基线一致）外全绿；`pnpm build` 通过并重建全部 `lib/`。
+
+## 13. 适配记录索引
 
 - [0.2.2-rc.2](plans/2026-11-12-dsh-0.2.2-rc.2-adaptation.md)
 - [0.2.2-rc.1](plans/2026-11-04-dsh-0.2.2-rc.1-adaptation.md)

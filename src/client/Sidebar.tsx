@@ -522,7 +522,7 @@ export function Sidebar(props: { ctx: Context; store: SidebarStore }) {
   /**
    * The tab context menu's "reveal in the file manager" row. The host's
    * open-in-app capability is the ONLY path this plugin reveals through
-   * (`ctx.remote.session.openWorkspacePath({action:'reveal'})`, shared with
+   * (`ctx.remote.desktopFiles.open({action:'reveal'})` on 0.3.0+, shared with
    * the explorer's own reveal row via `createOpenInApp`); a deployment
    * without a desktop (plain web) answers false, which is logged and
    * otherwise a no-op — the bottom panel has no error strip to write to, and

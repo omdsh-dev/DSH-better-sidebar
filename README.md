@@ -46,6 +46,8 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.2.3-alpha.2+**.
 
+> **DSH 0.3.0-alpha.1 support (v0.34.0-alpha.5)**: this release serves DSH **0.3.0-alpha.1+** only. All 14 DSH peers and `engines.dsh` moved to that line, and the file-opening gestures now go through the `desktopFiles` Host Remote namespace 0.3.0 introduced (`canOpen` / `applications` / `open`). Hosts on 0.2.3-alpha.4 must stay on `dsh-better-sidebar@0.34.0-alpha.4`.
+
 > **Compatibility warning — match the plugin to the host line.** As of 2026-11-24, DSH's npm `latest` and `next` are both **0.2.2-rc.5**. **v0.34.0-alpha.4 requires DSH 0.2.3-alpha.4+** (alpha line; hosts still on 0.2.3-alpha.3 must pin `dsh-better-sidebar@0.34.0-alpha.3`), while the stable **v0.33.0** needs DSH 0.2.2-rc.3+; hosts on **0.2.2-rc.2** must pin `dsh-better-sidebar@0.32.1`, and hosts on **0.2.2-rc.1** must pin `dsh-better-sidebar@0.32.0`. Hosts on the 0.2.1 line (**0.2.1-rc.1 ~ rc.5**) must pin `dsh-better-sidebar@0.28.2` — v0.29.0 was never published to npm. DSH 0.2.1-alpha.5 users must pin `dsh-better-sidebar@0.28.0-alpha.0`, and hosts still on **0.2.0-rc.2** must pin `dsh-better-sidebar@0.26.1`. A 0.x caret never spans a minor version, so one plugin build cannot serve two host lines. The marketplace installer picks the plugin's `latest` regardless of host version, so an old host gets a version-rejection error — upgrade the host or pin the version explicitly. The two packages' `latest` tags are independent.
 
 <details>
@@ -53,6 +55,8 @@ Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.2.3-alpha
 
 | Your DSH version | Install command |
 | --- | --- |
+| **0.3.0-alpha.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.5` |
+
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |

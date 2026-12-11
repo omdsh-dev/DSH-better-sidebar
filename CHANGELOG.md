@@ -2,6 +2,9 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### v0.34.0-alpha.5
+
+- 🧪 **DSH 0.3.0-alpha.1 适配**：14 个 DSH peer 与 `engines.dsh` 抬到 `0.3.0-alpha.1`，Cordis `4.2.0-alpha.4`、group/include `1.2.0-alpha.4`、schemastery `3.20.0-alpha.4`，CI 钉版、安装脚本、基线测试与支持线文档一并更新。0.3.0 把「在外部应用打开」从 `remote.session` 挪到 `remote.desktopFiles`（`canOpen` / `applications` / `open`），适配器改按命名空间取用；`ArraySessionData` 现在必须绑定创建它的 `sessionData` 服务，测试夹具补一个惰性绑定。这一版只服务 0.3.0-alpha.1+，0.2.3-alpha.4 宿主继续固定 v0.34.0-alpha.4。
 ### v0.34.0-alpha.4
 
 - 🪟 **修复聊天里的 Windows 盘符路径被折叠成 `\E:\...`**（[#1304](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1304)）：模型和 Markdown 常把 Windows 绝对路径写成 `/E:/repo/README.md`，`resolveAddressPath` 先把前导 `/` 当 POSIX 根原样保留，再按 Windows 分隔符折叠，于是得到 `\E:\repo\README.md`——盘符不再位于路径开头，宿主按自己的当前盘解析（`C:\D:\repo\...`）必然 ENOENT，侧栏只能报「文件不存在」。现在折叠分隔符后会剥掉盘符前的多余根分隔符，`/E:/...` 与 `\E:\...` 都回到 `E:\...`；POSIX 的 `/C:/...`（在那里是合法目录名）与 UNC 根保持原样。

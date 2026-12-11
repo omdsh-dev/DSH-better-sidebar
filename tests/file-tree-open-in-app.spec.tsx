@@ -358,13 +358,13 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     const calls = { canOpen: 0, applications: [] as string[], open: [] as { path: string; application?: string }[] }
     const openInApp = createOpenInApp({
       get: (name) => name !== 'remote' ? undefined : {
-        session: {
-          canOpenWorkspacePath: async () => { calls.canOpen += 1; return { ok: true, value: true } },
-          workspacePathApplications: async (request: { path: string }) => {
+        desktopFiles: {
+          canOpen: async () => { calls.canOpen += 1; return { ok: true, value: true } },
+          applications: async (request: { path: string }) => {
             calls.applications.push(request.path)
             return { ok: true, value: [{ id: 'textedit', name: 'TextEdit', default: true, icon: null }] }
           },
-          openWorkspacePath: async (request: { path: string; application?: string }) => {
+          open: async (request: { path: string; application?: string }) => {
             calls.open.push({ path: request.path, ...(request.application !== undefined ? { application: request.application } : {}) })
             return { ok: true }
           },

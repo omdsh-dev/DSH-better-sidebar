@@ -17,7 +17,7 @@ interface RemoteCalls {
   open: { path: string; action?: 'reveal'; application?: string }[]
 }
 
-/** A fake `ctx.remote.session` recording every call. */
+/** A fake `ctx.remote.desktopFiles` recording every call. */
 function fakeCtx(options: {
   canOpen?: boolean
   apps?: readonly { id: string; name: string; default: boolean; icon: string | null }[]
@@ -26,23 +26,23 @@ function fakeCtx(options: {
   noRemote?: boolean
 } = {}): { ctx: { get(name: string): unknown }; calls: RemoteCalls } {
   const calls: RemoteCalls = { canOpen: 0, applications: [], open: [] }
-  const session = {
-    canOpenWorkspacePath: async () => {
+  const desktopFiles = {
+    canOpen: async () => {
       calls.canOpen += 1
       return { ok: true, value: options.canOpen ?? true }
     },
-    workspacePathApplications: async (request: { path: string }) => {
+    applications: async (request: { path: string }) => {
       calls.applications.push(request)
       if (options.apps === undefined) return { ok: false }
       return { ok: true, value: options.apps }
     },
-    openWorkspacePath: async (request: { path: string; action?: 'reveal'; application?: string }) => {
+    open: async (request: { path: string; action?: 'reveal'; application?: string }) => {
       calls.open.push(request)
       if (request.action === 'reveal') return { ok: options.revealResult ?? true }
       return { ok: options.openResult ?? true }
     },
   }
-  return { ctx: { get: (name) => (name === 'remote' ? { session } : undefined) }, calls }
+  return { ctx: { get: (name) => (name === 'remote' ? { desktopFiles } : undefined) }, calls }
 }
 
 /** Install a fetch stub answering the host's catalog/launch routes. */
@@ -158,10 +158,10 @@ describe('createOpenInApp', () => {
 
 describe('createOpenInApp (host inject guard)', () => {
   it('treats a ctx that THROWS on service access as unavailable instead of crashing the caller', async () => {
-    // Cordis raises `cannot get property "remote.session" without inject`
+    // Cordis raises `cannot get property "remote.desktopFiles" without inject`
     // when the bundle forgets the inject entry; a render path must survive it.
     const adapter = createOpenInApp({
-      get: () => { throw new Error('cannot get property "remote.session" without inject') },
+      get: () => { throw new Error('cannot get property "remote.desktopFiles" without inject') },
     })
     expect(await adapter.probe()).toBe(false)
     expect(await adapter.fileApps('/tmp/a.ts')).toBeNull()

@@ -46,6 +46,8 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 装完**硬刷新浏览器**（Cmd/Ctrl+Shift+R）即可。要求 DSH **0.2.3-alpha.2+**。
 
+> **DSH 0.3.0-alpha.1 适配（v0.34.0-alpha.5）**：本版只服务 DSH **0.3.0-alpha.1+**。14 个 DSH peer 与 `engines.dsh` 已同期抬到该线，「在外部应用打开」改走 0.3.0 引入的 `desktopFiles` Host Remote 命名空间（`canOpen` / `applications` / `open`）。仍在 0.2.3-alpha.4 的宿主请固定 `dsh-better-sidebar@0.34.0-alpha.4`。
+
 > **兼容性警告：插件版本必须与宿主线匹配。** 截至 2026-11-24，DSH 的 npm `latest` 与 `next` 都是 **0.2.2-rc.5**。**v0.34.0-alpha.4 要求 DSH 0.2.3-alpha.4+**（alpha 线；仍在 0.2.3-alpha.3 的宿主请固定 `dsh-better-sidebar@0.34.0-alpha.3`），稳定线 **v0.33.0** 仍要求 DSH 0.2.2-rc.3+；仍在 **0.2.2-rc.2** 的宿主必须固定 `dsh-better-sidebar@0.32.1`，**0.2.2-rc.1** 的宿主固定 `dsh-better-sidebar@0.32.0`。仍停在 0.2.1 线（**0.2.1-rc.1 ~ rc.5**）的宿主必须固定 `dsh-better-sidebar@0.28.2`——v0.29.0 从未发布到 npm。DSH 0.2.1-alpha.5 用户固定 `dsh-better-sidebar@0.28.0-alpha.0`，**0.2.0-rc.2** 宿主固定 `dsh-better-sidebar@0.26.1`。0.x 的 caret 不跨 minor，因此一个构建无法同时服务两条宿主线。市场安装器按插件的 `latest` 安装、不按宿主版本选版本，旧宿主会收到版本拒绝错误——请升级宿主或显式固定版本。两个包的 `latest` 标签不是同一支持线。
 
 <details>
@@ -53,6 +55,8 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 | 你的 DSH 版本 | 安装命令 |
 | --- | --- |
+| **0.3.0-alpha.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.5` |
+
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
