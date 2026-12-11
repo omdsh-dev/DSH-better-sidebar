@@ -52,9 +52,21 @@
 
 ### 4.2 真机（未跑，待补）
 
-`tests/e2e/degraded-sync.e2e.ts` 的用例给出真机 pass 率与强制布局毫秒数（`PERF_SUMMARY degraded-sync 5.0s: passes=… rate=…/s forcedLayout=…ms`），断言 ≤ 75 趟/秒。
+### 4.2 真机（CI 挂载 lane，head `20ac7280`）
 
-本轮开发机上 `pnpm install --frozen-lockfile` 没能完成（冷装把 628 个包从 store 导入只有约 0.2–3 包/秒，多次尝试含 `--offline`，累计一个多小时只写进 `node_modules/.pnpm` 约 69 MB、顶层仍没有可用的包），因此 **e2e lane、`pnpm typecheck`、`pnpm lint`、`pnpm test`、`pnpm build` 都没跑**。这一段数字与仓库门禁一样，需要在能装依赖的机器上补。
+`plugin-mount` lane 跑的 `tests/e2e/degraded-sync.e2e.ts`——真实 `dsh web` + 无头 Chromium，启动参数关掉 vsync 让 rAF 脱离 60 Hz——在改后产物上给出：
+
+```
+PERF_SUMMARY degraded-sync 5.0s: passes=288 rate=58/s forcedLayout=3.2ms (1ms/s)
+```
+
+- pass 率 **58/s**（5 秒 288 趟）：60/s 预算在真机产物上成立，用例断言 ≤ 75/s；
+- 每趟强制布局均值约 **0.011ms**，5 秒窗共 3.2ms（1ms/s）；
+- 同一 run 的其它稳态数字未受影响：`PERF_SUMMARY steady-state 15s: rect=30 style=30 hitTest=0 session.cwd=0`。
+
+**改前的真机数字没有取到。** 这条循环只在降级模式下运行，`before` 需要在同一 lane 上再挂一版未加守则的产物，本轮没有做第二次打包/挂载。可复现的改前/改后对照目前有两项：§4.1 的确定性节拍（同一帧驱动下 300 趟/秒 → 60 趟/秒），以及本节的「守则后」真机点。300 Hz 硬件上的 CPU / 帧时间仍未实测。
+
+仓库门禁由 CI 承担（本机 `pnpm install --frozen-lockfile` 装不完：冷装从 store 导入只有约 0.2–3 包/秒，累计一个多小时只写进 `node_modules/.pnpm` 约 69 MB）：`ci` / `ci-windows` / `plugin-mount` 全绿，run [48869091558](https://github.com/omdsh-dev/DSH-better-sidebar/actions/runs/48869091558)。
 
 ## 5. 明确不做
 
