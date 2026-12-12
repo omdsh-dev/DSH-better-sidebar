@@ -404,7 +404,16 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
         {image !== null && (
           <div
             className={css.imageFrame}
-            style={{ left: view.tx, top: view.ty, width: displayWidth, height: displayHeight }}
+            data-image-frame=""
+            style={{
+              left: view.tx,
+              top: view.ty,
+              width: displayWidth,
+              height: displayHeight,
+              ...(view.scale >= PIXEL_GRID_MIN_SCALE
+                ? { backgroundSize: `${view.scale * 2}px ${view.scale * 2}px` }
+                : {}),
+            }}
           />
         )}
         <div

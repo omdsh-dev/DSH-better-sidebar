@@ -1676,17 +1676,23 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 }
 
 /* The frame is screen-space, not part of the scaled bitmap: its checkerboard
-   shows through transparent pixels and its 1px outline stays 1px at any zoom. */
+   shows through transparent pixels and its 1px outline stays 1px at any zoom.
+   When the pixel grid is visible (>=600%), the component overrides
+   background-size to `2 * scale` so each checker square matches one pixel cell
+   with (0,0) white and (1,0)/(0,1) shaded. */
 .imageFrame {
   position: absolute;
   box-sizing: border-box;
   overflow: hidden;
   outline: 1px solid var(--dsw-alias-border-l2);
   background-color: var(--dsw-alias-bg-base);
-  background-image:
-    linear-gradient(45deg, var(--image-checker) 25%, transparent 25%, transparent 75%, var(--image-checker) 75%),
-    linear-gradient(45deg, var(--image-checker) 25%, transparent 25%, transparent 75%, var(--image-checker) 75%);
-  background-position: 0 0, 8px 8px;
+  background-image: conic-gradient(
+    var(--image-checker) 90deg,
+    transparent 90deg 180deg,
+    var(--image-checker) 180deg 270deg,
+    transparent 270deg
+  );
+  background-position: 0 0;
   background-size: 16px 16px;
   --image-checker: color-mix(in srgb, var(--dsw-alias-label-tertiary) 12%, transparent);
 }
