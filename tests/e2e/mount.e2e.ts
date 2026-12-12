@@ -27,7 +27,7 @@
  * suite is serial (one server instance), and any crash trips the very next
  * assertion.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -50,6 +50,10 @@ const SEEDED_MD_FILE = 'diagram.md'
  *  inline tags in table cells), opened through the Files window's tree to
  *  prove raw-HTML runs render as sanitized DOM and the TOC outline works. */
 const SEEDED_README_FILE = 'readme-style.md'
+
+/** A minimal draw.io document opened through the Files window's tree to prove
+ *  the embedded draw.io editor loads the file and persists edits back to disk. */
+const SEEDED_DRAWIO_FILE = 'architecture.drawio'
 
 /** A 1×1 PNG for the markdown local-image probe. */
 const SEEDED_PNG = 'pic.png'
@@ -154,6 +158,14 @@ async function seedSession(): Promise<void> {
     '| alpha | line one<br/>line two |',
     '',
     '[def]: https://example.com/def',
+    '',
+  ].join('\n'))
+  writeFileSync(join(WORKSPACE_PATH, SEEDED_DRAWIO_FILE), [
+    '<mxfile>',
+    '  <diagram name="Page-1">',
+    '    <mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="a" value="Drawio smoke" vertex="1" parent="1" /></root></mxGraphModel>',
+    '  </diagram>',
+    '</mxfile>',
     '',
   ].join('\n'))
   // Seeded through the lanes' dual-protocol RPC helper (./host): 0.1.1-rc.x
@@ -1291,4 +1303,62 @@ test('the Plugins page can serve the shipped detail document image', async ({ pa
   const body = await response.text()
   expect(body, 'the shipped overview SVG').toContain('<svg')
   expect(body, 'not an empty placeholder').toContain('viewBox')
+})
+
+test('the drawio viewer embeds draw.io and saves edits back to disk', async ({ page }) => {
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(String(error)))
+
+  const editedXml = '<mxfile><diagram name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" value="Saved from embed"/></root></mxGraphModel></diagram></mxfile>'
+  // Intercept embed.diagrams.net with a deterministic local stub implementing
+  // the draw.io Embed Mode JSON protocol so the lane needs zero internet access.
+  await page.route('https://embed.diagrams.net/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html><body><pre id="xml"></pre><button id="save">Save</button><script>
+        window.addEventListener('message', (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.action === 'load') {
+            document.getElementById('xml').textContent = msg.xml;
+            window.parent.postMessage(JSON.stringify({ event: 'load' }), '*');
+          }
+        });
+        document.getElementById('save').addEventListener('click', () => {
+          window.parent.postMessage(JSON.stringify({ event: 'save', xml: ${JSON.stringify(editedXml)} }), '*');
+        });
+        window.parent.postMessage(JSON.stringify({ event: 'init' }), '*');
+      </script></body></html>`,
+    })
+  })
+
+  await gotoPage(page)
+  await dismissOnboarding(page)
+  await sendFirstMessage(page)
+
+  const pane = page.locator('[data-sidebar-right-panel]')
+  await page.locator('[data-sidebar-right-expand]').first().click()
+  await expect(pane).toBeVisible({ timeout: 30_000 })
+  if (await page.locator('[data-sidebar-right-guide]').count() === 0) {
+    await page.locator('[data-dockkit-add-tab]').first().click()
+  }
+  await page.locator('[data-sidebar-right-guide-entry="files"]').click()
+
+  const drawioRow = pane.locator(`[role="button"][title$="${SEEDED_DRAWIO_FILE}"]:visible`)
+  await expect(drawioRow, `the seeded "${SEEDED_DRAWIO_FILE}" file must appear`).toHaveCount(1, { timeout: 30_000 })
+  await drawioRow.click({ position: { x: 8, y: 8 } })
+
+  const embed = pane.locator('[data-drawio-embed="ready"] iframe')
+  await expect(embed, 'the draw.io embed iframe must complete init -> load').toBeVisible({ timeout: 30_000 })
+  const frame = page.frameLocator('[data-drawio-embed="ready"] iframe')
+  await expect(frame.locator('#xml')).toContainText('Drawio smoke')
+
+  const saveWrite = page.waitForResponse(
+    (response) => response.url().includes('/sidebar/write') && response.request().method() === 'POST',
+    { timeout: 30_000 },
+  )
+  await frame.locator('#save').click()
+  expect((await saveWrite).status(), 'saving from draw.io must persist via /sidebar/write').toBe(200)
+  expect(readFileSync(join(WORKSPACE_PATH, SEEDED_DRAWIO_FILE), 'utf8')).toBe(editedXml)
+  expect(pageErrors, 'no page error while editing draw.io').toEqual([])
 })
