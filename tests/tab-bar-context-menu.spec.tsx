@@ -367,8 +367,8 @@ describe('Sidebar tab context menu reveal', () => {
   /**
    * The whole shell on a fake host: the bottom workbench holds one file tab,
    * and the reveal row must reach the host's open-in-app remote — the same
-   * call the explorer's own reveal row makes (`ctx.remote.session.
-   * openWorkspacePath({ path, action: 'reveal' })`). This is the only
+   * call the explorer's own reveal row makes (`ctx.remote.desktopFiles.
+   * open({ path, action: 'reveal' })`). This is the only
    * coverage of the shell's own wiring between the strip resolver and the
    * open-in-app adapter; `tests/open-in-app.spec.ts` covers the adapter.
    */
@@ -393,7 +393,7 @@ describe('Sidebar tab context menu reveal', () => {
       sessions: { list: { subscribe: () => () => {}, getSnapshot: () => sessionsSnapshot } },
       get: (name: string) => ({
         betterSidebar: service,
-        remote: { session: { openWorkspacePath: reveal } },
+        'remote.desktopFiles': { canOpen: async () => ({ ok: true, value: true }), open: reveal },
         sidebarRight: { mounted: { subscribe: () => () => {}, getSnapshot: () => 's1' } },
       })[name],
     }

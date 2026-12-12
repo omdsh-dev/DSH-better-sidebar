@@ -5,12 +5,13 @@
  *
  * Two host facilities back this, and the adapter simply picks the right one:
  *
- * - The Host Remote (`ctx.remote.session`): `canOpenWorkspacePath()` reports
- *   whether this deployment can hand a path to a native desktop,
- *   `workspacePathApplications({path})` lists the OS handlers REGISTERED for
- *   one file, and `openWorkspacePath({path, action?, application?})` opens a
- *   path or reveals it in the file manager. The host validates the path and
- *   the application id before spawning anything.
+ * - The Host Remote: DSH 0.3.0 exposes the verified desktop handoffs under
+ *   `ctx.remote.desktopFiles` — `canOpen()` reports whether this deployment
+ *   can hand a path to a native desktop, `applications({path})` lists the OS
+ *   handlers REGISTERED for one file, and `open({path, action?, application?})`
+ *   opens a path or reveals it in the file manager. This release serves 0.3.0+
+ *   only, so `remoteOf()` reads that namespace and nothing else. The host
+ *   validates the path and the application id before spawning anything.
  * - The host's webServer routes: `GET /open-in-app/apps` is the probed
  *   application CATALOG (menu order) and `POST /open-in-app/open` launches
  *   one catalog app on a DIRECTORY — the "open this workspace in VS Code"
@@ -55,11 +56,11 @@ export interface OpenInApp {
   reveal(path: string): Promise<boolean>
 }
 
-/** The slice of `ctx.remote.session` this module calls (structurally typed). */
-interface SessionRemote {
-  canOpenWorkspacePath(): Promise<{ ok: boolean; value?: boolean }>
-  workspacePathApplications(request: { path: string }): Promise<{ ok: boolean; value?: readonly RawFileApplication[] }>
-  openWorkspacePath(request: { path: string; action?: 'reveal'; application?: string }): Promise<{ ok: boolean }>
+/** The Host Remote namespace DSH 0.3.0 exposes for verified desktop handoffs. */
+interface DesktopFilesRemote {
+  canOpen(): Promise<{ ok: boolean; value?: boolean }>
+  applications(request: { path: string }): Promise<{ ok: boolean; value?: readonly RawFileApplication[] }>
+  open(request: { path: string; action?: 'reveal'; application?: string }): Promise<{ ok: boolean }>
 }
 
 /** The host's `NativeFileApplication` shape. */
@@ -85,19 +86,23 @@ function appLabel(id: string): string {
 }
 
 /**
- * The remote namespace, or undefined when the client assembly lacks it.
+ * The `desktopFiles` namespace, or undefined when the assembly lacks it.
  *
- * Cordis throws when a service (or a nested property of one) is read without
- * a matching `inject` entry — the client bundle declares `remote` and
- * `remote.session` for exactly this call, but a composition that mounts the
- * sidebar without the Host Remote assembly must degrade to "no control"
- * instead of taking a render down with it, so the read is guarded.
+ * Every Remote namespace is its own Cordis service (`remote.desktopFiles`), and
+ * the context guards a nested property read without a matching `inject` entry:
+ * `ctx.get('remote').desktopFiles` throws even when `remote` is injected.
+ * `ctx.get(name)` resolves a service by its full name without the inject
+ * requirement, so the namespace stays optional — a composition without the Host
+ * Remote assembly degrades to "no control" instead of gating the whole panel —
+ * while the shape probe below still rejects an assembly that serves something
+ * else.
  */
-function remoteOf(ctx: CtxLike): SessionRemote | undefined {
+function remoteOf(ctx: CtxLike): DesktopFilesRemote | undefined {
   try {
-    const remote = ctx.get('remote') as { session?: SessionRemote } | undefined | null
-    const session = remote?.session
-    return session !== undefined && typeof session.openWorkspacePath === 'function' ? session : undefined
+    const files = ctx.get('remote.desktopFiles') as DesktopFilesRemote | undefined
+    return files !== undefined && typeof files.open === 'function' && typeof files.canOpen === 'function'
+      ? files
+      : undefined
   } catch {
     return undefined
   }
@@ -116,7 +121,7 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
       availability = false
       return false
     }
-    probing ??= remote.canOpenWorkspacePath()
+    probing ??= remote.canOpen()
       .then(result => {
         availability = result.ok && result.value === true
         return availability
@@ -150,7 +155,7 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
   const fileApps = async (path: string): Promise<readonly OpenInAppEntry[] | null> => {
     if (remote === undefined || !await probe()) return null
     try {
-      const result = await remote.workspacePathApplications({ path })
+      const result = await remote.applications({ path })
       if (!result.ok || result.value === undefined) return null
       return result.value.map(app => ({
         id: app.id,
@@ -166,7 +171,7 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
   const openViaRemote = async (path: string, application: string | undefined): Promise<boolean> => {
     if (remote === undefined) return false
     try {
-      const result = await remote.openWorkspacePath({
+      const result = await remote.open({
         path,
         ...(application !== undefined ? { application } : {}),
       })
@@ -196,7 +201,7 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
   const reveal = async (path: string): Promise<boolean> => {
     if (remote === undefined) return false
     try {
-      const result = await remote.openWorkspacePath({ path, action: 'reveal' })
+      const result = await remote.open({ path, action: 'reveal' })
       return result.ok
     } catch {
       return false
