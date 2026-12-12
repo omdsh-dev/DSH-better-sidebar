@@ -1,5 +1,5 @@
 /**
- * The 4 built-in file viewer descriptors (markdown / html / jsonl / code),
+ * The 6 built-in file viewer descriptors (markdown / html / jsonl / media / drawio / code),
  * exactly like external plugins register theirs.
  *
  * DSH 0.1.7 ships `ui-sidebar-documentpreview`, its own code / spreadsheet /
@@ -38,10 +38,13 @@ import { lazyChunkComponent } from '../shell/lazy-chunk.tsx'
 import {
   IconMarkdownOutline16,
   IconHtmlOutline16,
+  IconDrawioOutline16,
 } from '../shell/icons.tsx'
 import type { ComponentType } from 'react'
 import type { FileViewerDescriptor, FileViewerProps } from '../service.ts'
 import { t } from '../locales/index.ts'
+import { DrawioView } from '../editor/DrawioView.tsx'
+import { DEFAULT_DRAWIO_EMBED_URL, DRAWIO_EMBED_URL_KEY } from '../editor/drawio-embed.ts'
 import { MediaPreview } from './media-preview.tsx'
 
 /**
@@ -52,7 +55,7 @@ import { MediaPreview } from './media-preview.tsx'
  */
 const LazyTextEditor = lazyChunkComponent<FileViewerProps>('editor', (mod) => mod.TextEditor as ComponentType<FileViewerProps> | undefined)
 
-/** The 5 built-in file viewer descriptors. */
+/** The 6 built-in file viewer descriptors. */
 export function builtinViewers(): readonly FileViewerDescriptor[] {
   return [
     {
@@ -116,6 +119,25 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       exts: ['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus'],
       fetchStrategy: 'mediaUrl',
       component: (props) => <MediaPreview {...props} />,
+    },
+    {
+      id: 'drawio',
+      title: () => t('viewerDrawio'),
+      icon: (size: number) => <IconDrawioOutline16 size={size} />,
+      // draw.io uses `.drawio`; `.dio` is its short alias. Both plain XML and
+      // compressed `<mxfile>` bodies are text handled by draw.io Embed Mode.
+      exts: ['drawio', 'dio'],
+      fetchStrategy: 'fsRead',
+      settings: {
+        pluginToggles: [{
+          key: DRAWIO_EMBED_URL_KEY,
+          type: 'text',
+          placeholder: DEFAULT_DRAWIO_EMBED_URL,
+          title: () => t('settingsDrawioEmbedUrlTitle'),
+          desc: () => t('settingsDrawioEmbedUrlDesc'),
+        }],
+      },
+      component: (props) => <DrawioView {...props} />,
     },
     {
       id: 'code',
