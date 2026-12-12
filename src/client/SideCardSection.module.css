@@ -156,7 +156,7 @@
   gap: var(--ds-sidebar-space-2);
   min-width: 0;
   /* A settings grid row is a two-line label at most; 44px + 12px padding read
-     as a list of cards rather than dense rows (#874 feedback). */
+     as a list of cards rather than dense rows (issue 874 feedback). */
   min-height: 32px;
   padding: var(--ds-sidebar-space-2) 0;
 }
