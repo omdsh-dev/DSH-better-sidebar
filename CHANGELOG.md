@@ -4,6 +4,13 @@
 
 ### 未发布
 
+- 🎨 **全插件 UI 控件统一、平面视觉规范与巨石样式表拆分**：`src/client/ui/` 补齐 `Dialog`（尺寸档位/头部/警告态）、`ActionButton`（`link` 变体与 `xs` 尺寸）、`IconButton`（`xs` 尺寸）、`SelectMenu`（`sm` 紧凑档位与对齐）、`Tabs`（`underline` 下划线变体）、`TextInput` / `TextArea`（`sm` / `noDrag`）与 `SearchField`（内建 `onClear`），`MenuSurface` 默认携带 `role="menu"`。全插件消除裸 `<Modal>`、裸 `<select>`、裸 `role="menu"` 与分散的自定义按钮实现，统一流内纯平面（`box-shadow: none` 或 `inset` 边线）+ 浮层/弹出层 `--dsw-shadow-lv2/lv3`（`--ds-sidebar-shadow-floating/popover`）阴影分级策略，并将三大单文件样式表（`sidebar.module.css`、`tasks-graph.module.css`、`timeline.module.css`）按领域拆分，同时移除零散的非 token 自定义 CSS 变量。
+  - 🧪 测试：新增 `tests/contracts/ui-consistency.spec.ts` 门禁，锁定裸 `<Modal>` / 裸 `<select>` / 裸 `role="menu"`、`role="tablist"` 白名单、阴影 token 策略、自定义 CSS 变量白名单与单样式表行数上限。
+
+- 🧹 **清理历史死代码与过期导出子路径**：移除长期未使用的 `./client/api` 导出子路径、第三方 registry 打包渠道脚本与无调用的内部兼容层；外部插件公共服务面（`ctx.betterSidebar`、`dsh-better-sidebar` 与 `dsh-better-sidebar/client/service`）保持完全向后兼容。
+
+- 📁 **源码与测试按领域目录重组**：将 `src/` 整理为 `src/shared/`、`src/host/`、`src/client/<domain>/`，`tests/` 按领域归类并同步更新开发与接入文档，运行时行为不变。
+
 - ⚡ **高刷屏下常驻帧循环不再按面板刷新率跑**（[#1355](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1355)）：插件里唯一一条自调度的常驻 rAF 循环——宿主页面自己施加了页面级 transform 时启用的降级视口同步——此前每帧都跑，于是 300 Hz 屏上就是每秒 300 次 `getBoundingClientRect` 加一次祖先链 `getComputedStyle` 走查，渲染线程被强制布局占满、输入事件排在后面（中文输入法候选框要等一拍、字符成批涌出）。现在它跑在新的常驻循环守则 `createFrameLoop` 里：每秒至多 60 趟、页面隐藏时零趟、几何对齐后立刻停。挂载时的几何探针也不再因为面板晚一帧渲染就永久放弃（有界等待 120 帧）。一次性帧请求（拖拽合帧、布局后补测）与有界动画（任务卡 tween、图谱 glide）保持原样，高刷屏上的动画仍按面板刷新率播放。
   - 🧪 测试：`tests/frame-loop.spec.ts` 用确定性帧驱动钉住节拍（300 Hz 下裸循环 300 趟/秒、守则 60 趟/秒；60 Hz 面板不变；144 Hz 取整成 48；隐藏时 0 趟）；`tests/steady-state.spec.tsx` 新增 rAF 站点清单与常驻循环归属清单，新增裸站点或把常驻循环改回裸 rAF 都会红。
 

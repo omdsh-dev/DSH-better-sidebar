@@ -20,10 +20,10 @@ client bundle 禁止 **value-import** `@dsh-external/*` 或非白名单的 `@dee
 
 重依赖只在 `lib/client-<name>.js`（editor / mermaid / locale / terminal），由 `/sidebar/bundle` 按需下发；**核心 bundle 禁止静态 import `src/client/chunks/*`**。
 
-chunk 名的真源是 `CHUNK_NAMES`（src/bundle-route.ts），另有 4 处镜像必须同步：
+chunk 名的真源是 `CHUNK_NAMES`（src/host/bundle-route.ts），另有 4 处镜像必须同步：
 
 1. tsdown.config.ts
-2. src/client/chunk-loader.ts
+2. src/client/shell/chunk-loader.ts
 3. package.json 的 files
 4. tests/contracts/bundle-route.spec.ts / tests/contracts/chunk-artifact.spec.ts
 
@@ -31,12 +31,13 @@ chunk 名的真源是 `CHUNK_NAMES`（src/bundle-route.ts），另有 4 处镜�
 
 ### i18n
 
-- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales-*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/contracts/locales.spec.ts 守护。
-- 渲染 MarkdownText 一律经 `markdownTextProps()`（src/client/markdown-labels.tsx），它负责必填的 labels 嵌套结构；漏传会回退硬编码中文。
+- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales/*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/contracts/locales.spec.ts 守护。
+- 渲染 MarkdownText 一律经 `markdownTextProps()`（src/client/editor/markdown-labels.tsx），它负责必填的 labels 嵌套结构；漏传会回退硬编码中文。
 
-### 皮肤契约
+### 皮肤契约与统一 UI
 
 - 视觉值只用 `--dsw-alias-*` / `--dsw-font-*` / `--ds-*` 令牌，**零硬编码颜色**；插件没有任何豁免面（含每个 tab glyph 与设置页图标）。tests/contracts/theme.spec.ts 与[指南 §12](external-plugin-guide.md) 共同守护。
+- 对话框、下拉菜单、弹出菜单与选项卡一律经 `src/client/ui/` 套件（`Dialog` / `SelectMenu` / `Menu` / `MenuSurface` / `Tabs` / `ActionButton` / `IconButton` / `TextInput` / `TextArea` / `SearchField`）；流内表面保持纯平面（`box-shadow: none` 或 `inset` 边线），仅浮层/弹出层允许使用 `--dsw-shadow-lv2/lv3` 或 `--ds-sidebar-shadow-floating/popover`，由 `tests/contracts/ui-consistency.spec.ts` 守护。
 - 改样式要同步更新指南里对应的接口说明。
 
 ### 图标
@@ -56,7 +57,7 @@ src/client/service.ts 与 src/client/builtins/ 的行为变更必须同步 [docs
 
 ### 保存语义（fs.write）
 
-写盘**前**按磁盘现状还原文件格式：`fileFormatOf` 一趟 64 KiB sniff 得出 {encoding, eol}，落盘走 `encodeText(restoreEol(...))`；**客户端只发送 LF**，行尾由服务端还原；新文件 UTF-8 + LF，不推断项目级约定。改这条路径 tests/files/text-encoding.spec.ts 与 tests/files/fs-write-route.spec.ts 必须跟着红。
+写盘**前**按磁盘现状还原文件格式：`fileFormatOf` 一趟 64 KiB sniff 得出 {encoding, eol}，落盘走 `encodeText(restoreEol(...))`；**客户端只发送 LF**，行尾由服务端还原；新文件 UTF-8 + LF，不推断项目级约定。改这条路径 tests/editor/text-encoding.spec.ts 与 tests/files/fs-write-route.spec.ts 必须跟着红。
 
 ### git 状态轮询只有一条
 

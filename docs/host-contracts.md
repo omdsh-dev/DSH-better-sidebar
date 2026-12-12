@@ -9,12 +9,12 @@
 - **只读文件预览的让出边界**：插件把 `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx` 让给宿主 `ui-sidebar-documentpreview`（`src/client/native/index.ts` 的 `editor.canOpen` 认领前拒绝，返回 `false` 交回内置 `text` 的 `fallback` 档）；自己保留 `md/markdown`、`html/htm`（沙箱预览 + 开关）与 `code` catch-all（可编辑 CodeMirror + 保存）。**拒绝清单不得宽于宿主渲染器**，由 `tests/native/native-surface.spec.ts` 双向钉住。未知二进制（`.zip`/`.wasm`）仍由 `code` 认领并在 `EditorHost.tsx` 走 `load.status === 'binary'` 下载面板。
 - **宿主 `browser` kind 在 web profile 不挂载**，e2e 显式断言它缺席。
 - **外链接管只认领声明了 `urlTarget` 的链接**，其余放行给宿主；目标类型不可用时回退 `window.open(url, '_blank', 'noopener,noreferrer')`。
-- **`files` kind 由插件接管**：宿主自带 watch 覆盖不到它，插件自持 `src/fs-watch.ts`（每连接一组 `fs.watch`，150ms 去抖，上限 64 句柄）+ `src/client/use-dir-watch.ts`（`/sidebar/ws/fs-watch` 按展开目录订阅，折叠即退订）。
+- **`files` kind 由插件接管**：宿主自带 watch 覆盖不到它，插件自持 `src/host/fs/fs-watch.ts`（每连接一组 `fs.watch`，150ms 去抖，上限 64 句柄）+ `src/client/explorer/use-dir-watch.ts`（`/sidebar/ws/fs-watch` 按展开目录订阅，折叠即退订）。
 - **测试 harness 与 e2e 要点**：`tests/browser-globals.ts` 的 `window` shim 须提供 `addEventListener` / `removeEventListener` / `dispatchEvent` / `matchMedia`（`ui-primitives` 在模块求值期调用）；e2e 的 token 交换走 Playwright `request.newContext({ maxRedirects: 0 })`（避免跟随 303 丢掉 `Set-Cookie`）。
 - **会话身份**：幽灵字段 `.current` 不存在，一律读 `ctx.sidebarRight.mounted`（`ObservableSnapshot<SessionId | undefined>`）。`Pending` 队列与 `openTabIn/openResourceIn/closeIn` 保留，用于写未上屏会话 store。
-- **插件设置面（改设置前先读 `src/config.ts` 头注释）**：命名空间即 Loader 行的 `entry.options.id`（用 `ownEntryId(ctx)` 运行时自发现，**禁止硬编码**）。volatile 偏好**必须用 `@deepseek-ai/schemastery`** 并收集 `.volatile()` 返回值；读取用 `describe({ redactSecrets: true })`，写入用 `update(ns, patch, expectedRevision)`（保留 409 冲突分支）；普通字段改值会触发重挂，volatile 走 live-commit；须调用 `settings.configure({ auto: false }, ctx.fiber)` 避免重复渲染；不要监听 `settings/document-updated`（兄弟 fiber 收不到）。
+- **插件设置面（改设置前先读 `src/host/config.ts` 头注释）**：命名空间即 Loader 行的 `entry.options.id`（用 `ownEntryId(ctx)` 运行时自发现，**禁止硬编码**）。volatile 偏好**必须用 `@deepseek-ai/schemastery`** 并收集 `.volatile()` 返回值；读取用 `describe({ redactSecrets: true })`，写入用 `update(ns, patch, expectedRevision)`（保留 409 冲突分支）；普通字段改值会触发重挂，volatile 走 live-commit；须调用 `settings.configure({ auto: false }, ctx.fiber)` 避免重复渲染；不要监听 `settings/document-updated`（兄弟 fiber 收不到）。
 - **会话格式 v4**：`source.kind` 一律用 `plugin:dsh-better-sidebar`（`plugin` 会被硬拒）；tool 结果消息解析仅读取 0.1.7+ 顶层 `content` 与 `isError`。
-- **客户端会话快照与后台任务**：子代理目录读 `SessionListState.projectionsBySession[sid]?.values.subagentCatalog`；后台任务页直接读宿主客户端 `ctx.jobs` 服务（`src/client/jobs-client.ts`），**不自建 `jobs.*` 路由**。
+- **客户端会话快照与后台任务**：子代理目录读 `SessionListState.projectionsBySession[sid]?.values.subagentCatalog`；后台任务页直接读宿主客户端 `ctx.jobs` 服务（`src/client/tasks/jobs-client.ts`），**不自建 `jobs.*` 路由**。
 - **菜单定位与 macOS drag 区域**：`Menu` 使用 `anchorRef` / `anchorPoint` 与 CSS Anchor Positioning，子菜单 portal 到 `document.body`（测试区分用 `data-submenu-layout="side|page"`），插件不覆写子菜单几何；body portal 根天然 `no-drag`，mermaid 全屏 scrim 保持 `initial !important`。
 - **会话当前执行目录**：已 attach 会话读 `ctx.workingDirectory.get(session)`（配合 epoch 失效缓存）；cold/detached 会话走 `ctx.sessionPersistence.stat(id)`（只读首帧 header + 进程内 memo/单飞），**绝不为取 cwd 调 `observeSession(..., { projectionMode: 'all' })`**（会解码整份日志导致 OOM）。linked worktree 按 base 目录记账。
 - **终端 label**：`TerminalBlockLabels` 必填 `commandLine(line)`，所有词典同步。
@@ -23,7 +23,7 @@
 
 1. **一次性 token 鉴权**：就绪行 `dsh web: http://127.0.0.1:<port>/?token=<43字符>`（导航换签名 cookie，干净 URL 401）。`e2e-mount.sh` 的 URL grep 必须延伸到空白（`[^ ]*`）；e2e 统一走 `tests/e2e/host.ts`（`parseLaunchUrl` 与 `gotoPage()`，先换 cookie 再带 query 导航）。插件 `/sidebar/*` 路由同源 fetch 不受影响。
 2. **Remote gateway 斜杠 RPC（唯一方言）**：`POST /api/workspace/create`，payload 为 `{args: {...}}`，args 按控制器 TS 参数名包装（`workspace/create`、`session/create` → `{args:{request:{...}}}`；`session/list` 必须带 `_request`）。由 `tests/e2e/host-protocol.ts` 的 `rpcAttempt` 封装。
-3. **`MarkdownText` labels 嵌套契约**：必填 `labels: { code: { copyLabel, copiedLabel, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes }`（漏传回退硬编码中文）。所有渲染点统一走 `src/client/markdown-labels.tsx` 的 `markdownTextProps()`。新 code card 对无高亮语言（含 mermaid）不把 info string 放进 DOM，`src/client/mermaid.tsx` 按围栏正文匹配。
+3. **`MarkdownText` labels 嵌套契约**：必填 `labels: { code: { copyLabel, copiedLabel, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes }`（漏传回退硬编码中文）。所有渲染点统一走 `src/client/editor/markdown-labels.tsx` 的 `markdownTextProps()`。新 code card 对无高亮语言（含 mermaid）不把 info string 放进 DOM，`src/client/editor/MermaidMarkdown.tsx` 按围栏正文匹配。
 4. **侧边对话（sidechat）**：*自建转录路线（`sidechat-core` / `sidechat.events`）已于 0.2.3-alpha.4（v0.34.0-alpha.4）退役*。现行实现完全走官方远程侧边对话插件 `remote.sidechat.fork` 与公开 slots，打开 `dsh-resource://sidechat/session/<child>`；未安装官方插件时展示安装页。
 5. **`dsh-subagent` 的 `SUBAGENT_DESCRIPTOR_VERSION` 仍是 3**：测试断言跟随常量，不硬编码字面量。
 6. **`@deepseek-ai/dsh-client-runtime` 已消亡**：继任 seed 为 `dsh-client-store`，仓库中不得残留活引用。
@@ -41,12 +41,12 @@
 10. **自建 sidechat 种子与 inbox 补偿**：*随 0.2.3-alpha.4 自建 sidechat 退役而不再适用于生产路径*（官方 `remote.sidechat.fork` 接管）。如未来再构造自定义种子会话，仍须遵守 `meta.isSeeded: true` + `inheritedEventCount` 与 `inbox.clear()` 约束。
 11. **官方 profile 渠道与展示元数据**：DSH 读的是 `package.json` 的 `dsh.bundle.patch` + `dsh.client` + `exports["./client"]` + `engines.dsh`（第三方社区 registry 渠道 `dsh.plugin.json` 已移除）。展示元数据要求：`package.json#icon` 为包内相对路径且在 `files` 中；`locale/en.json` 为发现基线；`exports` 暴露 `./locale/*.json` 与 `./package.json`（`tests/contracts/plugin-meta.spec.ts` 守护）。
 12. **宿主版本兼容性是启动期硬约束**：宿主优先读 `package.json#engines.dsh`（当前 `>=0.2.3-alpha.4 <0.3.0`），存在时由其独立裁决，14 条 DSH peer（`^0.2.3-alpha.4`）不再参与放宽或收窄。`pnpm peers check` 只检 dev 树，不能替代 `test:mount` 启动预检。
-13. **会话地址基准（#947 / #950 / #952）**：`dsh-resource://file/session/<sid>/<path>` 的相对路径基准是**会话 header cwd**，构造端与消费端统一经 `src/client/address-base.ts` 的 `addressBaseOf(ctx, sessionId)` 解析为绝对路径；只有用户/插件意图的相对路径（文件树、路径输入、文档内链接）走活动 worktree 根（`useSessionRoot`）。工作区内 linked worktree 仅在 `--git-common-dir` 相等时采纳（`tests/files/worktree-address.spec.ts` / `tests/files/active-worktree.spec.ts` 守护）。
+13. **会话地址基准（#947 / #950 / #952）**：`dsh-resource://file/session/<sid>/<path>` 的相对路径基准是**会话 header cwd**，构造端与消费端统一经 `src/client/shell/address-base.ts` 的 `addressBaseOf(ctx, sessionId)` 解析为绝对路径；只有用户/插件意图的相对路径（文件树、路径输入、文档内链接）走活动 worktree 根（`useSessionRoot`）。工作区内 linked worktree 仅在 `--git-common-dir` 相等时采纳（`tests/files/worktree-address.spec.ts` / `tests/files/active-worktree.spec.ts` 守护）。
 
 ## C. 未保存草稿与宿主关闭路径
 
 - 宿主没有「关闭前可取消」钩子；`ctx.sidebarRight.registerCloseHandler(kind, handler)` 仅作同步清理/flush 点，不可用 `throw` 冒充取消。
-- 插件通过 `src/client/editor-draft-backup.ts` 降低损失：草稿变脏按 1s 节流写 `localStorage`（key = `sessionId::path`，单条 200k / 总计 600k / 最多 8 条 FIFO），在 `registerCloseHandler('editor')` 与 `beforeunload` 立即 flush；重开提示恢复，保存/确认丢弃后删除备份。
+- 插件通过 `src/client/editor/editor-draft-backup.ts` 降低损失：草稿变脏按 1s 节流写 `localStorage`（key = `sessionId::path`，单条 200k / 总计 600k / 最多 8 条 FIFO），在 `registerCloseHandler('editor')` 与 `beforeunload` 立即 flush；重开提示恢复，保存/确认丢弃后删除备份。
 
 ## D. 客户端扩展契约
 
