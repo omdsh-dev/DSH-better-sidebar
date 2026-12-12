@@ -56,11 +56,19 @@ import {
   activityLine, agentChip, agentMeta, flatten, foldErrorTally, foldPreviews, FoldGlyph,
   foldTally, TaskLine, WorkflowGlyph, workflowMeta,
 } from './TasksShared.tsx'
-import { CardBar, CardTop, phaseClass, type CardKind } from './TasksCard.tsx'
+import { CardBar, CardTop, type CardKind } from './TasksCard.tsx'
 import { localeSignature, t } from '../locales/index.ts'
 import { LoadingIndicator } from '../ui/index.ts'
-import css from './tasks-graph.module.css'
+import css from './graph-canvas.module.css'
+import cardCss from './task-card.module.css'
 import canvasCss from './tasks-canvas.module.css'
+
+function phaseFrameClass(index: number): string | undefined {
+  if (index <= 0) return css.phaseFrame0
+  if (index === 1) return css.phaseFrame1
+  if (index === 2) return css.phaseFrame2
+  return css.phaseFrame3
+}
 
 /** The zoom bounds of the canvas. The upper bound is deliberately above 1: on
  *  a narrow panel the reader zooms IN to read a card, and the fit's own cap
@@ -155,7 +163,7 @@ export function ViewModeToggle(props: {
     <Button
       variant="ghost"
       size="sm"
-      className={css.controlText}
+      className={cardCss.controlText}
       icon={toTree ? <IconTreeCornerRegular /> : <WorkflowGlyph size={13} />}
       aria-label={t(toTree ? 'tasksViewSwitchToTree' : 'tasksViewSwitchToGraph')}
       title={t(toTree ? 'tasksViewSwitchToTree' : 'tasksViewSwitchToGraph')}
@@ -181,7 +189,7 @@ export function FoldToggleButton(props: { folded: boolean; onToggleFold(): void 
     <Button
       variant="ghost"
       size="sm"
-      className={clsx(css.controlBtn, folded && css.controlBtnActive)}
+      className={clsx(cardCss.controlBtn, folded && cardCss.controlBtnActive)}
       icon={folded
         ? <IconChevronDownOutlineRegular size={13} />
         : <IconChevronUpOutlineRegular size={13} />}
@@ -622,7 +630,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
           {phaseFrames.map(frame => (
             <div
               key={frame.key}
-              className={clsx(css.phaseFrame, phaseClass(frame.index))}
+              className={clsx(css.phaseFrame, phaseFrameClass(frame.index))}
               style={{ left: frame.x, top: frame.y, width: frame.w, height: frame.h }}
             >
               <span className={css.phaseLabel}>{frame.title ?? t('workflowPhaseUnnamed')}</span>
@@ -661,24 +669,24 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             return renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFoldNode)
           })}
         </div>
-        <div className={css.controls} data-graph-controls>
+        <div className={cardCss.controls} data-graph-controls>
           <ViewModeToggle mode={mode} onModeChange={onModeChange} />
           <FoldToggleButton folded={folded} onToggleFold={onToggleFold} />
           <Button
             variant="ghost"
             size="sm"
-            className={css.controlBtn}
+            className={cardCss.controlBtn}
             aria-label={t('tasksZoomOut')}
             title={t('tasksZoomOut')}
             onClick={() => { zoomBy(1 / 1.2) }}
           >
             −
           </Button>
-          <span className={css.controlZoomLevel} aria-hidden="true">{Math.round(tf.k * 100)}%</span>
+          <span className={cardCss.controlZoomLevel} aria-hidden="true">{Math.round(tf.k * 100)}%</span>
           <Button
             variant="ghost"
             size="sm"
-            className={css.controlBtn}
+            className={cardCss.controlBtn}
             aria-label={t('tasksZoomIn')}
             title={t('tasksZoomIn')}
             onClick={() => { zoomBy(1.2) }}
@@ -688,7 +696,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
           <Button
             variant="ghost"
             size="sm"
-            className={css.controlBtn}
+            className={cardCss.controlBtn}
             icon={<IconFullscreenOutlineRegular size={13} />}
             aria-label={t('tasksZoomFit')}
             title={t('tasksZoomFit')}
@@ -879,15 +887,15 @@ function renderFoldNode(
         foldKind={node.foldKind}
         depth={node.depth}
         name={foldPreviews(node.previews, node.count)}
-        extraClass={css.cardNamePlain}
+        extraClass={cardCss.cardNamePlain}
       />
       <CardBar state={node.foldKind === 'idle' ? 'idle' : 'done'} stateWord={false}>
-        <span className={css.barFoldGlyph} aria-hidden="true"><FoldGlyph size={10} /></span>
-        <span className={css.barAction} title={foldTally(node)}>{t('tasksFoldExpandShort')}</span>
+        <span className={cardCss.barFoldGlyph} aria-hidden="true"><FoldGlyph size={10} /></span>
+        <span className={cardCss.barAction} title={foldTally(node)}>{t('tasksFoldExpandShort')}</span>
         {errors !== undefined && (
-          <span className={css.barError}>{errors}</span>
+          <span className={cardCss.barError}>{errors}</span>
         )}
-        <span className={css.barFold} aria-hidden="true">
+        <span className={cardCss.barFold} aria-hidden="true">
           <IconChevronDownOutlineRegular size={12} />
         </span>
       </CardBar>

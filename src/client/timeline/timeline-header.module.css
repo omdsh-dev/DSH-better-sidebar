@@ -1,0 +1,358 @@
+/**
+ * Timeline panel chrome, header bar, L0 plan overview strip, filter toolbar,
+ * action strip, and segmented progress bar.
+ *
+ * Flat surface policy: in-flow strips and toolbars carry `box-shadow: none`
+ * and separate via 1px `--dsw-alias-border-l1/l2`.
+ */
+
+.panel {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+}
+
+/* ── Header Bar (36px) ─────────────────────────────────────────────────── */
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-base);
+}
+
+.headerTabs {
+  height: 100%;
+  border-bottom: none;
+  padding: 0;
+  gap: 14px;
+}
+
+.headerTabs [role='tab'] {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 0 2px;
+  border-radius: 0;
+  background: transparent;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.headerTabs [role='tab']:hover {
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+.headerTabs [role='tab'][aria-selected='true'] {
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.headerTabs [role='tab'][aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.planPager {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.planSelect {
+  flex: 1;
+  min-width: 72px;
+  max-width: 180px;
+}
+
+.headerRight {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bannerNotice {
+  margin: 8px 10px 0;
+}
+
+.centerState {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* ── L0 Plan Overview Strip ────────────────────────────────────────────── */
+
+.overviewStrip {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px 9px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.overviewTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.overviewTitleBtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: none;
+  border-radius: var(--ds-sidebar-radius);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.overviewTitleBtn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.overviewTitleBtn:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.overviewTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.overviewPercent {
+  flex: none;
+  font: var(--dsw-font-xxs-strong-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.overviewTimeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.overviewStat {
+  flex: none;
+}
+
+.overviewStatRight {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.overviewEtaLive {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 500;
+}
+
+.overviewEtaMuted {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ── Filter Toolbar & Action Strip ─────────────────────────────────────── */
+
+.taskToolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 8px 5px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-base);
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.filterChips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.taskToolbarControls {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.foldTriggerBtn {
+  height: 22px;
+  min-height: 22px;
+  padding: 0 6px;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.actionStrip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.actionStrip:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.actionStrip:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.actionStripText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.actionStripChev {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ── Segmented Progress Bar ────────────────────────────────────────────── */
+
+.progressTrack {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l1);
+}
+
+.progressMd {
+  height: 6px;
+}
+
+.progressSm {
+  height: 4px;
+}
+
+.progressTrack:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.progressSolid {
+  height: 100%;
+  transition: width 180ms ease-out;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.progressSolid[data-status='done'] {
+  background: var(--ds-sidebar-success-fill);
+}
+
+.progressSolid[data-status='blocked'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.progressSolid[data-status='paused'] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.progressSeg {
+  height: 100%;
+  transition: width 180ms ease-out;
+}
+
+.progressSeg[data-part='done'] {
+  background: var(--ds-sidebar-success-fill);
+}
+
+.progressSeg[data-part='active'] {
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.progressSeg[data-part='blocked'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.progressSeg[data-part='pending'] {
+  background: transparent;
+}
+
+.progressShimmer {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary-foreground) 18%, transparent);
+  animation: dsh-timeline-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes dsh-timeline-shimmer {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.65; }
+}

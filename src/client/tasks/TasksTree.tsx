@@ -30,7 +30,9 @@ import { FoldToggleButton, ViewModeToggle } from './TasksGraph.tsx'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
 import { t } from '../locales/index.ts'
 import { ActionButton, IconButton, Notice } from '../ui/index.ts'
-import css from './tasks-graph.module.css'
+import canvasCss from './graph-canvas.module.css'
+import cardCss from './task-card.module.css'
+import css from './tasks-tree.module.css'
 
 /**
  * One nesting level of the tree: it exists as a COMPONENT so every level can own
@@ -317,7 +319,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
   const roots = childrenOf.get('') ?? []
 
   return (
-    <div className={css.graphView}>
+    <div className={canvasCss.graphView}>
       <div
         ref={bodyRef}
         className={css.treeView}
@@ -330,7 +332,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
         )}
         {roots.map(root => renderNode(root, 0, false))}
       </div>
-      <div className={css.controls} data-graph-controls>
+      <div className={cardCss.controls} data-graph-controls>
         <ViewModeToggle mode={mode} onModeChange={onModeChange} />
         <FoldToggleButton folded={folded} onToggleFold={onToggleFold} />
         {/*
@@ -342,7 +344,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
         <ActionButton
           variant="ghost"
           size="sm"
-          className={css.controlText}
+          className={cardCss.controlText}
           aria-label={t('tasksTreeCollapseAll')}
           title={t('tasksTreeCollapseAll')}
           onClick={onCollapseAll}
@@ -352,7 +354,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
         <ActionButton
           variant="ghost"
           size="sm"
-          className={css.controlText}
+          className={cardCss.controlText}
           aria-label={t('tasksTreeExpandAll')}
           title={t('tasksTreeExpandAll')}
           onClick={onExpandAll}

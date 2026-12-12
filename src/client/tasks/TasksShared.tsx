@@ -27,7 +27,7 @@ import type {
 } from './tasks-model.ts'
 import { activityGlyph } from './activity-icons.tsx'
 import { t, type CopyKey } from '../locales/index.ts'
-import css from './tasks-graph.module.css'
+import css from './task-card.module.css'
 
 /** Preview cap of one tool-call argument line. */
 const ARGS_PREVIEW = 48

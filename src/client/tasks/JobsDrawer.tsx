@@ -38,7 +38,7 @@ import { FloatingWindow } from '../shell/FloatingWindow.tsx'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
 import { t } from '../locales/index.ts'
 import { ActionButton, IconButton, Notice, ToggleSwitch } from '../ui/index.ts'
-import css from './tasks-graph.module.css'
+import css from './tasks-panels.module.css'
 
 /** How long the kill button stays armed before it needs re-confirming. */
 const JOB_KILL_ARM_MS = 3000

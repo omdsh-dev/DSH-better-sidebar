@@ -30,10 +30,10 @@ import { markdownTextProps } from '../editor/markdown-labels.tsx'
 import { useMarkdownSurface } from '../editor/use-markdown-surface.ts'
 import { FloatingWindow } from '../shell/FloatingWindow.tsx'
 import { taskBlocked, taskDotState, taskStatusLabel, taskTone } from './TasksShared.tsx'
-import { ActionButton, FactList, Field, Notice } from '../ui/index.ts'
+import { ActionButton, FactList, Field, Notice, TextArea } from '../ui/index.ts'
 import type { TeamMemberRow } from './team-projection.ts'
 import { t } from '../locales/index.ts'
-import css from './tasks-graph.module.css'
+import css from './tasks-panels.module.css'
 
 /** The wire code of a stale-revision write (see src/team-routes.ts). */
 const CONFLICT_CODE = 'team-conflict'
@@ -56,14 +56,14 @@ export function MultilineField(props: {
   onChange?(next: string): void
 }): ReactNode {
   return (
-    <textarea
+    <TextArea
       id={props.id}
       className={css.taskTextarea}
       value={props.value}
       rows={props.rows ?? 7}
       placeholder={props.placeholder}
       aria-label={props.label}
-      data-window-no-drag
+      noDrag
       onChange={(event) => { props.onChange?.(event.target.value) }}
     />
   )
@@ -511,7 +511,7 @@ export function TaskWindow(props: TaskWindowProps): ReactNode {
       <div className={css.taskBody}>
       <div className={css.taskHeadRow}>
         {task !== undefined && <StateDot size={6} state={taskDotState(task)} />}
-        <span className={css.popTitle} title={task?.subject ?? subject}>
+        <span className={css.taskHeadTitle} title={task?.subject ?? subject}>
           {task === undefined ? t('taskWindowCreate') : task.subject}
         </span>
         {task !== undefined && (

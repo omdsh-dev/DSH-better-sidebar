@@ -78,7 +78,7 @@ import {
   type TimelineDetailTarget,
   type TimelineViewStore,
 } from './view-store.ts'
-import css from './timeline.module.css'
+import css from './timeline-header.module.css'
 
 export interface TimelinePanelProps {
   ctx: Context
@@ -658,9 +658,13 @@ export function TimelinePanel({
                             )}
                           </span>
                           <Tooltip label={timingTooltipText} side="top" maxWidth={320} portal openOnClick>
-                            <button type="button" className={css.inlineHelpBtn} aria-label={t('timelineEstimateHelp')}>
-                              <IconQuestionOutlineRegular size={12} />
-                            </button>
+                            <IconButton
+                              size="xs"
+                              label={t('timelineEstimateHelp')}
+                              title=""
+                              icon={<IconQuestionOutlineRegular size={12} />}
+                              onClick={() => {}}
+                            />
                           </Tooltip>
                         </>
                       )}

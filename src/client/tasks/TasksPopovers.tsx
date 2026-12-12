@@ -42,7 +42,7 @@ import { elapsedMs, formatTokens, totalTokens } from './session-metrics.ts'
 import { formatJobDuration } from './subagent-jobs.ts'
 import { chatT, t, type CopyKey } from '../locales/index.ts'
 import { MenuSurface } from '../ui/index.ts'
-import css from './tasks-graph.module.css'
+import css from './tasks-popovers.module.css'
 
 /**
  * The usage row's tooltip: the four buckets the host bills separately, in the

@@ -30,7 +30,7 @@ import type { TeamMemberRow } from './team-projection.ts'
 import { taskDotState, taskStatusLabel, taskTone } from './TasksShared.tsx'
 import { t } from '../locales/index.ts'
 import { ActionButton, Chip, IconButton, Menu, Notice } from '../ui/index.ts'
-import css from './tasks-graph.module.css'
+import css from './tasks-panels.module.css'
 
 /**
  * The status dot of one roster row: the member's derived status (see
@@ -186,7 +186,7 @@ export function TeamBoard(props: TeamBoardProps): ReactNode {
         </span>
         <span
           className={css.teamBoardChev}
-          style={{ display: 'inline-flex', transform: collapsed ? undefined : 'rotate(180deg)' }}
+          data-open={!collapsed ? 'true' : undefined}
           aria-hidden="true"
         >
           <IconChevronUpOutlineRegular size={12} />

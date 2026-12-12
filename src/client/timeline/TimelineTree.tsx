@@ -39,7 +39,8 @@ import {
 import type { TimelineFoldNode, TimelineGraphNode } from './graph-model.ts'
 import { priorityBadgeTone, timelineDotState, timelineStatusBadgeTone, timelineStatusLabel } from './SegmentedProgress.tsx'
 import type { TimelineDetailTarget } from './view-store.ts'
-import css from './timeline.module.css'
+import headerCss from './timeline-header.module.css'
+import css from './timeline-tree.module.css'
 
 function TreeLevel({
   items,
@@ -428,7 +429,7 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
   return (
     <div className={css.graphView}>
       {roots.length === 0 ? (
-        <div className={css.centerState}>
+        <div className={headerCss.centerState}>
           <EmptyState title={t('timelineFilterEmpty')} />
         </div>
       ) : (

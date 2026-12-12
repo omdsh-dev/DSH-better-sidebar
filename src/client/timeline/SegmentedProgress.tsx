@@ -15,7 +15,7 @@ import {
   type TimelineProgressState,
   type TimelineStatus,
 } from './model.ts'
-import css from './timeline.module.css'
+import css from './timeline-header.module.css'
 
 export function timelineDotState(status: TimelineStatus): StateDotState {
   switch (status) {

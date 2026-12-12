@@ -1,0 +1,457 @@
+/**
+ * Tasks two-segment node card, state bar, shared-task line, live activity row,
+ * and the bottom-right control cluster shared across graph and tree modes.
+ *
+ * Skin contract: every paint resolves to `--dsw-*` / `--ds-*` tokens with
+ * `box-shadow: none` on in-flow cards and controls.
+ */
+
+/* ── The two-segment card: identity on top, state bar at the bottom ─────── */
+
+/* The group colour of a node is its DEPTH. The host ships no chart palette and
+   the skin contract forbids literal colours, so the ramp mixes the one accent
+   token directly onto `--dsw-alias-bg-layer-1` via `color-mix()`. */
+.cardTop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px 5px;
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 6%, var(--dsw-alias-bg-layer-1));
+}
+
+.cardTop.depth0 {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 9%, var(--dsw-alias-bg-layer-1));
+}
+
+.cardTop.depth1 {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 7%, var(--dsw-alias-bg-layer-1));
+}
+
+.cardTop.depth2 {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 5%, var(--dsw-alias-bg-layer-1));
+}
+
+.cardTop.depth3 {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 3.5%, var(--dsw-alias-bg-layer-1));
+}
+
+.cardBadges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* The kind badge names WHAT the node is (main agent / subagent / teammate /
+   workflow / completed aggregate) — the vocabulary the page header already
+   uses, never a glyph the reader has to decode. */
+.kindBadge {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 2px;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* The identity chip (the node's mode word) rides the badge row: it is the same
+   word on every card of its kind, so a line of its own only repeated itself.
+   Plain ink, no border — the kind badge beside it owns the box. */
+.kindChip {
+  flex: none;
+  max-width: 46%;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The workflow phase badge: the SECOND grouping axis. It takes the ink family
+   (the level edge owns the accent family) so the two never read as one. */
+.phaseBadge {
+  flex: none;
+  max-width: 62%;
+  padding: 0 4px;
+  border: 1px solid;
+  border-radius: 2px;
+  font: var(--dsw-font-xxxs-11);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phase0 {
+  color: var(--dsw-alias-label-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 45%, transparent);
+}
+
+.phase1 {
+  color: color-mix(in srgb, var(--dsw-alias-label-primary) 78%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 38%, transparent);
+}
+
+.phase2 {
+  color: color-mix(in srgb, var(--dsw-alias-label-primary) 58%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 30%, transparent);
+}
+
+.phase3 {
+  color: color-mix(in srgb, var(--dsw-alias-label-primary) 42%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent);
+}
+
+.cardName {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The aggregate carries a count instead of a name: one rung down in weight and
+   ink, so a settled summary never competes with a live node. */
+.cardNamePlain {
+  -webkit-line-clamp: 1;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* The newest assistant text under the name: the card's smallest voice, clamped
+   to the line count the LAYOUT reserved for it (inline `-webkit-line-clamp`, so
+   the render can never be taller than the box the row gutter was sized for). */
+.cardText {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.cardMeta {
+  font: var(--dsw-font-xxxs-11);
+  font-family: var(--ds-font-family-code, monospace);
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── The state bar ──────────────────────────────────────────────────────── */
+
+.cardBar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  height: 22px;
+  padding: 0 6px 0 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+}
+
+/* Executing: a light band SWEEPS the bar left → right. The band is as WIDE as
+   the bar and travels a full width either side of it via `transform` so it
+   stays correct at every bar width. */
+.cardBar[data-running='true']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--dsw-alias-state-business-primary) 18%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: dsh-tasks-bar-sweep 1.5s cubic-bezier(0.33, 0, 0.67, 1) infinite;
+  pointer-events: none;
+}
+
+@keyframes dsh-tasks-bar-sweep {
+  0% { transform: translateX(-100%); }
+  66.6667%, 100% { transform: translateX(100%); }
+}
+
+/* Motion is decoration here: the state word and the activity text carry the
+   same information without it. */
+@media (prefers-reduced-motion: reduce) {
+  .cardBar[data-running='true']::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.barDot {
+  flex: none;
+}
+
+.barState {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* The merged activity keeps the BAR's sans font — no mono family — so the state
+   word and activity text share baseline metrics at 11px. */
+.barActivity {
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-state-business-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The aggregate's bar is the ACTION row: the group's glyph, the word naming
+   what a click does, and the chevron. */
+.barFoldGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.barAction {
+  flex: 1;
+  min-width: 0;
+  color: var(--dsw-alias-state-business-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barError {
+  flex: none;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.barFold {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.barFold:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The mono meta line: the card's SECOND ink rung. */
+.nodeMeta {
+  margin-top: 2px;
+  font: var(--dsw-font-xxxs-11);
+  font-family: var(--ds-font-family-code, monospace);
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Node shared-task line (team members only) ─────────────────────────── */
+
+.taskLine {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.taskGlyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.taskLine:hover .taskSubject {
+  color: var(--dsw-alias-label-primary);
+}
+
+.taskLine:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.taskSubject {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskState {
+  flex: none;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.taskMore {
+  flex: none;
+  padding: 0 3px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 2px;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ── Live activity row (icon + tool + args; shared by both modes) ──────── */
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  min-width: 0;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  line-height: 1.3;
+  color: var(--dsw-alias-state-business-primary);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.liveGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 11px;
+  height: 11px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+
+.liveTool {
+  flex: none;
+}
+
+.liveText {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Control cluster: bottom-right, horizontal, visible in BOTH modes ──── */
+
+.controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 3px;
+}
+
+/* Every cell of the cluster is the host `Button sm` square: 28px tall, and a
+   glyph button exactly 28px wide. */
+.controlBtn {
+  box-sizing: border-box;
+  min-width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.controlBtn + .controlBtn,
+.controlZoomLevel + .controlBtn,
+.controlBtn + .controlZoomLevel {
+  border-left: 1px solid var(--dsw-alias-border-l2);
+}
+
+.controlBtn:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.controlBtnActive {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+/* A WORDED cell of the cluster (the tree's collapse/expand-all pair): the same
+   28px control shape as the glyph cells, sized by its label. */
+.controlText {
+  box-sizing: border-box;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxxs-11);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.controlText:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The zoom readout is the cluster's one non-button cell: same 28px height,
+   micro type, tabular figures so the row of numbers does not jitter. */
+.controlZoomLevel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 5px;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}

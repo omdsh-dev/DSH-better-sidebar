@@ -86,7 +86,7 @@ describe('the replacement contracts stay wired end to end', () => {
     const drawer = read('src/client/tasks/JobsDrawer.tsx')
     expect(drawer).toContain('data-armed={killArmed')
     expect(drawer).toContain("const killArmed = armed && job.status === 'running'")
-    const css = stripComments(read('src/client/tasks/tasks-graph.module.css'))
+    const css = stripComments(read('src/client/tasks/tasks-panels.module.css'))
     expect(css).toContain(".jobsRow[data-armed='true'] .jobsKillSlot")
     expect(css).toContain(".jobsRow[data-armed='true'] .jobsKill ")
     expect(css).toContain(".jobsRow[data-armed='true'] .jobsMeta")

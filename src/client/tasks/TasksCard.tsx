@@ -31,7 +31,7 @@ import type { TasksNodeState } from './tasks-model.ts'
 import { nodeDotState, stateLabel } from './TasksShared.tsx'
 import { t } from '../locales/index.ts'
 import { IconButton } from '../ui/index.ts'
-import css from './tasks-graph.module.css'
+import css from './task-card.module.css'
 
 /** The five kinds of card the graph draws. */
 export type CardKind = 'main' | 'subagent' | 'teammate' | 'workflow' | 'fold'

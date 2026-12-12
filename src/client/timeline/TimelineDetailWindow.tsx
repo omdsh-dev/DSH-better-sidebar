@@ -86,7 +86,9 @@ import {
   timelineStatusLabel,
 } from './SegmentedProgress.tsx'
 import { EMPTY_DRAFT, targetDraftKey, type AnnotationDraft, type TimelineDetailTarget } from './view-store.ts'
-import css from './timeline.module.css'
+import css from './timeline-overlays.module.css'
+import reportsCss from './timeline-reports.module.css'
+import treeCss from './timeline-tree.module.css'
 
 function markdownLabels(): MarkdownCopyLabels {
   return {
@@ -703,7 +705,7 @@ export function TimelineDetailWindow(props: TimelineDetailWindowProps): ReactNod
                         titleAs="button"
                         onTitleClick={() => { onPush({ kind: 'report', report: rel.id }) }}
                         leading={(
-                          <span className={css.reportLevelBadge} data-level={Math.min(3, rel.level)}>
+                          <span className={reportsCss.reportLevelBadge} data-level={Math.min(3, rel.level)}>
                             {formatPeriod(span)}
                           </span>
                         )}
@@ -910,7 +912,7 @@ export function TimelineDetailWindow(props: TimelineDetailWindowProps): ReactNod
       toolbar={(
         <div className={css.detailToolbarRow}>
           <div className={css.detailToolbarLeft}>
-            <span className={css.reportLevelBadge} data-level={Math.min(3, report.level)}>
+            <span className={reportsCss.reportLevelBadge} data-level={Math.min(3, report.level)}>
               {period !== undefined ? formatPeriod(period) : t('timelineLevel', { level: report.level + 1 })}
             </span>
             <span className={css.detailEyebrow}>{t('timelineLevel', { level: report.level + 1 })}</span>
@@ -982,7 +984,7 @@ export function TimelineDetailWindow(props: TimelineDetailWindowProps): ReactNod
                   titleAs="button"
                   onTitleClick={() => { onPush({ kind: 'task', tree: ev.treeId, task: ev.taskId }) }}
                   leading={(
-                    <span className={css.leafGlyph} data-status={ev.status} aria-hidden="true">
+                    <span className={treeCss.leafGlyph} data-status={ev.status} aria-hidden="true">
                       {ev.status === 'done'
                         ? <IconCheckOutlineRegular size={12} />
                         : <StateDot state={timelineDotState(ev.status)} size={6} />}
@@ -1018,7 +1020,7 @@ export function TimelineDetailWindow(props: TimelineDetailWindowProps): ReactNod
                       titleAs="button"
                       onTitleClick={() => { onPush({ kind: 'report', report: child.id }) }}
                       leading={(
-                        <span className={css.reportLevelBadge} data-level={Math.min(3, child.level)}>
+                        <span className={reportsCss.reportLevelBadge} data-level={Math.min(3, child.level)}>
                           {formatPeriod(span)}
                         </span>
                       )}

@@ -45,7 +45,7 @@ describe('Tasks page motion', () => {
   })
 
   it('keeps graph control menu items square while clipping the rounded cluster', () => {
-    const styles = source('src/client/tasks/tasks-graph.module.css')
+    const styles = source('src/client/tasks/task-card.module.css')
     const controls = /\.controls \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     const button = /\.controlBtn \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     const textButton = /\.controlText \{([\s\S]*?)\n\}/.exec(styles)?.[1]
@@ -58,7 +58,7 @@ describe('Tasks page motion', () => {
   })
 
   it('gives canvas cards a mount-only CSS entrance that respects reduced motion', () => {
-    const styles = source('src/client/tasks/tasks-graph.module.css')
+    const styles = source('src/client/tasks/graph-canvas.module.css')
     const node = /\.node \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     if (node === undefined) throw new Error('the .node rule must exist')
     expect(node).toContain('animation: dsh-card-in')

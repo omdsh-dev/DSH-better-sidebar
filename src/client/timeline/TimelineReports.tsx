@@ -46,7 +46,9 @@ import {
   type TimelineView,
 } from './model.ts'
 import { tagToneToStatusTone, timelineDotState, timelineStatusLabel } from './SegmentedProgress.tsx'
-import css from './timeline.module.css'
+import headerCss from './timeline-header.module.css'
+import css from './timeline-reports.module.css'
+import treeCss from './timeline-tree.module.css'
 
 export interface TimelineReportsProps {
   view: TimelineView
@@ -430,7 +432,7 @@ export function TimelineReports({
                 className={css.flatMilestoneRow}
                 onClick={() => { onSelectTask(ev.treeId, ev.taskId) }}
               >
-                <span className={css.leafGlyph} data-status={ev.status} aria-hidden="true">
+                <span className={treeCss.leafGlyph} data-status={ev.status} aria-hidden="true">
                   {ev.status === 'done'
                     ? <IconCheckOutlineRegular size={11} />
                     : <StateDot state={timelineDotState(ev.status)} size={5} />}
@@ -523,7 +525,7 @@ export function TimelineReports({
       )}
 
       <div className={css.reportToolbar}>
-        <div className={css.filterChips} role="group" aria-label={t('timelineSectionChronicle')}>
+        <div className={headerCss.filterChips} role="group" aria-label={t('timelineSectionChronicle')}>
           <Chip
             active={chronicleFilter === 'all'}
             count={chronicle.counts.all}

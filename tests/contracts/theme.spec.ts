@@ -354,7 +354,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // corrected rule is a bar-wide band whose TRANSFORM travels one full width
     // either side of the bar — entered at the left edge, covering the bar
     // mid-flight, gone past the right edge.
-    const styles = readFileSync(resolve(ROOT, 'src/client/tasks/tasks-graph.module.css'), 'utf8')
+    const styles = readFileSync(resolve(ROOT, 'src/client/tasks/task-card.module.css'), 'utf8')
     const block = /\.cardBar\[data-running='true'\]::after \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     if (block === undefined) throw new Error('the running bar sweep rule must exist')
     expect(block).toContain('width: 100%')
@@ -373,7 +373,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // cause is metric, not layout — at 11px the sans stack is ascent/descent
     // 11/2 against the mono stack's 10/3, so a mono activity line rests 1px
     // lower. Both texts must therefore inherit the bar's own font.
-    const styles = readFileSync(resolve(ROOT, 'src/client/tasks/tasks-graph.module.css'), 'utf8')
+    const styles = readFileSync(resolve(ROOT, 'src/client/tasks/task-card.module.css'), 'utf8')
     const block = /\.barActivity \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     if (block === undefined) throw new Error('the .barActivity rule must exist')
     expect(block).not.toContain('font-family')

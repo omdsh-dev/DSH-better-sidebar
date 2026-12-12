@@ -17,7 +17,7 @@ import {
   type TimelineTree,
   type TimelineView,
 } from './model.ts'
-import css from './timeline.module.css'
+import css from './timeline-overlays.module.css'
 
 export interface TimelineTransferModalProps {
   ctx: Context
