@@ -2044,6 +2044,15 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
                 {renderWriteError('pref:autoOpenJobs')}
               </SettingRow>
 
+              <SettingRow label={t('settingsAutoCollapseTitle')} description={t('settingsAutoCollapseDesc')} className={css.row}>
+                <ToggleSwitch
+                  aria-label={t('settingsAutoCollapseTitle')}
+                  checked={prefs.autoCollapseAfterIdle}
+                  onChange={(next) => { applyPref({ autoCollapseAfterIdle: next }, 'pref:autoCollapseAfterIdle') }}
+                />
+                {renderWriteError('pref:autoCollapseAfterIdle')}
+              </SettingRow>
+
               {/* 手机: the narrow-viewport adaptations. Both switches only ever
                   change what happens on a NARROW viewport (the plugin's own
                   768px bracket), so a desktop reader's behaviour is untouched
