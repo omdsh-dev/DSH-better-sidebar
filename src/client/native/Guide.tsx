@@ -386,9 +386,17 @@ export function NativeGuide(props: NativeGuideProps) {
     () => store.getSnapshot(),
   )
   const prefs = snapshot.prefs
-  const liveEntries = entries.filter(entry => entry.descriptorId === undefined
+  // The official side-chat plugin registers its own guide card (kind
+  // `sidechat`) that opens its tab first and forks inside it. On a session
+  // without a started turn that leaves a tab stuck on “Opening conversation…”;
+  // our own card starts the conversation in one click, so hide the duplicate
+  // while the official plugin is installed.
+  const cardEntries = ctx !== undefined && officialSidechatInstalled(ctx)
+    ? entries.filter(entry => entry.kind !== 'sidechat')
+    : entries
+  const liveEntries = cardEntries.filter(entry => entry.descriptorId === undefined
     || prefs.tabsEnabled[entry.descriptorId] !== false)
-  const inventory = mergeGuideEntries(entries, descriptors, prefs.tabsEnabled)
+  const inventory = mergeGuideEntries(cardEntries, descriptors, prefs.tabsEnabled)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useGuideWidth(rootRef)
   const actions = useTabInfo?.()?.tab.actions
@@ -404,7 +412,7 @@ export function NativeGuide(props: NativeGuideProps) {
   const moveOrder = (key: string, delta: -1 | 1): void => {
     const current = store.getPrefs()
     const keys = orderGuideEntries(
-      mergeGuideEntries(entries, service.getTabs(), current.tabsEnabled),
+      mergeGuideEntries(cardEntries, service.getTabs(), current.tabsEnabled),
       current.guideOrder,
     ).map(entry => entry.key)
     const next = moveGuideEntry(keys, key, delta)

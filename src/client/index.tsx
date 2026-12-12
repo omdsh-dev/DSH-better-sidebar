@@ -68,14 +68,12 @@ import './shell/layout.css'
  *  recovery lifecycle the side chat's disconnect banner reads — Cordis guards
  *  service access without inject.
  *
- *  `remote` / `remote.session` (0.1.7) are the Host Remote namespace the
- *  "open in app" adapter calls (`canOpenWorkspacePath` /
- *  `workspacePathApplications` / `openWorkspacePath`). BOTH entries are
- *  required: Cordis validates the nested property access
- *  (`ctx.get('remote').session`) against the inject list, and a missing
- *  entry throws `cannot get property "remote.session" without inject` —
- *  which, thrown from a render path, blanks the whole sidebar panel. */
-export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote', 'remote.session']
+ *  `remote` (0.1.7) is the Host Remote transport the "open in app" adapter
+ *  reaches through; the adapter resolves the per-generation namespace itself
+ *  (`remote.desktopFiles` on 0.3.0+, `remote.session` before that) with a
+ *  guarded read, so this entry alone must be declared. Requiring a nested
+ *  property here would gate the whole panel on one namespace existing. */
+export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote']
 
 /**
  * Error boundary over the sidebar tree (root scope): a render error in the
