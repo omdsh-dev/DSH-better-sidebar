@@ -503,7 +503,7 @@ export const fr: Record<string, string> = {
   settingsViewersTitle: 'Aperçus de fichiers',
   settingsMobileTitle: "Mobile",
   settingsMobileNoAutoOpenTitle: "Ne pas ouvrir automatiquement sur écran étroit",
-  settingsMobileNoAutoOpenDesc: "Sur téléphone / écran étroit, un nouveau sous-agent ou une tâche d'arrière-plan ne bascule plus tout seul vers la page Tâches (ouverture manuelle toujours possible)",
+  settingsMobileNoAutoOpenDesc: "Sur téléphone / tablette / écran étroit, un nouveau sous-agent ou une tâche d'arrière-plan ne bascule plus tout seul vers la page Tâches (ouverture manuelle toujours possible)",
   settingsMobileTreeTitle: "Page Tâches en arbre par défaut",
   settingsMobileTreeDesc: "Sur téléphone / écran étroit, la page Tâches s'ouvre en arbre classique plutôt qu'en graphe de workflow ; le bouton de la page reste actif",
   settingsGeneralTitle: 'Général',

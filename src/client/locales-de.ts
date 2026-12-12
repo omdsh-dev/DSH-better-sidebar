@@ -497,7 +497,7 @@ export const de: Record<string, string> = {
   settingsViewersTitle: 'Datei-Viewer',
   settingsMobileTitle: "Mobil",
   settingsMobileNoAutoOpenTitle: "Auf schmalen Bildschirmen nicht automatisch öffnen",
-  settingsMobileNoAutoOpenDesc: "Auf dem Handy / schmalen Viewport wechselt ein neuer Subagent oder Hintergrundjob nicht mehr von selbst zur Aufgabenseite (manuell weiterhin möglich)",
+  settingsMobileNoAutoOpenDesc: "Auf dem Handy / Tablet / schmalen Viewport wechselt ein neuer Subagent oder Hintergrundjob nicht mehr von selbst zur Aufgabenseite (manuell weiterhin möglich)",
   settingsMobileTreeTitle: "Aufgabenseite standardmäßig als Baum",
   settingsMobileTreeDesc: "Auf dem Handy / schmalen Viewport öffnet die Aufgabenseite als klassischer Baum statt als Workflow-Diagramm; der Umschalter auf der Seite bleibt",
   settingsGeneralTitle: 'Allgemein',

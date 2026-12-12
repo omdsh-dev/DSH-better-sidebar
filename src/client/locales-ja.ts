@@ -509,7 +509,7 @@ export const ja: Record<string, string> = {
   settingsViewersTitle: 'ファイルプレビュー',
   settingsMobileTitle: "モバイル",
   settingsMobileNoAutoOpenTitle: "狭い画面では自動で開かない",
-  settingsMobileNoAutoOpenDesc: "スマホ / 狭い画面では、新しいサブエージェントやバックグラウンドタスクがあってもタスクページへ自動で切り替わりません（手動では開けます）",
+  settingsMobileNoAutoOpenDesc: "スマホ / タブレット / 狭い画面では、新しいサブエージェントやバックグラウンドタスクがあってもタスクページへ自動で切り替わりません（手動では開けます）",
   settingsMobileTreeTitle: "タスクページはツリーを既定にする",
   settingsMobileTreeDesc: "スマホ / 狭い画面ではタスクページをワークフロー図ではなくツリーで開きます（ページ内の切り替えはそのまま使えます）",
   settingsGeneralTitle: '一般',

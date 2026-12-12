@@ -938,6 +938,19 @@ export class SidebarStore {
   /** User-facing side card prefs seeding brand-new session states (defaults until the settings RPC resolves). */
   private prefs: SidebarPrefs = { ...SIDEBAR_PREFS_DEFAULTS }
   /**
+   * Whether a REAL settings document has been applied yet. The seed defaults
+   * above are not the user's choice: both background auto-open switches
+   * (`autoOpenSubagent` / `autoOpenJobs`) default to ON, so a store still on
+   * the seed values would open the Tasks page against a switch the user turned
+   * OFF. `setPrefs` is only ever called with an answer from the settings read
+   * (in-time, late, or its documented defaults fallback) or with a settings
+   * write, so its first call is the moment the choice is actually known. The
+   * two auto-open triggers gate on this (#923: a remote/tablet client spends
+   * seconds on the settings route, and a feed transition in that window
+   * expanded the column with no gesture).
+   */
+  private prefsReady = false
+  /**
    * External disable (the dsh-web-ui family's aionui-panel provider choice):
    * while true the sidebar must not mount at all. Not part of the snapshot —
    * nothing renders on it; the mount gate and the intercept predicates read
@@ -966,6 +979,7 @@ export class SidebarStore {
    */
   setPrefs(prefs: SidebarPrefs): void {
     this.prefs = { ...prefs }
+    this.prefsReady = true
     this.snapshot = { ...this.snapshot, prefs: this.prefs }
     this.notify()
   }
@@ -973,6 +987,16 @@ export class SidebarStore {
   /** The current side card prefs (seeds new sessions; persisted states win). */
   getPrefs(): SidebarPrefs {
     return { ...this.prefs }
+  }
+
+  /**
+   * Whether {@link setPrefs} has applied a real settings document yet. False
+   * means {@link getPrefs} still returns {@link SIDEBAR_PREFS_DEFAULTS}: their
+   * ON values for the auto-open switches are NOT the user's choice, so the
+   * background auto-open triggers must not act on them (see the field).
+   */
+  isPrefsReady(): boolean {
+    return this.prefsReady
   }
 
   /** Select a session (or none); loads its persisted state. */

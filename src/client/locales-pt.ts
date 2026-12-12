@@ -494,7 +494,7 @@ export const pt: Record<string, string> = {
   settingsViewersTitle: 'Visualizadores de arquivos',
   settingsMobileTitle: "Celular",
   settingsMobileNoAutoOpenTitle: "Não abrir automaticamente em telas estreitas",
-  settingsMobileNoAutoOpenDesc: "No celular / tela estreita, um novo subagente ou tarefa em segundo plano não muda mais sozinho para a página Tarefas (ainda dá para abrir manualmente)",
+  settingsMobileNoAutoOpenDesc: "No celular / tablet / tela estreita, um novo subagente ou tarefa em segundo plano não muda mais sozinho para a página Tarefas (ainda dá para abrir manualmente)",
   settingsMobileTreeTitle: "Página Tarefas em árvore por padrão",
   settingsMobileTreeDesc: "No celular / tela estreita a página Tarefas abre como árvore clássica em vez de grafo de fluxo; o botão da página continua funcionando",
   settingsGeneralTitle: 'Geral',

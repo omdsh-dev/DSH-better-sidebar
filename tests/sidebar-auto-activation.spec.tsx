@@ -19,6 +19,12 @@
  * permanently false. Background jobs are likewise no longer mirrored into that
  * snapshot — they arrive as whole-set rosters PUSHED by the host's client jobs
  * service, so a job is delivered by publishing a frame.
+ *
+ * The boot-settings window has its own lanes (#923): until the settings read
+ * lands the store still carries SIDEBAR_PREFS_DEFAULTS, where BOTH auto-open
+ * switches are ON, and the triggers must not act on those values — a 1024 px
+ * tablet used to expand the column by itself seconds after load, with no
+ * gesture, although the user's switch was OFF.
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -249,7 +255,14 @@ function setViewport(width: number): void {
 function mountSidebar(
   width: number,
   bottomOpen = false,
-  options: { columnExpanded?: boolean; activeKind?: string; prefs?: Record<string, unknown> } = {},
+  options: {
+    columnExpanded?: boolean
+    activeKind?: string
+    prefs?: Record<string, unknown>
+    /** Keep the store on its seed defaults: the boot settings read is still in
+     *  flight, so no real document (and no user choice) has been applied yet. */
+    prefsReady?: boolean
+  } = {},
 ): MountedSidebar {
   setViewport(width)
   vi.stubGlobal('WebSocket', FakeWebSocket)
@@ -264,12 +277,14 @@ function mountSidebar(
   // (`ctx.jobs`): the feed below is what a test pushes rosters into.
   const jobs = makeJobsFeed()
   const store = createSidebarStore()
-  store.setPrefs({
-    ...store.getPrefs(),
-    autoOpenSubagent: true,
-    autoOpenJobs: true,
-    ...options.prefs,
-  })
+  if (options.prefsReady !== false) {
+    store.setPrefs({
+      ...store.getPrefs(),
+      autoOpenSubagent: true,
+      autoOpenJobs: true,
+      ...options.prefs,
+    })
+  }
   store.setSession(sessionId)
   store.reduce(state => ({ ...state, bottomOpen }))
   const service = createBetterSidebarService(store)
@@ -352,10 +367,10 @@ function flushSubagentDebounce(): void {
  * job's start stamp is AFTER the watch began, which is what makes it "new
  * work" rather than a job that was already running when the page mounted.
  */
-async function publishJob(sidebar: MountedSidebar): Promise<void> {
+async function publishJob(sidebar: MountedSidebar, id = 'bash-1'): Promise<void> {
   await flushFeeds()
   sidebar.jobs.publish(sessionIdOf(sidebar), [{
-    id: 'bash-1',
+    id,
     kind: 'bash',
     label: 'sleep 30',
     status: 'running',
@@ -691,5 +706,45 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
     switchToChild(sidebar)
     expectNativeTasksOpen(sidebar, 'child')
     expect(sidebar.column.toggles).toBe(0)
+  })
+
+  // ── #923: no activation while the boot settings read is still in flight ───
+  it.each(['subagent', 'job'] as const)(
+    'never activates on the seed defaults while the settings read is in flight (%s)',
+    async (source) => {
+      // A remote / tablet client can spend seconds on the settings route. Until
+      // it answers, the store carries SIDEBAR_PREFS_DEFAULTS — where BOTH
+      // auto-open switches are ON. Acting there is the tablet self-expansion
+      // #923 measured: collapsed column, no gesture, Tasks page opened.
+      const sidebar = mountSidebar(1024, false, { prefsReady: false })
+      await publishActivity(sidebar, source)
+      expect(sidebar.surface.opens).toEqual([])
+      expect(sidebar.column.toggles).toBe(0)
+    },
+  )
+
+  it('drops the in-flight event instead of replaying it, then obeys the resolved switches', async () => {
+    const sidebar = mountSidebar(1024, false, { prefsReady: false })
+    await publishJob(sidebar, 'bash-boot')
+    expect(sidebar.surface.opens).toEqual([])
+
+    // The read lands with the user's real choice: both auto-open switches OFF.
+    sidebar.store.setPrefs({
+      ...sidebar.store.getPrefs(),
+      autoOpenSubagent: false,
+      autoOpenJobs: false,
+    })
+    expect(sidebar.store.isPrefsReady()).toBe(true)
+
+    // Neither the event that landed in the window nor a fresh one after it is
+    // surfaced: the stale transition is dropped, not replayed late.
+    await publishJob(sidebar, 'bash-after')
+    expect(sidebar.surface.opens).toEqual([])
+
+    // The switch is still what decides — the readiness gate is not a permanent
+    // block: turning the jobs switch on surfaces the NEXT new job.
+    sidebar.store.setPrefs({ ...sidebar.store.getPrefs(), autoOpenJobs: true })
+    await publishJob(sidebar, 'bash-enabled')
+    expectNativeTasksOpen(sidebar, sidebar.sessionId)
   })
 })
