@@ -189,13 +189,16 @@ const MINUS_ICON = <svg width={12} height={12} viewBox="0 0 16 16" fill="none" a
   <path d="M2 8H14" stroke="currentColor" strokeWidth={1} />
 </svg>
 
-// The unstaged row's discard affordance: VS Code's `$(discard)` undo arrow,
-// drawn here like the Minus above — the host kit ships no discard glyph, and its
-// Trash already reads as "unstage" on a staged row. Same 12px box and 1px
-// currentColor stroke, so the row's glyphs keep one weight.
+// The unstaged row's discard affordance: VS Code's `$(discard)` undo arrow.
+// The host kit ships no discard glyph (its Trash already reads as "unstage" on
+// a staged row), so it is drawn to the SAME recipe the kit's own icons use: a
+// 16-unit grid whose ink spans 2..14, centered on both axes, with
+// `vector-effect="non-scaling-stroke"` and a one-pixel stroke. Without the
+// non-scaling stroke a 12px render thins the line to 0.75px, and the glyph then
+// reads smaller and lighter than the plus beside it.
 const DISCARD_ICON = <svg width={12} height={12} viewBox="0 0 16 16" fill="none" aria-hidden="true">
-  <path d="M5.4 3.2 2.3 6.3l3.1 3.1" stroke="currentColor" strokeWidth={1} strokeLinejoin="round" />
-  <path d="M2.3 6.3h6.5a4.2 4.2 0 0 1 0 8.4H6.2" stroke="currentColor" strokeWidth={1} strokeLinecap="round" />
+  <path vectorEffect="non-scaling-stroke" d="M6.7 2.1 2.9 5.9 6.7 9.7" stroke="currentColor" strokeWidth={1} strokeLinejoin="round" />
+  <path vectorEffect="non-scaling-stroke" d="M2.9 5.9H9.1A3.8 3.8 0 0 1 9.1 13.5H6.3" stroke="currentColor" strokeWidth={1} strokeLinecap="round" />
 </svg>
 
 /** The tree's indent guides: one hairline per level ABOVE the row (the group's
@@ -323,8 +326,7 @@ const FileRow = memo(function FileRow(props: {
       </button>
       {discardable && <IconButton
         size="sm"
-        className={css.rowAction}
-        danger
+        className={`${css.rowAction} ${css.rowDiscard}`}
         disabled={busy}
         label={t('discard')}
         icon={DISCARD_ICON}

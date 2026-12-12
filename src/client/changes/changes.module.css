@@ -375,6 +375,11 @@
 /* Match both glyphs and keep their hover boxes smaller than the 28px row. */
 .row .rowAction, .group .headerAction { width: 20px; height: 20px; }
 
+/* The unstaged row's pair - discard then stage - is ONE cluster (the Source
+   Control row), so it closes the row's 6px flex gap to 2px between the two
+   boxes; the stage action keeps its normal gap to everything before it. */
+.row .rowDiscard { margin-right: -4px; }
+
 /* The row action is invisible until its row is hovered or holds focus (a
    keyboard tab lands on it and reveals it). The three-class form outranks the
    kit's own disabled rule, which would otherwise pin every button to a dim but
