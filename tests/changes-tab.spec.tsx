@@ -907,11 +907,10 @@ describe('ChangesTab', () => {
 
       const changes = scroller!.querySelector('[data-scm-section="changes"]')
       const graph = scroller!.querySelector('[data-scm-section="graph"]')
-      // The repo / worktree pickers moved into More Actions (#944), so the
-      // Graph section's branch filter is the only select left in the lens.
-      const selects = [...container.querySelectorAll('select')]
-      expect(selects).toHaveLength(1)
-      expect(graph!.contains(selects[0]!)).toBe(true)
+      // The branch filter became a header picker (#1370 follow-up): the lens
+      // no longer renders a native select anywhere.
+      expect(container.querySelectorAll('select')).toHaveLength(0)
+      expect(graph!.querySelector('[data-graph-branch-trigger]')).not.toBeNull()
       const message = changes!.querySelector('[data-message-box]')
       const unstaged = changes!.querySelector('[data-group="unstaged"]')
       expect(message!.querySelector('textarea')).not.toBeNull()

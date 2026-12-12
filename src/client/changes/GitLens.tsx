@@ -15,7 +15,7 @@ import {
   IconRefreshOutlineRegular, IconSparkleRegular, IconTrashOutlineRegular, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../context-types.ts'
-import type { GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../api.ts'
+import type { GitGraphBranch, GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../api.ts'
 import { api, SidebarApiError } from '../api.ts'
 import { builtinFileIcon, builtinFolderIcon } from '../file-icons.tsx'
 import { usePolling } from '../use-polling.ts'
@@ -23,6 +23,7 @@ import { baseName, relativeTo } from '../paths.ts'
 import { resolveSidebarPath } from '../paths.ts'
 import { isZh, t } from '../locales.ts'
 import { GitGraphSection, type GraphDetailsSelection } from './GitGraphSection.tsx'
+import { GraphBranchPicker, type GraphBranchValue } from './GraphBranchPicker.tsx'
 import type { SidebarDiffRef } from '../state.ts'
 import { buildRepositoryLabels } from './repo-labels.ts'
 import { RepoSwitcher } from './RepoSwitcher.tsx'
@@ -472,6 +473,8 @@ export function GitLens(props: GitLensProps) {
    *  its own bounded page on each tick instead of duplicating status here. */
   const [graphRefresh, setGraphRefresh] = useState(0)
   const [changesOpen, setChangesOpen] = useState(true)
+  const [graphBranch, setGraphBranch] = useState<GraphBranchValue>({ mode: 'auto', ref: '' })
+  const [graphBranches, setGraphBranches] = useState<readonly GitGraphBranch[]>([])
   const [graphOpen, setGraphOpen] = useState(true)
   /** Section weights of the changes/graph stack; kept in memory, the Git page has no settings key yet. */
   const [sectionWeights, setSectionWeights] = useState<Record<string, number>>({})
@@ -1310,10 +1313,17 @@ export function GitLens(props: GitLensProps) {
                 content: (
 <section className={graphOpen ? css.graphSection : undefined} data-scm-section="graph">
           <WorkbenchSection title={t('gitGraph')} open={graphOpen} onOpenChange={setGraphOpen} headerClassName={css.scmHeader}
+            actions={<GraphBranchPicker branches={graphBranches}
+              currentBranch={typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? snapshot.branch : undefined}
+              value={graphBranch} onChange={value => { setGraphBranch(value); props.onClearPreview?.() }} />}
             className={css.graphWorkbench} bodyClassName={css.graphArea}>
           {graphOpen && <div data-scm-graph className={css.graphArea}>
             <GitGraphSection
               scope={graphScope}
+              branch={graphBranch.mode === 'all' ? undefined
+                : graphBranch.mode === 'ref' ? graphBranch.ref
+                : typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? `refs/heads/${snapshot.branch}` : undefined}
+              onBranches={setGraphBranches}
               worktree={selectedWorktree}
               visible={visible && active && graphOpen}
               refreshTick={graphRefresh}
