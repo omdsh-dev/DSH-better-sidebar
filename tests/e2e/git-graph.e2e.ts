@@ -118,6 +118,12 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await expect(graph).toBeVisible()
     // The row window is viewport-bound now; the PAGE size is what the state
     // carries, so assert it on the section rather than counting mounted rows.
+    // AUTO (the default) filters to the current branch; pick ALL so the whole
+    // fixture history (52 commits across branches) is in view.
+    await page.locator('[data-graph-branch-trigger]').click()
+    const graphBranchPicker = page.locator('[role="dialog"][aria-label="Branch filter"]')
+    await graphBranchPicker.getByText('All branches', { exact: true }).click()
+    await graphBranchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(graph).toHaveAttribute('data-graph-count', '50')
     await expectGraphFillsHeight()
 

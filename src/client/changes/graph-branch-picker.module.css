@@ -26,3 +26,6 @@
 .empty { padding: 6px; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
 .footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); }
 .count { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
+@media (pointer: coarse) {
+  .trigger { min-height: 44px; }
+}

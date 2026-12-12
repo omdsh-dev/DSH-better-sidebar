@@ -968,7 +968,9 @@ describe('ChangesTab', () => {
     // the contract. A fixed width is exactly what made a three-digit count
     // press against the padding, and a missing class leaves the count as a bare
     // number (the 0.34 section-stack refactor's regression).
-    const sheet = readFileSync('src/client/changes/changes.module.css', 'utf8')
+    // Normalize CRLF: the Windows CI checkout writes the sheet with CRLF, and
+    // the multi-line rule regexes below must match there too.
+    const sheet = readFileSync('src/client/changes/changes.module.css', 'utf8').replace(/\r\n/g, '\n')
     const block = sheet.match(/\n\.countPill \{([^}]+)\}/)?.[1]
     expect(block, 'the .countPill rule must exist in changes.module.css').toBeDefined()
     // `min-width` is allowed; a plain `width` is the regression.
