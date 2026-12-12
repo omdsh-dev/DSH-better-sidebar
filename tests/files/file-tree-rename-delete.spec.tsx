@@ -9,7 +9,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
@@ -27,7 +27,7 @@ const { fsRename, fsRemove } = vi.hoisted(() => ({
   fsRemove: vi.fn(async () => ({ path: '/tmp/a.ts' })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({ path, entries: [

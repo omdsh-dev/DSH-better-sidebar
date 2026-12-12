@@ -12,7 +12,7 @@ import {
   jobDotState,
   jobStatusLabel,
   treeSessionIds,
-} from '../../src/client/subagent-jobs.ts'
+} from '../../src/client/tasks/subagent-jobs.ts'
 import type { SidebarSessionSummary, SidebarJobStatus, SidebarJobView } from '../../src/shared/context-types.ts'
 
 /** The translator stub: renders duration templates like the real locale copy. */

@@ -31,8 +31,8 @@
  * dictionaries), exactly like the tab/viewer catalogs: the seed entries below
  * are product copy, not identifiers.
  */
-import { t } from '../../locales.ts'
-import type { PluginEntry } from '../../plugins-shared.ts'
+import { t } from '../../locales/index.ts'
+import type { PluginEntry } from '../../shell/plugins-shared.ts'
 
 /** One curated source-plugin entry (same shape as the tab/viewer catalogs). */
 export interface ClueSourceCatalogEntry extends PluginEntry {

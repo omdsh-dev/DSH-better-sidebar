@@ -20,7 +20,7 @@
  * handles and host credential values never cross this wrapper by contract —
  * the UI must render only the named fields.
  */
-import { call } from '../api.ts'
+import { call } from '../shell/api.ts'
 import {
   cachedClueRequest,
   invalidateClueRequests,

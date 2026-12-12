@@ -9,7 +9,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createOpenInApp, type OpenInAppEntry } from '../../src/client/open-in-app.ts'
+import { createOpenInApp, type OpenInAppEntry } from '../../src/client/explorer/open-in-app.ts'
 
 interface RemoteCalls {
   canOpen: number

@@ -19,7 +19,7 @@ import { renderRoot, setupReactAct } from '../test-utils.ts'
 // The act() environment flag (React 18.2 reads it before flushing effects).
 setupReactAct()
 import type { SidebarSettingToggle } from '../../src/client/service.ts'
-import { FeatureSettingsRows } from '../../src/client/SideCardSection.tsx'
+import { FeatureSettingsRows } from '../../src/client/shell/SideCardSection.tsx'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 /** Type into an input and commit it via blur (React 18: input event +

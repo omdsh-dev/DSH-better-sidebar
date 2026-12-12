@@ -9,7 +9,7 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { bytesToBase64, inlineableUrl, inlineHtmlDocument, insidePreviewFolder, type InlineResource } from '../../src/client/html-preview-inline.ts'
+import { bytesToBase64, inlineableUrl, inlineHtmlDocument, insidePreviewFolder, type InlineResource } from '../../src/client/editor/html-preview-inline.ts'
 
 const DOC = 'dsh-app://app/sidebar/html/s1/p/docs/index.html'
 

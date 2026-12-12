@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   countSubagentDescendants, detectNewDirectSubagent,
   directSubagentCount, rootAncestor,
-} from '../../src/client/subagent-detect.ts'
-import { isKnownLeaf, subagentCatalogs } from '../../src/client/subagent-catalog.ts'
+} from '../../src/client/tasks/subagent-detect.ts'
+import { isKnownLeaf, subagentCatalogs } from '../../src/client/tasks/subagent-catalog.ts'
 import type { SidebarSessionList, SidebarSubagentCatalogEntry } from '../../src/shared/context-types.ts'
 
 describe('subagent detection over the sessions list feed', () => {

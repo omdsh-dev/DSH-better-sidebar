@@ -10,7 +10,7 @@
  * toggle like any fold).
  */
 import { useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import { coalesceInline, diffInline, MIN_FOLD, type DiffRow, type DiffSegment, type FoldSegment, type InlineDiff } from './rows.ts'
 import { ActionButton } from '../ui/index.ts'
 import { hasBlockComment, isColored, scanLine, type CodeToken, type TokenType } from './highlight.ts'

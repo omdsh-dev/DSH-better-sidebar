@@ -15,9 +15,9 @@
 import '../browser-globals.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Context } from '../../src/shared/context-types.ts'
-import type { QuoteSelection, SidebarQuoteSource } from '../../src/client/selection-quote.ts'
+import type { QuoteSelection, SidebarQuoteSource } from '../../src/client/sidechat/selection-quote.ts'
 
-type QuoteModule = typeof import('../../src/client/selection-quote.ts')
+type QuoteModule = typeof import('../../src/client/sidechat/selection-quote.ts')
 
 const SELECTION: QuoteSelection = {
   path: '/w/src/a.ts',
@@ -28,7 +28,7 @@ const SELECTION: QuoteSelection = {
 
 async function freshModule(): Promise<QuoteModule> {
   vi.resetModules()
-  return await import('../../src/client/selection-quote.ts')
+  return await import('../../src/client/sidechat/selection-quote.ts')
 }
 
 /** The host's input-trigger service face, as the plugin consumes it. */

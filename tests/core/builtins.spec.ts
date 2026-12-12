@@ -22,13 +22,13 @@ import '../browser-globals.ts'
 
 import type { Context } from '../../src/shared/context-types.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { planFsReadOutcome } from '../../src/client/editor-load.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { planFsReadOutcome } from '../../src/client/editor/editor-load.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
 import { registerBuiltins } from '../../src/client/builtins/index.ts'
-import { terminalInstanceOf } from '../../src/client/terminal-client.ts'
+import { terminalInstanceOf } from '../../src/client/terminal/terminal-client.ts'
 import { orderGuideEntries } from '../../src/client/native/guide-layout.ts'
-import { zh, en } from '../../src/client/locales.ts'
+import { zh, en } from '../../src/client/locales/index.ts'
 
 function setup(): { service: ReturnType<typeof createBetterSidebarService>; store: ReturnType<typeof createSidebarStore>; dispose: () => void } {
   const store = createSidebarStore()

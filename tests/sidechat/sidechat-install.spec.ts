@@ -15,7 +15,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { ensureOfficialSidechat, OFFICIAL_SIDECHAT_VERSION } from '../../src/client/sidechat-install.ts'
+import { ensureOfficialSidechat, OFFICIAL_SIDECHAT_VERSION } from '../../src/client/sidechat/sidechat-install.ts'
 
 const PLUGIN = '@deepseek-ai/dsh-client-ui-sidechat'
 

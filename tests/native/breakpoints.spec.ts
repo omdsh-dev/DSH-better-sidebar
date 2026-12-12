@@ -6,7 +6,7 @@
  * mobile layout is for real narrow screens (phones / portrait tablets).
  */
 import { describe, expect, it } from 'vitest'
-import { isNarrowWidth, NARROW_MAX_WIDTH } from '../../src/client/breakpoints.ts'
+import { isNarrowWidth, NARROW_MAX_WIDTH } from '../../src/client/shell/breakpoints.ts'
 
 describe('narrow-viewport breakpoint', () => {
   it('treats widths below NARROW_MAX_WIDTH as narrow (mobile)', () => {

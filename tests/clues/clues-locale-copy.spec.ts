@@ -10,8 +10,8 @@
  *   labels in zh and ja.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { attachLocale, en, t, zh } from '../../src/client/locales.ts'
-import { ja } from '../../src/client/locales-ja.ts'
+import { attachLocale, en, t, zh } from '../../src/client/locales/index.ts'
+import { ja } from '../../src/client/locales/ja.ts'
 import {
   clueMentionsContentSection,
   clueMentionsCopy,

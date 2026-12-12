@@ -14,7 +14,7 @@ import {
   resolveOpenWithTargets,
   type CustomEditor,
   type OpenWithTarget,
-} from '../../src/client/open-with.ts'
+} from '../../src/client/explorer/open-with.ts'
 
 describe('parseOpenWithConfig', () => {
   it('returns the defaults for null / non-object / array values', () => {

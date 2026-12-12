@@ -10,7 +10,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -21,7 +21,7 @@ beforeAll(() => {
   Object.defineProperty(window.navigator, 'language', { value: 'en-US', configurable: true })
 })
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({

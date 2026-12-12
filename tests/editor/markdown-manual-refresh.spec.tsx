@@ -8,10 +8,10 @@ import { createElement, useEffect } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
-import { api } from '../../src/client/api.ts'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
+import { api } from '../../src/client/shell/api.ts'
 import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 

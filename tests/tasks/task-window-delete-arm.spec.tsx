@@ -14,7 +14,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { TaskWindow } from '../../src/client/TaskWindow.tsx'
+import { TaskWindow } from '../../src/client/tasks/TaskWindow.tsx'
 import type { Context } from '../../src/shared/context-types.ts'
 import type { SidebarTeamTaskView } from '../../src/shared/context-types.ts'
 
@@ -30,8 +30,8 @@ const { teamsTaskUpdate } = vi.hoisted(() => ({
   teamsTaskUpdate: vi.fn(async () => ({ ok: true })),
 }))
 
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return { ...actual, api: { ...actual.api, teamsTaskUpdate } }
 })
 

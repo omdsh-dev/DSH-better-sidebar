@@ -9,7 +9,7 @@
  * a missing placeholder would silently render a value-less sentence.
  */
 import { describe, expect, it } from 'vitest'
-import { en, zh, type CopyKey } from '../../src/client/locales.ts'
+import { en, zh, type CopyKey } from '../../src/client/locales/index.ts'
 import { localeDicts } from '../../src/client/chunks/locale.tsx'
 
 /** Every S8-introduced key (settings groups + sources + states + config). */

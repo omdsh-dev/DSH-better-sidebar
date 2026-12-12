@@ -22,7 +22,7 @@ import {
   StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { ActionButton, Chip, EmptyState, Notice, StatusBadge } from '../ui/index.ts'
-import { isZh, t } from '../locales.ts'
+import { isZh, t } from '../locales/index.ts'
 import {
   buildChronicleModel,
   type ChronicleDiscussionEntry,

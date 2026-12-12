@@ -20,7 +20,7 @@ import {
   foldClipboardOffset,
   insertDraftReference,
   insertReferenceOrText,
-} from '../../src/client/conversation-draft.ts'
+} from '../../src/client/sidechat/conversation-draft.ts'
 
 afterEach(() => {
   vi.restoreAllMocks()

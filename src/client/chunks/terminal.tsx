@@ -6,4 +6,4 @@
  * src/client/TerminalView.tsx). Never import this module from the core bundle:
  * it pulls xterm into the startup path.
  */
-export { TerminalBottomView } from '../TerminalView.tsx'
+export { TerminalBottomView } from '../terminal/TerminalView.tsx'

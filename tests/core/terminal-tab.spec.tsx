@@ -28,17 +28,17 @@ import { act } from 'react-dom/test-utils'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { t } from '../../src/client/locales.ts'
+import { t } from '../../src/client/locales/index.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import type { SidebarTab } from '../../src/client/state.ts'
-import { allLeaves, createSidebarStore, openTabInBottomPane } from '../../src/client/state.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { allLeaves, createSidebarStore, openTabInBottomPane } from '../../src/client/shell/state.ts'
 import { createBetterSidebarService, type TabDescriptor } from '../../src/client/service.ts'
 import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
 import {
   bottomTerminalContentId, nextTerminalMeta, terminalInstanceOf, terminalRunOf,
   type HostTerminalView, type HostTerminalViewState, type WebTerminalsFace,
-} from '../../src/client/terminal-client.ts'
-import { TerminalBottomView } from '../../src/client/TerminalView.tsx'
+} from '../../src/client/terminal/terminal-client.ts'
+import { TerminalBottomView } from '../../src/client/terminal/TerminalView.tsx'
 
 setupReactAct()
 

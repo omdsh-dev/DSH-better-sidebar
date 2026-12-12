@@ -8,13 +8,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { createNativeTabRecords, NativeTabBody, NativeTabTitle } from '../../src/client/native/tab-adapter.tsx'
-import { ContextDiagnosticsButton } from '../../src/client/context-diagnostics-ui.tsx'
-import type { ContextDiagnosticTarget, ContextDiagnostics, ContextDiagnosticsSnapshot } from '../../src/client/context-diagnostics.ts'
+import { createNativeTabRecords, NativeTabBody, NativeTabTitle } from '../../src/client/native/TabAdapter.tsx'
+import { ContextDiagnosticsButton } from '../../src/client/shell/ContextDiagnostics.tsx'
+import type { ContextDiagnosticTarget, ContextDiagnostics, ContextDiagnosticsSnapshot } from '../../src/client/shell/context-diagnostics.ts'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
 import { fileParamsOf, registerNativeSurface } from '../../src/client/native/index.ts'
 import { createBetterSidebarService, type SidebarSurface, type TabComponentProps } from '../../src/client/service.ts'
-import { createSidebarStore, toggleExpanded, type SidebarTab } from '../../src/client/state.ts'
+import { createSidebarStore, toggleExpanded, type SidebarTab } from '../../src/client/shell/state.ts'
 
 const scope = { sessionId: 's1', cwd: '/work' }
 

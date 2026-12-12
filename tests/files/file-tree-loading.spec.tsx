@@ -17,8 +17,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
-import { t } from '../../src/client/locales.ts'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -42,7 +42,7 @@ const gates = vi.hoisted(() => {
   return { gate, pending }
 })
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     // The batched route: each requested level settles when its gate does.
     fsTrees: (_scope: unknown, paths: readonly string[]) =>

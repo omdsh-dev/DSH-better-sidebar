@@ -9,7 +9,7 @@ import {
   buildSelectionInsert,
   headerOf,
   linesOfSelection,
-} from '../../src/client/selection-payload.ts'
+} from '../../src/client/sidechat/selection-payload.ts'
 
 describe('headerOf', () => {
   it('projects the path relative to the session cwd', () => {

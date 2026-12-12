@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   elapsedMs, inputTokens, sessionMetrics, totalTokens,
-} from '../../src/client/session-metrics.ts'
+} from '../../src/client/tasks/session-metrics.ts'
 import type { SidebarProjectionSnapshot } from '../../src/shared/context-types.ts'
 
 /** One projection row carrying the metric keys under test. */

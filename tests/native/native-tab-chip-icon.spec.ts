@@ -20,9 +20,9 @@ import {
   createNativeTabRecords,
   type NativeTabInfo,
   type NativeTabParams,
-} from '../../src/client/native/tab-adapter.tsx'
+} from '../../src/client/native/TabAdapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 const scope = { sessionId: 's1', cwd: '/work' }
 

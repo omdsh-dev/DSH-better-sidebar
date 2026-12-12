@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { useDirectoryWatch } from '../../src/client/use-dir-watch.ts'
+import { useDirectoryWatch } from '../../src/client/explorer/use-dir-watch.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()

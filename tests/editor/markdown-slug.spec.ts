@@ -21,7 +21,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { assignHeadingIds, githubHeadingSlug } from '../../src/client/markdown-navigation.ts'
+import { assignHeadingIds, githubHeadingSlug } from '../../src/client/editor/markdown-navigation.ts'
 import { referenceHeadingIds, referenceSlug, scanDocumentAnchors } from '../helpers/github-slug-reference.ts'
 
 const REPO_ROOT = process.cwd()

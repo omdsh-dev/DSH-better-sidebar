@@ -23,21 +23,21 @@
  * absent from the native guide and `openTab` refuses it.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { addressBaseOf, resolveAddressPath } from '../address-base.ts'
-import { flushDraftBackups } from '../editor-draft-backup.ts'
-import { t } from '../locales.ts'
-import { splitTrailingLineSpec } from '../path-line.ts'
-import { baseName } from '../paths.ts'
-import { parseFileAddress } from '../resource-address.ts'
-import type { ContextDiagnostics } from '../context-diagnostics.ts'
+import { addressBaseOf, resolveAddressPath } from '../shell/address-base.ts'
+import { flushDraftBackups } from '../editor/editor-draft-backup.ts'
+import { t } from '../locales/index.ts'
+import { splitTrailingLineSpec } from '../explorer/path-line.ts'
+import { baseName } from '../explorer/paths.ts'
+import { parseFileAddress } from '../shell/resource-address.ts'
+import type { ContextDiagnostics } from '../shell/context-diagnostics.ts'
 import { isMultipleTab } from '../service.ts'
 import type { BetterSidebarService, TabDescriptor } from '../service.ts'
-import type { SidebarStore } from '../state.ts'
-import { webTerminals } from '../terminal-client.ts'
+import type { SidebarStore } from '../shell/state.ts'
+import { webTerminals } from '../terminal/terminal-client.ts'
 import type { NativeGuideCatalog } from './guide-catalog.ts'
 import type { HostTabCatalog } from './host-tabs.ts'
-import { NativeGuide } from './guide.tsx'
-import { openClueSettingsWindow } from '../clues/windows/settings.tsx'
+import { NativeGuide } from './Guide.tsx'
+import { openClueSettingsWindow } from '../clues/windows/Settings.tsx'
 import { EDITOR_KIND, FILES_KIND, nativeId } from './guide-ids.ts'
 import { mountedSessionId } from './surface.ts'
 import {
@@ -47,7 +47,7 @@ import {
   type NativeTabInfo,
   type NativeTabParams,
   type NativeTabRecords,
-} from './tab-adapter.tsx'
+} from './TabAdapter.tsx'
 
 /**
  * Extensions DSH's own previews own, and this plugin therefore refuses.

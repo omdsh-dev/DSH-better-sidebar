@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   fitTransform, lerpTransform, type FitInput,
-} from '../../src/client/tasks-view-glide.ts'
+} from '../../src/client/tasks/tasks-view-glide.ts'
 
 /** The graph's own fit inputs, centred on a small tree in a narrow panel. */
 function input(over: Partial<FitInput> = {}): FitInput {

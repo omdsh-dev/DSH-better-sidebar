@@ -26,8 +26,8 @@ if (g.localStorage === undefined) {
 }
 
 import { createBetterSidebarService, SIDEBAR_FEATURES } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
-import { builtinFileIcon, builtinFolderIcon, fallbackFileIcon } from '../../src/client/file-icons.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { builtinFileIcon, builtinFolderIcon, fallbackFileIcon } from '../../src/client/explorer/file-icons.tsx'
 
 /** The component type of a rendered icon element (identity of the glyph). */
 const glyphOf = (node: ReactNode): unknown => (node as ReactElement).type

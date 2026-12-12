@@ -12,7 +12,7 @@ import {
   SIDEBAR_FEATURES,
   createBetterSidebarService,
 } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 let service: ReturnType<typeof createBetterSidebarService> | undefined
 

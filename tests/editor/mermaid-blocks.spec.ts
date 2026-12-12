@@ -5,7 +5,7 @@
  * untouched, interleaved ordering, and open-fence recovery.
  */
 import { describe, expect, it } from 'vitest'
-import { splitMermaidBlocks } from '../../src/client/mermaid-blocks.ts'
+import { splitMermaidBlocks } from '../../src/client/editor/mermaid-blocks.ts'
 
 describe('splitMermaidBlocks', () => {
   it('leaves mermaid-free markdown as one markdown block', () => {

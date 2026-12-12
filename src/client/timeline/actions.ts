@@ -7,7 +7,7 @@
  * `done` on parent group tasks so re-import never fails validation).
  */
 import type { Context } from '../../shared/context-types.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import {
   CHECKPOINT_BYTES,
   type TimelineAnnotation,

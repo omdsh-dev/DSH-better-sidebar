@@ -10,9 +10,9 @@
  * route can answer with a document older than the presses it acknowledges —
  * adopting that document wholesale is what made the rows snap back (#1339).
  */
-import { api } from '../api.ts'
-import { parsePrefs, type SidebarPrefs } from '../prefs.ts'
-import type { SidebarStore } from '../state.ts'
+import { api } from '../shell/api.ts'
+import { parsePrefs, type SidebarPrefs } from '../shell/prefs.ts'
+import type { SidebarStore } from '../shell/state.ts'
 
 /** One wire write per burst of presses; every extra press only re-arms it. */
 const DEBOUNCE_MS = 200

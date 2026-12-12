@@ -1,7 +1,7 @@
 /** alpha.5 requires an accessible name for each authored terminal command line. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { terminalBlockLabels } from '../../src/client/block-labels.ts'
-import { attachLocale } from '../../src/client/locales.ts'
+import { terminalBlockLabels } from '../../src/client/tasks/block-labels.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
 
 afterEach(() => { attachLocale(undefined) })
 

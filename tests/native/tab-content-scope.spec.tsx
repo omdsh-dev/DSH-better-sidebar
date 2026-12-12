@@ -24,11 +24,11 @@ import { createElement } from 'react'
 import { setupReactAct, renderRoot } from '../test-utils.ts'
 setupReactAct()
 
-import { TabContent } from '../../src/client/sidebar/TabContent.tsx'
-import type { SessionScope } from '../../src/client/api.ts'
+import { TabContent } from '../../src/client/shell/TabContent.tsx'
+import type { SessionScope } from '../../src/client/shell/api.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import type { SidebarStore, SidebarTab } from '../../src/client/state.ts'
-import type { TabContentMemoKey } from '../../src/client/tab-content-memo.ts'
+import type { SidebarStore, SidebarTab } from '../../src/client/shell/state.ts'
+import type { TabContentMemoKey } from '../../src/client/shell/tab-content-memo.ts'
 
 const TAB: SidebarTab = { id: 'tab:1', type: 'probe', title: 'Probe' }
 

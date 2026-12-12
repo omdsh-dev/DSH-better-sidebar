@@ -26,7 +26,7 @@ dist/
 .eslintcache
 .vite/
 registry/
-src/client/mermaid-frame-asset.generated.ts
+src/client/editor/mermaid-frame-asset.generated.ts
 
 # Test & coverage outputs
 coverage/

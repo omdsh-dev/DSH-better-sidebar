@@ -6,7 +6,7 @@
  * a pure function because jsdom cannot open a real xterm emulator.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { terminalClipboardKey, type TerminalClipboardFace, type TerminalClipboardTarget } from '../../src/client/terminal-clipboard.ts'
+import { terminalClipboardKey, type TerminalClipboardFace, type TerminalClipboardTarget } from '../../src/client/terminal/terminal-clipboard.ts'
 
 function key(name: string, overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
   return {

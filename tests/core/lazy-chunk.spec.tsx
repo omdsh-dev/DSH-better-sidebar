@@ -15,11 +15,11 @@ import { act } from 'react-dom/test-utils'
 import { renderRoot } from '../test-utils.ts'
 import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
 import { builtinViewers } from '../../src/client/builtins/viewers.tsx'
-import { registerChunkForTests, resetChunks } from '../../src/client/chunk-loader.ts'
-import { lazyChunkComponent } from '../../src/client/lazy-chunk.tsx'
+import { registerChunkForTests, resetChunks } from '../../src/client/shell/chunk-loader.ts'
+import { lazyChunkComponent } from '../../src/client/shell/lazy-chunk.tsx'
 import type { FileViewerProps, TabComponentProps } from '../../src/client/service.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import css from '../../src/client/sidebar.module.css'
+import css from '../../src/client/shell/sidebar.module.css'
 
 const Marker = (): ReactNode => createElement('div', { 'data-testid': 'chunk-rendered' }, 'loaded')
 

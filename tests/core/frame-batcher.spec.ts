@@ -5,7 +5,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFrameBatcher } from '../../src/client/frame-batcher.ts'
+import { createFrameBatcher } from '../../src/client/shell/frame-batcher.ts'
 
 let frames: Map<number, () => void>
 let nextId: number

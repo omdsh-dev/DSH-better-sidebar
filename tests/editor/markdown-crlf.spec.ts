@@ -29,11 +29,11 @@ import {
   splitHtmlBlocks,
   type AnalyzedMarkdownHtml,
   type MdHtmlSegment,
-} from '../../src/client/markdown-html.ts'
-import { splitMermaidBlocks, type MdBlock } from '../../src/client/mermaid-blocks.ts'
-import { maskCodeRegions } from '../../src/client/markdown-code.ts'
-import { rewriteLocalMarkdownLinks } from '../../src/client/markdown-navigation.ts'
-import type { SessionScope } from '../../src/client/api.ts'
+} from '../../src/client/editor/markdown-html.ts'
+import { splitMermaidBlocks, type MdBlock } from '../../src/client/editor/mermaid-blocks.ts'
+import { maskCodeRegions } from '../../src/client/editor/markdown-code.ts'
+import { rewriteLocalMarkdownLinks } from '../../src/client/editor/markdown-navigation.ts'
+import type { SessionScope } from '../../src/client/shell/api.ts'
 
 /** One document, both spellings — every case below compares the two. */
 const LF = [

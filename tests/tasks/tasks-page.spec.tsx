@@ -10,15 +10,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot } from '../test-utils.ts'
-import { SubagentView } from '../../src/client/SubagentView.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
-import { attachLocale } from '../../src/client/locales.ts'
-import { ContextDiagnosticsHost } from '../../src/client/context-diagnostics-ui.tsx'
+import { SubagentView } from '../../src/client/tasks/SubagentView.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
+import { ContextDiagnosticsHost } from '../../src/client/shell/ContextDiagnostics.tsx'
 import type {
   ContextDiagnosticTarget,
   ContextDiagnostics,
   ContextDiagnosticsSnapshot,
-} from '../../src/client/context-diagnostics.ts'
+} from '../../src/client/shell/context-diagnostics.ts'
 import type {
   Context,
   SidebarClientJobsService,

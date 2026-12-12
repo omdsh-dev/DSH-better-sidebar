@@ -16,9 +16,9 @@ import {
   resolveLocalMediaDest,
   rewriteLocalImageUrls,
   rewriteProseLocalImageUrls,
-} from '../../src/client/markdown-images.ts'
-import { rewriteLocalMarkdownLinks } from '../../src/client/markdown-navigation.ts'
-import type { SessionScope } from '../../src/client/api.ts'
+} from '../../src/client/editor/markdown-images.ts'
+import { rewriteLocalMarkdownLinks } from '../../src/client/editor/markdown-navigation.ts'
+import type { SessionScope } from '../../src/client/shell/api.ts'
 
 const ORIGIN = 'http://127.0.0.1:3080'
 /** The desktop shell's page origin; the Host itself listens elsewhere. */

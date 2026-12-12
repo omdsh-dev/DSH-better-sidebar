@@ -10,11 +10,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { AnchoredPopover } from '../../src/client/AnchoredPopover.tsx'
+import { AnchoredPopover } from '../../src/client/shell/AnchoredPopover.tsx'
 import {
   setViewportInsetSourceForTests,
   type WindowControlsOverlayLike,
-} from '../../src/client/viewport-inset.ts'
+} from '../../src/client/shell/viewport-inset.ts'
 
 setupReactAct()
 

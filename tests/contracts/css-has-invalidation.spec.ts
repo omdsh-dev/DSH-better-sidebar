@@ -35,7 +35,7 @@ const CSS_FILES = readdirSync('src', { recursive: true, encoding: 'utf8' })
  * 任务表单控件、卡片行），失效集只包含它们自己的祖先，与文档级那一类不是一回事。
  * `tasks-graph.module.css` 的 `.taskInput:has(input[aria-invalid='true'])` 就属于这一档。
  */
-const WORKBENCH_STYLESHEET = 'src/client/sidebar.module.css'
+const WORKBENCH_STYLESHEET = 'src/client/shell/sidebar.module.css'
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 
@@ -62,29 +62,29 @@ describe('stylesheets keep :has() off the document-wide ancestors', () => {
 
 describe('the replacement contracts stay wired end to end', () => {
   it('hides the bottom workbench off the body flag the shell mirrors', () => {
-    const module = read('src/client/sidebar/right-panel-fullscreen.ts')
+    const module = read('src/client/shell/right-panel-fullscreen.ts')
     // The selector and the attribute it writes are the same string on purpose:
     // a rename that only touches one side must fail here, not in the browser.
     expect(module).toContain("'data-sidebar-right-panel'")
     expect(module).toContain("'data-dsh-sidebar-fullscreen'")
-    expect(stripComments(read('src/client/sidebar.module.css'))).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
-    expect(read('src/client/Sidebar.tsx')).toContain('installRightPanelFullscreenFlag()')
+    expect(stripComments(read('src/client/shell/sidebar.module.css'))).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
+    expect(read('src/client/shell/Sidebar.tsx')).toContain('installRightPanelFullscreenFlag()')
   })
 
   it('moves the jobs kill confirmation onto the row', () => {
-    const drawer = read('src/client/JobsDrawer.tsx')
+    const drawer = read('src/client/tasks/JobsDrawer.tsx')
     expect(drawer).toContain('data-armed={killArmed')
     expect(drawer).toContain("const killArmed = armed && job.status === 'running'")
-    const css = stripComments(read('src/client/tasks-graph.module.css'))
+    const css = stripComments(read('src/client/tasks/tasks-graph.module.css'))
     expect(css).toContain(".jobsRow[data-armed='true'] .jobsKillSlot")
     expect(css).toContain(".jobsRow[data-armed='true'] .jobsKill ")
     expect(css).toContain(".jobsRow[data-armed='true'] .jobsMeta")
   })
 
   it('marks the revealed-row merge with a render-time class', () => {
-    const tree = read('src/client/FileTree.tsx')
+    const tree = read('src/client/explorer/FileTree.tsx')
     expect(tree).toContain('revealedNext={nextIsRevealed(index)}')
     expect(tree).toContain('revealedNext={isOpen && firstChildIsRevealed(tail.path)}')
-    expect(stripComments(read('src/client/sidebar.module.css'))).toContain('.explorerRowRevealedNext {')
+    expect(stripComments(read('src/client/shell/sidebar.module.css'))).toContain('.explorerRowRevealedNext {')
   })
 })

@@ -8,7 +8,7 @@
  */
 import { IconFullscreenOutlineRegular, IconPanelLeftOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { CLUE_WINDOW_SURFACE_DEFAULT, CLUE_WINDOW_SURFACE_SETTING } from '../../shared/prefs-shared.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import { CluesTab } from '../clues/tab/CluesTab.tsx'
 import { cluesTabIcon } from './tab-icons.tsx'
 import type { TabDescriptor } from '../service.ts'

@@ -27,21 +27,21 @@ import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import { COMMIT_DRAFT_CAP, withCommitDraft } from '../../src/client/changes/GitLens.tsx'
-import { PREVIEW_SCROLL_CAP, previewScrollOf, rememberPreviewScroll } from '../../src/client/TextEditor.tsx'
-import { useFileOpStream, type FileOpStreamState } from '../../src/client/ops-stream.ts'
+import { PREVIEW_SCROLL_CAP, previewScrollOf, rememberPreviewScroll } from '../../src/client/editor/TextEditor.tsx'
+import { useFileOpStream, type FileOpStreamState } from '../../src/client/shell/ops-stream.ts'
 import {
   rememberMarkdownAnchor,
   sweepPendingAnchors,
   takeMarkdownAnchor,
-} from '../../src/client/markdown-navigation.ts'
+} from '../../src/client/editor/markdown-navigation.ts'
 import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 
 const { changesOps } = vi.hoisted(() => ({ changesOps: vi.fn() }))
 
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return { ...actual, api: { ...actual.api, changesOps: (...args: unknown[]) => changesOps(...args) } }
 })
 

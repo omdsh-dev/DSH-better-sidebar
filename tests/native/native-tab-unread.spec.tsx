@@ -29,10 +29,10 @@ import {
   NativeTabTitle,
   createNativeTabRecords,
   type NativeTabInfo,
-} from '../../src/client/native/tab-adapter.tsx'
+} from '../../src/client/native/TabAdapter.tsx'
 import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore, type SidebarStore } from '../../src/client/state.ts'
-import { t } from '../../src/client/locales.ts'
+import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
+import { t } from '../../src/client/locales/index.ts'
 
 const SESSION = 's1'
 

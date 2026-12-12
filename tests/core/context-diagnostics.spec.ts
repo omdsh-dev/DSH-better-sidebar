@@ -4,7 +4,7 @@
  */
 import { Context as CordisContext } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createContextDiagnostics, type ContextDiagnostics } from '../../src/client/context-diagnostics.ts'
+import { createContextDiagnostics, type ContextDiagnostics } from '../../src/client/shell/context-diagnostics.ts'
 import type { Context, SidebarSubagentAddress } from '../../src/shared/context-types.ts'
 
 function observable<T>(initial: T) {

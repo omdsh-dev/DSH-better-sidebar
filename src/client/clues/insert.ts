@@ -28,13 +28,13 @@
 import type { Context } from '../../shared/context-types.ts'
 import { CLUE_CODEC_SOURCE, PACK_CODEC_SOURCE } from '../../clues/types.ts'
 import { escapeClueTitle, serializeClueToken } from '../../clues/context/tokens.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import {
   insertDraftReference,
   insertReferenceOrText,
   type ComposerReference,
   type ComposerSpan,
-} from '../conversation-draft.ts'
+} from '../sidechat/conversation-draft.ts'
 
 /** One chip insertion request. */
 export interface ClueInsertRequest {

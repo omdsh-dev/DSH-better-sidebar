@@ -13,12 +13,12 @@ import { createElement, type ReactElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import '../browser-globals.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { useSessionPhase } from '../../src/client/session-phase.ts'
-import { sessionPhase } from '../../src/client/api.ts'
+import { useSessionPhase } from '../../src/client/shell/session-phase.ts'
+import { sessionPhase } from '../../src/client/shell/api.ts'
 
 setupReactAct()
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   sessionPhase: vi.fn(async () => ({ blank: true })),
 }))
 

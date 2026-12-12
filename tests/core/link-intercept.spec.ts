@@ -15,7 +15,7 @@ import {
   registerLinkInterception,
   shouldInterceptLink,
   shouldTakeOverLink,
-} from '../../src/client/link-intercept.ts'
+} from '../../src/client/shell/link-intercept.ts'
 
 const SELF = 'http://127.0.0.1:3080'
 

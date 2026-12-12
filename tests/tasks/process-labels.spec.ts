@@ -4,7 +4,7 @@
  * them, plus the fallback that keeps a host rename from printing raw keys.
  */
 import { describe, expect, it } from 'vitest'
-import { doneActivityTitle, liveActivityLabel, type ChatTranslate } from '../../src/client/process-labels.ts'
+import { doneActivityTitle, liveActivityLabel, type ChatTranslate } from '../../src/client/tasks/process-labels.ts'
 import type { ProcessActivitySummary } from '../../src/shared/process-activity.ts'
 
 /** The host's `chat` dictionary for the keys this module reads (zh wording). */

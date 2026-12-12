@@ -26,13 +26,13 @@ import { act } from 'react-dom/test-utils'
 
 const { sessionCwd } = vi.hoisted(() => ({ sessionCwd: vi.fn() }))
 
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return { ...actual, api: { ...actual.api, sessionCwd } }
 })
 
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { useSessionRoot } from '../../src/client/use-session-root.ts'
+import { useSessionRoot } from '../../src/client/shell/use-session-root.ts'
 
 setupReactAct()
 

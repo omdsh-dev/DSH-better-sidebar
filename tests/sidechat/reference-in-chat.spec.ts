@@ -25,7 +25,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Context } from '../../src/shared/context-types.ts'
-import { referenceInChat } from '../../src/client/reference-in-chat.ts'
+import { referenceInChat } from '../../src/client/sidechat/reference-in-chat.ts'
 
 /** `FOLDER_REF_RE` — the composer's folder token scan. */
 const HOST_FOLDER_REF_RE = /(^|\s)(@(?:"[^"\n]*\/|[^\s"]+\/))/g

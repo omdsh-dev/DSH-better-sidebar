@@ -6,7 +6,7 @@
  * interpolation.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { LOCALE_NS, attachLocale, attachLocaleDicts, chatT, en, isZh, localeSignature, relativeTime, t, zh } from '../../src/client/locales.ts'
+import { LOCALE_NS, attachLocale, attachLocaleDicts, chatT, en, isZh, localeSignature, relativeTime, t, zh } from '../../src/client/locales/index.ts'
 import { localeDicts } from '../../src/client/chunks/locale.tsx'
 
 /** Minimal structural fake of the DSH LocaleService face the sidebar uses. */

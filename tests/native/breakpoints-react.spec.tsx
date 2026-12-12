@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useViewportSize } from '../../src/client/breakpoints.ts'
+import { useViewportSize } from '../../src/client/shell/breakpoints.ts'
 
 describe('useViewportSize', () => {
   afterEach(() => {

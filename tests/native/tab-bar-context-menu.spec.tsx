@@ -23,10 +23,10 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
-import { TabBar } from '../../src/client/TabBar.tsx'
-import { Sidebar } from '../../src/client/Sidebar.tsx'
-import { Workbench } from '../../src/client/split-pane.tsx'
-import { createSidebarStore, makeDefaultState, type SidebarState, type SidebarTab } from '../../src/client/state.ts'
+import { TabBar } from '../../src/client/shell/TabBar.tsx'
+import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
+import { Workbench } from '../../src/client/shell/Workbench.tsx'
+import { createSidebarStore, makeDefaultState, type SidebarState, type SidebarTab } from '../../src/client/shell/state.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 
 /** Point the browser-language fallback at Chinese so the menu labels assert. */

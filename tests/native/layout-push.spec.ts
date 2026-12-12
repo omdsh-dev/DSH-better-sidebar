@@ -6,8 +6,8 @@
  * DSH's native Sidebar, so this shell pushes no width at all.
  */
 import { describe, expect, it } from 'vitest'
-import { BOTTOM_MIN, CONVERSATION_MIN } from '../../src/client/state.ts'
-import { bottomPushHeight } from '../../src/client/layout-push.ts'
+import { BOTTOM_MIN, CONVERSATION_MIN } from '../../src/client/shell/state.ts'
+import { bottomPushHeight } from '../../src/client/shell/layout-push.ts'
 
 describe('bottomPushHeight', () => {
   it('pushes nothing while the workbench is collapsed', () => {

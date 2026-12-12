@@ -14,7 +14,7 @@ import '../browser-globals.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
-import { useTextPager, type TextPager } from '../../src/client/text-pages.ts'
+import { useTextPager, type TextPager } from '../../src/client/editor/text-pages.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -119,7 +119,7 @@ async function settle(): Promise<void> {
 
 // `api` is imported after the mock registry is set up by the spies above; the
 // dynamic import keeps the spy attached to the module the hook actually uses.
-const { api } = await import('../../src/client/api.ts')
+const { api } = await import('../../src/client/shell/api.ts')
 
 afterEach(() => {
   vi.restoreAllMocks()

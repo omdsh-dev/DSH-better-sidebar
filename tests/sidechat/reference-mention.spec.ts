@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directoryMention, mentionFor } from '../../src/client/conversation-draft.ts'
+import { directoryMention, mentionFor } from '../../src/client/sidechat/conversation-draft.ts'
 
 describe('mentionFor', () => {
   it('formats a plain relative file path as an @file mention', () => {

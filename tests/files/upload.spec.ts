@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, SidebarApiError, type SessionScope } from '../../src/client/api.ts'
+import { api, SidebarApiError, type SessionScope } from '../../src/client/shell/api.ts'
 import {
   summarizeResults, uploadHintText, uploadItemsFromDrop, uploadItemsFromFiles,
   uploadToDir, type UploadItem,
-} from '../../src/client/upload.ts'
+} from '../../src/client/explorer/upload.ts'
 
 /** Fake t(): returns the key (and params) so assertions see which copy fired. */
 const t: Parameters<typeof summarizeResults>[1] = (key, params) =>

@@ -14,7 +14,7 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 import { Chip, ConfirmDialog, DownloadLink, FileAttachmentChip, IconButton, Notice, SectionHeader, StatusBadge } from '../../src/client/ui/kit.tsx'
 import { invalidateGitStatus, statusOfXY, useGitStatus, type GitStatusView } from '../../src/client/ui/git-status.ts'
-import type { GitStatusResult } from '../../src/client/api.ts'
+import type { GitStatusResult } from '../../src/client/shell/api.ts'
 
 setupReactAct()
 
@@ -23,7 +23,7 @@ beforeAll(() => {
 })
 
 const { gitStatus } = vi.hoisted(() => ({ gitStatus: vi.fn() }))
-vi.mock('../../src/client/api.ts', () => ({ api: { gitStatus } }))
+vi.mock('../../src/client/shell/api.ts', () => ({ api: { gitStatus } }))
 
 afterEach(() => {
   gitStatus.mockReset()

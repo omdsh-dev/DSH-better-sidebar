@@ -22,7 +22,7 @@ import { createElement, type ReactNode } from 'react'
 import { act } from 'react-dom/test-utils'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import type { GitStatusResult, SessionScope } from '../../src/client/api.ts'
+import type { GitStatusResult, SessionScope } from '../../src/client/shell/api.ts'
 
 const { gitStatus, gitDiffHead, gitBlame } = vi.hoisted(() => ({
   gitStatus: vi.fn(),
@@ -30,8 +30,8 @@ const { gitStatus, gitDiffHead, gitBlame } = vi.hoisted(() => ({
   gitBlame: vi.fn(),
 }))
 
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: {
@@ -55,11 +55,11 @@ import {
   loadBlameLine,
   useEditorGitGutter,
   type GitLineKind,
-} from '../../src/client/editor-git-gutter.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { attachLocale } from '../../src/client/locales.ts'
+} from '../../src/client/editor/editor-git-gutter.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { attachLocale } from '../../src/client/locales/index.ts'
 import { invalidateGitStatus } from '../../src/client/ui/git-status.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
 
 setupReactAct()
@@ -201,7 +201,7 @@ describe('the gutter gate (setting off / other viewers)', () => {
   it('every class the gutter hands to CodeMirror names a real stylesheet rule', () => {
     // These class names are strings passed to CodeMirror, so a typo would
     // silently paint nothing (theme.spec only scans the sheets themselves).
-    const sheet = readFileSync(resolve(import.meta.dirname, '../../src/client/sidebar.module.css'), 'utf8')
+    const sheet = readFileSync(resolve(import.meta.dirname, '../../src/client/shell/sidebar.module.css'), 'utf8')
     for (const source of [
       'editorGitAdd', 'editorGitMod', 'editorGitDel', 'editorGitBarGutter',
       'editorGitBar', 'editorGitBarSpacer', 'editorGitBarAdd', 'editorGitBarMod', 'editorGitBarDel',

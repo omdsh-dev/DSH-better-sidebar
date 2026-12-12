@@ -10,18 +10,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { SidebarApiError } from '../../src/client/api.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { SidebarApiError } from '../../src/client/shell/api.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
 
 setupReactAct()
 
 const fsWrite = vi.fn()
 const fsReadProbe = vi.fn()
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   // The real error class: TextEditor narrows the failure with instanceof.
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     // The real api object with only the two calls the editor owns replaced:

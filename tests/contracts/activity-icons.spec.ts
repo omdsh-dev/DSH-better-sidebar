@@ -8,7 +8,7 @@
  * glyph.
  */
 import { describe, expect, it } from 'vitest'
-import { activityGlyph } from '../../src/client/activity-icons.tsx'
+import { activityGlyph } from '../../src/client/tasks/activity-icons.tsx'
 import type { ProcessActivity } from '../../src/shared/process-activity.ts'
 
 /** The host's category union, spelled out (see src/process-activity.ts). */

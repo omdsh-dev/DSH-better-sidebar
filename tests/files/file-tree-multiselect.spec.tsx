@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -42,7 +42,7 @@ const { fsRemove, fsTrees } = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees,
     fsRemove,
@@ -247,7 +247,7 @@ describe('FileTree multi-selection', () => {
       child.tagName !== 'INPUT' && (child.textContent ?? '').trim() !== '')
     expect(content[content.length - 1]).toBe(bar)
     // jsdom has no layout: the sheet is the evidence for the docking mechanic.
-    const sheet = readFileSync('src/client/sidebar.module.css', 'utf8')
+    const sheet = readFileSync('src/client/shell/sidebar.module.css', 'utf8')
     const rule = sheet.match(/\.explorerSelectionBar \{([\s\S]*?)\n\}/)?.[1]
     expect(rule, 'the .explorerSelectionBar rule must exist').toBeDefined()
     expect(rule).toContain('position: sticky')

@@ -1,7 +1,7 @@
 /** Shared loading feedback. CSS motion stops with hidden pages and reduced motion. */
 import type { AriaRole, ReactNode } from 'react'
 import clsx from 'clsx'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import css from './loading-indicator.module.css'
 
 export interface LoadingIndicatorProps {

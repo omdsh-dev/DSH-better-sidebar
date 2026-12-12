@@ -1,6 +1,6 @@
 /** A vertical workbench stack. A sash redistributes only the two nearest open sections. */
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { createFrameBatcher } from '../frame-batcher.ts'
+import { createFrameBatcher } from '../shell/frame-batcher.ts'
 import css from './workbench-stack.module.css'
 
 export interface WorkbenchStackSection {

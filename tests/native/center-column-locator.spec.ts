@@ -6,8 +6,8 @@ import { renderRoot, setupReactAct } from '../test-utils.ts'
 import {
   CENTER_COLUMN_REVALIDATE_MS,
   resolveCenterColumn,
-} from '../../src/client/center-column.ts'
-import { useCenterColumn } from '../../src/client/sidebar/use-center-column.ts'
+} from '../../src/client/shell/center-column.ts'
+import { useCenterColumn } from '../../src/client/shell/use-center-column.ts'
 
 setupReactAct()
 

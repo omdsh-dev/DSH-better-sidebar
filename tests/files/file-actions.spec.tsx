@@ -25,10 +25,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
-import css from '../../src/client/sidebar.module.css'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import css from '../../src/client/shell/sidebar.module.css'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -40,7 +40,7 @@ beforeAll(() => {
 
 const ROOT = '/tmp/ws'
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({ path, entries: levelOf(path).entries, truncated: false })),

@@ -10,14 +10,14 @@ import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
 import { createBetterSidebarService, type TabActionDescriptor } from '../../src/client/service.ts'
-import { createSidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 // The tree dock subscribes to the git-status poll and the editor reads files
 // through these seams; a path-less tab fetches neither, but the module-level
 // imports still resolve, so the answer shape stays honest.
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async () => ({ levels: [] }),
     gitStatus: async () => ({ isRepo: false, entries: [] }),

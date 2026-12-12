@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
-const root = fileURLToPath(new URL('../../', import.meta.url)).replaceAll('\\', '/')
+const root = fileURLToPath(new URL('../..', import.meta.url)).replaceAll('\\', '/')
 const script = readFileSync(join(root, 'scripts/e2e-aggregate-mount.sh'), 'utf8')
 const hasBash = spawnSync('bash', ['--version'], { stdio: 'ignore' }).status === 0
 

@@ -30,8 +30,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
-import { t } from '../../src/client/locales.ts'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -51,7 +51,7 @@ const { archiveBuild, archiveStatus, SidebarApiError } = vi.hoisted(() => {
   return { archiveBuild: vi.fn(), archiveStatus: vi.fn(), SidebarApiError }
 })
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({ path, entries: [

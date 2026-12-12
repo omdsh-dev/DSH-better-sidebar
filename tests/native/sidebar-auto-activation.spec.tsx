@@ -35,9 +35,9 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
-import { Sidebar } from '../../src/client/Sidebar.tsx'
-import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../../src/client/state.ts'
-import { t } from '../../src/client/locales.ts'
+import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
+import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
+import { t } from '../../src/client/locales/index.ts'
 import {
   createBetterSidebarService,
   type BetterSidebarService,

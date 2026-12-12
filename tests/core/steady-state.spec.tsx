@@ -30,8 +30,8 @@ import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
-import { Sidebar } from '../../src/client/Sidebar.tsx'
-import { createSidebarStore, type SidebarStore } from '../../src/client/state.ts'
+import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
+import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 
 // ── 账本：定时器 ────────────────────────────────────────────────────────────
@@ -222,22 +222,22 @@ describe('steady state: the shell holds no work for things nobody can see', () =
  */
 const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
   {
-    file: 'use-session-root.ts',
+    file: 'shell/use-session-root.ts',
     gate: 'visible',
     why: '按会话引用计数的 5s 轮询：只在 ≥1 个可见订阅者时存在，document.hidden 停表',
   },
   {
-    file: 'sidebar/right-panel-open.ts',
+    file: 'shell/right-panel-open.ts',
     gate: 'visibilitychange',
     why: '宿主右侧面板展开态：全模块一条共享表，隐藏即 clearInterval',
   },
   {
-    file: 'sidebar/use-center-column.ts',
+    file: 'shell/use-center-column.ts',
     gate: 'retry',
     why: '中心列定位兜底：仅在「一列都没有」时 armed，命中即停（观察者仍是恢复路径）',
   },
   {
-    file: 'sidebar/dock-fallback.tsx',
+    file: 'shell/DockFallback.tsx',
     gate: 'document.hidden',
     why: '空白会话兜底入口的重对齐：只在入口真的渲染时建表',
   },
@@ -247,22 +247,22 @@ const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
     why: 'git 状态：30s 基线 + 退档，仅有可见的 poll:true 消费者时持有表',
   },
   {
-    file: 'JobsDrawer.tsx',
+    file: 'tasks/JobsDrawer.tsx',
     gate: 'visible',
     why: '任务耗时文本：抽成自持 state 的 memo 组件，仅在抽屉可见时走秒',
   },
   {
-    file: 'session-phase.ts',
+    file: 'shell/session-phase.ts',
     gate: 'document.hidden',
     why: 'blank 相位：仅相位未定期间，隐藏时跳过请求，翻成非 blank 即停表',
   },
   {
-    file: 'use-polling.ts',
+    file: 'shell/use-polling.ts',
     gate: 'enabled',
     why: '全插件唯一的轮询引擎：每个调用点都以 enabled 表达可见性',
   },
   {
-    file: 'sidebar/use-host-feeds.ts',
+    file: 'shell/use-host-feeds.ts',
     gate: 'stopHeartbeat',
     why: 'agent-opens 心跳：每次连接 onopen 建表，onclose / effect cleanup 停表（断线 2s 起指数退避重连）',
   },
@@ -330,14 +330,14 @@ const FRAME_SITE_LEDGER: Array<{
   kind: 'one-shot' | 'bounded' | 'resident'
   why: string
 }> = [
-  { file: 'Sidebar.tsx', sites: 2, kind: 'one-shot', why: 'visualViewport 尺寸合帧 + 拖拽高度合帧，都是一帧内只跑一次的合帧器' },
-  { file: 'TextEditor.tsx', sites: 7, kind: 'one-shot', why: '滚动位置还原标志、行跳转后的二次 measure 与按钮触发的定位：每次导航各跑一次' },
-  { file: 'TasksGraph.tsx', sites: 2, kind: 'bounded', why: 'fit glide：progress < 1 才续帧，跑满即停' },
-  { file: 'tasks-layout-tween.ts', sites: 2, kind: 'bounded', why: '任务卡布局 tween：同上，进度到 1 即停' },
-  { file: 'breakpoints.ts', sites: 1, kind: 'one-shot', why: 'resize 合帧：frame === null 时才登记，回调里清空' },
-  { file: 'frame-batcher.ts', sites: 1, kind: 'one-shot', why: '指针合帧器：每串事件一帧，flushNow / dispose 取消' },
+  { file: 'shell/Sidebar.tsx', sites: 2, kind: 'one-shot', why: 'visualViewport 尺寸合帧 + 拖拽高度合帧，都是一帧内只跑一次的合帧器' },
+  { file: 'editor/TextEditor.tsx', sites: 7, kind: 'one-shot', why: '滚动位置还原标志、行跳转后的二次 measure 与按钮触发的定位：每次导航各跑一次' },
+  { file: 'tasks/TasksGraph.tsx', sites: 2, kind: 'bounded', why: 'fit glide：progress < 1 才续帧，跑满即停' },
+  { file: 'tasks/tasks-layout-tween.ts', sites: 2, kind: 'bounded', why: '任务卡布局 tween：同上，进度到 1 即停' },
+  { file: 'shell/breakpoints.ts', sites: 1, kind: 'one-shot', why: 'resize 合帧：frame === null 时才登记，回调里清空' },
+  { file: 'shell/frame-batcher.ts', sites: 1, kind: 'one-shot', why: '指针合帧器：每串事件一帧，flushNow / dispose 取消' },
   { file: 'index.tsx', sites: 2, kind: 'one-shot', why: '宿主几何探针：宿主还没渲染时下一帧再看（有界重试），判定一次就结束；探针之后常驻的降级同步循环走 createFrameLoop' },
-  { file: 'sidebar/use-center-column.ts', sites: 1, kind: 'one-shot', why: 'MutationObserver 合帧：locateFrame 非空即跳过' },
+  { file: 'shell/use-center-column.ts', sites: 1, kind: 'one-shot', why: 'MutationObserver 合帧：locateFrame 非空即跳过' },
   { file: 'ui/use-scroll-load.ts', sites: 1, kind: 'one-shot', why: '布局后补一次可见性复查，卸载时取消' },
 ]
 

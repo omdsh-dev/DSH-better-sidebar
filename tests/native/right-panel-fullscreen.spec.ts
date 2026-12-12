@@ -17,7 +17,7 @@ import {
   FULLSCREEN_BODY_ATTR,
   installRightPanelFullscreenFlag,
   syncRightPanelFullscreen,
-} from '../../src/client/sidebar/right-panel-fullscreen.ts'
+} from '../../src/client/shell/right-panel-fullscreen.ts'
 
 const PANEL_ATTR = 'data-sidebar-right-panel'
 

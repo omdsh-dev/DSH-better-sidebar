@@ -6,9 +6,9 @@
  */
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import type { Context } from '../../shared/context-types.ts'
-import type { NativeTabInfo } from '../native/tab-adapter.tsx'
+import type { NativeTabInfo } from '../native/TabAdapter.tsx'
 import type { WindowHostController } from './types.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import design from '../ui/design.module.css'
 import css from './windows.module.css'
 

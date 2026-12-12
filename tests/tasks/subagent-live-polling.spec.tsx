@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Profiler, createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { SubagentView } from '../../src/client/SubagentView.tsx'
+import { SubagentView } from '../../src/client/tasks/SubagentView.tsx'
 import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
 
 setupReactAct()
@@ -22,8 +22,8 @@ setupReactAct()
  */
 const { modelSpy } = vi.hoisted(() => ({ modelSpy: vi.fn() }))
 
-vi.mock('../../src/client/tasks-model.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/tasks-model.ts')>()
+vi.mock('../../src/client/tasks/tasks-model.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/tasks/tasks-model.ts')>()
   return {
     ...actual,
     buildTasksModel: (...args: Parameters<typeof actual.buildTasksModel>) => {

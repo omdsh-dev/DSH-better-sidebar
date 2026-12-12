@@ -23,8 +23,8 @@ import {
   layoutTasksGraphForWidth,
   rowStrideFor,
   textTailLines,
-} from '../../src/client/tasks-graph-layout.ts'
-import type { TasksAgentNode, TasksNode, TasksNodeTask } from '../../src/client/tasks-model.ts'
+} from '../../src/client/tasks/tasks-graph-layout.ts'
+import type { TasksAgentNode, TasksNode, TasksNodeTask } from '../../src/client/tasks/tasks-model.ts'
 
 /** One shared task as the card's task line shows it. */
 function task(id: string): TasksNodeTask {

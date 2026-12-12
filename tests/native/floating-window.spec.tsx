@@ -14,11 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, createRef, Fragment, type RefObject } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { FloatingWindow } from '../../src/client/FloatingWindow.tsx'
+import { FloatingWindow } from '../../src/client/shell/FloatingWindow.tsx'
 import {
   setViewportInsetSourceForTests,
   type WindowControlsOverlayLike,
-} from '../../src/client/viewport-inset.ts'
+} from '../../src/client/shell/viewport-inset.ts'
 
 setupReactAct()
 

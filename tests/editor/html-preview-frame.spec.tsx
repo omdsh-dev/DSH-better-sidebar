@@ -10,8 +10,8 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { act } from 'react-dom/test-utils'
-import { HtmlPreviewFrame } from '../../src/client/HtmlPreviewFrame.tsx'
-import { HTML_IFRAME_SANDBOX } from '../../src/client/html-preview.ts'
+import { HtmlPreviewFrame } from '../../src/client/editor/HtmlPreviewFrame.tsx'
+import { HTML_IFRAME_SANDBOX } from '../../src/client/editor/html-preview.ts'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()

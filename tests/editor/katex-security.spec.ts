@@ -6,7 +6,7 @@ const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
     window: { mermaid: { parse: (input: string) => Promise<unknown> }; close: () => void }
   }
 }
-import { MERMAID_FRAME_HTML } from '../../src/client/mermaid-frame-asset.generated.ts'
+import { MERMAID_FRAME_HTML } from '../../src/client/editor/mermaid-frame-asset.generated.ts'
 
 describe('patched mathematical renderer in the delivered frame', () => {
   it('does not inherit trust from an options prototype (GHSA-238p-pmpm-9mq7)', () => {

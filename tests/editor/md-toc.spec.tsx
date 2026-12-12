@@ -10,7 +10,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { MdToc, TOC_MIN_HEADINGS } from '../../src/client/md-toc.tsx'
+import { MdToc, TOC_MIN_HEADINGS } from '../../src/client/editor/MdToc.tsx'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'

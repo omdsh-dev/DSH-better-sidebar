@@ -6,7 +6,7 @@ import {
   loadPrefs,
   type BootDecision,
   type SidebarSettingsClient,
-} from '../../src/client/prefs.ts'
+} from '../../src/client/shell/prefs.ts'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 /** A fake settings wire face whose settingsGet resolves to one raw value. */

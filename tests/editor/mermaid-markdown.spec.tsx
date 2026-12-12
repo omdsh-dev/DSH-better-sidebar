@@ -16,8 +16,8 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
-import { MermaidMarkdown, resetMermaidRenderQueueForTests } from '../../src/client/mermaid.tsx'
-import { setMermaidFrameRendererForTests, type MermaidTheme } from '../../src/client/mermaid-frame.ts'
+import { MermaidMarkdown, resetMermaidRenderQueueForTests } from '../../src/client/editor/MermaidMarkdown.tsx'
+import { setMermaidFrameRendererForTests, type MermaidTheme } from '../../src/client/editor/mermaid-frame.ts'
 
 /** The stub renderer the specs install; each test clears its call log. */
 const renderDiagram = vi.fn(async (_code: string, _theme: MermaidTheme) => (

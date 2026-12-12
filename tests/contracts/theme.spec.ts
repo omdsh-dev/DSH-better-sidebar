@@ -15,7 +15,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
-import { colorAlpha, effectiveTokenValue, tokenValue } from '../../src/client/theme.ts'
+import { colorAlpha, effectiveTokenValue, tokenValue } from '../../src/client/shell/theme.ts'
 
 afterEach(() => {
   document.body.removeAttribute('style')
@@ -138,7 +138,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
   })
 
   it('keeps Context diagnostics feedback themed and bounded on narrow viewports', () => {
-    const source = readFileSync(resolve(ROOT, 'src/client/context-diagnostics.module.css'), 'utf8')
+    const source = readFileSync(resolve(ROOT, 'src/client/shell/context-diagnostics.module.css'), 'utf8')
     expect(source).toContain('var(--dsw-alias-bg-layer-3)')
     expect(source).toContain('var(--dsw-alias-state-warn-primary)')
     expect(source).toContain('calc(100vw - 24px)')
@@ -162,7 +162,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
       'src/client/ui/loading-indicator.module.css',
       'src/client/windows/hosted-window.module.css',
       'src/client/windows/windows.module.css',
-      'src/client/FloatingWindow.module.css',
+      'src/client/shell/floating-window.module.css',
       'src/client/clues/windows/create-pack.module.css',
     ]) {
       const source = readFileSync(resolve(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -223,7 +223,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
   })
 
   it('settings navigation is a 144px left rail at wide sizes and a group select below 640', () => {
-    const settings = readFileSync(resolve(ROOT, 'src/client/SideCardSection.module.css'), 'utf8')
+    const settings = readFileSync(resolve(ROOT, 'src/client/shell/side-card-section.module.css'), 'utf8')
     expect(settings).toContain('.navRail')
     expect(settings).toMatch(/width:\s*144px/)
     expect(settings).toContain('border-inline-end: 1px solid var(--dsw-alias-border-l1)')
@@ -237,9 +237,9 @@ describe('skin contract: the plugin owns no color of its own', () => {
 
   it('the icon modules carry no color literals', () => {
     for (const file of [
-      'src/client/file-icons.tsx',
-      'src/client/icons.tsx',
-      'src/client/clues/artwork.tsx',
+      'src/client/explorer/file-icons.tsx',
+      'src/client/shell/icons.tsx',
+      'src/client/clues/Artwork.tsx',
       'src/client/clues/sources/github/icons.tsx',
       'src/client/clues/sources/feishu/icons.tsx',
     ]) {
@@ -354,7 +354,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // corrected rule is a bar-wide band whose TRANSFORM travels one full width
     // either side of the bar — entered at the left edge, covering the bar
     // mid-flight, gone past the right edge.
-    const styles = readFileSync(resolve(ROOT, 'src/client/tasks-graph.module.css'), 'utf8')
+    const styles = readFileSync(resolve(ROOT, 'src/client/tasks/tasks-graph.module.css'), 'utf8')
     const block = /\.cardBar\[data-running='true'\]::after \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     if (block === undefined) throw new Error('the running bar sweep rule must exist')
     expect(block).toContain('width: 100%')
@@ -373,7 +373,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // cause is metric, not layout — at 11px the sans stack is ascent/descent
     // 11/2 against the mono stack's 10/3, so a mono activity line rests 1px
     // lower. Both texts must therefore inherit the bar's own font.
-    const styles = readFileSync(resolve(ROOT, 'src/client/tasks-graph.module.css'), 'utf8')
+    const styles = readFileSync(resolve(ROOT, 'src/client/tasks/tasks-graph.module.css'), 'utf8')
     const block = /\.barActivity \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     if (block === undefined) throw new Error('the .barActivity rule must exist')
     expect(block).not.toContain('font-family')
@@ -381,7 +381,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
   })
 
   it('paints empty pane choices with the host capsule recipe', () => {
-    const styles = readFileSync(resolve(ROOT, 'src/client/sidebar.module.css'), 'utf8')
+    const styles = readFileSync(resolve(ROOT, 'src/client/shell/sidebar.module.css'), 'utf8')
     const start = styles.indexOf('.paneCard {')
     const block = styles.slice(start, styles.indexOf('}', start))
     // The pane choices mirror the host's own guide capsules: a 56px row with
@@ -398,7 +398,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // parsed CSSOM, not raw text, so a later duplicate rule cannot win the
     // cascade behind this test's back.
     const sheet = document.createElement('style')
-    sheet.textContent = readFileSync(resolve(ROOT, 'src/client/sidebar.module.css'), 'utf8')
+    sheet.textContent = readFileSync(resolve(ROOT, 'src/client/shell/sidebar.module.css'), 'utf8')
     document.head.append(sheet)
     try {
       const rules = Array.from(sheet.sheet!.cssRules).filter((rule): rule is CSSStyleRule => 'selectorText' in rule)

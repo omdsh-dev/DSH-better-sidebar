@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement, useState, type ReactNode } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot } from '../test-utils.ts'
-import { TWEEN_MS, easeOut, tweenBox, useTweenedLayout } from '../../src/client/tasks-layout-tween.ts'
-import type { GraphBox, GraphLayout } from '../../src/client/tasks-graph-layout.ts'
+import { TWEEN_MS, easeOut, tweenBox, useTweenedLayout } from '../../src/client/tasks/tasks-layout-tween.ts'
+import type { GraphBox, GraphLayout } from '../../src/client/tasks/tasks-graph-layout.ts'
 
 /** One box. */
 function box(id: string, x: number, y: number, h = 87): GraphBox {

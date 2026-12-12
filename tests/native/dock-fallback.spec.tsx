@@ -18,13 +18,13 @@ import { act } from 'react-dom/test-utils'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { DockFallback } from '../../src/client/sidebar/dock-fallback.tsx'
-import { sessionPhase } from '../../src/client/api.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { DockFallback } from '../../src/client/shell/DockFallback.tsx'
+import { sessionPhase } from '../../src/client/shell/api.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   sessionPhase: vi.fn(async () => ({ blank: true })),
 }))
 

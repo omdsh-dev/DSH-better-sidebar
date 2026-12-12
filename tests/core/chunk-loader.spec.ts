@@ -23,8 +23,8 @@ import {
   resetChunks,
   setChunkModuleSystem,
   setChunkScriptLoaderForTests,
-} from '../../src/client/chunk-loader.ts'
-import type { ChunkExports } from '../../src/client/chunk-loader.ts'
+} from '../../src/client/shell/chunk-loader.ts'
+import type { ChunkExports } from '../../src/client/shell/chunk-loader.ts'
 
 interface FakeModuleSystem {
   import: (specifier: string) => Promise<unknown>

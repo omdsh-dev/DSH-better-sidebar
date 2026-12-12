@@ -13,7 +13,7 @@ import { createElement, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { useSelectionPopup } from '../../src/client/selection-popup.ts'
+import { useSelectionPopup } from '../../src/client/sidechat/selection-popup.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'

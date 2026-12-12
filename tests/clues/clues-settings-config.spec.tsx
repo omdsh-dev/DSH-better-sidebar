@@ -22,8 +22,8 @@ import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
 setupReactAct()
 beforeAll(() => { Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true }) })
-import { t } from '../../src/client/locales.ts'
-import { SourceConfigPage } from '../../src/client/clues/settings/config.tsx'
+import { t } from '../../src/client/locales/index.ts'
+import { SourceConfigPage } from '../../src/client/clues/settings/Config.tsx'
 import { subscribeInstallPolling } from '../../src/client/clues/settings/install-polling.ts'
 import {
   publishClueStatuses, publishClueTask, subscribeClueRuntime,

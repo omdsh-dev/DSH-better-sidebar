@@ -20,7 +20,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync('src/client/sidebar.module.css', 'utf8')
+const css = readFileSync('src/client/shell/sidebar.module.css', 'utf8')
 
 /** Body of the `:global([data-dsh-panel-host])` rule (up to the un-indented `}`). */
 const hostRule = css.match(/:global\(\[data-dsh-panel-host\]\) \{([\s\S]*?)\n\}/)?.[1]
@@ -167,9 +167,9 @@ describe('bottom workbench vs host right-panel fullscreen', () => {
   )?.[1]
 
   /** 把宿主的 `data-sidebar-right-panel` 搬成 body 标签的唯一搬运工。 */
-  const flagModule = readFileSync('src/client/sidebar/right-panel-fullscreen.ts', 'utf8')
+  const flagModule = readFileSync('src/client/shell/right-panel-fullscreen.ts', 'utf8')
   /** 装它/卸它的那一侧：侧栏外壳。 */
-  const shell = readFileSync('src/client/Sidebar.tsx', 'utf8')
+  const shell = readFileSync('src/client/shell/Sidebar.tsx', 'utf8')
 
   it('collapses the workbench while the host right panel is fullscreen', () => {
     expect(fullscreenRule, 'a fullscreen-collapse rule must exist').toBeDefined()

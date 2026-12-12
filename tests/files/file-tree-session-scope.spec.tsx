@@ -17,7 +17,7 @@ import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -43,7 +43,7 @@ const { fsRemove, fsTrees } = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees,
     fsRemove,

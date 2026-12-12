@@ -15,11 +15,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import type { Context } from '../../src/shared/context-types.ts'
-import { downloadUrl } from '../../src/client/api.ts'
-import { LargeFileView, MAX_PREVIEW_ROWS } from '../../src/client/LargeFileView.tsx'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
-import { attachLocale, t } from '../../src/client/locales.ts'
+import { downloadUrl } from '../../src/client/shell/api.ts'
+import { LargeFileView, MAX_PREVIEW_ROWS } from '../../src/client/editor/LargeFileView.tsx'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { attachLocale, t } from '../../src/client/locales/index.ts'
 import { formatByteSize, MAX_EDITABLE_LABEL } from '../../src/shared/editor-limits.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
@@ -30,8 +30,8 @@ setupReactAct()
 const readPage = vi.fn()
 // Partial mock: the paged preview reads through `api.fsReadPage` on mount, and
 // `downloadUrl` (the notice's link) must stay the real implementation.
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: {

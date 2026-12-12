@@ -27,15 +27,15 @@ import type { WindowDocumentContent, WindowHostController, WindowOpenOptions, Wi
 import {
   clueDetailWindowId, deriveTaskInfo, openClueDetailWindow,
   type ClueDetailDataChange, type ClueDetailDataChangeListener, type ClueDetailReadCache, type ClueDetailTarget,
-} from '../../src/client/clues/windows/detail.tsx'
+} from '../../src/client/clues/windows/Detail.tsx'
 import type { BetterSidebarCluesClientFace } from '../../src/client/clues/registry.ts'
 import type { ClueCommentCreateResult, ClueDiscussionPage, ClueFormatRenderer, ClueReadResult, JsonValue, Locator } from '../../src/clues/types.ts'
-import type { ClueResourceInfo } from '../../src/client/clues/resource-summary.tsx'
-import { FeishuDocsPreview } from '../../src/client/clues/sources/feishu/docs-preview.tsx'
-import { FeishuTaskEditor } from '../../src/client/clues/sources/feishu/task-editor.tsx'
+import type { ClueResourceInfo } from '../../src/client/clues/ResourceSummary.tsx'
+import { FeishuDocsPreview } from '../../src/client/clues/sources/feishu/DocsPreview.tsx'
+import { FeishuTaskEditor } from '../../src/client/clues/sources/feishu/TaskEditor.tsx'
 import { DEFAULT_FEISHU_LABELS } from '../../src/client/clues/sources/feishu/labels.ts'
-import { SidebarApiError } from '../../src/client/api.ts'
-import { setClueSelectionActionContext } from '../../src/client/clues/selection-actions.tsx'
+import { SidebarApiError } from '../../src/client/shell/api.ts'
+import { setClueSelectionActionContext } from '../../src/client/clues/SelectionActions.tsx'
 setupReactAct()
 beforeAll(() => { Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true }) })
 const VIEWPORT = { width: 1_000, height: 800 }

@@ -2,7 +2,7 @@
  * 将会话日志中的直接调用与 PTC 子调用整理为文件操作，供本轮文件视角使用。
  */
 import type { SidebarSessionEvent } from '../../shared/context-types.ts'
-import { resolveSidebarPath } from '../paths.ts'
+import { resolveSidebarPath } from '../explorer/paths.ts'
 
 /** The file-touching operation kinds the tracer distinguishes. */
 export type FileOpKind = 'read' | 'write' | 'edit'

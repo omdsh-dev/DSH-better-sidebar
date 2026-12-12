@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { blame, diff, diffHead, parseBlamePorcelain } from '../../src/host/git/git.ts'
-import { gitLineKinds } from '../../src/client/editor-git-gutter.ts'
+import { gitLineKinds } from '../../src/client/editor/editor-git-gutter.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const created: string[] = []

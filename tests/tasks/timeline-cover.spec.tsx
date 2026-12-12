@@ -18,9 +18,9 @@ import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
 import type { Context } from '../../src/shared/context-types.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
-import { parsePrefs } from '../../src/client/prefs.ts'
-import { registerOfficialTimelineCover } from '../../src/client/timeline/official-cover.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { parsePrefs } from '../../src/client/shell/prefs.ts'
+import { registerOfficialTimelineCover } from '../../src/client/timeline/OfficialCover.tsx'
 import { TimelinePanel } from '../../src/client/timeline/TimelinePanel.tsx'
 import { OFFICIAL_TIMELINE_PLUGIN_ID } from '../../src/client/timeline/projection.ts'
 

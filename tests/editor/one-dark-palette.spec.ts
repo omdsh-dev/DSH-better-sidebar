@@ -8,7 +8,7 @@
  * must be a deliberate, reviewable act.
  */
 import { describe, expect, it } from 'vitest'
-import { ONE_DARK, ONE_LIGHT } from '../../src/client/one-dark-palette.ts'
+import { ONE_DARK, ONE_LIGHT } from '../../src/client/editor/one-dark-palette.ts'
 
 describe('one-dark-palette', () => {
   it('pins the one-dark family (dark scheme) hues', () => {

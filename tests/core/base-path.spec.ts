@@ -16,10 +16,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '../browser-globals.ts'
-import { hostRouteUrl, hostWebSocketUrl } from '../../src/client/host-route-url.ts'
-import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaUrl, type SessionScope } from '../../src/client/api.ts'
+import { hostRouteUrl, hostWebSocketUrl } from '../../src/client/shell/host-route-url.ts'
+import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaUrl, type SessionScope } from '../../src/client/shell/api.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 /** A code-server-style prefix: a directory path, behind https. */
 const PROXY = 'https://host.example.test/dataops/proxy/3080/'
@@ -144,7 +144,7 @@ describe('the real call sites resolve through the page prefix', () => {
       return { ok: true, status: 200, json: async () => ({ ok: true, value: {} }) } as unknown as Response
     }))
     await withPageBase(PROXY, async () => {
-      const { api } = await import('../../src/client/api.ts')
+      const { api } = await import('../../src/client/shell/api.ts')
       await api.settingsGet()
       await api.fsTree(scope, '/ws')
     })

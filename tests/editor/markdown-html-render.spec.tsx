@@ -11,9 +11,9 @@ import { describe, expect, it, beforeEach } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { MarkdownDocument, type MarkdownHtmlMedia } from '../../src/client/MarkdownHtml.tsx'
-import { analyzeMarkdownHtml } from '../../src/client/markdown-html.ts'
-import { createMarkdownPathImages } from '../../src/client/markdown-images.ts'
+import { MarkdownDocument, type MarkdownHtmlMedia } from '../../src/client/editor/MarkdownHtml.tsx'
+import { analyzeMarkdownHtml } from '../../src/client/editor/markdown-html.ts'
+import { createMarkdownPathImages } from '../../src/client/editor/markdown-images.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'

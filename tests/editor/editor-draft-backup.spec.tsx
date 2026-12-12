@@ -19,12 +19,12 @@ import { act } from 'react-dom/test-utils'
 import { undo } from '@codemirror/commands'
 import { EditorView } from '@codemirror/view'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { SidebarApiError } from '../../src/client/api.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { SidebarApiError } from '../../src/client/shell/api.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
 import { registerNativeSurface } from '../../src/client/native/index.ts'
 import {
   DRAFT_BACKUP_CHARS,
@@ -35,14 +35,14 @@ import {
   readDraftBackup,
   registerDraftSource,
   scheduleDraftBackup,
-} from '../../src/client/editor-draft-backup.ts'
+} from '../../src/client/editor/editor-draft-backup.ts'
 
 setupReactAct()
 
 const fsWrite = vi.fn()
 const fsRead = vi.fn()
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: {

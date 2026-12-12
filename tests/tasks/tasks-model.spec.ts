@@ -4,23 +4,23 @@
  * enrichment, and per-parent settled subtree / idle folds.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { attachLocale } from '../../src/client/locales.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
 import {
   buildTasksModel,
   tasksEdges,
   type TasksAgentNode,
   type TasksModelInput,
   type TasksNode,
-} from '../../src/client/tasks-model.ts'
+} from '../../src/client/tasks/tasks-model.ts'
 import type {
   SidebarSessionSummary,
   SidebarSubagentCatalogEntry,
 } from '../../src/shared/context-types.ts'
-import type { TeamMemberRow } from '../../src/client/team-projection.ts'
+import type { TeamMemberRow } from '../../src/client/tasks/team-projection.ts'
 import {
   foldPreviews, taskBlocked, taskDotState, taskStatusLabel, taskTone,
-} from '../../src/client/tasks-shared.tsx'
-import type { SubagentCatalogView } from '../../src/client/subagent-catalog.ts'
+} from '../../src/client/tasks/TasksShared.tsx'
+import type { SubagentCatalogView } from '../../src/client/tasks/subagent-catalog.ts'
 import type { SidebarChildLiveView } from '../../src/shared/context-types.ts'
 import type { WorkflowRunView } from '../../src/shared/workflow-runs.ts'
 

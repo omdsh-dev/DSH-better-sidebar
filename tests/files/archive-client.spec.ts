@@ -18,7 +18,7 @@
  */
 import '../browser-globals.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { archiveBuild, archiveDownloadUrl, archiveStatus, type SessionScope } from '../../src/client/api.ts'
+import { archiveBuild, archiveDownloadUrl, archiveStatus, type SessionScope } from '../../src/client/shell/api.ts'
 
 const scope: SessionScope = { sessionId: 's1', cwd: '/w' }
 

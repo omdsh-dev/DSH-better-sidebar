@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { IconChevronUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { ActionButton, Chip, StatusBadge } from '../ui/index.ts'
-import { isZh, t } from '../locales.ts'
+import { isZh, t } from '../locales/index.ts'
 import {
   annotationStatusMeta,
   formatPeriod,

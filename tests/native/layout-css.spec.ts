@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync('src/client/layout.css', 'utf8')
+const css = readFileSync('src/client/shell/layout.css', 'utf8')
 
 describe('layout.css conversation column', () => {
   it('leaves submenu placement to the host instead of flip-flopping it in CSS', () => {

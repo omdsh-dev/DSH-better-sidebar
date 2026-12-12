@@ -2,9 +2,9 @@
 import type { Context } from '../../shared/context-types.ts'
 import type { ClueCandidate, Locator } from '../../clues/types.ts'
 import { BUILTIN_SOURCE_IDS } from '../../clues/types.ts'
-import { api } from '../api.ts'
+import { api } from '../shell/api.ts'
 import { mountedSessionId } from '../native/surface.ts'
-import { revealPaths, type SidebarStore } from '../state.ts'
+import { revealPaths, type SidebarStore } from '../shell/state.ts'
 import type { BetterSidebarService } from '../service.ts'
 import { workspaceLocationOf } from './workspace-id.ts'
 

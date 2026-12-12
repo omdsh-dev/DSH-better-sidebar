@@ -13,7 +13,7 @@
  * A missing workspace is a first-class answer: the caller renders an explicit
  * empty state and refuses to persist anything under a guessed id.
  */
-import { call } from '../api.ts'
+import { call } from '../shell/api.ts'
 import type { Context } from '../../shared/context-types.ts'
 
 /** The workspace-list item subset this module reads (rc.1 view + optional id). */

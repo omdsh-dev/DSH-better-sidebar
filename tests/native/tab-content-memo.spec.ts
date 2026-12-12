@@ -7,8 +7,8 @@
  * must be compared (onOpenDiff closes over the pane id).
  */
 import { describe, expect, it } from 'vitest'
-import { tabContentCompare, type TabContentMemoKey } from '../../src/client/tab-content-memo.ts'
-import type { SidebarTab } from '../../src/client/state.ts'
+import { tabContentCompare, type TabContentMemoKey } from '../../src/client/shell/tab-content-memo.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
 
 function makeKey(overrides: Partial<TabContentMemoKey> = {}): TabContentMemoKey {
   return {

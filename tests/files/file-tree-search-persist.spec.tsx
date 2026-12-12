@@ -15,7 +15,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { TreePanel } from '../../src/client/TreePanel.tsx'
+import { TreePanel } from '../../src/client/explorer/TreePanel.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -42,7 +42,7 @@ const { fsTrees, fsSearch } = vi.hoisted(() => ({
     ({ matches: ['a.ts'], dirs: [], truncated: false })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees,
     fsSearch,

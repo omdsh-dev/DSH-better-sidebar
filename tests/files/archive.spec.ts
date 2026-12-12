@@ -41,7 +41,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Writable } from 'node:stream'
 import { apply } from '../../src/index.ts'
-import { archiveDownloadUrl } from '../../src/client/api.ts'
+import { archiveDownloadUrl } from '../../src/client/shell/api.ts'
 import {
   ARCHIVE_MAX_BUILDING,
   ARCHIVE_TTL_MS,

@@ -5,7 +5,7 @@
  */
 import '../browser-globals.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../src/client/api.ts'
+import { api } from '../../src/client/shell/api.ts'
 
 afterEach(() => {
   vi.unstubAllGlobals()

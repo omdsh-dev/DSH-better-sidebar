@@ -3,8 +3,8 @@
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { RenderBoundary } from '../../src/client/RenderBoundary.tsx'
-import { t } from '../../src/client/locales.ts'
+import { RenderBoundary } from '../../src/client/shell/RenderBoundary.tsx'
+import { t } from '../../src/client/locales/index.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()

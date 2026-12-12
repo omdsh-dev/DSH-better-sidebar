@@ -22,7 +22,7 @@ import {
   rewriteLocalMarkdownLinks,
   takeMarkdownAnchor,
   type MarkdownAnchorTarget,
-} from '../../src/client/markdown-navigation.ts'
+} from '../../src/client/editor/markdown-navigation.ts'
 
 const DOC = '/ws/docs/README.md'
 const CWD = '/ws'

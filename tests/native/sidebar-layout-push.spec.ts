@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const source = readFileSync('src/client/Sidebar.tsx', 'utf8')
+const source = readFileSync('src/client/shell/Sidebar.tsx', 'utf8')
 
 describe('Sidebar layout-push integration', () => {
   it('routes every push through the shared bottom-height cap', () => {

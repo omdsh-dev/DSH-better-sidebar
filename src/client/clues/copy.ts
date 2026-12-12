@@ -10,7 +10,7 @@
  */
 import { CLUE_ERROR_CATEGORIES, ClueError } from '../../clues/error.ts'
 import type { ClueErrorCategory } from '../../clues/types.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 
 /** Whether a rejected value is the shared clue error class. */
 export function isClueError(error: unknown): error is ClueError {

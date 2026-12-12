@@ -18,11 +18,11 @@
  */
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { downloadUrl } from '../api.ts'
+import { downloadUrl } from '../shell/api.ts'
 import type { FileViewerProps } from '../service.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import { DownloadLink, FallbackPane } from '../ui/index.ts'
-import css from '../sidebar.module.css'
+import css from '../shell/sidebar.module.css'
 
 /** Extensions rendered with an `<audio>` transport instead of a video stage. */
 export const AUDIO_EXTS: readonly string[] = ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus']

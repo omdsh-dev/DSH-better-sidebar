@@ -4,7 +4,7 @@ import '../browser-globals.ts'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { SelectionActionMenu, setClueSelectionActionStarter, setSelectionMenuSettings } from '../../src/client/clues/selection-actions.tsx'
+import { SelectionActionMenu, setClueSelectionActionStarter, setSelectionMenuSettings } from '../../src/client/clues/SelectionActions.tsx'
 import { selectionSettingsOf, type SelectionSettings } from '../../src/shared/selection-settings.ts'
 import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
 setupReactAct()

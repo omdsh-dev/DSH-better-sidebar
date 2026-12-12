@@ -10,7 +10,7 @@
  * degradation either way.
  */
 import { describe, expect, it } from 'vitest'
-import { teamMembersOf, teamProjectionOf } from '../../src/client/team-projection.ts'
+import { teamMembersOf, teamProjectionOf } from '../../src/client/tasks/team-projection.ts'
 import type {
   SidebarChildLiveView,
   SidebarSessionList,

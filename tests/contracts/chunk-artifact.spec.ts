@@ -14,7 +14,7 @@ import * as React from 'react'
 // Browser globals first: chunk bodies probe `self`/`document` at evaluation
 // (CodeMirror's UA probe).
 import '../browser-globals.ts'
-import { CHUNK_EXTERNALS } from '../../src/client/chunk-loader.ts'
+import { CHUNK_EXTERNALS } from '../../src/client/shell/chunk-loader.ts'
 import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
 
 const g = globalThis as Record<string, unknown>

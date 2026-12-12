@@ -14,7 +14,7 @@ import {
   setViewportInsetSourceForTests,
   subscribeViewportInset,
   type WindowControlsOverlayLike,
-} from '../../src/client/viewport-inset.ts'
+} from '../../src/client/shell/viewport-inset.ts'
 
 interface Rect { x: number; y: number; width: number; height: number }
 

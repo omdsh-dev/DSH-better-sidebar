@@ -7,7 +7,7 @@
  * summary a record row shows before it is expanded into the host's JsonTree.
  */
 import { describe, expect, it } from 'vitest'
-import { isJsonlPath, isTreeRecord, parseRecord, summarizeRecord } from '../../src/client/jsonl.ts'
+import { isJsonlPath, isTreeRecord, parseRecord, summarizeRecord } from '../../src/client/editor/jsonl.ts'
 
 describe('isJsonlPath', () => {
   it('claims .jsonl and .ndjson, case-insensitively', () => {

@@ -1,9 +1,9 @@
 import '../browser-globals.ts'
 import { describe, expect, it } from 'vitest'
 import { decodeHtmlUrl } from '../../src/shared/html-route.ts'
-import { isAbsolutePath, isWithinWorkspace, relativeTo, workspaceRelativePath } from '../../src/client/paths.ts'
-import { resolveNativeSidebarPath, resolveSidebarPath } from '../../src/client/paths.ts'
-import { downloadUrl, htmlUrl, mediaUrl } from '../../src/client/api.ts'
+import { isAbsolutePath, isWithinWorkspace, relativeTo, workspaceRelativePath } from '../../src/client/explorer/paths.ts'
+import { resolveNativeSidebarPath, resolveSidebarPath } from '../../src/client/explorer/paths.ts'
+import { downloadUrl, htmlUrl, mediaUrl } from '../../src/client/shell/api.ts'
 
 describe('path helpers', () => {
   it('derives relative paths under the cwd (and "." for the cwd itself)', () => {

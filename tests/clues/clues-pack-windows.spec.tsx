@@ -27,14 +27,14 @@ import type { ReactNode } from 'react'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 setupReactAct()
 beforeAll(() => { Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true }) })
-import { PackManagementPage, openPackManagementWindow, type PackDraftGuard } from '../../src/client/clues/windows/pack.tsx'
-import { CluePacksSection } from '../../src/client/clues/tab/packs.tsx'
-import { openClueDetailWindow, type ClueDetailTarget } from '../../src/client/clues/windows/detail.tsx'
-import { SharePage, openShareWindow } from '../../src/client/clues/windows/share.tsx'
+import { PackManagementPage, openPackManagementWindow, type PackDraftGuard } from '../../src/client/clues/windows/Pack.tsx'
+import { CluePacksSection } from '../../src/client/clues/tab/Packs.tsx'
+import { openClueDetailWindow, type ClueDetailTarget } from '../../src/client/clues/windows/Detail.tsx'
+import { SharePage, openShareWindow } from '../../src/client/clues/windows/Share.tsx'
 import type { BetterSidebarCluesClientFace } from '../../src/client/clues/registry.ts'
 import type { WindowOpenOptions, WindowHandle } from '../../src/client/windows/types.ts'
 import type { ClueBinding, ClueBindingTarget, ClueCandidate, CluePack, ClueSourceDescriptor } from '../../src/clues/types.ts'
-import { SidebarApiError } from '../../src/client/api.ts'
+import { SidebarApiError } from '../../src/client/shell/api.ts'
 const PACK: CluePack = {
   id: 'p1', name: 'Release clues', workspaceId: 'ws-1', members: ['c1', 'c2'], revision: 3,
   createdAt: '2026-10-17T00:00:00.000Z', updatedAt: '2026-10-17T00:00:00.000Z',

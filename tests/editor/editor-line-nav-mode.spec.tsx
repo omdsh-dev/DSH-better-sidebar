@@ -21,16 +21,16 @@ import { EditorView } from '@codemirror/view'
 import type { TransactionSpec } from '@codemirror/state'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { quoteFlashEffect } from '../../src/client/quote-flash.ts'
-import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { quoteFlashEffect } from '../../src/client/sidechat/quote-flash.ts'
+import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
 const fsRead = vi.fn()
-vi.mock('../../src/client/api.ts', () => {
+vi.mock('../../src/client/shell/api.ts', () => {
   class SidebarApiError extends Error {
     readonly code: string
     constructor(code: string, message: string) { super(message); this.name = 'SidebarApiError'; this.code = code }

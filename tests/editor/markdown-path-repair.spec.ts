@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isWindowsAbsolutePath, markdownPathRepairCandidates } from '../../src/client/markdown-path-repair.ts'
+import { isWindowsAbsolutePath, markdownPathRepairCandidates } from '../../src/client/editor/markdown-path-repair.ts'
 
 describe('markdownPathRepairCandidates', () => {
   it('recognizes Windows drive and UNC absolute paths', () => {

@@ -7,7 +7,7 @@
  * follow the browser. This module is the single fallback used by both Feishu
  * renderers; S9 can still pass an explicit `formatDateTime` formatter.
  */
-import { isZh } from '../../../locales.ts'
+import { isZh } from '../../../locales/index.ts'
 
 /** The BCP-47 locale used for date/time presentation (the app's zh branch). */
 export function appLocaleId(): string {

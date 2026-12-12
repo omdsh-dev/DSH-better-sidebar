@@ -11,7 +11,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFrameLoop, RESIDENT_FRAME_FPS } from '../../src/client/frame-loop.ts'
+import { createFrameLoop, RESIDENT_FRAME_FPS } from '../../src/client/shell/frame-loop.ts'
 
 let frames: Map<number, (now: number) => void>
 let nextId: number

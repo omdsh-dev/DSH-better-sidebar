@@ -28,9 +28,9 @@ import {
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../shared/context-types.ts'
-import { FloatingWindow } from '../FloatingWindow.tsx'
-import { markdownTextProps, type MarkdownCopyLabels } from '../markdown-labels.tsx'
-import { useMarkdownSurface } from '../use-markdown-surface.ts'
+import { FloatingWindow } from '../shell/FloatingWindow.tsx'
+import { markdownTextProps, type MarkdownCopyLabels } from '../editor/markdown-labels.tsx'
+import { useMarkdownSurface } from '../editor/use-markdown-surface.ts'
 import {
   ActionButton,
   Callout,
@@ -46,7 +46,7 @@ import {
   StatusBadge,
   TextArea,
 } from '../ui/index.ts'
-import { isZh, t } from '../locales.ts'
+import { isZh, t } from '../locales/index.ts'
 import { newAnnotationId, requestControl, saveAnnotation, setPriority } from './actions.ts'
 import {
   CONTROL_WAIT_MS,

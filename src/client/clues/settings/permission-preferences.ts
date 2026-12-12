@@ -1,5 +1,5 @@
-import { api } from '../../api.ts'
-import { parsePrefs, type SidebarSettingsClient } from '../../prefs.ts'
+import { api } from '../../shell/api.ts'
+import { parsePrefs, type SidebarSettingsClient } from '../../shell/prefs.ts'
 
 export interface CluePermissionPreferences {
   load(connectionId: string): Promise<readonly string[] | undefined>

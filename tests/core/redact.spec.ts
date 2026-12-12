@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSensitivePath, redactContentText, redactText, REDACTED } from '../../src/client/redact.ts'
+import { isSensitivePath, redactContentText, redactText, REDACTED } from '../../src/client/shell/redact.ts'
 
 describe('isSensitivePath', () => {
   it('marks credential-shaped filenames', () => {

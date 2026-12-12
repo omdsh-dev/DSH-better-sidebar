@@ -6,8 +6,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { renderToString } from 'react-dom/server'
-import { OrphanedTab } from '../../src/client/OrphanedTab.tsx'
-import { sanitizeState } from '../../src/client/state.ts'
+import { OrphanedTab } from '../../src/client/shell/OrphanedTab.tsx'
+import { sanitizeState } from '../../src/client/shell/state.ts'
 
 /** Collect every tab type in a sanitized tree (leaf/split recursive). */
 function typesOf(node: unknown): string[] {

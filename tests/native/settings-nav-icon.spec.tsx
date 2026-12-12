@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderRoot } from '../test-utils.ts'
-import { IconSideCardNav } from '../../src/client/icons.tsx'
+import { IconSideCardNav } from '../../src/client/shell/icons.tsx'
 
 describe('settings navigation icon', () => {
   it.each([16, 24])('honours the requested square edge (%i px)', (size) => {

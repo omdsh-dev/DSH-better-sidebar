@@ -10,7 +10,7 @@ import { extractFileOps, knownContentBefore, parseReadContent, parseReadLines } 
 import { buildChangeTree, type ChangeNode } from '../../src/client/changes/change-tree.ts'
 import { diffLines, buildDiffSegments, coalesceInline, diffInline } from '../../src/client/diff/rows.ts'
 import { langOfPath, scanLine } from '../../src/client/diff/highlight.ts'
-import type { GitStatusEntry } from '../../src/client/api.ts'
+import type { GitStatusEntry } from '../../src/client/shell/api.ts'
 import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One synthetic session event. */

@@ -36,10 +36,10 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
-import { Sidebar } from '../../src/client/Sidebar.tsx'
-import { createSidebarStore, setBottomHeight, toggleBottomPanel, type SidebarStore } from '../../src/client/state.ts'
+import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
+import { createSidebarStore, setBottomHeight, toggleBottomPanel, type SidebarStore } from '../../src/client/shell/state.ts'
 import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
-import { t } from '../../src/client/locales.ts'
+import { t } from '../../src/client/locales/index.ts'
 
 /** jsdom has no WebSocket; the agent-terminals push effect constructs one on mount. */
 class FakeWebSocket {

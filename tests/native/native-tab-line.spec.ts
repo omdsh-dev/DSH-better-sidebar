@@ -15,7 +15,7 @@
  * is only half of it — the record must also let it go again).
  */
 import { describe, expect, it } from 'vitest'
-import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
 
 describe('the landing line on a native tab record (#826)', () => {
   const records = createNativeTabRecords()

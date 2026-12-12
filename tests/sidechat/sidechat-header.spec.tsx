@@ -14,8 +14,8 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { registerSidechatComposerMenu } from '../../src/client/sidechat-header.tsx'
-import { sidechatChildrenOf, sidechatSiblingsOf, type SidechatList, type SidechatListRow } from '../../src/client/sidechat-list.ts'
+import { registerSidechatComposerMenu } from '../../src/client/sidechat/SidechatHeader.tsx'
+import { sidechatChildrenOf, sidechatSiblingsOf, type SidechatList, type SidechatListRow } from '../../src/client/sidechat/sidechat-list.ts'
 
 type List = SidechatList
 

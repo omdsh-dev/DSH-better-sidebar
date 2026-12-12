@@ -20,7 +20,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 import type { BetterSidebarService } from '../../src/client/service.ts'
 
 import { setupReactAct } from '../test-utils.ts'
@@ -41,7 +41,7 @@ const { fsTree, fsTrees, gitStatus, fileApps, directoryApps, archiveBuild, archi
   archiveStatus: vi.fn(),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: { fsTree, fsTrees, gitStatus, fileApps, directoryApps, archiveBuild, archiveStatus },
   downloadUrl: () => '/sidebar/file',
   archiveDownloadUrl: (id: string) => `/sidebar/archive/${id}`,

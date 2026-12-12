@@ -13,9 +13,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { attachLocale } from '../../src/client/locales.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { attachLocale } from '../../src/client/locales/index.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
 
 setupReactAct()

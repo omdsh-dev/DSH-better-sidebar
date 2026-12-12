@@ -11,7 +11,7 @@ import {
   fileAddressFor,
   parseFileAddress,
   sessionFileAddress,
-} from '../../src/client/resource-address.ts'
+} from '../../src/client/shell/resource-address.ts'
 
 describe('parseFileAddress', () => {
   it('reads a session-scoped address', () => {

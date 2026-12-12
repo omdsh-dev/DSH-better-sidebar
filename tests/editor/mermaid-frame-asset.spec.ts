@@ -5,7 +5,7 @@
  * would close the element early and corrupt the frame.
  */
 import { describe, expect, it } from 'vitest'
-import { MERMAID_FRAME_HTML } from '../../src/client/mermaid-frame-asset.generated.ts'
+import { MERMAID_FRAME_HTML } from '../../src/client/editor/mermaid-frame-asset.generated.ts'
 
 describe('mermaid frame asset', () => {
   it('is a self-contained HTML document with the frame protocol', () => {

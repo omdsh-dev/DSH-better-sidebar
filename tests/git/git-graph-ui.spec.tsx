@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
-import { api, SidebarApiError } from '../../src/client/api.ts'
+import { api, SidebarApiError } from '../../src/client/shell/api.ts'
 import { CommitDetails, messageBodyOf } from '../../src/client/changes/CommitDetails.tsx'
 import { GitGraphSection, type GitGraphSectionProps } from '../../src/client/changes/GitGraphSection.tsx'
-import { relativeTime, t } from '../../src/client/locales.ts'
+import { relativeTime, t } from '../../src/client/locales/index.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 setupReactAct()
 const entry = (hashFull: string, parents: string[] = []) => ({ hash: hashFull.slice(0, 7), hashFull, parents, subject: `subject ${hashFull}`, author: 'Author', date: '2026-01-01', refs: ['main'], message: 'Full commit message' })

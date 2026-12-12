@@ -19,7 +19,7 @@ import {
   quoteFlashEffect,
   quoteFlashField,
   quoteFlashHighlight,
-} from '../../src/client/quote-flash.ts'
+} from '../../src/client/sidechat/quote-flash.ts'
 
 const DOC = 'l1\nl2\nl3\nl4\nl5'
 

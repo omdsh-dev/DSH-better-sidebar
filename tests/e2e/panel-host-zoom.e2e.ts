@@ -16,10 +16,10 @@ const check = ts.transpile(source.slice(start, end), { target: ts.ScriptTarget.E
 // real guard too — extracted from its module, with the module's `export`
 // keywords stripped so it can execute as a classic script.
 const guard = ts.transpile(
-  readFileSync('src/client/frame-loop.ts', 'utf8').replace(/^export /gm, ''),
+  readFileSync('src/client/shell/frame-loop.ts', 'utf8').replace(/^export /gm, ''),
   { target: ts.ScriptTarget.ES2022 },
 )
-const sheet = readFileSync('src/client/sidebar.module.css', 'utf8')
+const sheet = readFileSync('src/client/shell/sidebar.module.css', 'utf8')
 const rules = [
   ':global([data-dsh-panel-host]) {',
   ':global([data-dsh-panel-host][data-dsh-panel-host-degraded]) {',

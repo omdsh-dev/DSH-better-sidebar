@@ -6,9 +6,9 @@ import { act } from 'react-dom/test-utils'
 import { Context as CordisContext } from '@deepseek-ai/cordis'
 import { MarkdownText, type MarkdownFileMentions } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../src/shared/context-types.ts'
-import { isAbsoluteMarkdownPath, markdownMentionsFor, registerChatMarkdownMentions } from '../../src/client/chat-mentions.ts'
-import { markdownTextProps } from '../../src/client/markdown-labels.tsx'
-import { attachLocale } from '../../src/client/locales.ts'
+import { isAbsoluteMarkdownPath, markdownMentionsFor, registerChatMarkdownMentions } from '../../src/client/sidechat/chat-mentions.ts'
+import { markdownTextProps } from '../../src/client/editor/markdown-labels.tsx'
+import { attachLocale } from '../../src/client/locales/index.ts'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()

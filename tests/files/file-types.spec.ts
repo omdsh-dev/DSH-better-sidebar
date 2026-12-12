@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { LanguageSupport } from '@codemirror/language'
-import { extOf, languageForPath, languageKeyForExt, supportedLanguageKeys } from '../../src/client/lang.ts'
+import { extOf, languageForPath, languageKeyForExt, supportedLanguageKeys } from '../../src/client/editor/lang.ts'
 
 describe('editor language mapping', () => {
   it('derives extensions from paths', () => {
@@ -105,7 +105,7 @@ describe('editor language mapping', () => {
     // 双向：switch 每个返回值都有 factory；每个 factory 都可达（无死条目）。
     expect([...supported].sort()).toEqual([...mappedKeys].sort())
     // 扩展清单与 switch 源码的双向差集（锚定真源，防手写镜像漂移）。
-    const source = readFileSync(new URL('../../src/client/lang.ts', import.meta.url), 'utf8')
+    const source = readFileSync(new URL('../../src/client/editor/lang.ts', import.meta.url), 'utf8')
     const switchExts = new Set<string>()
     for (const match of source.matchAll(/case\s+'([a-z0-9]+)'/g)) switchExts.add(match[1]!)
     expect([...switchExts].sort()).toEqual([...pairs.map(([ext]) => ext)].sort())

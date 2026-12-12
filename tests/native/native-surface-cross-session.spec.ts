@@ -15,7 +15,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
-import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
 
 describe('createNativeSurface cross-session opens', () => {
   /** Mount a surface over a recording controller + a switchable session list. */

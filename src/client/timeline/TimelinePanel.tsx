@@ -32,9 +32,9 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../shared/context-types.ts'
 import { SIDEBAR_PREFS_DEFAULTS, type TimelineFoldLevel } from '../../shared/prefs-shared.ts'
-import { isZh, t } from '../locales.ts'
-import { timelineFoldLevelOf } from '../prefs.ts'
-import type { SidebarStore } from '../state.ts'
+import { isZh, t } from '../locales/index.ts'
+import { timelineFoldLevelOf } from '../shell/prefs.ts'
+import type { SidebarStore } from '../shell/state.ts'
 import {
   ActionButton,
   Chip,

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Tooltip, type StateDotState, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { StatusTone } from '../ui/index.ts'
-import { t, type CopyKey } from '../locales.ts'
+import { t, type CopyKey } from '../locales/index.ts'
 import {
   PROGRESS_STATES,
   formatProgress,

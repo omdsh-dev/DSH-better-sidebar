@@ -7,8 +7,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createElement, useState } from 'react'
 import { act } from 'react-dom/test-utils'
-import { Workbench } from '../../src/client/split-pane.tsx'
-import type { SidebarState, SidebarTab } from '../../src/client/state.ts'
+import { Workbench } from '../../src/client/shell/Workbench.tsx'
+import type { SidebarState, SidebarTab } from '../../src/client/shell/state.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()

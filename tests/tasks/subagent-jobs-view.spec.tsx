@@ -14,13 +14,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot } from '../test-utils.ts'
-import { SubagentView } from '../../src/client/SubagentView.tsx'
-import { ContextDiagnosticsHost } from '../../src/client/context-diagnostics-ui.tsx'
+import { SubagentView } from '../../src/client/tasks/SubagentView.tsx'
+import { ContextDiagnosticsHost } from '../../src/client/shell/ContextDiagnostics.tsx'
 import type {
   ContextDiagnosticTarget,
   ContextDiagnostics,
   ContextDiagnosticsSnapshot,
-} from '../../src/client/context-diagnostics.ts'
+} from '../../src/client/shell/context-diagnostics.ts'
 import type {
   Context,
   SidebarClientJobsService,
@@ -39,7 +39,7 @@ import type {
  */
 const { drawerRenders } = vi.hoisted(() => ({ drawerRenders: vi.fn() }))
 
-vi.mock('../../src/client/use-auto-animate.ts', () => ({
+vi.mock('../../src/client/shell/use-auto-animate.ts', () => ({
   useAutoAnimateRef: () => { drawerRenders() },
 }))
 

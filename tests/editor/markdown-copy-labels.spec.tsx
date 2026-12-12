@@ -11,9 +11,9 @@ import { describe, expect, it, afterEach } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { createElement } from 'react'
 import '../browser-globals.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
-import { attachLocale } from '../../src/client/locales.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
 
 /** Minimal structural fake of the DSH LocaleService face the sidebar uses. */

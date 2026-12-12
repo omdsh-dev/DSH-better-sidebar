@@ -16,8 +16,8 @@ import { act } from 'react-dom/test-utils'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { BottomDockToggle } from '../../src/client/Sidebar.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { BottomDockToggle } from '../../src/client/shell/Sidebar.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 

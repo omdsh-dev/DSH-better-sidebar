@@ -11,7 +11,7 @@ import {
   collectReferenceDefinitions,
   splitHtmlBlocks,
   type HtmlPart,
-} from '../../src/client/markdown-html.ts'
+} from '../../src/client/editor/markdown-html.ts'
 
 /** Structural view of parts: html parts as [html <text>], opens/closes by kind. */
 function shape(parts: readonly HtmlPart[]): string[] {

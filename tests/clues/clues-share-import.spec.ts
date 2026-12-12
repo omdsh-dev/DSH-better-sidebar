@@ -38,7 +38,7 @@ import { removeTree } from '../temp-tree.ts'
 const NOW = '2026-10-17T00:00:00.000Z'
 const TEST_SOURCE = 'test.source'
 const TEST_TYPE = 'test.source.text'
-const FIXTURE_DIR = fileURLToPath(new URL('../fixtures/cluepack-v1/', import.meta.url))
+const FIXTURE_DIR = fileURLToPath(new URL('../fixtures/cluepack-v1', import.meta.url))
 const roots: string[] = []
 afterEach(() => {
   for (const path of roots.splice(0)) removeTree(path)

@@ -39,7 +39,7 @@ import {
   numberLabel,
   personLabel,
   type ClueResourceInfo,
-} from '../../src/client/clues/resource-summary.tsx'
+} from '../../src/client/clues/ResourceSummary.tsx'
 
 setupReactAct()
 

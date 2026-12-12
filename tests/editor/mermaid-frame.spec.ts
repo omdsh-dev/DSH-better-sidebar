@@ -13,7 +13,7 @@ import {
   renderMermaidDiagram,
   resetMermaidFrameForTests,
   setMermaidFrameTransportForTests,
-} from '../../src/client/mermaid-frame.ts'
+} from '../../src/client/editor/mermaid-frame.ts'
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><text>OK</text></svg>'
 

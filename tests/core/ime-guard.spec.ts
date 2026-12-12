@@ -35,7 +35,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { isImeComposition, isLikelyImeKey, registerImeGuard } from '../../src/client/ime-guard.ts'
+import { isImeComposition, isLikelyImeKey, registerImeGuard } from '../../src/client/shell/ime-guard.ts'
 
 /** Build a KeyboardEvent the way jsdom allows: keyCode/isComposing via defineProperty. */
 function keyEvent(

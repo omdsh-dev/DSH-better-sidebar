@@ -9,7 +9,7 @@
  * file names.
  */
 import { describe, expect, it } from 'vitest'
-import { splitTrailingLineSpec } from '../../src/client/path-line.ts'
+import { splitTrailingLineSpec } from '../../src/client/explorer/path-line.ts'
 
 describe('splitTrailingLineSpec', () => {
   it('splits a bare line spec off a relative path', () => {

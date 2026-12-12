@@ -22,9 +22,9 @@
 // @vitest-environment jsdom
 import { act } from 'react-dom/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, type GitStatusResult, type SessionScope } from '../../src/client/api.ts'
+import { api, type GitStatusResult, type SessionScope } from '../../src/client/shell/api.ts'
 import { GitLens } from '../../src/client/changes/GitLens.tsx'
-import { t } from '../../src/client/locales.ts'
+import { t } from '../../src/client/locales/index.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()

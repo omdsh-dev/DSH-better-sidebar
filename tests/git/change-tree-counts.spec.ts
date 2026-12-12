@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { buildChangeTree, sumLineCounts, type ChangeSide } from '../../src/client/changes/change-tree.ts'
-import type { GitLineCounts, GitStatusEntry } from '../../src/client/api.ts'
+import type { GitLineCounts, GitStatusEntry } from '../../src/client/shell/api.ts'
 
 /** One status entry carrying a reading on ONE side (the worktree by default).
  *  `xy` decides which bands the entry lands in; each band's tree reads its own

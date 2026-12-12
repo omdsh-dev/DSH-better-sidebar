@@ -4,7 +4,7 @@
  * reverse-proxied one) keep the route-src HTML preview.
  */
 import { describe, expect, it } from 'vitest'
-import { isDesktopShell } from '../../src/client/desktop-env.ts'
+import { isDesktopShell } from '../../src/client/shell/desktop-env.ts'
 
 describe('isDesktopShell', () => {
   it('is true for the desktop shell page origin', () => {

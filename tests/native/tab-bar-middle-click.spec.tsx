@@ -20,8 +20,8 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
-import { TabBar } from '../../src/client/TabBar.tsx'
-import type { SidebarTab } from '../../src/client/state.ts'
+import { TabBar } from '../../src/client/shell/TabBar.tsx'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
 
 function mountBar(): {
   tab0: HTMLElement

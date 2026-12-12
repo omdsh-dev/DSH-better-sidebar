@@ -22,23 +22,23 @@ import { act } from 'react-dom/test-utils'
 import { EditorView } from '@codemirror/view'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
 
 setupReactAct()
 
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   // Keep the real module: TextEditor narrows the save failure with
   // instanceof SidebarApiError.
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: { ...actual.api, fsRead: vi.fn(), fsWrite: vi.fn() },
   }
 })
-import { SidebarApiError, api } from '../../src/client/api.ts'
+import { SidebarApiError, api } from '../../src/client/shell/api.ts'
 
 const fsRead = vi.mocked(api.fsRead)
 const fsWrite = vi.mocked(api.fsWrite)

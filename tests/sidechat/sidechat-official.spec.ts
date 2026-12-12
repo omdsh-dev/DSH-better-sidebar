@@ -17,7 +17,7 @@ import {
   openOfficialSidechat,
   sidechatSourceOf,
   sidechatUsesOfficialEngine,
-} from '../../src/client/sidechat-official.tsx'
+} from '../../src/client/sidechat/SidechatOfficial.tsx'
 
 function contextWith(opts: {
   official?: string | undefined

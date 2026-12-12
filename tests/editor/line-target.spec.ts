@@ -8,7 +8,7 @@
  * consume is what keeps a stale arm from flashing a later ordinary open.
  */
 import { describe, expect, it } from 'vitest'
-import { armLineEnd, consumeLineTarget, peekLineTarget } from '../../src/client/line-target.ts'
+import { armLineEnd, consumeLineTarget, peekLineTarget } from '../../src/client/explorer/line-target.ts'
 
 describe('armLineEnd / peekLineTarget / consumeLineTarget', () => {
   it('hands the armed range to the reader without spending it', () => {

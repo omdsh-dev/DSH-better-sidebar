@@ -28,14 +28,14 @@ import {
   ContextDiagnosticsButton,
   ContextDiagnosticsHost,
   registerContextDiagnosticsUI,
-} from '../../src/client/context-diagnostics-ui.tsx'
-import { attachLocale } from '../../src/client/locales.ts'
+} from '../../src/client/shell/ContextDiagnostics.tsx'
+import { attachLocale } from '../../src/client/locales/index.ts'
 import type { Context } from '../../src/shared/context-types.ts'
 import type {
   ContextDiagnosticTarget,
   ContextDiagnostics,
   ContextDiagnosticsSnapshot,
-} from '../../src/client/context-diagnostics.ts'
+} from '../../src/client/shell/context-diagnostics.ts'
 
 setupReactAct()
 

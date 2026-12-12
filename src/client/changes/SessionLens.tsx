@@ -8,7 +8,7 @@
  * component is purely presentational.
  */
 import { useMemo, useState } from 'react'
-import { relativeTime, t } from '../locales.ts'
+import { relativeTime, t } from '../locales/index.ts'
 import type { FileOp, FileOpKind } from './ops.ts'
 import { formatBytes } from '../diff/rows.ts'
 import { Chip, Notice, StatusBadge } from '../ui/index.ts'

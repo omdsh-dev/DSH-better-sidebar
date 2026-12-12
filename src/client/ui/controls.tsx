@@ -1,6 +1,6 @@
 import { forwardRef, useId, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import clsx from 'clsx'
-import { isLikelyImeKey } from '../ime-guard.ts'
+import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import kit from './kit.module.css'
 import css from './controls.module.css'
 

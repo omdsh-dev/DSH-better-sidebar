@@ -12,7 +12,7 @@
  *   keep it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { tasksFlowAnimation } from '../../src/client/use-auto-animate.ts'
+import { tasksFlowAnimation } from '../../src/client/shell/use-auto-animate.ts'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -39,13 +39,13 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 describe('Tasks page motion', () => {
   it('keeps the FLIP library off the scaled canvas, and on the flow surfaces', () => {
-    expect(code('src/client/TasksGraph.tsx')).not.toContain('use-auto-animate')
-    expect(source('src/client/TasksTree.tsx')).toContain('useAutoAnimateRef')
-    expect(source('src/client/JobsDrawer.tsx')).toContain('useAutoAnimateRef')
+    expect(code('src/client/tasks/TasksGraph.tsx')).not.toContain('use-auto-animate')
+    expect(source('src/client/tasks/TasksTree.tsx')).toContain('useAutoAnimateRef')
+    expect(source('src/client/tasks/JobsDrawer.tsx')).toContain('useAutoAnimateRef')
   })
 
   it('keeps graph control menu items square while clipping the rounded cluster', () => {
-    const styles = source('src/client/tasks-graph.module.css')
+    const styles = source('src/client/tasks/tasks-graph.module.css')
     const controls = /\.controls \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     const button = /\.controlBtn \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     const textButton = /\.controlText \{([\s\S]*?)\n\}/.exec(styles)?.[1]
@@ -58,7 +58,7 @@ describe('Tasks page motion', () => {
   })
 
   it('gives canvas cards a mount-only CSS entrance that respects reduced motion', () => {
-    const styles = source('src/client/tasks-graph.module.css')
+    const styles = source('src/client/tasks/tasks-graph.module.css')
     const node = /\.node \{([\s\S]*?)\n\}/.exec(styles)?.[1]
     if (node === undefined) throw new Error('the .node rule must exist')
     expect(node).toContain('animation: dsh-card-in')
@@ -76,18 +76,18 @@ describe('Tasks page motion', () => {
     // The canvas tween translates cards in canvas units, so the fit's scale
     // applies to the tween exactly as it applies to the final positions — and
     // the connectors (pure functions of the boxes) travel with the cards.
-    expect(source('src/client/TasksGraph.tsx')).toContain('useTweenedLayout')
-    const tween = code('src/client/tasks-layout-tween.ts')
+    expect(source('src/client/tasks/TasksGraph.tsx')).toContain('useTweenedLayout')
+    const tween = code('src/client/tasks/tasks-layout-tween.ts')
     expect(tween).toContain('requestAnimationFrame')
     // No rect measuring in the CODE: that is exactly what makes a scaled layer
     // unrepresentable for a FLIP library.
     expect(tween).not.toContain('getBoundingClientRect')
     // The card entrance is staggered, so a revealed group cascades.
-    expect(source('src/client/TasksGraph.tsx')).toContain('animationDelay')
+    expect(source('src/client/tasks/TasksGraph.tsx')).toContain('animationDelay')
   })
 
   it('keeps the frame auto-fitted across a fold, by GLIDING rather than jumping', () => {
-    const graph = code('src/client/TasksGraph.tsx')
+    const graph = code('src/client/tasks/TasksGraph.tsx')
     // Folding must not claim the view: while the reader has not taken over, a
     // layout change glides the frame to the new fit, so an expanded group stays
     // centred and inside the panel without yanking the view.
@@ -104,14 +104,14 @@ describe('Tasks page motion', () => {
     // The library watches a container's direct children only: one host on the
     // scroll container would animate the top level and let every nested fold
     // blink. TreeLevel exists to own one per level.
-    const tree = code('src/client/TasksTree.tsx')
+    const tree = code('src/client/tasks/TasksTree.tsx')
     expect(tree).toContain('function TreeLevel')
     expect(tree).toContain('useAutoAnimateRef')
     expect(tree).toContain('<TreeLevel')
   })
 
   it('parks the motion host behind a WAAPI guard so tests and old hosts stay inert', () => {
-    const hook = source('src/client/use-auto-animate.ts')
+    const hook = source('src/client/shell/use-auto-animate.ts')
     expect(hook).toContain("typeof Element.prototype.animate !== 'function'")
     expect(hook).toContain("typeof KeyframeEffect === 'undefined'")
     expect(hook).toContain("typeof Animation === 'undefined'")

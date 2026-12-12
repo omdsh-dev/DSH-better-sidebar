@@ -9,9 +9,9 @@
  * the shape is pinned here.
  */
 import { describe, expect, it } from 'vitest'
-import { builtinTabPlugins } from '../../src/client/plugins-tabs.ts'
-import { builtinViewerPlugins } from '../../src/client/plugins-viewers.ts'
-import type { PluginEntry } from '../../src/client/plugins-shared.ts'
+import { builtinTabPlugins } from '../../src/client/shell/plugins-tabs.ts'
+import { builtinViewerPlugins } from '../../src/client/shell/plugins-viewers.ts'
+import type { PluginEntry } from '../../src/client/shell/plugins-shared.ts'
 
 /** Resolve an i18n-friendly string-or-function value (mirror of textOf). */
 function textOf(value: string | (() => string)): string {

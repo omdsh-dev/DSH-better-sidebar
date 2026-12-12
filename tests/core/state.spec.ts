@@ -6,7 +6,7 @@ import {
   resizeSplitIn, revealPaths, sanitizeState, setBottomHeight,
   splitPane, tabOpenIn, toggleBottomPanel, toggleExpanded,
   type SidebarState, type SidebarTab, type SplitNode,
-} from '../../src/client/state.ts'
+} from '../../src/client/shell/state.ts'
 
 describe('sidebar state', () => {
   const state = (): SidebarState => makeDefaultState()

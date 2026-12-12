@@ -25,13 +25,13 @@ setupReactAct()
 beforeAll(() => {
   Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true })
 })
-import { t, type CopyKey } from '../../src/client/locales.ts'
+import { t, type CopyKey } from '../../src/client/locales/index.ts'
 import { CluesTab } from '../../src/client/clues/tab/CluesTab.tsx'
-import { api as sidebarApi } from '../../src/client/api.ts'
-import { clueHelpSeen, forgetClueHelpSeen, markClueHelpSeen } from '../../src/client/clues/tab/help.tsx'
-import { clearClueCollectionDrafts } from '../../src/client/clues/windows/collect.tsx'
+import { api as sidebarApi } from '../../src/client/shell/api.ts'
+import { clueHelpSeen, forgetClueHelpSeen, markClueHelpSeen } from '../../src/client/clues/tab/Help.tsx'
+import { clearClueCollectionDrafts } from '../../src/client/clues/windows/Collect.tsx'
 import { clearClueNotice } from '../../src/client/clues/notify.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import { createWindowHost } from '../../src/client/windows/host.ts'
 import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
 import type { WindowHostController, WindowOpenOptions } from '../../src/client/windows/types.ts'

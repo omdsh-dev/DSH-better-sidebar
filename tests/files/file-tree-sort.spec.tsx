@@ -15,9 +15,9 @@ import { createElement, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { compareEntries, type SidebarFsEntry } from '../../src/host/fs/fs-tree.ts'
-import { FileTree } from '../../src/client/FileTree.tsx'
-import { TreePanel } from '../../src/client/TreePanel.tsx'
-import { DEFAULT_FILE_TREE_SORT, sortEntries, typeOf } from '../../src/client/file-tree-sort.ts'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { TreePanel } from '../../src/client/explorer/TreePanel.tsx'
+import { DEFAULT_FILE_TREE_SORT, sortEntries, typeOf } from '../../src/client/explorer/file-tree-sort.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -110,7 +110,7 @@ const { fsTrees, fsSearch, gitStatus } = vi.hoisted(() => ({
   gitStatus: vi.fn(async () => ({ isRepo: false, entries: [] })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: { fsTrees, fsSearch, gitStatus },
   downloadUrl: () => '/sidebar/file',
   isOutsideWorkspaceMessage: () => false,

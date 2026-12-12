@@ -28,8 +28,8 @@ import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
 setupReactAct()
 beforeAll(() => { Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true }) })
-import { SideCardSection, type SideCardSectionProps } from '../../src/client/SideCardSection.tsx'
-import { createSidebarStore, type SidebarStore } from '../../src/client/state.ts'
+import { SideCardSection, type SideCardSectionProps } from '../../src/client/shell/SideCardSection.tsx'
+import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
 import {
   createBetterSidebarService, type BetterSidebarService, type BetterSidebarServiceHost,
 } from '../../src/client/service.ts'
@@ -39,8 +39,8 @@ import type { ClueRuntimeApi } from '../../src/client/clues/runtime-api.ts'
 import { openClueSettings, peekClueSettingsTarget } from '../../src/client/clues/settings/navigation.ts'
 import { publishClueTask } from '../../src/client/clues/settings/runtime-state.ts'
 import { builtinClueSourcePlugins } from '../../src/client/clues/settings/source-catalog.ts'
-import { builtinTabPlugins } from '../../src/client/plugins-tabs.ts'
-import { en } from '../../src/client/locales.ts'
+import { builtinTabPlugins } from '../../src/client/shell/plugins-tabs.ts'
+import { en } from '../../src/client/locales/index.ts'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import { selectionSettingsOf, REWRITE_PROMPTS } from '../../src/shared/selection-settings.ts'
 import type { CluesSourcesCatalogResult, ClueSourceDescriptor } from '../../src/clues/types.ts'

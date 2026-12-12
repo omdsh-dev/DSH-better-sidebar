@@ -30,9 +30,9 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { registerNativeSurface } from '../../src/client/native/index.ts'
-import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 /**
  * The fake `sidebarRightTabs`, mirroring the host's two hard rules: one

@@ -5,7 +5,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { IconDownloadOutlineRegular, IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../shared/context-types.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import { ActionButton, Checkbox, Dialog, FactList, Notice } from '../ui/index.ts'
 import { exportTree, importTree, newRequestId, removeTree } from './actions.ts'
 import {

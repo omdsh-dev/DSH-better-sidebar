@@ -8,7 +8,7 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { sanitizeSvg } from '../../src/client/mermaid-sanitize.ts'
+import { sanitizeSvg } from '../../src/client/editor/mermaid-sanitize.ts'
 
 describe('sanitizeSvg', () => {
   it('keeps a benign diagram (svg + text nodes)', () => {

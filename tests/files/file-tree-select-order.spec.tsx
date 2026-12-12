@@ -16,8 +16,8 @@ import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
-import type { FileTreeSort } from '../../src/client/file-tree-sort.ts'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import type { FileTreeSort } from '../../src/client/explorer/file-tree-sort.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -37,7 +37,7 @@ const { fsTrees } = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: { fsTrees, gitStatus: async () => ({ isRepo: false, entries: [] }) },
   downloadUrl: () => '/sidebar/file',
   isOutsideWorkspaceMessage: () => false,

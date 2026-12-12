@@ -14,7 +14,7 @@
  * pinned to one root.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import type { RepositoryLabel } from './repo-labels.ts'
 import css from './changes.module.css'
 

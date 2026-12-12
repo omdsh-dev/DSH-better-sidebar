@@ -10,7 +10,7 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { DiffFiles } from '../../src/client/diff/DiffFiles.tsx'
-import { t } from '../../src/client/locales.ts'
+import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()

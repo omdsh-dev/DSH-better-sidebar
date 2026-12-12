@@ -14,7 +14,7 @@ import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree, joinChild, nameTaken } from '../../src/client/FileTree.tsx'
+import { FileTree, joinChild, nameTaken } from '../../src/client/explorer/FileTree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -32,7 +32,7 @@ const { fsCreateFile, fsMkdir, fsTrees } = vi.hoisted(() => ({
   fsTrees: vi.fn(async (_scope: unknown, paths: readonly string[]) => ({ levels: paths.map(path => listingFor(path)) })),
 }))
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees,
     fsCreateFile,

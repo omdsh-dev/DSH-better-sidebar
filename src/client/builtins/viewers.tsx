@@ -34,14 +34,14 @@
  * inventory without hardcoding (eating our own dogfood).
  */
 import { IconCodeOutlineRegular, IconPlayOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { lazyChunkComponent } from '../lazy-chunk.tsx'
+import { lazyChunkComponent } from '../shell/lazy-chunk.tsx'
 import {
   IconMarkdownOutline16,
   IconHtmlOutline16,
-} from '../icons.tsx'
+} from '../shell/icons.tsx'
 import type { ComponentType } from 'react'
 import type { FileViewerDescriptor, FileViewerProps } from '../service.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import { MediaPreview } from './media-preview.tsx'
 
 /**

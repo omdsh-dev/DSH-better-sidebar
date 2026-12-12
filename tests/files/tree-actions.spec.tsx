@@ -9,17 +9,17 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createElement, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { TreePanel } from '../../src/client/TreePanel.tsx'
+import { TreePanel } from '../../src/client/explorer/TreePanel.tsx'
 import {
   createBetterSidebarService,
   type TreeDockDescriptor,
   type TreeToolbarActionDescriptor,
 } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 // The panel's tree mounts through the host seams; a one-file answer keeps the
 // rows plain and the git-status store non-repo.
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({

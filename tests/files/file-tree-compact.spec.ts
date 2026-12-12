@@ -5,8 +5,8 @@
  * ahead of expansion so chains can extend.
  */
 import { describe, expect, it } from 'vitest'
-import type { FsEntry } from '../../src/client/api.ts'
-import { MAX_COMPACT_DEPTH, compactChain, compactLoadTargets, type CompactLevel } from '../../src/client/file-tree-compact.ts'
+import type { FsEntry } from '../../src/client/shell/api.ts'
+import { MAX_COMPACT_DEPTH, compactChain, compactLoadTargets, type CompactLevel } from '../../src/client/explorer/file-tree-compact.ts'
 
 /** A directory row; `compact` marks a singleton-dir level (host flag).
  *  `hidden` mirrors the host: dot-prefixed names are hidden rows. */

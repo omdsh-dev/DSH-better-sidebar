@@ -12,10 +12,10 @@ import { renderToString } from 'react-dom/server'
 import { createElement } from 'react'
 import '../browser-globals.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { HTML_IFRAME_SANDBOX } from '../../src/client/html-preview.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { HTML_IFRAME_SANDBOX } from '../../src/client/editor/html-preview.ts'
 import { DiffPane, HtmlRenderPreview } from '../../src/client/changes/DiffPane.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { FileViewerProps } from '../../src/client/service.ts'
 
 const CTX = {} as Context

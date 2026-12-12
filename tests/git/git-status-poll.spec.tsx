@@ -28,12 +28,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement, useEffect, type ReactNode } from 'react'
 import { act } from 'react-dom/test-utils'
-import type { GitStatusResult, SessionScope } from '../../src/client/api.ts'
+import type { GitStatusResult, SessionScope } from '../../src/client/shell/api.ts'
 
 const { gitStatus } = vi.hoisted(() => ({ gitStatus: vi.fn() }))
 
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return { ...actual, api: { ...actual.api, gitStatus } }
 })
 

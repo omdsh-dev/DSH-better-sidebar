@@ -3,7 +3,7 @@
  * editor host runs (planFirstMatch / planFsReadOutcome / decodeHead).
  */
 import { describe, expect, it } from 'vitest'
-import { decodeHead, isDirectoryReadError, planFirstMatch, planFsReadOutcome } from '../../src/client/editor-load.ts'
+import { decodeHead, isDirectoryReadError, planFirstMatch, planFsReadOutcome } from '../../src/client/editor/editor-load.ts'
 import type { FileViewerDescriptor } from '../../src/client/service.ts'
 
 const viewer = (over: Partial<FileViewerDescriptor>): FileViewerDescriptor => ({

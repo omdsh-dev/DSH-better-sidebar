@@ -11,15 +11,15 @@ import { createElement, useEffect, useState } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
 import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 setupReactAct()
 
 const fsRead = vi.fn()
-vi.mock('../../src/client/api.ts', () => {
+vi.mock('../../src/client/shell/api.ts', () => {
   class SidebarApiError extends Error {
     readonly code: string
     constructor(code: string, message: string) { super(message); this.name = 'SidebarApiError'; this.code = code }

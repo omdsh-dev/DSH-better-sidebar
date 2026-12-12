@@ -14,11 +14,11 @@ import { createElement, Profiler, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { api } from '../../src/client/api.ts'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { api } from '../../src/client/shell/api.ts'
 import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 /**
  * Diagnostics bag for the render wait below: how many `fs.trees` answers the
@@ -53,7 +53,7 @@ beforeEach(() => {
 
 // The tree mounts inside EditorHost in these scenarios, so the api seam must
 // answer without a host (the sibling FileTree specs mock it the same way).
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     // The tree lists its visible set in ONE batched call.
     fsTrees: async (_scope: unknown, paths: readonly string[]) => {

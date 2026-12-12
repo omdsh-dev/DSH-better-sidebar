@@ -17,7 +17,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import { createElement } from 'react'
-import { createSidebarStore, type SidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
 // The copy assertions below are English; pin the browser language so the
 // module-level t()/isZh() resolve en regardless of the host system locale
 // (vitest 4.1.11+/jsdom follow the OS locale — zh-CN on this machine).
@@ -29,7 +29,7 @@ beforeAll(() => {
 })
 import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
 import type { TabDescriptor } from '../../src/client/service.ts'
-import { FeatureSettingsRows, mergePluginSetting, SettingsBody, SideCardSection, type SideCardSectionProps } from '../../src/client/SideCardSection.tsx'
+import { FeatureSettingsRows, mergePluginSetting, SettingsBody, SideCardSection, type SideCardSectionProps } from '../../src/client/shell/SideCardSection.tsx'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import type { NativeGuideCatalog, NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
 import type { HostTabCatalog, HostTabEntry } from '../../src/client/native/host-tabs.ts'

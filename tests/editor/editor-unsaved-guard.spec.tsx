@@ -15,18 +15,18 @@ import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
-import { Sidebar } from '../../src/client/Sidebar.tsx'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
+import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
 import { createBetterSidebarService, type BetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, toggleBottomPanel, type SidebarStore } from '../../src/client/state.ts'
+import { allLeaves, createSidebarStore, toggleBottomPanel, type SidebarStore } from '../../src/client/shell/state.ts'
 import {
   clearEditorDirty, confirmDiscardDraft, dirtyCount, editorDirtyRevision,
   isEditorDirty, setEditorDirty, subscribeEditorDirty,
-} from '../../src/client/editor-dirty.ts'
-import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from '../../src/client/tree-mutations.ts'
-import { flushDraftBackups, readDraftBackup, registerDraftSource, scheduleDraftBackup } from '../../src/client/editor-draft-backup.ts'
+} from '../../src/client/editor/editor-dirty.ts'
+import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from '../../src/client/explorer/tree-mutations.ts'
+import { flushDraftBackups, readDraftBackup, registerDraftSource, scheduleDraftBackup } from '../../src/client/editor/editor-draft-backup.ts'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
-import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
 
 setupReactAct()
 
@@ -34,8 +34,8 @@ const fsRead = vi.fn()
 // Partial mock: only the reads this spec drives are stubbed. The sidebar shell
 // also touches `sessionPhase` / `api.sessionCwd` / the tree panel on mount, and
 // a wholesale replacement breaks them (`No "sessionPhase" export …`).
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: {

@@ -26,8 +26,8 @@ import {
   IconPlayOutlineRegular,
   StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useAutoAnimateRef } from '../use-auto-animate.ts'
-import { t } from '../locales.ts'
+import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
+import { t } from '../locales/index.ts'
 import { EmptyState, IconButton, StatusBadge } from '../ui/index.ts'
 import {
   formatMinutes,

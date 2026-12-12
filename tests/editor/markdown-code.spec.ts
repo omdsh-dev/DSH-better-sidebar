@@ -20,10 +20,10 @@
  * turns them red.
  */
 import { describe, expect, it } from 'vitest'
-import { maskCodeRegions } from '../../src/client/markdown-code.ts'
-import { rewriteLocalImageUrls } from '../../src/client/markdown-images.ts'
-import { rewriteLocalMarkdownLinks } from '../../src/client/markdown-navigation.ts'
-import type { SessionScope } from '../../src/client/api.ts'
+import { maskCodeRegions } from '../../src/client/editor/markdown-code.ts'
+import { rewriteLocalImageUrls } from '../../src/client/editor/markdown-images.ts'
+import { rewriteLocalMarkdownLinks } from '../../src/client/editor/markdown-navigation.ts'
+import type { SessionScope } from '../../src/client/shell/api.ts'
 
 const scope: SessionScope = { sessionId: 'abc', cwd: '/repo' }
 const ORIGIN = 'http://gui.origin'

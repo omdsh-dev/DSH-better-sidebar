@@ -7,13 +7,13 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import { act } from 'react-dom/test-utils'
-import { GuideGrid, NativeGuide } from '../../src/client/native/guide.tsx'
-import { GuideOrderList } from '../../src/client/native/guide-order.tsx'
+import { GuideGrid, NativeGuide } from '../../src/client/native/Guide.tsx'
+import { GuideOrderList } from '../../src/client/native/GuideOrder.tsx'
 import { createNativeGuideCatalog, mergeGuideEntries } from '../../src/client/native/guide-catalog.ts'
 import { registerNativeSurface } from '../../src/client/native/index.ts'
-import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
@@ -24,8 +24,8 @@ const settingsUpdate = vi.fn<
 >(async () => ({ value: {}, revision: 2 }))
 // Partial mock: only the write this spec drives is stubbed, everything else
 // keeps the real client.
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: {

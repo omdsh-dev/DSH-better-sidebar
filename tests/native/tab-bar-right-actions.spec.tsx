@@ -27,9 +27,9 @@ import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
-import { TabBar } from '../../src/client/TabBar.tsx'
-import { Workbench, type WorkbenchActions } from '../../src/client/split-pane.tsx'
-import type { SidebarState, SidebarTab, SplitNode } from '../../src/client/state.ts'
+import { TabBar } from '../../src/client/shell/TabBar.tsx'
+import { Workbench, type WorkbenchActions } from '../../src/client/shell/Workbench.tsx'
+import type { SidebarState, SidebarTab, SplitNode } from '../../src/client/shell/state.ts'
 
 /** The strip's right-actions wrappers (empty when nothing renders). */
 function rightActionsEls(root: ParentNode): HTMLElement[] {

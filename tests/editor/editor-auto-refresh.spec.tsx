@@ -16,15 +16,15 @@ import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import type { Context } from '../../src/shared/context-types.ts'
 import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/EditorHost.tsx'
+import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
 import { createBetterSidebarService, type EditorToolbarControls, type EditorToolbarState, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/state.ts'
+import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
 const fsRead = vi.fn()
 const changesOps = vi.fn()
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsRead: (...args: unknown[]) => fsRead(...args),
     changesOps: (...args: unknown[]) => changesOps(...args),

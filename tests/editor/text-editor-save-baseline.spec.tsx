@@ -31,17 +31,17 @@ import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { EditorView } from '@codemirror/view'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { TextEditor } from '../../src/client/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/state.ts'
+import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import type { EditorToolbarControls, EditorToolbarState, FileViewerProps } from '../../src/client/service.ts'
 
 setupReactAct()
 
 const fsWrite = vi.fn()
-vi.mock('../../src/client/api.ts', async (importOriginal) => {
+vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   // Keep the real module (the api surface and the error class); only the save
   // call is observed.
-  const actual = await importOriginal<typeof import('../../src/client/api.ts')>()
+  const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
     api: { ...actual.api, fsWrite: (...args: unknown[]) => fsWrite(...args) },
@@ -49,8 +49,8 @@ vi.mock('../../src/client/api.ts', async (importOriginal) => {
 })
 
 const { clearDraftBackup } = vi.hoisted(() => ({ clearDraftBackup: vi.fn() }))
-vi.mock('../../src/client/editor-draft-backup.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/client/editor-draft-backup.ts')>()
+vi.mock('../../src/client/editor/editor-draft-backup.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/client/editor/editor-draft-backup.ts')>()
   return { ...actual, clearDraftBackup: (...args: unknown[]) => clearDraftBackup(...args) }
 })
 

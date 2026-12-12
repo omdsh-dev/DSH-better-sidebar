@@ -19,8 +19,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
-import type { SidebarStore } from '../../src/client/state.ts'
-import { useHostFeeds } from '../../src/client/sidebar/use-host-feeds.ts'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import { useHostFeeds } from '../../src/client/shell/use-host-feeds.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()

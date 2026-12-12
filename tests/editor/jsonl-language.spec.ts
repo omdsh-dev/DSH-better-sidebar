@@ -16,7 +16,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { Language } from '@codemirror/language'
-import { languageForPath, languageKeyForExt } from '../../src/client/lang.ts'
+import { languageForPath, languageKeyForExt } from '../../src/client/editor/lang.ts'
 
 /** Every named node of the tree, in document order. */
 function nodesOf(path: string, doc: string): Array<{ name: string; from: number; to: number }> {

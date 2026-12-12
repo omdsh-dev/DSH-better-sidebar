@@ -15,8 +15,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/FileTree.tsx'
-import css from '../../src/client/sidebar.module.css'
+import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import css from '../../src/client/shell/sidebar.module.css'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -30,7 +30,7 @@ const ROOT = '/tmp/ws'
 
 const fsTrees = vi.hoisted(() => vi.fn())
 
-vi.mock('../../src/client/api.ts', () => ({
+vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTree: vi.fn(),
     fsTrees: (...args: unknown[]) => fsTrees(...args),
