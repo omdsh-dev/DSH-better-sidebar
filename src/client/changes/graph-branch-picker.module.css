@@ -4,7 +4,18 @@
 .trigger[aria-expanded='true'] { color: var(--dsw-alias-label-primary); }
 .triggerLabel { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.panel { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  /* AnchoredPopover's card is a transparent surface by contract; the caller
+     paints the card it renders inside it. Without this the graph rows show
+     through the picker (the "穿透" report). */
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2);
+}
 .search { width: 100%; }
 .list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; min-height: 0; }
 .option { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: var(--dsw-radius-sm); cursor: pointer; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxxs-11); }
