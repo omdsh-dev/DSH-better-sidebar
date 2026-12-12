@@ -4,6 +4,8 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+- **Optionally collapse the sidebar after background work finishes** ([#738](https://github.com/omdsh-dev/DSH-better-sidebar/pull/738)): enable it under Settings → Side card → General to collapse only an automatically opened column after the current session has been idle for three seconds, keeping its tabs. Unrelated feed updates do not postpone the deadline; floating or replacing the Tasks page preserves the current layout.
+
 ### Unreleased
 
 - 🏷️ **The Git panel's group count badge is back and now sizes to its digits** ([#1370](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1370)): the 0.34 section-stack refactor left the count as plain text (the `.countPill` badge style was still there, but the class was no longer applied). The count uses the badge again and no longer locks to 20px: a single digit stays the panel's 20px square badge while two to four digits grow the pill to fit, the 4px side padding is the same room the neighbouring 20px header icon button gives its 12px glyph, and the number stays centred on both axes.

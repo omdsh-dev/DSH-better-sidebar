@@ -5,11 +5,12 @@
  * jump-back). All of it reacts to the host's live feeds for the CURRENT
  * session; the sidebar shell only consumes the returned jump-back ref.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Context, SidebarJobView, SidebarSessionList } from '../../context-types.ts'
 import type { SidebarStore } from '../state.ts'
 import { isNarrowWidth } from '../breakpoints.ts'
 import { hostWebSocketUrl } from '../host-route-url.ts'
+import { isSessionActivityIdle } from '../host-activity.ts'
 import { detectNewDirectSubagent } from '../subagent-detect.ts'
 import { detectNewJob } from '../subagent-jobs.ts'
 import { clientJobs, useJobsSnapshot } from '../jobs-client.ts'
@@ -46,6 +47,28 @@ const RECONNECT_MAX_MS = 30_000
 const AUTO_OPEN_DEBOUNCE_MS = 500
 
 /**
+ * How long a conversation's activity has to STAY settled before the column
+ * the background auto-activation opened is handed back (ms). The grace window
+ * is what keeps a burst of work — a job that ends and a subagent that starts
+ * a moment later — from folding the column between two waves.
+ */
+const AUTO_COLLAPSE_IDLE_MS = 3_000
+
+/**
+ * Which column the plugin opened, so it hands back exactly that one: the
+ * session, the pane hosting it (`dock` — the column `toggleExpanded` folds;
+ * a `float` pane is the reader's own detached page), and the tab that was
+ * activated in it. Read from the host's `commandTarget`, which is the ONLY
+ * authority on the binding: the plugin cannot infer the pane or tab id it
+ * just landed in.
+ */
+interface AutoCollapseTarget {
+  readonly sessionId: string
+  readonly host: 'dock' | 'float'
+  readonly tabId: string | undefined
+}
+
+/**
  * The native column's public face, as this module reaches it. Every reader
  * acts on the session whose surface is MOUNTED (the controller reads its
  * binding), which is why both gates below are gated on the target session
@@ -56,7 +79,12 @@ interface NativeColumnFace {
   toggleExpanded?: () => void
   /** The active tab of the active pane (`ISidebarRight.active`): which page the
    *  reader is looking at. Absent on a host older than the reader gate. */
-  active?: () => { kind?: string } | undefined
+  active?: () => { id?: string; kind?: string } | undefined
+  /** The host's own binding for the column it would act on (`commandTarget`):
+   *  the session, pane host, and active tab id. Absent on an older host. */
+  commandTarget?: (element?: Element | null) => AutoCollapseTarget | undefined
+  /** Whether that binding still describes the same mounted column. */
+  isTargetCurrent?: (target: AutoCollapseTarget) => boolean
 }
 
 /**
@@ -108,13 +136,17 @@ interface NativeColumnFace {
  *   column the reader is using, parks on narrow viewports); `false` for the
  *   explicit topology jump-back, which is a user gesture and always leaves the
  *   column as the host expanded it.
+ * @returns the column this activation OPENED and may therefore hand back
+ *   later (the opt-in auto-collapse), or `undefined` when the plugin owns
+ *   nothing here: a gated (dot-only) activation, a narrow park, a jump-back,
+ *   or a column the reader had already expanded.
  */
 function activateTasksPage(
   ctx: Context,
   store: SidebarStore,
   sessionId: string,
   options: { background: boolean },
-): void {
+): AutoCollapseTarget | undefined {
   const column = ctx.get('sidebarRight') as unknown as NativeColumnFace | undefined
   // The face acts on the MOUNTED session: both gates below are only meaningful
   // (and only safe) when the activation targets the one on screen. "On screen"
@@ -133,17 +165,29 @@ function activateTasksPage(
       // The dot belongs to the session the work is in, which is the current
       // one (the gate above proved this seat is the mounted session).
       store.markUnread('subagent')
-      return
+      return undefined
     }
   }
+  const wasCollapsed = column?.isExpanded?.() === false
   const park = options.background
     && onScreen
     && isNarrowWidth(window.innerWidth)
     // Only a column the user had COLLAPSED is put back: an expanded one is in
     // use, and closing it under the user would be worse than the takeover.
-    && column?.isExpanded?.() === false
+    && wasCollapsed
   ctx.get('betterSidebar')?.openTab({ type: 'subagent', title: t('subagent') })
   if (park) column?.toggleExpanded?.()
+  // Ownership is only ever taken for a column this call pulled open on a wide
+  // viewport: the park is waiting behind the reader's own expand control, and
+  // a column that was already expanded belongs to whoever expanded it.
+  if (!options.background || !onScreen || park || !wasCollapsed) return undefined
+  if (column?.isExpanded?.() !== true) return undefined
+  const target = column.commandTarget?.(null)
+  // `active()` reports the pane the column is showing, which may be a floated
+  // page, while `toggleExpanded` folds the DOCK: the target must be the dock
+  // pane of THIS session showing the very tab this call activated.
+  if (target?.host !== 'dock' || target.sessionId !== sessionId) return undefined
+  return target.tabId === column.active?.()?.id ? target : undefined
 }
 
 export function useHostFeeds(feeds: {
@@ -153,6 +197,15 @@ export function useHostFeeds(feeds: {
   sessionId: string | undefined
 }): { subagentJumpRef: { current: string | undefined } } {
   const { ctx, store, sessionList, sessionId } = feeds
+
+  /**
+   * The column the background auto-activation opened and has not handed back
+   * yet, plus the opt-in that governs whether it ever will. State (not a ref)
+   * because the deadline effect below must re-run when ownership is taken at
+   * an otherwise identical render.
+   */
+  const [autoCollapseTarget, setAutoCollapseTarget] = useState<AutoCollapseTarget | undefined>()
+  const autoCollapseEnabled = store.getPrefs().autoCollapseAfterIdle
 
   /**
    * Agent opens push: subscribe to the host's `sidebar_open` requests for
@@ -310,7 +363,8 @@ export function useHostFeeds(feeds: {
       if (!store.getPrefs().autoOpenSubagent) return
       if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth)) return
       if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false) return
-      activateTasksPage(ctx, store, sessionId, { background: true })
+      const target = activateTasksPage(ctx, store, sessionId, { background: true })
+      if (target !== undefined && store.getPrefs().autoCollapseAfterIdle) setAutoCollapseTarget(target)
     }, AUTO_OPEN_DEBOUNCE_MS)
     autoOpenPendingRef.current = { baseline, timer }
   }, [sessionList, sessionId, store, ctx])
@@ -381,7 +435,8 @@ export function useHostFeeds(feeds: {
     if (!store.getPrefs().autoOpenJobs) return
     if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth)) return
     if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false) return
-    activateTasksPage(ctx, store, sessionId, { background: true })
+    const target = activateTasksPage(ctx, store, sessionId, { background: true })
+    if (target !== undefined && store.getPrefs().autoCollapseAfterIdle) setAutoCollapseTarget(target)
   }, [jobsService, jobsSnapshot, sessionId, store, ctx])
 
   /**
@@ -403,6 +458,56 @@ export function useHostFeeds(feeds: {
     subagentJumpRef.current = undefined
     activateTasksPage(ctx, store, sessionId, { background: false })
   }, [sessionId, store, ctx])
+
+  /**
+   * Auto-collapse (opt-in): the column {@link activateTasksPage} opened for
+   * background activity is handed back once THIS conversation's own activity
+   * has settled — no live job and no running direct subagent — and has stayed
+   * settled for the whole grace window. The deadline is computed OUTSIDE the
+   * effect: a push about another session must not restart the timer, while a
+   * push about this one (a fresh job, a subagent starting) clears it.
+   *
+   * The timer re-verifies everything it can: the reader may have switched
+   * sessions, turned the opt-in off, started more work, or taken the column
+   * over (another tab, a float, a manual collapse — which is theirs to keep).
+   * Only the dock pane still showing the tab this activation opened is ever
+   * folded, and the tab itself stays open, so nothing is lost by folding.
+   */
+  const autoCollapseIdle = autoCollapseTarget !== undefined
+    && isSessionActivityIdle(
+      sessionList,
+      autoCollapseTarget.sessionId,
+      jobsSnapshot.rows[autoCollapseTarget.sessionId],
+    )
+  useEffect(() => {
+    if (autoCollapseTarget === undefined) return
+    // The opt-in can be switched off while armed, and a session switch makes
+    // the arm stale: either way the plugin stops owning the column at once.
+    if (!autoCollapseEnabled || autoCollapseTarget.sessionId !== sessionId) {
+      setAutoCollapseTarget(undefined)
+      return
+    }
+    if (!autoCollapseIdle) return
+    const timer = window.setTimeout(() => {
+      setAutoCollapseTarget(undefined)
+      if (mountedSessionId(ctx) !== autoCollapseTarget.sessionId) return
+      if (!store.getPrefs().autoCollapseAfterIdle) return
+      if (!isSessionActivityIdle(
+        ctx.sessions.list.getSnapshot(),
+        autoCollapseTarget.sessionId,
+        jobsService?.state.getSnapshot().rows[autoCollapseTarget.sessionId],
+      )) return
+      const column = ctx.get('sidebarRight') as unknown as NativeColumnFace | undefined
+      if (column?.isExpanded?.() !== true) return
+      // The reader moved the column onto another page (or to another pane):
+      // the column is theirs again, so the fold is dropped.
+      if (column.active?.()?.kind !== 'subagent') return
+      if (column.active?.()?.id !== autoCollapseTarget.tabId) return
+      if (column.isTargetCurrent?.(autoCollapseTarget) !== true) return
+      column.toggleExpanded?.()
+    }, AUTO_COLLAPSE_IDLE_MS)
+    return () => { window.clearTimeout(timer) }
+  }, [autoCollapseTarget, autoCollapseEnabled, autoCollapseIdle, sessionId, jobsService, ctx, store])
 
   return { subagentJumpRef }
 }
