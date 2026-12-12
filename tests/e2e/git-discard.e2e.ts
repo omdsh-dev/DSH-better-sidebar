@@ -108,6 +108,10 @@ test('the unstaged row discards only its worktree change, and only after confirm
     expect(stageBox, 'the stage button has no box').not.toBeNull()
     expect(discardBox!.x + discardBox!.width, 'discard must sit left of stage').toBeLessThanOrEqual(stageBox!.x)
     expect(Math.abs(discardBox!.y - stageBox!.y), 'the pair shares one band').toBeLessThan(2)
+    // One cluster, not two controls: the pair closes the row's 6px flex gap to
+    // 2px (a stale 6px is what the review flagged), and both 20px boxes match.
+    expect(stageBox!.x - (discardBox!.x + discardBox!.width), 'the pair must read as one cluster').toBeLessThanOrEqual(3)
+    expect(Math.abs(discardBox!.width - stageBox!.width), 'both actions keep the same box').toBeLessThan(1)
 
     // The untracked row keeps its single stage action.
     const untracked = page.locator('[data-group="unstaged"] [data-row="docs/notes.md"]')
