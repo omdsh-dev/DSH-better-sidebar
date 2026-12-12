@@ -1095,19 +1095,17 @@ export function ClueBrowser(props: ClueBrowserProps): ReactNode {
                     onSubmitQuery()
                   }
                 }}
+                onClear={() => { setQuery(''); setView({ kind: 'list' }); queryInputRef.current?.focus() }}
+                clearLabel={t('clueClearSearch')}
                 trailing={query !== ''
                   ? (
-                    <>
-                      <button type="button" className={css.clearSearch} aria-label={t('clueClearSearch')} title={t('clueClearSearch')}
-                        onClick={() => { setQuery(''); setView({ kind: 'list' }); queryInputRef.current?.focus() }}>
-                        <IconCloseOutlineRegular size={12} />
-                      </button>
-                      <button type="button" className={css.querySubmit} onClick={onSubmitQuery}
-                        aria-label={looksLikeResource(query.trim()) ? t('clueBrowserResolveAction') : t('clueBrowserSearchAction')}
-                        title={looksLikeResource(query.trim()) ? t('clueBrowserResolveAction') : t('clueBrowserSearchAction')}>
-                        <IconChevronRightOutlineRegular size={14} />
-                      </button>
-                    </>
+                    <IconButton
+                      size="xs"
+                      className={css.querySubmit}
+                      icon={<IconChevronRightOutlineRegular size={14} />}
+                      label={looksLikeResource(query.trim()) ? t('clueBrowserResolveAction') : t('clueBrowserSearchAction')}
+                      onClick={onSubmitQuery}
+                    />
                   )
                   : undefined}
               />

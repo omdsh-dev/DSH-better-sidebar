@@ -91,14 +91,14 @@ export function SourceCatalogBody(props: SourceCatalogBodyProps = {}) {
     return (
       <div key={entry.id} className={css.pluginEntry} data-clue-source-plugin={entry.id}>
         <div className={css.pluginEntryHead}>
-          <button
-            type="button"
+          <ActionButton
+            variant="link"
             className={css.pluginName}
             aria-label={`${t('openPlugin')}: ${name}`}
             onClick={() => { jump(entry) }}
           >
             {name}
-          </button>
+          </ActionButton>
           <span className={css.pluginEntryActions}>
             <ActionButton
               type="button"

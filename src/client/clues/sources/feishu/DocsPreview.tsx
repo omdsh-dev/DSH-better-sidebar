@@ -316,8 +316,9 @@ function ReadPreview(props: {
       {collapsible && (
         <p className={css.hint} data-feishu-docs-truncated="">
           {labels.contentTruncated}{' '}
-          <button
-            type="button"
+          <ActionButton
+            variant="link"
+            size="xs"
             className={css.linkButton}
             data-feishu-docs-expand=""
             aria-expanded={expanded}
@@ -325,7 +326,7 @@ function ReadPreview(props: {
             onClick={() => { setExpanded(current => !current) }}
           >
             {expanded ? labels.showLess : labels.showFullContent}
-          </button>
+          </ActionButton>
         </p>
       )}
       {fragmentNote !== undefined && (

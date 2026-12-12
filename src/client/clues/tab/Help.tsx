@@ -1,16 +1,13 @@
 /** The three-step clue guide in the host's accessible modal layer. */
 import { type ReactNode } from 'react'
-import clsx from 'clsx'
-import { Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import {
   IconContextInjectionOutlineRegular,
   IconFolderOpenRegular,
   IconLinkOutlineRegular,
   IconPaperPlaneOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { ActionButton } from '../../ui/index.ts'
+import { ActionButton, Dialog } from '../../ui/index.ts'
 import { t } from '../../locales/index.ts'
-import design from '../../ui/design.module.css'
 import css from './help.module.css'
 
 export interface ClueHelpOverlayProps { onClose(): void }
@@ -29,14 +26,14 @@ export function forgetClueHelpSeen(): void {
 
 export function ClueHelpOverlay({ onClose }: ClueHelpOverlayProps): ReactNode {
   return (
-    <Modal
+    <Dialog
       open
       onClose={onClose}
       title={t('clueHelpTitle')}
       closeLabel={t('clueHelpClose')}
-      className={clsx(design.surface, css.guideDialog)}
+      size="md"
+      className={css.guideDialog}
       contentClassName={css.guideContent}
-      backdropBlur={false}
       footer={(
         <ActionButton variant="primary" size="sm" onClick={onClose}>
           {t('clueHelpDone')}
@@ -75,6 +72,6 @@ export function ClueHelpOverlay({ onClose }: ClueHelpOverlayProps): ReactNode {
           <span>{t('clueHelpPackBody')}</span>
         </p>
       </section>
-    </Modal>
+    </Dialog>
   )
 }

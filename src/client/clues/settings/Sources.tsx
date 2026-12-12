@@ -224,9 +224,10 @@ export function ClueSourcesPanel(props: ClueSourcesPanelProps) {
         >
           <span className={css.surfaceSegmented} role="radiogroup" aria-label={t('clueWindowSurfaceTitle')}>
             {(['sidebar', 'floating'] as const).map(option => (
-              <button
+              <ActionButton
                 key={option}
-                type="button"
+                variant="ghost"
+                size="sm"
                 role="radio"
                 data-clue-window-surface={option}
                 aria-checked={windowSurface === option}
@@ -234,7 +235,7 @@ export function ClueSourcesPanel(props: ClueSourcesPanelProps) {
                 onClick={() => { props.onChangeWindowSurface?.(option) }}
               >
                 {t(option === 'sidebar' ? 'clueWindowSurfaceSidebar' : 'clueWindowSurfaceFloating')}
-              </button>
+              </ActionButton>
             ))}
           </span>
           {writeErrors[surfaceErrorKey] !== undefined && (

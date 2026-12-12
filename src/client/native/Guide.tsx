@@ -22,6 +22,7 @@ import type { HostShellCatalog } from '../terminal/terminal-client.ts'
 import type { SidebarStore } from '../shell/state.ts'
 import type { BetterSidebarService } from '../service.ts'
 import { t } from '../locales/index.ts'
+import { IconButton } from '../ui/index.ts'
 import { forkOfficialSidechat, officialSidechatAddress, officialSidechatInstalled, sidechatSourceOf } from '../sidechat/SidechatOfficial.tsx'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './guide-catalog.ts'
 import { columnsForWidth, computeGuideLayout, moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
@@ -172,17 +173,16 @@ function TerminalMenu(props: {
         onOpen(entry, { shellPath: id })
       }}
       anchor={(
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           className={css.cardMenuButton}
           data-guide-shell-menu="true"
-          aria-label={t('terminal')}
+          icon={<IconEllipsisOutlineRegular size={14} />}
+          label={t('terminal')}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => { setOpen(value => !value) }}
-        >
-          <IconEllipsisOutlineRegular size={14} />
-        </button>
+        />
       )}
     />
   )

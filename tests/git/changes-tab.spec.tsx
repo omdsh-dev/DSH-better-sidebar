@@ -246,7 +246,8 @@ describe('ChangesTab', () => {
       // private hashed classes, which go stale on every host upgrade (#1098).
       expect(tabs.className).toContain('lensTabs')
       expect(tabs.className).not.toContain('wSkVaW')
-      expect(git.className).toContain('lensTab')
+      expect(tabs.dataset.variant).toBe('underline')
+      expect(git.className).toContain('tabUnderline')
       const panels = (): HTMLElement[] => [...container.querySelectorAll<HTMLElement>('[role="tabpanel"]')]
       const selected = (button: HTMLButtonElement): void => {
         expect(button.getAttribute('aria-selected')).toBe('true')
@@ -907,11 +908,12 @@ describe('ChangesTab', () => {
 
       const changes = scroller!.querySelector('[data-scm-section="changes"]')
       const graph = scroller!.querySelector('[data-scm-section="graph"]')
-      // The repo / worktree pickers moved into More Actions (#944), so the
-      // Graph section's branch filter is the only select left in the lens.
-      const selects = [...container.querySelectorAll('select')]
-      expect(selects).toHaveLength(1)
-      expect(graph!.contains(selects[0]!)).toBe(true)
+      // The repo / worktree pickers moved into More Actions (#944), and the
+      // Graph section's branch filter now uses ui/SelectMenu (no raw <select>).
+      expect([...container.querySelectorAll('select')]).toHaveLength(0)
+      const branchFilter = container.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${t('graphBranchFilter')}"]`)
+      expect(branchFilter).not.toBeNull()
+      expect(graph!.contains(branchFilter!)).toBe(true)
       const message = changes!.querySelector('[data-message-box]')
       const unstaged = changes!.querySelector('[data-group="unstaged"]')
       expect(message!.querySelector('textarea')).not.toBeNull()

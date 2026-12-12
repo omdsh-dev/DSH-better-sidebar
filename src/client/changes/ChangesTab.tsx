@@ -22,7 +22,7 @@
  * git lens has no use for the session event log (and the shared git-status
  * store owns its own poller).
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SidebarSessionEvent } from '../../shared/context-types.ts'
 import type { TabComponentProps } from '../service.ts'
@@ -30,7 +30,7 @@ import { t } from '../locales/index.ts'
 import { api, type SessionScope } from '../shell/api.ts'
 import { usePolling } from '../shell/use-polling.ts'
 import type { SidebarDiffRef } from '../shell/state.ts'
-import { IconButton, Notice } from '../ui/index.ts'
+import { IconButton, Notice, Tabs } from '../ui/index.ts'
 import { GitLens } from './GitLens.tsx'
 import { CommitDetails, type CommitFileChange, type CommitInfo } from './CommitDetails.tsx'
 import type { GraphDetailsSelection } from './GitGraphSection.tsx'
@@ -213,23 +213,6 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
     patchMeta({ lens: next })
   }
 
-  /** The strip's roving focus: the arrows wrap between the two lenses and
-   *  Home/End jump to the ends, the same keys the host's conversation tabs
-   *  answer. Selection follows focus (automatic activation). */
-  const onLensKeyDown = (event: KeyboardEvent<HTMLButtonElement>, value: Lens): void => {
-    const next: Lens | null = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
-      ? (value === 'git' ? 'session' : 'git')
-      : event.key === 'Home' ? 'git'
-        : event.key === 'End' ? 'session'
-          : null
-    if (next === null) return
-    event.preventDefault()
-    chooseLens(next)
-    event.currentTarget.parentElement
-      ?.querySelector<HTMLButtonElement>(`[id="${lensId}-${next}"]`)
-      ?.focus()
-  }
-
   /** Preview one git change (worktree file or commit) from the Git lens. */
   const previewGit = (ref: SidebarDiffRef): void => {
     setSelection({ kind: 'git', ref })
@@ -266,28 +249,19 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
   return (
     <div className={css.root}>
       <div className={css.head}>
-        {/* The host conversation page's underline tabs, drawn from theme
-            tokens in this tab's own sheet: the host's Tabs is not a public
-            component, and borrowing its hashed CSS-module classes broke on
-            host upgrades (#1098). */}
-        <div className={css.lensTabs} role="tablist" aria-label={t('changes')}>
-          {(['git', 'session'] as const).map(value => (
-            <button
-              key={value}
-              id={`${lensId}-${value}`}
-              type="button"
-              role="tab"
-              aria-selected={lens === value}
-              aria-controls={`${lensId}-${value}-panel`}
-              tabIndex={lens === value ? 0 : -1}
-              className={css.lensTab}
-              onClick={() => { chooseLens(value) }}
-              onKeyDown={event => { onLensKeyDown(event, value) }}
-            >
-              {t(value === 'git' ? 'changesGitLens' : 'changesSessionLens')}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          variant="underline"
+          className={css.lensTabs}
+          ariaLabel={t('changes')}
+          value={lens}
+          onChange={(next) => { if (next === 'git' || next === 'session') chooseLens(next) }}
+          options={(['git', 'session'] as const).map(value => ({
+            value,
+            id: `${lensId}-${value}`,
+            controls: `${lensId}-${value}-panel`,
+            label: t(value === 'git' ? 'changesGitLens' : 'changesSessionLens'),
+          }))}
+        />
         {/* The Git lens refreshes from its own Changes header (#944); only the
             session lens needs the tab-level action. */}
         {lens === 'session' && <IconButton

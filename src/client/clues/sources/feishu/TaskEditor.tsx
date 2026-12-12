@@ -198,8 +198,9 @@ function TimeField(props: {
   if (time === null) {
     return (
       <Field label={label} data-feishu-task-field={field}>
-        <button
-          type="button"
+        <ActionButton
+          variant="link"
+          size="xs"
           className={css.linkButton}
           data-feishu-task-set-time={field}
           aria-label={`${label}: ${labels.setTime}`}
@@ -207,7 +208,7 @@ function TimeField(props: {
           onClick={() => { onChange({ timestamp: String(Date.now()), isAllDay: false }) }}
         >
           {labels.setTime}
-        </button>
+        </ActionButton>
       </Field>
     )
   }

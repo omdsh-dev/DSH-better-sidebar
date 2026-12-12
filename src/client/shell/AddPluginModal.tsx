@@ -20,15 +20,14 @@
  * in SideCardSection); the modal itself mounts only while open.
  */
 import { useState, type ReactNode } from 'react'
-import { Modal, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { BetterSidebarService } from '../service.ts'
 import { PLUGIN_TOPIC_URL, type PluginEntry } from './plugins-shared.ts'
 import { builtinTabPlugins } from './plugins-tabs.ts'
 import { builtinViewerPlugins } from './plugins-viewers.ts'
-import { ActionButton, TextInput } from '../ui/index.ts'
+import { ActionButton, Dialog, TextInput } from '../ui/index.ts'
 import { t } from '../locales/index.ts'
 import css from './side-card-section.module.css'
-import design from '../ui/design.module.css'
 
 /** Which extension point the modal is adding a plugin for. */
 export type PluginKind = 'tab' | 'viewer'
@@ -108,14 +107,14 @@ export function PluginListBody(props: { service: BetterSidebarService; kind: Plu
             jump button: as an anchor it would be caught by the
             document-capture link takeover (which ignores
             target=_blank) and land in the sidebar browser. */}
-        <button
-          type="button"
+        <ActionButton
+          variant="link"
           className={css.pluginName}
           aria-label={`${t('openPlugin')}: ${name}`}
           onClick={() => { jump(entry) }}
         >
           {name}
-        </button>
+        </ActionButton>
         <span className={css.pluginEntryActions}>
           <ActionButton
             type="button"
@@ -188,12 +187,13 @@ export function PluginListBody(props: { service: BetterSidebarService; kind: Plu
 export function AddPluginModal(props: { service: BetterSidebarService; onClose: () => void; kind: PluginKind }) {
   const { service, onClose, kind } = props
   return (
-    <Modal
+    <Dialog
       open
       onClose={onClose}
       title={kind === 'tab' ? t('addPluginsTabCard') : t('addPluginsViewerCard')}
       closeLabel={t('close')}
-      className={`${design.surface} ${css.pluginModal}`}
+      size="lg"
+      className={css.pluginModal}
       contentClassName={css.dialogContent}
       footer={(
         <ActionButton onClick={onClose}>
@@ -202,6 +202,6 @@ export function AddPluginModal(props: { service: BetterSidebarService; onClose: 
       )}
     >
       <PluginListBody service={service} kind={kind} />
-    </Modal>
+    </Dialog>
   )
 }

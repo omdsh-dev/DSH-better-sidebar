@@ -496,7 +496,7 @@ export function SharePage(props: OpenShareWindowOptions): ReactNode {
           {preview !== null && (
             <section className={css.summary} aria-label={t('clueSharePreview')}>
               <div className={css.actions}>
-                <button type="button" className={css.action} disabled={busy} onClick={() => { void runInspect() }}>{t('clueShareInspect')}</button>
+                <ActionButton size="sm" className={css.action} disabled={busy} onClick={() => { void runInspect() }}>{t('clueShareInspect')}</ActionButton>
               </div>
               <div className={css.summaryRow}>
                 <span>{t('clueSharePackCount', { n: preview.totals.packs })}</span>
@@ -543,6 +543,7 @@ export function SharePage(props: OpenShareWindowOptions): ReactNode {
               <input
                 className={css.fileInput}
                 type="file"
+                hidden
                 accept=".cluepack,application/zip"
                 disabled={busy}
                 onChange={(event) => {

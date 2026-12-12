@@ -52,7 +52,8 @@ function stubWidths(host: number, content: number): void {
   })
 }
 
-afterEach(() => { vi.restoreAllMocks(); restoreWidths() })
+const cleanups: (() => void)[] = []
+afterEach(() => { while (cleanups.length > 0) cleanups.pop()!(); vi.restoreAllMocks(); restoreWidths() })
 
 const CWD = 'C:/work'
 const ADMIN = 'C:/work-admin'
@@ -64,13 +65,26 @@ const flush = async (): Promise<void> => { await act(async () => { await Promise
 const chips = (container: HTMLElement): HTMLButtonElement[] =>
   [...container.querySelectorAll<HTMLButtonElement>('[data-scm-repos] [data-scm-repo]')]
 
-const picker = (container: HTMLElement): HTMLSelectElement => {
-  const node = container.querySelector<HTMLSelectElement>('[data-scm-repos] select[aria-label="' + t('gitRepository') + '"]')
+const picker = (container: HTMLElement): HTMLButtonElement => {
+  const node = container.querySelector<HTMLButtonElement>('[data-scm-repos] button[aria-haspopup="menu"][aria-label="' + t('gitRepository') + '"]')
   if (node === null) throw new Error('repository select missing')
   return node
 }
 
-const options = (node: HTMLSelectElement): HTMLOptionElement[] => [...node.options].filter(option => !option.disabled)
+const openPickerItems = (node: HTMLButtonElement): HTMLButtonElement[] => {
+  act(() => { node.click() })
+  return [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+}
+
+const enabledOptions = (node: HTMLButtonElement): HTMLButtonElement[] =>
+  openPickerItems(node).filter(option => !option.disabled && option.getAttribute('aria-disabled') !== 'true')
+
+const pickOption = async (container: HTMLElement, label: string): Promise<void> => {
+  const items = openPickerItems(picker(container))
+  const target = items.find(item => item.textContent?.trim() === label)
+  if (target === undefined) throw new Error(`repository option not found: ${label}`)
+  await act(async () => { target.click() })
+}
 
 /** One container-workspace snapshot: the resolved root plus every discovered root. */
 const snapshot = (root: string, repositories: string[]): GitStatusResult =>
@@ -101,6 +115,7 @@ async function mount(options: {
     <GitLens scope={{ sessionId: options.sessionId, cwd: CWD }} visible
       selectedRef={null} onOpenFile={() => {}} onPreview={() => {}} />,
   )
+  cleanups.push(() => { view.unmount() })
   await flush()
   await flush()
   return { ...view, scopes }
@@ -136,25 +151,26 @@ it('renders chips while the natural row fits and re-pins the scope', async () =>
   expect(after.map(button => button.dataset.active)).toEqual([undefined, 'true', undefined])
 })
 
-it('switches the same list to a native select when the row does not fit', async () => {
+it('switches the same list to a SelectMenu when the row does not fit', async () => {
   const view = await mount({ sessionId: 'scm-repos-narrow', widths: { host: 120, content: 300 } })
   expect(chips(view.container)).toEqual([])
   const node = picker(view.container)
-  expect(node.value).toBe(CWD)
+  expect(node.title).toBe(CWD)
   const caption = node.closest('[data-scm-repos]')!.querySelector('span')
   expect(caption?.textContent).toBe(t('gitRepository'))
-  expect(options(node).map(option => option.textContent)).toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
+  expect(enabledOptions(node).map(option => option.textContent)).toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
+  act(() => { node.click() })
 
-  await act(async () => { node.value = ADMIN; node.dispatchEvent(new Event('change', { bubbles: true })) })
+  await pickOption(view.container, 'work-admin (C:\\)')
   await flush()
   await flush()
   expect(view.scopes.at(-1)?.repoRoot).toBe(ADMIN)
-  expect(picker(view.container).value).toBe(ADMIN)
+  expect(picker(view.container).title).toBe(ADMIN)
 })
 
 it('folds separator, trailing slash and case when naming the current checkout', async () => {
   const view = await mount({ sessionId: 'scm-repos-spelling', repositories: ['C:\\WORK\\', ADMIN], widths: { host: 120, content: 300 } })
-  expect(picker(view.container).value).toBe('C:\\WORK\\')
+  expect(picker(view.container).title).toBe('C:\\WORK\\')
 })
 
 it('renders no switcher for a single-repository workspace', async () => {
@@ -165,7 +181,7 @@ it('renders no switcher for a single-repository workspace', async () => {
 
 it('labels deeper repositories with their relative parent', async () => {
   const view = await mount({ sessionId: 'scm-repos-labels', repositories: [CWD, DEEP_A, DEEP_B], widths: { host: 120, content: 300 } })
-  expect(options(picker(view.container)).map(option => option.textContent))
+  expect(enabledOptions(picker(view.container)).map(option => option.textContent))
     .toEqual(['work', 'alpha (pack)', 'beta (pack)'])
 })
 
@@ -182,17 +198,15 @@ it('shows the server-fallback root as a disabled stand-in, never as a silent fir
     resolvedRoot: scope => scope.repoRoot === ADMIN ? FALLBACK : (scope.repoRoot ?? CWD),
     widths: { host: 120, content: 300 },
   })
-  await act(async () => {
-    const node = picker(view.container)
-    node.value = ADMIN
-    node.dispatchEvent(new Event('change', { bubbles: true }))
-  })
+  await pickOption(view.container, 'work-admin (C:\\)')
   await flush()
   await flush()
   const node = picker(view.container)
-  expect(node.value).toBe(FALLBACK)
-  const standIn = node.selectedOptions[0]!
-  expect(standIn.disabled).toBe(true)
-  expect(standIn.textContent).toBe('checkout (elsewhere)')
-  expect(options(node).map(option => option.value)).toEqual([CWD, ADMIN, DOCS])
+  expect(node.title).toBe(FALLBACK)
+  expect(node.textContent).toBe('checkout (elsewhere)')
+  const items = openPickerItems(node)
+  const standIn = items.find(item => item.textContent === 'checkout (elsewhere)')!
+  expect(standIn.disabled || standIn.getAttribute('aria-disabled') === 'true').toBe(true)
+  const enabled = items.filter(item => !item.disabled && item.getAttribute('aria-disabled') !== 'true')
+  expect(enabled.map(option => option.textContent)).toEqual(['work', 'work-admin (C:\\)', 'work-docs (C:\\)'])
 })

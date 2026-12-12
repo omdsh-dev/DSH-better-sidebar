@@ -47,6 +47,7 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   IconChevronRightOutlineRegular,
+  IconCloseOutlineRegular,
   IconInspectOutlineRegular,
   IconLayersOutlineRegular,
   IconLinkOutlineRegular,
@@ -54,7 +55,6 @@ import {
   IconPersonalizationOutlineRegular,
   IconPlusOutlineRegular,
   IconSettingsOutlineRegular,
-  Modal,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 import { SelectionSettingsPanel } from '../sidechat/SelectionSettings.tsx'
@@ -119,7 +119,7 @@ import type {
   ConnectionStatusProjection,
   DependencyStatus,
 } from '../../clues/runtime/types.ts'
-import { ActionButton, IconButton, NumberInput, SelectMenu, SettingRow, Tabs, TextArea, TextInput, ToggleSwitch } from '../ui/index.ts'
+import { ActionButton, Dialog, IconButton, NumberInput, SelectMenu, SettingRow, Tabs, TextArea, TextInput, ToggleSwitch } from '../ui/index.ts'
 import css from './side-card-section.module.css'
 import design from '../ui/design.module.css'
 
@@ -647,15 +647,14 @@ function PatternsRow(props: {
           {patterns.map((pattern, index) => (
             <span key={`${pattern}:${index}`} className={css.patternsChip}>
               {pattern}
-              <button
-                type="button"
+              <IconButton
+                size="xs"
                 className={css.patternsChipRemove}
-                aria-label={`${t('explorerExcludeRemove')} ${pattern}`}
+                icon={<IconCloseOutlineRegular size={12} />}
+                label={`${t('explorerExcludeRemove')} ${pattern}`}
                 title={t('explorerExcludeRemove')}
                 onClick={() => { onPatterns?.(toggle, patterns.filter((_, at) => at !== index)) }}
-              >
-                ×
-              </button>
+              />
             </span>
           ))}
         </div>
@@ -1868,8 +1867,8 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
             disclosure row owns them, and the rows only appear on request. */}
         {hostTabEntries.length > 0 && (
           <div className={css.hostGroup}>
-            <button
-              type="button"
+            <ActionButton
+              variant="ghost"
               className={css.hostToggle}
               data-host-tabs-toggle="true"
               aria-expanded={hostTabsOpen}
@@ -1881,7 +1880,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
               />
               <span className={css.hostToggleLabel}>{t('settingsHostTabsTitle')}</span>
               <span className={css.count}>{hostTabEntries.length}</span>
-            </button>
+            </ActionButton>
             {hostTabsOpen && (
               <>
                 <p className={css.hostHint}>{t('settingsHostTabsDesc')}</p>
@@ -2102,29 +2101,30 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
               <SettingRow label={t('settingsGuideAlignTitle')} description={t('settingsGuideAlignDesc')} className={css.row}>
                 <span className={css.segmented} role="radiogroup" aria-label={t('settingsGuideAlignTitle')}>
                   {(['center', 'top'] as const).map(value => (
-                    <button
+                    <ActionButton
                       key={value}
-                      type="button"
+                      variant="ghost"
+                      size="sm"
                       role="radio"
                       className={clsx(css.segment, prefs.guideAlign === value && css.segmentOn)}
                       aria-checked={prefs.guideAlign === value}
                       onClick={() => { applyPref({ guideAlign: value }, 'pref:guideAlign') }}
                     >
                       {t(value === 'center' ? 'settingsGuideAlignCenter' : 'settingsGuideAlignTop')}
-                    </button>
+                    </ActionButton>
                   ))}
                 </span>
                 {renderWriteError('pref:guideAlign')}
               </SettingRow>
               <div className={css.guideOrderHeader}>
                 <span>{t('guideOrder')}</span>
-                <button
-                  type="button"
+                <ActionButton
+                  size="xs"
                   className={css.guideReset}
                   onClick={() => { applyPref({ guideOrder: [] }, 'pref:guideOrder') }}
                 >
                   {t('settingsGuideReset')}
-                </button>
+                </ActionButton>
               </div>
               {orderedGuide.length === 0
                 ? <p className={css.guideEmpty}>{t('guideEmpty')}</p>
@@ -2196,12 +2196,13 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
           so a closed-but-mounted Modal would break SSR (and the
           renderToString spec) under the test dual-react split. */}
       {settingsFor !== null && (
-        <Modal
+        <Dialog
           open
           onClose={() => { setSettingsFor(null) }}
           title={featureNameOf(settingsFor)}
           closeLabel={t('close')}
-          className={clsx(design.surface, css.popupDialog)}
+          size="lg"
+          className={css.popupDialog}
           contentClassName={css.dialogContent}
           footer={(
             <ActionButton onClick={() => { setSettingsFor(null) }}>
@@ -2226,7 +2227,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
             store={store}
             service={service}
           />
-        </Modal>
+        </Dialog>
       )}
 
       {/* The "add plugin" modal (opened by the dashed cards above): declares
@@ -2243,12 +2244,13 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
           Mounted only while open (Modal runs hooks unconditionally — same
           SSR rule as the settings popup above). */}
       {addPluginsOpen === 'source' ? (
-        <Modal
+        <Dialog
           open
           onClose={() => { setAddPluginsOpen(null) }}
           title={t('clueAddSource')}
           closeLabel={t('close')}
-          className={clsx(design.surface, css.pluginModal)}
+          size="lg"
+          className={css.pluginModal}
           contentClassName={css.dialogContent}
           footer={(
             <ActionButton onClick={() => { setAddPluginsOpen(null) }}>
@@ -2257,7 +2259,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
           )}
         >
           <SourceCatalogBody />
-        </Modal>
+        </Dialog>
       ) : addPluginsOpen !== null ? (
         <AddPluginModal
           service={service}

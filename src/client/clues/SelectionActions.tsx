@@ -36,7 +36,7 @@ import { useSelectionPopup } from '../sidechat/selection-popup.ts'
 import type { PendingReference } from '../sidechat/conversation-draft.ts'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import { useViewportSize } from '../shell/breakpoints.ts'
-import { ActionButton, LoadingIndicator } from '../ui/index.ts'
+import { ActionButton, LoadingIndicator, MenuSurface } from '../ui/index.ts'
 import { selectionSettingsOf, selectionPrompt, type SelectionSettings } from '../../shared/selection-settings.ts'
 import type { ClueClientResourceInput } from './api.ts'
 import { categoryOf, clueErrorHint } from './copy.ts'
@@ -433,7 +433,7 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       event.stopPropagation()
       if (event.target === menuRef.current || event.target === flyoutRef.current) event.preventDefault()
     }}>
-    <div ref={menuRef} className={[css.menu, placeBelow ? css.menuBelow : '', translation !== null ? css.translationView : ''].join(' ')} role="menu"
+    <MenuSurface compact ref={menuRef} className={[css.menu, placeBelow ? css.menuBelow : '', translation !== null ? css.translationView : ''].join(' ')} role="menu"
       aria-label={clueSelectionLabel('menu')} data-clue-selection-menu
       style={{ left: menuLeft, top: menuTop, width, maxHeight: availableHeight }} onScroll={closeSubmenu}>
       {translation !== null ? <>
@@ -462,13 +462,13 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       {failure !== null && <div className={css.error} role="alert" data-clue-selection-error>{failure.message}
         <ActionButton variant="ghost" size="sm" role="menuitem" disabled={busy !== null} onClick={() => { void run(failure.action) }}>{t('retry')}</ActionButton>
       </div>}
-    </div>
-    {submenu && <div ref={flyoutRef} id={flyoutId} role="menu" className={css.flyout} aria-label={t('clueSelectionRewrite')}
+    </MenuSurface>
+    {submenu && <MenuSurface compact ref={flyoutRef} id={flyoutId} role="menu" className={css.flyout} aria-label={t('clueSelectionRewrite')}
       data-selection-submenu-panel data-selection-submenu-side={flyoutSide}
       style={{ left: flyoutLeft, top: flyoutPosition.top, width: flyoutWidth, maxHeight: flyoutPosition.maxHeight }} onPointerEnter={grace.cancel} onPointerLeave={event => { if (event.pointerType !== 'touch') grace.arm() }}>
       {flyoutOverlaps && <ActionButton variant="ghost" className={css.item} role="menuitem" onClick={closeSubmenu}>{t('selectionBack')}</ActionButton>}
       {rewriteIds.map(id => actionButton(id, settings.customActions.find(action => action.id === id)?.name ?? clueSelectionActionLabel(id as ClueSelectionAction)))}
-    </div>}
+    </MenuSurface>}
   </div>
 }
 
