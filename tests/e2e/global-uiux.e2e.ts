@@ -165,14 +165,18 @@ for (const touch of [false, true]) {
       await expect(panel.locator('[class*="diffPane"]')).toBeVisible()
       await screenshotMatrix(page, changesTabs.locator('xpath=../..'), 'git-diff', info)
       metrics.gitTab = await controlStyle(gitTab)
-      // Upstream keeps ONE native select in the changes lens: the graph's own
-      // branch filter (#944). It is also the only <select> left on the surface.
-      const branchFilter = gitRoot.locator('[data-git-graph] select').first()
+      // The graph's branch filter now uses the shared ui/SelectMenu control,
+      // leaving zero native <select> elements on the surface.
+      await expect(gitRoot.locator('select')).toHaveCount(0)
+      const branchFilter = gitRoot.locator('[data-git-graph]').getByRole('button', { name: 'Branch filter', exact: true })
       await expect(branchFilter).toBeVisible()
       metrics.gitSelect = await controlStyle(branchFilter)
-      await branchFilter.selectOption('refs/heads/review')
-      await expect(branchFilter).toHaveValue('refs/heads/review')
-      await branchFilter.selectOption('')
+      await branchFilter.click()
+      await page.getByRole('menuitem', { name: 'review', exact: true }).click()
+      await expect(branchFilter).toContainText('review')
+      await branchFilter.click()
+      await page.getByRole('menuitem', { name: 'All branches', exact: true }).click()
+      await expect(branchFilter).toContainText('All branches')
       const commit = gitRoot.getByRole('button', { name: 'Commit', exact: true })
       await expect(commit).toBeDisabled()
       metrics.disabled = await controlStyle(commit)
