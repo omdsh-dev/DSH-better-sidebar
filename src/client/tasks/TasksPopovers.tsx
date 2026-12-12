@@ -153,7 +153,7 @@ function JumpActions(props: {
             <IconChevronDownOutlineRegular size={12} />
           </Button>
           {open && (
-            <MenuSurface compact className={css.jumpMenu} role="menu">
+            <MenuSurface compact className={css.jumpMenu}>
               <Button
                 variant="ghost"
                 size="sm"

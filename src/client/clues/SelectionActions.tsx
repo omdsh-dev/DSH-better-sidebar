@@ -433,7 +433,7 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       event.stopPropagation()
       if (event.target === menuRef.current || event.target === flyoutRef.current) event.preventDefault()
     }}>
-    <MenuSurface compact ref={menuRef} className={[css.menu, placeBelow ? css.menuBelow : '', translation !== null ? css.translationView : ''].join(' ')} role="menu"
+    <MenuSurface compact ref={menuRef} className={[css.menu, placeBelow ? css.menuBelow : '', translation !== null ? css.translationView : ''].join(' ')}
       aria-label={clueSelectionLabel('menu')} data-clue-selection-menu
       style={{ left: menuLeft, top: menuTop, width, maxHeight: availableHeight }} onScroll={closeSubmenu}>
       {translation !== null ? <>
@@ -463,7 +463,7 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
         <ActionButton variant="ghost" size="sm" role="menuitem" disabled={busy !== null} onClick={() => { void run(failure.action) }}>{t('retry')}</ActionButton>
       </div>}
     </MenuSurface>
-    {submenu && <MenuSurface compact ref={flyoutRef} id={flyoutId} role="menu" className={css.flyout} aria-label={t('clueSelectionRewrite')}
+    {submenu && <MenuSurface compact ref={flyoutRef} id={flyoutId} className={css.flyout} aria-label={t('clueSelectionRewrite')}
       data-selection-submenu-panel data-selection-submenu-side={flyoutSide}
       style={{ left: flyoutLeft, top: flyoutPosition.top, width: flyoutWidth, maxHeight: flyoutPosition.maxHeight }} onPointerEnter={grace.cancel} onPointerLeave={event => { if (event.pointerType !== 'touch') grace.arm() }}>
       {flyoutOverlaps && <ActionButton variant="ghost" className={css.item} role="menuitem" onClick={closeSubmenu}>{t('selectionBack')}</ActionButton>}
