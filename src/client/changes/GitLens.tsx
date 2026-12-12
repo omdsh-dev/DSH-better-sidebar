@@ -1167,7 +1167,7 @@ export function GitLens(props: GitLensProps) {
     const totals = staged ? stagedTotal : merge ? undefined : unstagedTotal
     return (
       <div className={css.group} data-group={id}>
-        <WorkbenchSection title={label} open={open} onOpenChange={() => { toggleDir(key) }}
+        <WorkbenchSection title={label} open={open} onOpenChange={() => { toggleDir(key) }} headerClassName={css.groupHeader}
           count={<span className={css.countPill} data-count={rows.length}>{rows.length.toLocaleString()}</span>}
           actions={<>
             {totals !== undefined && totals.files > 0 && <PlusMinus additions={totals.additions} deletions={totals.deletions} note="group" />}
@@ -1232,7 +1232,7 @@ export function GitLens(props: GitLensProps) {
                 weight: 2,
                 content: (
           <section className={css.changesSection} data-scm-section="changes">
-            <WorkbenchSection title={t('gitChanges')} open={changesOpen} onOpenChange={setChangesOpen} bodyClassName={css.changesBody}
+            <WorkbenchSection title={t('gitChanges')} open={changesOpen} onOpenChange={setChangesOpen} bodyClassName={css.changesBody} headerClassName={css.scmHeader}
               actions={<div className={css.scmActions}>
                 <IconButton size="sm" icon={<IconCheckOutlineRegular size={14} />} label={t('commit')}
                   disabled={!canCommit} onClick={commit} />
@@ -1309,7 +1309,7 @@ export function GitLens(props: GitLensProps) {
                 weight: 1,
                 content: (
 <section className={graphOpen ? css.graphSection : undefined} data-scm-section="graph">
-          <WorkbenchSection title={t('gitGraph')} open={graphOpen} onOpenChange={setGraphOpen}
+          <WorkbenchSection title={t('gitGraph')} open={graphOpen} onOpenChange={setGraphOpen} headerClassName={css.scmHeader}
             className={css.graphWorkbench} bodyClassName={css.graphArea}>
           {graphOpen && <div data-scm-graph className={css.graphArea}>
             <GitGraphSection

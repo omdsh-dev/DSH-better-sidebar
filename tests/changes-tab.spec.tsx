@@ -985,6 +985,22 @@ describe('ChangesTab', () => {
 
     const lens = readFileSync('src/client/changes/GitLens.tsx', 'utf8')
     expect(lens).toContain('className={css.countPill} data-count={rows.length}')
+    // The header face is the v0.33 one: no band border, no hover fill, 12px
+    // strong primary ink; only the rows inside the section react to hover.
+    expect(lens).toContain('headerClassName={css.groupHeader}')
+    expect(lens).toContain('headerClassName={css.scmHeader}')
+    expect(sheet).not.toMatch(/\n\.group \.groupHeader:hover \{/)
+    const scm = sheet.match(/\n\.scmHeader \{([^}]+)\}/)?.[1]
+    expect(scm, 'the .scmHeader rule must exist').toBeDefined()
+    expect(scm).toContain('border-top: 0')
+    const face = sheet.match(/\n\.scmHeader h3 button,\n\.group \.groupHeader h3 button \{([^}]+)\}/)?.[1]
+    expect(face, 'the header face rule must exist').toBeDefined()
+    expect(face).toContain('font: var(--dsw-font-xxs-strong-12)')
+    // The commit frame owns its focus affordance; the textarea must not paint
+    // the kit's ring inside it.
+    const inputFocus = sheet.match(/\n\.commitInputWrap \.commitInput:focus-visible \{([^}]+)\}/)?.[1]
+    expect(inputFocus, 'the commit input focus override must exist').toBeDefined()
+    expect(inputFocus).toContain('outline: none')
   })
 
   it('polls the session events only while the session lens is on screen', async () => {

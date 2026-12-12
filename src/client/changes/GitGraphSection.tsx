@@ -9,7 +9,7 @@
  * selected commit upward for the tab's bottom pane (`details` tab). */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import {
-  IconBranchOutlineRegular, IconCheckOutlineRegular, IconGlobeOutlineRegular,
+  IconBranchOutlineRegular, IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconGlobeOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { api, SidebarApiError, type SessionScope } from '../api.ts'
 import type { SidebarDiffRef } from '../state.ts'
@@ -355,12 +355,15 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     data-graph-count={page?.entries.length ?? 0}>
     <div className={css.toolbar}>
       {linearFallback && <Notice kind="hint" tone="inline" role="status">{t('graphLinearFallback')}</Notice>}
-      {!linearFallback && <select className={css.select} aria-label={t('graphBranchFilter')}
-        value={branch} onChange={event => { chooseBranch(event.target.value) }}>
-        <option value="">{t('graphAllBranches')}</option>
-        {branches.map(item => <option key={item.ref} value={item.ref}>{item.name}</option>)}
-        {branch && !branches.some(item => item.ref === branch) && <option value={branch}>{branch}</option>}
-      </select>}
+      {!linearFallback && <span className={css.selectWrap}>
+        <select className={css.select} aria-label={t('graphBranchFilter')}
+          value={branch} onChange={event => { chooseBranch(event.target.value) }}>
+          <option value="">{t('graphAllBranches')}</option>
+          {branches.map(item => <option key={item.ref} value={item.ref}>{item.name}</option>)}
+          {branch && !branches.some(item => item.ref === branch) && <option value={branch}>{branch}</option>}
+        </select>
+        <IconChevronDownOutlineRegular size={12} className={css.selectChevron} aria-hidden="true" />
+      </span>}
     </div>
     <div className={css.scroll} aria-busy={loading} ref={scrollRef} data-graph-scroll
       onScroll={() => {

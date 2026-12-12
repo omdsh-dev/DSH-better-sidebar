@@ -87,7 +87,24 @@
 .graphSection { display: flex; flex: 1; flex-direction: column; min-height: 248px; overflow: hidden; }
 .graphArea { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 
-.scmHeader { display: flex; align-items: center; min-height: 28px; padding: 0 6px; }
+/* `.scmHeader` is the `headerClassName` the Changes and Graph sections hand to
+   WorkbenchSection; it restores the v0.33 header face: no band border, no hover
+   fill, 12px strong primary ink. The group headers reach the same face through
+   `.groupHeader`. */
+.scmHeader { display: flex; align-items: center; min-height: 28px; padding: 0; border-top: 0; }
+.scmHeader h3 button,
+.group .groupHeader h3 button {
+  padding: 0 6px;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+.scmHeader h3 button:hover,
+.scmHeader h3 button:active,
+.group .groupHeader h3 button:hover,
+.group .groupHeader h3 button:active {
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+}
 .scmDisclosure { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: none; background: transparent; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-strong-12); text-align: left; cursor: pointer; }
 .scmActions { display: flex; align-items: center; gap: 2px; opacity: 0; }
 .scmHeader:hover .scmActions, .scmHeader:focus-within .scmActions { opacity: 1; }
@@ -203,6 +220,21 @@
 .branchButton:hover:not(:disabled), .syncButton:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
 .branchButton:disabled, .syncButton:disabled { opacity: 0.45; cursor: default; }
 
+/* The footer's two controls are plain 28px rows again (v0.33): the shared
+   ActionButton's centring, control padding and border have to be overridden —
+   the branch reads from the left, the sync cluster from the right, and the
+   hover fill keeps the panel's corner radius. */
+.footerRow .branchButton,
+.footerRow .syncButton {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  font: var(--dsw-font-xxxs-11);
+}
+.footerRow .branchButton { justify-content: flex-start; flex: 1; text-align: left; }
+.footerRow .syncButton { justify-content: flex-end; }
+
 /* ── Change groups (one directory tree each) ───────────────────────────── */
 
 /* One group is its own block so its sticky header is released exactly when the
@@ -218,6 +250,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  border-top: 0;
   background: var(--dsw-alias-bg-base);
 }
 
@@ -418,6 +451,12 @@
   background: var(--dsw-alias-bg-layer-1);
 }
 .commitInputWrap:focus-within { border-color: var(--dsw-alias-state-business-primary); }
+
+/* The frame above IS the focus affordance. The kit's own `.input:focus-visible`
+   ring sits on the textarea with higher specificity than `.commitInput`'s
+   `outline: none`, so a focused box painted a second, brighter rectangle inside
+   the frame — the white edge reported in the dark theme. */
+.commitInputWrap .commitInput:focus-visible { outline: none; }
 
 .commitInput {
   flex: 1;

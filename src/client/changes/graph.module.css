@@ -3,18 +3,37 @@
 /* The graph's branch filter is the changes lens's ONE native control (#944):
    the desktop and touch sizes of the kit's controls, token borders and copy
    colours so it does not fall back to the OS chrome inside a dark panel. */
+/* The wrapper owns the box the native select cannot style: `appearance: none`
+   removes the OS arrow, and the chevron gets its 8px right inset here (the
+   native control ignores padding-right for its own arrow). */
+.selectWrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+}
 .select {
   flex: 1;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
   min-height: 32px;
-  padding: 0 6px;
+  appearance: none;
+  padding: 0 26px 0 8px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 0;
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   font: var(--dsw-font-xxs-12);
+}
+.selectChevron {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--dsw-alias-label-tertiary);
 }
 @media (hover: none), (pointer: coarse) {
   .select { min-height: 44px; }
