@@ -67,10 +67,10 @@ import './layout.css'
  *  service access without inject.
  *
  *  `remote` is the Host Remote transport the "open in app" adapter reaches
- *  through; the adapter itself resolves the per-generation namespace
- *  (`remote.desktopFiles` on 0.3.0+, `remote.session` before that) with a
- *  guarded read, so this entry alone must be declared. Requiring a nested
- *  property here would gate the whole panel on one namespace existing. */
+ *  through; the adapter resolves the `remote.desktopFiles` namespace service by
+ *  its full name with an unchecked read, so this entry alone is declared.
+ *  Requiring the nested namespace here would gate the whole panel on one
+ *  optional capability existing. */
 export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote']
 
 /**

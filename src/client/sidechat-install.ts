@@ -61,7 +61,7 @@ interface PluginManagerRemote {
  * guaranteed to resolve through every mirror, so the exact version goes
  * first and the tags are only fallbacks.
  */
-export const OFFICIAL_SIDECHAT_VERSION = '0.2.3-alpha.4'
+export const OFFICIAL_SIDECHAT_VERSION = '0.3.0-alpha.1'
 
 /**
  * The spec a fresh installation asks for.

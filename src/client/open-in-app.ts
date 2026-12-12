@@ -9,10 +9,9 @@
  *   `ctx.remote.desktopFiles` — `canOpen()` reports whether this deployment
  *   can hand a path to a native desktop, `applications({path})` lists the OS
  *   handlers REGISTERED for one file, and `open({path, action?, application?})`
- *   opens a path or reveals it in the file manager. Hosts up to 0.2.x shipped
- *   the same three operations under `ctx.remote.session`; `remoteOf()` picks
- *   whichever namespace this assembly actually has. The host validates the
- *   path and the application id before spawning anything.
+ *   opens a path or reveals it in the file manager. This release serves 0.3.0+
+ *   only, so `remoteOf()` reads that namespace and nothing else. The host
+ *   validates the path and the application id before spawning anything.
  * - The host's webServer routes: `GET /open-in-app/apps` is the probed
  *   application CATALOG (menu order) and `POST /open-in-app/open` launches
  *   one catalog app on a DIRECTORY — the "open this workspace in VS Code"
@@ -89,14 +88,18 @@ function appLabel(id: string): string {
 /**
  * The `desktopFiles` namespace, or undefined when the assembly lacks it.
  *
- * Cordis throws when a service (or a nested property of one) is read without
- * a matching `inject` entry, but a composition that mounts the sidebar without
- * the Host Remote assembly must degrade to "no control" instead of taking a
- * render down with it, so the read is guarded.
+ * Every Remote namespace is its own Cordis service (`remote.desktopFiles`), and
+ * the context guards a nested property read without a matching `inject` entry:
+ * `ctx.get('remote').desktopFiles` throws even when `remote` is injected.
+ * `ctx.get(name)` resolves a service by its full name without the inject
+ * requirement, so the namespace stays optional — a composition without the Host
+ * Remote assembly degrades to "no control" instead of gating the whole panel —
+ * while the shape probe below still rejects an assembly that serves something
+ * else.
  */
 function remoteOf(ctx: CtxLike): DesktopFilesRemote | undefined {
   try {
-    const files = (ctx.get('remote') as { desktopFiles?: DesktopFilesRemote } | undefined | null)?.desktopFiles
+    const files = ctx.get('remote.desktopFiles') as DesktopFilesRemote | undefined
     return files !== undefined && typeof files.open === 'function' && typeof files.canOpen === 'function'
       ? files
       : undefined

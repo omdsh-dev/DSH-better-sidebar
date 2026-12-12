@@ -125,7 +125,7 @@ v0.34.0-alpha.4 起 `package.json#engines.dsh` 为 `>=0.2.3-alpha.4 <0.3.0`；0.
 
 | 变化 | 影响 | 本仓的处理 |
 | --- | --- | --- |
-| 文件打开能力从 `remote.session` 挪到 `remote.desktopFiles` | `canOpenWorkspacePath` / `workspacePathApplications` / `openWorkspacePath` 在 0.3.0 已从 host 删除，远端会是 404；旧的 `typeof === "function"` 探测只会让「在外部应用打开」静默失效 | `src/client/open-in-app.ts` 的 `remoteOf()` 改从 `remote.desktopFiles` 取 `canOpen` / `applications` / `open`；`src/client/index.tsx` 的 inject 只声明 `remote`，嵌套命名空间仍用带守卫的 `ctx.get("remote")` 读取，宿主编排缺 Remote 时降级为「无此能力」 |
+| 文件打开能力从 `remote.session` 挪到 `remote.desktopFiles` | `canOpenWorkspacePath` / `workspacePathApplications` / `openWorkspacePath` 在 0.3.0 已从 host 删除，远端会是 404；旧的 `typeof === "function"` 探测只会让「在外部应用打开」静默失效 | `src/client/open-in-app.ts` 的 `remoteOf()` 改从 `remote.desktopFiles` 取 `canOpen` / `applications` / `open`；`src/client/index.tsx` 的 inject 只声明 `remote`，嵌套命名空间按**服务全名**用未校验的 `ctx.get("remote.desktopFiles")` 读取（`ctx.get("remote").desktopFiles` 会命中 Cordis 注入闸门并抛错，再被守卫吞成「无此能力」），宿主编排缺该命名空间时降级为「无此能力」 |
 | `ArraySessionData` 必须绑定创建它的 `sessionData` 服务 | 测试夹具里的 `new ArraySessionData(log)` 变成 `new ArraySessionData(log, service)` | `tests/helpers/session-fixture.ts` 补一个惰性绑定（只实现 `getState` / `getStates`）；夹具只做 surface 回放，不读投影状态 |
 | Cordis `4.2.0-alpha.4`、group/include `1.2.0-alpha.4`、schemastery `3.20.0-alpha.4` | 与 0.3.0 vendored 版本对齐 | peer / devDeps / CI 钉版 / 安装脚本 / e2e fallback 同步 |
 | 兼容性闸门：`engines.dsh` + `@deepseek-ai/*` peer 会被宿主强制校验 | 不匹配的 bundle 直接 `skipping profile bundle` 跳过（注意 `<0.3.0` 会接受 `0.3.0-alpha.1` 这样的预发布） | `engines.dsh` 抬到 `>=0.3.0-alpha.1 <0.4.0`，peer 下限 `^0.3.0-alpha.1` |

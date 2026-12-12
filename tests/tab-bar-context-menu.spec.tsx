@@ -393,7 +393,7 @@ describe('Sidebar tab context menu reveal', () => {
       sessions: { list: { subscribe: () => () => {}, getSnapshot: () => sessionsSnapshot } },
       get: (name: string) => ({
         betterSidebar: service,
-        remote: { desktopFiles: { canOpen: async () => ({ ok: true, value: true }), open: reveal } },
+        'remote.desktopFiles': { canOpen: async () => ({ ok: true, value: true }), open: reveal },
         sidebarRight: { mounted: { subscribe: () => () => {}, getSnapshot: () => 's1' } },
       })[name],
     }
