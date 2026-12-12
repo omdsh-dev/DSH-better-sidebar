@@ -5,13 +5,16 @@
  */
 export {
   ActionButton, Chip, ConfirmDialog, Dialog, DownloadLink, FileAttachmentChip, IconButton, Notice, SectionHeader, StatusBadge,
-  type DialogProps, type FileAttachmentChipProps, type StatusTone,
+  type ActionButtonProps, type DialogProps, type FileAttachmentChipProps, type IconButtonProps, type StatusTone,
 } from './kit.tsx'
 export { LoadingIndicator, type LoadingIndicatorProps } from './LoadingIndicator.tsx'
 export { WorkbenchSection, type WorkbenchSectionProps } from './WorkbenchSection.tsx'
 export { WorkbenchStack, type WorkbenchStackSection } from './WorkbenchStack.tsx'
 export { SelectMenu, type SelectMenuProps, type SelectOption } from './SelectMenu.tsx'
-export { TextInput, TextArea, NumberInput, Checkbox, ToggleSwitch, Tabs, SettingRow, type TabOption } from './controls.tsx'
+export {
+  TextInput, TextArea, NumberInput, Checkbox, ToggleSwitch, Tabs, SettingRow,
+  type TabOption, type TabsProps, type TextAreaProps, type TextInputProps,
+} from './controls.tsx'
 export {
   ActionFooter, Callout, ChoiceCard, Disclosure, EmptyState, ErrorBlock, FactList, FactRow, FallbackPane, Field, ListRow, StatusLine,
   type ActionFooterProps, type CalloutProps, type ChoiceCardProps, type ChoiceOption, type DisclosureProps, type EmptyStateProps,

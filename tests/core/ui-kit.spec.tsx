@@ -12,7 +12,7 @@ import { createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { setupReactAct } from '../test-utils.ts'
-import { Chip, ConfirmDialog, DownloadLink, FileAttachmentChip, IconButton, Notice, SectionHeader, StatusBadge } from '../../src/client/ui/kit.tsx'
+import { ActionButton, Chip, ConfirmDialog, Dialog, DownloadLink, FileAttachmentChip, IconButton, Notice, SectionHeader, StatusBadge } from '../../src/client/ui/kit.tsx'
 import { invalidateGitStatus, statusOfXY, useGitStatus, type GitStatusView } from '../../src/client/ui/git-status.ts'
 import type { GitStatusResult } from '../../src/client/shell/api.ts'
 
@@ -240,15 +240,62 @@ describe('useGitStatus', () => {
 })
 
 describe('ui kit atoms', () => {
-  it('IconButton carries its accessible name, pressed state and disabled lock', async () => {
+  it('IconButton carries its accessible name, pressed state, size variants and disabled lock', async () => {
     const onClick = vi.fn()
     const { container, unmount } = await mount(createElement(IconButton, { icon: createElement('i'), label: 'Refresh', active: true, onClick }))
     const button = container.querySelector('button')!
     expect(button.getAttribute('aria-label')).toBe('Refresh')
     expect(button.getAttribute('title')).toBe('Refresh')
     expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(button.dataset.size).toBe('md')
     await act(async () => { button.click() })
     expect(onClick).toHaveBeenCalledTimes(1)
+    await unmount()
+
+    const xs = await mount(createElement(IconButton, { icon: createElement('i'), label: 'Remove', size: 'xs', onClick }))
+    const xsBtn = xs.container.querySelector('button')!
+    expect(xsBtn.dataset.size).toBe('xs')
+    expect(xsBtn.className).toContain('iconButtonXs')
+    await xs.unmount()
+  })
+
+  it('ActionButton supports variant="link" and size="xs" without dropping click semantics', async () => {
+    const onClick = vi.fn()
+    const { container, unmount } = await mount(createElement(ActionButton, {
+      variant: 'link', size: 'xs', onClick, children: 'Open details',
+    }))
+    const button = container.querySelector('button')!
+    expect(button.dataset.variant).toBe('link')
+    expect(button.dataset.size).toBe('xs')
+    expect(button.className).toContain('buttonLink')
+    expect(button.className).toContain('buttonXs')
+    await act(async () => { button.click() })
+    expect(onClick).toHaveBeenCalledTimes(1)
+    await unmount()
+  })
+
+  it('Dialog applies size presets and renders optional header, description and footer', async () => {
+    const onClose = vi.fn()
+    const { unmount } = await mount(createElement(Dialog, {
+      open: true,
+      title: 'Plugin settings',
+      description: 'Configure options',
+      closeLabel: 'Close',
+      size: 'lg',
+      header: createElement('div', { 'data-slot': 'header' }, 'Banner'),
+      footer: createElement(ActionButton, { onClick: onClose }, 'Done'),
+      onClose,
+      children: createElement('div', { 'data-slot': 'body' }, 'Body'),
+    }))
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(dialog).not.toBeNull()
+    expect(dialog.className).toContain('dialogLg')
+    expect(dialog.querySelector('[data-slot="header"]')?.textContent).toBe('Banner')
+    expect(dialog.querySelector('[data-slot="body"]')?.textContent).toBe('Body')
+    expect(dialog.textContent).toContain('Configure options')
+    const done = [...dialog.querySelectorAll('button')].find(btn => btn.textContent === 'Done')!
+    await act(async () => { done.click() })
+    expect(onClose).toHaveBeenCalledTimes(1)
     await unmount()
   })
 

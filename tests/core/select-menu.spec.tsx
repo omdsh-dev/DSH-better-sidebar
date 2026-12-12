@@ -56,3 +56,16 @@ it('opens with ArrowDown and disables the entire control', () => {
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
   expect(document.querySelector('[role="menu"]')).toBeNull()
 })
+it('supports compact size="sm" and align="end" without breaking selection', async () => {
+  const onChange = vi.fn()
+  view = renderRoot(createElement(SelectMenu, { value: 'one', options, onChange, ariaLabel: 'Branch', size: 'sm', align: 'end' }))
+  const trigger = view.container.querySelector<HTMLButtonElement>('button')!
+  expect(trigger.dataset.size).toBe('sm')
+  expect(trigger.className).toContain('triggerSm')
+  act(() => trigger.click())
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  const second = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(row => row.textContent?.includes('Second'))!
+  act(() => second.click())
+  await act(async () => {})
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('two')
+})

@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createElement, createRef } from 'react'
 import { act } from 'react-dom/test-utils'
-import { Checkbox, TextInput, ToggleSwitch, Tabs } from '../../src/client/ui/controls.tsx'
+import { Checkbox, TextArea, TextInput, ToggleSwitch, Tabs } from '../../src/client/ui/controls.tsx'
 import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
 setupReactAct()
 let view: RenderedRoot | undefined
@@ -81,5 +81,40 @@ it('renders the segmented skin with the same tab semantics', () => {
   expect(tabs[0]!.title).toBe('Local files')
   act(() => tabs[1]!.click())
   expect(onChange).toHaveBeenCalledExactlyOnceWith('docs')
+})
+
+it('renders the underline tab variant with roving focus and selection semantics', () => {
+  const onChange = vi.fn()
+  view = renderRoot(createElement(Tabs, {
+    value: 'git',
+    variant: 'underline',
+    ariaLabel: 'Lens',
+    options: [
+      { value: 'git', label: 'Git' },
+      { value: 'session', label: 'Session' },
+    ],
+    onChange,
+  }))
+  const list = view.container.querySelector<HTMLElement>('[role="tablist"]')!
+  expect(list.getAttribute('data-variant')).toBe('underline')
+  expect(list.className).toContain('tabsUnderline')
+  const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+  expect(tabs[0]!.className).toContain('tabUnderline')
+  expect(tabs[0]!.getAttribute('aria-selected')).toBe('true')
+  act(() => tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })))
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('session')
+})
+
+it('supports compact TextInput size="sm" and noDrag on TextInput and TextArea', () => {
+  view = renderRoot(createElement('div', null,
+    createElement(TextInput, { size: 'sm', noDrag: true, 'aria-label': 'Path', defaultValue: 'src/index.ts' }),
+    createElement(TextArea, { noDrag: true, 'aria-label': 'Notes', defaultValue: 'hello' }),
+  ))
+  const input = view.container.querySelector('input')!
+  expect(input.dataset.size).toBe('sm')
+  expect(input.className).toContain('inputSm')
+  expect(input.getAttribute('data-window-no-drag')).toBe('')
+  const textarea = view.container.querySelector('textarea')!
+  expect(textarea.getAttribute('data-window-no-drag')).toBe('')
 })
 

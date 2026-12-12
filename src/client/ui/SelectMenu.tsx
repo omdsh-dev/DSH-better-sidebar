@@ -20,6 +20,10 @@ interface SelectCommonProps {
   readonly className?: string
   readonly title?: string
   readonly placeholder?: ReactNode
+  /** 'sm' = 26px height for dense toolbars; 'md' (default) = 32px standard height. */
+  readonly size?: 'sm' | 'md'
+  /** Dropdown alignment against the trigger anchor (default 'start'). */
+  readonly align?: 'start' | 'end'
 }
 export type SelectMenuProps = SelectCommonProps & ({
   readonly value: string
@@ -34,7 +38,7 @@ export type SelectMenuProps = SelectCommonProps & ({
 })
 
 export function SelectMenu(props: SelectMenuProps): ReactNode {
-  const { options, ariaLabel, disabled, className, title, placeholder } = props
+  const { options, ariaLabel, disabled, className, title, placeholder, size = 'md', align = 'start' } = props
   const [open, setOpen] = useState(false)
   // The host menu positions from an anchor POINT (rc.2 replaced the rect
   // callback), so the trigger's frame is sampled when the menu opens rather
@@ -43,7 +47,7 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
   const trigger = useRef<HTMLButtonElement>(null)
   const anchorAtTrigger = (): void => {
     const rect = trigger.current?.getBoundingClientRect()
-    setPoint(rect === undefined ? undefined : { x: rect.x, y: rect.y })
+    setPoint(rect === undefined ? undefined : { x: align === 'end' ? rect.right : rect.x, y: rect.y })
   }
   const valueId = useId()
   const multiple = props.values !== undefined
@@ -59,7 +63,7 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
   // settings surfaces that render this control.
   return (
     <div className={css.root}>
-      <button ref={trigger} type="button" className={clsx(css.trigger, className)}
+      <button ref={trigger} type="button" data-size={size} className={clsx(css.trigger, size === 'sm' && css.triggerSm, className)}
         aria-label={ariaLabel} aria-describedby={valueId} aria-haspopup="menu" aria-expanded={open && !locked}
         title={title ?? selected[0]?.title ?? (typeof selectedLabel === 'string' ? selectedLabel : ariaLabel)}
         disabled={locked} onClick={() => { anchorAtTrigger(); setOpen(current => !current) }}
@@ -73,7 +77,7 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
         {!multiple && selected[0]?.icon}<span id={valueId} className={css.label}>{selectedLabel}</span><IconChevronDownOutlineRegular size={14} />
       </button>
       {open && !locked && (
-        <Menu open onClose={() => { setOpen(false) }} portal compact autoFocus
+        <Menu open onClose={() => { setOpen(false) }} portal compact autoFocus align={align}
           listClassName={css.list}
           anchorPoint={point} anchor={<span />}
           items={options.map(option => ({ id: option.value, disabled: option.disabled, icon: option.icon,

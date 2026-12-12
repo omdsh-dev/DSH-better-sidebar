@@ -39,3 +39,32 @@ it('lets the caller replace the leading glyph', () => {
   expect(view.container.querySelector('[data-glyph="custom"]')).not.toBeNull()
   expect(view.container.querySelector('svg')).toBeNull()
 })
+
+it('renders a built-in xs clear button when onClear is provided and value is non-empty', () => {
+  const onClear = vi.fn()
+  view = renderRoot(createElement(SearchField, {
+    value: '',
+    onChange: () => {},
+    onClear,
+    clearLabel: 'Clear search',
+    'aria-label': 'Search',
+    trailing: createElement('button', { type: 'button', 'data-action': 'submit' }, 'Go'),
+  }))
+  expect(view.container.querySelector('button[aria-label="Clear search"]')).toBeNull()
+  expect(view.container.querySelector('[data-action="submit"]')).not.toBeNull()
+
+  view.rerender(createElement(SearchField, {
+    value: 'query',
+    onChange: () => {},
+    onClear,
+    clearLabel: 'Clear search',
+    'aria-label': 'Search',
+    trailing: createElement('button', { type: 'button', 'data-action': 'submit' }, 'Go'),
+  }))
+  const clearBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!
+  expect(clearBtn).not.toBeNull()
+  expect(clearBtn.dataset.size).toBe('xs')
+  expect(view.container.querySelector('[data-action="submit"]')).not.toBeNull()
+  act(() => { clearBtn.click() })
+  expect(onClear).toHaveBeenCalledOnce()
+})
