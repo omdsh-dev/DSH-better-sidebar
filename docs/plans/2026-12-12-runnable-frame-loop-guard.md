@@ -50,23 +50,21 @@
 | 60 Hz | 60 | 60（不变） |
 | `fps: 30` @ 240 Hz | — | 30 |
 
-### 4.2 真机（未跑，待补）
-
-### 4.2 真机（CI 挂载 lane，head `20ac7280`）
+### 4.2 真机（CI 挂载 lane，head `7741a596`）
 
 `plugin-mount` lane 跑的 `tests/e2e/degraded-sync.e2e.ts`——真实 `dsh web` + 无头 Chromium，启动参数关掉 vsync 让 rAF 脱离 60 Hz——在改后产物上给出：
 
 ```
-PERF_SUMMARY degraded-sync 5.0s: passes=288 rate=58/s forcedLayout=3.2ms (1ms/s)
+PERF_SUMMARY degraded-sync 5.0s: passes=289 rate=58/s forcedLayout=1.3ms (0ms/s)
 ```
 
-- pass 率 **58/s**（5 秒 288 趟）：60/s 预算在真机产物上成立，用例断言 ≤ 75/s；
-- 每趟强制布局均值约 **0.011ms**，5 秒窗共 3.2ms（1ms/s）；
-- 同一 run 的其它稳态数字未受影响：`PERF_SUMMARY steady-state 15s: rect=30 style=30 hitTest=0 session.cwd=0`。
+- pass 率 **58/s**（5 秒 289 趟）：60/s 预算在真机产物上成立，用例断言 ≤ 75/s；
+- 每趟 `getBoundingClientRect` 的平均代价约 **0.004ms**（不同 run 在 0.004–0.011ms 之间波动），5 秒窗共 1.3ms；
+- 同一 run 的其它稳态数字未受影响：`PERF_SUMMARY steady-state 15s: live500=1 rect=31 style=31 hitTest=0 session.cwd=0`。
 
-**改前的真机数字没有取到。** 这条循环只在降级模式下运行，`before` 需要在同一 lane 上再挂一版未加守则的产物，本轮没有做第二次打包/挂载。可复现的改前/改后对照目前有两项：§4.1 的确定性节拍（同一帧驱动下 300 趟/秒 → 60 趟/秒），以及本节的「守则后」真机点。300 Hz 硬件上的 CPU / 帧时间仍未实测。
+**改前的真机数字没有取到。** 这条循环只在降级模式下运行，`before` 需要在同一 lane 上再挂一版未加守则的产物，本轮没有做第二次打包/挂载。可复现的改前/改后对照目前有两项：§4.1 的确定性节拍（同一帧驱动下 300 趟/秒 → 60 趟/秒），以及本节的「守则后」真机点。按本节每趟约 0.004ms 折算，300 Hz 上未加守则的同一循环每秒多跑 240 趟，读数代价是 5 倍——但它仍是毫秒级；#1355 报告的 62–77% 渲染进程 CPU 里，这条循环只是其中一块（其余多半来自打进 chunk 的 CodeMirror / mermaid / xterm 各自的调度）。300 Hz 硬件上的 CPU / 帧时间仍未实测。
 
-仓库门禁由 CI 承担（本机 `pnpm install --frozen-lockfile` 装不完：冷装从 store 导入只有约 0.2–3 包/秒，累计一个多小时只写进 `node_modules/.pnpm` 约 69 MB）：`ci` / `ci-windows` / `plugin-mount` 全绿，run [48869091558](https://github.com/omdsh-dev/DSH-better-sidebar/actions/runs/48869091558)。
+仓库门禁由 CI 承担（本机 `pnpm install --frozen-lockfile` 装不完：冷装从 store 导入只有约 0.2–3 包/秒，累计一个多小时只写进 `node_modules/.pnpm` 约 69 MB）：`ci` / `ci-windows` / `plugin-mount` 全绿，run [48917259466](https://github.com/omdsh-dev/DSH-better-sidebar/actions/runs/48917259466)。
 
 ## 5. 明确不做
 
