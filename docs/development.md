@@ -124,3 +124,36 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 | 挂载冒烟 | pnpm test:mount |
 | 双挂载回归 | pnpm test:mount:aggregate |
 | 依赖 peer 体检 | pnpm peers check |
+
+## 7. 分支、门禁与宿主边界
+
+### 分支模型（`dev` 集成 / `main` 只收发版）
+
+- 功能与修复先进 `dev`：`feat|fix|chore|docs|test/*` 从 `dev` 切出、合回 `dev`；回填贡献者 PR 沿用对方分支名。
+- **不要用 `dev/` 前缀命名分支**：本地已有 `refs/heads/dev`，`dev/x` 会撞 ref（`cannot lock ref`）。
+- `main` 只在发版时从 `dev` 合入，流程见 [release.md](release.md)。
+- **纯文档改动**（README / AGENTS.md / docs/ / CHANGELOG）允许不切分支，直接提交 `main` 或 `dev`。
+- CI 的 `push` 覆盖 `main` 与 `dev`；`pull_request` 不看 base，合进 `dev` 的每一批都有门禁。
+- 并行开发用 `.worktrees/`（每槽独立 `node_modules`）；**集成只在单一 worktree 串行做**。
+- **`main` 受保护：禁止强推、禁止删除，所有改动必须走 PR**（审批数 0、`enforce_admins` 打开——作者可自行合并，不需要 approve，也不要求 CI 绿）；发版合 `main` 同样走 PR，不能直接 `git push origin main`；见 [release.md](release.md)。
+- 外部贡献者走 `gh pr create` + review；维护者整合贡献者 PR 时优先把对方分支 rebase 到最新 `dev` 后 `git merge --ff-only`（保留作者并让贡献提交进入 first-parent），只有无法 rebase / 必须保留合并关系时才用 `--no-ff`，并在 merge message 与发布 note 中写明贡献者；每批都要跑门禁。
+
+### 门禁：改什么跑什么
+
+| 改动 | 必跑 |
+| --- | --- |
+| 任何非文档改动 | typecheck + lint + test |
+| 动构建产物 / 公开导出面 | 上面 + build + check:consumer-types |
+| 动承载面（客户端渲染、tab、原生侧栏、编辑器、文件 / Git / 终端路由、事件通道） | 上面 + **test:mount**（真实宿主 + Chromium） |
+| 动 win32 分支 / 安装脚本 | 上面 + test:windows |
+| 改搜索引擎 | check:engines |
+| 抬 DSH 基线 | [dsh-version-adaptation.md](dsh-version-adaptation.md) 的清单 |
+
+挂载冒烟的机制、断言与环境注意见 §5「挂载冒烟」，命令见 §6。已知 flake：tests/fs-watch.spec.ts 在满载下偶发超时（#868），隔离跑通过即可，不要为它改代码。
+
+### 宿主边界与发布约束
+
+- **禁止修改 DSH 源码**（官方 checkout `~/.dsh/source/current` 零写入）。缺能力时用宿主现成的只读 / 公开 API 或插件自有路由；做不到先说明取舍。
+- **挂载只走 `cordis.patch.yml` + profile 机制**：插件作为独立包被 profile 引用，不反向侵入 DSH。
+- **市场受管安装约束**：`dependencies` / `peerDependencies` / `optionalDependencies` 不得出现 `cordis`；`scripts` 不得含 `preinstall` / `install` / `postinstall` / `prepare`（tests/market-manifest.spec.ts 守护）。
+- **不写运行时兼容层**：抬基线就抬下限，旧宿主固定旧插件版本（见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。
