@@ -1,6 +1,6 @@
 # 宿主契约与现行约束
 
-> 当前基线：**DSH 0.2.3-alpha.4**（`engines.dsh: >=0.2.3-alpha.4 <0.3.0`，见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。
+> 当前基线：**DSH 0.3.0-rc.1**（`engines.dsh: >=0.3.0-rc.1 <0.4.0`，见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。
 > **B 节编号保持不变**：代码、测试与文档里写的「AGENTS.md §3.4 第 N 条」或「§3.10」仍对应本文 B 节第 N 条（已退役条目保留编号并注明退役）。
 
 ## A. 现行平台约束
@@ -40,7 +40,7 @@
    - **开始页接管（`guideTakeover`）**：通过 `sidebar.right.tab.guide` chain 条目替换宿主 `GuideBody`，保留 `data-sidebar-right-guide` / `data-sidebar-right-guide-entry` / `data-dsh-guide-grid` 选择器。
 10. **自建 sidechat 种子与 inbox 补偿**：*随 0.2.3-alpha.4 自建 sidechat 退役而不再适用于生产路径*（官方 `remote.sidechat.fork` 接管）。如未来再构造自定义种子会话，仍须遵守 `meta.isSeeded: true` + `inheritedEventCount` 与 `inbox.clear()` 约束。
 11. **官方 profile 渠道与展示元数据**：DSH 读的是 `package.json` 的 `dsh.bundle.patch` + `dsh.client` + `exports["./client"]` + `engines.dsh`（第三方社区 registry 渠道 `dsh.plugin.json` 已移除）。展示元数据要求：`package.json#icon` 为包内相对路径且在 `files` 中；`locale/en.json` 为发现基线；`exports` 暴露 `./locale/*.json` 与 `./package.json`（`tests/contracts/plugin-meta.spec.ts` 守护）。
-12. **宿主版本兼容性是启动期硬约束**：宿主优先读 `package.json#engines.dsh`（当前 `>=0.2.3-alpha.4 <0.3.0`），存在时由其独立裁决，14 条 DSH peer（`^0.2.3-alpha.4`）不再参与放宽或收窄。`pnpm peers check` 只检 dev 树，不能替代 `test:mount` 启动预检。
+12. **宿主版本兼容性是启动期硬约束**：宿主优先读 `package.json#engines.dsh`（当前 `>=0.3.0-rc.1 <0.4.0`），存在时由其独立裁决，14 条 DSH peer（`^0.3.0-rc.1`）不再参与放宽或收窄。`pnpm peers check` 只检 dev 树，不能替代 `test:mount` 启动预检。
 13. **会话地址基准（#947 / #950 / #952）**：`dsh-resource://file/session/<sid>/<path>` 的相对路径基准是**会话 header cwd**，构造端与消费端统一经 `src/client/shell/address-base.ts` 的 `addressBaseOf(ctx, sessionId)` 解析为绝对路径；只有用户/插件意图的相对路径（文件树、路径输入、文档内链接）走活动 worktree 根（`useSessionRoot`）。工作区内 linked worktree 仅在 `--git-common-dir` 相等时采纳（`tests/files/worktree-address.spec.ts` / `tests/files/active-worktree.spec.ts` 守护）。
 
 ## C. 未保存草稿与宿主关闭路径

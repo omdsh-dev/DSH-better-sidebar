@@ -4,7 +4,7 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
-### Unreleased
+### v0.34.0
 
 - 🧪 **DSH 0.3.0-rc.1 support**: all 14 DSH peers and `engines.dsh` move to `0.3.0-rc.1` (`<0.4.0`), with Cordis `4.2.0`, schemastery `3.20.0`, group/include `1.2.0`, plus the CI pins, install scripts, e2e fallback host and baseline tests. The desktop-file capability moves from `remote.session` to the 0.3.0 `remote.desktopFiles` namespace (`canOpen` / `applications` / `open`, resolved by the service's full name `ctx.get('remote.desktopFiles')` — a nested read trips Cordis's inject guard and is silently downgraded to "no capability"), restoring "open in external app / reveal in file manager"; `ArraySessionData` now binds the `sessionData` service, and the detached test fixture passes an explicit stand-in. Side conversations are surfaced by the Host session panel in 0.3, and the official plugin's duplicate guide card is hidden so the plugin's one-click fork owns the entry (no more stuck "Opening conversation…" on a session without a started turn). This release serves `0.3.0-rc.1+` only; hosts on 0.2.3-alpha.4 must pin v0.34.0-alpha.4.
 

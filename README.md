@@ -44,15 +44,16 @@ With the `dsh-context` plugin installed, three places offer a one-click jump int
 dsh plugin --profile web add dsh-better-sidebar@latest
 ```
 
-Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.2.3-alpha.2+**.
+Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.3.0-rc.1+**.
 
-> **Compatibility warning — match the plugin to the host line.** As of 2026-11-24, DSH's npm `latest` and `next` are both **0.2.2-rc.5**. **v0.34.0-alpha.4 requires DSH 0.2.3-alpha.4+** (alpha line; hosts still on 0.2.3-alpha.3 must pin `dsh-better-sidebar@0.34.0-alpha.3`), while the stable **v0.33.0** needs DSH 0.2.2-rc.3+; hosts on **0.2.2-rc.2** must pin `dsh-better-sidebar@0.32.1`, and hosts on **0.2.2-rc.1** must pin `dsh-better-sidebar@0.32.0`. Hosts on the 0.2.1 line (**0.2.1-rc.1 ~ rc.5**) must pin `dsh-better-sidebar@0.28.2` — v0.29.0 was never published to npm. DSH 0.2.1-alpha.5 users must pin `dsh-better-sidebar@0.28.0-alpha.0`, and hosts still on **0.2.0-rc.2** must pin `dsh-better-sidebar@0.26.1`. A 0.x caret never spans a minor version, so one plugin build cannot serve two host lines. The marketplace installer picks the plugin's `latest` regardless of host version, so an old host gets a version-rejection error — upgrade the host or pin the version explicitly. The two packages' `latest` tags are independent.
+> **Compatibility warning — match the plugin to the host line.** DSH's npm `latest` is **0.2.2-rc.5** and `next` is **0.3.0-rc.1**. **v0.34.0 requires DSH 0.3.0-rc.1+**; hosts still on the 0.2.3-alpha.4 line must pin `dsh-better-sidebar@0.34.0-alpha.4`, hosts on 0.2.2-rc.3+ must pin the stable `dsh-better-sidebar@0.33.0`, and older hosts pick from the matrix below. A 0.x caret never spans a minor version, so one plugin build cannot serve two host lines. The marketplace installer picks the plugin's `latest` regardless of host version, so an old host gets a version-rejection error — upgrade the host or pin the version explicitly.
 
 <details>
 <summary><b>Pick the plugin version for your DSH version</b></summary>
 
 | Your DSH version | Install command |
 | --- | --- |
+| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
@@ -77,12 +78,12 @@ Always pin **exact versions** for older releases (`latest` moves forward with ea
 
 ```text
 Install the dsh-better-sidebar plugin (a sidebar workbench for DSH):
-1. Confirm DSH is 0.2.3-alpha.4 (alpha line) or newer, then run dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4
+1. Confirm DSH is 0.3.0-rc.1 or newer, then run dsh plugin --profile web add dsh-better-sidebar@0.34.0
 2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards
 If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
 ```
 
-**One-line script** — clone this repo and run `bash scripts/install.sh 0.34.0-alpha.4` (macOS / Linux / Windows Git Bash; `./scripts/install.ps1 -Version 0.34.0-alpha.4` for native Windows). It handles installation + bundle registration.
+**One-line script** — clone this repo and run `bash scripts/install.sh 0.34.0` (macOS / Linux / Windows Git Bash; `./scripts/install.ps1 -Version 0.34.0` for native Windows). It handles installation + bundle registration.
 
 **Updating**: just re-run the install command, then hard-refresh the browser.
 
@@ -101,11 +102,18 @@ If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bett
 | **Two sidebars** on the page | Double mounting. Remove the legacy manual mount line (`- insert: ... better-sidebar ...`) from `~/.dsh/profiles/web/cordis.patch.yml`; aggregate packages mounting this package under a different id are auto-yielded, no action needed. |
 | Settings values gone after upgrade | Since DSH 0.1.7, preferences live on this plugin's mount row in the profile (default entry id `better-sidebar`). The plugin migrates your old `settings.yaml` values once on first start and never overwrites newer values. |
 | Terminal unavailable | Terminals are provided by **DSH itself** (this plugin ships no PTY) — see DSH docs; "host provides no terminal capability" in the bottom terminal means this deployment has no terminal controller mounted. |
-| `dsh: command not found` | Install DSH first; or use `npx -y --package @deepseek-ai/dsh@0.2.3-alpha.4 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4`. |
+| `dsh: command not found` | Install DSH first; or use `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.34.0`. |
 
 </details>
 
 ## 🆕 Recent Updates
+
+**v0.34.0 — DSH 0.3.0-rc.1 support and side-chat controls that match the host**
+
+- **DSH 0.3.0-rc.1 support**: all 14 DSH peers and the install floor move to `0.3.0-rc.1`, with Cordis `4.2.0`, schemastery `3.20.0`, group/include `1.2.0`; this release serves 0.3.0-rc.1+ only, and hosts on the 0.2.3-alpha.4 line must pin v0.34.0-alpha.4.
+- **"Open in external app / reveal in file manager" works again**: the desktop-file capability moves to 0.3.0's `remote.desktopFiles` and is read by its full service name; a nested read is swallowed by Cordis's inject guard as "no capability".
+- **Side conversations no longer stick on "Opening conversation…"**: the official plugin's duplicate guide card is hidden and the plugin's one-click fork owns the entry.
+- **Composer controls match the host**: new / switch / save take the host's 32×28, 8px-radius, 16px-medium spec, and the file context menu's Open with row no longer shows two arrows.
 
 **v0.34.0-alpha.4 — side conversations move to the official plugin backend**
 
@@ -119,12 +127,6 @@ If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bett
 - **Enhanced Timeline tab**: when the official `@deepseek-ai/dsh-timeline` is active, Better Sidebar shadows its right-sidebar tab body in place, keeping every official data source, `timeline_*` tool, report schedule, `TaskDock` progress bar and the `/timeline` command, and rebuilds it as a unified task hierarchy plus a dated chronicle: a serial tree with parallel swimlanes, segmented progress with real active-work time, one reverse-chronological stream for reports and task milestones, and detail windows / import-export built from the sidebar's shared kit. The takeover can be switched off at any time to restore the stock UI, and the default fold level is configurable.
 - **"Generate commit message" no longer always fails** on session-routed providers such as opencode-go: the auxiliary call now passes the conversation's session id (the gateway required it and answered `400 MissingSessionID`), and a failure carries the provider's own message.
 - The takeover ships with all eight official dictionaries.
-
-**v0.34.0-alpha.2 — DSH 0.2.3-alpha.3 support, and a choice of side-chat engines**
-
-- **DSH 0.2.3-alpha.3 (alpha line)**: the DSH peers and install floor move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`; hosts still on 0.2.3-alpha.2 stay on v0.34.0-alpha.1.
-- **A choice of side-chat engines**: the default is still the plugin's own sub-session (snapshot at click time); with the official Side chat plugin installed you can switch to the official implementation — a fork at the last completed turn, with the host drawing the message area and composer, and selections, clues and rewrites pre-filling the host composer.
-- **Coexistence with the official plugin**: the side-chat page registers under a package-prefixed tab kind, so both plugins can be installed at once; the conversation area of a tab opened by the official `/side` is drawn by this plugin.
 
 ## 🔌 Plugin Ecosystem
 

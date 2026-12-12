@@ -2,7 +2,7 @@
 
 > 面向 **消费插件开发者**：如何让你的插件向 better-sidebar 注册新的侧边栏页面（tab）和文件类型预览器。
 >
-> 当前版本 **v0.34.0-alpha.4**（`engines.dsh: >=0.2.3-alpha.4 <0.3.0`，14 条 DSH peer 下限 `^0.2.3-alpha.4`，仅支持 DSH **0.2.3-alpha.4+**；各历史宿主线对应的插件版本见 [docs/dsh-version-adaptation.md](dsh-version-adaptation.md)）。
+> 当前版本 **v0.34.0**（`engines.dsh: >=0.3.0-rc.1 <0.4.0`，14 条 DSH peer 下限 `^0.3.0-rc.1`，仅支持 DSH **0.3.0-rc.1+**；各历史宿主线对应的插件版本见 [docs/dsh-version-adaptation.md](dsh-version-adaptation.md)）。
 > **线索收集（S1–S9：来源 / 线索 / 线索包 / 统一浮窗 / 分享 / 来源设置）** 的公共接入面见 §7.1。
 > 权威代码：`src/client/service.ts`（服务实现）、`src/client/builtins/`（内置 tab + viewer 参考实现）、`lib/types/client/service.d.ts`（类型声明）。
 > 当前目录语义：**已 attach** 会话跟随 `ctx.workingDirectory.get(session)`；**cold / detached** 会话走 `ctx.sessionPersistence.stat(id)` 读首帧 header（不解码日志）。linked worktree 按 base 目录记账。
