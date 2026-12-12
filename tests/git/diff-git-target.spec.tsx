@@ -178,12 +178,12 @@ describe('DiffPane external exits', () => {
     vi.spyOn(api, 'gitDiff').mockResolvedValue({ diff: '' })
     const openPath = vi.fn(async () => ({ ok: true }))
     const ctx = {
-      get: (name: string) => name === 'remote'
-        ? { desktopFiles: {
+      get: (name: string) => name === 'remote.desktopFiles'
+        ? {
           canOpen: async () => ({ ok: true, value: true }),
           applications: async () => ({ ok: true, value: [] }),
           open: openPath,
-        } }
+        }
         : undefined,
     } as unknown as Context
 

@@ -56,6 +56,6 @@
 - **准入与安全**：HTTP/WS 准入只调 `ctx.connection.admit(req)`，在 `ctx.inject(['connection.authentication'])` 子 fiber 中执行，读返回对象上的 `rejection`；服务缺席直接抛错，不保留旧回退；不依赖已移除的 `dsh-invariants`。
 - **Client 包 `/client` 拆分**：所有 `@deepseek-ai/dsh-client-*` 浏览器组件必须从 `/client` 子路径 import（根入口仅为宿主侧空 `apply`）；`vitest.config.ts` 将 `dsh-client-ui-primitives/client` 与 `dsh-client-ui-slots/client` alias 到包内 `src/client/index.ts`，生产构建保持 external。
 - **会话接口与测试夹具**：`@deepseek-ai/dsh-session` 只保留接口，运行时实现移至 `@deepseek-ai/dsh-session-data` / `@deepseek-ai/dsh-session-store`。0.3.0 起 `ArraySessionData` 必须绑定创建它的 `sessionData` 服务，单测的 detached fixture 传一个只服务 append/read 的显式 stand-in（`tests/helpers/session-fixture.ts`）。
-- **桌面文件能力**：0.3.0 删除了 `remote.session` 上的 `canOpenWorkspacePath` / `workspacePathApplications` / `openWorkspacePath`；「在外部应用打开 / 在文件管理器显示」改走 `remote.desktopFiles` 的 `canOpen` / `applications` / `open`，`src/client/index.tsx` 的 inject 只声明 `remote`。
+- **桌面文件能力**：0.3.0 删除了 `remote.session` 上的 `canOpenWorkspacePath` / `workspacePathApplications` / `openWorkspacePath`；「在外部应用打开 / 在文件管理器显示」改走 `remote.desktopFiles` 的 `canOpen` / `applications` / `open`，`src/client/index.tsx` 的 inject 只声明 `remote`。每个 Remote 命名空间都是独立的 Cordis 服务，**必须按服务全名 `ctx.get('remote.desktopFiles')` 读取**：`ctx.get('remote').desktopFiles` 会命中注入闸门抛错，再被守卫吞成「无此能力」，表现为「在外部应用打开」静默消失。
 - **侧边对话入口**：官方插件自带的 guide 卡片会在没有已开始轮次的会话上留下长期「正在打开对话…」页签，本插件在 guide 中隐藏该重复卡片，统一由自己的 Side Chat 卡片一键 fork（失败时给出提示）。
 - **侧边对话（Sidechat）**：自建转录路线已退役；入口统一走官方 `remote.sidechat.fork` 并打开 `dsh-resource://sidechat/session/<child>`，未安装官方插件时提供安装页。

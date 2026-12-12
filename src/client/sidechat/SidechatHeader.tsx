@@ -27,10 +27,11 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
-  IconBranchOutlineRegular,
-  IconEllipsisOutlineRegular,
-  IconNewChatOutlineRegular,
+  IconBranchOutlineMedium,
+  IconEllipsisOutlineMedium,
+  IconNewChatOutlineMedium,
   IconPlusOutlineRegular,
+  IconSaveOutlineMedium,
   IconSaveOutlineRegular,
   Menu,
   StateDot,
@@ -47,14 +48,13 @@ import {
   type SidechatListRow,
   type SidechatSessionsFace,
 } from './sidechat-list.ts'
-import { IconSaveOutline16 } from '../shell/icons.tsx'
 import { IconButton } from '../ui/index.ts'
 import css from './sidechat-header.module.css'
 
 /**
  * Composer-card width below which the three actions fold into the "more" menu.
- * Above it the row has room for three 24px glyphs next to the host's own
- * (already icon-only) controls; below it, one glyph is the honest maximum.
+ * Above it the row has room for three 32px controls next to the host's own
+ * (already icon-only) controls; below it, one control is the honest maximum.
  */
 const WIDE_MIN_WIDTH = 480
 
@@ -165,14 +165,15 @@ export function SidechatComposerMenu({ ctx, sessionId }: { ctx: Context } & Comp
     }
   }
   menuItems.push({ type: 'separator', id: '$save-sep' })
-  menuItems.push({ id: '$save', label: t('sideChatSave'), icon: <IconSaveOutline16 /> })
+  menuItems.push({ id: '$save', label: t('sideChatSave'), icon: <IconSaveOutlineRegular /> })
   return (
     <span ref={anchorRef} className={css.actions} data-better-sidechat-actions="">
       {wide ? (
         <>
           <IconButton
-            size="sm"
-            icon={<IconNewChatOutlineRegular size={14} />}
+            size="md"
+            className={css.action}
+            icon={<IconNewChatOutlineMedium size={16} />}
             label={t('sideChatNew')}
             onClick={startNew}
             data-better-sidechat-quick-new=""
@@ -181,8 +182,9 @@ export function SidechatComposerMenu({ ctx, sessionId }: { ctx: Context } & Comp
             open={threadsOpen}
             anchor={(
               <IconButton
-                size="sm"
-                icon={<IconBranchOutlineRegular size={14} />}
+                size="md"
+                className={css.action}
+                icon={<IconBranchOutlineMedium size={16} />}
                 label={t('sideChatThreads')}
                 onClick={() => { setThreadsOpen(value => !value) }}
                 data-better-sidechat-quick-switch=""
@@ -200,8 +202,9 @@ export function SidechatComposerMenu({ ctx, sessionId }: { ctx: Context } & Comp
             dense
           />
           <IconButton
-            size="sm"
-            icon={<IconSaveOutlineRegular size={14} />}
+            size="md"
+            className={css.action}
+            icon={<IconSaveOutlineMedium size={16} />}
             label={t('sideChatSave')}
             disabled={busy}
             onClick={save}
@@ -213,8 +216,9 @@ export function SidechatComposerMenu({ ctx, sessionId }: { ctx: Context } & Comp
           open={menuOpen}
           anchor={(
             <IconButton
-              size="sm"
-              icon={<IconEllipsisOutlineRegular size={14} />}
+              size="md"
+              className={css.action}
+              icon={<IconEllipsisOutlineMedium size={16} />}
               label={t('sideChatActions')}
               onClick={() => { setMenuOpen(value => !value) }}
               data-better-sidechat-menu=""
