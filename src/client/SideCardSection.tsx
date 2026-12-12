@@ -46,6 +46,7 @@
  */
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
+  IconChevronRightOutlineRegular,
   IconInspectOutlineRegular,
   IconLayersOutlineRegular,
   IconLinkOutlineRegular,
@@ -838,6 +839,10 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
   // (null = closed). The source entry has its own explicit no-catalog body
   // (there is no source-category catalog to reuse).
   const [addPluginsOpen, setAddPluginsOpen] = useState<PluginKind | 'source' | null>(null)
+  // The host-registered inventory is read-only (there is nothing to flip), so
+  // it stays FOLDED until the reader asks for it: a settings grid that opens
+  // with a stack of dimmed, uncontrollable rows reads as broken (#874).
+  const [hostTabsOpen, setHostTabsOpen] = useState(false)
   // The LATEST optimistic prefs, kept in sync with the state. Nested-map
   // merges (tabsEnabled / viewersEnabled / pluginSettings / clue source maps)
   // MUST build from this ref, not from the render-time `prefs`: two same-tick
@@ -1858,15 +1863,34 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
             })}
           </Fragment>
         ))}
-        {/* Types this plugin does NOT own: visible, but read-only (no switch to
-            flip — see renderHostCard). One shared subheading explains why. */}
+        {/* Types this plugin does NOT own. They are an inventory, not a
+            preference — nothing to flip (see renderHostCard) — so one folded
+            disclosure row owns them, and the rows only appear on request. */}
         {hostTabEntries.length > 0 && (
-          <>
-            <div className={css.subHeading}>{t('settingsHostTabsTitle')}</div>
-            {hostTabEntries.map(entry => (
-              <Fragment key={`host:${entry.kind}`}>{renderHostCard(entry)}</Fragment>
-            ))}
-          </>
+          <div className={css.hostGroup}>
+            <button
+              type="button"
+              className={css.hostToggle}
+              data-host-tabs-toggle="true"
+              aria-expanded={hostTabsOpen}
+              onClick={() => { setHostTabsOpen(open => !open) }}
+            >
+              <IconChevronRightOutlineRegular
+                size={14}
+                className={clsx(css.hostChevron, hostTabsOpen && css.hostChevronOpen)}
+              />
+              <span className={css.hostToggleLabel}>{t('settingsHostTabsTitle')}</span>
+              <span className={css.count}>{hostTabEntries.length}</span>
+            </button>
+            {hostTabsOpen && (
+              <>
+                <p className={css.hostHint}>{t('settingsHostTabsDesc')}</p>
+                {hostTabEntries.map(entry => (
+                  <Fragment key={`host:${entry.kind}`}>{renderHostCard(entry)}</Fragment>
+                ))}
+              </>
+            )}
+          </div>
         )}
         {/* The "add tab plugin" entry: same card size as the inventory,
             but a dashed border — it opens the TAB-registration plugin

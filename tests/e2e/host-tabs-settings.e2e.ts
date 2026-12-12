@@ -7,9 +7,9 @@
  * their absence from the count. This case runs against the real host registry
  * in the mount lane and pins the three things the change promises:
  *
- *  1. host-owned PAGE types show up as inventory rows (`[data-host-tab]`);
- *  2. those rows are read-only — no switch is added, and the shared subheading
- *     says who provides them;
+ *  1. the host inventory is FOLDED by default behind one disclosure row;
+ *  2. expanding it lists host-owned PAGE types as read-only rows
+ *     (`[data-host-tab]`) — no switch is added, and a hint says who owns them;
  *  3. the plugin's own rows keep exactly one toggle each (the switchable-row
  *     contract the rest of this lane relies on).
  *
@@ -51,18 +51,27 @@ test('settings lists host-registered sidebar pages as read-only rows', async ({ 
     await settings.getByRole('tablist', { name: 'Settings groups', exact: true })
       .getByRole('tab', { name: 'Tabs', exact: true }).click()
 
-    // 1. Host page types are listed. `terminal` is the one host type the mount
-    //    lane pins as mounted everywhere (the browser package is desktop-only).
+    // 1. Folded by default: one disclosure row, no host rows on screen.
+    const disclosure = settings.locator('[data-host-tabs-toggle]')
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    await expect(settings.locator('[data-host-tab]')).toHaveCount(0)
+    await page.mouse.move(0, 0)
+    await dialog.screenshot({ path: testInfo.outputPath('settings-host-tabs-collapsed.png') })
+
+    // 2. Expanding lists the host page types. `terminal` is the one host type
+    //    the mount lane pins as mounted everywhere (browser is desktop-only).
+    await disclosure.click()
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true')
     const hostRows = settings.locator('[data-host-tab]')
     await expect(hostRows.first()).toBeVisible()
     const hostKinds = await hostRows.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-host-tab')))
     expect(hostKinds).toContain('terminal')
-    // 2. Read-only: nothing to flip, and the shared subheading says why.
+    // 3. Read-only: nothing to flip, and the hint says why.
     for (const row of await hostRows.all()) {
       await expect(row.locator('[role="switch"]')).toHaveCount(0)
     }
-    await expect(settings).toContainText('Provided by DSH or another plugin (cannot be turned off here)')
-    // 3. The plugin's own rows are untouched: exactly one switch each.
+    await expect(settings).toContainText('this plugin cannot turn them off here')
+    // 4. The plugin's own rows are untouched: exactly one switch each.
     for (const row of await settings.locator('[data-settings-row]').all()) {
       await expect(row.locator('[data-settings-toggle]')).toHaveCount(1)
     }

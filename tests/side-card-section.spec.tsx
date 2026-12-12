@@ -197,25 +197,26 @@ describe('SideCardSection declarative inventory', () => {
     expect(html).not.toContain('Auto-open Subagents')
   })
 
-  it('lists host-registered tab types as read-only rows with the grid count (#874)', () => {
+  it('folds host-registered tab types behind a collapsed disclosure (#874)', () => {
     const { store, service } = mount()
     const hostTabs = hostTabsOf([
       { kind: 'terminal', providerId: 'dsh-client-ui-sidebar-terminal', title: () => 'New terminal' },
       { kind: 'browser', providerId: 'dsh-client-ui-sidebar-browser', title: () => 'Browser' },
     ])
     const html = renderSection(store, service, 'tabs', undefined, hostTabs)
-    // A host row is an inventory entry, not a preference: no switch is added.
+    // Folded by default: the switchable rows stay exactly the plugin's own, and
+    // the read-only inventory costs one disclosure row instead of a dimmed
+    // block that the reader cannot act on.
     expect(switchCount(html, 'true')).toBe(2)
-    expect(html).toContain('data-host-tab="terminal"')
-    expect(html).toContain('>New terminal<')
-    expect(html).toContain('>terminal<')
-    expect(html).toContain('data-host-tab="browser"')
+    expect(html).toContain('data-host-tabs-toggle="true"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('Provided by DSH or another plugin')
+    expect(html).not.toContain('data-host-tab=')
     // Not a switchable row: every `data-settings-row` owns exactly one toggle
     // (the mount lane asserts it), and these rows own none by design.
     expect(html).not.toContain('data-settings-row="host:')
-    // One shared subheading explains why these rows have no control.
-    expect(html).toContain('Provided by DSH or another plugin (cannot be turned off here)')
-    // The count badge covers what the grid lists: 2 plugin types + 2 host types.
+    // The count badge covers the whole grid even while the host rows are
+    // folded: 2 plugin types + 2 host types.
     expect(html).toContain('>4</span>')
   })
 
