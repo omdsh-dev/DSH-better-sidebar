@@ -6,6 +6,7 @@
 
 - 🩹 **Git 面板切换分支恢复可用**（[#1362](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1362)）：切分支此前调用 `git checkout --end-of-options <branch>`，而 `checkout` 并不实现这个哨兵——2.43.0 实测把两个操作数都当成 pathspec 拒绝，于是任何分支都切不过去。现在改用本来负责切分支、且支持该哨兵的 `git switch --end-of-options <branch>`；`-` 开头的分支名仍只作为操作数，不会被解析成选项。
   - 🧪 测试：新增 `tests/git-checkout.spec.ts` 钉住交给 git 的 argv——切分支必须是 `switch --end-of-options`，且 `-f` 仍排在哨兵之后；不依赖旧版 git 也能拦住回归。
+- 第三方插件未提供图标时，起始页卡片、「更多」菜单和设置中的卡片列表会显示宿主样式的立方体图标。[#1268](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1268)
 
 - 🩹 **UTF-16/UTF-32 文件首次分页预览不再乱码**（[#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)）：首次加载也按实际编码保留完整换行，后续页不会从半个字符开始；第一次打开与刷新后的内容保持一致。
 

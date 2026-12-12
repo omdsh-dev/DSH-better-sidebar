@@ -6,8 +6,8 @@
  * opened through the guide tab's own actions, exactly like the shipped guide
  * does, so the guide tab is replaced rather than left behind.
  */
-import { createElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { ComponentType, ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { ReactNode } from 'react'
 import {
   IconEllipsisOutlineRegular,
   IconPluginPinwheelOutlineRegular,
@@ -24,6 +24,7 @@ import type { BetterSidebarService } from '../service.ts'
 import { t } from '../locales.ts'
 import { forkOfficialSidechat, officialSidechatAddress, officialSidechatInstalled, sidechatSourceOf } from '../sidechat-official.tsx'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './guide-catalog.ts'
+import { GuideEntryIcon } from './guide-icon.tsx'
 import { columnsForWidth, computeGuideLayout, moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
 import { GuideOrderDialog } from './guide-order.tsx'
 import { saveGuideOrder, saveGuideRows, setGuideEntryEnabled, setGuideEntryHidden } from './guide-prefs.ts'
@@ -90,16 +91,10 @@ export interface GuideGridProps {
   shellMenu?: GuideShellMenu | undefined
 }
 
-/** One card's glyph, when it has one. */
-function cardIcon(entry: NativeGuideEntry): ReactNode {
-  const Icon: ComponentType<{ size?: number }> | undefined = entry.icon
-  return Icon === undefined ? null : createElement(Icon, { size: 16 })
-}
-
 /** Menu glyphs sit in a fixed 14px box; some custom icons keep their own
  *  baseline, so center the SVG explicitly or it rides 2px above the label. */
 function menuIcon(icon: ReactNode): ReactNode {
-  return icon === null ? null : <span className={css.menuIcon} aria-hidden="true">{icon}</span>
+  return <span className={css.menuIcon} aria-hidden="true">{icon}</span>
 }
 
 /** The terminal card's shell menu: the host's shell catalog, drawn natively here. */
@@ -205,7 +200,7 @@ function GuideCard(props: {
         aria-label={description === undefined ? entry.title() : entry.title() + ' ' + description}
         onClick={() => { onOpen(entry) }}
       >
-        <span className={css.cardIcon} aria-hidden="true">{cardIcon(entry)}</span>
+        <span className={css.cardIcon} aria-hidden="true"><GuideEntryIcon icon={entry.icon} /></span>
         <span className={css.cardText}>
           <span className={css.cardTitle}>{entry.title()}</span>
           {description === undefined ? null : <span className={css.cardDesc}>{description}</span>}
@@ -261,7 +256,7 @@ export function GuideGrid(props: GuideGridProps) {
     ...layout.overflow.map(entry => ({
       id: 'open:' + entry.key,
       label: entry.title(),
-      icon: menuIcon(cardIcon(entry)),
+      icon: menuIcon(<GuideEntryIcon icon={entry.icon} />),
     })),
     ...(layout.overflow.length === 0 ? [] : [{ type: 'separator' as const, id: 'overflow-separator' }]),
     ...hostActions,
