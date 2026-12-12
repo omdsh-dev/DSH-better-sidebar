@@ -50,15 +50,15 @@ import {
   respondArchiveDownload,
   type ArchiveStatus,
   type ArchiveTasks,
-} from '../../src/archive-route.ts'
+} from '../../src/host/archive/archive-route.ts'
 import {
   archiveTempName,
   resetArchiveToolCache,
   type ArchiveSpawn,
   type ArchiveToolSpec,
-} from '../../src/archive-tools.ts'
-import { writeError } from '../../src/wire.ts'
-import type { SidebarHttpResponse, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/context-types.ts'
+} from '../../src/host/archive/archive-tools.ts'
+import { writeError } from '../../src/host/wire.ts'
+import type { SidebarHttpResponse, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** The OS temp directory as it was BEFORE this file points TMPDIR at a scratch dir. */

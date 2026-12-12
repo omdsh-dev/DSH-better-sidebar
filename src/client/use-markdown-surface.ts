@@ -25,7 +25,7 @@
  *   link the plugin does not claim stays inert prose.
  */
 import { useCallback, useRef } from 'react'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import {
   jumpToFragment,
   lineOfHostFragment,

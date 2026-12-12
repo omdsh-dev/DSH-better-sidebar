@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { resolveSessionPath } from '../../src/session-path.ts'
+import { resolveSessionPath } from '../../src/host/session-path.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const WSL_CWD = '\\\\wsl.localhost\\archlinux\\home\\zdaar\\project'

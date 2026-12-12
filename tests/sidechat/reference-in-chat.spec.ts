@@ -24,7 +24,7 @@
  * tokens together.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import { referenceInChat } from '../../src/client/reference-in-chat.ts'
 
 /** `FOLDER_REF_RE` — the composer's folder token scan. */

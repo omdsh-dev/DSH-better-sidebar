@@ -31,7 +31,7 @@
  * need them — e.g. the `ws` upgrade hook in src/index.ts).
  */
 import type { Context as CordisContext } from '@deepseek-ai/cordis'
-import type { BetterSidebarService } from './client/service.ts'
+import type { BetterSidebarService } from '../client/service.ts'
 import type { ProcessActivitySummary } from './process-activity.ts'
 
 /** The request face route handlers see (structural subset of node's

@@ -25,7 +25,7 @@ import type {
   SidebarProjectionSnapshot,
   SidebarSubagentTiming,
   SidebarTokenUsage,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 
 /** One session's metrics, as the view model carries them on its node. */
 export interface SessionMetrics {

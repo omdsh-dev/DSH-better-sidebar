@@ -58,7 +58,7 @@ import { VscFolderOpened, VscLinkExternal, VscPin, VscPinned } from 'react-icons
 import { api, archiveBuild, archiveDownloadUrl, archiveStatus, downloadUrl, SidebarApiError, type FsEntry, type FsLevel } from './api.ts'
 import { compactChain, compactLoadTargets } from './file-tree-compact.ts'
 import { DEFAULT_FILE_TREE_SORT, sortEntries, type FileTreeSort } from './file-tree-sort.ts'
-import { FS_TREES_MAX_PATHS } from '../fs-batch.ts'
+import { FS_TREES_MAX_PATHS } from '../shared/fs-batch.ts'
 import { builtinFileIcon, builtinFolderIcon } from './file-icons.tsx'
 import { IconUploadOutline16, IconVscode16 } from './icons.tsx'
 import { isLikelyImeKey } from './ime-guard.ts'

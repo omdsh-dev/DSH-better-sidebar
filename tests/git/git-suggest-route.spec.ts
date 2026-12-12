@@ -26,8 +26,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../src/index.ts'
-import { SUGGEST_DIFF_LIMIT, truncateDiff } from '../../src/commit-message.ts'
-import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/context-types.ts'
+import { SUGGEST_DIFF_LIMIT, truncateDiff } from '../../src/host/git/commit-message.ts'
+import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** Every git process the plugin spawned, in call order (argv without the

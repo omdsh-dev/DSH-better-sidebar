@@ -5,7 +5,7 @@
  * BOTH `TimelineGraph` and `TimelineTree` so switching views preserves fold
  * and collapse states identically.
  */
-import type { TimelineFoldLevel } from '../../prefs-shared.ts'
+import type { TimelineFoldLevel } from '../../shared/prefs-shared.ts'
 import type {
   TimelineAnnotation,
   TimelineMeasure,

@@ -13,8 +13,8 @@ import {
   urlCommands,
   validateExternalUrl,
   wslRemoteEditorUrl,
-} from '../../src/open-external.ts'
-import { SidebarError } from '../../src/wire.ts'
+} from '../../src/host/fs/open-external.ts'
+import { SidebarError } from '../../src/host/wire.ts'
 
 const wslCommands = {
   wsl: true,

@@ -20,7 +20,7 @@ import {
   IconCloseOutlineRegular, IconContextInjectionOutlineRegular, IconWarningTriangleOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { IconButton } from './ui/index.ts'
-import type { Context, SidebarSubagentAddress } from '../context-types.ts'
+import type { Context, SidebarSubagentAddress } from '../shared/context-types.ts'
 import {
   createContextDiagnostics,
   type ContextDiagnosticError,

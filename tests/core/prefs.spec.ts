@@ -7,7 +7,7 @@ import {
   type BootDecision,
   type SidebarSettingsClient,
 } from '../../src/client/prefs.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 /** A fake settings wire face whose settingsGet resolves to one raw value. */
 const wire = (value: unknown): SidebarSettingsClient => ({

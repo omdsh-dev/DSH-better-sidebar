@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { validateJsonSchemaValue, type ToolDefinition, type ToolRunContext } from '@deepseek-ai/dsh-tools'
-import { AgentOpenRegistry, registerOpenTool } from '../../src/agent-opens.ts'
-import type { Context } from '../../src/context-types.ts'
-import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../src/prefs-shared.ts'
+import { AgentOpenRegistry, registerOpenTool } from '../../src/host/routes/agent-opens.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../src/shared/prefs-shared.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** One registration captured by the fake tools service. */

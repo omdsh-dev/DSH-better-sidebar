@@ -9,7 +9,7 @@
  * divides the space row- or column-wise with fractional sizes. All tree
  * operations are pure functions over the node, unit-tested in tests/state.spec.ts.
  */
-import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../shared/prefs-shared.ts'
 
 /**
  * Tab type identifier. Builtins register their ids (editor / git / terminal

@@ -26,7 +26,7 @@ setupReactAct()
 
 import { TabContent } from '../../src/client/sidebar/TabContent.tsx'
 import type { SessionScope } from '../../src/client/api.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import type { SidebarStore, SidebarTab } from '../../src/client/state.ts'
 import type { TabContentMemoKey } from '../../src/client/tab-content-memo.ts'
 

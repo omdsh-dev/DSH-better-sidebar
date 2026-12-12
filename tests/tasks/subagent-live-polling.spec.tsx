@@ -10,7 +10,7 @@ import { Profiler, createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 import { SubagentView } from '../../src/client/SubagentView.tsx'
-import type { Context, SidebarSessionList } from '../../src/context-types.ts'
+import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 

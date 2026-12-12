@@ -14,7 +14,7 @@
  * declares it); the callback re-runs if the declaration collapses and is
  * re-declared. `order: 10` places the button after the host's own utilities.
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { SidebarStore } from '../state.ts'
 import { BottomDockToggle } from '../Sidebar.tsx'
 

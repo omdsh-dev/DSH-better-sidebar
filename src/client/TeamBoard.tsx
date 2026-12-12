@@ -25,7 +25,7 @@ import {
   IconUserOutlineRegular, StateDot, Tag,
   type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SidebarTeamTaskView } from '../context-types.ts'
+import type { SidebarTeamTaskView } from '../shared/context-types.ts'
 import type { TeamMemberRow } from './team-projection.ts'
 import { taskDotState, taskStatusLabel, taskTone } from './tasks-shared.tsx'
 import { t } from './locales.ts'

@@ -17,8 +17,8 @@ import {
   type GenerateOptions,
   type StreamChunk,
 } from '@deepseek-ai/dsh-llm'
-import { SidebarError } from './wire.ts'
-import { LLM_REQUEST_SOURCE_KIND } from './llm-request-source.ts'
+import { SidebarError } from '../wire.ts'
+import { LLM_REQUEST_SOURCE_KIND } from '../../shared/llm-request-source.ts'
 
 const MAX_TEXT_CHARS = 32_768
 const MAX_LANGUAGE_CHARS = 100

@@ -12,7 +12,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { messageOf, parentOf, requireAbsolute } from './fs-tree.ts'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 
 /** The two external open actions the route accepts. */
 export type OpenExternalAction = 'reveal' | 'url'

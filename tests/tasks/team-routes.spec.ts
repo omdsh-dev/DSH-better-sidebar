@@ -16,8 +16,8 @@
  * `@deepseek-ai/dsh-agent-team@0.2.2-rc.2`'s `TeamService`.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { buildTeamsApi } from '../../src/team-routes.ts'
-import type { Context, SidebarTeamTaskView } from '../../src/context-types.ts'
+import { buildTeamsApi } from '../../src/host/routes/team-routes.ts'
+import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
 
 /** One task row. */
 function task(over: Partial<SidebarTeamTaskView> = {}): SidebarTeamTaskView {

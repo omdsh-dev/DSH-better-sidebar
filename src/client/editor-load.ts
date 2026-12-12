@@ -12,7 +12,7 @@
  *      re-match that lets a `detect` viewer claim a binary the extension
  *      match could not see (the builtin NUL probe on `binary-download`).
  */
-import type { EditLimitReason } from '../editor-limits.ts'
+import type { EditLimitReason } from '../shared/editor-limits.ts'
 import type { FileViewerDescriptor } from './service.ts'
 
 /**

@@ -19,8 +19,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../src/index.ts'
-import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/context-types.ts'
-import type { GitStatusResult } from '../../src/git.ts'
+import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
+import type { GitStatusResult } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** Fixture commit identity, confined to this process: no git config is touched. */

@@ -11,7 +11,7 @@
  * while the gesture is synchronous; the callback claims the gesture once the
  * published client service exists and a visible notice reports an unknown id.
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService } from '../service.ts'
 import type { Clue } from '../../clues/types.ts'
 import { resolveWorkspaceIdForSession } from './workspace-id.ts'

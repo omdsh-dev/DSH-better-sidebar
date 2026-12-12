@@ -26,7 +26,7 @@ import { createNativeSurface } from '../../src/client/native/surface.ts'
 import { resolveSidebarPath } from '../../src/client/paths.ts'
 import { fileAddressFor, parseFileAddress } from '../../src/client/resource-address.ts'
 import { openClaimedNativeFile, openSidebarFile } from '../../src/client/sidebar-file.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 const IDENTITY = {
   GIT_AUTHOR_NAME: 'worktree-address-test',

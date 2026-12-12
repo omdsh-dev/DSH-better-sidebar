@@ -12,7 +12,7 @@
  * client entry is only served after the page reloads, and a profile change the
  * Host marks `restart-required` needs an application restart.
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { OFFICIAL_SIDECHAT_PLUGIN_ID } from './sidechat-official.tsx'
 
 /** One Remote result, structurally (the plugin never imports the Remote package). */

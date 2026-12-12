@@ -17,7 +17,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { blame, diff, diffHead, parseBlamePorcelain } from '../../src/git.ts'
+import { blame, diff, diffHead, parseBlamePorcelain } from '../../src/host/git/git.ts'
 import { gitLineKinds } from '../../src/client/editor-git-gutter.ts'
 import { removeTree } from '../temp-tree.ts'
 

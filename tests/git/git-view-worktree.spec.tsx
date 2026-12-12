@@ -18,7 +18,7 @@ import { GitLens } from '../../src/client/changes/GitLens.tsx'
 import { api, type GitStatusEntry, type GitStatusResult, type GitWorktree } from '../../src/client/api.ts'
 import type { BetterSidebarService } from '../../src/client/service.ts'
 import { t } from '../../src/client/locales.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()

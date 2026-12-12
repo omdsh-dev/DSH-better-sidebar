@@ -1,6 +1,6 @@
 /** Fixed loopback POST for an explicitly initiated, already prepared draft. No arbitrary write dispatcher. */
-import type { SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute, SidebarWebServer } from '../context-types.ts'
-import { clueStatusOf, readJsonBody, SidebarError, writeJson, writeOk } from '../wire.ts'
+import type { SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute, SidebarWebServer } from '../shared/context-types.ts'
+import { clueStatusOf, readJsonBody, SidebarError, writeJson, writeOk } from '../host/wire.ts'
 import { ClueError } from './error.ts'
 import { isLoopbackAddress } from './tools.ts'
 import type { ClueDraftManager } from './drafts.ts'

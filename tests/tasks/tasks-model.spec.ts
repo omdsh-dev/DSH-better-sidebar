@@ -15,14 +15,14 @@ import {
 import type {
   SidebarSessionSummary,
   SidebarSubagentCatalogEntry,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 import type { TeamMemberRow } from '../../src/client/team-projection.ts'
 import {
   foldPreviews, taskBlocked, taskDotState, taskStatusLabel, taskTone,
 } from '../../src/client/tasks-shared.tsx'
 import type { SubagentCatalogView } from '../../src/client/subagent-catalog.ts'
-import type { SidebarChildLiveView } from '../../src/context-types.ts'
-import type { WorkflowRunView } from '../../src/workflow-runs.ts'
+import type { SidebarChildLiveView } from '../../src/shared/context-types.ts'
+import type { WorkflowRunView } from '../../src/shared/workflow-runs.ts'
 
 /** A summary row. */
 function summary(id: string, over: Partial<SidebarSessionSummary> = {}): SidebarSessionSummary {

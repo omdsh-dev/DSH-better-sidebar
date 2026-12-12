@@ -12,7 +12,7 @@
  * every insert appends at the document end.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import { insertClueSelectionReference } from '../../src/client/clues/insert.ts'
 import {
   appendText,

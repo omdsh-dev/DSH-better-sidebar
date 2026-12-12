@@ -34,7 +34,7 @@ import { LazyTerminalBottom } from '../terminal-lazy.tsx'
 import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal-client.ts'
 import { SIDECHAT_NATIVE_KIND } from '../native/tab-kinds.ts'
 import { SideChatHome } from '../SideChatHome.tsx'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { TabDescriptor } from '../service.ts'
 
 /**

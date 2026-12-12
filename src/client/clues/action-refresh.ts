@@ -22,7 +22,7 @@
  * is observed transitioning from running to idle; it is never invalidated on
  * the initial (idle) observation, because the turn may not have started yet.
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 
 /** The part of the client session list this watcher observes. */
 export type ClueActionRefreshSessions = Pick<Context['sessions'], 'list'>

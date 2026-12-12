@@ -17,9 +17,9 @@
  * uses the workflow tool simply never produce events and the route returns
  * an empty list (no error — absence is the normal case, not a failure).
  */
-import type { Context, SidebarSessionEvent, SidebarSubagentsService } from './context-types.ts'
-import { foldWorkflowRuns, type WorkflowRunView } from './workflow-runs.ts'
-import { requireString } from './wire.ts'
+import type { Context, SidebarSessionEvent, SidebarSubagentsService } from '../../shared/context-types.ts'
+import { foldWorkflowRuns, type WorkflowRunView } from '../../shared/workflow-runs.ts'
+import { requireString } from '../wire.ts'
 
 /** The workflow-runs route of the sidebar API. */
 export interface SidebarWorkflowRoutes {

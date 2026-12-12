@@ -19,7 +19,7 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { FileTree } from '../../src/client/FileTree.tsx'
-import { FS_TREES_MAX_PATHS } from '../../src/fs-batch.ts'
+import { FS_TREES_MAX_PATHS } from '../../src/shared/fs-batch.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()

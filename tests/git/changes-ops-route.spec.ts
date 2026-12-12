@@ -3,8 +3,8 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import { ToolCallId } from '@deepseek-ai/dsh-llm'
 import { describe, expect, it } from 'vitest'
 import { enterEmptySession } from '../helpers/session-fixture.ts'
-import { createChangesOpsApi } from '../../src/changes-ops.ts'
-import type { Context } from '../../src/context-types.ts'
+import { createChangesOpsApi } from '../../src/host/git/changes-ops.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 describe('changes.ops waiting form', () => {
   it('parks an empty window and answers a real seq-0 event promptly', async () => {

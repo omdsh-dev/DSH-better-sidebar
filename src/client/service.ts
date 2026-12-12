@@ -20,7 +20,7 @@
  *   then `exts`; `exts: []` is a catch-all that matches any path.
  */
 import type { ComponentType, ReactNode } from 'react'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import {
   activateTab as activateTabReducer, allLeaves, closeTab as closeTabReducer,
   leafWithTab, openTabInBottomPane, patchTab, tabOpenIn,
@@ -33,8 +33,8 @@ import { createCluesClientRegistry, type BetterSidebarCluesClientFace } from './
 import { createWindowHost } from './windows/host.ts'
 import type { BetterSidebarWindowsClientFace, WindowHostController } from './windows/types.ts'
 import type { SessionScope } from './api.ts'
-import type { SidebarPrefs } from '../prefs-shared.ts'
-import type { EditLimitReason } from '../editor-limits.ts'
+import type { SidebarPrefs } from '../shared/prefs-shared.ts'
+import type { EditLimitReason } from '../shared/editor-limits.ts'
 import { armLineEnd } from './line-target.ts'
 
 export type { BetterSidebarCluesClientFace } from './clues/registry.ts'
@@ -60,7 +60,7 @@ export type {
   TabType,
 } from './state.ts'
 export type { SessionScope } from './api.ts'
-export type { SidebarPrefs } from '../prefs-shared.ts'
+export type { SidebarPrefs } from '../shared/prefs-shared.ts'
 
 /** The row control a declarative setting renders as in the settings popup. */
 export type SidebarSettingToggleType = 'switch' | 'text' | 'number' | 'select' | 'patterns'

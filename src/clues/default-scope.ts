@@ -1,5 +1,5 @@
 /** Read-only, fresh defaults from the registered workspace; no CLI auth or persistence. */
-import { runGit } from '../git.ts'
+import { runGit } from '../host/git/git.ts'
 import { BUILTIN_SOURCE_IDS, type ClueDefaultScopeResult } from './types.ts'
 import { parseGithubRepoRef } from './sources/github/url.ts'
 

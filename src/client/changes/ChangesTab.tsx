@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SidebarSessionEvent } from '../../context-types.ts'
+import type { SidebarSessionEvent } from '../../shared/context-types.ts'
 import type { TabComponentProps } from '../service.ts'
 import { t } from '../locales.ts'
 import { api, type SessionScope } from '../api.ts'

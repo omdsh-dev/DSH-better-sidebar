@@ -20,7 +20,7 @@ import {
   IconAgentPresetOutlineRegular, IconBranchOutlineRegular, IconChecklistOutlineRegular, IconUserOutlineRegular,
   type StateDotState,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SidebarChildLiveView } from '../context-types.ts'
+import type { SidebarChildLiveView } from '../shared/context-types.ts'
 import { doneActivityTitle, liveActivityLabel } from './process-labels.ts'
 import type {
   TasksAgentNode, TasksFoldNode, TasksNodeState, TasksNodeTask, TasksWorkflowNode,

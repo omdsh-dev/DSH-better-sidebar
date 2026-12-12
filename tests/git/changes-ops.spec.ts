@@ -11,7 +11,7 @@ import { buildChangeTree, type ChangeNode } from '../../src/client/changes/chang
 import { diffLines, buildDiffSegments, coalesceInline, diffInline } from '../../src/client/diff/rows.ts'
 import { langOfPath, scanLine } from '../../src/client/diff/highlight.ts'
 import type { GitStatusEntry } from '../../src/client/api.ts'
-import type { SidebarSessionEvent } from '../../src/context-types.ts'
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One synthetic session event. */
 function ev(type: string, seq: number, time: number, data: Record<string, unknown>): SidebarSessionEvent {

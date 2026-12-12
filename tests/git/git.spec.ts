@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { parseUnifiedDiff } from '../../src/client/diff/rows.ts'
-import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, repoRoots, stage, status, unstage } from '../../src/git.ts'
+import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, repoRoots, stage, status, unstage } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const execFileAsync = promisify(execFile)

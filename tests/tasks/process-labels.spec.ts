@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { doneActivityTitle, liveActivityLabel, type ChatTranslate } from '../../src/client/process-labels.ts'
-import type { ProcessActivitySummary } from '../../src/process-activity.ts'
+import type { ProcessActivitySummary } from '../../src/shared/process-activity.ts'
 
 /** The host's `chat` dictionary for the keys this module reads (zh wording). */
 const HOST: Record<string, string> = {

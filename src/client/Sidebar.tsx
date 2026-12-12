@@ -28,7 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent as Re
 import { useSyncExternalStore } from 'react'
 import clsx from 'clsx'
 import { IconCloseFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { referenceInChat as referenceInChatShared } from './reference-in-chat.ts'
 import { appendPathToConversation } from './path-in-chat.ts'
 import { DockFallback } from './sidebar/dock-fallback.tsx'

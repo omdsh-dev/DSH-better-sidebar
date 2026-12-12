@@ -29,7 +29,7 @@ import { createSidebarStore, allLeaves } from '../../src/client/state.ts'
 import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
 import { hideEmptyAnchors, jumpToFragment } from '../../src/client/markdown-navigation.ts'
 import { MARKDOWN_SURFACE_ATTR } from '../../src/client/use-markdown-surface.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 

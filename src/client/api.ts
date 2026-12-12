@@ -7,8 +7,8 @@
  * is still hydrating at page load (a detached session would otherwise fail the
  * request). Failures surface as {@link SidebarApiError} with the wire code.
  */
-import type { EditLimitReason } from '../editor-limits.ts'
-import { encodeHtmlUrl } from '../html-route.ts'
+import type { EditLimitReason } from '../shared/editor-limits.ts'
+import { encodeHtmlUrl } from '../shared/html-route.ts'
 import { hostRouteUrl } from './host-route-url.ts'
 import { resolveSidebarPath } from './paths.ts'
 import type {
@@ -17,12 +17,10 @@ import type {
   SidebarSessionEvent,
   SidebarTeamTaskView,
   SidebarUpdateTeamTaskRequest,
-} from '../context-types.ts'
-import type { WorkflowRunView } from '../workflow-runs.ts'
-import type { GitGraphOptions, GitGraphResult } from '../git-graph.ts'
-import type { GitCommitInfo } from '../git.ts'
-export type { GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch } from '../git-graph.ts'
-export type { GitCommitInfo } from '../git.ts'
+} from '../shared/context-types.ts'
+import type { WorkflowRunView } from '../shared/workflow-runs.ts'
+import type { GitCommitInfo, GitGraphOptions, GitGraphResult } from '../shared/git-types.ts'
+export type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch } from '../shared/git-types.ts'
 
 /** One wire failure. */
 export class SidebarApiError extends Error {

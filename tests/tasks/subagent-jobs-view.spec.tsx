@@ -28,7 +28,7 @@ import type {
   SidebarSessionList,
   SidebarSubagentAddress,
   SidebarSubagentCatalogEntry,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 
 /**
  * Counts JOBS-DRAWER renders. The real hook only attaches FLIP motion (inert

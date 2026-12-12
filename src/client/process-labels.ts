@@ -14,7 +14,7 @@
  * chat target never mounted) the call answers undefined and the card falls
  * back to the tool detail it already has, never to a raw `message.…` key.
  */
-import type { ProcessActivitySummary } from '../process-activity.ts'
+import type { ProcessActivitySummary } from '../shared/process-activity.ts'
 import { chatT } from './locales.ts'
 
 /** A host-namespace translator; undefined means "this key is not available". */

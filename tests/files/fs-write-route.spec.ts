@@ -27,8 +27,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../src/index.ts'
-import { encodeText } from '../../src/text-encoding.ts'
-import type { SidebarWebRoute } from '../../src/context-types.ts'
+import { encodeText } from '../../src/host/fs/text-encoding.ts'
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeContext {

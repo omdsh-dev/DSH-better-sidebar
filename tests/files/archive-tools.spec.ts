@@ -44,8 +44,8 @@ import {
   tryTools,
   type ArchiveSpawn,
   type ArchiveToolSpec,
-} from '../../src/archive-tools.ts'
-import { SidebarError } from '../../src/wire.ts'
+} from '../../src/host/archive/archive-tools.ts'
+import { SidebarError } from '../../src/host/wire.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** What one scripted child answers, per phase. */

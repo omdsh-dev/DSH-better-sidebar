@@ -8,7 +8,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { apply } from '../../src/index.ts'
-import type { SidebarHttpRequest, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/context-types.ts'
+import type { SidebarHttpRequest, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
 
 /** Mount the plugin with a 0.2.3 host: bare `admit` on the plugin context that
  *  rejects the nested read, plus the injected provider connection the plugin's

@@ -19,7 +19,7 @@
  * tab type at all, and the public write face THROWS when no session seat is
  * mounted (a global panel, a column that was never mounted).
  */
-import type { Context, SidebarSubagentAddress } from '../context-types.ts'
+import type { Context, SidebarSubagentAddress } from '../shared/context-types.ts'
 
 /** The host's tab kind for an embedded child conversation. */
 export const SUBAGENT_CHAT_KIND = 'subagentchat'

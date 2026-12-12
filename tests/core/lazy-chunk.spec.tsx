@@ -18,7 +18,7 @@ import { builtinViewers } from '../../src/client/builtins/viewers.tsx'
 import { registerChunkForTests, resetChunks } from '../../src/client/chunk-loader.ts'
 import { lazyChunkComponent } from '../../src/client/lazy-chunk.tsx'
 import type { FileViewerProps, TabComponentProps } from '../../src/client/service.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import css from '../../src/client/sidebar.module.css'
 
 const Marker = (): ReactNode => createElement('div', { 'data-testid': 'chunk-rendered' }, 'loaded')

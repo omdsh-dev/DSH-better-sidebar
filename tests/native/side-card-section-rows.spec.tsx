@@ -20,7 +20,7 @@ import { renderRoot, setupReactAct } from '../test-utils.ts'
 setupReactAct()
 import type { SidebarSettingToggle } from '../../src/client/service.ts'
 import { FeatureSettingsRows } from '../../src/client/SideCardSection.tsx'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 /** Type into an input and commit it via blur (React 18: input event +
  *  focusout). The native setter bypasses React's value tracker so the

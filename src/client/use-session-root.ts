@@ -37,7 +37,7 @@
  * the file list drawn in the host's own right Sidebar.
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { api } from './api.ts'
 
 /** How often the host is re-asked while the document is visible. */

@@ -20,7 +20,7 @@
  */
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { t } from './locales.ts'
 import { ActionButton, Callout, EmptyState, ListRow, SidebarToolbar } from './ui/index.ts'
 import { officialSidechatInstalled, openOfficialSidechat, sidechatSourceOf } from './sidechat-official.tsx'

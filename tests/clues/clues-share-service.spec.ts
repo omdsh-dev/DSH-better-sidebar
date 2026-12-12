@@ -21,7 +21,7 @@ import {
 import { CLUEPACK_FORMAT, CLUEPACK_MANIFEST_PATH, serializeCluepackManifest, type CluepackManifest } from '../../src/clues/share/manifest.ts'
 import { SAFE_FAILURE_REASONS } from '../../src/clues/share/reasons.ts'
 import { createZip, readZip } from '../../src/clues/share/zip.ts'
-import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../src/context-types.ts'
+import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 const NOW = '2026-10-17T00:00:00.000Z'
 const TEST_SOURCE = 'test.share'

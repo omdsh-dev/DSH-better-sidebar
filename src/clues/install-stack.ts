@@ -27,8 +27,8 @@
  * Nothing here logs secrets, reads a credential, installs a CLI or authorizes
  * an account: those are explicit S2 operations.
  */
-import type { Context, SidebarHttpRequest } from '../context-types.ts'
-import type { SidebarPrefs } from '../prefs-shared.ts'
+import type { Context, SidebarHttpRequest } from '../shared/context-types.ts'
+import type { SidebarPrefs } from '../shared/prefs-shared.ts'
 import { ClueError } from './error.ts'
 import { disposeClueProviderRequests } from './request-gate.ts'
 import { installClues } from './index.ts'

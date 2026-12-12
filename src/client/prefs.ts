@@ -26,7 +26,7 @@ import {
   type ClueWindowSurface,
   type SidebarPrefs,
   type TimelineFoldLevel,
-} from '../prefs-shared.ts'
+} from '../shared/prefs-shared.ts'
 
 export {
   CLUE_PREFS_ID,

@@ -7,12 +7,12 @@
  * error.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { buildWorkflowsApi } from '../../src/workflow-routes.ts'
+import { buildWorkflowsApi } from '../../src/host/routes/workflow-routes.ts'
 import type {
   Context,
   SidebarSessionEvent,
   SidebarSubagentDescendantEntry,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 
 /** One child descendant row. */
 function child(id: string): SidebarSubagentDescendantEntry {

@@ -15,7 +15,7 @@ import {
   selectionPrompt,
   selectionSettingsOf,
   type SelectionSettings,
-} from '../../src/selection-settings.ts'
+} from '../../src/shared/selection-settings.ts'
 
 /** The defaults a missing or malformed record must produce. */
 const DEFAULTS: SelectionSettings = {

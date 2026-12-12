@@ -10,7 +10,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { CHUNK_NAMES, createBundleRouteHandler } from '../../src/bundle-route.ts'
+import { CHUNK_NAMES, createBundleRouteHandler } from '../../src/host/bundle-route.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeRes {

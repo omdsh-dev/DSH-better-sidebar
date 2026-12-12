@@ -51,7 +51,7 @@ describe('dsh-better-sidebar plugin export shape', () => {
   })
 
   it('keeps automatic task folding and jobs collapse boolean, default-on, and volatile', async () => {
-    const { PrefsSchema, Config } = await import('../../src/config.ts')
+    const { PrefsSchema, Config } = await import('../../src/host/config.ts')
     const resolve = PrefsSchema as unknown as (input: Record<string, unknown>) => Record<string, unknown>
     const keys = ['tasksAutoFoldSettled', 'tasksAutoFoldBranches', 'tasksAutoFoldIdle', 'jobsAutoCollapse'] as const
     for (const key of keys) {
@@ -67,7 +67,7 @@ describe('dsh-better-sidebar plugin export shape', () => {
   })
 
   it('registers the side card preferences schema with the documented defaults', async () => {
-    const { PrefsSchema, SIDEBAR_PREFS_NS, SIDEBAR_PREFS_DEFAULTS } = await import('../../src/config.ts')
+    const { PrefsSchema, SIDEBAR_PREFS_NS, SIDEBAR_PREFS_DEFAULTS } = await import('../../src/host/config.ts')
     expect(SIDEBAR_PREFS_NS).toBe('dsh-better-sidebar')
     const resolved = (PrefsSchema as unknown as {
       (input: Record<string, unknown> | undefined): Record<string, unknown>

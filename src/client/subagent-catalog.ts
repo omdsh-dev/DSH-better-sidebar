@@ -31,8 +31,8 @@
 import type {
   SidebarSessionList,
   SidebarSubagentCatalogEntry,
-} from '../context-types.ts'
-import type { SidebarChildLiveView } from '../context-types.ts'
+} from '../shared/context-types.ts'
+import type { SidebarChildLiveView } from '../shared/context-types.ts'
 
 /** One parent's direct-child catalog, as the topology consumes it. */
 export interface SubagentCatalogView {

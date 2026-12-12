@@ -16,8 +16,8 @@ import {
   createSelectionTranslationHandler,
   type SelectionTranslationHandler,
   type SelectionTranslationRoute,
-} from '../../src/selection-translation.ts'
-import { SidebarError } from '../../src/wire.ts'
+} from '../../src/host/routes/selection-translation.ts'
+import { SidebarError } from '../../src/host/wire.ts'
 
 const ROUTE: SelectionTranslationRoute = { provider: 'test-provider', model: 'test-model' }
 

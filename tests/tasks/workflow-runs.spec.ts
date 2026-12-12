@@ -5,8 +5,8 @@
  * `dsh-client-ui-workflow-run` panel folds).
  */
 import { describe, expect, it } from 'vitest'
-import { foldWorkflowRuns, type WorkflowRunView } from '../../src/workflow-runs.ts'
-import type { SidebarSessionEvent } from '../../src/context-types.ts'
+import { foldWorkflowRuns, type WorkflowRunView } from '../../src/shared/workflow-runs.ts'
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One event row. */
 function ev(seq: number, type: string, data: Record<string, unknown>, time = 0): SidebarSessionEvent {

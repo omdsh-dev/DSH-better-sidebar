@@ -24,7 +24,7 @@
  */
 import { createElement, useEffect, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { SessionScope } from '../api.ts'
 import { RenderBoundary } from '../RenderBoundary.tsx'
 import { OrphanedTab } from '../OrphanedTab.tsx'

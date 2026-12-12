@@ -36,10 +36,10 @@
  */
 import { realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, sep } from 'node:path'
-import type { Context, SidebarSessionEvent } from './context-types.ts'
+import type { Context, SidebarSessionEvent } from '../../shared/context-types.ts'
 import { requireAbsolute } from './fs-tree.ts'
-import { runGit } from './git.ts'
-import { readPersistedSessionOf } from './session-store.ts'
+import { runGit } from '../git/git.ts'
+import { readPersistedSessionOf } from '../session-store.ts'
 
 /**
  * How long one computed root is reused before the event log is scanned again.

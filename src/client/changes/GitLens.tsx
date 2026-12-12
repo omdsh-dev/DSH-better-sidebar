@@ -14,7 +14,7 @@ import {
   IconPlusOutlineRegular,
   IconRefreshOutlineRegular, IconSparkleRegular, IconTrashOutlineRegular, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../api.ts'
 import { api, SidebarApiError } from '../api.ts'
 import { builtinFileIcon, builtinFolderIcon } from '../file-icons.tsx'

@@ -31,7 +31,7 @@ import type {
   SidebarSessionSummary,
   SidebarSubagentCatalogEntry,
   SidebarTeamProjection,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 
 /**
  * The root agent's fixed name (the host's `ROOT_AGENT_NAME`). Named here

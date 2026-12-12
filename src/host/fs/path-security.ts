@@ -19,7 +19,7 @@
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { requireAbsolute } from './fs-tree.ts'
-import { resolveSessionPath } from './session-path.ts'
+import { resolveSessionPath } from '../session-path.ts'
 
 /**
  * The single resolution primitive: session-relative targets resolve under the

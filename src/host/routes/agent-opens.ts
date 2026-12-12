@@ -27,8 +27,8 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Context } from './context-types.ts'
-import type { SidebarPrefs } from './prefs-shared.ts'
+import type { Context } from '../../shared/context-types.ts'
+import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
 
 /** What the model asked to open. */
 export type AgentOpenKind = 'file' | 'folder' | 'url'

@@ -23,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CLUE_AGENT_READ_ROUTE_PATH, createClueAgentReadRoute, isLoopbackAddress } from '../../src/clues/agent-read.ts'
 import { createCluesService, type ClueCallOptions, type ClueSnapshotInput, type ClueSourceRegistration, type CluesService } from '../../src/clues/service.ts'
 import type { ClueCommentsListParams, ClueDiscussionPage, ClueOperationContext, ClueReadResult, Locator } from '../../src/clues/types.ts'
-import type { SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../src/context-types.ts'
+import type { SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { MAX_AGENT_READ_PACK_MEMBERS } from '../../src/clues/tools.ts'
 import { removeTree } from '../temp-tree.ts'
 

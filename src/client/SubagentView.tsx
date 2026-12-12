@@ -42,7 +42,7 @@ import type {
   SidebarChildLiveView,
   SidebarSessionList,
   SidebarSubagentAddress,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 import {
   countSubagentDescendants,
   isSideThreadSummary,
@@ -72,9 +72,9 @@ import { AgentNodePopover, WorkflowNodePopover } from './TasksPopovers.tsx'
 import { TeamBoard } from './TeamBoard.tsx'
 import { TaskWindow } from './TaskWindow.tsx'
 import type { SidebarStore } from './state.ts'
-import type { WorkflowRunView } from '../workflow-runs.ts'
-import type { ProcessActivitySummary } from '../process-activity.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../prefs-shared.ts'
+import type { WorkflowRunView } from '../shared/workflow-runs.ts'
+import type { ProcessActivitySummary } from '../shared/process-activity.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../shared/prefs-shared.ts'
 import legacy from './SubagentView.module.css'
 
 /** Poll cadence of the live "last text + tool call" lines while a child runs. */

@@ -19,7 +19,7 @@ import { createReadStream } from 'node:fs'
 import { once } from 'node:events'
 import type { ServerResponse } from 'node:http'
 import { pipeline } from 'node:stream/promises'
-import type { SidebarHttpResponse } from './context-types.ts'
+import type { SidebarHttpResponse } from '../../shared/context-types.ts'
 import { fileReadError } from './fs-read-error.ts'
 
 /** One satisfiable byte window, inclusive on both ends (`start <= end < size`). */

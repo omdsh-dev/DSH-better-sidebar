@@ -27,9 +27,9 @@ import type {
   SidebarSubagentAddress,
   SidebarSubagentCatalogEntry,
   SidebarTeamTaskView,
-} from '../context-types.ts'
-import type { SidebarChildLiveView } from '../context-types.ts'
-import type { WorkflowRunView } from '../workflow-runs.ts'
+} from '../shared/context-types.ts'
+import type { SidebarChildLiveView } from '../shared/context-types.ts'
+import type { WorkflowRunView } from '../shared/workflow-runs.ts'
 import { isSideThreadSummary } from './subagent-detect.ts'
 import { childLive, isKnownLeaf, type SubagentCatalogView } from './subagent-catalog.ts'
 import type { SessionMetrics } from './session-metrics.ts'

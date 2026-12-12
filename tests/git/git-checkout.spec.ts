@@ -14,7 +14,7 @@ const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
-import { checkout } from '../../src/git.ts'
+import { checkout } from '../../src/host/git/git.ts'
 
 afterEach(() => {
   spawnMock.mockReset()

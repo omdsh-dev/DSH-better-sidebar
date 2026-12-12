@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { REWRITE_ACTIONS, REWRITE_PROMPTS, selectionPrompt, type SelectionSettings, type RewriteAction } from '../selection-settings.ts'
+import { REWRITE_ACTIONS, REWRITE_PROMPTS, selectionPrompt, type SelectionSettings, type RewriteAction } from '../shared/selection-settings.ts'
 import { api, type GitModelCatalog } from './api.ts'
 import { t } from './locales.ts'
 import { ActionButton, Notice, SettingRow, TextArea, TextInput, ToggleSwitch } from './ui/index.ts'

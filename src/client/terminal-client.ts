@@ -34,7 +34,7 @@
  * - `write` / `resize` are refused unless the view is currently `writable`
  *   (the host serializes input across windows per attachment).
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 
 /** A host terminal identity, unique per Session and host lifetime. */
 export type WebTerminalId = string

@@ -17,7 +17,7 @@
  */
 import type { ReactNode } from 'react'
 import type { ConversationViewsProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 
 /** The official side-conversation plugin's package id (its tab type id too). */
 export const OFFICIAL_SIDECHAT_PLUGIN_ID = '@deepseek-ai/dsh-client-ui-sidechat'

@@ -9,7 +9,7 @@
  * Session-header actions of a side tab (`sidechat-header.tsx`) and the plugin's
  * own hub page (`SideChatHome.tsx`).
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 
 /** The host resource address of one side conversation child. */
 export const SIDECHAT_ADDRESS = 'dsh-resource://sidechat/session/'

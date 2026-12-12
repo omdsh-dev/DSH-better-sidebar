@@ -23,7 +23,7 @@ import {
   IconChevronUpOutlineRegular, IconCopyOutlineRegular, IconStopFillRegular, StateDot, Tag,
   TerminalBlock, type TagTone,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SidebarClientJobsService, SidebarJobView, SidebarObservedJob } from '../context-types.ts'
+import type { SidebarClientJobsService, SidebarJobView, SidebarObservedJob } from '../shared/context-types.ts'
 import type { ContextDiagnosticTarget } from './context-diagnostics.ts'
 import { ContextDiagnosticsButton } from './context-diagnostics-ui.tsx'
 import { terminalBlockLabels } from './block-labels.ts'

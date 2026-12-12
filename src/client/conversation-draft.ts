@@ -25,7 +25,7 @@ import type {
   SidebarReferenceInsert,
   SidebarSessionInput,
   SidebarSessionOccurrence,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 import { baseName, workspaceRelativePath } from './paths.ts'
 
 /** Public host payload/span mirrors used by clue codecs. */

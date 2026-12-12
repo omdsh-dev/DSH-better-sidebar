@@ -13,7 +13,7 @@ import {
   jobStatusLabel,
   treeSessionIds,
 } from '../../src/client/subagent-jobs.ts'
-import type { SidebarSessionSummary, SidebarJobStatus, SidebarJobView } from '../../src/context-types.ts'
+import type { SidebarSessionSummary, SidebarJobStatus, SidebarJobView } from '../../src/shared/context-types.ts'
 
 /** The translator stub: renders duration templates like the real locale copy. */
 const templates: Record<string, string> = {

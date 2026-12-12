@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { compareEntries, invalidateDirectoryCache, listDirectory, parentOf, requireAbsolute, rootLabel } from '../../src/fs-tree.ts'
+import { compareEntries, invalidateDirectoryCache, listDirectory, parentOf, requireAbsolute, rootLabel } from '../../src/host/fs/fs-tree.ts'
 import { isWin32 } from '../platform.ts'
 import { removeTree } from '../temp-tree.ts'
 

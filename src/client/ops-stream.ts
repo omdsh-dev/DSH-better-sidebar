@@ -49,7 +49,7 @@
  * after the bound was actually reached.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import type { SidebarSessionEvent } from '../context-types.ts'
+import type { SidebarSessionEvent } from '../shared/context-types.ts'
 import { api, type SessionScope } from './api.ts'
 import { extractFileOps, type FileOp } from './changes/ops.ts'
 import { resolveSidebarPath } from './paths.ts'

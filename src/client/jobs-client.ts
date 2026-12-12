@@ -13,12 +13,12 @@
  * deployment without the service sees `undefined` and renders no jobs surface.
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { SidebarSessionList } from '../context-types.ts'
+import type { SidebarSessionList } from '../shared/context-types.ts'
 import type {
   Context,
   SidebarClientJobsService,
   SidebarJobsSnapshot,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 import { type TreeJob } from './subagent-jobs.ts'
 
 /** The empty snapshot a deployment without the jobs service reads. */

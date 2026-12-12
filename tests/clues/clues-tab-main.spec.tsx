@@ -36,7 +36,7 @@ import { createWindowHost } from '../../src/client/windows/host.ts'
 import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
 import type { WindowHostController, WindowOpenOptions } from '../../src/client/windows/types.ts'
 import type { FormatRendererRegistry } from '../../src/client/windows/format-content.tsx'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import { cluesApi, invalidateClueRequests } from '../../src/client/clues/api.ts'
 import { BUILTIN_SOURCE_IDS } from '../../src/clues/types.ts'
 import type {

@@ -30,7 +30,7 @@ import {
   registerContextDiagnosticsUI,
 } from '../../src/client/context-diagnostics-ui.tsx'
 import { attachLocale } from '../../src/client/locales.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import type {
   ContextDiagnosticTarget,
   ContextDiagnostics,

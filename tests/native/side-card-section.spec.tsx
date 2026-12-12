@@ -30,7 +30,7 @@ beforeAll(() => {
 import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
 import type { TabDescriptor } from '../../src/client/service.ts'
 import { FeatureSettingsRows, mergePluginSetting, SettingsBody, SideCardSection, type SideCardSectionProps } from '../../src/client/SideCardSection.tsx'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import type { NativeGuideCatalog, NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
 import type { HostTabCatalog, HostTabEntry } from '../../src/client/native/host-tabs.ts'
 

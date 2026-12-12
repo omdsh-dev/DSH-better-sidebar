@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fileReadError } from '../../src/fs-read-error.ts'
+import { fileReadError } from '../../src/host/fs/fs-read-error.ts'
 
 describe('fileReadError', () => {
   it('returns a readable message for a real missing-path error', async () => {

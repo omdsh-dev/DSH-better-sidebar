@@ -9,7 +9,7 @@ import {
   fileFormatOf,
   restoreEol,
   type TextEncoding,
-} from '../../src/text-encoding.ts'
+} from '../../src/host/fs/text-encoding.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'dsh-sidebar-encoding-'))

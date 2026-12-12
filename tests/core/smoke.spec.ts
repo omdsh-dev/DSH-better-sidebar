@@ -11,13 +11,13 @@ import { dirname, join, resolve as resolvePath } from 'node:path'
 import { SettingsConflictError, type SettingsNamespace } from '@deepseek-ai/dsh-settings'
 import { WebSocket } from 'ws'
 import { apply, FS_TREES_MAX_PATHS, mediaTypeForPath } from '../../src/index.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
-import { encodeHtmlUrl } from '../../src/html-route.ts'
-import { encodeText } from '../../src/text-encoding.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
+import { encodeHtmlUrl } from '../../src/shared/html-route.ts'
+import { encodeText } from '../../src/host/fs/text-encoding.ts'
 import { downloadUrl, htmlUrl } from '../../src/client/api.ts'
-import * as git from '../../src/git.ts'
-import { listDirectory } from '../../src/fs-tree.ts'
-import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/context-types.ts'
+import * as git from '../../src/host/git/git.ts'
+import { listDirectory } from '../../src/host/fs/fs-tree.ts'
+import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /**
@@ -28,8 +28,8 @@ import { removeTree } from '../temp-tree.ts'
  * every other route) behave exactly as before.
  */
 const probeGateCalls = vi.hoisted(() => [] as unknown[][])
-vi.mock('../../src/fs-tree.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/fs-tree.ts')>()
+vi.mock('../../src/host/fs/fs-tree.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/host/fs/fs-tree.ts')>()
   return {
     ...actual,
     createProbeGate: (...args: Parameters<typeof actual.createProbeGate>) => {
@@ -1082,7 +1082,7 @@ describe('session cwd resolution over the API route', () => {
         get: () => ({ header: { cwd: join(process.cwd(), 'src') } }),
       },
     })
-    const result = await invoke(route, 'fs.read', { sessionId: 's-sub', repoRoot: process.cwd(), path: 'src/git.ts' })
+    const result = await invoke(route, 'fs.read', { sessionId: 's-sub', repoRoot: process.cwd(), path: 'src/host/git/git.ts' })
     expect(result.ok).toBe(true)
     const value = result as unknown as { ok: boolean; value?: { kind: string; content: string } }
     expect(value.value?.kind).toBe('text')

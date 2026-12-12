@@ -11,7 +11,7 @@
 import type {
   SidebarJobStatus,
   SidebarJobView,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 import type { CopyKey } from './locales.ts'
 import { treeSessionIds } from './subagent-lineage.ts'
 

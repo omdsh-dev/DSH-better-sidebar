@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { CHUNK_NAMES } from '../../src/bundle-route.ts'
+import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))

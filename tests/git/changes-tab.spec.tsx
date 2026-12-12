@@ -21,7 +21,7 @@ import { ChangesTab, CommitDetailsBody, opCountOf } from '../../src/client/chang
 import { createSidebarStore } from '../../src/client/state.ts'
 import { api, type GitGraphEntry, type GitStatusEntry, type GitStatusResult, type GitWorktree } from '../../src/client/api.ts'
 import { t } from '../../src/client/locales.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import type { SidebarTab } from '../../src/client/state.ts'
 
 import { setupReactAct } from '../test-utils.ts'

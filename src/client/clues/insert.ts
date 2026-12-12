@@ -25,7 +25,7 @@
  * Nothing here sends a message, reads a remote body or writes any other draft
  * field. Failures are reported and leave the draft untouched.
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import { CLUE_CODEC_SOURCE, PACK_CODEC_SOURCE } from '../../clues/types.ts'
 import { escapeClueTitle, serializeClueToken } from '../../clues/context/tokens.ts'
 import { t } from '../locales.ts'

@@ -6,7 +6,7 @@
  * owns the disposer lifecycle (cordis auto-invokes it on fiber disposal,
  * HMR-safe).
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService } from '../service.ts'
 import { builtinTabs } from './tabs.tsx'
 import { cluesTab } from './clues.tsx'

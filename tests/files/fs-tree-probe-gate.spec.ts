@@ -14,7 +14,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createProbeGate, listDirectory, type ProbeGate } from '../../src/fs-tree.ts'
+import { createProbeGate, listDirectory, type ProbeGate } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** A gate that only COUNTS acquisitions: it bounds nothing of its own, so the

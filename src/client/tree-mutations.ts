@@ -22,7 +22,7 @@
  * session, and the writes go to that session (`updateTab`/`closeTab` take the
  * targeted channel for a session that is not on screen).
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import type { NativePathTab } from './service.ts'
 import { baseName, isWithinWorkspace, relativeTo, resolveSidebarPath } from './paths.ts'
 import { confirmDiscardDraft } from './editor-dirty.ts'

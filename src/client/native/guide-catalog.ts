@@ -8,7 +8,7 @@
  * strings so a language switch re-renders without a registry notification.
  */
 import type { ComponentType, ReactNode } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { TabDescriptor } from '../service.ts'
 import { descriptorIdOfGuideEntry, guideIdentityOfDescriptor, guideKeyOf } from './guide-ids.ts'
 

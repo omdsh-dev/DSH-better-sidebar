@@ -5,7 +5,7 @@
  * host's level cache keys filtered listings on.
  */
 import { describe, expect, it } from 'vitest'
-import { compileExcludePatterns, EXCLUDE_PATTERN_LIMIT, EXCLUDE_PATTERN_MAX_LENGTH } from '../../src/exclude-patterns.ts'
+import { compileExcludePatterns, EXCLUDE_PATTERN_LIMIT, EXCLUDE_PATTERN_MAX_LENGTH } from '../../src/host/fs/exclude-patterns.ts'
 
 const ROOT = '/work/project'
 const test = (patterns: unknown[], path: string, name = path.split('/').pop()!) =>

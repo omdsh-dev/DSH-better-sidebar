@@ -1,6 +1,6 @@
 import '../browser-globals.ts'
 import { describe, expect, it } from 'vitest'
-import { decodeHtmlUrl } from '../../src/html-route.ts'
+import { decodeHtmlUrl } from '../../src/shared/html-route.ts'
 import { isAbsolutePath, isWithinWorkspace, relativeTo, workspaceRelativePath } from '../../src/client/paths.ts'
 import { resolveNativeSidebarPath, resolveSidebarPath } from '../../src/client/paths.ts'
 import { downloadUrl, htmlUrl, mediaUrl } from '../../src/client/api.ts'

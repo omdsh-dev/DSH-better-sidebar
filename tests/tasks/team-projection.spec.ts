@@ -17,7 +17,7 @@ import type {
   SidebarSessionSummary,
   SidebarSubagentCatalogEntry,
   SidebarTeamProjection,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 
 /** One Lead Session projection. */
 function team(over: Partial<SidebarTeamProjection> = {}): SidebarTeamProjection {

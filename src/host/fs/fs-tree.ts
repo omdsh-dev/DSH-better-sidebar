@@ -19,7 +19,7 @@
 import { opendir, readdir, stat } from 'node:fs/promises'
 import type { Dir, Dirent } from 'node:fs'
 import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 import type { ExcludeMatcher } from './exclude-patterns.ts'
 
 /** One explorer row. */

@@ -19,7 +19,7 @@ import { createCluesService, type ClueSourceRegistration, type CluesService } fr
 import { createLocalFileSource, LOCAL_FILE_TYPE_IDS } from '../../src/clues/local-files.ts'
 import { CLUES_API_METHODS, registerCluesApi } from '../../src/clues/api.ts'
 import { ClueError, type ClueCandidate } from '../../src/clues/types.ts'
-import type { SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../src/context-types.ts'
+import type { SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const roots: string[] = []

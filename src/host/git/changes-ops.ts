@@ -8,9 +8,9 @@
  * expires — instead of re-reading an unchanged window every poll. The reply is
  * still the same delta shape, so the client never needs a second code path.
  */
-import type { Context, SidebarSessionEvent } from './context-types.ts'
-import { readPersistedSession } from './session-store.ts'
-import { requireString, SidebarError } from './wire.ts'
+import type { Context, SidebarSessionEvent } from '../../shared/context-types.ts'
+import { readPersistedSession } from '../session-store.ts'
+import { requireString, SidebarError } from '../wire.ts'
 
 /** Recent-window bound: the lens shows the recent tail, not eternity. */
 const EVENTS_CAP = 4000

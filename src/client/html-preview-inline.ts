@@ -26,7 +26,7 @@
  * CSP; the iframe sandbox attribute remains the primary boundary (no
  * `allow-same-origin` is ever added).
  */
-import { HTML_ROUTE_PREFIX } from '../html-route.ts'
+import { HTML_ROUTE_PREFIX } from '../shared/html-route.ts'
 
 /** One fetched local resource, already in memory. */
 export interface InlineResource {

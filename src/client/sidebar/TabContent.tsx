@@ -5,7 +5,7 @@
  * from the same registry.
  */
 import { createElement, memo } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { SidebarState, SidebarStore, SidebarTab } from '../state.ts'
 import type { SessionScope } from '../api.ts'
 import { useSessionScope } from '../session-scope.ts'

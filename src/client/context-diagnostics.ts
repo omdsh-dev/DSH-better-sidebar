@@ -1,5 +1,5 @@
 /** Optional dsh-context navigation, owned by one better-sidebar activation. */
-import type { Context, SidebarSubagentAddress } from '../context-types.ts'
+import type { Context, SidebarSubagentAddress } from '../shared/context-types.ts'
 
 // dsh-context 0.72.0 registers this type and keyed body; it exposes no service.
 const CONTEXT_KIND = 'dsh-context'

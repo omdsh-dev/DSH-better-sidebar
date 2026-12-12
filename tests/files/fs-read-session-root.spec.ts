@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../src/index.ts'
-import type { SidebarWebRoute } from '../../src/context-types.ts'
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 
 function mountApi(cwd: string): SidebarWebRoute {
   const routes: SidebarWebRoute[] = []

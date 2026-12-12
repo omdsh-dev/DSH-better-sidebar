@@ -28,7 +28,7 @@ import { basename, dirname, join } from 'node:path'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
 import { resolveTarget } from './path-security.ts'
 import { encodeText, fileFormatOf, restoreEol } from './text-encoding.ts'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 
 /**
  * The name SHAPE every file mutation shares: one path segment, no separators,

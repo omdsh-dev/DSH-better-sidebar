@@ -15,7 +15,7 @@ import * as React from 'react'
 // (CodeMirror's UA probe).
 import '../browser-globals.ts'
 import { CHUNK_EXTERNALS } from '../../src/client/chunk-loader.ts'
-import { CHUNK_NAMES } from '../../src/bundle-route.ts'
+import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
 
 const g = globalThis as Record<string, unknown>
 

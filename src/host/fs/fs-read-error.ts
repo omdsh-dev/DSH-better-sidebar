@@ -1,4 +1,4 @@
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 
 /**
  * Convert a filesystem read failure into the message returned by sidebar routes.

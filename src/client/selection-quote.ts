@@ -38,7 +38,7 @@
  * record that PERSISTED and whose source later disappears fails the send
  * loudly (the codec throws), never silently.
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { insertDraftReference, type PendingReference } from './conversation-draft.ts'
 import { t } from './locales.ts'
 import { buildSelectionInsert, headerOf, whereOf, type SelectionLines } from './selection-payload.ts'

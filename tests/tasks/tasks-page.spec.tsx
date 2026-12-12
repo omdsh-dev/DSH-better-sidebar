@@ -30,7 +30,7 @@ import type {
   SidebarSubagentCatalogEntry,
   SidebarTeamProjection,
   SidebarTeamTaskView,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 
 /**
  * A diagnostics controller double: the snapshot is driven by the test, and

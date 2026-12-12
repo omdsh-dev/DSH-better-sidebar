@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
-import { resolveTarget } from '../../src/path-security.ts'
+import { resolveTarget } from '../../src/host/fs/path-security.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const dirs: string[] = []

@@ -39,7 +39,7 @@ import {
   type TimelineView,
 } from '../../src/client/timeline/model.ts'
 import { buildChronicleModel } from '../../src/client/timeline/chronicle-model.ts'
-import { parseTimelineFoldLevel } from '../../src/prefs-shared.ts'
+import { parseTimelineFoldLevel } from '../../src/shared/prefs-shared.ts'
 import { buildTimelineGraphModel, foldNodeId, planNodeId, timelineEdges } from '../../src/client/timeline/graph-model.ts'
 
 function task(overrides: Partial<TimelineTask> & { id: string; title: string }): TimelineTask {

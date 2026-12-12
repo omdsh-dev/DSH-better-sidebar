@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { listDirectory } from '../../src/fs-tree.ts'
+import { listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /**

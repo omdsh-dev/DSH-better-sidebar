@@ -27,7 +27,7 @@ import {
   StateDot,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import { FloatingWindow } from '../FloatingWindow.tsx'
 import { markdownTextProps, type MarkdownCopyLabels } from '../markdown-labels.tsx'
 import { useMarkdownSurface } from '../use-markdown-surface.ts'

@@ -20,7 +20,7 @@ import { VscCommentDiscussion, VscGitCommit, VscLayers } from 'react-icons/vsc'
 // First import: browser globals before the xterm-carrying builtin graph loads.
 import '../browser-globals.ts'
 
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { planFsReadOutcome } from '../../src/client/editor-load.ts'
 import { createSidebarStore } from '../../src/client/state.ts'

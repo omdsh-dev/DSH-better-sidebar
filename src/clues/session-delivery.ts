@@ -1,5 +1,5 @@
 /** Direct user operations use host admission; they never read or submit composer drafts. */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { ClueError } from './error.ts'
 
 export interface ClueSessionOperation {

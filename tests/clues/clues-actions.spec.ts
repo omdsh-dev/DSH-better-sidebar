@@ -11,7 +11,7 @@ import { createLocalFileTargetResolver } from '../../src/clues/install-actions.t
 import { ClueError } from '../../src/clues/error.ts'
 import { ClueWriterHeldError, createClueSessionDelivery } from '../../src/clues/session-delivery.ts'
 import type { ClueDraft, ClueDraftManager } from '../../src/clues/drafts.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import type { CluesService } from '../../src/clues/service.ts'
 import type { Clue, ClueApiContext, CluesReadParams } from '../../src/clues/types.ts'
 

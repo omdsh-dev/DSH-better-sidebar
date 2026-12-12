@@ -11,7 +11,7 @@
  * identity comes from the session header cwd, never the process cwd.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import type { CluesService } from '../../src/clues/service.ts'
 import type { Clue, ClueBinding, CluePack } from '../../src/clues/types.ts'
 import {
@@ -25,7 +25,7 @@ import {
 } from '../../src/clues/context/injection.ts'
 import { CLUE_AGENT_READ_ROUTE_PATH } from '../../src/clues/agent-read.ts'
 import { parseClueTokens } from '../../src/clues/context/tokens.ts'
-import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../src/shared/prefs-shared.ts'
 
 const NOW = '2026-10-17T00:00:00.000Z'
 const ROUTE = `http://127.0.0.1:3080${CLUE_AGENT_READ_ROUTE_PATH}`

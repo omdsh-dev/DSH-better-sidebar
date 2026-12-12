@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host'
-import type { WorkflowRunView } from '../../src/workflow-runs'
+import type { WorkflowRunView } from '../../src/shared/workflow-runs'
 import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, setTheme } from './ui-helpers'
 
 async function openGuide(page: Page, kind: string): Promise<void> {

@@ -34,7 +34,7 @@ import {
   sweepPendingAnchors,
   takeMarkdownAnchor,
 } from '../../src/client/markdown-navigation.ts'
-import type { SidebarSessionEvent } from '../../src/context-types.ts'
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 

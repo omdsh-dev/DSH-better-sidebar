@@ -34,7 +34,7 @@
  */
 import { spawn } from 'node:child_process'
 import { dirname, relative, sep } from 'node:path'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 
 /** The archive tool actually in use. */
 export type ArchiveTool = 'zip' | 'tar'

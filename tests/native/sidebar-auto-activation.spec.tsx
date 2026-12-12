@@ -50,7 +50,7 @@ import type {
   SidebarJobsSnapshot,
   SidebarJobView,
   SidebarSessionList,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 
 class FakeWebSocket {
   onmessage: ((event: { data: unknown }) => void) | null = null

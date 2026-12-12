@@ -1,6 +1,6 @@
 import type { MarkdownFileMentions } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { HTMLAttributes } from 'react'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { t } from './locales.ts'
 
 /** The gesture props the host attaches to one resolved file mention. */

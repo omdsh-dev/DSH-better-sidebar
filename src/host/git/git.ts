@@ -15,6 +15,9 @@ import { readdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
+import type { GitCommitInfo } from '../../shared/git-types.ts'
+
+export type { GitCommitInfo }
 
 /** A parsed porcelain status entry (v1 XY convention). */
 export interface GitStatusEntry {
@@ -91,29 +94,6 @@ export interface GitLogEntry {
   date: string
   /** Ref decorations (`%D` with --decorate=short), e.g. `HEAD -> main, origin/main`; '' when none. */
   refs: string
-}
-
-/** One commit's metadata, exactly what the details card renders (the graph
- *  page has the same shape; a history row does not, which is why the card can
- *  ask the host for it). */
-export interface GitCommitInfo {
-  /** Short hash (7 chars, display). */
-  hash: string
-  /** Full 40-char hash (the card's copy chip, and the revision the content
-   *  view reads a file from). */
-  hashFull: string
-  /** Full parent hashes in Git's order; root commits have none. */
-  parents: string[]
-  subject: string
-  author: string
-  /** ISO 8601 author date (`%ai`). */
-  date: string
-  /** Decoration names in the graph's vocabulary (`main`, `origin/main`,
-   *  `tag: v1`, `HEAD`), never Git's `HEAD -> main` arrow form. */
-  refs: string[]
-  /** Raw message body (`%B`): the first line is the subject, the rest is the
-   *  markdown block the card renders under it. */
-  message: string
 }
 
 /**

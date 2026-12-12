@@ -17,7 +17,7 @@ import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import { createSidebarStore } from '../../src/client/state.ts'
 import { parsePrefs } from '../../src/client/prefs.ts'
 import { registerOfficialTimelineCover } from '../../src/client/timeline/official-cover.tsx'

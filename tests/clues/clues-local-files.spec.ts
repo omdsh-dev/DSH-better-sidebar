@@ -18,8 +18,8 @@ import { createCluesService, type CluesService, type ClueSourceRegistration } fr
 import { CluesStore } from '../../src/clues/store.ts'
 import { createLocalFileSource, dialectOfText, localFileTypeOf, LOCAL_FILE_TYPE_IDS } from '../../src/clues/local-files.ts'
 import { ClueError, type ClueReadResult, type JsonValue, type Locator } from '../../src/clues/types.ts'
-import { encodeText, fileFormatOf, restoreEol } from '../../src/text-encoding.ts'
-import { MAX_EDITABLE_BYTES, PAGE_BYTES } from '../../src/editor-limits.ts'
+import { encodeText, fileFormatOf, restoreEol } from '../../src/host/fs/text-encoding.ts'
+import { MAX_EDITABLE_BYTES, PAGE_BYTES } from '../../src/shared/editor-limits.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const roots: string[] = []

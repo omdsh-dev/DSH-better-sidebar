@@ -15,8 +15,8 @@ import { JobOutputWindow } from '../../src/client/JobsDrawer.tsx'
 import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
 import { createWindowHost } from '../../src/client/windows/host.ts'
 import { createCluesClientRegistry } from '../../src/client/clues/registry.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
-import type { Context, SidebarTeamTaskView } from '../../src/context-types.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
+import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 

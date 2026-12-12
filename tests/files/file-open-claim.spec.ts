@@ -15,7 +15,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { claimingNativeKind, openClaimedNativeFile, openSidebarFile } from '../../src/client/sidebar-file.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 interface Claimant {
   readonly kind?: string

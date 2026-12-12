@@ -26,10 +26,10 @@ import type {
   Context,
   SidebarChildLiveView,
   SidebarSubagentsService,
-} from './context-types.ts'
-import { SIDE_LABEL_PREFIX } from './side-label.ts'
-import { foldProcess } from './process-activity.ts'
-import { requireString, SidebarError } from './wire.ts'
+} from '../../shared/context-types.ts'
+import { SIDE_LABEL_PREFIX } from '../../shared/side-label.ts'
+import { foldProcess } from '../../shared/process-activity.ts'
+import { requireString, SidebarError } from '../wire.ts'
 
 /** The live-preview routes of the /sidebar JSON API. */
 export interface SidebarSubagentLiveRoutes {

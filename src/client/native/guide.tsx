@@ -16,8 +16,8 @@ import {
   Menu,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
-import type { Context } from '../../context-types.ts'
-import type { SidebarPrefs } from '../../prefs-shared.ts'
+import type { Context } from '../../shared/context-types.ts'
+import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
 import type { HostShellCatalog } from '../terminal-client.ts'
 import type { SidebarStore } from '../state.ts'
 import type { BetterSidebarService } from '../service.ts'

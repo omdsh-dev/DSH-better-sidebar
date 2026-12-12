@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { PassThrough } from 'node:stream'
 import { join, posix, win32 } from 'node:path'
-import { searchFiles } from '../../src/fs-search.ts'
+import { searchFiles } from '../../src/host/fs/fs-search.ts'
 import {
   bundledRgCandidates,
   deriveRgMatches,
@@ -31,8 +31,8 @@ import {
   setEngineHooks,
   SKIP_DIR_NAMES,
   usableEngines,
-} from '../../src/search-engines.ts'
-import type { EngineProbe } from '../../src/search-engines.ts'
+} from '../../src/host/fs/search-engines.ts'
+import type { EngineProbe } from '../../src/host/fs/search-engines.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const fdProbe: EngineProbe = { engine: 'fd', binary: '/fake/fd' }

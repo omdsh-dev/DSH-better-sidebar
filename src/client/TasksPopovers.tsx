@@ -30,7 +30,7 @@ import {
   Button, IconChevronDownOutlineRegular, IconRightUpOutlineRegular, StateDot, Tag,
   useDismissOnOutsidePointer,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { SidebarSubagentAddress, SidebarTokenUsage } from '../context-types.ts'
+import type { SidebarSubagentAddress, SidebarTokenUsage } from '../shared/context-types.ts'
 import type { TasksAgentNode, TasksWorkflowNode } from './tasks-model.ts'
 import type { ContextDiagnosticTarget } from './context-diagnostics.ts'
 import { ContextDiagnosticsButton, diagnosticAddressOf } from './context-diagnostics-ui.tsx'

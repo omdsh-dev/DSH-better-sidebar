@@ -20,9 +20,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../src/index.ts'
-import { encodeText, type TextEncoding } from '../../src/text-encoding.ts'
-import { PAGE_BYTES } from '../../src/editor-limits.ts'
-import type { SidebarWebRoute } from '../../src/context-types.ts'
+import { encodeText, type TextEncoding } from '../../src/host/fs/text-encoding.ts'
+import { PAGE_BYTES } from '../../src/shared/editor-limits.ts'
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeContext {

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { gitGraph, gitHistory } from '../../src/git-graph.ts'
+import { gitGraph, gitHistory } from '../../src/host/git/git-graph.ts'
 
 const dirs: string[] = []
 // macOS tmpdir() keeps the /var symlink while git reports the resolved

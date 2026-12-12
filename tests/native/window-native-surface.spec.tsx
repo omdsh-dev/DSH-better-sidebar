@@ -3,7 +3,7 @@
 import { expect, it, vi } from 'vitest'
 import { registerWindowSidebarSurface, windowSidebarAddress, WINDOW_SIDEBAR_KIND } from '../../src/client/windows/native-surface.tsx'
 import { createWindowHost } from '../../src/client/windows/host.ts'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 it('registers a hidden resource type, queues a background session and protects native close', async () => {
   let mounted = 'other'

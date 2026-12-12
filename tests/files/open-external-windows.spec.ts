@@ -22,8 +22,8 @@
  * Windows lane it is that same path on the real OS.
  */
 import { describe, expect, it } from 'vitest'
-import { launchExternal, urlCommands } from '../../src/open-external.ts'
-import { SidebarError } from '../../src/wire.ts'
+import { launchExternal, urlCommands } from '../../src/host/fs/open-external.ts'
+import { SidebarError } from '../../src/host/wire.ts'
 
 /** Opener names that cannot exist: nothing on PATH matches, so spawn must fail. */
 const MISSING_CMD = 'dsh-missing-opener-412-cmd.exe'

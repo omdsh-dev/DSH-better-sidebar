@@ -34,8 +34,8 @@ import { randomUUID } from 'node:crypto'
 import { open, rm, stat, type FileHandle } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SidebarHttpResponse } from './context-types.ts'
-import { streamFileToResponse } from './file-stream.ts'
+import type { SidebarHttpResponse } from '../../shared/context-types.ts'
+import { streamFileToResponse } from '../fs/file-stream.ts'
 import {
   archiveFileName,
   archiveTempName,
@@ -46,7 +46,7 @@ import {
   type ArchiveSpawn,
   type ArchiveToolSpec,
 } from './archive-tools.ts'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 
 /** How many archives one host may build at the same time. */
 export const ARCHIVE_MAX_BUILDING = 4

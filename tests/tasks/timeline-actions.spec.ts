@@ -2,7 +2,7 @@
  * Timeline write actions & portable `.timeline.json` checkpoint export tests.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import {
   buildCheckpointJson,
   importTree,

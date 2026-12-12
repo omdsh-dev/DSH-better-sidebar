@@ -34,7 +34,7 @@ import {
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
   type SidebarPrefs,
-} from '../../../prefs-shared.ts'
+} from '../../../shared/prefs-shared.ts'
 import type { ClueSourceDescriptor, ClueSourceDisplayDescriptor } from '../../../clues/types.ts'
 import type { ClueSourceStatus, ClueSourceStatusKind } from './status.ts'
 import { CLUE_SOURCE_STATUS_COPY } from './copy.ts'

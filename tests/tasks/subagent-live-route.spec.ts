@@ -5,14 +5,14 @@
  * logs, and degrade to a 503 when the host subagent runtime is absent.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { buildSubagentLiveApi } from '../../src/subagent-live-route.ts'
-import { SidebarError } from '../../src/wire.ts'
+import { buildSubagentLiveApi } from '../../src/host/routes/subagent-live-route.ts'
+import { SidebarError } from '../../src/host/wire.ts'
 import type {
   Context,
   SidebarSessionEvent,
   SidebarSubagentDescendantEntry,
   SidebarSubagentsService,
-} from '../../src/context-types.ts'
+} from '../../src/shared/context-types.ts'
 
 /** One child descendant row. */
 function child(

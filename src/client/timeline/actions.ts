@@ -6,7 +6,7 @@
  * `Checkpoint.fromTree` + `Checkpoint.toJson` contract (omitting `status` and
  * `done` on parent group tasks so re-import never fails validation).
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import { t } from '../locales.ts'
 import {
   CHECKPOINT_BYTES,

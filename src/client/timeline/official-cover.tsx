@@ -11,7 +11,7 @@
  * is immediately disposed so the official Timeline body resumes without a reload.
  */
 import type { ReactNode } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import { RenderBoundary } from '../RenderBoundary.tsx'
 import { timelineTakeoverOf } from '../prefs.ts'
 import type { SidebarStore } from '../state.ts'

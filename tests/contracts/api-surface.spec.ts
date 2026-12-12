@@ -29,9 +29,7 @@ function clientGraphFiles(): string[] {
     }
   }
   walk(join(ROOT, 'src', 'client'))
-  for (const extra of ['src/context-types.ts', 'src/html-route.ts', 'src/prefs-shared.ts']) {
-    files.push(join(ROOT, extra))
-  }
+  walk(join(ROOT, 'src', 'shared'))
   return files
 }
 

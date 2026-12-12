@@ -1,5 +1,5 @@
 /** Explicit local-file → native files-tree navigation. No cwd/root inference or host reveal API. */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { ClueCandidate, Locator } from '../../clues/types.ts'
 import { BUILTIN_SOURCE_IDS } from '../../clues/types.ts'
 import { api } from '../api.ts'

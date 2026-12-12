@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { resolve } from 'node:path'
-import { decodeHtmlUrl, encodeHtmlUrl } from '../../src/html-route.ts'
+import { decodeHtmlUrl, encodeHtmlUrl } from '../../src/shared/html-route.ts'
 import { isWin32 } from '../platform.ts'
 
 describe('encodeHtmlUrl', () => {

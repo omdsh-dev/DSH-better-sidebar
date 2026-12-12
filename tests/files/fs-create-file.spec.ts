@@ -13,9 +13,9 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createWorkspaceFile } from '../../src/fs-operations.ts'
+import { createWorkspaceFile } from '../../src/host/fs/fs-operations.ts'
 import { apply } from '../../src/index.ts'
-import type { SidebarWebRoute } from '../../src/context-types.ts'
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 
 let root: string
 

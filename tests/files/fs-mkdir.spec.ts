@@ -11,7 +11,7 @@ import { mkdtemp, mkdir, readdir, rm, symlink, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirWorkspaceEntry } from '../../src/fs-operations.ts'
+import { mkdirWorkspaceEntry } from '../../src/host/fs/fs-operations.ts'
 
 let root: string
 

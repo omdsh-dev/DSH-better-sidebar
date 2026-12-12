@@ -16,7 +16,7 @@ import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
 import { createWindowHost } from '../../src/client/windows/host.ts'
 import type { WindowHostController } from '../../src/client/windows/types.ts'
 import { createCluesClientRegistry } from '../../src/client/clues/registry.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 setupReactAct()
 

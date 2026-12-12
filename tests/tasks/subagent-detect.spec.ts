@@ -4,7 +4,7 @@ import {
   directSubagentCount, rootAncestor,
 } from '../../src/client/subagent-detect.ts'
 import { isKnownLeaf, subagentCatalogs } from '../../src/client/subagent-catalog.ts'
-import type { SidebarSessionList, SidebarSubagentCatalogEntry } from '../../src/context-types.ts'
+import type { SidebarSessionList, SidebarSubagentCatalogEntry } from '../../src/shared/context-types.ts'
 
 describe('subagent detection over the sessions list feed', () => {
   /** A list snapshot carrying the given direct subagent children of `parent`. */

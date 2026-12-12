@@ -24,7 +24,7 @@
  * Shared by the plugin's own panel and the native right-Sidebar tab body, so
  * both surfaces behave identically.
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { insertWorkspaceReference } from './conversation-draft.ts'
 
 /**

@@ -6,7 +6,7 @@
  * session; the sidebar shell only consumes the returned jump-back ref.
  */
 import { useEffect, useRef } from 'react'
-import type { Context, SidebarJobView, SidebarSessionList } from '../../context-types.ts'
+import type { Context, SidebarJobView, SidebarSessionList } from '../../shared/context-types.ts'
 import type { SidebarStore } from '../state.ts'
 import { isNarrowWidth } from '../breakpoints.ts'
 import { hostWebSocketUrl } from '../host-route-url.ts'

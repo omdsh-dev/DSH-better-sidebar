@@ -15,7 +15,7 @@ import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/state.ts'
 import type { NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 /** The settings wire the start-page writes end up on (asserted below). */

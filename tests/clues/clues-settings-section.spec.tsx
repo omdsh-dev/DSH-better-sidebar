@@ -41,8 +41,8 @@ import { publishClueTask } from '../../src/client/clues/settings/runtime-state.t
 import { builtinClueSourcePlugins } from '../../src/client/clues/settings/source-catalog.ts'
 import { builtinTabPlugins } from '../../src/client/plugins-tabs.ts'
 import { en } from '../../src/client/locales.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
-import { selectionSettingsOf, REWRITE_PROMPTS } from '../../src/selection-settings.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
+import { selectionSettingsOf, REWRITE_PROMPTS } from '../../src/shared/selection-settings.ts'
 import type { CluesSourcesCatalogResult, ClueSourceDescriptor } from '../../src/clues/types.ts'
 import type { ConnectionStatusProjection, DependencyInstallTask, DependencyStatus } from '../../src/clues/runtime/types.ts'
 function source(sourceId: string, name: string, extra: Partial<ClueSourceDescriptor> = {}): ClueSourceDescriptor {

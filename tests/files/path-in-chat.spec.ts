@@ -10,7 +10,7 @@
  * the documented no-op when the conversation service is missing.
  */
 import { describe, expect, it } from 'vitest'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import { appendPathToConversation } from '../../src/client/path-in-chat.ts'
 
 /** What one fake composer saw: the drafts assigned (chipless path) and the

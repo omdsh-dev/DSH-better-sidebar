@@ -15,7 +15,7 @@
  * ./subagent-lineage.ts — the single shared walk implementation — and are
  * re-exported below for their established import sites.
  */
-import type { SidebarSessionList } from '../context-types.ts'
+import type { SidebarSessionList } from '../shared/context-types.ts'
 import { countSubagentDescendants, isSideThreadSummary, rootAncestor } from './subagent-lineage.ts'
 
 export { countSubagentDescendants, isSideThreadSummary, rootAncestor }

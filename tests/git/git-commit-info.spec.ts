@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { commitInfo, decorationNames, parseCommitInfo } from '../../src/git.ts'
+import { commitInfo, decorationNames, parseCommitInfo } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** Fixture commit identity, confined to this process: no git config is touched. */

@@ -52,7 +52,7 @@ import type { ExcludeTest } from './exclude-patterns.ts'
 import { resolveTarget } from './path-security.ts'
 import { SKIP_DIR_NAMES, runEngine, usableEngines } from './search-engines.ts'
 import { debugLog } from './search-debug.ts'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 
 /** One search: the paths of the matching entries (root-relative,
  * '/'-separated for tree searches; a direct-path query yields the RESOLVED

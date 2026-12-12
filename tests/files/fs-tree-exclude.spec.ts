@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { compileExcludePatterns } from '../../src/exclude-patterns.ts'
-import { listDirectory } from '../../src/fs-tree.ts'
+import { compileExcludePatterns } from '../../src/host/fs/exclude-patterns.ts'
+import { listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** A scratch tree exercising name, path-anchored and deep patterns. */

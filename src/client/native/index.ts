@@ -22,7 +22,7 @@
  * the user disabled in the side-card settings is unregistered — so it is
  * absent from the native guide and `openTab` refuses it.
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import { addressBaseOf, resolveAddressPath } from '../address-base.ts'
 import { flushDraftBackups } from '../editor-draft-backup.ts'
 import { t } from '../locales.ts'

@@ -16,8 +16,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { listDirectory } from '../../src/fs-tree.ts'
-import { createDirectoryWatchers, type DirectoryWatchEvent } from '../../src/fs-watch.ts'
+import { listDirectory } from '../../src/host/fs/fs-tree.ts'
+import { createDirectoryWatchers, type DirectoryWatchEvent } from '../../src/host/fs/fs-watch.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /**

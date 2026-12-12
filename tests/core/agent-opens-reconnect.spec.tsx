@@ -18,7 +18,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
-import type { Context, SidebarSessionList } from '../../src/context-types.ts'
+import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
 import type { SidebarStore } from '../../src/client/state.ts'
 import { useHostFeeds } from '../../src/client/sidebar/use-host-feeds.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'

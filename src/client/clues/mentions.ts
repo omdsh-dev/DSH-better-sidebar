@@ -53,7 +53,7 @@ import {
 } from '../../clues/types.ts'
 import type { CluesClientApi } from './api.ts'
 import type { BetterSidebarCluesClientFace } from './registry.ts'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import {
   clueTokenOrUndefined,
   escapeClueTitle,

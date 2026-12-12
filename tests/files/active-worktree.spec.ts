@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { activeWorktreeRootOf } from '../../src/active-worktree.ts'
-import type { Context } from '../../src/context-types.ts'
+import { activeWorktreeRootOf } from '../../src/host/fs/active-worktree.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** The plugin's git probe seam: call order plus an optional canned answer. */
@@ -23,8 +23,8 @@ const probed = seam.probed
 
 // Records (and delegates to) the real spawn so the case-folding regression is
 // visible on case-insensitive hosts too.
-vi.mock('../../src/git.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/git.ts')>()
+vi.mock('../../src/host/git/git.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/host/git/git.ts')>()
   return {
     ...actual,
     runGit: (cwd: string, args: string[], timeoutMs?: number) => {

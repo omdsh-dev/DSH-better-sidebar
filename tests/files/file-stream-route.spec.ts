@@ -21,8 +21,8 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../../src/index.ts'
-import { writeError, writeJson } from '../../src/wire.ts'
-import type { SidebarWebRoute } from '../../src/context-types.ts'
+import { writeError, writeJson } from '../../src/host/wire.ts'
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeContext {
@@ -266,7 +266,7 @@ describe('/sidebar/html streams without a size cap', () => {
     writeFileSync(join(ws, 'index.html'), `<link rel="stylesheet" href="style.css"><script src="app.js"></script>`)
     writeFileSync(join(ws, name), content)
     const { origin } = await serve(ws)
-    const { encodeHtmlUrl } = await import('../../src/html-route.ts')
+    const { encodeHtmlUrl } = await import('../../src/shared/html-route.ts')
     const page = new URL(encodeHtmlUrl('s', join(ws, 'index.html')), origin)
     const response = await fetch(new URL(name, page))
     expect(response.status).toBe(200)
@@ -287,7 +287,7 @@ describe('/sidebar/html streams without a size cap', () => {
     // `/sidebar/html` is served by path-encoded URL only (html-route.ts); the
     // encoding itself has its own spec, so this reuses the same pair of helpers
     // the client does rather than inventing a third spelling.
-    const { encodeHtmlUrl } = await import('../../src/html-route.ts')
+    const { encodeHtmlUrl } = await import('../../src/shared/html-route.ts')
     const url = new URL(encodeHtmlUrl('s', target), origin)
     const response = await fetch(url, { headers: { host: '127.0.0.1' } })
     expect(response.status).toBe(200)
@@ -418,7 +418,7 @@ describe('/sidebar/file honours HTTP Range', () => {
 
 describe('byteRangeOf', () => {
   it('parses the spellings a browser sends', async () => {
-    const { byteRangeOf } = await import('../../src/file-stream.ts')
+    const { byteRangeOf } = await import('../../src/host/fs/file-stream.ts')
     expect(byteRangeOf('bytes=0-', 100)).toEqual({ start: 0, end: 99 })
     expect(byteRangeOf('bytes=10-19', 100)).toEqual({ start: 10, end: 19 })
     expect(byteRangeOf('bytes=-10', 100)).toEqual({ start: 90, end: 99 })
@@ -427,7 +427,7 @@ describe('byteRangeOf', () => {
   })
 
   it('separates "no range" from "past EOF"', async () => {
-    const { byteRangeOf } = await import('../../src/file-stream.ts')
+    const { byteRangeOf } = await import('../../src/host/fs/file-stream.ts')
     expect(byteRangeOf(undefined, 100)).toBeUndefined()
     expect(byteRangeOf('items=0-1', 100)).toBeUndefined()
     expect(byteRangeOf('bytes=0-1,4-5', 100)).toBeUndefined()

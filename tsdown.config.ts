@@ -274,12 +274,12 @@ function mermaidChunkAliases(): BuildPlugin {
  * error identity needs to be shared).
  */
 function cluesSharedError(): BuildPlugin {
+  const clueErrorPath = resolvePath(REPOSITORY_ROOT, 'src/clues/error.ts')
   return {
     name: 'dsh-clues-shared-error',
     resolveId(source: string, importer: string | undefined) {
-      const fromClueModule = importer !== undefined
-        && /[\\/]src[\\/]clues[\\/][^\\/]+$/.test(importer)
-      if (source === './clues/error.ts' || (source === './error.ts' && fromClueModule)) {
+      if (importer === undefined || !source.startsWith('.')) return null
+      if (resolvePath(dirname(importer), source) === clueErrorPath) {
         return { id: './clues.js', external: true }
       }
       return null

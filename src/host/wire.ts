@@ -4,17 +4,17 @@
  * `{ok: true, value}` on success and `{ok: false, error: {code, message}}`
  * (HTTP 4xx/5xx matching the code) on failure.
  */
-import type { SidebarHttpRequest, SidebarHttpResponse } from './context-types.ts'
+import type { SidebarHttpRequest, SidebarHttpResponse } from '../shared/context-types.ts'
 // Value import for the error-class branch in writeError. git.ts imports only
 // node builtins, so this introduces no cycle; wire.ts is host-half only and is
 // never reachable from the browser bundle.
-import { GitCommandError } from './git.ts'
+import { GitCommandError } from './git/git.ts'
 // This is the shared clue-error module, externalized from the host bundle onto
 // the public `./clues` artifact (see tsdown.config.ts): the host and external
 // source plugins must share ONE ClueError class, or `instanceof` loses the
 // category.
-import { ClueError, type ClueErrorCategory } from './clues/error.ts'
-import { MAX_EDITABLE_BYTES } from './editor-limits.ts'
+import { ClueError, type ClueErrorCategory } from '../clues/error.ts'
+import { MAX_EDITABLE_BYTES } from '../shared/editor-limits.ts'
 
 /** Machine-readable error codes of the sidebar API. */
 export type SidebarErrorCode =

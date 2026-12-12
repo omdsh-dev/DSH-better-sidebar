@@ -8,7 +8,7 @@ vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
 import {
   currentBranch, isGitRepo, refusedRepository, repoRoots, runGit, status, worktrees, wslLaunch, wslRootSpelling,
-} from '../../src/git.ts'
+} from '../../src/host/git/git.ts'
 
 afterEach(() => {
   spawnMock.mockReset()

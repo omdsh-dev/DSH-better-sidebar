@@ -15,7 +15,7 @@ const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
-import { blame, diff, diffHead, discard, stage, unstage } from '../../src/git.ts'
+import { blame, diff, diffHead, discard, stage, unstage } from '../../src/host/git/git.ts'
 
 /** `a[1].txt` 是两平台都合法的良构方括号名；`a1.txt` 是它会被误伤的同伴。 */
 const LITERAL = 'a[1].txt'

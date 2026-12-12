@@ -9,7 +9,7 @@
  * {@link readPersistedSession} so the handle is always released, even when
  * the read throws.
  */
-import type { Context, SidebarSessionEvent, SidebarSessionPersistenceService } from './context-types.ts'
+import type { Context, SidebarSessionEvent, SidebarSessionPersistenceService } from '../shared/context-types.ts'
 
 /** One persisted session as this plugin reads it. */
 export interface PersistedSession {

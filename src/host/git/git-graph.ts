@@ -3,28 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { GitCommandError, repoRoot } from './git.ts'
+import type { GitGraphBranch, GitGraphEntry, GitGraphOptions, GitGraphResult } from '../../shared/git-types.ts'
 
-export interface GitGraphEntry {
-  hash: string
-  hashFull: string
-  parents: string[]
-  subject: string
-  author: string
-  date: string
-  refs: string[]
-  message: string
-}
-export interface GitGraphBranch { ref: string; name: string; hashFull: string }
-export interface GitGraphOptions { branch?: string; count?: number; cursor?: string }
-export interface GitGraphResult {
-  isRepo: boolean
-  root?: string
-  entries: GitGraphEntry[]
-  branches: GitGraphBranch[]
-  hasMore: boolean
-  nextCursor?: string
-  snapshot: string
-}
+export type { GitGraphBranch, GitGraphEntry, GitGraphOptions, GitGraphResult }
 
 const MAX_OUTPUT = 8 * 1024 * 1024
 const MAX_OFFSET = 10_000

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { parseWorktreeList, resolveWorktree, runGit, status, worktrees } from '../../src/git.ts'
+import { parseWorktreeList, resolveWorktree, runGit, status, worktrees } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const IDENTITY = {

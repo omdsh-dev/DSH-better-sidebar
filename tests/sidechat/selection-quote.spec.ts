@@ -14,7 +14,7 @@
  */
 import '../browser-globals.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/context-types.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 import type { QuoteSelection, SidebarQuoteSource } from '../../src/client/selection-quote.ts'
 
 type QuoteModule = typeof import('../../src/client/selection-quote.ts')

@@ -18,14 +18,14 @@ import z from '@deepseek-ai/schemastery'
 import {
   EXPLORER_EXCLUDE_DEFAULTS,
   type SidebarPrefs,
-} from './prefs-shared.ts'
+} from '../shared/prefs-shared.ts'
 
 export {
   EXPLORER_EXCLUDE_DEFAULTS,
   SIDEBAR_PREFS_DEFAULTS,
   SIDEBAR_PREFS_NS,
   type SidebarPrefs,
-} from './prefs-shared.ts'
+} from '../shared/prefs-shared.ts'
 
 /** Tunable sidebar host limits (every field optional; defaults fill in). */
 export interface SidebarConfig {

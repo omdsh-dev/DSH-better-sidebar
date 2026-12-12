@@ -26,7 +26,7 @@ import {
   IconThinkOutlineRegular,
   IconUsersOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { ProcessActivity } from '../process-activity.ts'
+import type { ProcessActivity } from '../shared/process-activity.ts'
 
 /** One glyph renderer (host icon components accept a pixel size). */
 type Glyph = (size: number) => ReactNode

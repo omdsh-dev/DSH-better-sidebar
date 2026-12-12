@@ -25,7 +25,7 @@ import type { WindowDocumentContent, WindowHostController } from '../../src/clie
 import { createCluesClientRegistry } from '../../src/client/clues/registry.ts'
 import type { BetterSidebarCluesClientFace } from '../../src/client/clues/registry.ts'
 import type { ClueFormatRenderer, ClueFormatRendererProps } from '../../src/clues/types.ts'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 setupReactAct()
 

@@ -10,8 +10,8 @@
  * established import sites — the auto-activation triggers and the Subagent
  * page both consume them through the original module paths.
  */
-import type { SidebarSessionList, SidebarSessionSummary } from '../context-types.ts'
-import { SIDE_LABEL_PREFIX } from '../side-label.ts'
+import type { SidebarSessionList, SidebarSessionSummary } from '../shared/context-types.ts'
+import { SIDE_LABEL_PREFIX } from '../shared/side-label.ts'
 
 /**
  * Side Chat threads ride the subagent origin (main-list hiding + the RPC

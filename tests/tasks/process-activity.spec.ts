@@ -13,8 +13,8 @@ import {
   foldProcess,
   liveToolDetail,
   type ProcessActivity,
-} from '../../src/process-activity.ts'
-import type { SidebarSessionEvent } from '../../src/context-types.ts'
+} from '../../src/shared/process-activity.ts'
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One raw session event. */
 const entry = (type: string, data: Record<string, unknown>, seq = 0, time = 0): SidebarSessionEvent => ({

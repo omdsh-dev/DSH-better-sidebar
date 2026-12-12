@@ -11,9 +11,9 @@
  * bundle.
  */
 import { open, stat } from 'node:fs/promises'
-import { SidebarError } from './wire.ts'
+import { SidebarError } from '../wire.ts'
 import { fileReadError } from './fs-read-error.ts'
-import { hasOverlongLine, MAX_EDITABLE_BYTES, PAGE_BYTES, type EditLimitReason } from './editor-limits.ts'
+import { hasOverlongLine, MAX_EDITABLE_BYTES, PAGE_BYTES, type EditLimitReason } from '../../shared/editor-limits.ts'
 import { decodeTextAs, decodeTextBytes, isWideEncoding, lastLineBreakEnd, type TextEncoding } from './text-encoding.ts'
 
 /** How many leading bytes a binary read returns for client-side detect sniffing. */

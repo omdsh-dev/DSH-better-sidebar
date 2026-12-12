@@ -43,8 +43,8 @@ import type {
   SidebarCreateTeamTaskRequest,
   SidebarTeamTaskMutationResult,
   SidebarUpdateTeamTaskRequest,
-} from './context-types.ts'
-import { requireString, SidebarError } from './wire.ts'
+} from '../../shared/context-types.ts'
+import { requireString, SidebarError } from '../wire.ts'
 
 /** The Agent Teams write routes of the sidebar API. */
 export interface SidebarTeamsRoutes {

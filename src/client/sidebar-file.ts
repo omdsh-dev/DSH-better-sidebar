@@ -23,7 +23,7 @@
  * whenever a type other than the editor claims the address, and keep the
  * editor path verbatim for every other file.
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { addressBaseOf, resolveAddressPath } from './address-base.ts'
 import { fileAddressFor } from './resource-address.ts'
 

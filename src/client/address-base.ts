@@ -30,7 +30,7 @@
  * @returns the stored header cwd, or `undefined` when it is unknown (a
  *   stripped-down host or a bare test context).
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { resolveSidebarPath } from './paths.ts'
 
 export function addressBaseOf(ctx: Context, sessionId: string | undefined): string | undefined {

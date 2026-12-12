@@ -14,7 +14,7 @@
  * the host's span event on a draft that already carries chips. A missing
  * conversation service or session scope degrades to a logged no-op.
  */
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { appendToDraft } from './conversation-draft.ts'
 
 /**

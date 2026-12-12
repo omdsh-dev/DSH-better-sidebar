@@ -18,7 +18,7 @@ import {
   providerEntryOf,
   SUGGEST_DIFF_LIMIT,
   truncateDiff,
-} from '../../src/commit-message.ts'
+} from '../../src/host/git/commit-message.ts'
 
 describe('parseModelRoute', () => {
   it('splits on the FIRST slash (a model id may carry its own)', () => {

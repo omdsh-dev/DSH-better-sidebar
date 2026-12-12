@@ -11,7 +11,7 @@
  * the host must not walk a whole 5 MB document to answer.
  */
 import { describe, expect, it } from 'vitest'
-import { hasOverlongLine, LINE_PROBE_CHARS, MAX_EDITABLE_LINE_CHARS } from '../../src/editor-limits.ts'
+import { hasOverlongLine, LINE_PROBE_CHARS, MAX_EDITABLE_LINE_CHARS } from '../../src/shared/editor-limits.ts'
 
 describe('hasOverlongLine', () => {
   it('classifies a document whose single line exceeds the limit as non-editable (#1165)', () => {

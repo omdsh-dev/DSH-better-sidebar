@@ -5,7 +5,7 @@
  * original session rather than silently opening in the current conversation.
  */
 import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { NativeTabInfo } from '../native/tab-adapter.tsx'
 import type { WindowHostController } from './types.ts'
 import { t } from '../locales.ts'
