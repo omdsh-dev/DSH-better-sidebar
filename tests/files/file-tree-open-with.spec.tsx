@@ -144,11 +144,12 @@ describe('FileTree plugin open-with menu', () => {
       expect(menuItems().map(item => item.textContent?.trim())).not.toContain(name)
     }
     const parent = submenuParent()
-    // The submenu parent carries the trailing chevron affordance (the
-    // primitives Menu renders no arrow of its own), right-aligned inside a
-    // full-width label row — the same structure the submenu children use.
-    expect(parent.querySelector('[class*="openWithChevron"]')).not.toBeNull()
-    expect(parent.querySelector('[class*="openWithLabel"]')).not.toBeNull()
+    // The submenu parent's trailing affordance is the primitive MenuRow's own
+    // chevron (0.3.0 renders it for `aria-haspopup="menu"`); the plugin label
+    // must not paint a second one.
+    expect(
+      parent.querySelectorAll('svg[data-icon="dsw-icon-chevron-right-outline-regular"]'),
+    ).toHaveLength(1)
   })
 
   it('lists every target in the submenu, each with a pin toggle', async () => {

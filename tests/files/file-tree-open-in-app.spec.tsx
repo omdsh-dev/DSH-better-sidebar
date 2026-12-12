@@ -222,6 +222,11 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     expect(level1).toContain('Open with default app')
     expect(level1).toContain('Open with')
     expect(level1).toContain('Reveal in File Manager')
+    // The primitive MenuRow paints the submenu chevron; the row's own label
+    // must not paint a second one (0.3.0 renders it on `aria-haspopup=menu`).
+    expect(
+      submenuParent().querySelectorAll('svg[data-icon="dsw-icon-chevron-right-outline-regular"]'),
+    ).toHaveLength(1)
     // No application NAME sits at level 1 any more.
     expect(level1).not.toContain('TextEdit')
     expect(level1).not.toContain('Preview')

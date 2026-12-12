@@ -47,7 +47,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
-  IconArchiveOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
+  IconArchiveOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
   IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconSendOutlineRegular,
   IconTrashOutlineRegular,
@@ -1752,15 +1752,10 @@ export function FileTree(props: {
     rows.push(...pluginTargetRows(hostHasApps))
     return {
       id: 'open-with-menu',
-      // The primitives Menu renders no chevron for submenu parents — the
-      // trailing arrow is supplied inside the label (full-width flex row,
-      // right-aligned), matching how the submenu rows right-align the pin.
-      label: (
-        <span className={css.openWithLabel}>
-          <span className={css.openWithName}>{t('openWithMenu')}</span>
-          <IconChevronRightOutlineRegular size={14} className={css.openWithChevron} aria-hidden />
-        </span>
-      ),
+      // The primitive MenuRow paints the trailing chevron for every row with
+      // `aria-haspopup="menu"` (0.3.0-rc.1: MenuRow.tsx), so the label stays
+      // plain — painting our own arrow here renders it twice.
+      label: t('openWithMenu'),
       icon: <VscLinkExternal size={14} />,
       submenu: rows,
     }
