@@ -964,6 +964,29 @@ describe('ChangesTab', () => {
     expect(groupHeader).toContain('top: 0')
   })
 
+  it('sizes the group count pill from its digits (#1370)', () => {
+    // jsdom has no layout engine, so the sheet and the component's binding are
+    // the contract. A fixed width is exactly what made a three-digit count
+    // press against the padding, and a missing class leaves the count as a bare
+    // number (the 0.34 section-stack refactor's regression).
+    const sheet = readFileSync('src/client/changes/changes.module.css', 'utf8')
+    const block = sheet.match(/\n\.countPill \{([^}]+)\}/)?.[1]
+    expect(block, 'the .countPill rule must exist in changes.module.css').toBeDefined()
+    // `min-width` is allowed; a plain `width` is the regression.
+    expect(block).not.toMatch(/(?:^|[^-])width:/)
+    expect(block).toContain('min-width: 20px')
+    expect(block).toContain('height: 20px')
+    // 4px each side = (20px header icon button - 12px glyph) / 2, the breathing
+    // room the count shares with the neighbouring header controls.
+    expect(block).toContain('padding: 0 4px')
+    expect(block).toContain('display: inline-flex')
+    expect(block).toContain('align-items: center')
+    expect(block).toContain('justify-content: center')
+
+    const lens = readFileSync('src/client/changes/GitLens.tsx', 'utf8')
+    expect(lens).toContain('className={css.countPill} data-count={rows.length}')
+  })
+
   it('polls the session events only while the session lens is on screen', async () => {
     vi.useFakeTimers()
     mockGit([])
