@@ -33,9 +33,12 @@ function selectPreview(container: ParentNode): void {
   const text = container.querySelector<HTMLElement>('[class*="editorMd"] p')!
   expect(text).not.toBeNull()
   const range = document.createRange(); range.selectNodeContents(text)
+  showPreviewMenu(text, range)
+}
+function showPreviewMenu(target: Element, range: Range): void {
   Object.defineProperty(range, 'getBoundingClientRect', { value: () => ({ left: 40, right: 240, top: 100, bottom: 120, width: 200, height: 20 }) })
   const selection = window.getSelection()!; selection.removeAllRanges(); selection.addRange(range)
-  act(() => { text.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
+  act(() => { target.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
 }
 const fileProps = (ctx: Context, path: string): FileViewerProps => ({
   ctx, path, title: 'note.md', viewerId: 'markdown', content: 'Selected file text',
@@ -157,6 +160,45 @@ it('inserts a long editor selection as a compact chip payload without file appea
   expect(payload.reference.text).toMatch(/^```note\.md:1\n/)
   expect(payload.insert).toBe(payload.reference.text)
   expect(payload.reference).not.toHaveProperty('appearance')
+})
+
+it.each([
+  { name: 'inline math with prose', content: String.raw`Before $\frac{a}{b}$ after.`, selector: 'p', quote: String.raw`Before $\frac{a}{b}$ after.`, location: 'note.md:1' },
+  { name: 'part of an inline formula', content: String.raw`Before $x^2$ after.`, selector: '.katex-html .mord', quote: '$x^2$', location: 'note.md:1' },
+  { name: 'display math', content: '$$\nx^{2} + y^{2}\n$$', selector: '.katex-display .katex-html', quote: '$$x^{2} + y^{2}$$', location: 'note.md' },
+  { name: 'the display math wrapper', content: '$$\nx^{2} + y^{2}\n$$', selector: '.katex-display', quote: '$$x^{2} + y^{2}$$', location: 'note.md' },
+])('inserts rendered $name as LaTeX', async ({ content, selector, quote, location }) => {
+  const insert = vi.fn(() => true)
+  setClueSelectionActionContext({ onInsert: insert })
+  root = renderRoot(createElement(TextEditor, {
+    ...fileProps(context(), '/repo/note.md'), content, scope: { sessionId: 's', cwd: '/repo' },
+  }))
+  await flush()
+  const target = root.container.querySelector<HTMLElement>(`[class*="editorMd"] ${selector}`)!
+  expect(target).not.toBeNull()
+  const range = document.createRange()
+  range.selectNodeContents(target)
+  const original = range.toString()
+  expect(original).not.toBe(quote)
+
+  // jsdom has no rendered-text getter. The browser mount covers paragraph layout.
+  const innerText = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText')
+  Object.defineProperty(HTMLElement.prototype, 'innerText', {
+    configurable: true,
+    get(this: HTMLElement) { return this.textContent },
+  })
+  try {
+    showPreviewMenu(target, range)
+    await act(async () => { document.querySelector<HTMLButtonElement>('[data-clue-selection-action="insertMain"]')!.click() })
+    expect(insert).toHaveBeenCalledOnce()
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+      selection: quote,
+      reference: expect.objectContaining({ label: location, text: `\`\`\`${location}\n${quote}\n\`\`\`` }),
+    }))
+  } finally {
+    if (innerText === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'innerText')
+    else Object.defineProperty(HTMLElement.prototype, 'innerText', innerText)
+  }
 })
 
 it('keeps the CodeMirror action menu open when focus moves into its controls', async () => {
