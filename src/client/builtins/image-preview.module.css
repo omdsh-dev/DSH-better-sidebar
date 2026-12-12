@@ -88,7 +88,7 @@
   );
   background-position: 0 0;
   background-size: 16px 16px;
-  --image-checker: color-mix(in srgb, var(--dsw-alias-label-tertiary) 12%, transparent);
+  --image-checker: color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent);
 }
 
 /* Photoshop shows its pixel grid from 600% up; the threshold lives in
@@ -100,7 +100,7 @@
     linear-gradient(to right, var(--image-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--image-grid-line) 1px, transparent 1px);
   background-position: 0 0;
-  --image-grid-line: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
+  --image-grid-line: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
 }
 
 .imageCanvas {
@@ -161,5 +161,4 @@
   white-space: nowrap;
   text-align: center;
 }
-
 
