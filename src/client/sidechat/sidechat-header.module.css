@@ -6,5 +6,16 @@
 .actions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
+}
+
+/* Match the Host composer's secondary controls, measured on 0.3.0-rc.1: the
+ * permission mode and model selector are 32x28 triggers with an 8px radius and
+ * a 16px medium-weight glyph, while the leading attach control is a 32px
+ * circle. The plugin's glyphs take the same 32x28/8px box so they read as one
+ * row with the Host's own controls instead of a smaller second cluster. */
+.actions .action {
+  width: 32px;
+  height: 28px;
+  border-radius: 8px;
 }

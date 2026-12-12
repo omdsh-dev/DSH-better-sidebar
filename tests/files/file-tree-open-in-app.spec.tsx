@@ -357,17 +357,15 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     // Remote, so the wiring (probe → fileApps → open/reveal) cannot drift.
     const calls = { canOpen: 0, applications: [] as string[], open: [] as { path: string; application?: string }[] }
     const openInApp = createOpenInApp({
-      get: (name) => name !== 'remote' ? undefined : {
-        desktopFiles: {
-          canOpen: async () => { calls.canOpen += 1; return { ok: true, value: true } },
-          applications: async (request: { path: string }) => {
-            calls.applications.push(request.path)
-            return { ok: true, value: [{ id: 'textedit', name: 'TextEdit', default: true, icon: null }] }
-          },
-          open: async (request: { path: string; application?: string }) => {
-            calls.open.push({ path: request.path, ...(request.application !== undefined ? { application: request.application } : {}) })
-            return { ok: true }
-          },
+      get: (name) => name !== 'remote.desktopFiles' ? undefined : {
+        canOpen: async () => { calls.canOpen += 1; return { ok: true, value: true } },
+        applications: async (request: { path: string }) => {
+          calls.applications.push(request.path)
+          return { ok: true, value: [{ id: 'textedit', name: 'TextEdit', default: true, icon: null }] }
+        },
+        open: async (request: { path: string; application?: string }) => {
+          calls.open.push({ path: request.path, ...(request.application !== undefined ? { application: request.application } : {}) })
+          return { ok: true }
         },
       },
     })

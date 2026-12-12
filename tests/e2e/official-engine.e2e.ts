@@ -10,8 +10,9 @@
  * plugin's backend:
  * 1. ONE click on the Side chat card starts a conversation: the guide tab is
  *    replaced by the official tab, with no hub page and no leftover Start tab.
- * 2. The composer tool row carries one quiet menu (new / switch / save), not a
- *    row of floating buttons above the input.
+ * 2. The composer tool row carries the three actions as Host-sized glyphs
+ *    (32x28, 16px medium) while the pane is wide, and folds them into one "…"
+ *    menu when it is narrow — never floating buttons above the input.
  * 3. Closing the official tab is only closing the VIEW: the conversation stays
  *    listed in the source Session panel and reopens the same child.
  * 4. "Save as new session" forks an ORDINARY session through `sessions.fork`
@@ -85,9 +86,20 @@ test('one click opens a side conversation; menu switches, saves, and closing kee
   // save); the Host's two widest controls are icon-only. The narrow "more"
   // menu is NOT rendered while the row has room.
   await expect(page.locator('[data-better-sidechat-actions]')).toHaveCount(1)
-  await expect(page.locator('[data-better-sidechat-quick-new]')).toBeVisible()
-  await expect(page.locator('[data-better-sidechat-quick-switch]')).toBeVisible()
-  await expect(page.locator('[data-better-sidechat-quick-save]')).toBeVisible()
+  const quickNew = page.locator('[data-better-sidechat-quick-new]')
+  const quickSwitch = page.locator('[data-better-sidechat-quick-switch]')
+  const quickSave = page.locator('[data-better-sidechat-quick-save]')
+  for (const action of [quickNew, quickSwitch, quickSave]) {
+    await expect(action).toBeVisible()
+    // Same geometry as the Host's own secondary composer controls (32x28 with
+    // a 16px glyph), so the row does not look like a smaller second cluster.
+    const box = await action.boundingBox()
+    expect(box?.width ?? 0).toBeCloseTo(32, 0)
+    expect(box?.height ?? 0).toBeCloseTo(28, 0)
+    const glyph = await action.locator('svg').boundingBox()
+    expect(glyph?.width ?? 0).toBeCloseTo(16, 0)
+    expect(glyph?.height ?? 0).toBeCloseTo(16, 0)
+  }
   await expect(page.locator('[data-better-sidechat-menu]')).toHaveCount(0)
   const permission = page.locator('[data-sidechat] [data-slot="conversation.input.permission"] button')
   const model = page.locator('[data-sidechat] [data-slot="conversation.input.model"] button')

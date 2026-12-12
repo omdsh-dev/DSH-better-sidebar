@@ -8,6 +8,7 @@
  * answers.
  */
 // @vitest-environment jsdom
+import { Context as CordisContext, Service } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createOpenInApp, type OpenInAppEntry } from '../../src/client/explorer/open-in-app.ts'
 
@@ -42,7 +43,7 @@ function fakeCtx(options: {
       return { ok: options.openResult ?? true }
     },
   }
-  return { ctx: { get: (name) => (name === 'remote' ? { desktopFiles } : undefined) }, calls }
+  return { ctx: { get: (name: string) => (name === 'remote.desktopFiles' ? desktopFiles : undefined) }, calls }
 }
 
 /** Install a fetch stub answering the host's catalog/launch routes. */
@@ -167,5 +168,37 @@ describe('createOpenInApp (host inject guard)', () => {
     expect(await adapter.fileApps('/tmp/a.ts')).toBeNull()
     expect(await adapter.open('/tmp/a.ts')).toBe(false)
     expect(await adapter.reveal('/tmp/a.ts')).toBe(false)
+  })
+})
+
+describe('createOpenInApp (real Cordis namespace resolution)', () => {
+  it('reaches remote.desktopFiles without declaring the nested service as an inject entry', async () => {
+    // A Remote namespace is its own service (`remote.desktopFiles`), and the
+    // context guards a nested property read: `ctx.get('remote').desktopFiles`
+    // throws even when `remote` is injected. The adapter must read the service
+    // by its full name instead, or the panel silently degrades to no control.
+    class FakeRemote extends Service {
+      constructor(ctx: CordisContext) { super(ctx, 'remote') }
+    }
+    class FakeDesktopFiles extends Service {
+      constructor(ctx: CordisContext) { super(ctx, 'remote.desktopFiles') }
+      async canOpen() { return { ok: true, value: true } }
+      async applications() { return { ok: true, value: [] } }
+      async open() { return { ok: true } }
+    }
+
+    const runtime = new CordisContext()
+    await runtime.plugin({ name: 'remote', apply: (ctx) => { new FakeRemote(ctx) } })
+    await runtime.plugin({ name: 'remote.desktopFiles', apply: (ctx) => { new FakeDesktopFiles(ctx) } })
+    let consumer: CordisContext | undefined
+    await runtime.plugin({ name: 'consumer', inject: ['remote'], apply: (ctx) => { consumer = ctx } })
+
+    expect(consumer).toBeDefined()
+    // The guard the adapter must not trip: a nested read needs its own inject.
+    expect(() => (consumer as unknown as { get(name: string): { desktopFiles?: unknown } }).get('remote').desktopFiles)
+      .toThrow(/without inject/)
+
+    const adapter = createOpenInApp(consumer as never)
+    expect(await adapter.probe()).toBe(true)
   })
 })

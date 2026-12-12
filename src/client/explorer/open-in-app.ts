@@ -89,15 +89,17 @@ function appLabel(id: string): string {
 /**
  * The remote namespace, or undefined when the client assembly lacks it.
  *
- * Cordis throws when a service (or a nested property of one) is read without
- * a matching `inject` entry, but a composition that mounts the sidebar without
- * the Host Remote assembly must degrade to "no control" instead of taking a
- * render down with it, so the read is guarded. The bundle injects `remote`
- * only; the extension namespace is probed here.
+ * Every Remote namespace is its own Cordis service (`remote.desktopFiles`),
+ * and the context guards a nested property read without a matching `inject`
+ * entry: `ctx.get('remote').desktopFiles` throws even when `remote` is
+ * injected. Reading the service by its FULL name resolves it without that
+ * gate, so a composition without the Host Remote assembly degrades to "no
+ * control" instead of taking a render down with it; the shape probe below
+ * still rejects an assembly that serves something else.
  */
 function remoteOf(ctx: CtxLike): DesktopFilesRemote | undefined {
   try {
-    const files = (ctx.get('remote') as { desktopFiles?: DesktopFilesRemote } | undefined | null)?.desktopFiles
+    const files = ctx.get('remote.desktopFiles') as DesktopFilesRemote | undefined
     return files !== undefined && typeof files.open === 'function' && typeof files.canOpen === 'function'
       ? files
       : undefined
