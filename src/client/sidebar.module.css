@@ -469,44 +469,6 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   opacity: 0.5;
 }
 
-.dropLeft {
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 25%;
-}
-
-.dropRight {
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 25%;
-}
-
-.dropUp {
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 25%;
-}
-
-.dropDown {
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 25%;
-}
-
-.dropCenter {
-  left: 25%;
-  right: 25%;
-  top: 25%;
-  bottom: 25%;
-  background: transparent;
-  outline: 2px dashed var(--dsw-alias-interactive-bg-hover-accent);
-  outline-offset: -2px;
-}
-
 .paneContent {
   flex: 1;
   min-height: 0;
@@ -777,24 +739,6 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-
-.explorerHeader {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 36px;
-  padding: 0 8px 0 12px;
-}
-
-.explorerRoot {
-  font: var(--dsw-font-s-14);
-  color: var(--dsw-alias-label-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .explorerBody {
@@ -1182,22 +1126,6 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   gap: 8px;
   max-width: 100%;
   padding-top: 8px;
-}
-
-/* The drop art's two inks (the SVG strokes/fills take them via
-   currentColor): the accent for the rising arrow and the front card, a quiet
-   tint for the tray body and the back card, and the surface ink for the
-   motifs cut out of the cards. */
-.uploadDropArtPrimary {
-  color: var(--dsw-alias-state-business-primary);
-}
-
-.uploadDropArtAccent {
-  color: var(--dsw-alias-state-business-tertiary);
-}
-
-.uploadDropArtCut {
-  color: var(--dsw-alias-bg-layer-1);
 }
 
 .uploadDropZonePill {
@@ -1819,11 +1747,6 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   color: var(--dsw-alias-label-primary);
 }
 
-.editorModeActive {
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
-}
-
 .editorMd {
   flex: 1;
   min-height: 0;
@@ -2275,70 +2198,6 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   min-height: 0;
 }
 
-/* ── Diff tab (generic states + shell; the changes tab owns the rest in
-   changes.module.css, and the diff rows themselves live in
-   diff/diff.module.css) ────────────────────────────────────────────────── */
-
-.gitEmpty {
-  padding: 4px 12px 8px;
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.gitPlaceholder {
-  padding: 16px;
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-tertiary);
-  text-align: center;
-}
-
-.gitError {
-  padding: 8px 12px;
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-state-error-primary);
-  white-space: pre-wrap;
-}
-
-/* The diff tab (a change expanded from the changes tab's preview, like
-   VSCode's diff editor): header + scrollable diff body, no horizontal
-   panning; rows render through the shared diff module. */
-.gitDiffTab {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.gitDiffTabHeader {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 8px 0 12px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-}
-
-.gitDiffTabTitle {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: var(--dsw-font-xxs-strong-12);
-  color: var(--dsw-alias-label-primary);
-}
-
-/* One aligned diff line: old gutter / new gutter / code. Lines WRAP instead
-   of scrolling horizontally (the tab-page rule: fill the width adaptively),
-   with the long-token fallback breaking anywhere a space never comes. */
-
-/* A history row: line 1 = hash + subject, line 2 = ref badges + author/date
-   (badges live on the second line so they never crowd the subject). */
-
 /* ── Shared interaction rules ──────────────────────────────────────────── */
 
 /* Keyboard focus stays visible on every interactive control (the styling
@@ -2353,9 +2212,7 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 .explorerRow:focus-visible,
 .explorerRef:focus-visible,
 .terminalRetry:focus-visible,
-.editorModeButton:focus-visible,
-.editorPptxButton:focus-visible,
-.editorDocxZoomRange:focus-visible {
+.editorModeButton:focus-visible {
   outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
   outline-offset: -1px;
 }
@@ -2557,13 +2414,6 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 .tocItem[data-level='4'] { padding-left: 38px; }
 .tocItem[data-level='5'] { padding-left: 48px; }
 .tocItem[data-level='6'] { padding-left: 58px; }
-
-/* The tiny level number keeps deep outlines scannable. */
-.tocItemLevel {
-  flex: none;
-  font: var(--dsw-font-xxxs-11);
-  color: var(--dsw-alias-label-tertiary);
-}
 
 .tocItemText {
   flex: 1 1 auto;

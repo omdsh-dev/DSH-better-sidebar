@@ -1,20 +1,11 @@
 /**
- * tsdown build for dsh-better-sidebar: the host-half lib (lib/index.js, ESM node) plus the two browser client
- * bundles (lib/client.js and lib/client-registry.js, CJS closure factory) —
- * one per install channel:
+ * tsdown build for dsh-better-sidebar: the host-half lib (lib/index.js, ESM node) plus the browser client
+ * bundle (lib/client.js, CJS closure factory), registering with the package-name
+ * id `dsh-better-sidebar` (the client-modules compose keys on the package name;
+ * keep it in sync with package.json `name`).
  *
- * - `lib/client.js` serves the official profile channel, registering with
- *   the package-name id `dsh-better-sidebar` (the client-modules compose
- *   keys on the package name; keep it in sync with package.json `name`),
- * - `lib/client-registry.js` serves the plugin-registry channel
- *   (dsh.plugin.json), registering with the manifest id
- *   `dsh-external/dsh-better-sidebar` (the registry browser-side `arrive()`
- *   check requires bundle id === plugin id).
- *
- * Both bundles replicate the official DSH client-bundle preset
- * (packages/client/tsdown.client.ts) and are compiled from the same
- * src/client/index.tsx source — only the registered id and the output file
- * name differ, so they cannot drift:
+ * The bundle replicates the official DSH client-bundle preset
+ * (packages/client/tsdown.client.ts) from src/client/index.tsx:
  * - externals resolve through the loader module table at runtime (the
  *   PLATFORM_MODULES seed list from apps/web's platform.ts, plus the
  *   runtime/client exemption),
@@ -416,12 +407,7 @@ export default [
   },
   // Official profile channel: bundle id = package name (package.json `name`).
   clientBundle('dsh-better-sidebar', 'client.js'),
-  // Third-party registry channel: bundle id = the market manifest's id
-  // (dsh.plugin.json). DSH never reads that file — the official profile
-  // channel is the package-name bundle above, declared through
-  // package.json's `dsh.bundle.patch`.
-  clientBundle('dsh-external/dsh-better-sidebar', 'client-registry.js'),
-  // Lazy chunks: shared by both channels, fetched on first use through the
-  // plugin's /sidebar/bundle route (see src/client/chunk-loader.ts).
+  // Lazy chunks: fetched on first use through the plugin's /sidebar/bundle
+  // route (see src/client/chunk-loader.ts).
   ...CHUNKS.map(chunkBundle),
 ] satisfies UserConfig[]

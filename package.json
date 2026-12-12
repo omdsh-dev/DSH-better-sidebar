@@ -29,10 +29,6 @@
       "types": "./lib/types/clues/index.d.ts",
       "default": "./lib/clues.js"
     },
-    "./client/api": {
-      "types": "./lib/types/client/service.d.ts",
-      "default": "./lib/client.js"
-    },
     "./src/*": "./src/*",
     "./icon": "./icon.svg",
     "./package.json": "./package.json",
@@ -62,7 +58,6 @@
   "files": [
     "lib/index.js",
     "lib/client.js",
-    "lib/client-registry.js",
     "lib/client-editor.js",
     "lib/client-locale.js",
     "lib/client-mermaid.js",
@@ -125,8 +120,7 @@
     }
   },
   "dependencies": {
-    "ws": "^8.18.0",
-    "yaml": "^2.9.1"
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.10.4",
@@ -155,7 +149,6 @@
     "@deepseek-ai/cordis-plugin-group": "~1.2.0-alpha.3",
     "@deepseek-ai/cordis-plugin-include": "1.2.0-alpha.3",
     "@deepseek-ai/dsh-agent": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-agent-loop": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-attachment": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-client-locale": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-client-store": "0.2.3-alpha.4",
@@ -168,7 +161,6 @@
     "@deepseek-ai/dsh-error": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-host-webserver": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-llm": "0.2.3-alpha.4",
-    "@deepseek-ai/dsh-ptc-runtime": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-sandbox": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-sandbox-policy": "0.2.3-alpha.4",
     "@deepseek-ai/dsh-scope": "0.2.3-alpha.4",
@@ -228,7 +220,6 @@
     "react-dom": "18.2.0",
     "react-icons": "5.7.0",
     "rolldown": "1.2.16",
-    "rxjs": "^7.8.2",
     "shiki": "^4.3.1",
     "simple-icons": "^16.32.0",
     "tsdown": "^0.22.2",

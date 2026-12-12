@@ -10,7 +10,7 @@
  * When the user disables `pluginSettings.timeline.takeover`, this registration
  * is immediately disposed so the official Timeline body resumes without a reload.
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { Context } from '../../context-types.ts'
 import { RenderBoundary } from '../RenderBoundary.tsx'
 import { timelineTakeoverOf } from '../prefs.ts'
@@ -128,11 +128,4 @@ export function registerOfficialTimelineCover(ctx: Context, store: SidebarStore)
     unsub()
     unmountSlot()
   }
-}
-
-/** Reactive hook used by settings UI to observe whether takeover is enabled. */
-export function useTimelineTakeover(store: SidebarStore): boolean {
-  const [enabled, setEnabled] = useState(() => timelineTakeoverOf(store.getSnapshot().prefs))
-  useEffect(() => subscribeTakeover(store, setEnabled), [store])
-  return enabled
 }

@@ -71,11 +71,6 @@
   text-align: center;
 }
 
-.subagentEmptyHint {
-  font: var(--dsw-font-xxxs-11);
-  color: var(--dsw-alias-label-tertiary);
-}
-
 .subagentError {
   display: flex;
   align-items: center;

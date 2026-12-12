@@ -984,26 +984,17 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const previewText = markdown
     ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd)
     : previewMdText
-  /** md/mermaid block split for the preview (mermaid fences lift out). Split
-   *  only in preview mode: edit-mode keystrokes must not re-scan the source. */
-  const mdBlocks = useMemo(
-    () => (markdown && mode === 'preview' ? splitMermaidBlocks(previewMdText) : []),
-    [markdown, mode, previewMdText],
-  )
   /** Raw-HTML analysis (block runs lifted out + inline gate). Non-null for
    *  every markdown preview, so the render below always takes the split
-   *  renderer. The legacy single-pass branches are dead in the current
-   *  wiring. */
+   *  renderer. */
   const htmlInfo = useMemo(
     () => (markdown && mode === 'preview' ? analyzeMarkdownHtml(previewMdText) : null),
     [markdown, mode, previewMdText],
   )
   const hasMermaid = useMemo(
-    () => htmlInfo !== null
-      ? htmlInfo.segments.some((segment) => segment.kind === 'markdown'
-        && splitMermaidBlocks(segment.text).some((block) => block.kind === 'mermaid'))
-      : mdBlocks.some((block) => block.kind === 'mermaid'),
-    [htmlInfo, mdBlocks],
+    () => htmlInfo !== null && htmlInfo.segments.some((segment) => segment.kind === 'markdown'
+      && splitMermaidBlocks(segment.text).some((block) => block.kind === 'mermaid')),
+    [htmlInfo],
   )
   /** The media context for the split renderer (local-src rewriting inside
    *  sanitized HTML, plus the owner's `pathImages` vocabulary for markdown

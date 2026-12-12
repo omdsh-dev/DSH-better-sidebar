@@ -139,7 +139,6 @@ export interface TimelineSettings {
 }
 
 export const MINUTE_MS = 60_000
-export const HISTORY_MS = 7 * 24 * 60 * MINUTE_MS
 export const CONTROL_WAIT_MS = 2 * MINUTE_MS
 export const CHECKPOINT_BYTES = 2 * 1024 * 1024
 

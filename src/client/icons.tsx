@@ -54,16 +54,6 @@ export const IconHtmlOutline16 = ({ size = 16, className }: IconProps) => (
   </svg>
 )
 
-/** History glyph (thread switcher): a clock with a counterclockwise arrow,
- *  in the app's outline style — the "past conversations" mark. */
-export const IconHistoryOutline16 = ({ size = 16, className }: IconProps) => (
-  <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M2.4 6.8A5.6 5.6 0 1 1 2.4 9.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    <path d="M2.2 3.4v3.4h3.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M8 5.4V8l1.9 1.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
-
 /** Save glyph (save-as-new-session): the classic floppy disk, in the app's
  *  outline style. */
 export const IconSaveOutline16 = ({ size = 16, className }: IconProps) => (

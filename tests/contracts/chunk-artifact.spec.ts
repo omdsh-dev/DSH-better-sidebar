@@ -87,10 +87,8 @@ describe.skipIf(!chunksBuilt)('built chunk artifacts', () => {
     const chunk = readFileSync('lib/client-terminal.js', 'utf8')
     expect(chunk).toContain(XTERM_MARKER)
     expect(chunk).toContain('@xterm/xterm/lib/xterm.js')
-    for (const file of ['lib/client.js', 'lib/client-registry.js']) {
-      const source = readFileSync(file, 'utf8')
-      expect(source, `${file} must not bundle xterm`).not.toContain(XTERM_MARKER)
-      expect(source, `${file} must not resolve @xterm/xterm`).not.toContain('@xterm/xterm')
-    }
+    const source = readFileSync('lib/client.js', 'utf8')
+    expect(source, 'lib/client.js must not bundle xterm').not.toContain(XTERM_MARKER)
+    expect(source, 'lib/client.js must not resolve @xterm/xterm').not.toContain('@xterm/xterm')
   })
 })

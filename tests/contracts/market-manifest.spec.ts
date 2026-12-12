@@ -83,8 +83,8 @@ describe('DSH community-market manifest compatibility', () => {
     // Every other library (CodeMirror, mermaid, xterm, react-icons, ...) is
     // bundled into lib/client*.js at build time; leaving one in dependencies
     // would install the whole package tree for nothing (#1191). lib/index.js
-    // imports only the DSH peers, schemastery, Node builtins, ws and yaml.
-    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['ws', 'yaml'])
+    // imports only the DSH peers, schemastery, Node builtins and ws.
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['ws'])
   })
 
   it('keeps the documented src subpath export in the published file list', () => {
@@ -101,7 +101,7 @@ describe('DSH community-market manifest compatibility', () => {
       expect(scripts, script).not.toHaveProperty(script)
     }
     expect(Object.keys((packed.dependencies as Record<string, string> | undefined) ?? {}).sort())
-      .toEqual(['ws', 'yaml'])
+      .toEqual(['ws'])
     expect((packed.files as string[] | undefined) ?? []).toContain('src')
   }, 180000)
 

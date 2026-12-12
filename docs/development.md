@@ -20,29 +20,28 @@ client bundle 禁止 **value-import** `@dsh-external/*` 或非白名单的 `@dee
 
 重依赖只在 `lib/client-<name>.js`（editor / mermaid / locale / terminal），由 `/sidebar/bundle` 按需下发；**核心 bundle 禁止静态 import `src/client/chunks/*`**。
 
-chunk 名的真源是 `CHUNK_NAMES`（src/bundle-route.ts），另有 5 处镜像必须同步：
+chunk 名的真源是 `CHUNK_NAMES`（src/bundle-route.ts），另有 4 处镜像必须同步：
 
 1. tsdown.config.ts
 2. src/client/chunk-loader.ts
 3. package.json 的 files
-4. scripts/package-registry.mjs
-5. tests/bundle-route.spec.ts / tests/chunk-artifact.spec.ts
+4. tests/contracts/bundle-route.spec.ts / tests/contracts/chunk-artifact.spec.ts
 
 ## 3. 客户端
 
 ### i18n
 
-- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales-*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/locales.spec.ts 守护。
+- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales-*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/contracts/locales.spec.ts 守护。
 - 渲染 MarkdownText 一律经 `markdownTextProps()`（src/client/markdown-labels.tsx），它负责必填的 labels 嵌套结构；漏传会回退硬编码中文。
 
 ### 皮肤契约
 
-- 视觉值只用 `--dsw-alias-*` / `--dsw-font-*` / `--ds-*` 令牌，**零硬编码颜色**；插件没有任何豁免面（含每个 tab glyph 与设置页图标）。tests/theme.spec.ts 与[指南 §12](external-plugin-guide.md) 共同守护。
+- 视觉值只用 `--dsw-alias-*` / `--dsw-font-*` / `--ds-*` 令牌，**零硬编码颜色**；插件没有任何豁免面（含每个 tab glyph 与设置页图标）。tests/contracts/theme.spec.ts 与[指南 §12](external-plugin-guide.md) 共同守护。
 - 改样式要同步更新指南里对应的接口说明。
 
 ### 图标
 
-- 宿主 `Icon<Name>Regular` / `Icon<Name>Medium` 的默认 size 是 **16**；要 14px 必须显式 `size={14}`（漏传是静默变大 2px，typecheck 拦不住）。导入面由 tests/primitives-exports.spec.ts 守护。
+- 宿主 `Icon<Name>Regular` / `Icon<Name>Medium` 的默认 size 是 **16**；要 14px 必须显式 `size={14}`（漏传是静默变大 2px，typecheck 拦不住）。导入面由 tests/contracts/primitives-exports.spec.ts 守护。
 - **设置页导航图标走宿主的 settings.section.icon 插槽**：注册时 id 必须等于 settings.section 的 id；宿主按 owner props 的 size 要一个正方形图标并用 currentColor 着色，未注册时保留自己的默认图标。**不要**再用「按文字标记导航行 + CSS 遮罩盖住默认图标」的做法——宿主给图标加了外层容器后遮盖会失效，表现为一行两个图标（v0.30.1 修的就是这个）。
 
 ### 文件 / 文件夹图标
@@ -57,7 +56,7 @@ src/client/service.ts 与 src/client/builtins/ 的行为变更必须同步 [docs
 
 ### 保存语义（fs.write）
 
-写盘**前**按磁盘现状还原文件格式：`fileFormatOf` 一趟 64 KiB sniff 得出 {encoding, eol}，落盘走 `encodeText(restoreEol(...))`；**客户端只发送 LF**，行尾由服务端还原；新文件 UTF-8 + LF，不推断项目级约定。改这条路径 tests/text-encoding.spec.ts 与 tests/fs-write-route.spec.ts 必须跟着红。
+写盘**前**按磁盘现状还原文件格式：`fileFormatOf` 一趟 64 KiB sniff 得出 {encoding, eol}，落盘走 `encodeText(restoreEol(...))`；**客户端只发送 LF**，行尾由服务端还原；新文件 UTF-8 + LF，不推断项目级约定。改这条路径 tests/files/text-encoding.spec.ts 与 tests/files/fs-write-route.spec.ts 必须跟着红。
 
 ### git 状态轮询只有一条
 
@@ -72,7 +71,7 @@ src/client/ui/git-status.ts，一次抓取 4 个进程：基线 30 s、慢往返
 - 模块级 Map 一律有**上限与淘汰**（在用项与有在飞请求的键不淘汰）。
 - 新增周期性调用 `cwdOf()` 之前先估最坏成本（冷会话读 header 也要钱）。
 
-tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
+tests/core/steady-state.spec.tsx 与 perf lane 守护这些约束。
 
 ## 5. 测试
 
@@ -103,7 +102,7 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 
 - spec 命名 `*.e2e.ts`，与 vitest 的 exclude 双保险；**改 exclude 必须保留默认排除项**。
 - Windows lane 用 `pnpm test:windows`（`--maxWorkers=1`），vitest.config.ts 的 `testTimeout: 30_000` 与它配套。
-- 已知 flake：tests/fs-watch.spec.ts 在满载下偶发超时（#868），隔离运行稳定——不要为它改代码，也不要把它当成本批次回归。
+- 已知 flake：tests/files/fs-watch.spec.ts 在满载下偶发超时（#868），隔离运行稳定——不要为它改代码，也不要把它当成本批次回归。
 
 ### 隔离测试（真机 / 手工 DSH 验证必守）
 
@@ -163,11 +162,11 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 | 改搜索引擎 | check:engines |
 | 抬 DSH 基线 | [dsh-version-adaptation.md](dsh-version-adaptation.md) 的清单 |
 
-挂载冒烟的机制、断言与环境注意见 §5「挂载冒烟」，命令见 §6。已知 flake：tests/fs-watch.spec.ts 在满载下偶发超时（#868），隔离跑通过即可，不要为它改代码。
+挂载冒烟的机制、断言与环境注意见 §5「挂载冒烟」，命令见 §6。已知 flake：tests/files/fs-watch.spec.ts 在满载下偶发超时（#868），隔离跑通过即可，不要为它改代码。
 
 ### 宿主边界与发布约束
 
 - **禁止修改 DSH 源码**（官方 checkout `~/.dsh/source/current` 零写入）。缺能力时用宿主现成的只读 / 公开 API 或插件自有路由；做不到先说明取舍。
 - **挂载只走 `cordis.patch.yml` + profile 机制**：插件作为独立包被 profile 引用，不反向侵入 DSH。
-- **市场受管安装约束**：`dependencies` / `peerDependencies` / `optionalDependencies` 不得出现 `cordis`；`scripts` 不得含 `preinstall` / `install` / `postinstall` / `prepare`（tests/market-manifest.spec.ts 守护）。
+- **市场受管安装约束**：`dependencies` / `peerDependencies` / `optionalDependencies` 不得出现 `cordis`；`scripts` 不得含 `preinstall` / `install` / `postinstall` / `prepare`（tests/contracts/market-manifest.spec.ts 守护）。
 - **不写运行时兼容层**：抬基线就抬下限，旧宿主固定旧插件版本（见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。

@@ -1010,13 +1010,6 @@ export interface SidebarContextShape {
    * LIVE Session instance that appended it.
    */
   on(event: string, listener: (session: unknown, event: SidebarSessionEvent) => void): () => void
-  /**
-   * The agent's process-local assistant stream (DSH 0.1.5+): one payload per
-   * `start` / `chunk` / `end` frame, carrying the emitting agent and the
-   * frame. These frames are NOT session events — see
-   * {@link ./assistant-live.ts} for why the plugin needs them.
-   */
-  on(event: 'agent/assistant-stream', listener: (payload: { agent?: unknown; frame?: unknown }) => void): () => void
 }
 
 /**

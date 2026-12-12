@@ -9,19 +9,17 @@
  * All operations are conversation-scoped: requests carry a sessionId and the
  * session's authoritative cwd comes from the session store.
  */
-import { readFile, stat } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, sep } from 'node:path'
 import type { Stats } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer } from 'ws'
-import { parse as parseYaml } from 'yaml'
-import type { Context, SidebarHttpRequest, SidebarSettingsService } from './context-types.ts'
+import type { Context, SidebarHttpRequest } from './context-types.ts'
 import {
   Config,
   resolveSidebarConfig,
   SIDEBAR_PREFS_DEFAULTS,
-  SIDEBAR_PREFS_NS,
   type ResolvedSidebarConfig,
   type SidebarConfig,
   type SidebarPrefs,
@@ -47,7 +45,6 @@ import { AgentOpenRegistry, registerOpenTool, type AgentOpenRequest } from './ag
 import { buildSubagentLiveApi, type SidebarSubagentLiveRoutes } from './subagent-live-route.ts'
 import { buildTeamsApi, type SidebarTeamsRoutes } from './team-routes.ts'
 import { buildWorkflowsApi, type SidebarWorkflowRoutes } from './workflow-routes.ts'
-import { createAssistantLiveBuffer, type AssistantLiveBuffer } from './assistant-live.ts'
 import { MAX_CLUE_SAVE_BODY_BYTES, readJsonBody, readTextBody, requireString, SidebarError, writeError, writeJson, writeOk } from './wire.ts'
 import { byteRangeOf, streamFileToResponse } from './file-stream.ts'
 import { fileReadError } from './fs-read-error.ts'
@@ -550,7 +547,6 @@ function buildApi(
   ctx: Context,
   resolved: ResolvedSidebarConfig,
   getSettings: () => SidebarSettingsFace | undefined,
-  assistantLive: AssistantLiveBuffer,
   archiveTasks: ArchiveTasks,
 ): Record<string, ApiMethod> {
   /**
@@ -1136,9 +1132,6 @@ const SIDEBAR_PACKAGE_NAME = 'dsh-better-sidebar'
  */
 const AIONUI_PANEL_ENTRY = 'aionui-panel'
 
-/** The file-backed settings document DSH 0.1.7 retired. */
-const LEGACY_SETTINGS_FILE = 'settings.yaml'
-
 /**
  * The Loader entry id of this plugin's own row.
  *
@@ -1167,103 +1160,6 @@ function ownEntryId(ctx: Context): string | undefined {
     return undefined
   }
   return fallback
-}
-
-/**
- * Read this plugin's preference section out of the retired `settings.yaml`.
- *
- * Both names are tried: the settings service renames the document before it
- * imports any section, so on a host that already booted once only the
- * `.imported` copy is left, while a host migrated for the first time may still
- * be mid-import.
- * @param home - the harness home the retired document lives under.
- * @returns the section's own fields, or undefined when no usable section exists.
- */
-async function readLegacyPrefs(home: string): Promise<Record<string, unknown> | undefined> {
-  const declared = new Set(Object.keys(Config.dict ?? {}))
-  for (const name of [`${LEGACY_SETTINGS_FILE}.imported`, LEGACY_SETTINGS_FILE]) {
-    let text: string
-    try {
-      text = await readFile(join(home, name), 'utf8')
-    } catch {
-      continue
-    }
-    let document: unknown
-    try {
-      document = parseYaml(text)
-    } catch {
-      continue
-    }
-    if (document === null || typeof document !== 'object' || Array.isArray(document)) continue
-    const section = (document as Record<string, unknown>)[SIDEBAR_PREFS_NS]
-    if (section === null || typeof section !== 'object' || Array.isArray(section)) continue
-    // Drop fields the current row schema no longer declares (the retired
-    // terminal and browser keys, `defaultWidthPercent`, …). A form write
-    // validates every key against the schema, so one unknown field would
-    // reject the whole patch and lose exactly what this import exists to save.
-    const filtered = Object.fromEntries(
-      Object.entries(section as Record<string, unknown>).filter(([key]) => declared.has(key)),
-    )
-    if (Object.keys(filtered).length > 0) return filtered
-  }
-  return undefined
-}
-
-/**
- * Why a legacy preference import did or did not happen.
- *
- * Every one of these is a normal outcome on some deployment, but a silent
- * early return is exactly the failure shape this release is full of: an
- * operator upgrading a host cannot tell "there was nothing to migrate" from
- * "the import never ran". The caller therefore logs the outcome.
- */
-type LegacyImportOutcome =
-  /** The retired section was found and written into the row. */
-  | 'imported'
-  /** No `profileContext`, so the home (and the document) cannot be located. */
-  | 'no-profile-home'
-  /** The settings service exposes no form for this row. */
-  | 'no-form'
-  /** The row already carries user values; the import must never overwrite them. */
-  | 'already-configured'
-  /** Neither the live nor the migrated document carries a usable section. */
-  | 'no-legacy-section'
-  /** The write itself failed; the caller's catch reports it. */
-  | 'rejected'
-
-/**
- * One-time import of the Side card preferences a pre-0.1.7 release persisted.
- *
- * The 0.1.6 line stored them through the file-backed settings provider, in
- * `$DSH_HOME/settings.yaml` under a `dsh-better-sidebar` section. This release
- * deletes that provider; its migration renames the document to
- * `settings.yaml.imported` and re-imports each section into the entry of the
- * SAME id — and because a section key is the package name while the row id is
- * a mount choice, DSH warns and leaves this section behind. Without this
- * import every existing user would silently lose their preferences.
- *
- * The import runs only while the row's user layer is still empty, so it can
- * never overwrite a value set after the upgrade, and re-running it is a no-op.
- * @param ctx - host plugin context (profile home, logger).
- * @param settings - the settings forms service.
- * @param ns - this plugin row's entry id.
- * @returns which outcome the import reached.
- */
-async function importLegacyPrefs(
-  ctx: Context,
-  settings: SidebarSettingsService,
-  ns: string,
-): Promise<LegacyImportOutcome> {
-  const home = ctx.profileContext?.home
-  if (home === undefined) return 'no-profile-home'
-  const row = settings.describe().find(candidate => candidate.ns === ns)
-  if (row === undefined) return 'no-form'
-  const user = row.user
-  if (user !== null && typeof user === 'object' && Object.keys(user).length > 0) return 'already-configured'
-  const section = await readLegacyPrefs(home)
-  if (section === undefined) return 'no-legacy-section'
-  await settings.update(ns, section)
-  return 'imported'
 }
 
 /**
@@ -1440,43 +1336,15 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
       },
     }
     syncOpenToolsGate()
-    // A pre-0.1.7 release persisted these preferences through the file-backed
-    // settings provider, which this release deleted. Import that section once.
-    //
-    // The loader must settle first: `describe()` only lists an entry whose
-    // fiber is ACTIVE, and this callback runs the moment the settings SERVICE
-    // appears — while the loader is still mounting rows, so this plugin's own
-    // row is not in the form list yet and the import would silently find
-    // "no form" and do nothing. Upstream's own settings migration waits the
-    // same way (`ctx.root.loader.await().then(...)`).
-    void Promise.resolve(ctx.loader?.await?.()).then(async () => {
-      // The row is addressable only after the loader mounts it, so the
-      // injection-time sync above ran before the user's value could be read
-      // (issue #951: the first turn after a restart missed the tool). Re-read
-      // AFTER the import too: the imported section may carry this very switch.
-      const outcome = await importLegacyPrefs(ctx, sctx.settings, ns)
+    // The row is addressable only after the loader mounts it, so the
+    // injection-time sync above ran before the user's value could be read
+    // (issue #951: the first turn after a restart missed the tool).
+    void Promise.resolve(ctx.loader?.await?.()).then(() => {
       syncOpenToolsGate()
-      return outcome
-    }).then((outcome) => {
-      if (outcome === 'no-profile-home' || outcome === 'no-form') {
-        ctx.logger.warn('dsh-better-sidebar: legacy preference import could not run (%s)', outcome)
-        return
-      }
-      ctx.logger.info('dsh-better-sidebar: legacy preference import: %s', outcome)
-    }).catch((error: unknown) => {
-      ctx.logger.warn('dsh-better-sidebar: legacy preference import was rejected')
-      ctx.logger.warn(error)
     })
   })
 
   // ── JSON API ────────────────────────────────────────────────────────────
-  // The live assistant stream buffer: DSH 0.1.5 publishes in-flight model
-  // deltas as process-local `agent/assistant-stream` frames instead of the
-  // durable `assistant/chunk` events 0.1.2 logged, so the side-chat
-  // transcript and the inherited in-progress snapshot read them here. The
-  // effect releases the listener on fiber disposal.
-  const assistantLive = createAssistantLiveBuffer(ctx)
-  ctx.effect(() => () => { assistantLive.dispose() }, 'dsh-better-sidebar: live assistant stream buffer')
   // One archive task table per mount: the `archive.build` / `archive.status`
   // API methods write it, the GET /sidebar/archive route reads it. Teardown
   // kills a build still running and deletes the temp files it was holding —
@@ -1486,7 +1354,7 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // closing the in-flight descriptor before the unlink is what keeps a
   // Windows temp file from becoming undeletable.
   ctx.effect(() => () => archiveTasks.dispose(), 'dsh-better-sidebar: archive task table')
-  const api = buildApi(ctx, resolved, () => settingsFace, assistantLive, archiveTasks)
+  const api = buildApi(ctx, resolved, () => settingsFace, archiveTasks)
   // A clue operation whose target is a side conversation forks through the
   // OFFICIAL plugin's host service (`ctx.sidechat`), then prompts the child
   // through the session controller — the same two steps the official client

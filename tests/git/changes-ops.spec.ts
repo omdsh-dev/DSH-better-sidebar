@@ -37,18 +37,6 @@ function result(seq: number, callId: string, text: string, isError = false, time
   })
 }
 
-/** The retired 0.1.6 shape: a role-'user' message wrapping the result in one
- *  `tool-result` content block. Historical logs still carry it. */
-function legacyResult(seq: number, callId: string, text: string, isError = false, time = seq): SidebarSessionEvent {
-  return ev('tool/result', seq, time, {
-    message: {
-      role: 'user',
-      source: { kind: 'tool', callId },
-      content: [{ type: 'tool-result', isError, content: [{ type: 'text', text }] }],
-    },
-  })
-}
-
 describe('parseReadContent', () => {
   it('strips the envelope and line-number prefixes but keeps blank lines', () => {
     const raw = [
@@ -154,18 +142,6 @@ describe('extractFileOps', () => {
     ])
     expect(ops[0]!.running).toBe(false)
     expect(ops[0]!.read).toBe('produced file body')
-  })
-
-  it('reads a LEGACY 0.1.6-era tool-result wrapper (historical logs keep that shape)', () => {
-    const ops = extractFileOps([
-      // No content in the model's arguments, so the settled result supplies it.
-      call(1, 'write', 'w', { file_path: 'a' }),
-      legacyResult(2, 'w', 'legacy write detail'),
-      call(3, 'read', 'r', { file_path: 'b' }),
-      legacyResult(4, 'r', 'cannot read "b": not found', true),
-    ])
-    expect(ops.find(op => op.kind === 'write')?.content).toBe('legacy write detail')
-    expect(ops.find(op => op.kind === 'read')?.errorText).toBe('cannot read "b": not found')
   })
 
   it('records PTC file calls by subCallId and settles them from dispatch results', () => {

@@ -26,10 +26,8 @@
  * field. Failures are reported and leave the draft untouched.
  */
 import type { Context } from '../../context-types.ts'
-import type { ClueTypeDescriptor } from '../../clues/types.ts'
 import { CLUE_CODEC_SOURCE, PACK_CODEC_SOURCE } from '../../clues/types.ts'
 import { escapeClueTitle, serializeClueToken } from '../../clues/context/tokens.ts'
-import type { ClueSourceDescriptor } from '../../clues/types.ts'
 import { t } from '../locales.ts'
 import {
   insertDraftReference,
@@ -253,24 +251,4 @@ function notify(message: string): void {
     return
   }
   console.warn(`[dsh-better-sidebar] ${message}`)
-}
-
-/** The display name of one source (client display override, then host name). */
-export function sourceNameOf(
-  sourceId: string,
-  sources: readonly ClueSourceDescriptor[],
-  displays: readonly { readonly sourceId: string; readonly name?: string }[],
-): string {
-  return displays.find(display => display.sourceId === sourceId)?.name
-    ?? sources.find(source => source.sourceId === sourceId)?.name
-    ?? sourceId
-}
-
-/** The first format one type declares (detail windows need a concrete format). */
-export function formatOfType(
-  typeId: string,
-  types: readonly ClueTypeDescriptor[],
-  fallback = 'text/plain',
-): string {
-  return types.find(type => type.typeId === typeId)?.formats[0] ?? fallback
 }

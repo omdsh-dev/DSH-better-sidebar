@@ -230,15 +230,11 @@ export const TIMELINE_PREFS_ID = 'timeline'
 
 /** Whether Better Sidebar covers the official Timeline tab body. */
 export const TIMELINE_TAKEOVER_SETTING = 'takeover'
-export const TIMELINE_TAKEOVER_DEFAULT = true
 
 /** Auto-fold aggressiveness for completed Timeline tasks (`stage` = highest). */
 export const TIMELINE_FOLD_LEVEL_SETTING = 'foldLevel'
 export type TimelineFoldLevel = 'stage' | 'leaf' | 'none'
 export const TIMELINE_FOLD_LEVEL_DEFAULT: TimelineFoldLevel = 'stage'
-
-/** Legacy boolean key kept for backward-compatible pref reads. */
-export const TIMELINE_AUTO_FOLD_DONE_SETTING = 'autoFoldDone'
 
 /** Normalize a stored Timeline takeover flag (absent or non-false = enabled). */
 export function parseTimelineTakeover(value: unknown): boolean {
@@ -246,9 +242,8 @@ export function parseTimelineTakeover(value: unknown): boolean {
 }
 
 /** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
-export function parseTimelineFoldLevel(value: unknown, legacyAutoFoldDone?: unknown): TimelineFoldLevel {
+export function parseTimelineFoldLevel(value: unknown): TimelineFoldLevel {
   if (value === 'stage' || value === 'leaf' || value === 'none') return value
-  if (legacyAutoFoldDone === false) return 'none'
   return TIMELINE_FOLD_LEVEL_DEFAULT
 }
 

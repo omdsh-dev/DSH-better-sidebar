@@ -441,12 +441,3 @@ export function insertWorkspaceReference(ctx: Context, sessionId: string, path: 
     return false
   }
 }
-
-/** File references use the shared chip writer and its phase/revision guards. */
-export function insertFileReference(ctx: Context, sessionId: string, relativePath: string): boolean {
-  const file = mentionFor(relativePath, 'file')
-  if (file === undefined) return false
-  const inserted = insertDraftReference(ctx, sessionId, { label: file.label, text: file.mention, clipboardText: file.mention, appearance: 'file' })
-  if (inserted) focusComposer(ctx, sessionId)
-  return inserted
-}

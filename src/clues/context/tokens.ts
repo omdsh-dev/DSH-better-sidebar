@@ -29,11 +29,6 @@ export interface ClueToken {
   readonly raw: string
 }
 
-/** One segment of text containing reference tokens. */
-export type ClueTextPart =
-  | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'token'; readonly token: ClueToken }
-
 /** Opening spellings, one per kind (closed vocabulary). */
 export const CLUE_TOKEN_PREFIXES: Readonly<Record<ClueTokenKind, string>> = {
   clue: '[[dsh-clue:',
@@ -142,27 +137,6 @@ export function parseClueTokens(text: string): ClueToken[] {
 }
 
 /**
- * Split text into plain runs and reference tokens, preserving every character
- * (a malformed span stays plain text).
- * @param text - text possibly carrying reference tokens.
- */
-export function tokenizeClueText(text: string): ClueTextPart[] {
-  if (typeof text !== 'string' || text === '') return []
-  const parts: ClueTextPart[] = []
-  let cursor = 0
-  TOKEN_PATTERN.lastIndex = 0
-  for (const match of text.matchAll(TOKEN_PATTERN)) {
-    const index = match.index ?? 0
-    if (index > cursor) parts.push({ kind: 'text', text: text.slice(cursor, index) })
-    const raw = match[0]
-    parts.push({ kind: 'token', token: { kind: kindOfRaw(raw), id: match[1]!, raw } })
-    cursor = index + raw.length
-  }
-  if (cursor < text.length) parts.push({ kind: 'text', text: text.slice(cursor) })
-  return parts
-}
-
-/**
  * Sanitize a human-readable title for display metadata.
  *
  * Control characters collapse to one space, runs of whitespace collapse, and
@@ -181,28 +155,4 @@ export function escapeClueTitle(title: string): string {
     .replace(/\s+/gu, ' ')
     .trim()
     .slice(0, CLUE_TITLE_MAX_CHARS)
-}
-
-/** The composer-facing projection of one stable reference. */
-export interface FormattedClueReference {
-  /** The exact model-facing token. */
-  readonly token: string
-  /** Escaped display metadata; absent when the caller supplied no title. */
-  readonly title?: string
-}
-
-/**
- * Build the composer chip projection: the token plus escaped title metadata.
- * @param reference - kind, stable id and optional human-readable title.
- * @throws {ClueError} `invalid-request` for an unserializable id.
- */
-export function formatClueReference(reference: {
-  readonly kind: ClueTokenKind
-  readonly id: string
-  readonly title?: string
-}): FormattedClueReference {
-  const token = serializeClueToken(reference.kind, reference.id)
-  if (reference.title === undefined) return { token }
-  const title = escapeClueTitle(reference.title)
-  return title === '' ? { token } : { token, title }
 }

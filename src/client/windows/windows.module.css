@@ -96,10 +96,6 @@
   padding: 0;
 }
 
-.modeTab {
-  min-height: var(--ds-sidebar-control-height);
-}
-
 .documentModes {
   display: flex;
   flex-direction: column;
@@ -120,10 +116,6 @@
 
 .documentPane[hidden] {
   display: none;
-}
-
-@media (pointer: coarse) {
-  .modeTab { min-height: 44px; }
 }
 
 .formatContent {

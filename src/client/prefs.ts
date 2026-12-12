@@ -14,7 +14,6 @@ import {
   CLUE_WINDOW_SURFACE_SETTING,
   EXPLORER_EXCLUDE_DEFAULTS,
   SIDEBAR_PREFS_DEFAULTS,
-  TIMELINE_AUTO_FOLD_DONE_SETTING,
   TIMELINE_FOLD_LEVEL_SETTING,
   TIMELINE_PREFS_ID,
   TIMELINE_TAKEOVER_SETTING,
@@ -200,7 +199,7 @@ export function timelineTakeoverOf(prefs: SidebarPrefs): boolean {
 /** Configured auto-fold level for completed Timeline tasks (`stage` | `leaf` | `none`). */
 export function timelineFoldLevelOf(prefs: SidebarPrefs): TimelineFoldLevel {
   const bag = prefs.pluginSettings[TIMELINE_PREFS_ID]
-  return parseTimelineFoldLevel(bag?.[TIMELINE_FOLD_LEVEL_SETTING], bag?.[TIMELINE_AUTO_FOLD_DONE_SETTING])
+  return parseTimelineFoldLevel(bag?.[TIMELINE_FOLD_LEVEL_SETTING])
 }
 
 /**

@@ -223,49 +223,6 @@
   padding-top: 2px;
 }
 
-.advancedSummary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ds-sidebar-space-1) var(--ds-sidebar-space-2);
-  min-height: var(--ds-sidebar-control-height);
-  padding: 0;
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  overflow-wrap: anywhere;
-}
-
-.advancedSummary::-webkit-details-marker {
-  display: none;
-}
-
-.advancedSummary::before {
-  content: '›';
-  display: inline-block;
-  flex: none;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 14px;
-  line-height: 1;
-}
-
-.advanced[open] > .advancedSummary::before {
-  transform: rotate(90deg);
-}
-
-.advancedSummary:hover {
-  color: var(--dsw-alias-label-primary);
-}
-
-.advancedSummary:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: 2px;
-  border-radius: var(--ds-sidebar-radius);
-}
-
 .disclosureMeta {
   min-width: 0;
   margin-left: auto;
@@ -570,8 +527,7 @@
 .configSection + .configSection { padding-top: var(--ds-sidebar-space-2); }
 @media (pointer: coarse) {
   .smallButton,
-  .configInput,
-  .advancedSummary {
+  .configInput {
     min-height: 44px;
   }
 }

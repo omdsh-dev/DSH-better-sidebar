@@ -17,7 +17,6 @@ import {
   createContext,
   createElement,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -200,40 +199,6 @@ export interface ClueSelectionActionTarget {
 
 // React Context identity stays local to each bundle; cross-bundle targets must be explicit props.
 const TargetContext = createContext<ClueSelectionActionTarget | undefined>(undefined)
-
-/**
- * The target for a selection surface: the nearest wrapper wins, with the
- * module bridge's `onInsert` layered on top. A bridge without a full target
- * is intentionally not returned here (it only supplies the legacy insert
- * handler through {@link useClueSelectionActionContext}).
- */
-export function useClueSelectionActionTarget(scope?: ClueSelectionActionScope): ClueSelectionActionTarget | undefined {
-  const local = useContext(TargetContext)
-  const bridge = useSyncExternalStore(subscribeClueSelectionActionContext, getClueSelectionActionContext, getClueSelectionActionContext)
-  if (local !== undefined) {
-    return local.onInsert !== undefined || bridge?.onInsert === undefined ? local : { ...local, onInsert: bridge.onInsert }
-  }
-  if (bridge?.workspaceId === undefined || bridge.resource === undefined) return undefined
-  // A module-level target is only safe for the surface it named. A caller
-  // that supplies its own identity (the shared TextEditor) must match on every
-  // identity the bridge declares; a bridge with no identity never applies
-  // implicitly to an arbitrary editor.
-  if (scope !== undefined) {
-    // An editor target must name BOTH the session and the exact file: a
-    // session-only bridge could still point the action at another resource,
-    // and a path-only one could act under the wrong conversation.
-    if (bridge.sessionId === undefined || bridge.path === undefined) return undefined
-    if (bridge.sessionId !== scope.sessionId || bridge.path !== scope.path) return undefined
-  }
-  const target: ClueSelectionActionTarget = {
-    workspaceId: bridge.workspaceId,
-    sessionId: bridge.sessionId ?? '',
-    resource: bridge.resource,
-    ...(bridge.comment === undefined ? {} : { comment: bridge.comment }),
-    ...(bridge.onInsert === undefined ? {} : { onInsert: bridge.onInsert }),
-  }
-  return target
-}
 
 /** Subscribe to the module bridge (the editor's legacy insert fallback uses it). */
 export function useClueSelectionActionContext(): ClueSelectionActionContext | undefined {

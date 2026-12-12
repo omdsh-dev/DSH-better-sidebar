@@ -137,12 +137,6 @@ const connectionSignatures = new Map<string, string>()
 /** Connections whose current auth failure was already reported to the bus. */
 const connectionAuthFailures = new Set<string>()
 
-/** Drop the auth baselines (new plugin activation or an isolated test). */
-export function resetClueRuntimeAuthTracking(): void {
-  connectionSignatures.clear()
-  connectionAuthFailures.clear()
-}
-
 /** Only the FIRST auth-required observation of one connection publishes. */
 function markAuthFailure(connectionId: string | undefined): boolean {
   const key = connectionId ?? '*'

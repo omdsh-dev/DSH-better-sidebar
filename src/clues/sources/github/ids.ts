@@ -123,13 +123,6 @@ export function kindOfSourceId(sourceId: string): GithubKind | undefined {
   return undefined
 }
 
-/** The kind a type id addresses, if it is one of the two GitHub types. */
-export function kindOfTypeId(typeId: string): GithubKind | undefined {
-  if (typeId === GITHUB_TYPE_IDS.issue) return 'issue'
-  if (typeId === GITHUB_TYPE_IDS.pull) return 'pull'
-  return undefined
-}
-
 /** One `owner/repo` pair, case preserved as the user typed it. */
 export interface GithubRepoRef {
   readonly owner: string

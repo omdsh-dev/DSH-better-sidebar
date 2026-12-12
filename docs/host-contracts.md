@@ -13,7 +13,7 @@
 - **测试 harness 与 e2e 要点**：`tests/browser-globals.ts` 的 `window` shim 须提供 `addEventListener` / `removeEventListener` / `dispatchEvent` / `matchMedia`（`ui-primitives` 在模块求值期调用）；e2e 的 token 交换走 Playwright `request.newContext({ maxRedirects: 0 })`（避免跟随 303 丢掉 `Set-Cookie`）。
 - **会话身份**：幽灵字段 `.current` 不存在，一律读 `ctx.sidebarRight.mounted`（`ObservableSnapshot<SessionId | undefined>`）。`Pending` 队列与 `openTabIn/openResourceIn/closeIn` 保留，用于写未上屏会话 store。
 - **插件设置面（改设置前先读 `src/config.ts` 头注释）**：命名空间即 Loader 行的 `entry.options.id`（用 `ownEntryId(ctx)` 运行时自发现，**禁止硬编码**）。volatile 偏好**必须用 `@deepseek-ai/schemastery`** 并收集 `.volatile()` 返回值；读取用 `describe({ redactSecrets: true })`，写入用 `update(ns, patch, expectedRevision)`（保留 409 冲突分支）；普通字段改值会触发重挂，volatile 走 live-commit；须调用 `settings.configure({ auto: false }, ctx.fiber)` 避免重复渲染；不要监听 `settings/document-updated`（兄弟 fiber 收不到）。
-- **会话格式 v4**：`source.kind` 一律用 `plugin:dsh-better-sidebar`（`plugin` 会被硬拒）；tool 结果消息解析同时兼容顶层与旧形状。
+- **会话格式 v4**：`source.kind` 一律用 `plugin:dsh-better-sidebar`（`plugin` 会被硬拒）；tool 结果消息解析仅读取 0.1.7+ 顶层 `content` 与 `isError`。
 - **客户端会话快照与后台任务**：子代理目录读 `SessionListState.projectionsBySession[sid]?.values.subagentCatalog`；后台任务页直接读宿主客户端 `ctx.jobs` 服务（`src/client/jobs-client.ts`），**不自建 `jobs.*` 路由**。
 - **菜单定位与 macOS drag 区域**：`Menu` 使用 `anchorRef` / `anchorPoint` 与 CSS Anchor Positioning，子菜单 portal 到 `document.body`（测试区分用 `data-submenu-layout="side|page"`），插件不覆写子菜单几何；body portal 根天然 `no-drag`，mermaid 全屏 scrim 保持 `initial !important`。
 - **会话当前执行目录**：已 attach 会话读 `ctx.workingDirectory.get(session)`（配合 epoch 失效缓存）；cold/detached 会话走 `ctx.sessionPersistence.stat(id)`（只读首帧 header + 进程内 memo/单飞），**绝不为取 cwd 调 `observeSession(..., { projectionMode: 'all' })`**（会解码整份日志导致 OOM）。linked worktree 按 base 目录记账。
@@ -39,7 +39,7 @@
    - **原生 tab 状态保留（`keepMounted: true`）**：记录只由 `surface.close` 与会话消失回收；多会话同号 tab 按 `sessionId::tabId` 记账；展开集权威在插件 store，不双份持久化。
    - **开始页接管（`guideTakeover`）**：通过 `sidebar.right.tab.guide` chain 条目替换宿主 `GuideBody`，保留 `data-sidebar-right-guide` / `data-sidebar-right-guide-entry` / `data-dsh-guide-grid` 选择器。
 10. **自建 sidechat 种子与 inbox 补偿**：*随 0.2.3-alpha.4 自建 sidechat 退役而不再适用于生产路径*（官方 `remote.sidechat.fork` 接管）。如未来再构造自定义种子会话，仍须遵守 `meta.isSeeded: true` + `inheritedEventCount` 与 `inbox.clear()` 约束。
-11. **`dsh.plugin.json` 不是 DSH 契约**：DSH 读的是 `package.json` 的 `dsh.bundle.patch` + `dsh.client` + `exports["./client"]` + `engines.dsh`；`dsh.plugin.json` 仅服务第三方社区市场。展示元数据要求：`package.json#icon` 为包内相对路径且在 `files` 中；`locale/en.json` 为发现基线；`exports` 暴露 `./locale/*.json` 与 `./package.json`（`tests/contracts/plugin-meta.spec.ts` 守护）。
+11. **官方 profile 渠道与展示元数据**：DSH 读的是 `package.json` 的 `dsh.bundle.patch` + `dsh.client` + `exports["./client"]` + `engines.dsh`（第三方社区 registry 渠道 `dsh.plugin.json` 已移除）。展示元数据要求：`package.json#icon` 为包内相对路径且在 `files` 中；`locale/en.json` 为发现基线；`exports` 暴露 `./locale/*.json` 与 `./package.json`（`tests/contracts/plugin-meta.spec.ts` 守护）。
 12. **宿主版本兼容性是启动期硬约束**：宿主优先读 `package.json#engines.dsh`（当前 `>=0.2.3-alpha.4 <0.3.0`），存在时由其独立裁决，14 条 DSH peer（`^0.2.3-alpha.4`）不再参与放宽或收窄。`pnpm peers check` 只检 dev 树，不能替代 `test:mount` 启动预检。
 13. **会话地址基准（#947 / #950 / #952）**：`dsh-resource://file/session/<sid>/<path>` 的相对路径基准是**会话 header cwd**，构造端与消费端统一经 `src/client/address-base.ts` 的 `addressBaseOf(ctx, sessionId)` 解析为绝对路径；只有用户/插件意图的相对路径（文件树、路径输入、文档内链接）走活动 worktree 根（`useSessionRoot`）。工作区内 linked worktree 仅在 `--git-common-dir` 相等时采纳（`tests/files/worktree-address.spec.ts` / `tests/files/active-worktree.spec.ts` 守护）。
 

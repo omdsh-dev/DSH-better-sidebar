@@ -1884,64 +1884,6 @@ describe('side card settings routes', () => {
     expect(after.revision).toBe(1)
   })
 
-  it('imports a pre-0.1.7 settings.yaml section once, keeping only declared fields', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'dsh-sidebar-legacy-prefs-'))
-    // DSH renames the retired document to `.imported` before importing any
-    // section, and it re-imports by SAME id — this section is keyed by the
-    // package name, which never matches the row id, so it is left behind. The
-    // unknown fields are the ones this release no longer declares (the
-    // title-bar keys joined that set when the whole strip mechanism was
-    // removed); forwarding them would reject the whole patch and lose the
-    // preferences.
-    writeFileSync(join(home, 'settings.yaml.imported'), [
-      'dsh-better-sidebar:',
-      '  agentOpenTools: true',
-      '  titleBarStripPx: 22',
-      '  titleBarScheme: custom',
-      '  terminalFontSize: 13',
-      '  browserInterceptHttp: false',
-      'other-plugin:',
-      '  irrelevant: true',
-      '',
-    ].join('\n'))
-    try {
-      const settings = createFakeSettings()
-      mountWithSettings(settings, home)
-      // The import is fire-and-forget so a file read can never block loading;
-      // let its read and microtasks settle before asserting.
-      await new Promise(resolve => setTimeout(resolve, 100))
-      const row = settings.describe().find(candidate => candidate.ns === ENTRY_ID)
-      // The declared field comes across; every retired key is dropped rather
-      // than forwarded (a forwarded unknown key is what would reject the
-      // patch and lose the whole section).
-      expect(row?.value).toMatchObject({ agentOpenTools: true })
-      expect(row?.value).not.toHaveProperty('titleBarStripPx')
-      expect(row?.value).not.toHaveProperty('titleBarScheme')
-      expect(row?.value).not.toHaveProperty('terminalFontSize')
-      expect(row?.value).not.toHaveProperty('browserInterceptHttp')
-      expect(row?.revision).toBe(1)
-    } finally {
-      removeTree(home)
-    }
-  })
-
-  it('leaves a row that already has user values alone', async () => {
-    const home = mkdtempSync(join(tmpdir(), 'dsh-sidebar-legacy-skip-'))
-    writeFileSync(join(home, 'settings.yaml'), 'dsh-better-sidebar:\n  agentOpenTools: true\n')
-    try {
-      const settings = createFakeSettings({ [ENTRY_ID]: { editorExplorer: true } })
-      mountWithSettings(settings, home)
-      await new Promise(resolve => setTimeout(resolve, 100))
-      const row = settings.describe().find(candidate => candidate.ns === ENTRY_ID)
-      // The row's own user layer wins: the import must never overwrite a value
-      // set after the upgrade.
-      expect(row?.value).toMatchObject({ editorExplorer: true, agentOpenTools: false })
-      expect(row?.revision).toBe(0)
-    } finally {
-      removeTree(home)
-    }
-  })
-
   it('reaches outside the workspace with no pref set (the fence is gone)', async () => {
     const root = mkdtempSync(join(tmpdir(), 'dsh-sidebar-fence-off-'))
     const workspace = join(root, 'workspace')

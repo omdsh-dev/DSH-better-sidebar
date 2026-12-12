@@ -35,7 +35,6 @@ export type SidebarErrorCode =
   | 'job-error'
   | 'team-error'
   | 'team-conflict'
-  | 'sidechat-error'
   | 'selection-error'
   | 'subagents-unavailable'
   | 'settings-rejected'

@@ -334,7 +334,7 @@ describe('unified flow graph model & contiguous folding', () => {
       measures,
       priorities,
       annotations: [],
-      autoFoldDone: true,
+      foldLevel: 'stage',
       foldedIds: new Set(),
       expandedGroups: new Set(),
       collapsedIds: new Set(),
@@ -350,7 +350,7 @@ describe('unified flow graph model & contiguous folding', () => {
       measures,
       priorities,
       annotations: [],
-      autoFoldDone: true,
+      foldLevel: 'stage',
       foldedIds: new Set(),
       expandedGroups: new Set([foldId]),
       collapsedIds: new Set(),
@@ -364,7 +364,7 @@ describe('unified flow graph model & contiguous folding', () => {
       measures,
       priorities,
       annotations: [],
-      autoFoldDone: true,
+      foldLevel: 'stage',
       statusFilter: 'active',
       foldedIds: new Set(),
       expandedGroups: new Set(),
@@ -390,7 +390,7 @@ describe('unified flow graph model & contiguous folding', () => {
       measures: measureAll(tree.tasks),
       priorities: prioritiesOf(tree.tasks),
       annotations: [],
-      autoFoldDone: true,
+      foldLevel: 'stage',
       foldedIds: new Set(),
       expandedGroups: new Set(),
       collapsedIds: new Set(),
@@ -398,13 +398,11 @@ describe('unified flow graph model & contiguous folding', () => {
     expect(nodes.filter(n => n.kind === 'task').map(n => n.id)).toEqual(['s1', 's2'])
   })
 
-  it('respects configurable foldLevel (stage default, leaf only, none) and legacy autoFoldDone fallback', () => {
+  it('respects configurable foldLevel (stage default, leaf only, none)', () => {
     expect(parseTimelineFoldLevel(undefined)).toBe('stage')
     expect(parseTimelineFoldLevel('stage')).toBe('stage')
     expect(parseTimelineFoldLevel('leaf')).toBe('leaf')
     expect(parseTimelineFoldLevel('none')).toBe('none')
-    expect(parseTimelineFoldLevel(undefined, false)).toBe('none')
-    expect(parseTimelineFoldLevel('leaf', false)).toBe('leaf')
 
     const tree: TimelineTree = {
       id: 'tree-fold',

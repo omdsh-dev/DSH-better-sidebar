@@ -11,7 +11,7 @@
 | DSH peer 数量 | **14 条** `@deepseek-ai/dsh-*`，下限全部 `^0.2.3-alpha.4` |
 | devDependencies | 每条 DSH 包精确钉 `0.2.3-alpha.4`（含传递 peer `@deepseek-ai/dsh-error` 等） |
 | 伴随依赖 | Cordis peer `^4.2.0-alpha.3` / dev `4.2.0-alpha.3`、schemastery peer `>=3.20.0-alpha.3 <4`、group `~1.2.0-alpha.3`、include `1.2.0-alpha.3` |
-| `engines.dsh` | **`>=0.2.3-alpha.4 <0.3.0`**（`package.json` 与 `dsh.plugin.json` 同值；字段存在时宿主只按它判定，peer 不再参与） |
+| `engines.dsh` | **`>=0.2.3-alpha.4 <0.3.0`**（`package.json`；字段存在时宿主只按它判定，peer 不再参与） |
 | 守护测试 | `tests/contracts/market-manifest.spec.ts`（peer 形状）+ `tests/contracts/dsh-baseline.spec.ts`（CI / 脚本 / 文档同版） |
 
 14 条 peer 里包含 `dsh-client-ui-input-trigger`（划选引用 chip 的 `ctx.inputTriggers` 服务）；新增 peer 必须同批更新本文件、指南与 README 的计数。

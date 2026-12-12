@@ -83,8 +83,6 @@ describe('DSH plugin presentation metadata', () => {
     expect(pkg.description).toContain('Settings → Side card')
     expect(documents.get('en.json')?.meta?.description).toContain('Settings → Side card')
     expect(documents.get('zh.json')?.meta?.description).toContain('设置 → 侧边卡片')
-    const manifest = JSON.parse(readFileSync(resolve(ROOT, 'dsh.plugin.json'), 'utf8')) as { description?: string }
-    expect(manifest.description).toContain('设置 → 侧边卡片')
   })
 
   it('ships an English baseline and complete translations beside it', () => {

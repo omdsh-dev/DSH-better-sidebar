@@ -76,46 +76,14 @@ function pathOf(args: Record<string, unknown>): string | undefined {
 interface ToolResultMessageLike {
   source?: { kind?: unknown; callId?: unknown }
   content?: unknown
-  /** The 0.1.7 first-class tool message lifts the error flag onto the message. */
   isError?: unknown
-}
-
-/** One 'tool-result' content block (inner blocks carry the text). */
-interface ToolResultBlockLike {
-  type?: unknown
-  content?: unknown
-  isError?: unknown
-}
-
-/**
- * The result blocks and error flag of one tool/result message, read under BOTH
- * logged shapes: 0.1.6 wrapped the result in a single `type: 'tool-result'`
- * content block on a user-role message (the text nested inside it, `isError`
- * on the wrapper), 0.1.7's first-class tool-role message carries the blocks at
- * the message's own top level with `isError` lifted onto the message.
- * Historical logs keep the old shape forever, so both are read. Undefined when
- * the message carries no block array.
- */
-function resultOf(message: ToolResultMessageLike): { blocks: readonly unknown[]; isError: boolean } | undefined {
-  if (!Array.isArray(message.content)) return undefined
-  for (const block of message.content) {
-    if (block === null || typeof block !== 'object') continue
-    const wrapper = block as ToolResultBlockLike
-    if (wrapper.type !== 'tool-result') continue
-    return {
-      blocks: Array.isArray(wrapper.content) ? wrapper.content as readonly unknown[] : [],
-      isError: wrapper.isError === true,
-    }
-  }
-  return { blocks: message.content as readonly unknown[], isError: message.isError === true }
 }
 
 /** The finalized plain text of one tool result (its text blocks joined). */
 function resultText(message: ToolResultMessageLike): string | undefined {
-  const blocks = resultOf(message)?.blocks
-  if (blocks === undefined) return undefined
+  if (!Array.isArray(message.content)) return undefined
   const parts: string[] = []
-  for (const item of blocks) {
+  for (const item of message.content) {
     if (item === null || typeof item !== 'object') continue
     const textItem = item as { type?: unknown; text?: unknown }
     if (textItem.type === 'text' && typeof textItem.text === 'string') parts.push(textItem.text)
@@ -123,10 +91,9 @@ function resultText(message: ToolResultMessageLike): string | undefined {
   return parts.length > 0 ? parts.join('\n') : undefined
 }
 
-/** Whether a tool result reported an error (0.1.7's message-level flag, else
- *  the 0.1.6 wrapper block's flag). */
+/** Whether a tool result reported an error. */
 function resultIsError(message: ToolResultMessageLike): boolean {
-  return resultOf(message)?.isError === true
+  return message.isError === true
 }
 
 /**

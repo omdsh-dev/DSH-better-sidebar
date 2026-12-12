@@ -29,15 +29,6 @@ export function timelineDotState(status: TimelineStatus): StateDotState {
   }
 }
 
-export const TIMELINE_STATUS_TONES: Record<TimelineStatus, TagTone> = {
-  pending: 'neutral',
-  active: 'info',
-  paused: 'warning',
-  blocked: 'danger',
-  done: 'success',
-  retired: 'neutral',
-}
-
 export function timelineStatusBadgeTone(status: TimelineStatus): StatusTone {
   switch (status) {
     case 'active': return 'business'
