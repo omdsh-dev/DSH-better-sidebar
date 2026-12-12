@@ -18,6 +18,18 @@ export function nativeId(descriptorId: string): string {
   return NATIVE_ID_PREFIX + descriptorId
 }
 
+/**
+ * Whether an implementation id is one of this plugin's own native
+ * registrations. The host registry's `entries()` lists EVERY kind in force,
+ * this plugin's included, and the settings inventory must not repeat a type
+ * that already has its own switch.
+ * @param providerId - a registration's implementation id.
+ * @returns true when this plugin registered it.
+ */
+export function isNativeOwnedId(providerId: string): boolean {
+  return providerId.startsWith(NATIVE_ID_PREFIX)
+}
+
 /** Stable identity of one host guide card: provider implementation + entry id. */
 export function guideKeyOf(providerId: string, entryId: string): string {
   return providerId + '::' + entryId

@@ -155,8 +155,10 @@
   flex: 1 1 200px;
   gap: var(--ds-sidebar-space-2);
   min-width: 0;
-  min-height: 44px;
-  padding: var(--ds-sidebar-space-3) 0;
+  /* A settings grid row is a two-line label at most; 44px + 12px padding read
+     as a list of cards rather than dense rows (issue 874 feedback). */
+  min-height: 32px;
+  padding: var(--ds-sidebar-space-2) 0;
 }
 .cardIconChip {
   display: inline-flex;
@@ -167,15 +169,39 @@
   height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
-.cardText { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 4px; }
+.cardText { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
 .cardTitle { min-width: 0; font-weight: 500; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .cardDesc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
+/* A read-only inventory row (a type the host owns, issue 874): it carries no switch,
+   so its title stays secondary to the switchable cards above it. */
+.cardHost .cardTitle { color: var(--dsw-alias-label-secondary); }
+/* The folded host inventory (issue 874): one disclosure row that owns the
+   read-only rows; they only mount once the reader opens it. */
+.hostGroup { display: flex; flex-direction: column; min-width: 0; }
+.hostToggle {
+  composes: button from "./ui/kit.module.css";
+  display: flex;
+  align-items: center;
+  gap: var(--ds-sidebar-space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--ds-sidebar-space-2) 0;
+  border: 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  text-align: start;
+  font: inherit;
+  color: var(--dsw-alias-label-secondary);
+}
+.hostChevron { flex: none; transition: transform 120ms ease; }
+.hostChevronOpen { transform: rotate(90deg); }
+.hostToggleLabel { flex: 1; min-width: 0; font-size: 12px; font-weight: 500; }
+.hostHint { margin: 0; padding: var(--ds-sidebar-space-2) 0 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }
 .addCard {
   composes: button from "./ui/kit.module.css";
   justify-content: flex-start;
   width: 100%;
-  min-height: 44px;
-  padding: var(--ds-sidebar-space-3) 0;
+  min-height: 36px;
+  padding: var(--ds-sidebar-space-2) 0;
   border: 0;
   text-align: start;
   white-space: normal;

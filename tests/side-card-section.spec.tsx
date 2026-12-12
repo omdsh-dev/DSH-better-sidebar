@@ -32,9 +32,15 @@ import type { TabDescriptor } from '../src/client/service.ts'
 import { FeatureSettingsRows, mergePluginSetting, SettingsBody, SideCardSection, type SideCardSectionProps } from '../src/client/SideCardSection.tsx'
 import { SIDEBAR_PREFS_DEFAULTS } from '../src/prefs-shared.ts'
 import type { NativeGuideCatalog, NativeGuideEntry } from '../src/client/native/guide-catalog.ts'
+import type { HostTabCatalog, HostTabEntry } from '../src/client/native/host-tabs.ts'
 
 /** A start-page catalog with the host's terminal card and one third-party card. */
 function guideCatalogOf(entries: readonly NativeGuideEntry[]): NativeGuideCatalog {
+  return { getSnapshot: () => entries, subscribe: () => () => {} }
+}
+
+/** A read-only host-type catalog (the types this plugin does not own). */
+function hostTabsOf(entries: readonly HostTabEntry[]): HostTabCatalog {
   return { getSnapshot: () => entries, subscribe: () => () => {} }
 }
 
@@ -84,6 +90,7 @@ function renderSection(
   service: BetterSidebarService,
   initialGroup?: 'general' | 'tabs' | 'startPage' | 'viewers' | 'sources' | 'appearance',
   guideCatalog?: NativeGuideCatalog,
+  hostTabs?: HostTabCatalog,
 ): string {
   return renderToString(createElement(
     SideCardSection,
@@ -92,6 +99,7 @@ function renderSection(
       service,
       ...(initialGroup === undefined ? {} : { initialGroup }),
       ...(guideCatalog === undefined ? {} : { guideCatalog }),
+      ...(hostTabs === undefined ? {} : { hostTabs }),
     } as unknown as SideCardSectionProps,
   ))
 }
@@ -187,6 +195,38 @@ describe('SideCardSection declarative inventory', () => {
     expect(switchCount(html, 'true')).toBe(2)
     expect(switchCount(html, 'false')).toBe(0)
     expect(html).not.toContain('Auto-open Subagents')
+  })
+
+  it('folds host-registered tab types behind a collapsed disclosure (#874)', () => {
+    const { store, service } = mount()
+    const hostTabs = hostTabsOf([
+      { kind: 'terminal', providerId: 'dsh-client-ui-sidebar-terminal', title: () => 'New terminal' },
+      { kind: 'browser', providerId: 'dsh-client-ui-sidebar-browser', title: () => 'Browser' },
+    ])
+    const html = renderSection(store, service, 'tabs', undefined, hostTabs)
+    // Folded by default: the switchable rows stay exactly the plugin's own, and
+    // the read-only inventory costs one disclosure row instead of a dimmed
+    // block that the reader cannot act on.
+    expect(switchCount(html, 'true')).toBe(2)
+    expect(html).toContain('data-host-tabs-toggle="true"')
+    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('Provided by DSH or another plugin')
+    expect(html).not.toContain('data-host-tab=')
+    // Not a switchable row: every `data-settings-row` owns exactly one toggle
+    // (the mount lane asserts it), and these rows own none by design.
+    expect(html).not.toContain('data-settings-row="host:')
+    // The count badge covers the whole grid even while the host rows are
+    // folded: 2 plugin types + 2 host types.
+    expect(html).toContain('>4</span>')
+  })
+
+  it('notes on the editor card that DSH hands the Files page back when off (#874)', () => {
+    const { store, service } = mount()
+    service.registerTab({ id: 'editor', title: () => 'Files', order: 5, component: () => null })
+    const html = renderSection(store, service, 'tabs')
+    expect(html).toContain('data-settings-row="tab:editor"')
+    // renderToString HTML-escapes the apostrophe in "DSH's".
+    expect(html.replace(/&#x27;/g, "'")).toContain("When off, DSH's built-in Files page takes over")
   })
 
   it('renders the group headings with inventory counts (Tabs: 2, Viewers: 1)', () => {

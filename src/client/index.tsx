@@ -22,6 +22,7 @@ import { RenderBoundary } from './RenderBoundary.tsx'
 import { createNativeTabRecords } from './native/tab-adapter.tsx'
 import { registerNativeSurface } from './native/index.ts'
 import { createNativeGuideCatalog } from './native/guide-catalog.ts'
+import { createHostTabCatalog } from './native/host-tabs.ts'
 import { registerBottomToggle } from './sidebar/bottom-toggle.tsx'
 import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './context-diagnostics-ui.tsx'
 import { createNativeSurface } from './native/surface.ts'
@@ -234,6 +235,12 @@ export function apply(ctx: Context): void {
   // released with this activation.
   const nativeGuide = createNativeGuideCatalog(ctx)
   ctx.effect(() => () => { nativeGuide.dispose() }, 'dsh-better-sidebar: native guide catalog')
+  // One live inventory of the tab types this plugin does NOT own — the host's
+  // terminal / browser / files pages and any third-party direct registration.
+  // The settings grid lists them read-only, so its count matches what the
+  // right column actually offers (#874). Released with this activation.
+  const nativeHostTabs = createHostTabCatalog(ctx)
+  ctx.effect(() => () => { nativeHostTabs.dispose() }, 'dsh-better-sidebar: native host tab catalog')
   const nativeSurface = createNativeSurface(ctx, nativeRecords)
   service.setSurface(nativeSurface)
   // The optional dsh-context diagnostics: ONE controller per activation. It
@@ -248,6 +255,7 @@ export function apply(ctx: Context): void {
     () => registerNativeSurface({
       ctx, store: sidebarStore, service, records: nativeRecords, diagnostics,
       guideCatalog: nativeGuide.catalog,
+      hostTabs: nativeHostTabs.catalog,
       reportFailure: (phase, error) => { fail(`native ${phase}`, error) },
     }),
     'dsh-better-sidebar: native right-Sidebar registrations',
@@ -684,7 +692,7 @@ export function apply(ctx: Context): void {
       id: 'better-sidebar',
       order: 100,
       label: () => t('settingsNav'),
-      inject: () => ({ store: sidebarStore, service, guideCatalog: nativeGuide.catalog }),
+      inject: () => ({ store: sidebarStore, service, guideCatalog: nativeGuide.catalog, hostTabs: nativeHostTabs.catalog }),
     }, SideCardSection))
   } catch (error) {
     fail('load', error)
