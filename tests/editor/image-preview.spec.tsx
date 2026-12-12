@@ -118,14 +118,18 @@ describe('image viewer', () => {
     expect(button(container, 'Actual pixels (100%)').textContent).toBe('100%')
   })
 
-  it('shows the pixel grid from 600% up', async () => {
+  it('shows the pixel grid from 600% up and aligns the checkerboard to pixel cells', async () => {
     const { container } = mount()
     await decode(container, 20, 20)
     expect(container.querySelector('[data-image-grid]')).toBeNull()
+    const frame = container.querySelector('[data-image-frame]') as HTMLElement | null
+    expect(frame?.style.backgroundSize).toBe('')
     for (let i = 0; i < 9; i++) {
       act(() => { button(container, 'Zoom in').click() })
     }
-    expect(container.querySelector('[data-image-grid]')).not.toBeNull()
+    const grid = container.querySelector('[data-image-grid]') as HTMLElement | null
+    expect(grid).not.toBeNull()
+    expect(frame?.style.backgroundSize).not.toBe('')
   })
 
   it('pans on left drag and middle drag', async () => {
