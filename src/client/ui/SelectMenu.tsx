@@ -47,7 +47,7 @@ export function SelectMenu(props: SelectMenuProps): ReactNode {
   const trigger = useRef<HTMLButtonElement>(null)
   const anchorAtTrigger = (): void => {
     const rect = trigger.current?.getBoundingClientRect()
-    setPoint(rect === undefined ? undefined : { x: align === 'end' ? rect.right : rect.x, y: rect.y })
+    setPoint(rect === undefined ? undefined : { x: align === 'end' ? rect.right : rect.x, y: rect.bottom })
   }
   const valueId = useId()
   const multiple = props.values !== undefined

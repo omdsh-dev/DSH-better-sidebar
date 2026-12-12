@@ -357,7 +357,7 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
       {linearFallback && <Notice kind="hint" tone="inline" role="status">{t('graphLinearFallback')}</Notice>}
       {!linearFallback && (
         <SelectMenu
-          size="sm"
+          size="md"
           className={css.select}
           ariaLabel={t('graphBranchFilter')}
           value={branch}
