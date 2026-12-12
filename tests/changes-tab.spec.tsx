@@ -907,11 +907,10 @@ describe('ChangesTab', () => {
 
       const changes = scroller!.querySelector('[data-scm-section="changes"]')
       const graph = scroller!.querySelector('[data-scm-section="graph"]')
-      // The repo / worktree pickers moved into More Actions (#944), so the
-      // Graph section's branch filter is the only select left in the lens.
-      const selects = [...container.querySelectorAll('select')]
-      expect(selects).toHaveLength(1)
-      expect(graph!.contains(selects[0]!)).toBe(true)
+      // The branch filter became a header picker (#1370 follow-up): the lens
+      // no longer renders a native select anywhere.
+      expect(container.querySelectorAll('select')).toHaveLength(0)
+      expect(graph!.querySelector('[data-graph-branch-trigger]')).not.toBeNull()
       const message = changes!.querySelector('[data-message-box]')
       const unstaged = changes!.querySelector('[data-group="unstaged"]')
       expect(message!.querySelector('textarea')).not.toBeNull()
@@ -962,6 +961,47 @@ describe('ChangesTab', () => {
     const groupHeader = rule('.group .groupHeader')
     expect(groupHeader).toContain('position: sticky')
     expect(groupHeader).toContain('top: 0')
+  })
+
+  it('sizes the group count pill from its digits (#1370)', () => {
+    // jsdom has no layout engine, so the sheet and the component's binding are
+    // the contract. A fixed width is exactly what made a three-digit count
+    // press against the padding, and a missing class leaves the count as a bare
+    // number (the 0.34 section-stack refactor's regression).
+    // Normalize CRLF: the Windows CI checkout writes the sheet with CRLF, and
+    // the multi-line rule regexes below must match there too.
+    const sheet = readFileSync('src/client/changes/changes.module.css', 'utf8').replace(/\r\n/g, '\n')
+    const block = sheet.match(/\n\.countPill \{([^}]+)\}/)?.[1]
+    expect(block, 'the .countPill rule must exist in changes.module.css').toBeDefined()
+    // `min-width` is allowed; a plain `width` is the regression.
+    expect(block).not.toMatch(/(?:^|[^-])width:/)
+    expect(block).toContain('min-width: 20px')
+    expect(block).toContain('height: 20px')
+    // 4px each side = (20px header icon button - 12px glyph) / 2, the breathing
+    // room the count shares with the neighbouring header controls.
+    expect(block).toContain('padding: 0 4px')
+    expect(block).toContain('display: inline-flex')
+    expect(block).toContain('align-items: center')
+    expect(block).toContain('justify-content: center')
+
+    const lens = readFileSync('src/client/changes/GitLens.tsx', 'utf8')
+    expect(lens).toContain('className={css.countPill} data-count={rows.length}')
+    // The header face is the v0.33 one: no band border, no hover fill, 12px
+    // strong primary ink; only the rows inside the section react to hover.
+    expect(lens).toContain('headerClassName={css.groupHeader}')
+    expect(lens).toContain('headerClassName={css.scmHeader}')
+    expect(sheet).not.toMatch(/\n\.group \.groupHeader:hover \{/)
+    const scm = sheet.match(/\n\.scmHeader \{([^}]+)\}/)?.[1]
+    expect(scm, 'the .scmHeader rule must exist').toBeDefined()
+    expect(scm).toContain('border-top: 0')
+    const face = sheet.match(/\n\.scmHeader h3 button,\n\.group \.groupHeader h3 button \{([^}]+)\}/)?.[1]
+    expect(face, 'the header face rule must exist').toBeDefined()
+    expect(face).toContain('font: var(--dsw-font-xxs-strong-12)')
+    // The commit frame owns its focus affordance; the textarea must not paint
+    // the kit's ring inside it.
+    const inputFocus = sheet.match(/\n\.commitInputWrap \.commitInput:focus-visible \{([^}]+)\}/)?.[1]
+    expect(inputFocus, 'the commit input focus override must exist').toBeDefined()
+    expect(inputFocus).toContain('outline: none')
   })
 
   it('polls the session events only while the session lens is on screen', async () => {

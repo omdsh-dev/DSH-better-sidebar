@@ -165,14 +165,19 @@ for (const touch of [false, true]) {
       await expect(panel.locator('[class*="diffPane"]')).toBeVisible()
       await screenshotMatrix(page, changesTabs.locator('xpath=../..'), 'git-diff', info)
       metrics.gitTab = await controlStyle(gitTab)
-      // Upstream keeps ONE native select in the changes lens: the graph's own
-      // branch filter (#944). It is also the only <select> left on the surface.
-      const branchFilter = gitRoot.locator('[data-git-graph] select').first()
+      // The branch filter is the Graph header's picker now (#1370); the lens
+      // renders no native select.
+      const branchFilter = gitRoot.locator('[data-graph-branch-trigger]').first()
       await expect(branchFilter).toBeVisible()
       metrics.gitSelect = await controlStyle(branchFilter)
-      await branchFilter.selectOption('refs/heads/review')
-      await expect(branchFilter).toHaveValue('refs/heads/review')
-      await branchFilter.selectOption('')
+      const branchPicker = page.locator('[role="dialog"][aria-label="Branch filter"]')
+      await branchFilter.click()
+      await branchPicker.getByText('review', { exact: true }).click()
+      await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await expect(branchFilter).toContainText('review')
+      await branchFilter.click()
+      await branchPicker.getByText('Auto', { exact: true }).click()
+      await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
       const commit = gitRoot.getByRole('button', { name: 'Commit', exact: true })
       await expect(commit).toBeDisabled()
       metrics.disabled = await controlStyle(commit)
@@ -372,7 +377,7 @@ for (const touch of [false, true]) {
           await screenshotMatrix(page, settings, 'settings-' + group.toLowerCase().replaceAll(' ', '-'), info)
         }
       }
-      expect(metrics.gitSelect).toMatchObject({ minHeight: touch ? '44px' : '32px', borderWidth: '1px', borderStyle: 'solid', boxShadow: 'none', backgroundImage: 'none' })
+      expect(metrics.gitSelect).toMatchObject({ minHeight: touch ? '44px' : '22px', borderWidth: '1px', borderStyle: 'solid', boxShadow: 'none', backgroundImage: 'none' })
       // The plugin's own tab strips share ONE control; the changes lens's Git /
       // session switch is upstream's conversation-page underline strip (#1236)
       // and deliberately keeps its own shape, so it is held to the invariants
