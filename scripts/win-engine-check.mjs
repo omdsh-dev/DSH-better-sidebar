@@ -14,7 +14,7 @@
  *
  * A missing engine SKIPS (the script stays runnable on a dev machine and on
  * the ubuntu lane, where fd is absent); an assertion failure exits non-zero.
- * The argv strings come from src/search-engines.ts itself, so a changed argv
+ * The argv strings come from src/host/fs/search-engines.ts itself, so a changed argv
  * cannot leave this gate asserting a shape nothing runs any more — hence the
  * `pnpm check:engines` wrapper (`--experimental-strip-types`; on Node ≥ 23
  * plain `node scripts/win-engine-check.mjs --assert` works too).
@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fdArgv, rgArgv } from '../src/search-engines.ts'
+import { fdArgv, rgArgv } from '../src/host/fs/search-engines.ts'
 
 const assertMode = process.argv.includes('--assert')
 

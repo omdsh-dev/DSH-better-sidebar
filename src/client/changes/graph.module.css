@@ -1,24 +1,5 @@
 .root { display: flex; flex: 1; flex-direction: column; min-height: 0; min-width: 0; font: var(--dsw-font-xxs-12); color: var(--dsw-alias-label-primary); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
-/* The graph's branch filter is the changes lens's ONE native control (#944):
-   the desktop and touch sizes of the kit's controls, token borders and copy
-   colours so it does not fall back to the OS chrome inside a dark panel. */
-.select {
-  flex: 1;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  min-height: 32px;
-  padding: 0 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 0;
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
-  font: var(--dsw-font-xxs-12);
-}
-@media (hover: none), (pointer: coarse) {
-  .select { min-height: 44px; }
-}
 .hint { color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11); }
 .scroll { flex: 1; min-height: 0; overflow: auto; }
 /* A commit row is ONE 28px line — rail, ref pills, subject (the GitLens-style
@@ -135,3 +116,46 @@
   font: var(--dsw-font-xs-13);
   line-height: 1.6;
 }
+/* ── Commit details: the changed-file list ─────────────────────────────────
+   The details tab's answer to "what did this commit touch?" — the patch below
+   only shows it as hunks, and the file rows are also the entry point to the
+   content tab's whole file at that revision. */
+.detailFiles {
+  min-width: 0;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.detailFilesHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.detailFileTotals { display: inline-flex; gap: 6px; font: var(--dsw-font-markdown-code-block-small); }
+.detailFileList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.detailFileItem { min-width: 0; }
+/* One row is a real button when the content view can open it, so the click
+   target keeps the keyboard/focus behaviour of the rest of the pane. */
+.detailFileRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-markdown-code-block-small);
+  text-align: start;
+  cursor: pointer;
+}
+.detailFileRow:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.detailFileRow:focus-visible { outline: 1px solid var(--dsw-alias-state-focus-ring, var(--dsw-alias-border-l2)); outline-offset: -1px; }
+.detailFileRow[aria-current="true"] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.detailFilePath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+.detailFileTag { flex: none; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
+.detailFileStats { flex: none; display: inline-flex; gap: 5px; margin-inline-start: auto; }
+.detailFileMore { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
+.fileAdd { color: var(--dsw-alias-state-success-primary, var(--dsw-alias-label-secondary)); }
+.fileDel { color: var(--dsw-alias-state-error-primary, var(--dsw-alias-label-secondary)); }

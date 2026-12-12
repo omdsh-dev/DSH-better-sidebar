@@ -19,7 +19,7 @@ import {
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
   type SidebarPrefs,
-} from '../../prefs-shared.ts'
+} from '../../shared/prefs-shared.ts'
 import { cluesApi, invalidateClueRequests, type CluesClientApi } from './api.ts'
 
 /** The clue extension face published as `ctx.betterSidebar.clues`. */

@@ -171,6 +171,12 @@ test('a selected change row stays an in-flow band inside its group', async ({ pa
     // Nothing selected yet: every row is already an in-flow band in its group.
     await expect(page.locator('[data-group="merge"] [data-row="src/app/main.ts"]')).toBeVisible()
     await expect(page.locator('[data-group="staged"] [data-row="src/app/util.ts"]')).toBeVisible()
+    // AUTO now filters to the current branch; pick ALL so the fixture's whole
+    // merge history is in view (the pre-picker expectation).
+    await page.locator('[data-graph-branch-trigger]').click()
+    const branchPicker = page.locator('[role="dialog"][aria-label="Branch filter"]')
+    await branchPicker.getByText('All branches', { exact: true }).click()
+    await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.locator('[data-graph-commit]')).toHaveCount(3)
     await expect.poll(() => rowGeometryProblems(page, null), { timeout: 10_000 }).toEqual([])
 

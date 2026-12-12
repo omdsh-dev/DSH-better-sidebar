@@ -9,6 +9,6 @@ export function Menu({ listClassName, ...props }: ComponentProps<typeof HostMenu
   return <HostMenu {...props} listClassName={clsx(design.surface, css.menu, listClassName)} />
 }
 
-export const MenuSurface = forwardRef<HTMLDivElement, ComponentProps<typeof HostMenuSurface>>(function MenuSurface({ className, ...props }, ref) {
-  return <HostMenuSurface {...props} ref={ref} className={clsx(design.surface, css.menu, className)} />
+export const MenuSurface = forwardRef<HTMLDivElement, ComponentProps<typeof HostMenuSurface>>(function MenuSurface({ className, role = 'menu', ...props }, ref) {
+  return <HostMenuSurface {...props} ref={ref} role={role} className={clsx(design.surface, css.menu, className)} />
 })

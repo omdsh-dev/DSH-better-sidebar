@@ -21,7 +21,7 @@
  *   raw failure text, content blocks or diagnostics.
  */
 import { ClueError, isClueError } from '../types.ts'
-import type { SidebarAgentsService, SidebarToolsService } from '../../context-types.ts'
+import type { SidebarAgentsService, SidebarToolsService } from '../../shared/context-types.ts'
 import type { JsonValue } from '../types.ts'
 import type { ClueMcpBridge, McpCallRequest, McpCallResult } from './types.ts'
 

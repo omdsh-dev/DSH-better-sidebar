@@ -19,7 +19,7 @@ import {
   GITHUB_SOURCE_IDS,
 } from '../../../../clues/sources/github/ids.ts'
 import type { BetterSidebarCluesClientFace } from '../../registry.ts'
-import { githubMarkdownRenderer } from './editor.tsx'
+import { githubMarkdownRenderer } from './Editor.tsx'
 import { GithubIssueIcon, GithubPullRequestIcon } from './icons.tsx'
 
 /**

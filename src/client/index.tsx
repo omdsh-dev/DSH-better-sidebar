@@ -10,40 +10,42 @@
  */
 import { createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { Context } from '../context-types.ts'
-import { createSidebarStore } from './state.ts'
+import type { Context } from '../shared/context-types.ts'
+import { createSidebarStore } from './shell/state.ts'
 import { createBetterSidebarService, matchUrlTarget } from './service.ts'
-import { revalidateChunksOnReactivate, setChunkModuleSystem } from './chunk-loader.ts'
+import { revalidateChunksOnReactivate, setChunkModuleSystem } from './shell/chunk-loader.ts'
+import { createFrameLoop, type FrameLoop } from './shell/frame-loop.ts'
 import { registerBuiltins } from './builtins/index.ts'
-import { Sidebar } from './Sidebar.tsx'
+import { Sidebar } from './shell/Sidebar.tsx'
 import { WindowHost, registerWindowSidebarSurface } from './windows/index.ts'
-import { RenderBoundary } from './RenderBoundary.tsx'
-import { createNativeTabRecords } from './native/tab-adapter.tsx'
+import { RenderBoundary } from './shell/RenderBoundary.tsx'
+import { createNativeTabRecords } from './native/TabAdapter.tsx'
 import { registerNativeSurface } from './native/index.ts'
 import { createNativeGuideCatalog } from './native/guide-catalog.ts'
-import { registerBottomToggle } from './sidebar/bottom-toggle.tsx'
-import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './context-diagnostics-ui.tsx'
+import { createHostTabCatalog } from './native/host-tabs.ts'
+import { registerBottomToggle } from './shell/BottomToggle.tsx'
+import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './shell/ContextDiagnostics.tsx'
 import { createNativeSurface } from './native/surface.ts'
-import { isTargetAvailable, openInterceptedLink, registerLinkInterception, shouldTakeOverLink } from './link-intercept.ts'
-import { registerImeGuard } from './ime-guard.ts'
-import { registerQuoteSource } from './selection-quote.ts'
-import { IconSideCardNav } from './icons.tsx'
-import { registerChatMarkdownMentions } from './chat-mentions.ts'
+import { isTargetAvailable, openInterceptedLink, registerLinkInterception, shouldTakeOverLink } from './shell/link-intercept.ts'
+import { registerImeGuard } from './shell/ime-guard.ts'
+import { registerQuoteSource } from './sidechat/selection-quote.ts'
+import { IconSideCardNav } from './shell/icons.tsx'
+import { registerChatMarkdownMentions } from './sidechat/chat-mentions.ts'
 import type { SettingsSectionIconOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
-import { awaitBootDecision, type BootDecision } from './prefs.ts'
-import { SideCardSection } from './SideCardSection.tsx'
-import { api, call } from './api.ts'
-import { insertReferenceOrText } from './conversation-draft.ts'
-import { bindOfficialSidechatFork, registerOfficialSidechatCover, startSideConversation } from './sidechat-official.tsx'
-import { registerSidechatComposerMenu } from './sidechat-header.tsx'
-import { registerOfficialTimelineCover } from './timeline/official-cover.tsx'
-import { selectionSettingsOf } from '../selection-settings.ts'
+import { awaitBootDecision, type BootDecision } from './shell/prefs.ts'
+import { SideCardSection } from './shell/SideCardSection.tsx'
+import { api, call } from './shell/api.ts'
+import { insertReferenceOrText } from './sidechat/conversation-draft.ts'
+import { bindOfficialSidechatFork, registerOfficialSidechatCover, startSideConversation } from './sidechat/SidechatOfficial.tsx'
+import { registerSidechatComposerMenu } from './sidechat/SidechatHeader.tsx'
+import { registerOfficialTimelineCover } from './timeline/OfficialCover.tsx'
+import { selectionSettingsOf } from '../shared/selection-settings.ts'
 import { serializeClueToken } from '../clues/context/tokens.ts'
-import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/selection-actions.tsx'
+import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/SelectionActions.tsx'
 import { createClueActionRefreshWatcher, type ClueActionDraftStatus, type ClueActionRefreshResult } from './clues/action-refresh.ts'
 import { invalidateClueAgentSave, type ClueClientResourceInput } from './clues/api.ts'
-import { LOCALE_NS, attachLocale, attachLocaleDicts, t, zh, en } from './locales.ts'
-import { loadChunk } from './chunk-loader.ts'
+import { LOCALE_NS, attachLocale, attachLocaleDicts, t, zh, en } from './locales/index.ts'
+import { loadChunk } from './shell/chunk-loader.ts'
 
 /** Official host languages whose dictionaries ride the lazy `locale` chunk. */
 const LAZY_LOCALES = new Set(['ja', 'de', 'es', 'fr', 'pt', 'ru'])
@@ -56,8 +58,8 @@ import { clueMentionsCopy, feishuClientLabels } from './clues/locale-copy.ts'
 import { notifyClue } from './clues/notify.ts'
 import { resolveWorkspaceIdForSession } from './clues/workspace-id.ts'
 import { openClueReference } from './clues/open-reference.ts'
-import css from './sidebar.module.css'
-import './layout.css'
+import css from './shell/shell.module.css'
+import './shell/layout.css'
 
 /** Services required before mounting (provided by the client runtime; the
  *  locale service backs the sidebar's copy — see locales.ts). `modules`
@@ -66,14 +68,12 @@ import './layout.css'
  *  recovery lifecycle the side chat's disconnect banner reads — Cordis guards
  *  service access without inject.
  *
- *  `remote` / `remote.session` (0.1.7) are the Host Remote namespace the
- *  "open in app" adapter calls (`canOpenWorkspacePath` /
- *  `workspacePathApplications` / `openWorkspacePath`). BOTH entries are
- *  required: Cordis validates the nested property access
- *  (`ctx.get('remote').session`) against the inject list, and a missing
- *  entry throws `cannot get property "remote.session" without inject` —
- *  which, thrown from a render path, blanks the whole sidebar panel. */
-export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote', 'remote.session']
+ *  `remote` (0.1.7) is the Host Remote transport the "open in app" adapter
+ *  reaches through; the adapter resolves the `remote.desktopFiles` namespace
+ *  service by its full name with an unchecked read, so this entry alone is
+ *  declared. Requiring the nested namespace here would gate the whole panel on
+ *  one optional capability existing. */
+export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote']
 
 /**
  * Error boundary over the sidebar tree (root scope): a render error in the
@@ -233,6 +233,12 @@ export function apply(ctx: Context): void {
   // released with this activation.
   const nativeGuide = createNativeGuideCatalog(ctx)
   ctx.effect(() => () => { nativeGuide.dispose() }, 'dsh-better-sidebar: native guide catalog')
+  // One live inventory of the tab types this plugin does NOT own — the host's
+  // terminal / browser / files pages and any third-party direct registration.
+  // The settings grid lists them read-only, so its count matches what the
+  // right column actually offers (#874). Released with this activation.
+  const nativeHostTabs = createHostTabCatalog(ctx)
+  ctx.effect(() => () => { nativeHostTabs.dispose() }, 'dsh-better-sidebar: native host tab catalog')
   const nativeSurface = createNativeSurface(ctx, nativeRecords)
   service.setSurface(nativeSurface)
   // The optional dsh-context diagnostics: ONE controller per activation. It
@@ -247,6 +253,7 @@ export function apply(ctx: Context): void {
     () => registerNativeSurface({
       ctx, store: sidebarStore, service, records: nativeRecords, diagnostics,
       guideCatalog: nativeGuide.catalog,
+      hostTabs: nativeHostTabs.catalog,
       reportFailure: (phase, error) => { fail(`native ${phase}`, error) },
     }),
     'dsh-better-sidebar: native right-Sidebar registrations',
@@ -399,11 +406,18 @@ export function apply(ctx: Context): void {
       let mounted = false
       let bodyObserver: MutationObserver | undefined
       let hostCheckFrame: number | null = null
+      /** The degraded-mode viewport sync (see scheduleHostCheck), while it runs. */
+      let hostSync: FrameLoop | undefined
+      const stopHostSync = (): void => {
+        hostSync?.stop()
+        hostSync = undefined
+      }
       const unmount = (): void => {
         if (!mounted) return
         mounted = false
         bodyObserver?.disconnect()
         bodyObserver = undefined
+        stopHostSync()
         if (hostCheckFrame !== null) {
           cancelAnimationFrame(hostCheckFrame)
           hostCheckFrame = null
@@ -428,14 +442,29 @@ export function apply(ctx: Context): void {
       /** One-shot geometry self-check: if the host page transforms
        *  <html>/<body> itself (exotic shells), a fixed panel host would
        *  track the transformed box instead of the viewport. Flip the
-       *  degraded mode and pin the host to the viewport every frame until
-       *  the ancestor transform is actually gone. The normal path (no
-       *  page-level transform) never runs the sync loop. */
+       *  degraded mode and pin the host to the viewport until the ancestor
+       *  transform is actually gone. The normal path (no page-level
+       *  transform) never runs the sync loop.
+       *
+       *  The sync is a RESIDENT loop that reads layout on every pass
+       *  (getBoundingClientRect + a computed-zoom walk up the ancestor chain),
+       *  so it runs behind `createFrameLoop`: an uncapped one forces layout at
+       *  the panel's refresh rate — five times the work for the same answer on
+       *  a 300 Hz display (#1355). */
       const scheduleHostCheck = (): void => {
-        hostCheckFrame ??= requestAnimationFrame(() => {
+        // The panel host commits with `mount()`, but this probe's frame can land
+        // BEFORE React's commit — a one-shot check that gives up on the first
+        // empty frame therefore leaves a transformed shell permanently
+        // un-degraded (the observed #1355 lane failure). Wait for the host
+        // instead, bounded, and keep the check itself one-shot otherwise.
+        let attempts = 0
+        const probe = (): void => {
           hostCheckFrame = null
           const layer = host?.querySelector<HTMLElement>('[data-dsh-panel-host]')
-          if (layer === null || layer === undefined) return
+          if (layer === null || layer === undefined) {
+            if (attempts++ < 120) hostCheckFrame = requestAnimationFrame(probe)
+            return
+          }
           // Viewport height units are scaled by CSS zoom even though the
           // fixed inset width still fits the viewport. Only normalize that
           // expected height; rect/offset ratios would also hide real transforms.
@@ -463,7 +492,7 @@ export function apply(ctx: Context): void {
           // our correction applies would otherwise look "fixed" and the
           // offset would return immediately (CR #232 P1).
           let applied = { x: 0, y: 0 }
-          const sync = (): void => {
+          const sync = (): boolean => {
             const r = layer.getBoundingClientRect()
             const rawLeft = r.left - applied.x
             const rawTop = r.top - applied.y
@@ -471,17 +500,20 @@ export function apply(ctx: Context): void {
               && Math.abs(r.width - window.innerWidth) <= 1 && Math.abs(r.height - expectedHeight()) <= 1) {
               layer.removeAttribute('data-dsh-panel-host-degraded')
               layer.style.transform = ''
-              return
+              return false
             }
             const next = { x: -rawLeft, y: -rawTop }
             if (next.x !== applied.x || next.y !== applied.y) {
               applied = next
               layer.style.transform = `translate(${applied.x}px, ${applied.y}px)`
             }
-            hostCheckFrame = requestAnimationFrame(sync)
+            return true
           }
-          hostCheckFrame = requestAnimationFrame(sync)
-        })
+          stopHostSync()
+          hostSync = createFrameLoop(sync)
+          hostSync.start()
+        }
+        hostCheckFrame ??= requestAnimationFrame(probe)
       }
       const mount = (): void => {
         if (mounted || disposed) return
@@ -658,7 +690,7 @@ export function apply(ctx: Context): void {
       id: 'better-sidebar',
       order: 100,
       label: () => t('settingsNav'),
-      inject: () => ({ store: sidebarStore, service, guideCatalog: nativeGuide.catalog }),
+      inject: () => ({ store: sidebarStore, service, guideCatalog: nativeGuide.catalog, hostTabs: nativeHostTabs.catalog }),
     }, SideCardSection))
   } catch (error) {
     fail('load', error)

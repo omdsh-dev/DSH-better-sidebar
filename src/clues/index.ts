@@ -15,7 +15,7 @@
  * - `installClues`, the Cordis wiring used by the plugin's own `apply`.
  */
 import { join } from 'node:path'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { CluesStore } from './store.ts'
 import { createCluesService, type ClueSourceRegistration, type CluesService } from './service.ts'
 import { registerCluesApi } from './api.ts'

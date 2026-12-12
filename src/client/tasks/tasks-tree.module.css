@@ -1,0 +1,173 @@
+/**
+ * Tasks tree-mode stylesheet: compact indented rows with hairline elbows,
+ * 32px row rhythm, and shadowless selection bars.
+ */
+
+/* ── Tree mode ─────────────────────────────────────────────────────────── */
+
+.treeView {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 10px 44px;
+  scrollbar-width: thin;
+  user-select: none;
+}
+
+/* One tree row: title over mono meta, on the page's 32px row rhythm (18px title
+   + 14px meta, no vertical padding) — the row pitch stays uniform whatever the
+   row carries, and the live / task lines extend it. */
+.treeRow {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 0 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.treeRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.treeRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline-offset: -1px;
+}
+
+/* The current session: the row keeps the native selected fill and gains a
+   2px accent bar via pseudo-element so the row stays shadowless and metrics
+   never shift between rows. */
+.treeRowActive {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.treeRowActive::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.treeRowSettled {
+  opacity: 0.62;
+}
+
+/* The leading marks of a tree row (state dot + node glyph) ride the FIRST text
+   line — the 18px title line — so a row that grows with a live / task line
+   keeps them where the eye reads the node, not glued to the row's top edge. */
+.treeGlyph {
+  display: inline-flex;
+  flex: none;
+  margin-top: 3px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.treeDot {
+  flex: none;
+  margin-top: 6px;
+}
+
+/* Children hang on a hairline thread, never a box. The indent is what the
+   CHILD rows measure their elbow against (see .treeChild). */
+.treeKids {
+  margin-left: 11px;
+  padding-left: 14px;
+}
+
+/* The row's own disclosure control: at the row's END, the same 16px cell and
+   the same chevron the canvas card's bar wears. */
+.treeDisclosure {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: 16px;
+  height: 16px;
+  margin: 8px 0 0 auto;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.treeDisclosure:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* One child wrapper: the elbow that ties it to its parent's thread. */
+.treeChild {
+  position: relative;
+}
+
+.treeChild::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--dsw-alias-border-l1);
+}
+
+.treeChildLast::before {
+  bottom: auto;
+  /* The 32px row rhythm's midline: the thread meets the marker it belongs to. */
+  height: 16px;
+}
+
+/* The mode chip on a tree row: same word, same place as a canvas card's chip. */
+.treeChip {
+  flex: none;
+  max-width: 46%;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.treeContent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 32px;
+}
+
+.treeTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.treeMeta {
+  font: var(--dsw-font-xxxs-11);
+  font-family: var(--ds-font-family-code, monospace);
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.treeFoldRow {
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  margin: 2px 0;
+  color: var(--dsw-alias-label-secondary);
+}

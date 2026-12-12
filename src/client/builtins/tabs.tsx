@@ -22,19 +22,19 @@ import { IconCodeOutlineRegular, IconPanelLeftOutlineRegular } from '@deepseek-a
 import {
   changesTabIcon, filesTabIcon, sidechatTabIcon, tasksTabIcon, terminalTabIcon,
 } from './tab-icons.tsx'
-import { t } from '../locales.ts'
-import { openSidebarFile } from '../sidebar-file.ts'
-import { EditorHost } from '../EditorHost.tsx'
-import { OpenWithSettings } from '../open-with-settings.tsx'
+import { t } from '../locales/index.ts'
+import { openSidebarFile } from '../explorer/sidebar-file.ts'
+import { EditorHost } from '../editor/EditorHost.tsx'
+import { OpenWithSettings } from '../explorer/OpenWithSettings.tsx'
 import { CommitModelSettings } from '../changes/CommitModelSettings.tsx'
 import { ChangesTab, opCountOf } from '../changes/ChangesTab.tsx'
-import { DiffTab } from '../DiffTab.tsx'
-import { SubagentView } from '../SubagentView.tsx'
-import { LazyTerminalBottom } from '../terminal-lazy.tsx'
-import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal-client.ts'
+import { DiffTab } from '../changes/DiffTab.tsx'
+import { SubagentView } from '../tasks/SubagentView.tsx'
+import { LazyTerminalBottom } from '../terminal/TerminalLazy.tsx'
+import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal/terminal-client.ts'
 import { SIDECHAT_NATIVE_KIND } from '../native/tab-kinds.ts'
-import { SideChatHome } from '../SideChatHome.tsx'
-import type { Context } from '../../context-types.ts'
+import { SideChatHome } from '../sidechat/SideChatHome.tsx'
+import type { Context } from '../../shared/context-types.ts'
 import type { TabDescriptor } from '../service.ts'
 
 /**
@@ -122,7 +122,7 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
           <OpenWithSettings pluginSettings={pluginSettings} updatePluginSetting={updatePluginSetting} />
         ),
       },
-      component: ({ ctx, store, scope, tab, visible, expanded, revealed, onToggleDir, onReferenceFile }) => (
+      component: ({ ctx, store, scope, tab, visible, expanded, revealed, onToggleDir, onReferenceFile, onAddToConversation }) => (
         <EditorHost
           ctx={ctx}
           store={store}
@@ -133,6 +133,7 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
           revealed={revealed ?? []}
           onToggleDir={onToggleDir ?? (() => { /* no-op */ })}
           onReferenceFile={onReferenceFile ?? (() => { /* no-op */ })}
+          onAddToConversation={onAddToConversation}
         />
       ),
     },

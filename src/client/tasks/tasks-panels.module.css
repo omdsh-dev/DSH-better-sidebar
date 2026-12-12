@@ -1,0 +1,617 @@
+/**
+ * Tasks panels stylesheet: TaskWindow (markdown view + create/edit form),
+ * TeamBoard strip, and JobsDrawer.
+ *
+ * Flat surface policy: in-flow strips, drawers, and FloatingWindow bodies
+ * carry `box-shadow: none` and separate via 1px `--dsw-alias-border-l1/l2`.
+ */
+
+/* ── Shared floating-window header/footer primitives ───────────────────── */
+
+.jobPopTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.jobPopMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* The action row of a floating window. It is the shell's FOOTER, which already
+   draws the body/footer boundary, so it carries no rule of its own. */
+.jobPopActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.jobPopFollow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.jobPopFollowLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobPopKillArmed,
+.jobPopKillArmed:hover {
+  border: 1px solid var(--dsw-alias-state-error-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* ── Task window: markdown view + multi-line edit ──────────────────────── */
+
+.taskBody {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.taskHeadRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+
+.taskHeadTitle {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  font: var(--dsw-font-xs-13);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The description fills the window and scrolls inside itself when longer than
+   the room. Markdown scale is re-declared via official `--dsw-font-markdown-*`
+   tokens so no rule has to fight host typography. */
+.taskMarkdown {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 0;
+  font: var(--dsw-font-xxs-12);
+  line-height: 1.5;
+  scrollbar-width: thin;
+  /* The page scale, re-declared for the host renderer's own tokens. */
+  --dsw-font-markdown-base: var(--dsw-font-xxs-12);
+  --dsw-font-markdown-base-strong: var(--dsw-font-xxs-strong-12);
+  --dsw-font-markdown-h1: 600 13px/18px var(--dsw-font-family);
+  --dsw-font-markdown-h2: 600 13px/18px var(--dsw-font-family);
+  --dsw-font-markdown-h3: var(--dsw-font-xxs-strong-12);
+  --dsw-font-markdown-h4: var(--dsw-font-xxs-strong-12);
+  --dsw-font-markdown-code: var(--dsw-font-xxxs-11);
+  --dsw-font-markdown-code-block: var(--dsw-font-markdown-code-block-small);
+  --dsw-font-markdown-table: var(--dsw-font-xxxs-11);
+  --dsw-font-markdown-table-head: var(--dsw-font-xxxs-strong-11);
+}
+
+.taskMarkdown.taskMarkdown > * {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.taskMarkdown.taskMarkdown :is(h1, h2, h3) {
+  margin: 8px 0 4px;
+}
+
+.taskMarkdown.taskMarkdown :is(h4, h5, h6) {
+  margin: 6px 0 2px;
+}
+
+.taskMarkdown.taskMarkdown :is(p, blockquote, pre) {
+  margin: 6px 0;
+}
+
+.taskMarkdown.taskMarkdown :is(ul, ol) {
+  margin: 6px 0;
+  padding-left: 16px;
+}
+
+.taskMarkdown.taskMarkdown li:not(:first-child) {
+  margin-top: 2px;
+}
+
+.taskMarkdown.taskMarkdown li > p {
+  margin: 4px 0;
+}
+
+.taskMarkdown.taskMarkdown li::marker {
+  line-height: 18px;
+}
+
+.taskMarkdown.taskMarkdown blockquote {
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  padding-left: 10px;
+}
+
+.taskMarkdown.taskMarkdown hr {
+  margin: 8px 0;
+}
+
+.taskMarkdown.taskMarkdown :not(pre) > code {
+  font-size: 11px !important;
+  border-radius: 3px;
+}
+
+.taskMarkdown.taskMarkdown :is(th, td) {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.taskMarkdown.taskMarkdown th {
+  border-bottom-color: var(--dsw-alias-border-l2);
+}
+
+/* Task description editor overrides layered on `ui/TextArea`. */
+.taskTextarea {
+  width: 100%;
+  flex: 1;
+  min-height: 120px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+/* ── Task create/edit dialog ───────────────────────────────────────────── */
+
+.taskForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.taskForm > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+
+.taskForm > :last-child > div {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.taskField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.taskMarkdown + .taskField {
+  margin-top: 4px;
+}
+
+.taskBody > .taskField,
+.taskBody > .taskFacts,
+.taskBody > .taskHeadRow,
+.taskBody > .taskNote {
+  flex: none;
+}
+
+.taskForm .taskInput input {
+  font: var(--dsw-font-xxs-12);
+}
+
+.taskForm .taskInput:not(:focus-within) {
+  border-color: var(--dsw-alias-border-l2);
+}
+
+.taskForm .taskInput:has(input[aria-invalid='true']):not(:focus-within) {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.taskOwnerRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.taskOwnerRow .taskOwnerPill {
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.taskOwnerRow .taskOwnerPill:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.taskOwnerRow .taskOwnerPillActive {
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-button-ghost-active-border);
+  background: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-label-primary);
+}
+
+.taskOwnerRow .taskOwnerPillActive:hover {
+  background: var(--dsw-alias-button-ghost-active-hover);
+}
+
+.jobPopActions .taskDanger {
+  color: var(--dsw-alias-state-error-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, transparent);
+}
+
+.jobPopActions .taskDanger:hover {
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.jobPopActions .taskDanger.taskDangerArmed,
+.jobPopActions .taskDanger.taskDangerArmed:hover {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent);
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* ── Team board (always-visible strip under the header) ────────────────── */
+
+.teamBoard {
+  flex: none;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.teamBoardBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: none;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.teamBoardBar:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.teamBoardCount {
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.teamBoardChev {
+  margin-left: auto;
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.teamBoardChev[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.teamBoardIcon {
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.teamActions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 8px;
+}
+
+.teamMembers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 12px;
+}
+
+.teamMemberName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamTasks {
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 0 6px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: thin;
+}
+
+.teamTaskRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.teamTask {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.teamTask > * {
+  min-width: 0;
+}
+
+.teamTask:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.teamTaskSubject {
+  flex: 1;
+  min-width: 0;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamTaskOwner {
+  flex: none;
+  max-width: 72px;
+  font: var(--dsw-font-xxxs-11);
+  font-family: var(--ds-font-family-code, monospace);
+  color: var(--dsw-alias-label-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Jobs drawer ───────────────────────────────────────────────────────── */
+
+.jobsDrawer {
+  flex: none;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  z-index: 5;
+}
+
+.jobsDrawerBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: none;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  text-align: left;
+}
+
+.jobsDrawerBar:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.jobsDrawerBar:focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline-offset: -1px;
+}
+
+.jobsDrawerCount {
+  min-width: 0;
+  font: var(--dsw-font-xxs-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobsDrawerChev {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary);
+  transition: transform 0.18s ease;
+}
+
+.jobsDrawerChev[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.jobsDrawerBody {
+  max-height: 156px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scrollbar-width: thin;
+}
+
+.jobsRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+
+.jobsRow[data-settled='true'] {
+  opacity: 0.62;
+}
+
+.jobsRowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.jobsRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.jobsRow[data-open='true'],
+.jobsRow[data-open='true']:hover {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.jobsRowMain:focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline-offset: -1px;
+}
+
+.jobsLabel {
+  flex: 1 1 auto;
+  min-width: 33%;
+  font: var(--dsw-font-xxs-strong-12);
+  font-family: var(--ds-font-family-code, monospace);
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobsMeta {
+  flex: 0 1 auto;
+  min-width: 0;
+  font: var(--dsw-font-xxxs-11);
+  font-family: var(--ds-font-family-code, monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobsKillSlot {
+  position: relative;
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.jobsKill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 3px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--ds-font-family-code, monospace);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.jobsRow:hover .jobsKill,
+.jobsRow:focus-within .jobsKill,
+.jobsKill:focus-visible {
+  opacity: 1;
+}
+
+.jobsKill:hover {
+  border-color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-label-primary);
+}
+
+.jobsKill.jobsKill[data-armed='true'],
+.jobsKill.jobsKill[data-armed='true']:hover {
+  width: auto;
+  padding: 0 7px;
+  border-color: var(--dsw-alias-state-error-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-state-error-primary);
+  opacity: 1;
+  white-space: nowrap;
+}
+
+/* The armed state rides the ROW (`data-armed`, written by JobsDrawer): the
+   previous `:has()` form re-evaluated these three rules on every jobs-list
+   update (issue #1365), and the row already knows its own armed state. */
+.jobsRow[data-armed='true'] .jobsKillSlot {
+  display: flex;
+  align-items: center;
+  width: auto;
+}
+
+.jobsRow[data-armed='true'] .jobsKill {
+  position: static;
+}
+
+.jobsRow[data-armed='true'] .jobsMeta {
+  display: none;
+}
+
+.jobsKillError {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  pointer-events: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  color: var(--dsw-alias-state-error-primary);
+  white-space: nowrap;
+}

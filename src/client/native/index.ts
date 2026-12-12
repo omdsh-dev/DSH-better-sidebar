@@ -22,21 +22,22 @@
  * the user disabled in the side-card settings is unregistered — so it is
  * absent from the native guide and `openTab` refuses it.
  */
-import type { Context } from '../../context-types.ts'
-import { addressBaseOf, resolveAddressPath } from '../address-base.ts'
-import { flushDraftBackups } from '../editor-draft-backup.ts'
-import { t } from '../locales.ts'
-import { splitTrailingLineSpec } from '../path-line.ts'
-import { baseName } from '../paths.ts'
-import { parseFileAddress } from '../resource-address.ts'
-import type { ContextDiagnostics } from '../context-diagnostics.ts'
+import type { Context } from '../../shared/context-types.ts'
+import { addressBaseOf, resolveAddressPath } from '../shell/address-base.ts'
+import { flushDraftBackups } from '../editor/editor-draft-backup.ts'
+import { t } from '../locales/index.ts'
+import { splitTrailingLineSpec } from '../explorer/path-line.ts'
+import { baseName } from '../explorer/paths.ts'
+import { parseFileAddress } from '../shell/resource-address.ts'
+import type { ContextDiagnostics } from '../shell/context-diagnostics.ts'
 import { isMultipleTab } from '../service.ts'
 import type { BetterSidebarService, TabDescriptor } from '../service.ts'
-import type { SidebarStore } from '../state.ts'
-import { webTerminals } from '../terminal-client.ts'
+import type { SidebarStore } from '../shell/state.ts'
+import { webTerminals } from '../terminal/terminal-client.ts'
 import type { NativeGuideCatalog } from './guide-catalog.ts'
-import { NativeGuide } from './guide.tsx'
-import { openClueSettingsWindow } from '../clues/windows/settings.tsx'
+import type { HostTabCatalog } from './host-tabs.ts'
+import { NativeGuide } from './Guide.tsx'
+import { openClueSettingsWindow } from '../clues/windows/Settings.tsx'
 import { EDITOR_KIND, FILES_KIND, nativeId } from './guide-ids.ts'
 import { mountedSessionId } from './surface.ts'
 import {
@@ -46,7 +47,7 @@ import {
   type NativeTabInfo,
   type NativeTabParams,
   type NativeTabRecords,
-} from './tab-adapter.tsx'
+} from './TabAdapter.tsx'
 
 /**
  * Extensions DSH's own previews own, and this plugin therefore refuses.
@@ -271,6 +272,12 @@ export interface NativeSurfaceDeps {
    */
   readonly guideCatalog?: NativeGuideCatalog
   /**
+   * The live inventory of tab types this plugin does NOT own (see
+   * ../host-tabs.ts). Forwarded to the settings window the start page opens,
+   * so its 侧边栏内容 grid lists the host types too (#874).
+   */
+  readonly hostTabs?: HostTabCatalog
+  /**
    * The activation's optional dsh-context diagnostics controller (see
    * ../context-diagnostics.ts). Forwarded into the tab bodies' injected bag,
    * because a native body renders in the HOST's React tree and cannot read the
@@ -299,7 +306,7 @@ export interface NativeSurfaceDeps {
  * @returns a disposer unregistering everything.
  */
 export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
-  const { ctx, store, service, records, reportFailure, diagnostics, guideCatalog } = deps
+  const { ctx, store, service, records, reportFailure, diagnostics, guideCatalog, hostTabs } = deps
   // Bind the store BEFORE any body can render: the per-session state is the
   // authority for the explorer's expansion set, so the native surface and the
   // workbench share one set per session and a closed tab cannot drop it.
@@ -400,7 +407,7 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
                   service,
                   ctx,
                   sessionId: scope,
-                  onOpenSettings: () => { openClueSettingsWindow({ windows: service.windows, store, service, guideCatalog: catalog, group: 'general' }) },
+                  onOpenSettings: () => { openClueSettingsWindow({ windows: service.windows, store, service, guideCatalog: catalog, hostTabs, group: 'general' }) },
                   ...(shellMenu === undefined ? {} : { shellMenu }),
                   ...(onBrowsePlugins === undefined ? {} : { onBrowsePlugins }),
                   ...(onCreatePlugin === undefined ? {} : { onCreatePlugin }),

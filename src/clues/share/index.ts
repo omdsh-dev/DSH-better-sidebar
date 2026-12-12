@@ -46,10 +46,10 @@
  * packs and automation; the raw routes remain the transfer path for real
  * archives (the generic JSON dispatcher caps bodies at 1 MiB).
  */
-import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../context-types.ts'
+import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../shared/context-types.ts'
 import type { CluesService } from '../service.ts'
 import { ClueError, isClueError, type ClueApiContext, type ClueErrorCategory } from '../types.ts'
-import { readJsonBody, SidebarError, writeError, writeJson, writeOk } from '../../wire.ts'
+import { readJsonBody, SidebarError, writeError, writeJson, writeOk } from '../../host/wire.ts'
 import { SAFE_FAILURE_REASONS } from './reasons.ts'
 import {
   exportPack as runExportPack,

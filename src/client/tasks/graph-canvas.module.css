@@ -1,0 +1,198 @@
+/**
+ * Tasks graph canvas & node containers.
+ *
+ * Flat surface policy: in-flow canvas nodes and frames carry `box-shadow: none`
+ * and separate via 1px `--dsw-alias-border-l2` edges. Every paint resolves to
+ * official `--dsw-*` / `--ds-*` tokens.
+ */
+
+/* ── Graph canvas ──────────────────────────────────────────────────────── */
+
+.graphView {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  /* Panning must never turn into a text selection. */
+  user-select: none;
+  /* Graph paper: the dotted grid is part of the language. */
+  background-image: radial-gradient(circle, var(--dsw-alias-border-l1) 0.6px, transparent 0.6px);
+  background-size: 16px 16px;
+  background-position: 0 0;
+}
+
+.canvasDragging {
+  cursor: grabbing;
+}
+
+.canvasInner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* A connector is the graph's spine: ink line art at FULL strength
+   (the old 0.7 fade put it under the cards' own borders). It keeps an ink token
+   rather than the `-l1`/`-l2` edge rungs: the canvas is scaled by the fit (0.78
+   at the narrow end), so a 4%/10% black stroke lands at ~0.8 device px and
+   reads as nothing — measured by swapping the token on the rendered page.
+   The relation accents below are the semantic exceptions (state tokens). */
+.edge {
+  fill: none;
+  stroke: var(--dsw-alias-label-tertiary);
+  /* 1.5px, not 1: at the narrow panel's fit scale (0.78–0.86) a 1px stroke
+     lands under a device pixel and the whole hierarchy fades out — measured on
+     the rendered page by swapping the token and the width. */
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.edgeTeam {
+  stroke: var(--dsw-alias-state-business-primary);
+  stroke-dasharray: 3 3;
+  opacity: 0.9;
+}
+
+.edgeWorkflow {
+  stroke: var(--dsw-alias-state-business-primary);
+  opacity: 0.9;
+}
+
+.edgeFold {
+  stroke-dasharray: 1 4;
+  opacity: 0.5;
+}
+
+/* The phase frame is the SPATIAL grouping of one workflow phase; the phase
+   badges on its member cards carry the same colour, so the reader can match
+   frame ↔ member without reading the frame's own label. It stays a hairline:
+   the frame must not compete with the cards it encloses. */
+.phaseFrame {
+  position: absolute;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.phaseFrame0 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 42%, transparent); }
+.phaseFrame1 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 34%, transparent); }
+.phaseFrame2 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 27%, transparent); }
+.phaseFrame3 { border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 21%, transparent); }
+
+.phaseLabel {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  padding: 0 5px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ── Nodes ─────────────────────────────────────────────────────────────── */
+
+/* The two-segment node card. The segments own their padding because each one
+   paints its own surface: the TOP segment carries the identity over the level's
+   faint tint, the BOTTOM bar carries the state and the merged activity. The
+   layout in tasks-graph-layout.ts reserves those rows, so the box handed to a
+   card is exactly its height. */
+.node {
+  /* Cards ARRIVE with a real entrance — a rise, a scale-up and a fade, with a
+     slight overshoot so the arrival reads as motion rather than a repaint. The
+     per-card `animation-delay` the graph sets inline staggers a group that
+     reveals several cards at once; `backwards` keeps a staggered card invisible
+     during its wait instead of popping and then animating. Mount-only, so the
+     page's poll never re-plays it. Position changes are NOT animated here: the
+     graph tweens the layout coordinates instead (tasks-layout-tween.ts), which
+     is the only space the fit's scale cannot distort. */
+  animation: dsh-card-in 300ms cubic-bezier(0.2, 0.9, 0.25, 1.06) backwards;
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2);
+  /* 8px, the same rounding the floating window wears: the page's cards and
+     its windows are one family, and the square-ish 4px read as a table cell
+     next to them. The border is INSIDE the box (border-box + the layout's
+     min-height), so a thicker border never changes the card's outer size. */
+  border-radius: 8px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.node:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* The current session: a THICKER accent edge (2px, not 1.5px: Chromium FLOORS
+   a sub-pixel border width at DPR 1). The border sits inside the border box,
+   so the layout's height/width budgets are untouched. */
+.nodeCurrent {
+  border-color: var(--dsw-alias-state-business-primary);
+  border-width: 2px;
+}
+
+/* Teammates and the workflow run wear the accent edge; the run adds its
+   tint, so the two read apart without a second border weight. */
+.nodeTeam {
+  border-color: var(--dsw-alias-state-business-primary);
+}
+
+.nodeWorkflow {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 6%, var(--dsw-alias-bg-layer-1));
+}
+
+.nodeSettled {
+  opacity: 0.62;
+}
+
+.nodeError {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+/* The fold aggregate mirrors the tree's dashed fold row (`treeFoldRow`). */
+.nodeFold {
+  border: 1px dashed var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+}
+
+.nodeFold:hover {
+  border-color: var(--dsw-alias-label-primary);
+}
+
+@keyframes dsh-card-in {
+  0% { opacity: 0; transform: translateY(10px) scale(0.88); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+
+/* Motion is decoration: the card is fully usable without it. */
+@media (prefers-reduced-motion: reduce) {
+  .node {
+    animation: none;
+  }
+}

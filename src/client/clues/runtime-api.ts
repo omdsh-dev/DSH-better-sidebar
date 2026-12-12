@@ -20,7 +20,7 @@
  * handles and host credential values never cross this wrapper by contract —
  * the UI must render only the named fields.
  */
-import { call } from '../api.ts'
+import { call } from '../shell/api.ts'
 import {
   cachedClueRequest,
   invalidateClueRequests,
@@ -136,12 +136,6 @@ function connectionAuthSignature(connection: ConnectionStatusProjection): string
 const connectionSignatures = new Map<string, string>()
 /** Connections whose current auth failure was already reported to the bus. */
 const connectionAuthFailures = new Set<string>()
-
-/** Drop the auth baselines (new plugin activation or an isolated test). */
-export function resetClueRuntimeAuthTracking(): void {
-  connectionSignatures.clear()
-  connectionAuthFailures.clear()
-}
 
 /** Only the FIRST auth-required observation of one connection publishes. */
 function markAuthFailure(connectionId: string | undefined): boolean {

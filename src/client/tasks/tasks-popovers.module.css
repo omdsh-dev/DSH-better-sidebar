@@ -1,0 +1,239 @@
+/**
+ * Tasks anchored popover cards (node detail & workflow run detail).
+ *
+ * Floating overlay policy: `.popCard` is a portaled floating card and carries
+ * `--dsw-shadow-lv3`. All colors resolve to `--dsw-*` / `--ds-*` tokens.
+ */
+
+/* ── Popover card ──────────────────────────────────────────────────────── */
+
+.popCard {
+  animation: dsh-pop-in 140ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  max-width: 100%;
+  background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  box-shadow: var(--dsw-shadow-lv3);
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  box-sizing: border-box;
+}
+
+@keyframes dsh-pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Motion is decoration: the popover is fully usable without it. */
+@media (prefers-reduced-motion: reduce) {
+  .popCard {
+    animation: none;
+  }
+}
+
+/* The head band: exactly one control tall (28px, the host's `sm`). */
+.popHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 4px;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* The action bar closes every card the same way: one l1 rule above, 8px beat. */
+.popFoot {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.popFoot > * {
+  flex: 1;
+}
+
+/* The title row every card opens with: [glyph][name]. */
+.popTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.popGlyph {
+  display: inline-flex;
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.popTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The key/value grid. `margin: 0` clears the UA `<dl>` block margin. */
+.popRows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  margin: 0;
+  align-items: baseline;
+  line-height: 1.45;
+}
+
+.popKey {
+  font: var(--dsw-font-xxxs-11);
+  line-height: 1.45;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* The value rung. `margin: 0` clears the UA `dd` indent. */
+.popValue {
+  margin: 0;
+  text-align: right;
+  font: var(--dsw-font-xxs-12);
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popValueMono {
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 11px;
+}
+
+/* A section inside a card opens with the family's one hairline. */
+.popSection {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.popList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 160px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.popGroup {
+  padding: 4px 2px 2px;
+  font-family: var(--ds-font-family-code, monospace);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* A list row is a press target on the page's 28px control rhythm. */
+.popList .popListRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.popList .popListRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.popListLabel {
+  flex: 1;
+  min-width: 0;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The node's merged activity, set under the title instead of in the key/value grid. */
+.popActivityBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.popActivity {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--dsw-alias-state-business-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The jump split of the detail card: primary action + caret menu. */
+.popFoot > .jumpMore {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  width: 28px;
+}
+
+.jumpMoreButton {
+  width: 100%;
+  padding: 0;
+}
+
+/* A footer control that is a GLYPH, not a word: keeps a 28px box. */
+.popFoot > .popActionIcon {
+  flex: none;
+  width: 28px;
+  padding: 0;
+}
+
+.jumpMenu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 4;
+  min-width: 152px;
+  padding: 4px;
+}
+
+.jumpMenuItem {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* The streamed text tail under it keeps the card's smallest voice, clamped to 3 lines. */
+.popActivityBlock .popHint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* The card's smallest voice. Doubled so container rules never lift it a rung. */
+.popHint.popHint {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-tertiary);
+}

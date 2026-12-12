@@ -14,7 +14,8 @@
  * pinned to one root.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
+import { SelectMenu } from '../ui/index.ts'
 import type { RepositoryLabel } from './repo-labels.ts'
 import css from './changes.module.css'
 
@@ -104,17 +105,24 @@ export function RepoSwitcher({ labels, value, standInLabel, disabled, visible, o
           </div>
         )
         : (
-          <label className={css.repoPick}>
+          <div className={css.repoPick}>
             <span className={css.repoPickLabel}>{t('gitRepository')}</span>
-            <select className={css.repoPickSelect} aria-label={t('gitRepository')}
-              value={value ?? ''} disabled={disabled}
-              onChange={event => { onChoose(event.target.value) }}>
-              {value === undefined && <option value="" disabled>{t('gitRepository')}</option>}
-              {value !== undefined && standInLabel !== undefined &&
-                <option value={value} disabled>{standInLabel}</option>}
-              {labels.map(item => <option key={item.root} value={item.root}>{item.label}</option>)}
-            </select>
-          </label>
+            <SelectMenu
+              size="sm"
+              className={css.repoPickSelect}
+              ariaLabel={t('gitRepository')}
+              placeholder={t('gitRepository')}
+              value={value ?? ''}
+              disabled={disabled}
+              onChange={onChoose}
+              options={[
+                ...(value !== undefined && standInLabel !== undefined
+                  ? [{ value, label: standInLabel, title: value, disabled: true }]
+                  : []),
+                ...labels.map(item => ({ value: item.root, label: item.label, title: item.root })),
+              ]}
+            />
+          </div>
         )}
 
       {/* Natural-width measurement copy. Hidden from layout, AT and tests. */}

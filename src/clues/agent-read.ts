@@ -41,7 +41,7 @@ import type {
   SidebarHttpResponse,
   SidebarWebRoute,
   SidebarWebServer,
-} from '../context-types.ts'
+} from '../shared/context-types.ts'
 import { ClueError } from './error.ts'
 import type { CluesService } from './service.ts'
 import {
@@ -53,7 +53,7 @@ import {
   type ClueReaderRegistry,
   type ClueReaderValue,
 } from './tools.ts'
-import { clueStatusOf, readJsonBody, SidebarError, writeJson, writeOk } from '../wire.ts'
+import { clueStatusOf, readJsonBody, SidebarError, writeJson, writeOk } from '../host/wire.ts'
 
 export { CLUE_AGENT_READ_ROUTE_PATH, isLoopbackAddress }
 

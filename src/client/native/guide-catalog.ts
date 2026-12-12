@@ -8,7 +8,7 @@
  * strings so a language switch re-renders without a registry notification.
  */
 import type { ComponentType, ReactNode } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { TabDescriptor } from '../service.ts'
 import { descriptorIdOfGuideEntry, guideIdentityOfDescriptor, guideKeyOf } from './guide-ids.ts'
 
@@ -25,7 +25,7 @@ export interface NativeGuideEntry {
   /** Card title in the active language. */
   readonly title: () => string
   /** Optional one-line description in the active language. */
-  readonly description?: () => string
+  readonly description?: () => string | undefined
   /** Optional card glyph component. */
   readonly icon?: ComponentType<{ size?: number }>
   /** The Better Sidebar descriptor that owns this card, when it is ours. */
@@ -47,7 +47,7 @@ interface GuideRegistry {
     readonly kind: string
     readonly providerId: string
     readonly title: () => string
-    readonly description?: () => string
+    readonly description?: unknown
     readonly icon?: ComponentType<{ size?: number }>
   }[]
   subscribe(listener: () => void): () => void
@@ -67,6 +67,22 @@ function descriptorIcon(icon: TabDescriptor['icon']): ComponentType<{ size?: num
 /** A descriptor's copy, resolved through the same thunk contract as the guide. */
 function descriptorTitle(title: TabDescriptor['title']): () => string {
   return typeof title === 'function' ? title : () => title
+}
+
+/** Keep localized descriptions live and isolate faulty third-party providers to their own card. */
+function guideDescription(value: unknown): Pick<NativeGuideEntry, 'description'> {
+  if (typeof value === 'string') return { description: () => value }
+  if (typeof value !== 'function') return {}
+  return {
+    description() {
+      try {
+        const text: unknown = value.call(this)
+        return typeof text === 'string' ? text : undefined
+      } catch {
+        return undefined
+      }
+    },
+  }
 }
 
 /**
@@ -101,9 +117,7 @@ export function mergeGuideEntries(
       entryId: identity.entryId,
       kind: identity.kind,
       title: descriptorTitle(descriptor.title),
-      ...(descriptor.description === undefined
-        ? {}
-        : { description: typeof descriptor.description === 'function' ? descriptor.description : () => descriptor.description as string }),
+      ...guideDescription(descriptor.description),
       ...(icon === undefined ? {} : { icon }),
       descriptorId: descriptor.id,
     })
@@ -122,7 +136,7 @@ function entriesOf(registry: GuideRegistry | undefined): readonly NativeGuideEnt
       entryId: entry.id,
       kind: entry.kind,
       title: entry.title,
-      ...(entry.description === undefined ? {} : { description: entry.description }),
+      ...guideDescription(entry.description),
       ...(entry.icon === undefined ? {} : { icon: entry.icon }),
       ...(descriptorId === undefined ? {} : { descriptorId }),
     }

@@ -20,12 +20,12 @@
  *   on screen;
  * - layout state is memory-only, so a queued open is not durable either.
  */
-import type { Context } from '../../context-types.ts'
-import { addressBaseOf } from '../address-base.ts'
-import { fileAddressFor } from '../resource-address.ts'
+import type { Context } from '../../shared/context-types.ts'
+import { addressBaseOf } from '../shell/address-base.ts'
+import { fileAddressFor } from '../shell/resource-address.ts'
 import type { NativePathTab, NativeTabParams, SidebarSurface } from '../service.ts'
-import type { NativeTabRecords } from './tab-adapter.tsx'
-import type { SidebarTab } from '../state.ts'
+import type { NativeTabRecords } from './TabAdapter.tsx'
+import type { SidebarTab } from '../shell/state.ts'
 
 /** One open the surface could not place yet. */
 type Pending =

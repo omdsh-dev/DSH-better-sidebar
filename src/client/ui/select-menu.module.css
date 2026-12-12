@@ -14,6 +14,11 @@
   text-align: start;
   cursor: pointer;
 }
+.triggerSm {
+  min-height: var(--ds-sidebar-control-sm);
+  padding: 2px 8px;
+  font-size: 12px;
+}
 .trigger:hover,
 .trigger[aria-expanded='true'] {
   background: var(--dsw-alias-interactive-bg-hover);
@@ -26,10 +31,12 @@
 .trigger:disabled { opacity: 0.4; cursor: default; }
 .trigger > svg { flex: none; }
 .label {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: start;
 }
 .list {
   max-width: calc(100vw - 24px);

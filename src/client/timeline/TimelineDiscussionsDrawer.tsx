@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { IconChevronUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { ActionButton, Chip, StatusBadge } from '../ui/index.ts'
-import { isZh, t } from '../locales.ts'
+import { isZh, t } from '../locales/index.ts'
 import {
   annotationStatusMeta,
   formatPeriod,
@@ -15,7 +15,7 @@ import {
   type TimelineView,
 } from './model.ts'
 import { tagToneToStatusTone } from './SegmentedProgress.tsx'
-import css from './timeline.module.css'
+import css from './timeline-overlays.module.css'
 
 export interface TimelineDiscussionsDrawerProps {
   view: TimelineView

@@ -30,11 +30,11 @@ import {
   StateDot,
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../../context-types.ts'
-import { SIDEBAR_PREFS_DEFAULTS, type TimelineFoldLevel } from '../../prefs-shared.ts'
-import { isZh, t } from '../locales.ts'
-import { timelineFoldLevelOf } from '../prefs.ts'
-import type { SidebarStore } from '../state.ts'
+import type { Context } from '../../shared/context-types.ts'
+import { SIDEBAR_PREFS_DEFAULTS, type TimelineFoldLevel } from '../../shared/prefs-shared.ts'
+import { isZh, t } from '../locales/index.ts'
+import { timelineFoldLevelOf } from '../shell/prefs.ts'
+import type { SidebarStore } from '../shell/state.ts'
 import {
   ActionButton,
   Chip,
@@ -78,7 +78,7 @@ import {
   type TimelineDetailTarget,
   type TimelineViewStore,
 } from './view-store.ts'
-import css from './timeline.module.css'
+import css from './timeline-header.module.css'
 
 export interface TimelinePanelProps {
   ctx: Context
@@ -658,9 +658,13 @@ export function TimelinePanel({
                             )}
                           </span>
                           <Tooltip label={timingTooltipText} side="top" maxWidth={320} portal openOnClick>
-                            <button type="button" className={css.inlineHelpBtn} aria-label={t('timelineEstimateHelp')}>
-                              <IconQuestionOutlineRegular size={12} />
-                            </button>
+                            <IconButton
+                              size="xs"
+                              label={t('timelineEstimateHelp')}
+                              title=""
+                              icon={<IconQuestionOutlineRegular size={12} />}
+                              onClick={() => {}}
+                            />
                           </Tooltip>
                         </>
                       )}

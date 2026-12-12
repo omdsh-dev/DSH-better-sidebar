@@ -9,7 +9,7 @@
  * `workspaceId` is always explicit — a clue belongs to a workspace, never to
  * the currently selected session's cwd.
  */
-import { call } from '../api.ts'
+import { call } from '../shell/api.ts'
 import {
   cachedClueRequest,
   clueRequestKey,

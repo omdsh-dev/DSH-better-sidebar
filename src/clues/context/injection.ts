@@ -41,14 +41,14 @@
  */
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { CluesService } from '../service.ts'
 import type { Clue, ClueBinding, CluePack } from '../types.ts'
 import {
   SIDEBAR_PREFS_DEFAULTS,
   isClueSourceEnabled,
   type SidebarPrefs,
-} from '../../prefs-shared.ts'
+} from '../../shared/prefs-shared.ts'
 import { CLUE_AGENT_READ_ROUTE_PATH, isLoopbackAddress } from '../tools.ts'
 import { parseClueTokens, clueTokenOrUndefined, escapeClueTitle, type ClueToken } from './tokens.ts'
 

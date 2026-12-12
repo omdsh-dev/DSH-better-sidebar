@@ -1,6 +1,6 @@
 # dsh-better-sidebar 命令面薄封装：目标仅转发 package.json scripts（唯一事实源），
 # 新增/改名 script 不需要动这里；本文件只补目标发现（help）与 CI 门禁聚合
-# （check / mount / mount-aggregate / registry）。
+# （check / mount / mount-aggregate）。
 
 .DEFAULT_GOAL := help
 
@@ -38,7 +38,4 @@ mount: ## 真机挂载冒烟：build + pack → Playwright Chromium → pnpm tes
 mount-aggregate: ## 聚合双挂载回归：build + pack → pnpm test:mount:aggregate
 	pnpm build && pnpm pack && pnpm test:mount:aggregate
 
-registry: ## 组装 plugin-registry 暂存（registry/，不入库）：build → node scripts/package-registry.mjs
-	pnpm build && node scripts/package-registry.mjs
-
-.PHONY: help install build typecheck lint test check clean pack mount mount-aggregate registry
+.PHONY: help install build typecheck lint test check clean pack mount mount-aggregate

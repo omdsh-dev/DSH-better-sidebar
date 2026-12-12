@@ -3,7 +3,7 @@
  * plugin, plus a visibility-gated minute clock (`setTimeout`, never `setInterval`).
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import {
   DEFAULT_TIMELINE_SETTINGS,
   MINUTE_MS,

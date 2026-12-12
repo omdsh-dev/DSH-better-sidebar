@@ -61,7 +61,7 @@
  * fetch in flight.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { api, type GitLineCounts, type GitStatusResult, type SessionScope } from '../api.ts'
+import { api, type GitLineCounts, type GitStatusResult, type SessionScope } from '../shell/api.ts'
 
 /** The semantic class of one changed path (drives the row's ink). */
 export type GitTone =
@@ -359,8 +359,11 @@ function fetchSlot(slot: Slot): void {
       slot.error = false
       changed = true
     })
-    .catch(() => {
+    .catch((error: unknown) => {
       if (generation !== slot.generation) return
+      // The panel can only render a generic "error"; without this line a
+      // missing git binary and a timeout look identical (issue #1189).
+      console.warn('[dsh-better-sidebar] git status refresh failed', error)
       if (!slot.error) { slot.error = true; changed = true }
     })
     .finally(() => {

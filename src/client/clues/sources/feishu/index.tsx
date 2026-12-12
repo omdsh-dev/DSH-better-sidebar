@@ -28,13 +28,13 @@ import {
   FEISHU_SOURCE_IDS,
 } from '../../../../clues/sources/feishu/format.ts'
 import type { ClueSourceDisplayDescriptor } from '../../../../clues/types.ts'
-import { FeishuDocsPreview } from './docs-preview.tsx'
+import { FeishuDocsPreview } from './DocsPreview.tsx'
 import { feishuDocsIcon, feishuTasksIcon } from './icons.tsx'
 import {
   resolveFeishuLabels,
   type FeishuClientLabels,
 } from './labels.ts'
-import { FeishuTaskEditor } from './task-editor.tsx'
+import { FeishuTaskEditor } from './TaskEditor.tsx'
 
 /** The registration subset of `ctx.betterSidebar.clues` this module needs. */
 export interface FeishuClientRegistrationFace {

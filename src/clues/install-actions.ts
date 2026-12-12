@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, resolve as resolvePath } from 'node:path'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import { ClueError } from './error.ts'
 import { createClueDraftManager, type ClueDraftManager } from './drafts.ts'
 import { createFeishuDraftBridge } from './drafts/feishu.ts'

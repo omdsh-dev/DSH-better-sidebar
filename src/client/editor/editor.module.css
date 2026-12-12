@@ -1,0 +1,275 @@
+/**
+ * Editor styles: editor host header, path input, docked tree resize strip,
+ * CodeMirror & markdown/HTML containers, uncommitted-change gutter, blame
+ * hover, and floating selection quote popup. Token-only, flat chrome.
+ */
+
+/* ── Editor ────────────────────────────────────────────────────────────── */
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editorHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.editorTitle {
+  flex: 1;
+  min-width: 0;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Merged mode (the editorExplorer pref): layout flex override for ui/TextInput. */
+.editorPathInput {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Active toggle highlight for tree-panel and toolbar toggle buttons. */
+.editorTreeToggleActive {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.editorBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.editorMain {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.editorTreeDock {
+  position: relative;
+  flex: none;
+  min-height: 0;
+  display: flex;
+  border-left: 1px solid var(--dsw-alias-border-l1);
+}
+
+.editorTreeResize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 3;
+}
+
+.editorTreeResize:hover {
+  background: var(--dsw-alias-border-l2);
+}
+
+.editorStatus {
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.editorStatusError {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.dirtyDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warn-primary);
+  flex: none;
+}
+
+.editorPlaceholder {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-tertiary);
+  padding: 16px;
+  text-align: center;
+}
+
+.editorError {
+  padding: 12px 16px;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.editorErrorHint {
+  margin-top: 8px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.editorErrorCandidates,
+.editorErrorActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.editorErrorCandidates {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.editorBanner {
+  flex: none;
+  padding: 4px 8px;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-state-warn-label);
+  background: var(--dsw-alias-state-warn-tertiary);
+}
+
+/* Inline action of a banner (paired with ui/ActionButton). */
+.editorBannerAction {
+  margin-left: 8px;
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* ── Uncommitted-change gutter (issue #212) ───────────────────────────────── */
+
+.editorGitAdd { color: var(--dsw-alias-state-success-primary); }
+.editorGitMod { color: var(--dsw-alias-state-warn-primary); }
+.editorGitDel { color: var(--dsw-alias-state-error-primary); }
+
+.editorGitBarGutter {
+  width: 2px;
+  min-width: 2px;
+}
+
+.editorGitBar,
+.editorGitBarSpacer {
+  width: 2px;
+  height: 100%;
+}
+
+.editorGitBarAdd { background: var(--dsw-alias-state-success-primary); }
+.editorGitBarMod { background: var(--dsw-alias-state-warn-primary); }
+.editorGitBarDel { background: var(--dsw-alias-state-error-primary); }
+
+/* Hover blame: plain text, two rows (author · when, then the summary). */
+.editorBlame {
+  max-width: 420px;
+  padding: 4px 8px;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-primary);
+}
+
+.editorBlameHead {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.editorBlameSummary {
+  margin-top: 2px;
+  color: var(--dsw-alias-label-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ── Viewer surfaces ───────────────────────────────────────────────────── */
+
+.editorHtml {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: none;
+  background: var(--dsw-alias-bg-base);
+}
+
+.editorCm {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.editorCmHidden {
+  display: none;
+}
+
+.editorCm :global(.cm-editor) {
+  height: 100%;
+}
+
+.editorCm :global(.cm-scroller) {
+  padding: 12px 16px;
+}
+
+.editorCm :global(.cm-editor.cm-focused) {
+  outline: none;
+}
+
+.editorModeToggle {
+  flex: none;
+  padding: 0;
+  border: none;
+}
+
+.editorModeButton {
+  font: var(--dsw-font-xxxs-11);
+}
+
+.editorMd {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px;
+  font: var(--dsw-font-xs-13);
+}
+
+.editorMd :global(.md-code-block:not([data-mermaid-processed])) > :global(div):first-child {
+  position: static;
+  z-index: auto;
+}
+
+.editorMd details > summary {
+  cursor: pointer;
+}
+
+/* Floating "add to conversation" button anchored above a text selection in
+   the preview/code viewers. Uses the host's floating-button pair so its
+   opaque defaults read the same over any surface. */
+.selectionPopup {
+  position: fixed;
+  z-index: 60;
+  transform: translate(-50%, calc(-100% - 8px));
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-button-floating-fill);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxxs-strong-11);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.selectionPopup:hover,
+.selectionPopup:focus-visible {
+  background: var(--dsw-alias-button-floating-hover);
+}
