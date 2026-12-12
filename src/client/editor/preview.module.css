@@ -566,3 +566,65 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ── draw.io embedded editor ───────────────────────────────────────────── */
+
+.editorDrawio {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-base);
+}
+
+.editorDrawioStage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.editorDrawioFrame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: var(--dsw-alias-bg-base);
+}
+
+.editorDrawioDragShield {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: transparent;
+}
+
+:global(body[data-dsh-tab-dragging]) .editorDrawioFrame {
+  pointer-events: none !important;
+}
+
+:global(body[data-dsh-tab-dragging]) .editorDrawioDragShield {
+  pointer-events: auto !important;
+}
+
+.editorDrawioError {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px 16px;
+  text-align: center;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.editorDrawioErrorDetail {
+  max-width: 80%;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-tertiary);
+  font: var(--dsw-font-xxxs-11);
+}
