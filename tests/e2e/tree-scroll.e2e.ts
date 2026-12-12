@@ -72,6 +72,8 @@ async function seedSessions(): Promise<void> {
     mkdirSync(join(WORKSPACE_PATH, dir), { recursive: true })
     writeFileSync(join(WORKSPACE_PATH, dir, 'inner.txt'), `${dir} inner\n`)
   }
+  mkdirSync(join(WORKSPACE_PATH, 'alpha', 'nested'), { recursive: true })
+  writeFileSync(join(WORKSPACE_PATH, 'alpha', 'nested', 'leaf.txt'), 'nested leaf\n')
   // A git repo with ONE staged change: the changes tab needs somewhere to put
   // an unsaved commit message, and staging is what enables its commit button.
   // An explicitly supplied debug workspace may persist across runs; keep its
@@ -463,4 +465,24 @@ test('the explorer keeps its state across a tab switch and a conversation round 
   expect(pageErrors, 'no page errors during the round trip').toEqual([])
 
   await page.screenshot({ path: 'test-results/tree-state-restored.png' })
+})
+
+test('the explorer collapses to the visible parent without closing sibling folders', async ({ page }) => {
+  await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
+  await dismissOnboarding(page)
+  await sendFirstMessage(page)
+  await openFiles(page)
+
+  if (await page.locator(innerRow('alpha')).count() === 0) await expandDir(page, 'alpha')
+  if (await page.locator(innerRow('beta')).count() === 0) await expandDir(page, 'beta')
+  const nested = page.locator(dirRow('nested')).first()
+  await expect(nested).toBeVisible()
+  await nested.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Collapse to parent', exact: true }).click()
+  await expect(nested).toHaveCount(0)
+  await expect(page.locator(dirRow('alpha')).first()).toBeVisible()
+  await expect(page.locator(innerRow('beta')).first()).toBeVisible()
+  await expandDir(page, 'alpha')
+  await expect(nested).toBeVisible()
 })

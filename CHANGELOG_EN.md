@@ -8,6 +8,7 @@
 
 - 🩹 **Branch switching in the Git panel works again** ([#1362](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1362)): switching ran `git checkout --end-of-options <branch>`, but `checkout` does not implement that sentinel — on 2.43.0 both operands were rejected as pathspecs, so no branch could be switched. It now uses `git switch --end-of-options <branch>`, the subcommand that owns branch switching and the sentinel; a `-`-prefixed branch name still stays an operand and can never be parsed as an option.
   - 🧪 Tests: a new `tests/git-checkout.spec.ts` pins the argv handed to git — branch switching must be `switch --end-of-options`, with `-f` still after the sentinel — so the regression is caught without an old git binary.
+- **Collapse to parent in the file tree** ([#1363](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1363)): right-click a nested folder to collapse its visible parent, including compact folder chains, while preserving expansion state elsewhere and in descendants.
 
 - 🩹 **UTF-16/UTF-32 paged previews render correctly on the first open** ([#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)): the first page keeps complete encoded line breaks, so later pages start on character boundaries and show the same content before and after a refresh.
 

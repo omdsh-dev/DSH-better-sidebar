@@ -2042,9 +2042,10 @@ export function FileTree(props: {
   // rows in the SAME order `renderLevel` draws them (the sort choice), then
   // depth-first, expanded state decides. Recomputed with the level cache,
   // never rendered.
-  const visibleRows = useMemo(() => {
+  const { rows: visibleRows, parentChains } = useMemo(() => {
+    const parentChains = new Map<string, readonly FsEntry[]>()
     const rows: { path: string; isDir: boolean }[] = []
-    const walk = (dir: string): void => {
+    const walk = (dir: string, parentChain?: readonly FsEntry[]): void => {
       const level = data[dir]
       if (level?.entries === undefined) return
       for (const entry of entriesFor(dir)) {
@@ -2055,13 +2056,18 @@ export function FileTree(props: {
         rows.push({ path: entry.path, isDir: entry.isDir })
         if (!entry.isDir) continue
         const chain = chainFor(entry)
-        if (chain.some(link => expandedSet.has(link.path))) walk(chain[chain.length - 1]!.path)
+        const tail = chain[chain.length - 1]!.path
+        if (parentChain !== undefined) parentChains.set(tail, parentChain)
+        if (chain.some(link => expandedSet.has(link.path))) walk(tail, chain)
       }
     }
     if (root !== undefined) walk(root)
-    return rows
+    return { rows, parentChains }
   }, [chainFor, data, entriesFor, expandedSet, root])
   visibleRowsRef.current = visibleRows
+  // A compact folder is one visible row. Collapse its whole parent chain,
+  // not just a hidden intermediate directory; the workspace root stays open.
+  const menuParentChain = rowMenu?.isDir === true ? parentChains.get(rowMenu.path) : undefined
 
   /**
    * Focus + select an inline editor once, on mount. The callback identity
@@ -2456,6 +2462,9 @@ export function FileTree(props: {
           ...(rowMenu?.isDir === false
             ? [{ id: 'download', label: t('download'), icon: <IconDownloadOutlineRegular size={14} /> }]
             : []),
+          ...(menuParentChain !== undefined
+            ? [{ id: 'collapse-to-parent', label: t('collapseToParent') }]
+            : []),
           // Directory actions: upload into, and create inside (the workspace
           // root row included).
           ...(rowMenu?.isDir === true
@@ -2543,6 +2552,14 @@ export function FileTree(props: {
           if (id === 'upload-here') {
             pendingUploadDir.current = target.path
             fileInputRef.current?.click()
+            return
+          }
+          if (id === 'collapse-to-parent') {
+            if (menuParentChain === undefined) return
+            clearSelection()
+            for (const link of menuParentChain) {
+              if (expandedSetRef.current.has(link.path)) propsRef.current.onToggle(link.path)
+            }
             return
           }
           if (id === 'new-folder') {

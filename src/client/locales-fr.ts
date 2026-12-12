@@ -193,6 +193,7 @@ export const fr: Record<string, string> = {
   deleteSelected: 'Supprimer la sélection',
   deleteSelectedTitle: 'Supprimer {count} élément(s) sélectionné(s) ?',
   deleteSelectedDesc: 'Ces fichiers et dossiers seront définitivement supprimés. Cette action est irréversible.',
+  collapseToParent: 'Replier jusqu’au dossier parent',
   newFolder: 'Nouveau dossier',
   newFolderPlaceholder: 'Nom du dossier',
   newFolderInvalid: 'Nom de dossier invalide',

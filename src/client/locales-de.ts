@@ -187,6 +187,7 @@ export const de: Record<string, string> = {
   deleteSelected: 'Auswahl löschen',
   deleteSelectedTitle: '{count} ausgewählte Elemente löschen?',
   deleteSelectedDesc: 'Diese Dateien und Ordner werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+  collapseToParent: 'Bis zum übergeordneten Ordner einklappen',
   newFolder: 'Neuer Ordner',
   newFolderPlaceholder: 'Ordnername',
   newFolderInvalid: 'Ungültiger Ordnername',

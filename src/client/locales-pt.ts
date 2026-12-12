@@ -184,6 +184,7 @@ export const pt: Record<string, string> = {
   deleteSelected: 'Excluir selecionados',
   deleteSelectedTitle: 'Excluir {count} itens selecionados?',
   deleteSelectedDesc: 'Estes arquivos e pastas serão excluídos permanentemente. Não será possível desfazer.',
+  collapseToParent: 'Recolher até à pasta superior',
   newFolder: 'Nova pasta',
   newFolderPlaceholder: 'Nome da pasta',
   newFolderInvalid: 'Nome de pasta inválido',
