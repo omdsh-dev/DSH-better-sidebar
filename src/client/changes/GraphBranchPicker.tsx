@@ -8,9 +8,7 @@
  * take several refs; that is a separate contract change.)
  */
 import { useMemo, useState, type ReactNode } from 'react'
-import {
-  IconBranchOutlineRegular, IconChevronDownOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconBranchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { ActionButton, Checkbox, SearchField } from '../ui/index.ts'
 import { t } from '../locales.ts'
 import type { GitGraphBranch } from '../api.ts'
@@ -61,7 +59,6 @@ export function GraphBranchPicker(props: GraphBranchPickerProps): ReactNode {
         title={t('graphBranchFilter')} onClick={openPicker}>
         <IconBranchOutlineRegular size={12} />
         <span className={css.triggerLabel}>{label}</span>
-        <IconChevronDownOutlineRegular size={10} />
       </ActionButton>
     </span>
     {open && <AnchoredPopover anchor={anchor} onClose={() => { setOpen(false) }} width={320}>
