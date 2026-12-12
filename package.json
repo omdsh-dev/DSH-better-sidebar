@@ -96,6 +96,7 @@
     "clean": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\"",
     "check:consumer-types": "bash scripts/check-consumer-types.sh",
     "check:engines": "node --experimental-strip-types scripts/win-engine-check.mjs --assert",
+    "perf:expand": "node scripts/perf-expand-bench.mjs",
     "lint": "eslint ."
   },
   "license": "MIT",
