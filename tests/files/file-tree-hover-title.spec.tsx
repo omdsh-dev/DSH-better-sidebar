@@ -16,7 +16,7 @@ import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import css from '../../src/client/shell/sidebar.module.css'
+import css from '../../src/client/explorer/explorer.module.css'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()

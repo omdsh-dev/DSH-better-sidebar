@@ -5,7 +5,8 @@ import { downloadUrl, mediaUrl, type SessionScope } from '../shell/api.ts'
 import { t } from '../locales/index.ts'
 import { LoadingIndicator } from '../ui/LoadingIndicator.tsx'
 import { DownloadLink, ErrorBlock } from '../ui/index.ts'
-import css from '../shell/sidebar.module.css'
+import css from './preview.module.css'
+import workbenchCss from '../shell/workbench.module.css'
 
 export function PdfView(props: { scope: SessionScope; path: string; title: string }) {
   const { scope, path, title } = props
@@ -60,7 +61,7 @@ export function PdfView(props: { scope: SessionScope; path: string; title: strin
     const blockForResize = (event: PointerEvent): void => {
       const target = event.target
       if (target instanceof Element
-        && target.closest(`.${css.panelResize}, .${css.divider}`) !== null) {
+        && target.closest(`.${workbenchCss.divider}`) !== null) {
         block()
       }
     }

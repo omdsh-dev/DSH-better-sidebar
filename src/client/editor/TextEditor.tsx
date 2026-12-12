@@ -60,8 +60,8 @@ import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { localeSignature, t } from '../locales/index.ts'
 import { HtmlPreviewFrame } from './HtmlPreviewFrame.tsx'
 import type { EditorToolbarState, FileViewerProps } from '../service.ts'
-import { Tabs } from '../ui/index.ts'
-import css from '../shell/sidebar.module.css'
+import { ActionButton, IconButton, Tabs } from '../ui/index.ts'
+import css from './editor.module.css'
 
 /** Previewable files (rendered output vs source editing). */
 type ViewMode = 'preview' | 'edit'
@@ -1132,26 +1132,22 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         )}
         {dirty && <span className={css.dirtyDot} role="img" aria-label={t('unsaved')} title={t('unsaved')} />}
         {editable && (
-          <button
-            type="button"
-            className={css.iconButton}
-            aria-label={t('searchFind')}
+          <IconButton
+            size="sm"
+            label={t('searchFind')}
             title={`${t('searchFind')} (Ctrl/Cmd+F)`}
+            icon={<IconSearchOutlineRegular size={16} />}
             onClick={search}
-          >
-            <IconSearchOutlineRegular size={16} />
-          </button>
+          />
         )}
         {editable && (
-          <button
-            type="button"
-            className={css.iconButton}
-            aria-label={t('save')}
+          <IconButton
+            size="sm"
+            label={t('save')}
             title={`${t('save')} (Ctrl/Cmd+S)`}
+            icon={<IconCheckOutlineRegular />}
             onClick={save}
-          >
-            <IconCheckOutlineRegular />
-          </button>
+          />
         )}
         {saveLabel !== '' && <span className={clsx(css.editorStatus, saveState === 'failed' && css.editorStatusError)}>{saveLabel}</span>}
       </div>
@@ -1161,13 +1157,14 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           {conflict && (
             <div className={css.editorBanner}>
               {t('saveConflict')}
-              <button
-                type="button"
+              <ActionButton
+                variant="link"
+                size="sm"
                 className={css.editorBannerAction}
                 onClick={reloadAfterConflict}
               >
                 {t('saveConflictReload')}
-              </button>
+              </ActionButton>
             </div>
           )}
           <div

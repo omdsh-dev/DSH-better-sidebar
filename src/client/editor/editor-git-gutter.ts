@@ -33,7 +33,7 @@ import { api, type GitBlameLine, type SessionScope } from '../shell/api.ts'
 import { parseUnifiedDiff, unifiedSegments } from '../diff/rows.ts'
 import { relativeTime } from '../locales/index.ts'
 import { useGitStatus } from '../ui/git-status.ts'
-import css from '../shell/sidebar.module.css'
+import css from './editor.module.css'
 
 /** The change class of one line, as the gutter paints it. */
 export type GitLineKind = 'add' | 'mod' | 'del'

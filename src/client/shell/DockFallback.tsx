@@ -24,7 +24,7 @@ import type { SidebarStore } from './state.ts'
 import { BottomDockToggle } from './Sidebar.tsx'
 import { useSessionPhase } from './session-phase.ts'
 import { useRightPanelOpen } from './right-panel-open.ts'
-import css from './sidebar.module.css'
+import css from './shell.module.css'
 
 /** 按钮尺寸与宿主展开按钮一致（28px），间距 8px。 */
 const BUTTON_SIZE = 28

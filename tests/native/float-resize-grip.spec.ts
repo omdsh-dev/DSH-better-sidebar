@@ -20,7 +20,7 @@ import { describe, expect, it } from 'vitest'
 /** Strip block comments so prose mentions are not read as declarations. */
 const stripComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '')
 
-const shellCss = stripComments(readFileSync('src/client/shell/sidebar.module.css', 'utf8'))
+const shellCss = stripComments(readFileSync('src/client/shell/shell.module.css', 'utf8'))
 const changesCss = stripComments(readFileSync('src/client/changes/changes.module.css', 'utf8'))
 
 describe('floating tab resize grip', () => {

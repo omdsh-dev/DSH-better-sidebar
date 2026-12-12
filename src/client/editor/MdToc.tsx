@@ -21,7 +21,7 @@ import type { ReactNode } from 'react'
 import { IconListPenOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { t } from '../locales/index.ts'
 import { IconButton } from '../ui/index.ts'
-import css from '../shell/sidebar.module.css'
+import css from './preview.module.css'
 
 /** Fewer headings than this and the button stays hidden (no outline value). */
 export const TOC_MIN_HEADINGS = 3

@@ -57,7 +57,7 @@ import { useSessionRoot } from './use-session-root.ts'
 import { useSessionScope } from './session-scope.ts'
 import { IconButton } from '../ui/index.ts'
 import design from '../ui/design.module.css'
-import css from './sidebar.module.css'
+import css from './shell.module.css'
 
 /**
  * OS file drags over the sidebar belong to the sidebar, not to the chat:

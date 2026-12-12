@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync('src/client/shell/sidebar.module.css', 'utf8')
+const css = readFileSync('src/client/explorer/explorer.module.css', 'utf8')
 
 describe('FileTree @-reference row tail', () => {
   it('anchors both mutually-exclusive reference affordances after a short filename', () => {

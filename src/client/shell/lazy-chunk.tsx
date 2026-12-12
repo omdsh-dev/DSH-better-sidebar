@@ -14,7 +14,7 @@ import { createElement, useEffect, useState, type ComponentType, type ReactNode 
 import { loadChunk, type ChunkExports, type ChunkName } from './chunk-loader.ts'
 import { ActionButton, LoadingIndicator } from '../ui/index.ts'
 import { t } from '../locales/index.ts'
-import css from './sidebar.module.css'
+import css from '../editor/editor.module.css'
 
 interface LazyChunkViewProps<P> {
   chunk: ChunkName

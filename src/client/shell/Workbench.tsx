@@ -16,7 +16,7 @@ import type { SidebarState, SidebarTab, SplitNode } from './state.ts'
 import type { DropZone } from './state.ts'
 import { TabBar, type NewTabOption, parseDrag, type TabDragPayload } from './TabBar.tsx'
 import { createFrameBatcher } from './frame-batcher.ts'
-import css from './sidebar.module.css'
+import css from './workbench.module.css'
 
 /** Actions the workbench needs (bound to the store by the sidebar shell). */
 export interface WorkbenchActions {

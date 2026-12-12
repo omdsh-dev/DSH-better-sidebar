@@ -51,8 +51,8 @@ import type { ClueSelectionActionTarget } from '../clues/SelectionActions.tsx'
 import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from '../explorer/tree-mutations.ts'
 import type { EditorToolbarControls, EditorToolbarState, FileViewerDescriptor, TabActionDescriptor } from '../service.ts'
 import { firstLeaf, insertLeafAt, leafWithTab, mintTabId, type SidebarStore, type SidebarTab } from '../shell/state.ts'
-import { LoadingIndicator, Tabs } from '../ui/index.ts'
-import css from '../shell/sidebar.module.css'
+import { ActionButton, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
+import css from './editor.module.css'
 
 /**
  * Resolve a descriptor's `string | (() => string)` text, first non-empty wins.
@@ -882,66 +882,73 @@ export function EditorHost(props: {
         )}
         {toolbar?.dirty === true && <span className={css.dirtyDot} title={t('unsaved')} />}
         {toolbar?.editable === true && toolbar?.largeFile !== true && controlsRef.current?.search !== undefined && (
-          <button
-            type="button"
-            className={css.iconButton}
-            aria-label={t('searchFind')}
+          <IconButton
+            size="sm"
+            label={t('searchFind')}
             title={`${t('searchFind')} (Ctrl/Cmd+F)`}
+            icon={<IconSearchOutlineRegular size={14} />}
             onClick={() => { controlsRef.current?.search?.() }}
-          >
-            <IconSearchOutlineRegular size={14} />
-          </button>
+          />
         )}
         {toolbar?.editable === true && toolbar?.largeFile !== true && (
-          <button
-            type="button"
-            className={css.iconButton}
-            aria-label={t('save')}
+          <IconButton
+            size="sm"
+            label={t('save')}
             title={`${t('save')} (Ctrl/Cmd+S)`}
+            icon={<IconCheckOutlineRegular size={14} />}
             onClick={() => { controlsRef.current?.save() }}
-          >
-            <IconCheckOutlineRegular size={14} />
-          </button>
+          />
         )}
         {saveLabel !== '' && (
           <span className={clsx(css.editorStatus, toolbar?.saveState === 'failed' && css.editorStatusError)}>{saveLabel}</span>
         )}
         {toolbar !== null && (
-          <button
-            type="button"
-            className={css.iconButton}
-            aria-label={t('refresh')}
+          <IconButton
+            size="sm"
+            label={t('refresh')}
             title={t('refresh')}
+            icon={<IconRefreshOutlineRegular size={14} />}
             onClick={refreshFile}
-          >
-            <IconRefreshOutlineRegular size={14} />
-          </button>
+          />
         )}
-        <button
-          type="button"
-          className={clsx(css.iconButton, treeOpen && css.editorTreeToggleActive)}
-          aria-label={t('editorTreeToggle')}
+        <IconButton
+          size="sm"
+          className={treeOpen ? css.editorTreeToggleActive : undefined}
+          label={t('editorTreeToggle')}
           title={t('editorTreeToggle')}
-          aria-pressed={treeOpen}
+          active={treeOpen}
+          icon={<IconFolderOpenRegular size={14} />}
           onClick={toggleTree}
-        >
-          <IconFolderOpenRegular size={14} />
-        </button>
+        />
         {visibleTabActions.map((action) => {
           const label = textOf(action.label)
+          const title = textOf(action.title, label, action.id)
           const glyph = typeof action.icon === 'function' ? action.icon(14) : action.icon
+          if (label === '') {
+            return (
+              <IconButton
+                key={action.id}
+                size="sm"
+                label={title}
+                title={title}
+                icon={glyph}
+                onClick={() => { runTabAction(action) }}
+              />
+            )
+          }
           return (
-            <button
+            <ActionButton
               key={action.id}
-              type="button"
-              className={label === '' ? css.iconButton : css.editorModeButton}
-              aria-label={textOf(action.title, label, action.id)}
-              title={textOf(action.title, label, action.id)}
+              variant="ghost"
+              size="sm"
+              className={css.editorModeButton}
+              aria-label={title}
+              title={title}
               onClick={() => { runTabAction(action) }}
             >
               {glyph}
-              {label !== '' && <span>{label}</span>}
-            </button>
+              <span>{label}</span>
+            </ActionButton>
           )
         })}
       </div>
@@ -1094,7 +1101,8 @@ function EditorPathInput(props: { path: string; cwd: string | undefined; onOpen:
   }
 
   return (
-    <input
+    <TextInput
+      size="sm"
       className={css.editorPathInput}
       value={value}
       placeholder={t('editorPathPlaceholder')}

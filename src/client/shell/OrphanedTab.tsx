@@ -12,16 +12,17 @@
  */
 import type { ReactNode } from 'react'
 import { t } from '../locales/index.ts'
-import css from './sidebar.module.css'
+import css from './workbench.module.css'
+import editorCss from '../editor/editor.module.css'
 import type { TabComponentProps } from '../service.ts'
 import { FallbackPane } from '../ui/index.ts'
 
 export function OrphanedTab(props: TabComponentProps): ReactNode {
   const { tab } = props
   return (
-    <div className={css.editor}>
-      <div className={css.editorHeader}>
-        <span className={css.editorTitle} title={tab.type}>{tab.title}</span>
+    <div className={editorCss.editor}>
+      <div className={editorCss.editorHeader}>
+        <span className={editorCss.editorTitle} title={tab.type}>{tab.title}</span>
       </div>
       <FallbackPane
         role="status"

@@ -34,7 +34,8 @@ import { isJsonlPath, isTreeRecord, parseRecord, summarizeRecord } from './jsonl
 import { splitLines, useTextPager } from './text-pages.ts'
 import { t } from '../locales/index.ts'
 import { ActionButton, DownloadLink, EmptyState, IconButton, LoadingIndicator, Notice } from '../ui/index.ts'
-import css from '../shell/sidebar.module.css'
+import css from './preview.module.css'
+import editorCss from './editor.module.css'
 
 /**
  * How many rows the preview will append before it stops and points at the
@@ -180,7 +181,7 @@ export function LargeFileView(props: {
         </div>
       )}
       {pager.atCap && (
-        <div className={css.editorBanner} role="status">{t('previewRowLimit', { rows: maxRows })}</div>
+        <div className={editorCss.editorBanner} role="status">{t('previewRowLimit', { rows: maxRows })}</div>
       )}
       <div
         className={clsx(css.largeFileBody, records && css.largeFileRecords)}

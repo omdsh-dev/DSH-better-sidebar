@@ -14,7 +14,7 @@
 import clsx from 'clsx'
 import { t } from '../locales/index.ts'
 import { ActionButton } from '../ui/index.ts'
-import css from './sidebar.module.css'
+import css from './workbench.module.css'
 
 export function SandboxStatusBar(props: {
   /** The effective sandbox state (global pref OR the local temporary unlock). */

@@ -38,7 +38,7 @@ import type { BetterSidebarService, NativePathTab } from '../service.ts'
 import { t } from '../locales/index.ts'
 import { isUnread, toggleExpanded } from '../shell/state.ts'
 import type { SidebarStore, SidebarTab, TabType } from '../shell/state.ts'
-import css from '../shell/sidebar.module.css'
+import css from './tab-adapter.module.css'
 import design from '../ui/design.module.css'
 
 /** The chip glyph's size: the tab strip's own icon scale. */

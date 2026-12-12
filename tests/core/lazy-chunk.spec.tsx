@@ -19,7 +19,7 @@ import { registerChunkForTests, resetChunks } from '../../src/client/shell/chunk
 import { lazyChunkComponent } from '../../src/client/shell/lazy-chunk.tsx'
 import type { FileViewerProps, TabComponentProps } from '../../src/client/service.ts'
 import type { Context } from '../../src/shared/context-types.ts'
-import css from '../../src/client/shell/sidebar.module.css'
+import css from '../../src/client/editor/editor.module.css'
 
 const Marker = (): ReactNode => createElement('div', { 'data-testid': 'chunk-rendered' }, 'loaded')
 

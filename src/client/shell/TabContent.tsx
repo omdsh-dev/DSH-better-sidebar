@@ -13,7 +13,7 @@ import { OrphanedTab } from './OrphanedTab.tsx'
 import { RenderBoundary } from './RenderBoundary.tsx'
 import { tabContentCompare, type TabContentMemoKey } from './tab-content-memo.ts'
 import type { NewTabOption } from './TabBar.tsx'
-import css from './sidebar.module.css'
+import css from './shell.module.css'
 
 /** Props of one tab's content cell = the memo key (tab-content-memo.ts) plus
  *  the runtime objects/callbacks the cell renders with. The memo comparator

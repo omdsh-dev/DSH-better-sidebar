@@ -16,7 +16,7 @@ import {
 import type { SidebarTab } from './state.ts'
 import { t } from '../locales/index.ts'
 import { IconButton, Menu } from '../ui/index.ts'
-import css from './sidebar.module.css'
+import css from './workbench.module.css'
 
 /** One + menu option. */
 export interface NewTabOption {

@@ -20,7 +20,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync('src/client/shell/sidebar.module.css', 'utf8')
+const css = [
+  readFileSync('src/client/shell/shell.module.css', 'utf8'),
+  readFileSync('src/client/editor/editor.module.css', 'utf8'),
+  readFileSync('src/client/editor/preview.module.css', 'utf8'),
+].join('\n')
 
 /** Body of the `:global([data-dsh-panel-host])` rule (up to the un-indented `}`). */
 const hostRule = css.match(/:global\(\[data-dsh-panel-host\]\) \{([\s\S]*?)\n\}/)?.[1]

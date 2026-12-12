@@ -201,7 +201,7 @@ describe('the gutter gate (setting off / other viewers)', () => {
   it('every class the gutter hands to CodeMirror names a real stylesheet rule', () => {
     // These class names are strings passed to CodeMirror, so a typo would
     // silently paint nothing (theme.spec only scans the sheets themselves).
-    const sheet = readFileSync(resolve(import.meta.dirname, '../../src/client/shell/sidebar.module.css'), 'utf8')
+    const sheet = readFileSync(resolve(import.meta.dirname, '../../src/client/editor/editor.module.css'), 'utf8')
     for (const source of [
       'editorGitAdd', 'editorGitMod', 'editorGitDel', 'editorGitBarGutter',
       'editorGitBar', 'editorGitBarSpacer', 'editorGitBarAdd', 'editorGitBarMod', 'editorGitBarDel',

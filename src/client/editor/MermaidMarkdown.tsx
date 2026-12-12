@@ -37,7 +37,8 @@ import { useViewportInsetTop } from '../shell/viewport-inset.ts'
 import type { MermaidMarkdownProps } from './mermaid-blocks.ts'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { renderMermaidDiagram, type MermaidTheme } from './mermaid-frame.ts'
-import css from '../shell/sidebar.module.css'
+import { ActionButton, IconButton } from '../ui/index.ts'
+import css from './preview.module.css'
 
 /** Render queue priorities: a diagram the reader can see goes first, the rest
  * render while the browser is idle. */
@@ -346,38 +347,34 @@ function MermaidZoomModal({ svg, onClose }: { svg: SVGSVGElement; onClose: () =>
         data-mermaid-toolbar
         style={{ top: 16 + insetTop }}
       >
-        <button
-          type="button"
+        <IconButton
+          size="sm"
           className={css.mermaidModalButton}
-          title={t('mermaidZoomOut')}
+          label={t('mermaidZoomOut')}
+          icon="−"
           onClick={() => zoom(1 / 1.2)}
-        >
-          −
-        </button>
-        <button
-          type="button"
+        />
+        <IconButton
+          size="sm"
           className={css.mermaidModalButton}
-          title={t('mermaidZoomIn')}
+          label={t('mermaidZoomIn')}
+          icon="+"
           onClick={() => zoom(1.2)}
-        >
-          +
-        </button>
-        <button
-          type="button"
+        />
+        <IconButton
+          size="sm"
           className={css.mermaidModalButton}
-          title={t('mermaidZoomReset')}
+          label={t('mermaidZoomReset')}
+          icon="⟳"
           onClick={reset}
-        >
-          ⟳
-        </button>
-        <button
-          type="button"
+        />
+        <IconButton
+          size="sm"
           className={css.mermaidModalButton}
-          title={t('close')}
+          label={t('close')}
+          icon="✕"
           onClick={close}
-        >
-          ✕
-        </button>
+        />
       </div>
       <div className={css.mermaidModalStage} ref={stageRef}>
         <div className={css.mermaidViewport} data-mermaid-viewport ref={viewportRef} />
@@ -501,8 +498,9 @@ function MermaidDiagram({ code, owner, initiallyNearViewport }: MermaidDiagramPr
     <div className={css.mermaidWrap} ref={wrapRef}>
       <div className={css.mermaidHeader}>
         <span className={css.mermaidInfo}>mermaid</span>
-        <button
-          type="button"
+        <ActionButton
+          variant="ghost"
+          size="xs"
           className={css.mermaidCopy}
           onClick={onCopy}
           aria-label={t('copy')}
@@ -510,7 +508,7 @@ function MermaidDiagram({ code, owner, initiallyNearViewport }: MermaidDiagramPr
         >
           <IconCopyOutlineRegular />
           <span>{copied ? t('copied') : t('copy')}</span>
-        </button>
+        </ActionButton>
       </div>
       {svg === null && error === null && (
         <div

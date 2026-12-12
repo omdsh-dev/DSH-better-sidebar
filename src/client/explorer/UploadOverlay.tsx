@@ -11,7 +11,7 @@ import { IconUploadOutline16 } from '../shell/icons.tsx'
 import { t } from '../locales/index.ts'
 import { uploadHintText } from './upload.ts'
 import { ActionButton } from '../ui/index.ts'
-import css from '../shell/sidebar.module.css'
+import css from './explorer.module.css'
 
 export function UploadOverlay(props: {
   /** Absolute upload directory (the session workspace or a tree directory). */

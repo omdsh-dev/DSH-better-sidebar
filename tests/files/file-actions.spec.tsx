@@ -28,7 +28,7 @@ import { act } from 'react-dom/test-utils'
 import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import css from '../../src/client/shell/sidebar.module.css'
+import css from '../../src/client/explorer/explorer.module.css'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()

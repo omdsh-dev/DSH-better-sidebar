@@ -74,7 +74,7 @@ import {
 import { uploadItemsFromDrop, uploadItemsFromFiles, type UploadItem } from './upload.ts'
 import { useDirectoryWatch } from './use-dir-watch.ts'
 import { usePolling } from '../shell/use-polling.ts'
-import css from '../shell/sidebar.module.css'
+import css from './explorer.module.css'
 
 interface LevelData {
   entries?: FsEntry[]
@@ -340,19 +340,18 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
           </button>
         )}
       {rowButtons.map(action => (
-        <button
+        <IconButton
           key={action.id}
-          type="button"
+          size="xs"
           className={css.explorerAction}
-          aria-label={actionLabelOf(action)}
+          label={actionLabelOf(action)}
           title={actionLabelOf(action)}
+          icon={actionIconOf(action, 14)}
           onClick={(event) => {
             event.stopPropagation()
             actions.fileAction(action.id, entry.path, false)
           }}
-        >
-          {actionIconOf(action, 14)}
-        </button>
+        />
       ))}
     </div>
   )
@@ -2479,7 +2478,7 @@ export function FileTree(props: {
         ref={fileInputRef}
         type="file"
         multiple
-        style={{ display: 'none' }}
+        hidden
         onChange={(event) => {
           const dir = pendingUploadDir.current ?? root
           pendingUploadDir.current = undefined

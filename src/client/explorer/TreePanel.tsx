@@ -40,7 +40,8 @@ import {
   summarizeResults, uploadHintText, uploadItemsFromFiles, uploadToDir,
   UPLOAD_HINT_MS, type UploadItem,
 } from './upload.ts'
-import css from '../shell/sidebar.module.css'
+import css from './explorer.module.css'
+import editorCss from '../editor/editor.module.css'
 
 /** One in-flight upload session (the overlay's progress source). */
 interface UploadSession {
@@ -431,19 +432,19 @@ export function TreePanel(props: {
             const disabled = pendingTreeAction !== null
               || (typeof action.disabled === 'function' ? action.disabled(treeActionContext) : action.disabled) === true
             return (
-              <button
+              <IconButton
                 key={action.id}
-                type="button"
-                className={clsx(css.iconButton, pressed === true && css.editorTreeToggleActive)}
-                aria-label={label}
+                size="sm"
+                className={pressed === true ? editorCss.editorTreeToggleActive : undefined}
+                label={label}
                 title={title}
+                icon={glyph}
+                active={pressed === true ? true : undefined}
                 aria-pressed={pressed === undefined ? undefined : pressed}
                 data-dsh-tree-action={action.id}
                 disabled={disabled}
                 onClick={() => { runTreeToolbarAction(action) }}
-              >
-                {glyph}
-              </button>
+              />
             )
           })}
         </div>
@@ -451,7 +452,7 @@ export function TreePanel(props: {
           ref={fileInputRef}
           type="file"
           multiple
-          style={{ display: 'none' }}
+          hidden
           onChange={(event) => {
             if (cwd !== undefined) startUpload(cwd, uploadItemsFromFiles(event.target.files ?? []))
             event.target.value = ''
@@ -462,7 +463,7 @@ export function TreePanel(props: {
           type="file"
           multiple
           {...folderInputProps}
-          style={{ display: 'none' }}
+          hidden
           onChange={(event) => {
             if (cwd !== undefined) startUpload(cwd, uploadItemsFromFiles(event.target.files ?? []))
             event.target.value = ''
@@ -471,7 +472,7 @@ export function TreePanel(props: {
       </div>
       {treeActionError !== null && (
         <div
-          className={clsx(css.editorSearchHint, css.editorError)}
+          className={clsx(css.editorSearchHint, editorCss.editorError)}
           role="alert"
           data-dsh-tree-action-error="true"
         >
@@ -479,7 +480,7 @@ export function TreePanel(props: {
         </div>
       )}
       {uploadStatus !== '' && (
-        <div className={clsx(css.editorSearchHint, uploadFailed && css.editorError)} title={uploadStatus} role={uploadFailed ? 'alert' : 'status'}>{uploadStatus}</div>
+        <div className={clsx(css.editorSearchHint, uploadFailed && editorCss.editorError)} title={uploadStatus} role={uploadFailed ? 'alert' : 'status'}>{uploadStatus}</div>
       )}
       {/* Search results: parked (not unmounted) while the query is empty. Its
           contents render only for a live query — a parked panel must not put

@@ -58,7 +58,7 @@ import { clueMentionsCopy, feishuClientLabels } from './clues/locale-copy.ts'
 import { notifyClue } from './clues/notify.ts'
 import { resolveWorkspaceIdForSession } from './clues/workspace-id.ts'
 import { openClueReference } from './clues/open-reference.ts'
-import css from './shell/sidebar.module.css'
+import css from './shell/shell.module.css'
 import './shell/layout.css'
 
 /** Services required before mounting (provided by the client runtime; the

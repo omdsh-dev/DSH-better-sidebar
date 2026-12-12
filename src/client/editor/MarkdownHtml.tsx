@@ -31,7 +31,7 @@ import {
 } from './markdown-html.ts'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import type { SessionScope } from '../shell/api.ts'
-import css from '../shell/sidebar.module.css'
+import css from './preview.module.css'
 
 /** The chunk-resident markdown renderer (mermaid lazy chunk), shared with the
  *  legacy no-HTML preview path in TextEditor. Defined in mermaid-lazy.tsx (a

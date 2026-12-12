@@ -247,7 +247,7 @@ describe('FileTree multi-selection', () => {
       child.tagName !== 'INPUT' && (child.textContent ?? '').trim() !== '')
     expect(content[content.length - 1]).toBe(bar)
     // jsdom has no layout: the sheet is the evidence for the docking mechanic.
-    const sheet = readFileSync('src/client/shell/sidebar.module.css', 'utf8')
+    const sheet = readFileSync('src/client/explorer/explorer.module.css', 'utf8')
     const rule = sheet.match(/\.explorerSelectionBar \{([\s\S]*?)\n\}/)?.[1]
     expect(rule, 'the .explorerSelectionBar rule must exist').toBeDefined()
     expect(rule).toContain('position: sticky')

@@ -381,7 +381,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
   })
 
   it('paints empty pane choices with the host capsule recipe', () => {
-    const styles = readFileSync(resolve(ROOT, 'src/client/shell/sidebar.module.css'), 'utf8')
+    const styles = readFileSync(resolve(ROOT, 'src/client/shell/workbench.module.css'), 'utf8')
     const start = styles.indexOf('.paneCard {')
     const block = styles.slice(start, styles.indexOf('}', start))
     // The pane choices mirror the host's own guide capsules: a 56px row with
@@ -398,7 +398,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // parsed CSSOM, not raw text, so a later duplicate rule cannot win the
     // cascade behind this test's back.
     const sheet = document.createElement('style')
-    sheet.textContent = readFileSync(resolve(ROOT, 'src/client/shell/sidebar.module.css'), 'utf8')
+    sheet.textContent = readFileSync(resolve(ROOT, 'src/client/editor/editor.module.css'), 'utf8')
     document.head.append(sheet)
     try {
       const rules = Array.from(sheet.sheet!.cssRules).filter((rule): rule is CSSStyleRule => 'selectorText' in rule)

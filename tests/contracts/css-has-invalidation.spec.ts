@@ -35,14 +35,23 @@ const CSS_FILES = readdirSync('src', { recursive: true, encoding: 'utf8' })
  * 任务表单控件、卡片行），失效集只包含它们自己的祖先，与文档级那一类不是一回事。
  * `tasks-graph.module.css` 的 `.taskInput:has(input[aria-invalid='true'])` 就属于这一档。
  */
-const WORKBENCH_STYLESHEET = 'src/client/shell/sidebar.module.css'
+const WORKBENCH_STYLESHEETS = [
+  'src/client/shell/shell.module.css',
+  'src/client/shell/workbench.module.css',
+  'src/client/explorer/explorer.module.css',
+  'src/client/editor/editor.module.css',
+  'src/client/editor/preview.module.css',
+  'src/client/native/tab-adapter.module.css',
+]
 
 const read = (path: string): string => readFileSync(path, 'utf8')
 
 describe('stylesheets keep :has() off the document-wide ancestors', () => {
   it('finds the plugin stylesheets at all (guards the walk, not the design)', () => {
     expect(CSS_FILES.length).toBeGreaterThan(10)
-    expect(CSS_FILES).toContain(join(WORKBENCH_STYLESHEET))
+    for (const sheet of WORKBENCH_STYLESHEETS) {
+      expect(CSS_FILES).toContain(join(sheet))
+    }
   })
 
   it('roots no :has() rule on body, html or #root', () => {
@@ -55,8 +64,10 @@ describe('stylesheets keep :has() off the document-wide ancestors', () => {
   })
 
   it('keeps :has() out of the always-mounted workbench stylesheet', () => {
-    expect(stripComments(read(WORKBENCH_STYLESHEET)), `${WORKBENCH_STYLESHEET} must not contain :has(`)
-      .not.toContain(':has(')
+    for (const sheet of WORKBENCH_STYLESHEETS) {
+      expect(stripComments(read(sheet)), `${sheet} must not contain :has(`)
+        .not.toContain(':has(')
+    }
   })
 })
 
@@ -67,7 +78,7 @@ describe('the replacement contracts stay wired end to end', () => {
     // a rename that only touches one side must fail here, not in the browser.
     expect(module).toContain("'data-sidebar-right-panel'")
     expect(module).toContain("'data-dsh-sidebar-fullscreen'")
-    expect(stripComments(read('src/client/shell/sidebar.module.css'))).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
+    expect(stripComments(read('src/client/shell/shell.module.css'))).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
     expect(read('src/client/shell/Sidebar.tsx')).toContain('installRightPanelFullscreenFlag()')
   })
 
@@ -85,6 +96,6 @@ describe('the replacement contracts stay wired end to end', () => {
     const tree = read('src/client/explorer/FileTree.tsx')
     expect(tree).toContain('revealedNext={nextIsRevealed(index)}')
     expect(tree).toContain('revealedNext={isOpen && firstChildIsRevealed(tail.path)}')
-    expect(stripComments(read('src/client/shell/sidebar.module.css'))).toContain('.explorerRowRevealedNext {')
+    expect(stripComments(read('src/client/explorer/explorer.module.css'))).toContain('.explorerRowRevealedNext {')
   })
 })
