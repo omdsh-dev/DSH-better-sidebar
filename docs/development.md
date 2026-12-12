@@ -80,15 +80,18 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 
 契约写在每个 spec 的**头注释**里。常用映射：
 
-| 子系统 | 代表 spec |
+| 子系统 | 目录 |
 | --- | --- |
-| 注册表 / 服务 | service · builtins · market-manifest |
-| 原生承载面 | native-surface · native-registration · native-surface-cross-session |
-| 文件树 | fs-tree-* · file-tree-* · fs-watch |
-| 编辑器与文件路由 | file-stream-route · fs-read-page · text-encoding · fs-write-route |
-| Git | git-status-poll · git-scm · git-graph* |
-| 侧边对话 | sidechat-* |
-| 皮肤 / 词典 / 图标 | theme · locales · primitives-exports |
+| 线索收集（Clues） | `tests/clues/` |
+| 文件树 / 文件读写 / Watch / Worktree | `tests/files/` |
+| Git / Changes / Diff / Graph | `tests/git/` |
+| 编辑器 / Markdown / Mermaid / HTML / 预览 | `tests/editor/` |
+| 原生承载面 / 侧栏 / Tab / 浮窗 / Guide | `tests/native/` |
+| 任务管理 / Subagent / Team / Timeline | `tests/tasks/` |
+| 侧边对话 / 划选引用 | `tests/sidechat/` |
+| 宿主基线 / Manifest / 皮肤 / i18n / 图标 / 产物契约 | `tests/contracts/` |
+| 服务注册 / 路由 / 配置 / 终端 / 稳态 / 通用工具 | `tests/core/` |
+| Playwright 端到端与真机挂载 | `tests/e2e/` |
 
 ### 跨平台（ubuntu + windows 双 runner）三条硬规则
 
@@ -101,6 +104,17 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 - spec 命名 `*.e2e.ts`，与 vitest 的 exclude 双保险；**改 exclude 必须保留默认排除项**。
 - Windows lane 用 `pnpm test:windows`（`--maxWorkers=1`），vitest.config.ts 的 `testTimeout: 30_000` 与它配套。
 - 已知 flake：tests/fs-watch.spec.ts 在满载下偶发超时（#868），隔离运行稳定——不要为它改代码，也不要把它当成本批次回归。
+
+### 隔离测试（真机 / 手工 DSH 验证必守）
+
+任何启动真实 `dsh`（含 `dsh web`、插件安装验证、Playwright 截图或手工复现）的测试，**禁止**复用开发机默认 `~/.dsh` 或固定端口（如 `3000`），必须按以下流程隔离并清理：
+
+1. **独立临时 `DSH_HOME` + 新建 profile 配置**：每次测试在 `/tmp` 下创建全新目录（如 `SCRATCH=$(mktemp -d /tmp/dsh-test.XXXXXX)`，设置 `export DSH_HOME="$SCRATCH/home"`），在其下初始化独立 profile（`package.json` / `cordis.patch.yml` / `pnpm-workspace.yaml`），绝不写入 `~/.dsh`。
+2. **新端口启动**：一律使用 `--port 0 --no-open`（让 OS 分配空闲端口；若脚本需显式端口则先探测随机未占用端口），避免与本机正在运行的 DSH 实例冲突。
+3. **测完清理**：测试结束（无论成功或失败，建议通过 `trap` 兜底）必须：
+   - 杀掉本次拉起的 `dsh web` 后台进程；
+   - 删除临时 `SCRATCH` 目录（`rm -rf "$SCRATCH"`）；
+   - 清理仓库根目录遗留的临时 `.tgz`、临时截图目录（`.tmp-*`）与不需要的测试产物。
 
 ### 挂载冒烟（部署层唯一信号）
 
@@ -132,7 +146,7 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 - 功能与修复先进 `dev`：`feat|fix|chore|docs|test/*` 从 `dev` 切出、合回 `dev`；回填贡献者 PR 沿用对方分支名。
 - **不要用 `dev/` 前缀命名分支**：本地已有 `refs/heads/dev`，`dev/x` 会撞 ref（`cannot lock ref`）。
 - `main` 只在发版时从 `dev` 合入，流程见 [release.md](release.md)。
-- **纯文档改动**（README / AGENTS.md / docs/ / CHANGELOG）允许不切分支，直接提交 `main` 或 `dev`。
+- **纯文档改动**（README / AGENTS.md / docs/ / CHANGELOG）允许不切分支，直接提交 `dev`（`main` 受保护，仍须走 PR）。
 - CI 的 `push` 覆盖 `main` 与 `dev`；`pull_request` 不看 base，合进 `dev` 的每一批都有门禁。
 - 并行开发用 `.worktrees/`（每槽独立 `node_modules`）；**集成只在单一 worktree 串行做**。
 - **`main` 受保护：禁止强推、禁止删除，所有改动必须走 PR**（审批数 0、`enforce_admins` 打开——作者可自行合并，不需要 approve，也不要求 CI 绿）；发版合 `main` 同样走 PR，不能直接 `git push origin main`；见 [release.md](release.md)。

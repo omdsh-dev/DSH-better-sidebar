@@ -38,15 +38,19 @@ PATH=/tmp/dsh-pnpm:$PATH pnpm test          # 全量；fs-watch 满载 flake 隔
 
 发版前**不再**重跑 mount lane——它属于批次门禁；若本批没跑过，现在补跑。
 
-### 步骤 3 · 合入 `main`
+### 步骤 3 · 合入 `main`（走 PR）
+
+`main` 受保护（禁止直接 `git push origin main`），发版同样通过 PR 合入：
 
 ```sh
+gh pr create --base main --head dev \
+  --title "release: vX.Y.Z (<一句话摘要>)" \
+  --body "Release vX.Y.Z from dev."
+gh pr merge --merge          # 保留 release merge 提交（作者可直接合并）
 git checkout main && git pull --ff-only
-git merge --no-ff dev -m "release: merge dev for vX.Y.Z (<一句话摘要>)"
-git push origin main
 ```
 
-**先 fetch**：`main` 上可能有网页端直接提交的 README 改动，落后者会 non-fast-forward。
+**注意**：若 `main` 上有网页端直接提交的文档改动，先在 `dev` 侧同步合并后再开 PR。
 
 ### 步骤 4 · 打 tag
 
