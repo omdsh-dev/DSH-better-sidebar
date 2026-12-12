@@ -47,7 +47,7 @@ interface SessionRow {
   sessionId: string
   origin?: string
   parentSessionId?: string
-  projections?: { values?: { title?: string } }
+  projections?: { values?: { title?: string; sideConversations?: readonly string[] } }
 }
 
 /** The session rows the host lists right now. */
@@ -126,24 +126,47 @@ test('one click opens a side conversation; menu switches, saves, and closing kee
   await expect(page.locator('[data-sidebar-right-panel] [data-dockkit-tab][aria-selected="true"]'))
     .toContainText(childTitle, { timeout: 30_000 })
 
-  // 5. Close the tab: the conversation itself survives in the Session panel.
+  // 5. Close the tab: the conversation itself survives on the Host. It stays
+  // listed as a side child AND in the source's `sideConversations` projection,
+  // which is what the Host's own surfaces open it from (0.3.0 moved that list
+  // out of the plugin's session-panel section into the Host panel).
   await page.locator('[data-sidebar-right-panel] [data-dockkit-tab][aria-selected="true"] [data-dockkit-tab-close]').click({ force: true })
   await expect(stripTabs(page)).toHaveCount(1, { timeout: 30_000 })
-  expect((await listedSessions()).some(row => row.sessionId === childId), 'closing a tab must not delete the conversation').toBe(true)
-  await page.locator('[data-session-panel-toggle]').first().click()
-  const sectionRow = page.locator('[data-sidechat-section]').getByText(childTitle, { exact: false }).first()
-  await expect(sectionRow, 'the official Session panel lists the closed conversation').toBeVisible({ timeout: 30_000 })
-  await sectionRow.click()
-  await expect(page.locator('[data-sidechat][data-sidebar-chat]')).toBeVisible({ timeout: 30_000 })
+  const afterClose = await listedSessions()
+  const survivor = afterClose.find(row => row.sessionId === childId)
+  expect(survivor, 'closing a tab must not delete the conversation').toBeTruthy()
+  expect(survivor?.origin).toBe('side')
+  expect(survivor?.parentSessionId).toBe(seededSessionId)
 
-  // 6. Save as new session: an ORDINARY session titled like the side one.
-  await page.locator('[data-better-sidechat-quick-save]').click()
+})
+
+test('save as new session promotes the side conversation and keeps its title', async ({ page }) => {
+  await gotoPage(page, { session: seededSessionId })
+  await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
+  await dismissOnboarding(page)
+  await sendFirstMessage(page)
+  await page.locator('[data-sidebar-right-expand]').first().click()
+  await page.locator('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"]').click()
+  await expect(page.locator('[data-sidechat][data-sidebar-chat]')).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => {
     const rows = await listedSessions()
-    return rows.filter(row => row.origin === undefined && row.sessionId !== seededSessionId).length
-  }, { timeout: 30_000 }).toBeGreaterThan(0)
-  const saved = (await listedSessions()).find(row => row.origin === undefined && row.sessionId !== seededSessionId && titleOf(row) === childTitle)
-  expect(saved, 'the saved session keeps the side conversation title').toBeTruthy()
+    const child = rows.filter(row => row.origin === 'side' && row.parentSessionId === seededSessionId).at(-1)
+    return child === undefined ? '' : titleOf(child)
+  }, { timeout: 30_000 }).not.toBe('')
+  const newest = (await listedSessions())
+    .filter(row => row.origin === 'side' && row.parentSessionId === seededSessionId)
+    .at(-1)
+  const newestTitle = newest === undefined ? '' : titleOf(newest)
+  const before = await listedSessions()
+  const ordinaryBefore = before.filter(row => row.origin === undefined).map(row => row.sessionId)
+  await page.locator('[data-better-sidechat-quick-save]').click()
+  // The rename lands a beat after the fork creates the row; wait for the
+  // title, not just for the row.
+  await expect.poll(async () => {
+    const rows = await listedSessions()
+    const saved = rows.find(row => row.origin === undefined && !ordinaryBefore.includes(row.sessionId))
+    return saved === undefined ? '' : titleOf(saved)
+  }, { timeout: 30_000 }).toBe(newestTitle)
 })
 
 test('a clue operation delivered to a side conversation uses the official host service', async () => {

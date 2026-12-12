@@ -4,7 +4,7 @@
 
 ## 必守
 
-- **宿主边界**：只服务当前 DSH alpha 线（`0.2.3-alpha.4+`，见 [docs/dsh-version-adaptation.md](docs/dsh-version-adaptation.md)），不写运行时兼容层；**禁止修改 DSH 源码**，插件只通过 `cordis.patch.yml` + profile 挂载。
+- **宿主边界**：只服务当前 DSH 线（`0.3.0-rc.1+`，见 [docs/dsh-version-adaptation.md](docs/dsh-version-adaptation.md)），不写运行时兼容层；**禁止修改 DSH 源码**，插件只通过 `cordis.patch.yml` + profile 挂载。
 - **分支**：功能 / 修复从 `dev` 切 `feat|fix|chore|docs|test/*` 并合回 `dev`；`main` 只收发版且**受保护**（必须走 PR，禁强推 / 删除）；纯文档改动可直接提交 `dev`。
 - **门禁**：非文档改动跑 `typecheck + lint + test`；动构建 / 公开导出面加 `build + check:consumer-types`；动承载面必跑真实宿主 `test:mount`。
 - **隔离测试**：每次跑真机 / 手工 DSH 测试必须使用**全新临时 `DSH_HOME` + 新建独立 profile 配置 + 新端口**（`--port 0` 或随机未占用端口，**绝不碰 `~/.dsh`**）；测完必须停掉进程并删除临时目录、临时截图与多余 `.tgz`（做法见 [docs/development.md](docs/development.md)）。
