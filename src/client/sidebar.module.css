@@ -1604,6 +1604,164 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   margin: auto 0;
 }
 
+/* Built-in raster image viewer: a continuous-zoom stage with nearest-neighbour
+   pixel rendering and a pixel grid. The bitmap keeps its natural size and the
+   whole view is one translate+scale transform, so 100% is exactly one image
+   pixel per CSS pixel; `image-rendering` is switched to nearest-neighbour
+   inline from 100% up, keeping every magnified pixel a whole device-pixel block. */
+.imageViewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-base));
+}
+
+.imageToolbar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.imageToolButton {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-strong-12);
+  cursor: pointer;
+}
+
+.imageToolButton:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.imageToolButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.imageZoomValue {
+  width: auto;
+  min-width: 46px;
+  padding: 0 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.imageStage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.imageStage[data-tool='pan']:active,
+.imageStage[data-panning='true'] {
+  cursor: grabbing;
+}
+
+/* The frame is screen-space, not part of the scaled bitmap: its checkerboard
+   shows through transparent pixels and its 1px outline stays 1px at any zoom. */
+.imageFrame {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  outline: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-bg-base);
+  background-image:
+    linear-gradient(45deg, var(--image-checker) 25%, transparent 25%, transparent 75%, var(--image-checker) 75%),
+    linear-gradient(45deg, var(--image-checker) 25%, transparent 25%, transparent 75%, var(--image-checker) 75%);
+  background-position: 0 0, 8px 8px;
+  background-size: 16px 16px;
+  --image-checker: color-mix(in srgb, var(--dsw-alias-label-tertiary) 12%, transparent);
+}
+
+/* Photoshop shows its pixel grid from 600% up; the threshold lives in
+   image-view.ts and the grid follows the same scale as the bitmap. */
+.imageGrid {
+  position: absolute;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, var(--image-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--image-grid-line) 1px, transparent 1px);
+  background-position: 0 0;
+  --image-grid-line: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
+}
+
+.imageCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.imageBitmap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.imageNotice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.imageStatus {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.imageStatus > span:not(.imageStatusHint) {
+  flex: none;
+  white-space: nowrap;
+}
+
+.imageStatusHint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+
 
 
 
