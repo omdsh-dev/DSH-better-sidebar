@@ -377,7 +377,7 @@ for (const touch of [false, true]) {
           await screenshotMatrix(page, settings, 'settings-' + group.toLowerCase().replaceAll(' ', '-'), info)
         }
       }
-      expect(metrics.gitSelect).toMatchObject({ minHeight: touch ? '44px' : '32px', borderWidth: '1px', borderStyle: 'solid', boxShadow: 'none', backgroundImage: 'none' })
+      expect(metrics.gitSelect).toMatchObject({ minHeight: touch ? '44px' : '22px', borderWidth: '1px', borderStyle: 'solid', boxShadow: 'none', backgroundImage: 'none' })
       // The plugin's own tab strips share ONE control; the changes lens's Git /
       // session switch is upstream's conversation-page underline strip (#1236)
       // and deliberately keeps its own shape, so it is held to the invariants
