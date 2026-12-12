@@ -31,6 +31,7 @@ vi.mock('../src/client/api.ts', () => ({
       levels: paths.map(path => ({ path, entries: [
         { name: 'src', path: '/tmp/src', isDir: true },
         { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+        { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
       ], truncated: false })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
@@ -118,6 +119,45 @@ describe('FileTree reveal scrolling (show in folder)', () => {
     const tree = await mountTree({ top: 0, client: 300, height: 1000 })
     await tree.rerender([], 1)
     expect(tree.scrollTo).not.toHaveBeenCalled()
+    tree.unmount()
+  })
+})
+
+/**
+ * 相邻高亮行合并成一个圆角色块：`+` 只看得到**前**一个兄弟，所以方掉底边要靠
+ * 「后一个兄弟也高亮」这一半判断。它曾经是 `.explorerRowRevealed:has(+ …)` ——
+ * 文件树的每次更新都要重算那条规则（issue #1365）。现在由 `renderLevel` 在渲染时
+ * 算好（`revealedNext`），这里钉住它算出来的结果。
+ */
+describe('FileTree revealed-row merging', () => {
+  const revealedRows = (body: HTMLElement): HTMLElement[] =>
+    [...body.querySelectorAll<HTMLElement>('[data-dsh-revealed]')]
+
+  it('marks only the rows followed by another revealed row', async () => {
+    const tree = await mountTree({ top: 0, client: 300, height: 1000 })
+    await tree.rerender(['/tmp/a.ts', '/tmp/b.ts'], 0)
+    const rows = revealedRows(tree.body)
+    expect(rows.map(row => row.getAttribute('title'))).toEqual(['/tmp/a.ts', '/tmp/b.ts'])
+    expect(rows.map(row => row.hasAttribute('data-dsh-revealed-next'))).toEqual([true, false])
+    tree.unmount()
+  })
+
+  it('leaves a solo revealed row with its full radius', async () => {
+    const tree = await mountTree({ top: 0, client: 300, height: 1000 })
+    await tree.rerender(['/tmp/b.ts'], 0)
+    const rows = revealedRows(tree.body)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.hasAttribute('data-dsh-revealed-next')).toBe(false)
+    tree.unmount()
+  })
+
+  it('never merges across a non-revealed row', async () => {
+    const tree = await mountTree({ top: 0, client: 300, height: 1000 })
+    // a.ts revealed, b.ts not: a.ts must keep its bottom radius.
+    await tree.rerender(['/tmp/a.ts'], 0)
+    const rows = revealedRows(tree.body)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.hasAttribute('data-dsh-revealed-next')).toBe(false)
     tree.unmount()
   })
 })

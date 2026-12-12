@@ -248,6 +248,12 @@ interface FileRowProps {
   service: BetterSidebarService | undefined
   selected: boolean
   revealed: boolean
+  /**
+   * The NEXT rendered row is revealed too, so this row's bottom edge squares
+   * off and the run reads as ONE tinted block. Adjacency is known while
+   * rendering; `:has(+ …)` here re-evaluated on every tree update (#1365).
+   */
+  revealedNext: boolean
   /** A drag hovers this row's PARENT directory (upload target). */
   dropTarget: boolean
   copied: boolean
@@ -270,7 +276,7 @@ interface FileRowProps {
 }
 
 const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
-  const { entry, depth, iconsVersion, service, selected, revealed, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props
+  const { entry, depth, iconsVersion, service, selected, revealed, revealedNext, dropTarget, copied, gitTone, gitLetter, fileActions, root, sessionId, actions } = props
   // Referenced so a registry change re-renders the row with its new icon.
   void iconsVersion
   const icon = service !== undefined ? service.fileIcon(entry.path, 14) : builtinFileIcon(entry.path, 14)
@@ -290,8 +296,10 @@ const FileRow = memo(function FileRow(props: FileRowProps): ReactNode {
         selected && css.explorerRowSelected,
         dropTarget && css.explorerRowDropTarget,
         revealed && css.explorerRowRevealed,
+        revealed && revealedNext && css.explorerRowRevealedNext,
       )}
       data-dsh-revealed={revealed ? 'true' : undefined}
+      data-dsh-revealed-next={revealed && revealedNext ? 'true' : undefined}
       data-dsh-selected={selected ? 'true' : undefined}
       aria-pressed={selected}
       style={{ paddingLeft: depth * 22 + 6 }}
@@ -366,6 +374,8 @@ interface DirRowProps {
   service: BetterSidebarService | undefined
   selected: boolean
   revealed: boolean
+  /** Same contract as {@link FileRowProps.revealedNext}. */
+  revealedNext: boolean
   dropTarget: boolean
   /** A change exists at or below this directory (tinted, never lettered). */
   gitChanged: boolean
@@ -374,7 +384,7 @@ interface DirRowProps {
 }
 
 const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
-  const { entry, chain, depth, expanded, iconsVersion, service, selected, revealed, dropTarget, gitChanged, copied, actions } = props
+  const { entry, chain, depth, expanded, iconsVersion, service, selected, revealed, revealedNext, dropTarget, gitChanged, copied, actions } = props
   void iconsVersion
   // The row's ACTIONS target the chain's deepest link: that is the directory
   // the user sees expanded (`a/b/c`), so dropping into it, renaming it or
@@ -390,8 +400,10 @@ const DirRow = memo(function DirRow(props: DirRowProps): ReactNode {
         selected && css.explorerRowSelected,
         dropTarget && css.explorerRowDropTarget,
         revealed && css.explorerRowRevealed,
+        revealed && revealedNext && css.explorerRowRevealedNext,
       )}
       data-dsh-revealed={revealed ? 'true' : undefined}
+      data-dsh-revealed-next={revealed && revealedNext ? 'true' : undefined}
       data-dsh-selected={selected ? 'true' : undefined}
       aria-pressed={selected}
       style={{ paddingLeft: depth * 22 + 6 }}
@@ -2227,10 +2239,46 @@ export function FileTree(props: {
     }
     // The ORDER is the caller's choice (the header's sort control).
     const entries = entriesFor(dir)
+    /**
+     * Is the row AFTER this one revealed too? Consecutive revealed rows merge
+     * into one tinted block, and `+` only sees the PREVIOUS sibling — the
+     * bottom edge therefore needs the next one. That used to be a
+     * `.explorerRowRevealed:has(+ .explorerRowRevealed)` rule, which the style
+     * engine re-evaluated on every tree update (issue #1365). Adjacency is
+     * already known here: the next entry of this level.
+     * @param index - The entry's index in this level's render order.
+     */
+    const nextIsRevealed = (index: number): boolean => {
+      const next = entries[index + 1]
+      // A directory renders inside its own wrapper div (see the chain branch
+      // below) and that wrapper carries no reveal class, so a directory is
+      // never a revealed next SIBLING.
+      if (next === undefined || next.isDir) return false
+      // A row being renamed renders as its editor, which is not tinted.
+      if (renaming !== null && renaming.path === next.path) return false
+      return revealedSet.has(next.path)
+    }
+    /**
+     * Is the FIRST row of `child`'s level revealed? A directory row's next
+     * sibling element is the first row it unfolds, so the merge can cross a
+     * level boundary.
+     * @param child - The directory whose level would render next.
+     */
+    const firstChildIsRevealed = (child: string): boolean => {
+      // An inline creator owns the slot when open, and the loading / error
+      // rows are never tinted — both are the level's first element.
+      if (newFolder?.dir === child || newFile?.dir === child) return false
+      const level = data[child]
+      if (level?.entries === undefined || level.error !== undefined) return false
+      const first = entriesFor(child)[0]
+      if (first === undefined || first.isDir) return false
+      if (renaming !== null && renaming.path === first.path) return false
+      return revealedSet.has(first.path)
+    }
     return (
       <>
         {head}
-        {entries.map((entry) => {
+        {entries.map((entry, index) => {
           // Fold chains (VSCode "compact folders"): a chain of dirs holding
           // exactly one real dir child each renders as ONE `a/b/c` row; the
           // chain pauses at whatever the level cache has loaded. Resolved for
@@ -2260,6 +2308,7 @@ export function FileTree(props: {
                   // Reveal-anchor: a reveal names a specific directory, which
                   // may be a MID-chain link — mark the row that renders it.
                   revealed={chain.some(link => revealedSet.has(link.path))}
+                  revealedNext={isOpen && firstChildIsRevealed(tail.path)}
                   dropTarget={dropTarget === tail.path}
                   gitChanged={gitStatus.dirHasChanges(entry.path)}
                   copied={copiedPath === entry.path}
@@ -2279,6 +2328,7 @@ export function FileTree(props: {
               service={service}
               selected={selected.has(entry.path)}
               revealed={revealedSet.has(entry.path)}
+              revealedNext={nextIsRevealed(index)}
               dropTarget={dropTarget === parentOf(entry.path)}
               gitTone={git?.tone}
               gitLetter={git?.letter}
