@@ -1168,7 +1168,7 @@ export function GitLens(props: GitLensProps) {
     return (
       <div className={css.group} data-group={id}>
         <WorkbenchSection title={label} open={open} onOpenChange={() => { toggleDir(key) }}
-          count={<span data-count={rows.length}>{rows.length.toLocaleString()}</span>}
+          count={<span className={css.countPill} data-count={rows.length}>{rows.length.toLocaleString()}</span>}
           actions={<>
             {totals !== undefined && totals.files > 0 && <PlusMinus additions={totals.additions} deletions={totals.deletions} note="group" />}
             <IconButton className={css.headerAction} size="sm" disabled={busy || suggesting}
