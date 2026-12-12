@@ -104,12 +104,12 @@ export const IconMinusOutline16 = ({ size = 16, className }: IconProps) => (
   </svg>
 )
 
-/** Fit-to-window glyph: a frame with an L bracket in the bottom-left and the
- *  opposite bracket in the top-right — "make the picture match this box". */
+/** Fit-to-window glyph: a frame with a top-left corner bracket and a
+ *  bottom-right corner bracket — "make the picture match this box". */
 export const IconFitWindowOutline16 = ({ size = 16, className }: IconProps) => (
   <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect x="1.5" y="1.5" width="13" height="13" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
-    <path d="M4.4 12.2V9.6h2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M11.6 3.8v2.6H9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4.2 6.8V4.2h2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M11.8 9.2v2.6H9.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
