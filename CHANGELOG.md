@@ -9,6 +9,9 @@
 - 🎛️ **侧边对话输入框里的动作与宿主控件同一规格**：新建、切换、保存三个按钮从 26×26 / 14px 常规图标改成宿主 composer 次要控件的 32×28、8px 圆角、16px 中等字重图标，按钮之间也用宿主的 12px 间距，不再像一排缩小版控件；空间不够时仍折叠成一个「…」。保存动作的菜单图标同时换成宿主 primitives 的同一套字形。
   - 🧪 测试：`tests/e2e/official-engine.e2e.ts` 钉住三个按钮 32×28 且图标 16×16。
 
+- 🩹 **文件右键菜单的「在应用中打开」不再出现两个箭头**：0.3.0 起宿主 `MenuRow` 会为带子菜单的行自己画右侧 chevron，插件旧代码又在标签里补了一个；现在标签只保留文字，箭头统一由宿主 primitive 负责。
+  - 🧪 测试：`tests/files/file-tree-open-in-app.spec.tsx` 断言该行只有一个 `chevron-right`。
+
 - 🎨 **全插件 UI 控件统一、平面视觉规范与巨石样式表拆分**：`src/client/ui/` 补齐 `Dialog`（尺寸档位/头部/警告态）、`ActionButton`（`link` 变体与 `xs` 尺寸）、`IconButton`（`xs` 尺寸）、`SelectMenu`（`sm` 紧凑档位与对齐）、`Tabs`（`underline` 下划线变体）、`TextInput` / `TextArea`（`sm` / `noDrag`）与 `SearchField`（内建 `onClear`），`MenuSurface` 默认携带 `role="menu"`。全插件消除裸 `<Modal>`、裸 `<select>`、裸 `role="menu"` 与分散的自定义按钮实现，统一流内纯平面（`box-shadow: none` 或 `inset` 边线）+ 浮层/弹出层 `--dsw-shadow-lv2/lv3`（`--ds-sidebar-shadow-floating/popover`）阴影分级策略，并将三大单文件样式表（`sidebar.module.css`、`tasks-graph.module.css`、`timeline.module.css`）按领域拆分，同时移除零散的非 token 自定义 CSS 变量。
   - 🧪 测试：新增 `tests/contracts/ui-consistency.spec.ts` 门禁，锁定裸 `<Modal>` / 裸 `<select>` / 裸 `role="menu"`、`role="tablist"` 白名单、阴影 token 策略、自定义 CSS 变量白名单与单样式表行数上限。
 

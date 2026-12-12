@@ -553,11 +553,6 @@
   white-space: nowrap;
 }
 
-.openWithChevron {
-  flex: none;
-  color: var(--dsw-alias-label-tertiary);
-}
-
 .openWithPin {
   flex: none;
   display: inline-flex;
