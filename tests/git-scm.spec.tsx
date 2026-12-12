@@ -153,8 +153,16 @@ it('keeps directory/all actions inside their group, including Merge directory fo
     expect(rows).toHaveLength(7)
     for (const directory of view.container.querySelectorAll('[data-dir]')) expect(directory.closest('[data-row]')!.querySelector('[data-count]')).toBeNull()
     for (const row of rows) {
-      const action = row.querySelector<HTMLButtonElement>(':scope > button[aria-label]')!
+      // The trailing action is the LAST direct button: an unstaged tracked file
+      // carries a discard button to its left (#1371), every other row only the
+      // one stage action.
+      const buttons = [...row.querySelectorAll<HTMLButtonElement>(':scope > button[aria-label]')]
+      const action = buttons.at(-1)!
       expect(row.lastElementChild).toBe(action)
+      const discard = row.querySelector<HTMLButtonElement>(`:scope > button[aria-label="${t('discard')}"]`)
+      const discardable = row.closest('[data-group]')!.getAttribute('data-group') === 'unstaged'
+        && row.getAttribute('data-row') === 'src/partial.ts'
+      expect(discard === null).toBe(!discardable)
       expect(action.querySelector('svg')!.getAttribute('width')).toBe('12')
       expect(action.querySelector('svg')!.getAttribute('height')).toBe('12')
       // Staging and unstaging must not share artwork: a staged row's action
@@ -190,6 +198,71 @@ it('keeps directory/all actions inside their group, including Merge directory fo
     expect(unstage.mock.calls.map(call => call[1])).toEqual(['src/partial.ts', 'src/partial.ts'])
     expect(dir('staged').getAttribute('aria-expanded')).toBe('true')
     expect(group('staged').querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true')
+  } finally { view.unmount() }
+})
+
+it('puts discard to the LEFT of stage on an unstaged row, behind one confirmation', async () => {
+  // #1371: the row's actions are the Source Control pair — discard on the left,
+  // stage on the right — and the destructive half asks first, because the
+  // worktree write is not recoverable. Untracked and unmerged paths get no
+  // discard at all: the backend restores from the INDEX, and neither has an
+  // index entry to restore.
+  const snapshot = () => ({
+    ...tracked(),
+    entries: [
+      { path: 'src/partial.ts', xy: 'MD' },
+      { path: 'new.ts', xy: '??' },
+      { path: 'conflict.ts', xy: 'UU' },
+    ],
+  })
+  const discard = vi.spyOn(api, 'gitDiscard').mockResolvedValue({ ok: true })
+  const stage = vi.spyOn(api, 'gitStage').mockResolvedValue({ ok: true })
+  const view = await mount(snapshot)
+  const row = (group: string, path: string): HTMLElement =>
+    view.container.querySelector<HTMLElement>(`[data-group="${group}"] [data-row="${path}"]`)!
+  const actions = (group: string, path: string): HTMLButtonElement[] =>
+    [...row(group, path).querySelectorAll<HTMLButtonElement>(':scope > button[aria-label]')]
+  const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]')
+  const dialogButton = (label: string): HTMLButtonElement =>
+    [...dialog()!.querySelectorAll('button')].find(button => button.textContent === label)!
+  try {
+    // DOM order IS the visual order: discard first, then stage. The buttons are
+    // addressed by their action attribute and accessible name, never by the
+    // artwork inside them: the glyph is decoration the icon set may redraw, so
+    // pinning its path would turn any icon update into a false failure.
+    const pair = actions('unstaged', 'src/partial.ts')
+    expect(pair.map(button => button.getAttribute('data-action'))).toEqual(['discard', 'stage'])
+    expect(pair.map(button => button.getAttribute('aria-label'))).toEqual([t('discard'), t('stage')])
+    // A glyph alone says nothing to a screen reader (or to a hover): the name and
+    // the title both carry the action.
+    expect(pair[0]!.getAttribute('title')).toBe(t('discard'))
+    expect(pair[0]!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    // The stage side keeps its own artwork: adding a neighbour never re-labels it.
+    expect(glyphOf(pair[1]!)).toBe(PLUS_ICON)
+
+    // No discard where there is nothing to restore from the index.
+    expect(actions('unstaged', 'new.ts').map(button => button.getAttribute('aria-label'))).toEqual([t('stage')])
+    expect(actions('merge', 'conflict.ts').map(button => button.getAttribute('aria-label'))).toEqual([t('stage')])
+    expect(actions('staged', 'src/partial.ts').map(button => button.getAttribute('aria-label'))).toEqual([t('unstage')])
+
+    // One click asks; nothing is written yet.
+    await click(actions('unstaged', 'src/partial.ts')[0]!)
+    expect(discard).not.toHaveBeenCalled()
+    expect(dialog()!.textContent).toContain(t('discardTitle'))
+    expect(dialog()!.textContent).toContain('src/partial.ts')
+    // Cancel keeps the file.
+    await click(dialogButton(t('cancel')))
+    expect(discard).not.toHaveBeenCalled()
+    expect(dialog()).toBeNull()
+
+    // Confirm runs the WORKTREE-ONLY discard of that path — no stage/unstage
+    // call rides along, so a partly staged file keeps its staged half.
+    await click(actions('unstaged', 'src/partial.ts')[0]!)
+    await click(dialogButton(t('discard')))
+    await flush()
+    await flush()
+    expect(discard).toHaveBeenCalledExactlyOnceWith({ sessionId: 'scm-A', cwd: CWD }, 'src/partial.ts', CWD)
+    expect(stage).not.toHaveBeenCalled()
   } finally { view.unmount() }
 })
 
