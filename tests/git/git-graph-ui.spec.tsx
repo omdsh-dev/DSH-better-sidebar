@@ -94,15 +94,8 @@ describe('read-only graph', () => {
       expect(mounted.container.querySelectorAll('[data-graph-commit]')).toHaveLength(2)
       await act(async () => { mounted.container.querySelector<HTMLButtonElement>('[data-graph-commit]')!.click() })
       expect(preview).toHaveBeenCalledWith(expect.objectContaining({ kind: 'commit', worktree: '/linked', repoRoot: '/repo', hashFull: 'a' }))
-      const pickBranch = async (label: string): Promise<void> => {
-        const trigger = mounted.container.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${t('graphBranchFilter')}"]`)!
-        await act(async () => { trigger.click() })
-        const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-          .find(candidate => candidate.textContent?.trim() === label)!
-        await act(async () => { item.click() })
-      }
-      await pickBranch('topic')
-      expect(clear).toHaveBeenCalled()
+      mounted.rerender(createElement(GitGraphSection, { ...defaults, branch: 'refs/heads/topic', onPreview: preview, onClearPreview: clear }))
+      await flush()
       expect(graph.mock.calls.at(-1)![1]).toMatchObject({ branch: 'refs/heads/topic', cursor: undefined })
       expect(checkout).not.toHaveBeenCalled()
       expect(mounted.container.textContent).not.toContain('subject a')
@@ -130,16 +123,11 @@ describe('read-only graph', () => {
     const mounted = renderRoot(createElement(GitGraphSection, defaults))
     try {
       await flush()
-      const change = async (label: string) => {
-        const trigger = mounted.container.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${t('graphBranchFilter')}"]`)!
-        await act(async () => { trigger.click() })
-        const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
-          .find(candidate => candidate.textContent?.trim() === label)!
-        await act(async () => { item.click() })
-      }
-      await change('topic')
+      mounted.rerender(createElement(GitGraphSection, { ...defaults, branch: 'refs/heads/topic' }))
+      await flush()
       const signal = graph.mock.calls[1]![3]!
-      await change(t('graphAllBranches'))
+      mounted.rerender(createElement(GitGraphSection, defaults))
+      await flush()
       expect(signal.aborted).toBe(true)
       await act(async () => { resolve(page('late-topic')) })
       expect(mounted.container.textContent).toContain('subject all')
@@ -214,20 +202,15 @@ describe('graph toolbar', () => {
     const mounted = renderRoot(createElement(GitGraphSection, defaults))
     try {
       await flush()
-      const select = mounted.container.querySelector<HTMLButtonElement>(`button[aria-haspopup="menu"][aria-label="${t('graphBranchFilter')}"]`)!
-      expect(select).not.toBeNull()
+      // The branch filter is the SECTION HEADER's picker now (owned by
+      // GitLens); the graph body itself carries no select and no toolbar
+      // action of its own.
       expect(mounted.container.querySelector('select')).toBeNull()
-      await act(async () => { select.click() })
-      expect([...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map(option => option.textContent)).toEqual([t('graphAllBranches'), 'topic'])
-      await act(async () => { select.click() })
-      const toolbar = select.closest('[data-git-graph]')!.firstElementChild!
-      // The select trigger is the toolbar's ONLY interactive control — a re-added
-      // hint, legend trigger or action has to fail here.
-      expect([...toolbar.querySelectorAll('select, button, input, textarea, a[href], [role="button"]')]).toEqual([select])
+      const toolbar = mounted.container.querySelector<HTMLElement>('[data-git-graph] > div')!
+      expect(toolbar).not.toBeNull()
+      expect([...toolbar.querySelectorAll('select, button, input, textarea, a[href], [role="button"]')]).toEqual([])
       for (const hint of REMOVED_READ_ONLY_HINTS) expect(mounted.container.textContent).not.toContain(hint)
       for (const wording of REMOVED_LEGEND) expect(mounted.container.textContent).not.toContain(wording)
-      // The old select tooltip carried the removed read-only copy.
-      for (const hint of REMOVED_READ_ONLY_HINTS) expect(select.getAttribute('title')).not.toContain(hint)
       // Nothing in the lens opens a floating card on hover any more …
       await act(async () => { toolbar.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: null })) })
       expect(dialog()).toBeNull()

@@ -164,10 +164,10 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       expect(container.textContent).not.toContain('Main checkout commit')
       expect(branch).toHaveBeenCalledWith(expect.anything(), AGENT)
       expect(graph).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ count: 50 }), AGENT, expect.anything())
-      // The repo / worktree pickers moved into More Actions (#944), and the
-      // Graph section's branch filter now uses ui/SelectMenu (no raw <select>).
-      expect([...container.querySelectorAll('select')]).toHaveLength(0)
-      expect(container.querySelector(`button[aria-haspopup="menu"][aria-label="${t('graphBranchFilter')}"]`)).not.toBeNull()
+      // The branch filter is the Graph header's picker now (#1370): the lens
+      // renders no native select anywhere.
+      expect(container.querySelectorAll('select')).toHaveLength(0)
+      expect(container.querySelector('[data-graph-branch-trigger]')).not.toBeNull()
       const options = openMoreSubmenu(container, t('worktree'))
       expect(options.map(button => button.textContent)).toEqual(['main · main (0)', 'agent · agent (1)'])
       await act(async () => { options[0]!.click() })

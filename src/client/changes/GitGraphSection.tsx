@@ -14,7 +14,7 @@ import {
 import { api, SidebarApiError, type SessionScope } from '../shell/api.ts'
 import type { SidebarDiffRef } from '../shell/state.ts'
 import { relativeTime, t } from '../locales/index.ts'
-import { ActionButton, Notice, SelectMenu } from '../ui/index.ts'
+import { ActionButton, Notice } from '../ui/index.ts'
 import { AnchoredPopover } from '../shell/AnchoredPopover.tsx'
 import { edgePath, layoutGraph } from './graph-layout.ts'
 import { createFrameBatcher } from '../shell/frame-batcher.ts'
@@ -38,6 +38,10 @@ export interface GraphDetailsSelection {
 export interface GitGraphSectionProps {
   scope: SessionScope
   worktree?: string
+  /** A full branch ref to filter by; absent shows every branch. */
+  branch?: string
+  /** Reports the branch inventory upward for the header's picker. */
+  onBranches?: (branches: GraphPage['branches']) => void
   visible: boolean
   refreshTick?: number
   onPreview: (ref: SidebarDiffRef) => void
@@ -136,8 +140,7 @@ export function RefPill({ pill, slot }: { pill: RefPillModel; slot?: number }) {
   </span>
 }
 
-export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onPreview, selectedRef, onClearPreview, onDetailsChange, onContextMenu }: GitGraphSectionProps) {
-  const [branch, setBranch] = useState('')
+export function GitGraphSection({ scope, worktree, branch = '', visible, refreshTick = 0, onPreview, selectedRef, onClearPreview, onDetailsChange, onContextMenu, onBranches }: GitGraphSectionProps) {
   const [page, setPage] = useState<GraphPage | null>(null)
   const [branches, setBranches] = useState<GraphPage['branches']>([])
   const [linearFallback, setLinearFallback] = useState(false)
@@ -256,6 +259,7 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
       pageRef.current = next
       setPage(next)
       setBranches(next.branches)
+      onBranches?.(next.branches)
       const selection = selectionRef.current
       if (!append && selection?.kind === 'commit'
         && selection.worktree === worktree
@@ -279,7 +283,6 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     // Clear history on real target/filter changes, never show another repo's rows.
     pageRef.current = null
     setPage(null)
-    setBranch('')
     setBranches([])
     setLinearFallback(false)
   }, [scope.sessionId, scope.cwd, scope.repoRoot, worktree])
@@ -341,34 +344,10 @@ export function GitGraphSection({ scope, worktree, visible, refreshTick = 0, onP
     kind: 'commit', hash: entry.hash, hashFull: entry.hashFull, subject: entry.subject,
     worktree, repoRoot: scope.repoRoot ?? page?.root,
   })
-  const chooseBranch = (value: string): void => {
-    onClearPreview?.()
-    active.current?.abort()
-    generation.current += 1
-    cancelHover()
-    setBranch(value)
-    pageRef.current = null
-    setPage(null)
-  }
-
   return <section className={css.root} aria-label={t('gitGraph')} data-git-graph
     data-graph-count={page?.entries.length ?? 0}>
     <div className={css.toolbar}>
       {linearFallback && <Notice kind="hint" tone="inline" role="status">{t('graphLinearFallback')}</Notice>}
-      {!linearFallback && (
-        <SelectMenu
-          size="md"
-          className={css.select}
-          ariaLabel={t('graphBranchFilter')}
-          value={branch}
-          onChange={chooseBranch}
-          options={[
-            { value: '', label: t('graphAllBranches') },
-            ...branches.map(item => ({ value: item.ref, label: item.name })),
-            ...(branch && !branches.some(item => item.ref === branch) ? [{ value: branch, label: branch }] : []),
-          ]}
-        />
-      )}
     </div>
     <div className={css.scroll} aria-busy={loading} ref={scrollRef} data-graph-scroll
       onScroll={() => {

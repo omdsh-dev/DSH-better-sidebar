@@ -1,0 +1,31 @@
+.anchor { display: inline-flex; }
+
+.trigger { gap: 4px; padding: 2px 6px; min-height: 22px; font: var(--dsw-font-xxxs-11); color: var(--dsw-alias-label-secondary); }
+.trigger[aria-expanded='true'] { color: var(--dsw-alias-label-primary); }
+.triggerLabel { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  /* AnchoredPopover's card is a transparent surface by contract; the caller
+     paints the card it renders inside it. Without this the graph rows show
+     through the picker (the "穿透" report). */
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.search { width: 100%; }
+.list { display: flex; flex-direction: column; max-height: 280px; overflow-y: auto; min-height: 0; }
+.option { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: var(--dsw-radius-sm); cursor: pointer; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxxs-11); }
+.option:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.optionName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hint, .hash { flex: none; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); font-family: var(--ds-font-family-code, monospace); }
+.caption { padding: 6px 6px 2px; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-strong-11); }
+.empty { padding: 6px; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
+.footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.count { color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxxs-11); }
+@media (pointer: coarse) {
+  .trigger { min-height: 44px; }
+}
