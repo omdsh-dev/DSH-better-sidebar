@@ -226,12 +226,19 @@ it('puts discard to the LEFT of stage on an unstaged row, behind one confirmatio
   const dialogButton = (label: string): HTMLButtonElement =>
     [...dialog()!.querySelectorAll('button')].find(button => button.textContent === label)!
   try {
-    // DOM order IS the visual order: discard first, then stage.
-    expect(actions('unstaged', 'src/partial.ts').map(button => button.getAttribute('aria-label')))
-      .toEqual([t('discard'), t('stage')])
-    expect(glyphOf(actions('unstaged', 'src/partial.ts')[0]!)).toContain('M5.4 3.2')
+    // DOM order IS the visual order: discard first, then stage. The buttons are
+    // addressed by their action attribute and accessible name, never by the
+    // artwork inside them: the glyph is decoration the icon set may redraw, so
+    // pinning its path would turn any icon update into a false failure.
+    const pair = actions('unstaged', 'src/partial.ts')
+    expect(pair.map(button => button.getAttribute('data-action'))).toEqual(['discard', 'stage'])
+    expect(pair.map(button => button.getAttribute('aria-label'))).toEqual([t('discard'), t('stage')])
+    // A glyph alone says nothing to a screen reader (or to a hover): the name and
+    // the title both carry the action.
+    expect(pair[0]!.getAttribute('title')).toBe(t('discard'))
+    expect(pair[0]!.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
     // The stage side keeps its own artwork: adding a neighbour never re-labels it.
-    expect(glyphOf(actions('unstaged', 'src/partial.ts')[1]!)).toBe(PLUS_ICON)
+    expect(glyphOf(pair[1]!)).toBe(PLUS_ICON)
 
     // No discard where there is nothing to restore from the index.
     expect(actions('unstaged', 'new.ts').map(button => button.getAttribute('aria-label'))).toEqual([t('stage')])

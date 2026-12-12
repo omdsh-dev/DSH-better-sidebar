@@ -328,6 +328,7 @@ const FileRow = memo(function FileRow(props: {
         size="sm"
         className={`${css.rowAction} ${css.rowDiscard}`}
         disabled={busy}
+        data-action="discard"
         label={t('discard')}
         icon={DISCARD_ICON}
         onClick={() => { props.onDiscard(node) }}
@@ -336,6 +337,7 @@ const FileRow = memo(function FileRow(props: {
         size="sm"
         className={css.rowAction}
         disabled={busy}
+        data-action={staged ? 'unstage' : 'stage'}
         label={action}
         icon={staged ? MINUS_ICON : <IconPlusOutlineRegular size={12} />}
         onClick={() => { props.onToggleStage(node.path, staged) }}
