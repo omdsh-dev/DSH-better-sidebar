@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { GitCommandError, repoRoot } from './git.ts'
+import { GitCommandError, gitPathToHost, repoRoot } from './git.ts'
 import type { GitGraphAuthor, GitGraphBranch, GitGraphEntry, GitGraphOptions, GitGraphResult } from '../../shared/git-types.ts'
 
 export type { GitGraphAuthor, GitGraphBranch, GitGraphEntry, GitGraphOptions, GitGraphResult }
@@ -167,7 +167,7 @@ async function historySnapshot(root: string): Promise<string> {
   const lines = refs.trimEnd().split('\n').filter(Boolean)
   if (lines.length > MAX_HISTORY_REFS) fail('Too many references to safely snapshot history (limit 100000)', 'graph-limit')
   const head = (await readGit(root, ['rev-parse', '--verify', '--quiet', 'HEAD'], true)).trim()
-  const shallowPath = (await readGit(root, ['rev-parse', '--git-path', 'shallow'])).trim()
+  const shallowPath = gitPathToHost((await readGit(root, ['rev-parse', '--git-path', 'shallow'])).trim())
   let shallow: string | null = null
   try {
     const bytes = await readFile(resolve(root, shallowPath))
@@ -181,6 +181,10 @@ async function historySnapshot(root: string): Promise<string> {
 
 export interface GitHistoryOptions { cursor?: string; count?: number }
 export interface GitHistoryResult { isRepo: boolean; root?: string; entries: GitGraphEntry[]; hasMore: boolean; nextCursor?: string; snapshot: string }
+
+async function readRepoRoot(cwd: string): Promise<string> {
+  return gitPathToHost((await readGit(cwd, ['rev-parse', '--show-toplevel'])).trim())
+}
 
 /** 图形界面超过分支上限时读取提交列表，并校验引用、HEAD 和浅克隆边界。 */
 export async function gitHistory(cwd: string, options: GitHistoryOptions = {}, selectedRepo?: string): Promise<GitHistoryResult> {
@@ -198,7 +202,7 @@ export async function gitHistory(cwd: string, options: GitHistoryOptions = {}, s
   }
   let root: string
   try {
-    root = selectedRepo !== undefined ? await repoRoot(cwd, selectedRepo) : (await readGit(cwd, ['rev-parse', '--show-toplevel'])).trim()
+    root = selectedRepo !== undefined ? await repoRoot(cwd, selectedRepo) : await readRepoRoot(cwd)
   } catch (error) {
     // `cwd` may be a workspace CONTAINER — a project directory that is not
     // itself a repository but holds one or more of them — and then
@@ -243,7 +247,7 @@ export async function gitGraph(cwd: string, options: GitGraphOptions = {}, selec
   try {
     // Probe strictly first: existing discovery deliberately swallows errors;
     // graph must not turn permissions, broken Git or timeout into an empty UI.
-    root = (await readGit(cwd, ['rev-parse', '--show-toplevel'])).trim()
+    root = await readRepoRoot(cwd)
     if (selectedRepo !== undefined) root = await repoRoot(cwd, selectedRepo)
   } catch (error) {
     if (!(error instanceof GitCommandError) || !/^fatal: not a git repository(?: \(|:)/.test(error.message)) throw error
@@ -252,7 +256,7 @@ export async function gitGraph(cwd: string, options: GitGraphOptions = {}, selec
       if (cursor) fail('Graph repository changed; refresh', 'graph-stale')
       return { isRepo: false, entries: [], branches: [], authors: [], hasMore: false, snapshot: '' }
     }
-    root = (await readGit(root, ['rev-parse', '--show-toplevel'])).trim()
+    root = await readRepoRoot(root)
   }
   const before = await snapshotOf(root, branch, authorKey)
   if (cursor && cursor.fingerprint !== before.fingerprint) fail('Graph changed; refresh', 'graph-stale')

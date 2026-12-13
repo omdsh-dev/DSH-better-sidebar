@@ -1,4 +1,7 @@
 import { EventEmitter } from 'node:events'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,8 +10,9 @@ const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
 
 import {
-  currentBranch, isGitRepo, refusedRepository, repoRoots, runGit, status, worktrees, wslLaunch, wslRootSpelling,
+  currentBranch, diff, isGitRepo, refusedRepository, repoRoots, resolveWorktree, runGit, status, worktrees, wslLaunch, wslRootSpelling,
 } from '../../src/host/git/git.ts'
+import { resolveStatusPath } from '../../src/host/git/git-suggest.ts'
 
 afterEach(() => {
   spawnMock.mockReset()
@@ -128,6 +132,42 @@ describe('dubious-ownership retry (issue #690)', () => {
 })
 
 describe('git subprocess spawning', () => {
+  it.runIf(process.platform === 'win32')('reads merge markers from the Git directory reported by MSYS Git', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sidebar-msys-merge-'))
+    try {
+      const gitDir = join(root, '.git')
+      await mkdir(gitDir)
+      await writeFile(join(gitDir, 'MERGE_HEAD'), 'synthetic\n')
+      const msysRoot = `/${root[0]!.toLowerCase()}${root.slice(2).replaceAll('\\', '/')}`
+      spawnMock.mockImplementation((_file: string, args: string[]) => {
+        if (args.includes('--show-toplevel')) return fakeGit(`${msysRoot}\n`)
+        if (args.includes('--absolute-git-dir')) return fakeGit(`${msysRoot}/.git\n`)
+        if (args.includes('status')) return fakeGit('')
+        throw new Error(`Unexpected Git command: ${args.join(' ')}`)
+      })
+
+      await expect(status(root)).resolves.toMatchObject({ operation: 'merge' })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it.runIf(process.platform === 'win32')('loads a file diff when MSYS Git reports drive paths', async () => {
+    const root = 'D:\\msys-repo'
+    const cwd = `${root}\\subdir`
+    const patch = 'diff --git a/file.txt b/file.txt\n-old\n+new\n'
+    spawnMock.mockImplementation((_file: string, args: string[]) => {
+      if (args.includes('--show-toplevel')) return fakeGit('/d/msys-repo\n')
+      if (args.includes('worktree')) return fakeGit('worktree /d/msys-repo\0HEAD abc\0branch refs/heads/main\0\0')
+      if (args.includes('diff') && args.at(-1) === `${root}\\file.txt`) return fakeGit(patch)
+      return fakeGit('', "fatal: Invalid path '/c/d': No such file or directory\n", 128)
+    })
+
+    const file = await resolveStatusPath(cwd, 'file.txt')
+    await expect(diff(cwd, file, false)).resolves.toBe(patch)
+    await expect(resolveWorktree(cwd, root)).resolves.toBe('D:/msys-repo')
+  })
+
   it('hides spawned git windows', async () => {
     spawnMock.mockImplementation(() => {
       const child = new EventEmitter()
