@@ -25,6 +25,7 @@ import {
   setChunkScriptLoaderForTests,
 } from '../../src/client/shell/chunk-loader.ts'
 import type { ChunkExports } from '../../src/client/shell/chunk-loader.ts'
+import { mountStyles } from '../../src/client/shell/styles.ts'
 
 interface FakeModuleSystem {
   import: (specifier: string) => Promise<unknown>
@@ -39,7 +40,7 @@ function installModuleSystem(): FakeModuleSystem {
 }
 
 /** Simulate a chunk script executing: it assigns its factory to the registry. */
-function simulateScript(name: string, factory: (require: (spec: string) => unknown) => ChunkExports): void {
+function simulateScript(name: string, factory: (require: (spec: string) => unknown, collectStyle: (id: string, css: string) => void) => ChunkExports): void {
   const g = globalThis as { __dshChunks__?: Record<string, unknown> }
   g.__dshChunks__ = g.__dshChunks__ ?? {}
   g.__dshChunks__[name] = factory
@@ -83,6 +84,38 @@ describe('test-registry path (vitest / jsdom-less environments)', () => {
 })
 
 describe('production path (script injection + global registry + externals require)', () => {
+  it('removes lazy styles on disposal and remounts them from cached exports', async () => {
+    installModuleSystem()
+    const create = vi.spyOn(document, 'createElement')
+    const append = vi.spyOn(document.head, 'appendChild')
+    const first = { dataset: {}, remove: vi.fn() }
+    const second = { dataset: {}, remove: vi.fn() }
+    create.mockReturnValueOnce(first as unknown as HTMLStyleElement)
+    create.mockReturnValueOnce(second as unknown as HTMLStyleElement)
+    const fetchStyles = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null))
+    const script = vi.fn(async () => simulateScript('editor', (_require, collect) => {
+      collect('sidebar/editor', '.editor{}')
+      return { editor: true }
+    }))
+    setChunkScriptLoaderForTests(script)
+    let dispose = mountStyles()
+    try {
+      const chunk = await loadChunk('editor')
+      expect(append).toHaveBeenCalledExactlyOnceWith(first)
+      dispose()
+      expect(first.remove).toHaveBeenCalledTimes(1)
+      dispose = mountStyles()
+      expect(await loadChunk('editor')).toBe(chunk)
+      expect(append).toHaveBeenLastCalledWith(second)
+      expect(script).toHaveBeenCalledTimes(1)
+    } finally {
+      dispose()
+      create.mockRestore()
+      append.mockRestore()
+      fetchStyles.mockRestore()
+    }
+    expect(second.remove).toHaveBeenCalledTimes(1)
+  })
   it('injects the chunk script under the page prefix (reverse proxy, issue #753)', async () => {
     installModuleSystem()
     // The loader's fire-and-forget ETag HEAD rides along; stub it so no real

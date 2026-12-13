@@ -14,6 +14,7 @@ import type { Context } from '../shared/context-types.ts'
 import { createSidebarStore } from './shell/state.ts'
 import { createBetterSidebarService, matchUrlTarget } from './service.ts'
 import { revalidateChunksOnReactivate, setChunkModuleSystem } from './shell/chunk-loader.ts'
+import { mountStyles } from './shell/styles.ts'
 import { createFrameLoop, type FrameLoop } from './shell/frame-loop.ts'
 import { registerBuiltins } from './builtins/index.ts'
 import { Sidebar } from './shell/Sidebar.tsx'
@@ -87,6 +88,7 @@ export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', '
  * @param ctx - the client cordis context (slots, sessions).
  */
 export function apply(ctx: Context): void {
+  ctx.effect(mountStyles, 'dsh-better-sidebar: styles')
   // The sidebar follows the DSH i18n system: attach the locale service so
   // the module-level t()/isZh() resolve the Host-backed language preference
   // (and switch live — the Sidebar root subscribes to it), and register the
