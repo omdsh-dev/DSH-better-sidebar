@@ -1,0 +1,15 @@
+.badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 90px;
+  max-height: 1em;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.badges:empty {
+  display: none;
+}
