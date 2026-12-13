@@ -247,6 +247,8 @@ export const de: Record<string, string> = {
   preview: 'Vorschau',
   toc: 'Inhaltsverzeichnis',
   edit: 'Bearbeiten',
+  liveView: 'Live',
+  liveViewHint: 'Beim Schreiben gerendert: Überschriften, Fettdruck und Tabellen inline, die Cursorzeile behält ihr Markdown',
   mermaidError: 'Mermaid-Rendering fehlgeschlagen',
   mermaidZoomIn: 'Vergrößern',
   mermaidZoomOut: 'Verkleinern',

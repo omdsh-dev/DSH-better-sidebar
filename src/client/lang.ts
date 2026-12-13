@@ -7,7 +7,7 @@ import { Language, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import { javascript, jsxLanguage, typescriptLanguage, tsxLanguage } from '@codemirror/lang-javascript'
 import { json } from '@codemirror/lang-json'
 import { jsonlLanguage } from './lang-jsonl.ts'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import { html } from '@codemirror/lang-html'
 import { css, cssLanguage } from '@codemirror/lang-css'
@@ -138,7 +138,10 @@ const FACTORIES: Record<string, () => Language | LanguageSupport> = {
   tsx: () => javascript({ typescript: true, jsx: true }),
   json: () => json(),
   jsonl: () => jsonlLanguage,
-  md: () => markdown(),
+  // GFM on top of CommonMark: the live-preview layer renders `~~struck~~` text
+  // as struck, and without the GFM parser the node does not exist at all
+  // (block constructs such as tables and task lists follow in their own PR).
+  md: () => markdown({ base: markdownLanguage }),
   python: () => python(),
   html: () => html(),
   css: () => css(),

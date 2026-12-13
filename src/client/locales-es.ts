@@ -250,6 +250,8 @@ export const es: Record<string, string> = {
   preview: "Vista previa",
   toc: "Tabla de contenido",
   edit: "Editar",
+  liveView: "En vivo",
+  liveViewHint: "Se renderiza mientras escribes: encabezados, negritas y tablas en línea, la línea del cursor conserva su markdown",
   mermaidError: "Error al renderizar Mermaid",
   mermaidZoomIn: "Acercar",
   mermaidZoomOut: "Alejar",

@@ -4,6 +4,11 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- ✍️ **Single-pane live rendering for Markdown — write and read in the same view**: the markdown mode strip gains a **Live** state. Headings (levels 1–6), bold / italic / strikethrough / inline code, quotes, bullet lists, rules and fenced code blocks render inside the editor itself, while the line the caret sits on keeps its Markdown markers and returns to the rendered form once you leave it. The mode strip goes from "Preview / Edit" to "Preview / Live / Edit": `EditorToolbarState.mode` gains `'live'` and an optional `live` flag gates the new tab, so external tab providers that only know the two old states keep working. Non-markdown viewers (html / jsonl / code) have no Live entry, and documents beyond 5000 lines do not render. A file still opens on Preview; the default and its switch wait for the editor model to land.
+- 🧪 Tests: `tests/editor-live-preview.spec.tsx` (live rendering, caret line keeps its markers, three-tab and two-tab toolbars, host toolbar reporting, layer dropped when leaving the tab).
+
 ### v0.34.0-alpha.1
 
 - 🩹 **Side Chat could not send after its tab was closed and reopened** ([#1265](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1265)): closing the tab archived the thread session, and the host refuses every wake of an archived session — the prompt was accepted, then the turn silently ended `blocked` with no reply and no message. Closing now only releases the runtime and never archives; a thread that is already archived is unarchived when it is re-bound or before the next prompt (reopening the tab brings the conversation back); and a turn the host still refuses leaves a visible "blocked by the host" row instead of nothing.

@@ -15,6 +15,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
+import { livePreviewExtension, setLivePreview } from './editor-live-preview.ts'
 import clsx from 'clsx'
 import { EditorState } from '@codemirror/state'
 import { EditorView as CodeMirrorView, keymap, lineNumbers } from '@codemirror/view'
@@ -59,12 +60,13 @@ import { MdToc } from './md-toc.tsx'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { localeSignature, t } from './locales.ts'
 import { HtmlPreviewFrame } from './HtmlPreviewFrame.tsx'
-import type { EditorToolbarState, FileViewerProps } from './service.ts'
+import type { EditorToolbarState, EditorViewMode, FileViewerProps } from './service.ts'
 import { Tabs } from './ui/index.ts'
 import css from './sidebar.module.css'
 
-/** Previewable files (rendered output vs source editing). */
-type ViewMode = 'preview' | 'edit'
+/** Previewable files: rendered output, raw source, or markdown rendered in
+ *  place while you type (the Typora/Obsidian "live preview" single pane). */
+type ViewMode = EditorViewMode
 
 /**
  * The popup's payload: the built-in reference chip #1052 already minted PLUS
@@ -165,6 +167,9 @@ export interface TextEditorSelectionProps {
 export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const { ctx, scope, path, viewerId, content, size, largeFile, line } = props
   const [mode, setMode] = useState<ViewMode>('preview')
+  /** The live mode, readable from callbacks that were installed once per
+   *  document (the editor's update listener cannot close over a re-render). */
+  const modeRef = useRef<ViewMode>(mode)
   /** The editor's current text (null while clean); preview renders this. */
   const [draft, setDraft] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -232,6 +237,9 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   /** The file is above the editable threshold: the viewer renders the
    *  read-only paged preview and no editor at all. */
   const readOnly = largeFile !== undefined
+  /** The rendered-only surface: the preview tab in plain preview mode. The
+   *  live layer renders INSIDE the editor and is not this. */
+  const previewActive = !readOnly && mode === 'preview'
   /** The uncommitted-change gutter (issue #212): the `code` viewer only,
    *  gated by ONE boolean setting (on by default). Nothing else — no
    *  end-of-line author widget, no badges, no animation. Read reactively
@@ -344,6 +352,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     return locale?.subscribe?.(sync)
   }, [ctx])
 
+  // The live mode for callbacks the editor installs once per document.
+  useEffect(() => {
+    modeRef.current = mode
+  }, [mode])
+
   // A new file (tab switch) starts clean: fresh preview mode, no draft.
   useEffect(() => {
     setMode('preview')
@@ -430,6 +443,25 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     const gitComp = new CmGitGutterCompartment()
     gitCompRef.current = gitComp
     const restored = restoreDraftBackup()
+    // The live layer renders the document in place (headings, emphasis, quotes,
+    // bullets) and hides the syntax marks around the caret's lines; it is one
+    // state field in a compartment, so the mode flips it in place below.
+    const liveComp = livePreviewExtension(modeRef.current === 'live')
+    // Live mode keeps the rendered preview text (the draft) in step with what
+    // is typed, so leaving for the preview tab shows the same content: one
+    // debounced beat after typing stops — every keystroke would re-split and
+    // re-analyze the whole document, and nothing on screen waits for it.
+    let livePreviewTimer: number | undefined
+    const flushLivePreview = (): void => {
+      livePreviewTimer = undefined
+      const live = viewRef.current?.state.doc.toString()
+      if (live === undefined) return
+      setDraft(content !== undefined && sameDocument(live, content) ? null : live)
+    }
+    const scheduleLivePreview = (): void => {
+      if (livePreviewTimer !== undefined) window.clearTimeout(livePreviewTimer)
+      livePreviewTimer = window.setTimeout(flushLivePreview, 220)
+    }
     const state = EditorState.create({
       doc: restored ?? content,
       extensions: [
@@ -448,6 +480,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         // (inert until a navigation hands this editor a quoted span).
         quoteFlashField,
         quoteFlashHighlight,
+        liveComp,
         themeComp.of(dark),
         // Find-in-file (Cmd/Ctrl+F): the top-pinned search panel plus the
         // upstream search keymap, registered BEFORE the editor's own keymap
@@ -461,6 +494,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           if (update.docChanged) {
             setDirty(true)
             scheduleDraftBackup(scope.sessionId, path)
+            if (modeRef.current === 'live') scheduleLivePreview()
           }
         }),
         keymap.of([
@@ -563,6 +597,8 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       // The flash's clear timer must not fire against a destroyed view.
       if (flashTimerRef.current !== undefined) clearTimeout(flashTimerRef.current)
       flashTimerRef.current = undefined
+      if (livePreviewTimer !== undefined) window.clearTimeout(livePreviewTimer)
+      livePreviewTimer = undefined
     }
     // The keymap's save() reads live refs; scope/path are stable for a
     // tab's lifetime, and the dark flip is handled by the reconfigure
@@ -596,7 +632,10 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   // two edges that re-seat the tab body, and the edit surface has no reload to
   // hide behind (unlike the preview, which reloads deliberately).
   useLayoutEffect(() => {
-    if (mode !== 'edit') return
+    // The live layer edits in place, so it needs the same re-seat the plain
+    // edit mode does (raw source and the live layer both keep the editor on
+    // screen; only the rendered preview swaps it out).
+    if (mode === 'preview') return
     restoreEditScroll()
   }, [saveState, gitKinds, mode])
 
@@ -670,10 +709,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     if (view === null) return
     const key = `${path}#${line}`
     if (landedAtRef.current === key) return
-    // A markdown/html/jsonl file opens in a preview, which has no source lines
-    // to put a cursor on. The reference asked for source, so land in the
-    // editor; the key is NOT recorded yet, so the re-run after the flip jumps.
-    if ((markdown || html || jsonl) && mode === 'preview') {
+    // A markdown/html/jsonl file opens in a rendered surface, which has no
+    // source lines to put a cursor on. The reference asked for source, so land
+    // in the editor — raw source, not the live layer: a citation points at
+    // markdown lines, and those are only unambiguous without the hiding.
+    if ((markdown || html || jsonl) && mode !== 'edit') {
       setMode('edit')
       return
     }
@@ -738,6 +778,15 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     if (view === null || themeComp === null) return
     view.dispatch({ effects: themeComp.reconfigure(dark) })
   }, [dark])
+
+  // The live layer follows the mode: switching to the rendered preview or to
+  // raw source removes it in place — same compartment pattern as the theme and
+  // gutter flips, so the document, undo history and scroll survive.
+  useEffect(() => {
+    const view = viewRef.current
+    if (view === null) return
+    setLivePreview(view, mode === 'live')
+  }, [mode, content, path])
 
   // Language switch: re-resolve the search panel copy in place. CodeMirror
   // reads the `phrases` facet when it builds the panel, so the compartment
@@ -877,7 +926,12 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         setDraft(live)
         setSaveState('idle')
       } else {
-        setDraft(null)
+        // Live mode keeps the rendered preview one flip away: dropping the
+        // draft would snap it back to the previous bytes until the host's save
+        // reload lands. Hold the saved text until the fresh content arrives
+        // (content === draft keeps the preview's follow-the-draft effect from
+        // resetting it, and the reload collapses it to null).
+        setDraft(modeRef.current === 'live' ? text : null)
         setDirty(false)
         setSaveState('saved')
         // Saved: nothing is unsaved any more, so the durable backup must not
@@ -961,7 +1015,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   // temporarily collapses the container and clamps scrollTop to 0). Restored
   // in a before-paint layout effect so the user never sees the top flash.
   useLayoutEffect(() => {
-    if (mode !== 'preview') return
+    if (!previewActive) return
     const el = mdRef.current
     if (el === null || previewScrollRef.current <= 0) return
     if (el.scrollHeight <= el.clientHeight) return
@@ -969,7 +1023,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     restoringRef.current = true
     el.scrollTop = previewScrollRef.current
     requestAnimationFrame(() => { restoringRef.current = false })
-  }, [mode, previewMdText])
+  }, [previewActive, mode, previewMdText])
 
   /** The preview source with the local link destinations prepared for the
    *  host delegate (see {@link rewriteLocalMarkdownLinks}; the split renderer
@@ -981,18 +1035,19 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd)
     : previewMdText
   /** md/mermaid block split for the preview (mermaid fences lift out). Split
-   *  only in preview mode: edit-mode keystrokes must not re-scan the source. */
+   *  only while a rendered surface is on screen: edit-mode keystrokes must not
+   *  re-scan the source. */
   const mdBlocks = useMemo(
-    () => (markdown && mode === 'preview' ? splitMermaidBlocks(previewMdText) : []),
-    [markdown, mode, previewMdText],
+    () => (markdown && previewActive ? splitMermaidBlocks(previewMdText) : []),
+    [markdown, previewActive, previewMdText],
   )
   /** Raw-HTML analysis (block runs lifted out + inline gate). Non-null for
    *  every markdown preview, so the render below always takes the split
    *  renderer. The legacy single-pass branches are dead in the current
    *  wiring. */
   const htmlInfo = useMemo(
-    () => (markdown && mode === 'preview' ? analyzeMarkdownHtml(previewMdText) : null),
-    [markdown, mode, previewMdText],
+    () => (markdown && previewActive ? analyzeMarkdownHtml(previewMdText) : null),
+    [markdown, previewActive, previewMdText],
   )
   const hasMermaid = useMemo(
     () => htmlInfo !== null
@@ -1089,7 +1144,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const lastToolbarRef = useRef('')
   useEffect(() => {
     if (!hostToolbar) return
-    const state: EditorToolbarState = { modes: toggleable, mode, dirty, editable, ...(readOnly ? { largeFile: true } : {}), saveState }
+    const state: EditorToolbarState = { modes: toggleable, mode, live: markdown && editable, dirty, editable, ...(readOnly ? { largeFile: true } : {}), saveState }
     const key = JSON.stringify(state)
     if (lastToolbarRef.current === key) return
     lastToolbarRef.current = key
@@ -1130,8 +1185,12 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           <Tabs
             className={css.editorModeToggle}
             value={mode}
-            ariaLabel={`${t('preview')} / ${t('edit')}`}
-            options={[{ value: 'preview', label: t('preview') }, { value: 'edit', label: t('edit') }]}
+            ariaLabel={`${t('preview')} / ${t('liveView')} / ${t('edit')}`}
+            options={[
+              { value: 'preview', label: t('preview') },
+              ...(markdown ? [{ value: 'live', label: t('liveView'), title: t('liveViewHint') }] : []),
+              { value: 'edit', label: t('edit') },
+            ]}
             onChange={(next) => { setMode(next as ViewMode) }}
           />
         )}
@@ -1175,6 +1234,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
               </button>
             </div>
           )}
+          {/* The CodeMirror host stays in the same DOM slot in every mode: its
+              mount effect only depends on the document, so re-parenting it on
+              a mode flip would destroy the view (and the reader's scroll and
+              undo history with it). Hidden — not unmounted — behind the
+              rendered preview, shown in raw source and in the live layer. */}
           <div
             className={clsx(css.editorCm, showingPreview && css.editorCmHidden)}
             ref={hostRef}

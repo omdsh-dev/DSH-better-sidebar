@@ -253,6 +253,8 @@ export const fr: Record<string, string> = {
   preview: 'Aperçu',
   toc: 'Sommaire',
   edit: 'Modifier',
+  liveView: 'Direct',
+  liveViewHint: 'Rendu pendant la frappe : titres, gras et tableaux en ligne, la ligne du curseur garde son markdown',
   mermaidError: 'Échec du rendu Mermaid',
   mermaidZoomIn: 'Agrandir',
   mermaidZoomOut: 'Réduire',

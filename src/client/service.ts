@@ -403,11 +403,22 @@ export interface FileViewerProps {
   onReload?: () => void
 }
 
+/**
+ * Which surface a text editor shows: the rendered preview, the raw source
+ * editor, or `live` — the editor with markdown rendered in place (headings,
+ * emphasis, quotes, lists) and the syntax marks revealed only on the lines the
+ * caret touches, the way Typora and Obsidian's live preview behave.
+ */
+export type EditorViewMode = 'preview' | 'edit' | 'live'
+
 /** The toolbar state a text editor reports to the host's merged-mode header. */
 export interface EditorToolbarState {
   /** Whether the preview/edit mode toggle applies (markdown / html / jsonl). */
   modes: boolean
-  mode: 'preview' | 'edit'
+  mode: EditorViewMode
+  /** Whether `live` is offered: markdown rendered in place, only when the
+   *  document is editable. */
+  live?: boolean
   dirty: boolean
   /** Whether saving applies (an editable document was loaded). */
   editable: boolean
@@ -421,7 +432,7 @@ export interface EditorToolbarState {
 
 /** The commands the host's merged-mode header sends back to the viewer. */
 export interface EditorToolbarControls {
-  setMode(mode: 'preview' | 'edit'): void
+  setMode(mode: EditorViewMode): void
   save(): void
   /**
    * Open the viewer's find panel (the header's magnifier). OPTIONAL: a viewer

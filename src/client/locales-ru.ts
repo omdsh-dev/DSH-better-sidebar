@@ -257,6 +257,8 @@ export const ru: Record<string, string> = {
   preview: 'Предпросмотр',
   toc: 'Оглавление',
   edit: 'Изменить',
+  liveView: 'Живой',
+  liveViewHint: 'Рендеринг во время набора: заголовки, жирный текст и таблицы сразу, строка курсора сохраняет разметку',
   mermaidError: 'Сбой рендеринга Mermaid',
   mermaidZoomIn: 'Приблизить',
   mermaidZoomOut: 'Отдалить',
