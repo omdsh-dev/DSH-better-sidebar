@@ -4,6 +4,10 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- 🏷️ **Public Tasks agent card badges**: plugins can use `ctx.betterSidebar.registerAgentCardBadge` to add inline badges to real session cards in graph and tree views, with disposal on unload and no custom Sidebar bundle.
+
 ### v0.35.1
 
 - 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
