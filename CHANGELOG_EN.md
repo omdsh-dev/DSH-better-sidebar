@@ -4,6 +4,11 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### 未发布
+
+- 🩹 **The side-chat "Install and enable" button works on DSH 0.3.0**: the 0.3 Remote gateway validates the argument COUNT, so `pluginManager/listBundles` rejects a zero-argument call with `expected 1 argument(s), got 0` even though its options parameter is optional — the button was stuck on "Install failed". It now passes an empty options object per the 0.3 calling convention, with a test pinning the argument.
+  - 🧪 Tests: `tests/sidechat/sidechat-install.spec.ts` asserts `listBundles` receives `{}`.
+
 ### v0.34.0
 
 - 🖱️ **Every file viewer can be refreshed manually** ([#501](https://github.com/omdsh-dev/DSH-better-sidebar/pull/501), @huaruoji): the refresh button used to appear only for text viewers that hoisted a toolbar (Markdown / HTML / code), leaving PDF, image and binary-download previews with no way to reload. It now hides only on the path-less empty tab, so an on-disk update is one click away; the unsaved-draft confirmation for text editing is unchanged.

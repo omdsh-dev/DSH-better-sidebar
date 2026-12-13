@@ -43,7 +43,13 @@ interface ChangeResult {
 
 /** The client plugin-manager Remote namespace (mounted by the Plugins panel). */
 interface PluginManagerRemote {
-  listBundles(): Promise<RemoteResult<readonly BundleInfo[]>>
+  /**
+   * The `options` object is optional in 0.3.0's declaration, but the Remote
+   * gateway counts PARAMETERS and rejects a zero-argument call even when the
+   * object is optional ("expected 1 argument(s), got 0"), so callers must pass
+   * an empty object.
+   */
+  listBundles(options?: { readonly names?: readonly string[] }): Promise<RemoteResult<readonly BundleInfo[]>>
   installBundle(spec: string, options?: {
     enabled?: boolean
     expected?: { readonly name: string; readonly version: string }
@@ -120,7 +126,7 @@ export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSide
   if (manager === undefined) return { kind: 'failed', message: 'plugin-manager-unavailable' }
   let bundles: readonly BundleInfo[]
   try {
-    const listed = await manager.listBundles()
+    const listed = await manager.listBundles({})
     if (!listed.ok) return { kind: 'failed', message: listed.error.code ?? 'list-failed' }
     bundles = listed.value
   } catch (error) {
