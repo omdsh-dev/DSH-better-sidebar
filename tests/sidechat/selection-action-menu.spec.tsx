@@ -175,3 +175,26 @@ it('keeps a touch-opened flyout past the mouse hover-grace timeout', async () =>
   })
   expect(document.querySelector('[data-selection-submenu-panel]')).not.toBeNull()
 })
+
+it('anchors below bottom edge for a multi-line selection near the top and above top edge when room exists', () => {
+  Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true })
+  // Selection near top (lines 15..23 at y=40..220): must anchor below 220, never at 40 over the lines.
+  mount(undefined, { left: 180, top: 40, bottom: 220 })
+  let menu = document.querySelector<HTMLElement>('[data-clue-selection-menu]')!
+  expect(menu.style.top).toBe('220px')
+  expect(menu.className).toContain('menuBelow')
+  root!.unmount(); root = undefined
+
+  // Selection in the middle (y=320..520): plenty of room above 320, so anchor above selTop.
+  mount(undefined, { left: 180, top: 320, bottom: 520 })
+  menu = document.querySelector<HTMLElement>('[data-clue-selection-menu]')!
+  expect(menu.style.top).toBe('320px')
+  expect(menu.className).not.toContain('menuBelow')
+  root!.unmount(); root = undefined
+
+  // Full-viewport selection (y=10..750): stays inside viewport rather than clipping above y=0.
+  mount(undefined, { left: 180, top: 10, bottom: 750 })
+  menu = document.querySelector<HTMLElement>('[data-clue-selection-menu]')!
+  expect(parseFloat(menu.style.top)).toBeGreaterThanOrEqual(8)
+  expect(menu.className).toContain('menuBelow')
+})

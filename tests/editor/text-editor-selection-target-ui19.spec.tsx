@@ -176,3 +176,43 @@ it('keeps the CodeMirror action menu open when focus moves into its controls', a
   expect(document.querySelector('[data-clue-selection-menu]')).not.toBeNull()
   expect(document.activeElement?.getAttribute('data-clue-selection-action')).toBe('rewrite')
 })
+
+it('suppresses the CodeMirror selection menu during a pointer drag and anchors outside the full multi-line bounds on release', async () => {
+  Object.defineProperty(window, 'innerHeight', { value: 768, configurable: true })
+  vi.spyOn(EditorView.prototype, 'coordsAtPos').mockImplementation((pos: number) => (
+    pos <= 5
+      ? { left: 40, right: 240, top: 40, bottom: 60 }
+      : { left: 40, right: 240, top: 200, bottom: 220 }
+  ))
+  const ctx = context()
+  root = renderRoot(createElement(TextEditor, {
+    ...fileProps(ctx, '/repo/note.ts'),
+    viewerId: 'code',
+    content: 'line one\nline two\nline three\nline four',
+    scope: { sessionId: 's', cwd: '/repo' },
+    resolveSelectionTarget: () => target(ctx, 's', '/repo/note.ts'),
+  }))
+  await flush()
+  const cmEditor = root.container.querySelector<HTMLElement>('.cm-editor')!
+  const editorHost = cmEditor.parentElement!
+  const editor = EditorView.findFromDOM(cmEditor)!
+
+  // Start a primary pointer drag and sweep across multiple lines: menu must stay hidden mid-drag.
+  act(() => {
+    editor.focus()
+    editorHost.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    editor.dispatch({ selection: { anchor: 0, head: 24 } })
+  })
+  await flush()
+  expect(document.querySelector('[data-clue-selection-menu]')).toBeNull()
+
+  // Release pointer: menu appears below the entire selection band (bottom=220), never covering lines 40..220.
+  act(() => {
+    window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }))
+  })
+  await flush()
+  const menu = document.querySelector<HTMLElement>('[data-clue-selection-menu]')!
+  expect(menu).not.toBeNull()
+  expect(menu.style.top).toBe('220px')
+  expect(menu.className).toContain('menuBelow')
+})

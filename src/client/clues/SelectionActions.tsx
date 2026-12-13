@@ -257,6 +257,8 @@ interface SelectionActionMenuProps {
   readonly writable?: boolean
   readonly left: number
   readonly top: number
+  /** Lower viewport edge of the selection band; prevents below-placement from covering multi-line selections. */
+  readonly bottom?: number
   readonly onInsert?: ClueSelectionInsertHandler
   onClose?(): void
   /** The hook's whole-surface ref, so its outside-click guard keeps the menu. */
@@ -269,7 +271,7 @@ interface SelectionActionMenuProps {
  * cannot drift between surfaces.
  */
 export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode {
-  const { workspaceId, sessionId, resource, selection, insert, left, top } = props
+  const { workspaceId, sessionId, resource, selection, insert, left, top, bottom } = props
   const settings = useSelectionMenuSettings()
   const viewport = useViewportSize()
   const [submenu, setSubmenu] = useState(false)
@@ -380,11 +382,27 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       setBusy(null)
     }
   }
-  const menuTop = Math.min(top, viewport.height - 56)
-  const belowHeight = Math.max(0, viewport.height - menuTop - 16)
-  const aboveHeight = Math.max(0, menuTop - 16)
-  const placeBelow = aboveHeight < 320 && belowHeight > aboveHeight
-  const availableHeight = Math.max(48, placeBelow ? belowHeight : aboveHeight)
+  const selTop = Math.max(8, Math.min(top, viewport.height - 56))
+  const selBottom = Math.max(selTop, Math.min(bottom ?? top, viewport.height - 8))
+  const aboveHeight = Math.max(0, selTop - 16)
+  const belowHeight = Math.max(0, viewport.height - selBottom - 16)
+  const desiredHeight = translation === null ? 160 : 320
+  const fullViewportSelection = aboveHeight < 64 && belowHeight < 64
+  const placeBelow = fullViewportSelection
+    || (aboveHeight < desiredHeight && (belowHeight >= desiredHeight || belowHeight > aboveHeight))
+  const menuTop = fullViewportSelection
+    ? Math.max(8, viewport.height - Math.min(desiredHeight, viewport.height - 16) - 8)
+    : placeBelow
+      ? Math.min(selBottom, viewport.height - 56)
+      : selTop
+  const availableHeight = Math.max(
+    48,
+    fullViewportSelection
+      ? viewport.height - menuTop - 16
+      : placeBelow
+        ? belowHeight
+        : aboveHeight,
+  )
   const width = Math.min(translation === null ? 220 : 320, Math.max(0, viewport.width - 16))
   const menuLeft = Math.min(Math.max(left, width / 2 + 8), viewport.width - width / 2 - 8)
   const flyoutWidth = Math.min(180, Math.max(0, viewport.width - 16))
@@ -533,10 +551,12 @@ export function ResourceSelectionActions(props: ResourceSelectionActionsProps): 
     const range = selection.getRangeAt(0)
     const rect = typeof range.getBoundingClientRect === 'function'
       ? range.getBoundingClientRect()
-      : { left: 0, top: 0, width: 0 }
+      : { left: 0, top: 0, bottom: 0, width: 0 }
     if (point !== undefined && point.button !== 0 && !Array.from(range.getClientRects()).some(box =>
       point.clientX >= box.left && point.clientX <= box.right && point.clientY >= box.top && point.clientY <= box.bottom)) return false
-    popup.show(text, point?.clientX ?? rect.left + rect.width / 2, point?.clientY ?? rect.top, text)
+    const anchorTop = point?.clientY ?? rect.top
+    const anchorBottom = point?.clientY ?? rect.bottom
+    popup.show(text, point?.clientX ?? rect.left + rect.width / 2, anchorTop, text, anchorBottom)
     return true
   }
 
@@ -572,6 +592,7 @@ export function ResourceSelectionActions(props: ResourceSelectionActionsProps): 
             ...(comment === undefined ? {} : { comment }),
             left: popup.popup.left,
             top: popup.popup.top,
+            bottom: popup.popup.bottom,
             ...(onInsert === undefined ? {} : { onInsert }),
             onClose: () => { popup.hide() },
             containerRef: popup.popupRef,

@@ -431,6 +431,74 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     const gitComp = new CmGitGutterCompartment()
     gitCompRef.current = gitComp
     const restored = restoreDraftBackup()
+    // Track active primary pointer drags inside CodeMirror so the selection
+    // menu never pops up mid-drag over the text being swept; once the button
+    // releases, anchor outside the full [sel.from, sel.to] vertical bounds.
+    let draggingSelection = false
+    const showCodeMirrorSelectionPopup = (cmView: CodeMirrorView): void => {
+      if (!cmView.hasFocus) {
+        if (selectionPopup.popupRef.current?.contains(document.activeElement)) return
+        selectionPopup.hide()
+        return
+      }
+      const sel = cmView.state.selection.main
+      if (sel.empty) {
+        selectionPopup.hide()
+        return
+      }
+      const text = cmView.state.sliceDoc(sel.from, sel.to)
+      if (text.trim() === '') {
+        selectionPopup.hide()
+        return
+      }
+      const fromRect = cmView.coordsAtPos(sel.from)
+      const toRect = cmView.coordsAtPos(sel.to)
+      const startRect = fromRect ?? toRect
+      const endRect = toRect ?? fromRect
+      if (startRect === null || endRect === null) {
+        selectionPopup.hide()
+        return
+      }
+      const scrollerRect = cmView.scrollDOM.getBoundingClientRect()
+      const rawTop = Math.min(startRect.top, endRect.top) - window.scrollY
+      const rawBottom = Math.max(startRect.bottom, endRect.bottom) - window.scrollY
+      const hasScrollerBox = scrollerRect.height > 0
+      const selTop = hasScrollerBox ? Math.max(rawTop, scrollerRect.top) : rawTop
+      const selBottom = hasScrollerBox ? Math.min(rawBottom, scrollerRect.bottom) : rawBottom
+      const headRect = cmView.coordsAtPos(sel.head) ?? endRect
+      const doc = cmView.state.doc
+      const lines = {
+        start: doc.lineAt(sel.from).number,
+        end: doc.lineAt(sel.to).number,
+      }
+      setSelectionActionTarget(resolverRef.current?.())
+      selectionPopup.show(
+        selectionInsertOf(path, scope.cwd, lines, text),
+        headRect.left - window.scrollX + (headRect.right - headRect.left) / 2,
+        selTop,
+        text,
+        Math.max(selTop, selBottom),
+      )
+    }
+    const selectionPopupEnabled = viewerId === 'code' || viewerId === 'markdown' || viewerId === 'jsonl'
+    const onWindowPointerUp = (): void => {
+      window.removeEventListener('mouseup', onWindowPointerUp)
+      window.removeEventListener('pointercancel', onWindowPointerUp)
+      if (!draggingSelection) return
+      draggingSelection = false
+      const cmView = viewRef.current
+      if (cmView !== null && selectionPopupEnabled) showCodeMirrorSelectionPopup(cmView)
+    }
+    const onHostPointerDown = (event: globalThis.MouseEvent): void => {
+      if (event.button !== 0) return
+      draggingSelection = true
+      selectionPopup.hide()
+      window.addEventListener('mouseup', onWindowPointerUp)
+      window.addEventListener('pointercancel', onWindowPointerUp)
+    }
+    if (selectionPopupEnabled) {
+      host.addEventListener('mousedown', onHostPointerDown)
+    }
     const state = EditorState.create({
       doc: restored ?? content,
       extensions: [
@@ -477,48 +545,18 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         // selection anchors the floating "add to conversation" button above
         // its head. Scrolling (geometry/viewport change) or losing focus
         // hides it; typing collapses the selection and hides it too.
-        ...(viewerId === 'code' || viewerId === 'markdown' || viewerId === 'jsonl' ? [
+        ...(selectionPopupEnabled ? [
           CodeMirrorView.updateListener.of((update) => {
             if (update.geometryChanged || update.viewportChanged) {
               selectionPopup.hide()
               return
             }
-            if (!update.view.hasFocus) {
-              // Menu controls take focus deliberately; keep the captured selection.
-              if (selectionPopup.popupRef.current?.contains(document.activeElement)) return
+            if (draggingSelection) {
               selectionPopup.hide()
               return
             }
             if (!(update.selectionSet || update.docChanged || update.focusChanged)) return
-            const sel = update.state.selection.main
-            if (sel.empty) {
-              selectionPopup.hide()
-              return
-            }
-            const text = update.state.sliceDoc(sel.from, sel.to)
-            if (text.trim() === '') {
-              selectionPopup.hide()
-              return
-            }
-            // Page coordinates (the document root may scroll); the popup is
-            // position:fixed, so convert to viewport coordinates.
-            const rect = update.view.coordsAtPos(sel.head)
-            if (rect === null) {
-              selectionPopup.hide()
-              return
-            }
-            const doc = update.state.doc
-            const lines = {
-              start: doc.lineAt(sel.from).number,
-              end: doc.lineAt(sel.to).number,
-            }
-            setSelectionActionTarget(resolverRef.current?.())
-            selectionPopup.show(
-              selectionInsertOf(path, scope.cwd, lines, text),
-              rect.left - window.scrollX + (rect.right - rect.left) / 2,
-              rect.top - window.scrollY,
-              text,
-            )
+            showCodeMirrorSelectionPopup(update.view)
           }),
         ] : []),
       ],
@@ -551,6 +589,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
     return () => {
+      if (selectionPopupEnabled) {
+        host.removeEventListener('mousedown', onHostPointerDown)
+        window.removeEventListener('mouseup', onWindowPointerUp)
+        window.removeEventListener('pointercancel', onWindowPointerUp)
+      }
       scroller.removeEventListener('scroll', onScroll)
       // The throttled entry may still be pending: write it while this view
       // (the only reader of its text) is still alive.
@@ -1053,6 +1096,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       rect.left + rect.width / 2,
       rect.top,
       text,
+      rect.bottom,
     )
   }
   const editable = content !== undefined
@@ -1282,6 +1326,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
               {...(selectionActionTarget.comment === undefined ? {} : { comment: selectionActionTarget.comment })}
               left={selectionPopup.popup.left}
               top={selectionPopup.popup.top}
+              bottom={selectionPopup.popup.bottom}
               onInsert={selectionActionInsert}
               onClose={() => { selectionPopup.hide() }}
               containerRef={selectionPopup.popupRef}
@@ -1294,6 +1339,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
               writable={false}
               left={selectionPopup.popup.left}
               top={selectionPopup.popup.top}
+              bottom={selectionPopup.popup.bottom}
               onInsert={selectionActionInsert}
               onClose={() => { selectionPopup.hide() }}
               containerRef={selectionPopup.popupRef}
