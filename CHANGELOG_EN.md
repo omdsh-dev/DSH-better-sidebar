@@ -4,6 +4,10 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### v0.35.1
+
+- 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
+
 ### v0.35.0
 
 - 🩹 **Selection action popover no longer covers multi-line drag selections**: CodeMirror previously opened the floating menu mid-drag and anchored it to a single point (`sel.head` or only the top edge `top`). Dragging downward across multiple lines or flipping to below-placement near the top of the viewport placed the menu directly over the selected text. The menu now stays hidden while dragging and anchors outside the full `[top, bottom]` vertical bounds (clamped to the visible editor scroller) on release — strictly above the selection when room exists, strictly below its bottom edge otherwise — across CodeMirror, Markdown preview, and Clues surfaces.

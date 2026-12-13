@@ -2,6 +2,10 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### v0.35.1
+
+- 📣 **全渠道介绍口径与插件元数据同步更新**：统一 npm（`package.json`）、GitHub About、中英文 README 以及 DSH 客户端插件市场详情页（`locale/*.json` 与 `detail/DETAIL*.md`）的描述，聚焦 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并补齐 v0.35 全套功能说明与客户端界面安装指引。
+
 ### v0.35.0
 
 - 🩹 **划选操作浮窗不再遮挡多行拖拽选区**：此前在 CodeMirror 编辑器中拖拽选区时会边拖边弹出操作菜单，且菜单仅锚定在 `sel.head` 单点或选区顶部 `top` 边缘；当选区靠近视口上方触发下方展开（`menuBelow`）或向下多行拖拽时，浮窗会直接压在被选中的文本行上。现在拖拽期间保持浮窗隐藏，松手后再按选区完整纵向区间 `[top, bottom]`（并对编辑器滚动区可见范围裁剪）定位——上方空间足够时贴选区上缘上方展开，否则贴选区下缘下方展开，Markdown 预览与线索文档正文一并同步，不再遮挡已选文字。

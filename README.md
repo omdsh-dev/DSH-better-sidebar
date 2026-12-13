@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./icon.svg" width="56" height="56" alt="dsh-better-sidebar icon" />
   <h1>dsh-better-sidebar</h1>
-  <p><b>A customizable dual workbench for DeepSeek Harness (DSH): native right sidebar + bottom workbench, with <code>ctx.betterSidebar</code> open to every plugin</b></p>
+  <p><b>A genuinely better sidebar &amp; bottom workbench for DeepSeek Harness — an out-of-the-box dev workbench, deeply customizable with one-click fallback to official tabs</b></p>
 
   <p>
     <a href="https://www.npmjs.com/package/dsh-better-sidebar"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-better-sidebar" /></a>
@@ -102,7 +102,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 ## 🚀 Installation
 
 **Option 1 · In-app UI (recommended)**
-- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@0.35.0`** (or `dsh-better-sidebar@latest`), and confirm.
+- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@0.35.1`** (or `dsh-better-sidebar@latest`), and confirm.
 
 **Option 2 · CLI**
 
@@ -114,7 +114,7 @@ Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with y
 
 > [!IMPORTANT]
 > **Match the plugin version to your DSH host line.**
-> - **v0.35.0 requires DSH `0.3.0-rc.1+`** (`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`, Cordis `4.2.0`).
+> - **v0.35.1 requires DSH `0.3.0-rc.1+`** (`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`, Cordis `4.2.0`).
 > - Hosts on **DSH `0.2.3-alpha.4+`** must pin `dsh-better-sidebar@0.34.0-alpha.4`.
 > - Hosts on **DSH `0.2.2-rc.3+`** must pin `dsh-better-sidebar@0.33.0`.
 > - A `0.x` semver caret never spans a minor version, so one build serves one host line. Upgrade DSH or pin the exact version from the matrix below.
@@ -124,7 +124,7 @@ Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with y
 
 | Your DSH version | Install command |
 | --- | --- |
-| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.35.0` |
+| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.35.1` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
@@ -149,14 +149,14 @@ Always pin **exact versions** for older hosts (`latest` advances with each new s
 
 ```text
 Install the dsh-better-sidebar plugin (a dual-workbench sidebar for DSH):
-1. Confirm DSH is 0.3.0-rc.1 or newer, then run: dsh plugin --profile web add dsh-better-sidebar@0.35.0
+1. Confirm DSH is 0.3.0-rc.1 or newer, then run: dsh plugin --profile web add dsh-better-sidebar@0.35.1
 2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards.
 If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
 ```
 
 **One-line script** — clone this repo and run:
-- macOS / Linux / Windows Git Bash: `bash scripts/install.sh 0.35.0`
-- Native Windows PowerShell: `./scripts/install.ps1 -Version 0.35.0`
+- macOS / Linux / Windows Git Bash: `bash scripts/install.sh 0.35.1`
+- Native Windows PowerShell: `./scripts/install.ps1 -Version 0.35.1`
 
 **Updating**: re-run the install command for your host line, then hard-refresh the browser.
 
@@ -171,11 +171,11 @@ If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bette
 | `minimum release age` / version younger than 24h | The release is less than 24 hours old. Wait 24h or re-run (pnpm auto-adds `minimumReleaseAgeExclude`). |
 | "Profile directory not found" | Run `dsh web` once to initialize `~/.dsh/profiles/web`. |
 | Host dies on start: `DesktopHostFatalError: … required plugins did not activate / better-sidebar` | Stale `@deepseek-ai/dsh-*` copies in the profile's `package.json` / overrides shadow the host installation. Verify with `node ~/.dsh/profiles/web/node_modules/dsh-better-sidebar/scripts/check-profile-host-tree.mjs ~/.dsh/profiles/web`, remove `@deepseek-ai/dsh-*` from profile `package.json` / overrides, run `pnpm install`, and restart. |
-| Tasks tab shows only `Cannot read properties of undefined (reading 'map')` and Retry | Plugin **≤0.30.1** on **DSH 0.2.2+**: `agentTeam` moved `members` to `subagentCatalog`. Upgrade to `v0.33.0` (0.2.2-rc.3+) or `v0.35.0` (0.3.0-rc.1+). See [#1169](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1169). |
+| Tasks tab shows only `Cannot read properties of undefined (reading 'map')` and Retry | Plugin **≤0.30.1** on **DSH 0.2.2+**: `agentTeam` moved `members` to `subagentCatalog`. Upgrade to `v0.33.0` (0.2.2-rc.3+) or `v0.35.1` (0.3.0-rc.1+). See [#1169](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1169). |
 | **Two sidebars** on the page | Double mounting. Remove legacy manual `- insert: ... better-sidebar ...` lines from `~/.dsh/profiles/web/cordis.patch.yml`. Aggregate packages mounting under a different id are auto-yielded. |
 | Settings values gone after upgrade | Since DSH 0.1.7, preferences live on the plugin's mount row (`better-sidebar`); legacy `settings.yaml` values migrate once on first start without overwriting newer values. |
 | Terminal unavailable | Terminals are provided by **DSH itself** (no PTY shipped in this plugin); "host provides no terminal capability" means no terminal controller is mounted in this deployment. |
-| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.35.0`. |
+| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.35.1`. |
 
 </details>
 
@@ -185,15 +185,15 @@ If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bette
 
 > Full item-by-item history: [CHANGELOG.md](./CHANGELOG.md) (authoritative ZH) · [CHANGELOG_EN.md](./CHANGELOG_EN.md) · [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)
 
+### v0.35.1 — Updated Product Positioning & Package Metadata
+- **Unified positioning across npm, GitHub, README, and in-app Plugins page**: repositioned Better Sidebar as a genuinely better, out-of-the-box dev workbench for DeepSeek Harness (deeply customizable with one-click fallback to official tabs), and refreshed `package.json`, `locale/*.json`, and `detail/DETAIL*.md` to match the full v0.35 feature set.
+
 ### v0.35.0 — Selection Popover Overlap Fix & Milestone Polish
 - **Selection menu no longer covers drag selections**: suppressed mid-drag popups in CodeMirror and anchored `SelectionActionMenu` outside the full `[top, bottom]` vertical selection bounds (strictly above or strictly below) across CodeMirror, Markdown preview, and Clues.
 - **Refreshed docs & visuals**: 8 fresh DSH 0.3.0-rc.1 screenshots, tighter feature overview, highlighted customization entry points, and synced ecosystem catalog.
 
-### v0.34.1 — Side-Chat Install Fix
-- **Fixed one-click official side-chat install on DSH 0.3.0**: passes `{}` to `pluginManager/listBundles` to satisfy the 0.3 Remote gateway's strict argument-count validation.
-
-### v0.34.0 — DSH 0.3.0-rc.1 · Clues Hub · Enhanced Timeline · Official Side Chat
-- **DSH 0.3.0-rc.1 support**: all 14 DSH peers and `engines.dsh` move to `>=0.3.0-rc.1 <0.4.0` (Cordis `4.2.0`), with desktop file actions migrated to `remote.desktopFiles`.
+### v0.34.0 / v0.34.1 — DSH 0.3.0-rc.1 · Clues Hub · Enhanced Timeline · Official Side Chat
+- **DSH 0.3.0-rc.1 support**: all 14 DSH peers and `engines.dsh` move to `>=0.3.0-rc.1 <0.4.0` (Cordis `4.2.0`), with desktop file actions migrated to `remote.desktopFiles` and side-chat one-click install fixed on DSH 0.3.0.
 - **Major features**: Clues Hub (Local / Feishu / GitHub + `.cluepack` + inline LLM translate/rewrite), Enhanced Timeline takeover, Official Side Chat backend, resizable Git stack + in-place discard + revision file viewer, universal viewer refresh, file-tree toolbar/dock hooks, unified flat UI kit, **40–51ms → 1.6–4.2ms** streaming style recalc, and **60fps** resident frame-loop cap.
 
 ---
