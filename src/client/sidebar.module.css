@@ -1850,6 +1850,12 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
   color: var(--dsw-alias-label-tertiary);
 }
 
+.mdliveCheck {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+
 .mdliveRule {
   border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
@@ -1860,6 +1866,29 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 
 .mdliveFenceMark {
   color: var(--dsw-alias-label-tertiary);
+}
+
+.mdliveTableWrap {
+  padding: 2px 0;
+  overflow-x: auto;
+  cursor: text;
+}
+
+.mdliveTable {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.mdliveTable th,
+.mdliveTable td {
+  padding: 3px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  vertical-align: top;
+}
+
+.mdliveTable th {
+  font-weight: 600;
+  background: var(--dsw-alias-bg-layer-2);
 }
 
 /* The highlighter paints every token span with its palette class (`.ͼ*`), and a

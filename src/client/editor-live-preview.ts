@@ -112,13 +112,169 @@ class BulletWidget extends WidgetType {
 
 const BULLET = new BulletWidget()
 
+/** A GFM task box that writes `[ ]` / `[x]` back into the source. */
+class TaskWidget extends WidgetType {
+  constructor(readonly checked: boolean, readonly at: number) {
+    super()
+  }
+
+  eq(other: TaskWidget): boolean {
+    return other.checked === this.checked && other.at === this.at
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const box = document.createElement('input')
+    box.type = 'checkbox'
+    box.className = styleOf('mdliveCheck')
+    box.checked = this.checked
+    box.addEventListener('mousedown', (event) => { event.preventDefault() })
+    box.addEventListener('click', (event) => {
+      event.preventDefault()
+      view.dispatch({
+        changes: { from: this.at, to: this.at + 3, insert: this.checked ? '[ ]' : '[x]' },
+      })
+    })
+    return box
+  }
+
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
+interface ParsedTable {
+  header: string[]
+  rows: string[][]
+  aligns: ('' | 'left' | 'center' | 'right')[]
+}
+
+/** Split a table row on its unescaped pipes. */
+function cells(line: string): string[] {
+  const body = line.replace(/^\s*\|/, '').replace(/\|\s*$/, '')
+  const out: string[] = []
+  let current = ''
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i]
+    if (ch === '\\' && body[i + 1] === '|') {
+      current += '|'
+      i += 1
+      continue
+    }
+    if (ch === '|') {
+      out.push(current.trim())
+      current = ''
+      continue
+    }
+    current += ch
+  }
+  out.push(current.trim())
+  return out
+}
+
+/** A GFM table block, or null when the lines are not one. */
+function parseTable(source: string): ParsedTable | null {
+  const lines = source.split('\n').filter(line => line.trim() !== '')
+  if (lines.length < 2) return null
+  const [headerLine, alignLine] = lines
+  if (headerLine === undefined || alignLine === undefined) return null
+  if (!/^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/.test(alignLine)) return null
+  const header = cells(headerLine)
+  const aligns = cells(alignLine).map((cell) => {
+    const left = cell.startsWith(':')
+    const right = cell.endsWith(':')
+    if (left && right) return 'center' as const
+    if (right) return 'right' as const
+    if (left) return 'left' as const
+    return '' as const
+  })
+  const rows = lines.slice(2).map(cells)
+  if (header.length === 0) return null
+  return { header, rows, aligns }
+}
+
+/** Basic inline markdown inside a cell: `**bold**`, `*em*`, `` `code` ``. */
+function inlineInto(target: HTMLElement, text: string): void {
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
+  let last = 0
+  for (const match of text.matchAll(pattern)) {
+    const at = match.index ?? 0
+    if (at > last) target.appendChild(document.createTextNode(text.slice(last, at)))
+    const token = match[0]
+    const el = document.createElement(token.startsWith('**') ? 'strong' : token.startsWith('`') ? 'code' : 'em')
+    el.textContent = token.replace(/^\*\*|\*\*$/g, '').replace(/^[`*]|[`*]$/g, '')
+    target.appendChild(el)
+    last = at + token.length
+  }
+  if (last < text.length) target.appendChild(document.createTextNode(text.slice(last)))
+}
+
+/** A rendered table; clicking it drops the caret into the source instead. */
+class TableWidget extends WidgetType {
+  constructor(readonly source: string, readonly at: number) {
+    super()
+  }
+
+  eq(other: TableWidget): boolean {
+    return other.source === this.source && other.at === this.at
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const wrap = document.createElement('div')
+    wrap.className = styleOf('mdliveTableWrap')
+    const parsed = parseTable(this.source)
+    if (parsed === null) return wrap
+    const table = document.createElement('table')
+    table.className = styleOf('mdliveTable')
+    const head = document.createElement('thead')
+    const headRow = document.createElement('tr')
+    parsed.header.forEach((cell, index) => {
+      const th = document.createElement('th')
+      if (parsed.aligns[index] !== undefined && parsed.aligns[index] !== '') {
+        th.style.textAlign = parsed.aligns[index]
+      }
+      inlineInto(th, cell)
+      headRow.appendChild(th)
+    })
+    head.appendChild(headRow)
+    table.appendChild(head)
+    if (parsed.rows.length > 0) {
+      const body = document.createElement('tbody')
+      for (const row of parsed.rows) {
+        const tr = document.createElement('tr')
+        for (let index = 0; index < parsed.header.length; index += 1) {
+          const td = document.createElement('td')
+          const align = parsed.aligns[index]
+          if (align !== undefined && align !== '') {
+            td.style.textAlign = align
+          }
+          inlineInto(td, row[index] ?? '')
+          tr.appendChild(td)
+        }
+        body.appendChild(tr)
+      }
+      table.appendChild(body)
+    }
+    wrap.appendChild(table)
+    wrap.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      view.dispatch({ selection: { anchor: this.at } })
+      view.focus()
+    })
+    return wrap
+  }
+
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
 /** Build the decoration set for the whole document.
  *
- *  A StateField (not a ViewPlugin) is required because the set carries line
- *  decorations for the whole document rather than a viewport slice, and a later
- *  block-level element (the GFM table) cannot come from a plugin at all. The
- *  whole document is walked, so it is parsed eagerly up to a small time budget
- *  first. */
+ *  A StateField (not a ViewPlugin) is required: the rendered table is a BLOCK
+ *  widget, and CodeMirror refuses block decorations from plugins — the whole
+ *  set is dropped and nothing renders. The whole document is walked rather than
+ *  the viewport for the same reason (a state field has no viewport), so the
+ *  document is parsed eagerly up to a small time budget first. */
 function build(state: EditorState): DecorationSet {
   if (state.doc.lines > LIVE_MAX_LINES) return Decoration.none
   ensureSyntaxTree(state, state.doc.length, 60)
@@ -192,6 +348,13 @@ function build(state: EditorState): DecorationSet {
         }
         return
       }
+      if (name === 'TaskMarker') {
+        const text = state.doc.sliceString(node.from, node.to)
+        if (!touches(state, active, node.from, node.to) && /^\[[ xX]\]$/.test(text)) {
+          ranges.push(Decoration.replace({ widget: new TaskWidget(text !== '[ ]', node.from) }).range(node.from, node.to))
+        }
+        return
+      }
       if (name === 'HorizontalRule') {
         if (!touches(state, active, node.from, node.to)) {
           ranges.push(HIDDEN.range(node.from, node.to))
@@ -208,6 +371,19 @@ function build(state: EditorState): DecorationSet {
         // dimmed so the code inside reads as the content.
         ranges.push(markClass(styleOf('mdliveFenceMark')).range(node.from, node.to))
         return
+      }
+      if (name === 'Table') {
+        if (touches(state, active, node.from, node.to)) return
+        const source = state.doc.sliceString(node.from, node.to)
+        const line = state.doc.lineAt(node.from)
+        // A block widget must start and end on line boundaries: replace the
+        // whole table block, from the first line's start to the last line's end.
+        const lastLine = state.doc.lineAt(node.to)
+        if (line.from !== node.from || lastLine.to !== node.to) return
+        ranges.push(Decoration.replace({
+          widget: new TableWidget(source, node.from),
+          block: true,
+        }).range(node.from, node.to))
       }
     },
   })

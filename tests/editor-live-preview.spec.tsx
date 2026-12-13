@@ -5,10 +5,13 @@
  *  - `live` is a third editor mode next to `preview` and `edit`; markdown gets
  *    it, every other viewer does not, and the mode strip reports it through
  *    `EditorToolbarState.live` so the host header can offer the same tab;
- *  - choosing 实时 keeps ONE pane: headings, emphasis, quotes and bullets are
- *    rendered in place and the caret's own line keeps its Markdown source;
+ *  - choosing 实时 keeps ONE pane: headings, emphasis, quotes, bullets, GFM
+ *    tables and task boxes are rendered in place and the caret's own line
+ *    keeps its Markdown source;
  *  - the layer is a CodeMirror StateField (it decorates the whole document, not
- *    a viewport slice);
+ *    a viewport slice), which is also what lets a table be a BLOCK widget;
+ *  - a rendered table turns back into source on mousedown (the widget moves the
+ *    caret onto the block), and a task box writes `[x]` back into the source;
  *  - leaving the tab drops the layer and the document is untouched, so nothing
  *    is lost by looking.
  */
@@ -37,8 +40,14 @@ const DOCUMENT = [
   '',
   '> 引用一行',
   '',
+  '| 列 A | 列 B |',
+  '| --- | --- |',
+  '| 1 | 2 |',
+  '',
   '- 项目一',
   '- 项目二',
+  '- [ ] 待办',
+  '- [x] 已完成',
   '',
   '---',
   '',
@@ -137,8 +146,10 @@ describe('markdown live preview', () => {
     expect(heading!.textContent?.trim()).toBe('标题一')
 
     expect(rendered(host, 'mdliveStrong').length).toBeGreaterThan(0)
-    expect(rendered(host, 'mdliveBullet').length).toBe(2)
+    expect(rendered(host, 'mdliveBullet').length).toBe(4)
     expect(lineWith(host, 'mdliveQuote')).toBeDefined()
+    expect(rendered(host, 'mdliveTableWrap').length).toBe(1)
+    expect(rendered(host, 'mdliveCheck').length).toBe(2)
     // The source markers survive in the document, only their rendering hides.
     expect(view.state.doc.toString()).toContain('**粗体**')
   })
@@ -160,6 +171,45 @@ describe('markdown live preview', () => {
 
     caret(view, PARK)
     expect(lineWith(host, 'mdliveH1')!.textContent?.trim()).toBe('标题一')
+  })
+
+  it('turns a rendered table back into source when clicked', () => {
+    const { view } = mount()
+    const host = openLive()
+    caret(view, PARK)
+    const wrap = rendered(host, 'mdliveTableWrap')[0]
+    expect(wrap).toBeDefined()
+
+    // While rendered the block widget REPLACES its source lines: the row of
+    // dashes is nowhere in the editor.
+    const sourceRows = (): string[] => [...host.querySelectorAll<HTMLElement>('.cm-line')]
+      .map(line => line.textContent ?? '')
+      .filter(text => text.includes('| --- |'))
+    expect(sourceRows()).toHaveLength(0)
+
+    act(() => {
+      wrap!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    })
+
+    // Clicking drops the caret onto the block, which is the only way back to
+    // editing a table without leaving the mode.
+    expect(host.querySelectorAll('table').length).toBe(0)
+    expect(sourceRows()).toHaveLength(1)
+  })
+
+  it('renders task boxes and writes the toggle back into the document', () => {
+    const { host, view } = mount()
+    const live = openLive()
+    caret(view, PARK)
+    const boxes = [...live.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    expect(boxes.length).toBe(2)
+    expect(boxes.map(box => box.checked)).toEqual([false, true])
+
+    act(() => { boxes[0]!.click() })
+
+    // The mark changes in the source; the document is the single truth.
+    expect(view.state.doc.toString()).toContain('- [x] 待办')
+    expect(host.querySelectorAll('input[type="checkbox"]').length).toBe(2)
   })
 
   it('offers 预览 / 实时 / 编辑 for markdown and no mode strip for other viewers', () => {
@@ -231,6 +281,6 @@ describe('markdown live preview', () => {
     expect(live).toBeDefined()
     act(() => { live!.click() })
     expect(lineWith(container!, 'mdliveH1')).toBeDefined()
-    expect(rendered(container!, 'mdliveBullet').length).toBe(2)
+    expect(rendered(container!, 'mdliveBullet').length).toBe(4)
   })
 })
