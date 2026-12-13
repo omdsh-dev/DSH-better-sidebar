@@ -2,6 +2,12 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### v0.35.0
+
+- 🩹 **划选操作浮窗不再遮挡多行拖拽选区**：此前在 CodeMirror 编辑器中拖拽选区时会边拖边弹出操作菜单，且菜单仅锚定在 `sel.head` 单点或选区顶部 `top` 边缘；当选区靠近视口上方触发下方展开（`menuBelow`）或向下多行拖拽时，浮窗会直接压在被选中的文本行上。现在拖拽期间保持浮窗隐藏，松手后再按选区完整纵向区间 `[top, bottom]`（并对编辑器滚动区可见范围裁剪）定位——上方空间足够时贴选区上缘上方展开，否则贴选区下缘下方展开，Markdown 预览与线索文档正文一并同步，不再遮挡已选文字。
+  - 🧪 测试：`tests/sidechat/selection-action-menu.spec.tsx` 覆盖顶部多行选区下锚、中部选区上锚与全屏选区防裁切；`tests/editor/text-editor-selection-target-ui19.spec.tsx` 覆盖 CodeMirror 拖拽过程抑制弹窗与松手后按完整多行下缘定位。
+- 📚 **README 与发布日志全面焕新**：撤下旧版演示视频，重拍全套 8 张适配 DSH 0.3.0-rc.1 的新版截图（主页主图改为多层级运行中子代理 + 任务拓扑），精简核心功能介绍、突出双模式文件树 / 拖拽上传 / 多选压缩下载与高度自定义设置入口，并同步补全内置生态插件目录。
+
 ### v0.34.1
 
 - 🩹 **侧边对话页的「安装并启用官方插件」按钮在 DSH 0.3.0 上可用**：0.3 的 Remote 网关按参数个数校验，`pluginManager/listBundles` 的 options 虽然声明为可选，但零参数调用会被拒绝并报 `expected 1 argument(s), got 0`，于是按钮永远停在「Install failed」。现在按 0.3 的调用约定传空对象，并加用例钉住实参。
