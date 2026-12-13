@@ -101,11 +101,16 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # 要求 DSH 0.3.0-rc.1
 
 ## 🚀 安装与版本匹配
 
+**方式一 · 客户端界面安装（推荐）**
+- 打开 **左侧边栏 → `插件` → 右上角「添加插件」**，输入 **`dsh-better-sidebar@0.35.0`**（或 `dsh-better-sidebar@latest`）即可安装。
+
+**方式二 · 命令行安装**
+
 ```sh
 dsh plugin --profile web add dsh-better-sidebar@latest
 ```
 
-装完按 **Cmd/Ctrl + Shift + R** 硬刷新浏览器即可（命令中的 `web` 换成你实际使用的 profile 名）。
+装完按 **Cmd/Ctrl + Shift + R** 硬刷新浏览器即可（命令行中的 `web` 换成你实际使用的 profile 名）。
 
 > [!IMPORTANT]
 > **插件版本必须与 DSH 宿主线严格匹配：**
