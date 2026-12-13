@@ -101,6 +101,11 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 
 ## 🚀 Installation
 
+**Option 1 · In-app UI (recommended)**
+- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@0.35.0`** (or `dsh-better-sidebar@latest`), and confirm.
+
+**Option 2 · CLI**
+
 ```sh
 dsh plugin --profile web add dsh-better-sidebar@latest
 ```
