@@ -14,6 +14,7 @@
  * renders the controls instead.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { livePreviewExtension, setLivePreview } from './editor-live-preview.ts'
 import clsx from 'clsx'
@@ -67,6 +68,37 @@ import css from './sidebar.module.css'
 /** Previewable files: rendered output, raw source, or markdown rendered in
  *  place while you type (the Typora/Obsidian "live preview" single pane). */
 type ViewMode = EditorViewMode
+
+/**
+ * The reader's text size, one setting for the whole app (a comfort setting,
+ * not a per-document one). Persisted in localStorage because a pane that
+ * forgets the size on every tab switch defeats the point of setting it; the
+ * property itself rides the viewer root, so the editor and the rendered
+ * preview scale together (see `--editor-font-size` in sidebar.module.css).
+ */
+const EDITOR_FONT_KEY = 'dsh-better-sidebar:editor-font'
+export const EDITOR_FONT_MIN = 11
+export const EDITOR_FONT_MAX = 28
+export const EDITOR_FONT_DEFAULT = 13
+/** How long the "14px" badge stays up after one zoom step. */
+const FONT_HINT_MS = 1200
+
+/** One zoom request, clamped into the supported band (fractional or NaN input
+ *  from a stored value never lands on a broken size). */
+export function clampEditorFont(px: number): number {
+  if (!Number.isFinite(px)) return EDITOR_FONT_DEFAULT
+  return Math.min(EDITOR_FONT_MAX, Math.max(EDITOR_FONT_MIN, Math.round(px)))
+}
+
+/** The persisted size; an absent or unreadable entry falls back to 13px. */
+function storedEditorFont(): number {
+  try {
+    const raw = window.localStorage.getItem(EDITOR_FONT_KEY)
+    return raw === null ? EDITOR_FONT_DEFAULT : clampEditorFont(Number(raw))
+  } catch {
+    return EDITOR_FONT_DEFAULT
+  }
+}
 
 /**
  * The popup's payload: the built-in reference chip #1052 already minted PLUS
@@ -177,6 +209,15 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   /** The save was refused because the file changed on disk (fs-conflict). */
   const [conflict, setConflict] = useState(false)
   const hostRef = useRef<HTMLDivElement>(null)
+  /** The viewer's outermost box: it carries `--editor-font-size`, so the code
+   *  surface AND the rendered preview inherit one zoom step. */
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [fontPx, setFontPx] = useState<number>(storedEditorFont)
+  /** The size badge shown for a moment after one zoom step (null = hidden). */
+  const [fontHint, setFontHint] = useState<number | null>(null)
+  const fontHintTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** The live size, readable from listeners installed once per mount. */
+  const fontRef = useRef<number>(fontPx)
   const viewRef = useRef<CodeMirrorView | null>(null)
   /** The landing flash's self-clear timer (one per editor; see the landing
    *  effect and the view's unmount cleanup). */
@@ -357,6 +398,54 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     modeRef.current = mode
   }, [mode])
 
+  /** One zoom step: clamp, remember, persist, and flash the new size. Reads the
+   *  size through a ref so the wheel listener and the keymap (both installed
+   *  once) never act on a stale render's value. */
+  const applyFont = useCallback((next: number): void => {
+    const value = clampEditorFont(next)
+    fontRef.current = value
+    setFontPx(value)
+    setFontHint(value)
+    if (fontHintTimerRef.current !== undefined) clearTimeout(fontHintTimerRef.current)
+    fontHintTimerRef.current = setTimeout(() => {
+      setFontHint(null)
+      fontHintTimerRef.current = undefined
+    }, FONT_HINT_MS)
+    try {
+      window.localStorage.setItem(EDITOR_FONT_KEY, String(value))
+    } catch {
+      // Storage refused (private mode, quota): the size still applies here.
+    }
+  }, [])
+
+  // Ctrl+Shift+wheel zooms the text. Bound to the viewer root (not the editor)
+  // so the rendered preview zooms too, and non-passive so the event does not
+  // also scroll the pane.
+  useEffect(() => {
+    const root = rootRef.current
+    if (root === null) return
+    const onWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey || !event.shiftKey || event.deltaY === 0) return
+      event.preventDefault()
+      applyFont(fontRef.current + (event.deltaY < 0 ? 1 : -1))
+    }
+    root.addEventListener('wheel', onWheel, { passive: false })
+    return () => { root.removeEventListener('wheel', onWheel) }
+  }, [applyFont, largeFile])
+
+  // The badge's timer must not fire into an unmounted component.
+  useEffect(() => () => {
+    if (fontHintTimerRef.current !== undefined) clearTimeout(fontHintTimerRef.current)
+  }, [])
+
+  // CodeMirror caches line heights: a font-size change repaints on its own but
+  // its height map (caret placement, scroll-into-view) is only re-measured when
+  // asked, so every zoom step requests one.
+  useEffect(() => {
+    fontRef.current = fontPx
+    viewRef.current?.requestMeasure()
+  }, [fontPx])
+
   // A new file (tab switch) starts clean: fresh preview mode, no draft.
   useEffect(() => {
     setMode('preview')
@@ -502,6 +591,22 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
             key: 'Mod-s',
             preventDefault: true,
             run: () => { save(); return true },
+          },
+          // Same zoom step as Ctrl+Shift+wheel, for keyboards. Mod-0 resets.
+          {
+            key: 'Mod-=',
+            preventDefault: true,
+            run: () => { applyFont(fontRef.current + 1); return true },
+          },
+          {
+            key: 'Mod--',
+            preventDefault: true,
+            run: () => { applyFont(fontRef.current - 1); return true },
+          },
+          {
+            key: 'Mod-0',
+            preventDefault: true,
+            run: () => { applyFont(EDITOR_FONT_DEFAULT); return true },
           },
           ...defaultKeymap,
           ...historyKeymap,
@@ -1178,7 +1283,12 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   }
 
   return (
-    <>
+    <div
+      className={css.editor}
+      ref={rootRef}
+      style={{ '--editor-font-size': `${fontPx}px` } as CSSProperties}
+    >
+      {fontHint !== null && <span className={css.editorFontBadge}>{fontHint}px</span>}
       {!hostToolbar && (
       <div className={css.editorHeader}>
         {toggleable && (
@@ -1372,6 +1482,6 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
             />,
         document.body,
       )}
-    </>
+    </div>
   )
 }

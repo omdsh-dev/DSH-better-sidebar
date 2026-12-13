@@ -18,7 +18,9 @@ import { ONE_DARK, ONE_LIGHT } from './one-dark-palette.ts'
 export const cmSurfaceTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '13px',
+    // One zoom step for the whole viewer: TextEditor sets this property on the
+    // viewer root (Ctrl+Shift+wheel, Mod-= / Mod-- / Mod-0).
+    fontSize: 'var(--editor-font-size, 13px)',
     backgroundColor: 'transparent',
     color: 'var(--dsw-alias-label-primary)',
   },
