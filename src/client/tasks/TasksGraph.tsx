@@ -57,6 +57,7 @@ import {
   foldTally, TaskLine, WorkflowGlyph, workflowMeta,
 } from './TasksShared.tsx'
 import { CardBar, CardTop, type CardKind } from './TasksCard.tsx'
+import { agentCardSessionId, type AgentCardBadgeComponent } from '../agent-card-badges.tsx'
 import { localeSignature, t } from '../locales/index.ts'
 import { LoadingIndicator } from '../ui/index.ts'
 import css from './graph-canvas.module.css'
@@ -128,6 +129,7 @@ interface PhaseFrame {
 }
 
 export interface TasksGraphProps {
+  AgentCardBadges?: AgentCardBadgeComponent
   nodes: readonly TasksNode[]
   folded: boolean
   /** Re-fit trigger: the topology root id (a reroot re-centers). */
@@ -666,7 +668,7 @@ export function TasksGraph(props: TasksGraphProps): ReactNode {
             if (node.kind === 'workflow') {
               return renderWorkflowNode(node, style, onWorkflowInfo, clickAllowed)
             }
-            return renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFoldNode)
+            return renderAgentNode(node, style, onNodeInfo, onOpenTask, clickAllowed, onFoldNode, props.AgentCardBadges)
           })}
         </div>
         <div className={cardCss.controls} data-graph-controls>
@@ -716,6 +718,7 @@ function renderAgentNode(
   onOpenTask: (taskId: string, anchor: HTMLElement) => void,
   clickAllowed: () => boolean,
   onFold?: (node: TasksAgentNode) => void,
+  AgentCardBadges?: AgentCardBadgeComponent,
 ): ReactNode {
   const settled = node.state === 'done' || node.state === 'error'
   return (
@@ -741,6 +744,7 @@ function renderAgentNode(
       }}
     >
       <AgentCardContents
+        {...(AgentCardBadges === undefined ? {} : { AgentCardBadges })}
         key={localeSignature()}
         node={node}
         onOpenTask={onOpenTask}
@@ -752,11 +756,13 @@ function renderAgentNode(
 
 /** Position changes do not rebuild the card's text, badges or task controls. */
 const AgentCardContents = memo(function AgentCardContents(props: {
+  AgentCardBadges?: AgentCardBadgeComponent
   node: TasksAgentNode
   onOpenTask: (taskId: string, anchor: HTMLElement) => void
   onFold: ((node: TasksAgentNode) => void) | undefined
 }): ReactNode {
-  const { node, onOpenTask, onFold } = props
+  const { node, onOpenTask, onFold, AgentCardBadges } = props
+  const badgeSessionId = agentCardSessionId(node)
   const settled = node.state === 'done' || node.state === 'error'
   /**
    * Whether this card offers its own fold chevron. A WAITING member counts:
@@ -788,6 +794,8 @@ const AgentCardContents = memo(function AgentCardContents(props: {
     <>
       <CardTop
         kind={agentCardKind(node)}
+        badges={AgentCardBadges !== undefined && badgeSessionId !== undefined
+          ? <AgentCardBadges sessionId={badgeSessionId} /> : null}
         depth={node.depth}
         {...(node.phase === undefined ? {} : { phase: node.phase })}
         {...(chip === undefined ? {} : { chip })}

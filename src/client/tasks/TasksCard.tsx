@@ -88,6 +88,7 @@ export function phaseClass(index: number): string | undefined {
 
 /** The top segment: the node's identity. */
 export function CardTop(props: {
+  badges?: ReactNode
   kind: CardKind
   /** Folded member count, for the aggregate's badge. */
   count?: number
@@ -139,6 +140,7 @@ export function CardTop(props: {
           </span>
         )}
         {chip !== undefined && chip !== '' && <span className={css.kindChip}>{chip}</span>}
+        {props.badges}
       </span>
       <span className={clsx(css.cardName, props.extraClass)} title={props.name}>{props.name}</span>
       {props.meta !== undefined && props.meta !== '' && (
