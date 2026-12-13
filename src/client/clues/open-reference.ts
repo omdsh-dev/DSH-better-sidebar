@@ -11,16 +11,16 @@
  * while the gesture is synchronous; the callback claims the gesture once the
  * published client service exists and a visible notice reports an unknown id.
  */
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService } from '../service.ts'
 import type { Clue } from '../../clues/types.ts'
 import { resolveWorkspaceIdForSession } from './workspace-id.ts'
-import { openClueDetailWindow } from './windows/detail.tsx'
-import { openPackManagementWindow } from './windows/pack.tsx'
-import { openClueCollectionForTarget } from './windows/collect.tsx'
+import { openClueDetailWindow } from './windows/Detail.tsx'
+import { openPackManagementWindow } from './windows/Pack.tsx'
+import { openClueCollectionForTarget } from './windows/Collect.tsx'
 import { notifyClue } from './notify.ts'
 import { insertClueReference, insertPackReference } from './insert.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 
 /** One reference activation from the composer (`kind` + stable id). */
 export interface ClueReferenceGesture {

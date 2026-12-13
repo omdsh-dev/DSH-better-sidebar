@@ -30,6 +30,7 @@
   cursor: pointer;
 }
 .buttonSm { min-height: var(--ds-sidebar-control-sm); padding: 2px 8px; font-size: 12px; }
+.buttonXs { min-height: 22px; padding: 1px 6px; font-size: 11px; line-height: 16px; gap: var(--ds-sidebar-space-1); }
 .buttonLabel { display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-sidebar-space-2); }
 .button:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--dsw-alias-interactive-bg-hover);
@@ -46,6 +47,20 @@
   color: var(--dsw-alias-label-primary-foreground);
 }
 .buttonGhost { border-color: transparent; }
+.buttonLink {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--dsw-alias-link);
+  text-decoration: none;
+}
+.buttonLink:hover:not(:disabled):not([aria-disabled='true']) {
+  background: transparent;
+  color: var(--dsw-alias-link);
+  text-decoration: underline;
+}
 .button:disabled, .button[aria-disabled='true'] { opacity: .4; cursor: default; }
 .button:focus-visible, .input:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
@@ -100,6 +115,12 @@
   width: var(--ds-sidebar-control-sm);
   height: var(--ds-sidebar-control-sm);
   border-radius: var(--ds-sidebar-radius);
+}
+
+.iconButtonXs {
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
 }
 
 .iconButton:hover:not(:disabled) {
@@ -264,6 +285,21 @@
   padding-bottom: 0;
   border-radius: var(--ds-sidebar-window-radius);
   background: var(--dsw-alias-bg-layer-1);
+}
+
+.dialogSm.dialogSm {
+  width: min(420px, calc(100vw - 32px));
+  max-width: 100%;
+}
+
+.dialogMd.dialogMd {
+  width: min(560px, calc(100vw - 32px));
+  max-width: 100%;
+}
+
+.dialogLg.dialogLg {
+  width: min(calc(var(--ds-sidebar-content-width) + var(--ds-sidebar-gutter) * 2), 100%);
+  max-width: 100%;
 }
 
 .confirmContent {

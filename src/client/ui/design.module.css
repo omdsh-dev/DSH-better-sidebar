@@ -1,4 +1,14 @@
-/** Plugin geometry inherits the active host palette, including custom skins. */
+/**
+ * Plugin geometry inherits the active host palette, including custom skins.
+ *
+ * Shadow policy:
+ * - In-flow surfaces, cards, toolbars, modals (`Modal`/`Dialog`), docked
+ *   drawers, and `FloatingWindow` MUST use `box-shadow: none` and separate
+ *   layers with `1px solid var(--dsw-alias-border-l1 | l2)` + surface fills.
+ * - Floating / portaled overlays, popovers, anchored cards, and toasts MAY use
+ *   `--ds-sidebar-shadow-floating` (`--dsw-shadow-lv2`) or
+ *   `--ds-sidebar-shadow-popover` (`--dsw-shadow-lv3`) — never literal colors.
+ */
 :global(:root) {
   --ds-sidebar-accent: var(--dsw-alias-state-business-primary);
   --ds-sidebar-success-ink: color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));
@@ -17,6 +27,8 @@
   --ds-sidebar-radius: 6px;
   --ds-sidebar-window-radius: 12px;
   --ds-sidebar-content-width: 800px;
+  --ds-sidebar-shadow-floating: var(--dsw-shadow-lv2);
+  --ds-sidebar-shadow-popover: var(--dsw-shadow-lv3);
 }
 
 /* Apply to every plugin surface and separately to its portaled content. */
@@ -24,6 +36,8 @@
   --ds-sidebar-accent: var(--dsw-alias-state-business-primary);
   --ds-sidebar-success-ink: color-mix(in srgb, var(--dsw-alias-state-success-primary) 62%, var(--dsw-alias-label-secondary));
   --ds-sidebar-success-fill: color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-secondary));
+  --ds-sidebar-shadow-floating: var(--dsw-shadow-lv2);
+  --ds-sidebar-shadow-popover: var(--dsw-shadow-lv3);
   --dsw-radius-sm: var(--ds-sidebar-radius);
   --dsw-radius-md: var(--ds-sidebar-radius);
   --dsw-radius-panel: var(--ds-sidebar-window-radius);

@@ -39,11 +39,11 @@ import { constants } from 'node:fs'
 import { access, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, posix, win32 } from 'node:path'
-import { listDirectory, invalidateDirectoryCache } from '../fs-tree.ts'
-import { searchFiles } from '../fs-search.ts'
-import { readPage, readText } from '../fs-read.ts'
-import { fileFormatOf, encodeText, restoreEol } from '../text-encoding.ts'
-import { MAX_EDITABLE_BYTES } from '../editor-limits.ts'
+import { listDirectory, invalidateDirectoryCache } from '../host/fs/fs-tree.ts'
+import { searchFiles } from '../host/fs/fs-search.ts'
+import { readPage, readText } from '../host/fs/fs-read.ts'
+import { fileFormatOf, encodeText, restoreEol } from '../host/fs/text-encoding.ts'
+import { MAX_EDITABLE_BYTES } from '../shared/editor-limits.ts'
 import {
   BUILTIN_SOURCE_IDS,
   ClueError,

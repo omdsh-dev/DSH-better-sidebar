@@ -4,15 +4,71 @@
 
 ### 未发布
 
+- **文件树支持折叠到父文件夹**（[#1363](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1363)）：右键嵌套目录可收起上一层可见目录，兼容紧凑目录链，其他分支及子目录的展开记录保留。
+
+### v0.35.1
+
+- 📣 **全渠道介绍口径与插件元数据同步更新**：统一 npm（`package.json`）、GitHub About、中英文 README 以及 DSH 客户端插件市场详情页（`locale/*.json` 与 `detail/DETAIL*.md`）的描述，聚焦 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并补齐 v0.35 全套功能说明与客户端界面安装指引。
+
+### v0.35.0
+
+- 🩹 **划选操作浮窗不再遮挡多行拖拽选区**：此前在 CodeMirror 编辑器中拖拽选区时会边拖边弹出操作菜单，且菜单仅锚定在 `sel.head` 单点或选区顶部 `top` 边缘；当选区靠近视口上方触发下方展开（`menuBelow`）或向下多行拖拽时，浮窗会直接压在被选中的文本行上。现在拖拽期间保持浮窗隐藏，松手后再按选区完整纵向区间 `[top, bottom]`（并对编辑器滚动区可见范围裁剪）定位——上方空间足够时贴选区上缘上方展开，否则贴选区下缘下方展开，Markdown 预览与线索文档正文一并同步，不再遮挡已选文字。
+  - 🧪 测试：`tests/sidechat/selection-action-menu.spec.tsx` 覆盖顶部多行选区下锚、中部选区上锚与全屏选区防裁切；`tests/editor/text-editor-selection-target-ui19.spec.tsx` 覆盖 CodeMirror 拖拽过程抑制弹窗与松手后按完整多行下缘定位。
+- 📚 **README 与发布日志全面焕新**：撤下旧版演示视频，重拍全套 8 张适配 DSH 0.3.0-rc.1 的新版截图（主页主图改为多层级运行中子代理 + 任务拓扑），精简核心功能介绍、突出双模式文件树 / 拖拽上传 / 多选压缩下载与高度自定义设置入口，并同步补全内置生态插件目录。
+
+### v0.34.1
+
+- 🩹 **侧边对话页的「安装并启用官方插件」按钮在 DSH 0.3.0 上可用**：0.3 的 Remote 网关按参数个数校验，`pluginManager/listBundles` 的 options 虽然声明为可选，但零参数调用会被拒绝并报 `expected 1 argument(s), got 0`，于是按钮永远停在「Install failed」。现在按 0.3 的调用约定传空对象，并加用例钉住实参。
+  - 🧪 测试：`tests/sidechat/sidechat-install.spec.ts` 断言 `listBundles` 收到 `{}`。
+
+### v0.34.0
+
+- 🖱️ **所有文件预览都能手动刷新**（[#501](https://github.com/omdsh-dev/DSH-better-sidebar/pull/501)，@huaruoji）：刷新按钮此前只在会向上报告 toolbar 的文本查看器（Markdown / HTML / 代码）出现，PDF、图片、二进制下载这类不挂 toolbar 的预览器没有任何重载入口。现在按钮只隐藏无路径的空态页签；磁盘上的文件更新后点一下就能重新读取，文本草稿的未保存确认逻辑不变。
+  - 🧪 测试：`tests/editor/editor-refresh.spec.tsx` 新增不报告 toolbar 的 viewer 用例——按钮渲染、不出现 Preview/Save 控件、点击后重新加载。
+
+- 🪟 **Windows + Git Bash / MSYS 的盘符路径能正确打开**（[#566](https://github.com/omdsh-dev/DSH-better-sidebar/pull/566)，@wang-kaopu）：`/e/project/foo.py`、`/c/Users/...` 这类 MSYS 写法此前被当成当前盘下的 `C:\e\...`，`realpath` 直接 ENOENT；现在映射为 `E:\project\foo.py` / `C:\Users\...`。WSL 会话保持更高优先级，`/tmp/...`、`/ab/...`、裸 `/e` 与非 Windows 平台行为不变。
+  - 🧪 测试：`tests/files/session-path.spec.ts` 覆盖大小写盘符、WSL 优先、非单字母路径不误判。
+
+- 🧪 **DSH 0.3.0-rc.1 适配**：14 条 DSH peer 与 `engines.dsh` 抬到 `0.3.0-rc.1`（`<0.4.0`），Cordis `4.2.0`、schemastery `3.20.0`、group/include `1.2.0`，CI 钉版、安装脚本、e2e 默认宿主与基线测试同步。桌面文件能力从 `remote.session` 迁到 0.3.0 的 `remote.desktopFiles`（`canOpen` / `applications` / `open`，按服务全名 `ctx.get('remote.desktopFiles')` 读取，嵌套读会命中 Cordis 注入闸门被吞成「无此能力」），「在外部应用打开 / 在文件管理器显示」恢复可用；`ArraySessionData` 改为绑定 `sessionData` 服务，detached 测试夹具传入显式 stand-in。侧边对话在 0.3 改由宿主会话面板承载，官方插件自带的 guide 卡片会被隐藏，统一走本插件的一键 fork（避免无轮次会话上卡在「正在打开对话…」）。这一版只服务 `0.3.0-rc.1+`，0.2.3-alpha.4 宿主请固定 v0.34.0-alpha.4。
+
+- 🎛️ **侧边对话输入框里的动作与宿主控件同一规格**：新建、切换、保存三个按钮从 26×26 / 14px 常规图标改成宿主 composer 次要控件的 32×28、8px 圆角、16px 中等字重图标，按钮之间也用宿主的 12px 间距，不再像一排缩小版控件；空间不够时仍折叠成一个「…」。保存动作的菜单图标同时换成宿主 primitives 的同一套字形。
+  - 🧪 测试：`tests/e2e/official-engine.e2e.ts` 钉住三个按钮 32×28 且图标 16×16。
+
+- 🩹 **文件右键菜单的「在应用中打开」不再出现两个箭头**：0.3.0 起宿主 `MenuRow` 会为带子菜单的行自己画右侧 chevron，插件旧代码又在标签里补了一个；现在标签只保留文字，箭头统一由宿主 primitive 负责。
+  - 🧪 测试：`tests/files/file-tree-open-in-app.spec.tsx` 断言该行只有一个 `chevron-right`。
+
+- 🎨 **全插件 UI 控件统一、平面视觉规范与巨石样式表拆分**：`src/client/ui/` 补齐 `Dialog`（尺寸档位/头部/警告态）、`ActionButton`（`link` 变体与 `xs` 尺寸）、`IconButton`（`xs` 尺寸）、`SelectMenu`（`sm` 紧凑档位与对齐）、`Tabs`（`underline` 下划线变体）、`TextInput` / `TextArea`（`sm` / `noDrag`）与 `SearchField`（内建 `onClear`），`MenuSurface` 默认携带 `role="menu"`。全插件消除裸 `<Modal>`、裸 `<select>`、裸 `role="menu"` 与分散的自定义按钮实现，统一流内纯平面（`box-shadow: none` 或 `inset` 边线）+ 浮层/弹出层 `--dsw-shadow-lv2/lv3`（`--ds-sidebar-shadow-floating/popover`）阴影分级策略，并将三大单文件样式表（`sidebar.module.css`、`tasks-graph.module.css`、`timeline.module.css`）按领域拆分，同时移除零散的非 token 自定义 CSS 变量。
+  - 🧪 测试：新增 `tests/contracts/ui-consistency.spec.ts` 门禁，锁定裸 `<Modal>` / 裸 `<select>` / 裸 `role="menu"`、`role="tablist"` 白名单、阴影 token 策略、自定义 CSS 变量白名单与单样式表行数上限。
+
+- 🧹 **清理历史死代码与过期导出子路径**：移除长期未使用的 `./client/api` 导出子路径、第三方 registry 打包渠道脚本与无调用的内部兼容层；外部插件公共服务面（`ctx.betterSidebar`、`dsh-better-sidebar` 与 `dsh-better-sidebar/client/service`）保持完全向后兼容。
+
+- 📁 **源码与测试按领域目录重组**：将 `src/` 整理为 `src/shared/`、`src/host/`、`src/client/<domain>/`，`tests/` 按领域归类并同步更新开发与接入文档，运行时行为不变。
+
+- 🏷️ **Git 面板分组标题的计数徽标恢复，并随位数自适应宽度**（[#1370](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1370)）：0.34 的分区堆叠重构后，分组标题的计数退化成了纯数字文本（`.countPill` 的徽标样式还在，但类名没有再挂上）。现在计数重新用上这个徽标，宽度也不再写死 20px：一位数仍是 20px 的方形徽标，二至四位数按内容撑开；左右内边距统一 4px，与同行 20px 图标按钮给 12px 图标留出的间距相同，数字水平、垂直都居中。
+  - 🧪 测试：`tests/git/changes-tab.spec.tsx` 新增 CSS 契约用例，钉住 `.countPill`、标题头恢复 12px 加粗无边框且没有 hover 底色，以及提交框的 focus 覆盖。
+  - 🖱️ 同源回归的标题头一并恢复 v0.33：12px 加粗主色文字、无边框、无 hover 底色，右侧动作与「全部暂存」只在 hover 时出现；折叠「提交图」保持整宽；单文件差异预览默认展开；底栏分支 / 同步控件左对齐并保留圆角。
+  - ⌨️ 提交框聚焦时不再在框内画第二圈 outline；提交图的分支选择箭头改为自带图标并留 8px 右侧内边距。
+  - 🧪 测试：`tests/git/changes-tab.spec.tsx` 新增 CSS 契约用例，钉住 `.countPill` 用 `min-width` + `padding` + `inline-flex` 居中而不是固定宽度，并钉住分组计数确实带着这个类。
+
+- ⚡ **高刷屏下常驻帧循环不再按面板刷新率跑**（[#1355](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1355)）：插件里唯一一条自调度的常驻 rAF 循环——宿主页面自己施加了页面级 transform 时启用的降级视口同步——此前每帧都跑，于是 300 Hz 屏上就是每秒 300 次 `getBoundingClientRect` 加一次祖先链 `getComputedStyle` 走查，渲染线程被强制布局占满、输入事件排在后面（中文输入法候选框要等一拍、字符成批涌出）。现在它跑在新的常驻循环守则 `createFrameLoop` 里：每秒至多 60 趟、页面隐藏时零趟、几何对齐后立刻停。挂载时的几何探针也不再因为面板晚一帧渲染就永久放弃（有界等待 120 帧）。一次性帧请求（拖拽合帧、布局后补测）与有界动画（任务卡 tween、图谱 glide）保持原样，高刷屏上的动画仍按面板刷新率播放。
+  - 🧪 测试：`tests/frame-loop.spec.ts` 用确定性帧驱动钉住节拍（300 Hz 下裸循环 300 趟/秒、守则 60 趟/秒；60 Hz 面板不变；144 Hz 取整成 48；隐藏时 0 趟）；`tests/steady-state.spec.tsx` 新增 rAF 站点清单与常驻循环归属清单，新增裸站点或把常驻循环改回裸 rAF 都会红。
+
+- 🩹 **设置读取完成前，右侧栏不再按默认值自行弹出**（[#923](https://github.com/omdsh-dev/DSH-better-sidebar/issues/923)）：两个「有新子代理 / 新后台任务时自动打开」开关的默认为开，而远程 / 平板客户端要等几秒才拿到设置文档；这段时间里任务列表一变，已经关掉开关的用户也会被无手势展开到任务管理页（1024 平板实测）。现在两条自动打开只在设置读取落地后才判断，读取期间的那次变化直接丢弃、不补开；读取失败仍按默认值回退。开关语义与宽窄屏行为不变；设置里这条开关的说明文案同步为「手机 / 平板 / 窄屏」。
+  - 🧪 测试：`tests/sidebar-auto-activation.spec.tsx` 新增「设置未就绪不激活」「未就绪的那次变化不补播」「就绪后仍按开关决定」三例；`tests/state.spec.ts` 钉住就绪标志只在真正应用设置文档后翻转。
+- 🧭 **设置「侧边栏内容」列出宿主注册的页面**（[#874](https://github.com/omdsh-dev/DSH-better-sidebar/issues/874)）：网格此前只枚举本插件自己的 tab 注册表，DSH 自带的终端 / 浏览器 / 文件页，以及第三方直接注册进宿主 `sidebarRightTabs` 的类型既不显示、也无从关闭，计数与右侧栏实际内容对不上。现在网格读取宿主注册表的 `entries()`，把不属于本插件的页面类型一并列出（宿主契约里声明了资源 glob 的是文件查看器，仍归「文件预览」一侧，不在这里充数；标题优先取该类型的开始页卡片，其次取它的页面地址标题，卡片标题抛错时退回 kind），把它们收进网格末尾一行默认折叠的「由 DSH 或其他插件注册」，展开才显示，并在展开区说明本插件无法在这里关闭；网格行距同时收紧。宿主注册表只有注册者能释放自己的 kind，没有按 kind 的可见性开关，DOM 层隐藏又发生在打开之后（快捷键 / 工具仍会打开），所以真正的关闭仍需宿主侧能力；「编辑器」卡片现在注明关闭后文件页由 DSH 自带实现接管。
+  - 🧪 测试：`tests/native-host-tabs.spec.ts` 覆盖过滤本插件注册与文件查看器类型、开始页卡片标题优先、页面地址兜底、标题抛错兜底与订阅生命周期；`tests/side-card-section.spec.tsx` 覆盖宿主清单默认折叠、只读卡片不增加开关、计数包含宿主类型与编辑器卡片说明；`tests/e2e/host-tabs-settings.e2e.ts` 在真实宿主上钉住宿主行出现、只读与插件行开关数。
+
 - 🩹 **Git 面板切换分支恢复可用**（[#1362](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1362)）：切分支此前调用 `git checkout --end-of-options <branch>`，而 `checkout` 并不实现这个哨兵——2.43.0 实测把两个操作数都当成 pathspec 拒绝，于是任何分支都切不过去。现在改用本来负责切分支、且支持该哨兵的 `git switch --end-of-options <branch>`；`-` 开头的分支名仍只作为操作数，不会被解析成选项。
   - 🧪 测试：新增 `tests/git-checkout.spec.ts` 钉住交给 git 的 argv——切分支必须是 `switch --end-of-options`，且 `-f` 仍排在哨兵之后；不依赖旧版 git 也能拦住回归。
-- **文件树支持折叠到父文件夹**（[#1363](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1363)）：右键嵌套目录可收起上一层可见目录，兼容紧凑目录链，其他分支及子目录的展开记录保留。
 
 - 🩹 **UTF-16/UTF-32 文件首次分页预览不再乱码**（[#1303](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1303)）：首次加载也按实际编码保留完整换行，后续页不会从半个字符开始；第一次打开与刷新后的内容保持一致。
 
 - **减少后台编辑器的布局开销**。原生编辑器页签隐藏时暂停插件的尺寸观察和布局测量，重新显示时恢复测量并保留未保存编辑。[#1311](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1311)
 
 - **开始页和侧栏卡片设置**现在可以显示第三方卡片提供的纯文本说明。某张卡片的说明无效或读取失败时，其余卡片仍可正常使用。[#1277](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1277)
+
+- ⚡ **流式输出时不再被一条 `:has()` 规则拖慢**（[#1365](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1365)）：底部工作台「宿主右侧栏全屏时收起」这条规则原来写成 `body:has([data-sidebar-right-panel="fullscreen"])`。`:has()` 的失效集合只能向上标脏，而 `body` 是任何一次 DOM 变更的祖先——于是流式输出的每一帧都要重新求值这条规则、并把工作台的后代重新匹配一遍：长会话下单次 DOM 变更的样式重算被抬到 40–51ms，同一页面删掉含 `:has()` 的规则后只剩 1.6–4.2ms（issue 实测）。现在 Shell 把宿主的全屏态镜像成 `<body data-dsh-sidebar-fullscreen>`，规则改成普通属性选择器，失效集回到 O(1)；任务行的终止确认态（`data-armed` 提到行上）与文件树相邻高亮行的合并（`explorerRowRevealedNext`）两处 `:has()` 也一并改成由渲染时已知的状态驱动。视觉不变，展开状态与交互语义照旧。
+  - 🧪 测试：`tests/right-panel-fullscreen.spec.ts` 覆盖全屏态的读取、跟随、只在答案变化时写与卸载摘标签；`tests/css-has-invalidation.spec.ts` 禁止任何 `:has()` 以 `body`/`html`/`#root` 为主语，并钉住三处替换的接线；`tests/file-tree-reveal-scroll.spec.tsx` 新增相邻高亮行合并三例；`tests/e2e/perf-style-recalc.e2e.ts` 在同一页面 A/B 量出「多一条文档级 `:has()`」的每次样式重算增量。
 
 - 🪟 **启动页「调整顺序」的箭头不再回弹，连点也能累积**（[#1339](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1339)）：此前每次按下箭头都立刻发一次设置写入，而一次写回要数秒；写回的响应（或随之而来的设置刷新）带的还是按下前的顺序，列表于是被那份旧文档覆盖回去，同一渲染里的多次连点又会算出同一个结果。现在按下先落到本地 store，连点在同一个渲染里也逐次累积；同一串连点合并成一次写入，写回只采纳文档的其余字段——本次对话框改的顺序、显隐、行数与开关始终以本地为准。设置路由 4–6 秒的往返属于宿主侧，另行跟踪。
   - 🧪 测试：`tests/native-guide.spec.tsx` 新增「连点累积并合并为一次写入」与「旧文档写回不回滚顺序」两例；`tests/guide-layout.spec.ts` 覆盖单步移动与越界边界。
@@ -33,6 +89,9 @@
   - 🧪 测试：`tests/changes-tab.spec.tsx` 覆盖文件清单、默认文件与行点击切换；`tests/git-commit-info.spec.ts` 覆盖提交元数据解析与真实仓库读取。
 
 - 🧾 **提交详情对每个提交都完整**：详情卡片以前只由 Git Graph 提供数据，从历史列表点开的提交会显示「未选择提交」，Graph 选中 A、预览 B 时还可能显示错位的详情。现在详情按当前预览的提交取数（Graph 已加载则直接复用，否则向宿主取 `git.commit-info`），并补上文件数与 `+n −m` 汇总。
+
+- 🗑️ **Git 面板「未暂存」行可以在原位放弃更改**（[#1371](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1371)）：每一行的动作按 VS Code 源代码管理的顺序排成一对——左边「放弃更改」，右边「暂存」。点左侧按钮只丢弃该文件的工作区改动（后端按索引还原，`git checkout -- <path>`），所以同一个文件已暂存的那一半原样保留；未经跟踪的新文件与冲突文件不给这个按钮（它们没有可还原的索引条目，交给 git 解析冲突）。放弃是破坏性且不可恢复的，因此一律先弹确认框、写明路径；取消则文件不动。
+  - 🧪 测试：`tests/git-scm.spec.tsx` 钉住行的动作顺序（左放弃 / 右暂存）、新文件与冲突行不出现该按钮、取消不写入、确认只调用 `git.discard` 且不附带任何暂存动作；真实宿主 lane 的 `tests/e2e/git-discard.e2e.ts` 在临时仓库里确认「已暂存的内容保留、未暂存部分被丢弃」。
 
 ### v0.34.0-alpha.4
 

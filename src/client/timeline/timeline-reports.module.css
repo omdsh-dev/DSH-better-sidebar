@@ -1,0 +1,585 @@
+/**
+ * Timeline structured 2-column chronicle stream (reports, milestones, discussions).
+ *
+ * Flat surface policy: in-flow report, milestone, and discussion cards carry
+ * `box-shadow: none` and separate via 1px `--dsw-alias-border-l1/l2`.
+ */
+
+/* ── Structured 2-Column Chronicle Stream ──────────────────────────────── */
+
+.reportsWrap {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.reportNotice {
+  margin: 8px 12px 0;
+}
+
+.reportToolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.reportSubToolbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.reportFeed {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 12px 16px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reportDayGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chronicleDayHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+
+.chronicleDayLabel {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.chronicleDayRule {
+  flex: 1;
+  height: 1px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.chronicleList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chronicleRow {
+  display: grid;
+  grid-template-columns: 42px 12px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.chronicleTimeCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: 6px;
+  gap: 2px;
+}
+
+.chronicleClock {
+  font: var(--dsw-font-xxxs-11);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+  line-height: 14px;
+}
+
+.chronicleSubTime {
+  font: var(--dsw-font-xxxs-11);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+  line-height: 13px;
+}
+
+.chronicleSpineCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 9px;
+}
+
+.chronicleMarker {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l3);
+}
+
+.chronicleMarkerReport {
+  background: var(--dsw-alias-label-secondary);
+}
+
+.chronicleMarkerMilestone {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--dsw-alias-state-business-primary);
+}
+
+.chronicleMarkerDiscussion {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 2px solid var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-bg-base);
+}
+
+.chronicleMarkerDone {
+  background: var(--ds-sidebar-success-fill);
+}
+
+.chronicleMarkerWarn {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.chronicleMarkerQuiet {
+  background: var(--dsw-alias-border-l2);
+}
+
+.chronicleSpineLine {
+  flex: 1;
+  width: 1px;
+  margin-top: 4px;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* Tier 1: Report Card (elevated bg-layer-1 + 1px border-l2) */
+.chronicleReportCard {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-layer-1);
+  overflow: hidden;
+}
+
+.flatEntryQuiet {
+  opacity: 0.65;
+}
+
+.chronicleReportMain {
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+
+.chronicleReportMain:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.chronicleReportMain:focus-visible,
+.chronicleDiscussionCard:focus-visible,
+.rollupFooterToggle:focus-visible,
+.rollupChildRow:focus-visible,
+.milestoneExpandBtn:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.chronicleCardHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  min-width: 0;
+}
+
+.chronicleCardKind {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.chronicleCardMeta {
+  margin-inline-start: auto;
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.chronicleCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+/* Calm neutral cadence ramp (15m → 1h → 4h) so semantic colors stay 100% status-only */
+.reportLevelBadge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxxs-strong-11);
+  font-variant-numeric: tabular-nums;
+}
+
+.reportLevelBadge[data-level='1'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.reportLevelBadge[data-level='2'],
+.reportLevelBadge[data-level='3'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary) 34%, var(--dsw-alias-border-l2));
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.flatBullets {
+  margin: 0;
+  padding-inline-start: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: var(--dsw-font-xxs-12);
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.flatBulletItem {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.flatAlertLine {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font: var(--dsw-font-xxxs-11);
+  line-height: 16px;
+}
+
+.flatAlertLine[data-tone='warn'] .flatAlertLabel {
+  color: var(--dsw-alias-state-warn-primary);
+  font-weight: 600;
+  flex: none;
+}
+
+.flatAlertLine[data-tone='info'] .flatAlertLabel {
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 600;
+  flex: none;
+}
+
+.flatAlertText {
+  color: var(--dsw-alias-label-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.flatRelatedLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 2px;
+  font: var(--dsw-font-xxxs-11);
+}
+
+.flatDotSep {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.flatTaskLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.flatTaskLink:hover {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.flatTaskLinkName {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flatTaskLinkDelta {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.flatMetaMuted {
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.chronicleRollupFooter {
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-base);
+}
+
+.rollupFooterToggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxxs-11);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.rollupFooterToggle:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.rollupFooterList {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 6px 6px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.rollupChildItem {
+  display: flex;
+  flex-direction: column;
+}
+
+.rollupNestedChildren {
+  border-inline-start: 1px solid var(--dsw-alias-border-l2);
+  margin-inline-start: 8px;
+}
+
+.rollupChildRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--ds-sidebar-radius);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.rollupChildRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.rollupChildClock {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.rollupChildCopy {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.compactChildChev {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* Tier 2: Task Milestone Block (lighter bg-base + 1px border-l1) */
+.chronicleMilestoneCard {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+}
+
+.chronicleMilestoneBody {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 10px 6px;
+  gap: 2px;
+}
+
+.flatMilestoneRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 4px;
+  margin: 0 -4px;
+  border: none;
+  border-radius: var(--ds-sidebar-radius);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.flatMilestoneRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.milestoneTaskTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxs-12);
+}
+
+.milestoneExpandBtn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: var(--ds-sidebar-radius);
+  background: transparent;
+  color: var(--dsw-alias-state-business-primary);
+  font: var(--dsw-font-xxxs-11);
+  cursor: pointer;
+}
+
+.milestoneExpandBtn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* Tier 3: Discussion Card */
+.chronicleDiscussionCard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.chronicleDiscussionCard:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.chronicleDiscIcon {
+  flex: none;
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.chronicleDiscTarget {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.flatDiscussionText {
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.flatDiscussionReply {
+  font: var(--dsw-font-xxxs-11);
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.timeGapRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 6px;
+}
+
+.timeGapLine {
+  flex: 1;
+  height: 1px;
+  background: var(--dsw-alias-border-l1);
+}
+
+.timeGapLabel {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}

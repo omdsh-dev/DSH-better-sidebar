@@ -14,16 +14,17 @@ import {
   IconPlusOutlineRegular,
   IconRefreshOutlineRegular, IconSparkleRegular, IconTrashOutlineRegular, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../../context-types.ts'
-import type { GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../api.ts'
-import { api, SidebarApiError } from '../api.ts'
-import { builtinFileIcon, builtinFolderIcon } from '../file-icons.tsx'
-import { usePolling } from '../use-polling.ts'
-import { baseName, relativeTo } from '../paths.ts'
-import { resolveSidebarPath } from '../paths.ts'
-import { isZh, t } from '../locales.ts'
+import type { Context } from '../../shared/context-types.ts'
+import type { GitGraphBranch, GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
+import { api, SidebarApiError } from '../shell/api.ts'
+import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
+import { usePolling } from '../shell/use-polling.ts'
+import { baseName, relativeTo } from '../explorer/paths.ts'
+import { resolveSidebarPath } from '../explorer/paths.ts'
+import { isZh, t } from '../locales/index.ts'
 import { GitGraphSection, type GraphDetailsSelection } from './GitGraphSection.tsx'
-import type { SidebarDiffRef } from '../state.ts'
+import { GraphBranchPicker, type GraphBranchValue } from './GraphBranchPicker.tsx'
+import type { SidebarDiffRef } from '../shell/state.ts'
 import { buildRepositoryLabels } from './repo-labels.ts'
 import { RepoSwitcher } from './RepoSwitcher.tsx'
 import {
@@ -189,6 +190,18 @@ const MINUS_ICON = <svg width={12} height={12} viewBox="0 0 16 16" fill="none" a
   <path d="M2 8H14" stroke="currentColor" strokeWidth={1} />
 </svg>
 
+// The unstaged row's discard affordance: VS Code's `$(discard)` undo arrow.
+// The host kit ships no discard glyph (its Trash already reads as "unstage" on
+// a staged row), so it is drawn to the SAME recipe the kit's own icons use: a
+// 16-unit grid whose ink spans 2..14, centered on both axes, with
+// `vector-effect="non-scaling-stroke"` and a one-pixel stroke. Without the
+// non-scaling stroke a 12px render thins the line to 0.75px, and the glyph then
+// reads smaller and lighter than the plus beside it.
+const DISCARD_ICON = <svg width={12} height={12} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+  <path vectorEffect="non-scaling-stroke" d="M6.7 2.1 2.9 5.9 6.7 9.7" stroke="currentColor" strokeWidth={1} strokeLinejoin="round" />
+  <path vectorEffect="non-scaling-stroke" d="M2.9 5.9H9.1A3.8 3.8 0 0 1 9.1 13.5H6.3" stroke="currentColor" strokeWidth={1} strokeLinecap="round" />
+</svg>
+
 /** The tree's indent guides: one hairline per level ABOVE the row (the group's
  *  own column carries no line), drawn in the same 12px column the old nested
  *  tree used to draw at — 17px for the first level, +12 per level — so a deep
@@ -264,7 +277,8 @@ function worktreeRefOf(
 }
 
 /** One changed file's row: the host's file artwork + porcelain letter + the
- *  file's own name + the trailing stage action (revealed on hover/focus).
+ *  file's own name + the trailing action pair — a discard (left) then the stage
+ *  / unstage, the Source Control order — revealed on hover/focus.
  *  The repo path is NOT repeated here: the tree already places this row under
  *  its directory, and the directory row spells that path out.
  *
@@ -283,9 +297,16 @@ const FileRow = memo(function FileRow(props: {
   onPreview: (node: ChangeFile, staged: boolean) => void
   onContextMenu: (event: MouseEvent, node: ChangeFile, staged: boolean) => void
   onToggleStage: (path: string, staged: boolean) => void
+  onDiscard: (node: ChangeFile) => void
 }): ReactNode {
   const { row: node, staged, busy, selected } = props
   const action = staged ? t('unstage') : t('stage')
+  // Only the WORKTREE side can be discarded, and only for a tracked path: the
+  // backend restores the path from the index (`git checkout -- <path>`), which
+  // is what leaves a partly staged file's staged half intact. An untracked path
+  // has no index entry to restore and an unmerged one is git's to resolve, so
+  // neither gets a button — a hidden control rather than one that always errors.
+  const discardable = !staged && !isUntrackedStatus(node.status) && node.status.tone !== 'conflict'
   return (
     <div className={css.row} style={{ paddingLeft: props.depth * 12 + 8 }} data-row={node.path} data-selected={selected ? 'true' : undefined}>
       <IndentGuides depth={props.depth} />
@@ -304,10 +325,20 @@ const FileRow = memo(function FileRow(props: {
             poll that answered different numbers re-renders this row with them. */}
         <LineCounts counts={node.counts} />
       </button>
+      {discardable && <IconButton
+        size="sm"
+        className={`${css.rowAction} ${css.rowDiscard}`}
+        disabled={busy}
+        data-action="discard"
+        label={t('discard')}
+        icon={DISCARD_ICON}
+        onClick={() => { props.onDiscard(node) }}
+      />}
       <IconButton
         size="sm"
         className={css.rowAction}
         disabled={busy}
+        data-action={staged ? 'unstage' : 'stage'}
         label={action}
         icon={staged ? MINUS_ICON : <IconPlusOutlineRegular size={12} />}
         onClick={() => { props.onToggleStage(node.path, staged) }}
@@ -442,6 +473,8 @@ export function GitLens(props: GitLensProps) {
    *  its own bounded page on each tick instead of duplicating status here. */
   const [graphRefresh, setGraphRefresh] = useState(0)
   const [changesOpen, setChangesOpen] = useState(true)
+  const [graphBranch, setGraphBranch] = useState<GraphBranchValue>({ mode: 'auto', ref: '' })
+  const [graphBranches, setGraphBranches] = useState<readonly GitGraphBranch[]>([])
   const [graphOpen, setGraphOpen] = useState(true)
   /** Section weights of the changes/graph stack; kept in memory, the Git page has no settings key yet. */
   const [sectionWeights, setSectionWeights] = useState<Record<string, number>>({})
@@ -951,6 +984,18 @@ export function GitLens(props: GitLensProps) {
     void runAction(pending.onConfirm)
   }
 
+  /** Arm the confirmation for one unstaged row's discard. The same dialog the
+   *  row menu arms: a destructive worktree write always asks first, and the
+   *  description names the path and says the change is not recoverable. */
+  const discardEntry = (node: ChangeFile): void => {
+    runConfirmed({
+      title: t('discardTitle'),
+      description: t('discardDesc', { path: node.path }),
+      confirmLabel: t('discard'),
+      onConfirm: () => api.gitDiscard(gitScopeNow(), node.path, selectedWorktree),
+    })
+  }
+
 
   /** Copy `text` to the clipboard (best-effort; no visual feedback needed — the menu closes). */
   const copy = (text: string): void => {
@@ -1054,6 +1099,7 @@ export function GitLens(props: GitLensProps) {
   const rowActions = useRef({
     preview: (_node: ChangeFile, _staged: boolean): void => { /* replaced below */ },
     stage: (_path: string, _staged: boolean, _merge?: boolean): void => { /* replaced below */ },
+    discard: (_node: ChangeFile): void => { /* replaced below */ },
   })
   useEffect(() => {
     rowActions.current = {
@@ -1061,6 +1107,7 @@ export function GitLens(props: GitLensProps) {
         onPreview(worktreeRefOf(node.path, isUntrackedStatus(node.status), staged, chosenPathRef.current, repoRootRef.current))
       },
       stage: (path, staged, merge) => { stageEntry(path, staged, merge) },
+      discard: (node) => { discardEntry(node) },
     }
   })
 
@@ -1070,6 +1117,9 @@ export function GitLens(props: GitLensProps) {
   }, [])
   const stagePath = useCallback((path: string, staged: boolean, merge = false): void => {
     rowActions.current.stage(path, staged, merge)
+  }, [])
+  const discardFile = useCallback((node: ChangeFile): void => {
+    rowActions.current.discard(node)
   }, [])
   const openRowMenu = useCallback((event: MouseEvent, node: ChangeFile, staged: boolean): void => {
     event.preventDefault()
@@ -1090,6 +1140,7 @@ export function GitLens(props: GitLensProps) {
       onPreview={previewFile}
       onContextMenu={openRowMenu}
       onToggleStage={stagePath}
+      onDiscard={discardFile}
     />
   )
 
@@ -1119,8 +1170,8 @@ export function GitLens(props: GitLensProps) {
     const totals = staged ? stagedTotal : merge ? undefined : unstagedTotal
     return (
       <div className={css.group} data-group={id}>
-        <WorkbenchSection title={label} open={open} onOpenChange={() => { toggleDir(key) }}
-          count={<span data-count={rows.length}>{rows.length.toLocaleString()}</span>}
+        <WorkbenchSection title={label} open={open} onOpenChange={() => { toggleDir(key) }} headerClassName={css.groupHeader}
+          count={<span className={css.countPill} data-count={rows.length}>{rows.length.toLocaleString()}</span>}
           actions={<>
             {totals !== undefined && totals.files > 0 && <PlusMinus additions={totals.additions} deletions={totals.deletions} note="group" />}
             <IconButton className={css.headerAction} size="sm" disabled={busy || suggesting}
@@ -1184,7 +1235,7 @@ export function GitLens(props: GitLensProps) {
                 weight: 2,
                 content: (
           <section className={css.changesSection} data-scm-section="changes">
-            <WorkbenchSection title={t('gitChanges')} open={changesOpen} onOpenChange={setChangesOpen} bodyClassName={css.changesBody}
+            <WorkbenchSection title={t('gitChanges')} open={changesOpen} onOpenChange={setChangesOpen} bodyClassName={css.changesBody} headerClassName={css.scmHeader}
               actions={<div className={css.scmActions}>
                 <IconButton size="sm" icon={<IconCheckOutlineRegular size={14} />} label={t('commit')}
                   disabled={!canCommit} onClick={commit} />
@@ -1261,11 +1312,18 @@ export function GitLens(props: GitLensProps) {
                 weight: 1,
                 content: (
 <section className={graphOpen ? css.graphSection : undefined} data-scm-section="graph">
-          <WorkbenchSection title={t('gitGraph')} open={graphOpen} onOpenChange={setGraphOpen}
+          <WorkbenchSection title={t('gitGraph')} open={graphOpen} onOpenChange={setGraphOpen} headerClassName={css.scmHeader}
+            actions={<GraphBranchPicker branches={graphBranches}
+              currentBranch={typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? snapshot.branch : undefined}
+              value={graphBranch} onChange={value => { setGraphBranch(value); props.onClearPreview?.() }} />}
             className={css.graphWorkbench} bodyClassName={css.graphArea}>
           {graphOpen && <div data-scm-graph className={css.graphArea}>
             <GitGraphSection
               scope={graphScope}
+              branch={graphBranch.mode === 'all' ? undefined
+                : graphBranch.mode === 'ref' ? graphBranch.ref
+                : typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? `refs/heads/${snapshot.branch}` : undefined}
+              onBranches={setGraphBranches}
               worktree={selectedWorktree}
               visible={visible && active && graphOpen}
               refreshTick={graphRefresh}

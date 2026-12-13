@@ -24,31 +24,40 @@ import css from './kit.module.css'
 
 type DataAttributes = { readonly [key: `data-${string}`]: string | number | boolean | undefined }
 
-/**
- * A 28px (`md`) or 24px (`sm`) square glyph button — the ONE icon button of
- * the plugin. Callers that need a pressed state pass `active`; the danger
- * tone only recolors the glyph/hover, never the geometry.
- */
-export const IconButton = forwardRef<HTMLButtonElement, Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'size'> & DataAttributes & {
+/** Props of {@link IconButton}. */
+export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'size'> & DataAttributes & {
   icon: ReactNode
   /** Accessible name; also the default hover title. */
   label: string
   title?: string
   onClick(event: MouseEvent<HTMLButtonElement>): void
-  size?: 'md' | 'sm'
+  size?: 'xs' | 'sm' | 'md'
   active?: boolean
   disabled?: boolean
   danger?: boolean
   className?: string | undefined
-}>(function IconButton(props, ref): ReactNode {
+}
+
+/**
+ * A 32px (`md`), 26px (`sm`), or 20px (`xs`) square glyph button — the ONE
+ * icon button of the plugin. Callers that need a pressed state pass `active`;
+ * the danger tone only recolors the glyph/hover, never the geometry.
+ */
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(props, ref): ReactNode {
   const { icon, label, title, onClick, size = 'md', active, disabled, danger, className, ...nativeProps } = props
   return (
     <button
       {...nativeProps}
       ref={ref}
       type="button"
-      className={clsx(css.iconButton, size === 'sm' ? css.iconButtonSm : css.iconButtonMd,
-        active === true && css.iconButtonActive, danger === true && css.iconButtonDanger, className)}
+      data-size={size}
+      className={clsx(
+        css.iconButton,
+        size === 'xs' ? css.iconButtonXs : size === 'sm' ? css.iconButtonSm : css.iconButtonMd,
+        active === true && css.iconButtonActive,
+        danger === true && css.iconButtonDanger,
+        className,
+      )}
       aria-label={label}
       title={title ?? label}
       disabled={disabled}
@@ -60,16 +69,32 @@ export const IconButton = forwardRef<HTMLButtonElement, Omit<ButtonHTMLAttribute
   )
 })
 
-/** A shared text action. Busy actions keep their label and width while waiting. */
-export const ActionButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & DataAttributes & {
-  variant?: 'outline' | 'primary' | 'ghost'
+/** Props of {@link ActionButton}. */
+export type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & DataAttributes & {
+  variant?: 'outline' | 'primary' | 'ghost' | 'link'
   busy?: boolean
-  size?: 'sm' | 'md'
+  size?: 'xs' | 'sm' | 'md'
   danger?: boolean
-}>(function ActionButton({ variant = 'outline', busy, disabled, className, children, type = 'button', size = 'md', danger, ...props }, ref): ReactNode {
+}
+
+/** A shared text action. Busy actions keep their label and width while waiting. */
+export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(function ActionButton({
+  variant = 'outline', busy, disabled, className, children, type = 'button', size = 'md', danger, ...props
+}, ref): ReactNode {
   return <button {...props} ref={ref} type={type} disabled={disabled || busy}
     aria-busy={busy || undefined}
-    className={clsx(css.button, variant === 'primary' && css.buttonPrimary, variant === 'ghost' && css.buttonGhost, size === 'sm' && css.buttonSm, danger && css.confirmDanger, className)}>
+    data-variant={variant}
+    data-size={size}
+    className={clsx(
+      css.button,
+      variant === 'primary' && css.buttonPrimary,
+      variant === 'ghost' && css.buttonGhost,
+      variant === 'link' && css.buttonLink,
+      size === 'xs' && css.buttonXs,
+      size === 'sm' && css.buttonSm,
+      danger && css.confirmDanger,
+      className,
+    )}>
     {busy && <span className={css.buttonSpinner} aria-hidden={true}><LoadingIndicator inline size={14} label="" role="presentation" /></span>}
     <span className={css.buttonLabel}>{children}</span>
   </button>
@@ -227,8 +252,12 @@ export interface DialogProps {
   readonly description?: string
   readonly closeLabel: string
   readonly busy?: boolean
+  readonly size?: 'sm' | 'md' | 'lg'
+  readonly tone?: 'warning'
+  readonly header?: ReactNode
   readonly footer?: ReactNode
   readonly className?: string | undefined
+  readonly contentClassName?: string | undefined
   readonly onClose: () => void
   readonly children?: ReactNode
 }
@@ -239,7 +268,7 @@ export interface DialogProps {
  * {@link ConfirmDialog}, without requiring raw host `Modal` + ad-hoc styles.
  */
 export function Dialog({
-  open, title, description, closeLabel, busy, footer, className, onClose, children,
+  open, title, description, closeLabel, busy, size, tone, header, footer, className, contentClassName, onClose, children,
 }: DialogProps): ReactNode {
   return (
     <Modal
@@ -247,12 +276,21 @@ export function Dialog({
       onClose={() => { if (busy !== true) onClose() }}
       backdropBlur={false}
       title={title}
-      className={clsx(design.surface, css.confirmDialog, className)}
-      contentClassName={css.confirmContent}
+      tone={tone}
+      className={clsx(
+        design.surface,
+        css.confirmDialog,
+        size === 'sm' && css.dialogSm,
+        size === 'md' && css.dialogMd,
+        size === 'lg' && css.dialogLg,
+        className,
+      )}
+      contentClassName={clsx(css.confirmContent, contentClassName)}
       closeLabel={closeLabel}
       footer={footer}
     >
       <div className={css.dialogBody}>
+        {header}
         {description !== undefined && <p className={css.confirmDesc}>{description}</p>}
         {children}
       </div>

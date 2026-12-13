@@ -6,7 +6,7 @@
  * discussion drafts here preserves them across tab switches within the same
  * activation while bounding memory (`MAX_SESSIONS = 32`, FIFO eviction).
  */
-import type { TimelineFoldLevel } from '../../prefs-shared.ts'
+import type { TimelineFoldLevel } from '../../shared/prefs-shared.ts'
 import type { TimelineAnnotationTarget } from './model.ts'
 import type { ChronicleFilter } from './chronicle-model.ts'
 

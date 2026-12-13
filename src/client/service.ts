@@ -20,22 +20,22 @@
  *   then `exts`; `exts: []` is a catch-all that matches any path.
  */
 import type { ComponentType, ReactNode } from 'react'
-import type { Context } from '../context-types.ts'
+import type { Context } from '../shared/context-types.ts'
 import {
   activateTab as activateTabReducer, allLeaves, closeTab as closeTabReducer,
   leafWithTab, openTabInBottomPane, patchTab, tabOpenIn,
   type SidebarSnapshot, type SidebarState, type SidebarStore, type SidebarTab, type TabType,
-} from './state.ts'
-import { baseName, extOf } from './paths.ts'
-import { hostRouteUrl as resolveHostRoute } from './host-route-url.ts'
-import { builtinFileIcon, builtinFolderIcon } from './file-icons.tsx'
+} from './shell/state.ts'
+import { baseName, extOf } from './explorer/paths.ts'
+import { hostRouteUrl as resolveHostRoute } from './shell/host-route-url.ts'
+import { builtinFileIcon, builtinFolderIcon } from './explorer/file-icons.tsx'
 import { createCluesClientRegistry, type BetterSidebarCluesClientFace } from './clues/registry.ts'
 import { createWindowHost } from './windows/host.ts'
 import type { BetterSidebarWindowsClientFace, WindowHostController } from './windows/types.ts'
-import type { SessionScope } from './api.ts'
-import type { SidebarPrefs } from '../prefs-shared.ts'
-import type { EditLimitReason } from '../editor-limits.ts'
-import { armLineEnd } from './line-target.ts'
+import type { SessionScope } from './shell/api.ts'
+import type { SidebarPrefs } from '../shared/prefs-shared.ts'
+import type { EditLimitReason } from '../shared/editor-limits.ts'
+import { armLineEnd } from './explorer/line-target.ts'
 
 export type { BetterSidebarCluesClientFace } from './clues/registry.ts'
 export type { CluesClientApi } from './clues/api.ts'
@@ -58,9 +58,9 @@ export type {
   SidebarSnapshot,
   SidebarDiffRef,
   TabType,
-} from './state.ts'
-export type { SessionScope } from './api.ts'
-export type { SidebarPrefs } from '../prefs-shared.ts'
+} from './shell/state.ts'
+export type { SessionScope } from './shell/api.ts'
+export type { SidebarPrefs } from '../shared/prefs-shared.ts'
 
 /** The row control a declarative setting renders as in the settings popup. */
 export type SidebarSettingToggleType = 'switch' | 'text' | 'number' | 'select' | 'patterns'
@@ -1214,7 +1214,7 @@ export function matchUrlTarget(tabs: readonly TabDescriptor[], url: URL): TabDes
  * The plugin version this service instance reports. Keep in lockstep with
  * `package.json`'s version — `tests/service.spec.ts` asserts the pair.
  */
-export const SIDEBAR_SERVICE_VERSION = '0.34.0-alpha.4'
+export const SIDEBAR_SERVICE_VERSION = '0.35.1'
 
 /**
  * Monotonic capability list consumers use to gate new API usage (features

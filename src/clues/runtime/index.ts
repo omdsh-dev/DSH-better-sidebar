@@ -17,7 +17,7 @@
  * one install task (approved spec §5).
  */
 import { ClueError } from '../types.ts'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import type {
   CliResult,
   CliRunRequest,
@@ -85,9 +85,9 @@ export interface InstallCluesRuntimeOptions {
   /** Distribution transport override (tests / provider-specific extractors). */
   readonly transport?: InstallTransport
   readonly hashFile?: (path: string) => Promise<string>
-  readonly credentials?: import('../../context-types.ts').SidebarCredentialProvider
-  readonly tools?: import('../../context-types.ts').SidebarToolsService
-  readonly agents?: import('../../context-types.ts').SidebarAgentsService
+  readonly credentials?: import('../../shared/context-types.ts').SidebarCredentialProvider
+  readonly tools?: import('../../shared/context-types.ts').SidebarToolsService
+  readonly agents?: import('../../shared/context-types.ts').SidebarAgentsService
   readonly now?: () => number
   readonly newId?: () => string
   readonly probeTtlMs?: number
@@ -156,11 +156,11 @@ export function installCluesRuntime(
   const home = options.home ?? ctx.profileContext?.home
   const now = options.now ?? (() => Date.now())
 
-  const credentials = (): import('../../context-types.ts').SidebarCredentialProvider | undefined =>
+  const credentials = (): import('../../shared/context-types.ts').SidebarCredentialProvider | undefined =>
     lazyService(ctx, 'credentials', options.credentials)
-  const tools = (): import('../../context-types.ts').SidebarToolsService | undefined =>
+  const tools = (): import('../../shared/context-types.ts').SidebarToolsService | undefined =>
     lazyService(ctx, 'tools', options.tools)
-  const agents = (): import('../../context-types.ts').SidebarAgentsService | undefined =>
+  const agents = (): import('../../shared/context-types.ts').SidebarAgentsService | undefined =>
     lazyService(ctx, 'agents', options.agents)
 
   /** Resolve a secret for exactly one operation (never cached in the runtime). */

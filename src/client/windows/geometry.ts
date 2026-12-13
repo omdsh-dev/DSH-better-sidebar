@@ -9,7 +9,7 @@
  * fits, and otherwise keeps 48px (its title bar / its right edge) reachable —
  * a window hanging off the bottom hides its own resize corner.
  */
-import { isNarrowWidth } from '../breakpoints.ts'
+import { isNarrowWidth } from '../shell/breakpoints.ts'
 
 /** One viewport rectangle. */
 export interface ViewportSize {

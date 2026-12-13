@@ -39,6 +39,12 @@ export interface WorkbenchSectionProps {
   /** Section body. It remains mounted while collapsed. */
   children: ReactNode
   className?: string
+  /**
+   * The header band's own class. Callers that own header chrome (the Git
+   * change groups' sticky, full-row hover) style it here instead of reaching
+   * into the section root.
+   */
+  headerClassName?: string
   bodyClassName?: string
   /** Optional heading id for callers that resolve the section by id. */
   headingId?: string
@@ -53,7 +59,7 @@ export interface WorkbenchSectionProps {
 
 /** The VSCode-style collapsible section. */
 export function WorkbenchSection(props: WorkbenchSectionProps): ReactNode {
-  const { title, icon, count, actions, open, onOpenChange, children, className, bodyClassName, headingId, level = 0, size = 'fill' } = props
+  const { title, icon, count, actions, open, onOpenChange, children, className, headerClassName, bodyClassName, headingId, level = 0, size = 'fill' } = props
   const bodyId = useId()
   return (
     <div
@@ -63,7 +69,7 @@ export function WorkbenchSection(props: WorkbenchSectionProps): ReactNode {
       data-level={level}
       data-size={size}
     >
-      <div className={css.header}>
+      <div className={clsx(css.header, headerClassName)}>
         <h3 className={css.heading} id={headingId}>
           <button
             type="button"

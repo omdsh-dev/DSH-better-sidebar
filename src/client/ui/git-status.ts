@@ -61,7 +61,7 @@
  * fetch in flight.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { api, type GitLineCounts, type GitStatusResult, type SessionScope } from '../api.ts'
+import { api, type GitLineCounts, type GitStatusResult, type SessionScope } from '../shell/api.ts'
 
 /** The semantic class of one changed path (drives the row's ink). */
 export type GitTone =

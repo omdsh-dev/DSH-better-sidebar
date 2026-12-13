@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { Tooltip, type StateDotState, type TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { StatusTone } from '../ui/index.ts'
-import { t, type CopyKey } from '../locales.ts'
+import { t, type CopyKey } from '../locales/index.ts'
 import {
   PROGRESS_STATES,
   formatProgress,
@@ -15,7 +15,7 @@ import {
   type TimelineProgressState,
   type TimelineStatus,
 } from './model.ts'
-import css from './timeline.module.css'
+import css from './timeline-header.module.css'
 
 export function timelineDotState(status: TimelineStatus): StateDotState {
   switch (status) {
@@ -27,15 +27,6 @@ export function timelineDotState(status: TimelineStatus): StateDotState {
     case 'retired':
       return 'idle'
   }
-}
-
-export const TIMELINE_STATUS_TONES: Record<TimelineStatus, TagTone> = {
-  pending: 'neutral',
-  active: 'info',
-  paused: 'warning',
-  blocked: 'danger',
-  done: 'success',
-  retired: 'neutral',
 }
 
 export function timelineStatusBadgeTone(status: TimelineStatus): StatusTone {
