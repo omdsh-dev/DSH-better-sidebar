@@ -4,7 +4,7 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
-### 未发布
+### v0.34.1
 
 - 🩹 **The side-chat "Install and enable" button works on DSH 0.3.0**: the 0.3 Remote gateway validates the argument COUNT, so `pluginManager/listBundles` rejects a zero-argument call with `expected 1 argument(s), got 0` even though its options parameter is optional — the button was stuck on "Install failed". It now passes an empty options object per the 0.3 calling convention, with a test pinning the argument.
   - 🧪 Tests: `tests/sidechat/sidechat-install.spec.ts` asserts `listBundles` receives `{}`.

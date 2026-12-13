@@ -46,14 +46,14 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 装完**硬刷新浏览器**（Cmd/Ctrl+Shift+R）即可。要求 DSH **0.3.0-rc.1+**。
 
-> **兼容性警告：插件版本必须与宿主线匹配。** 当前 DSH 的 npm `latest` 是 **0.2.2-rc.5**、`next` 是 **0.3.0-rc.1**。**v0.34.0 要求 DSH 0.3.0-rc.1+**；仍在 0.2.3-alpha.4 线的宿主请固定 `dsh-better-sidebar@0.34.0-alpha.4`，0.2.2-rc.3+ 请固定稳定线 `dsh-better-sidebar@0.33.0`，更老的宿主按下面矩阵选版本。0.x 的 caret 不跨 minor，因此一个构建无法同时服务两条宿主线。市场安装器按插件的 `latest` 安装、不按宿主版本选版本，旧宿主会收到版本拒绝错误——请升级宿主或显式固定版本。
+> **兼容性警告：插件版本必须与宿主线匹配。** 当前 DSH 的 npm `latest` 是 **0.2.2-rc.5**、`next` 是 **0.3.0-rc.1**。**v0.34.1 要求 DSH 0.3.0-rc.1+**；仍在 0.2.3-alpha.4 线的宿主请固定 `dsh-better-sidebar@0.34.0-alpha.4`，0.2.2-rc.3+ 请固定稳定线 `dsh-better-sidebar@0.33.0`，更老的宿主按下面矩阵选版本。0.x 的 caret 不跨 minor，因此一个构建无法同时服务两条宿主线。市场安装器按插件的 `latest` 安装、不按宿主版本选版本，旧宿主会收到版本拒绝错误——请升级宿主或显式固定版本。
 
 <details>
 <summary><b>按 DSH 版本选插件版本</b></summary>
 
 | 你的 DSH 版本 | 安装命令 |
 | --- | --- |
-| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0` |
+| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.1` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
@@ -78,12 +78,12 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 ```text
 帮我安装 dsh-better-sidebar 插件（DSH 侧边栏工作台），步骤：
-1. 先确认 DSH 为 0.3.0-rc.1 或更新版本，再执行 dsh plugin --profile web add dsh-better-sidebar@0.34.0
+1. 先确认 DSH 为 0.3.0-rc.1 或更新版本，再执行 dsh plugin --profile web add dsh-better-sidebar@0.34.1
 2. 完成后提醒我硬刷新浏览器（Cmd/Ctrl+Shift+R）
 遇到报错先查 https://github.com/omdsh-dev/DSH-better-sidebar README 的常见问题表。
 ```
 
-**一键脚本**——克隆本仓库后执行 `bash scripts/install.sh 0.34.0`（macOS / Linux / Windows Git Bash；Windows 原生用 `./scripts/install.ps1 -Version 0.34.0`），自动完成安装 + bundle 注册。
+**一键脚本**——克隆本仓库后执行 `bash scripts/install.sh 0.34.1`（macOS / Linux / Windows Git Bash；Windows 原生用 `./scripts/install.ps1 -Version 0.34.1`），自动完成安装 + bundle 注册。
 
 **更新**：重跑一次安装命令即可，然后硬刷新浏览器。
 
@@ -102,11 +102,16 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 | 页面出现**两个侧边栏** | 双挂载。删掉 `~/.dsh/profiles/web/cordis.patch.yml` 里旧的手动挂载行（`- insert: ... better-sidebar ...`）；聚合包以不同 id 挂载本包时会自动退让，无需处理。 |
 | 升级后设置页的值去哪了 | DSH 0.1.7 起偏好写在 profile 里本插件的挂载行上（默认 entry id `better-sidebar`），插件首次启动会把旧 `settings.yaml` 里的配置一次性回迁，不会覆盖新设的值。 |
 | 终端无法使用 | 终端由 **DSH 自身**提供（本插件不自带 PTY），请查 DSH 侧文档；底部终端显示「宿主未提供终端能力」= 这个部署没挂终端控制器。 |
-| 提示 `dsh: command not found` | 先安装 DSH；或用 `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.34.0`。 |
+| 提示 `dsh: command not found` | 先安装 DSH；或用 `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.34.1`。 |
 
 </details>
 
 ## 🆕 最近更新
+
+**v0.34.1 — 修复侧边对话「安装并启用官方插件」按钮**
+
+- **DSH 0.3.0 上安装按钮恢复可用**：0.3 的 Remote 网关在调用前按参数个数校验，`pluginManager/listBundles` 的 options 虽然声明为可选，但零参数调用会被拒绝并报 `expected 1 argument(s), got 0`，按钮只会停在 Install failed。现在按 0.3 的调用约定传空对象，真实宿主上已验证能装上并提示刷新。
+- 其余行为与 v0.34.0 相同。
 
 **v0.34.0 — DSH 0.3.0-rc.1 适配与侧边对话控件对齐**
 
@@ -121,12 +126,6 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 - **composer 里长出自己的入口**：左侧新建 / 切换 / 保存为新会话三个图标，宽度不够时折叠成一个「…」；宿主自带的权限模式与模型选择器在侧栏里优先折叠成图标。
 - **适配 DSH 0.2.3-alpha.4**：14 条 DSH peer 与安装下限同批抬到 `0.2.3-alpha.4`，Cordis `4.2.0-alpha.3`；仍在 0.2.3-alpha.3 的宿主请固定 v0.34.0-alpha.3。
 - 未安装官方侧边对话插件时，安装页可一键安装并启用。
-
-**v0.34.0-alpha.3 — 增强版「时间线」Tab，以及按会话路由供应商的提交信息修复**
-
-- **增强版时间线 Tab**：安装官方 `@deepseek-ai/dsh-timeline` 时在原位接管它的右侧栏页签体，保留官方全部数据源、`timeline_*` 工具、报告调度、`TaskDock` 进度条与 `/timeline` 命令，重构为「统一任务层级 + 时间脉络」：串行树 + 并行泳道、分段进度与真实活跃时长、报告与任务演进合并的逆序时间流，详情浮窗与导入导出换成侧边栏统一组件。设置里可随时关闭接管恢复官方界面，并可配置默认折叠等级。
-- **「生成提交信息」不再恒失败**：opencode-go 这类按会话路由的供应商要求会话头，之前这条辅助调用没带会话 id，必现 `400 MissingSessionID`；现在透传会话 id，失败时也会带上供应商原文。
-- 时间线接管覆盖八种官方语言词典。
 
 ## 🔌 插件生态
 
