@@ -2,6 +2,11 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### 未发布
+
+- 🩹 **侧边对话页的「安装并启用官方插件」按钮在 DSH 0.3.0 上可用**：0.3 的 Remote 网关按参数个数校验，`pluginManager/listBundles` 的 options 虽然声明为可选，但零参数调用会被拒绝并报 `expected 1 argument(s), got 0`，于是按钮永远停在「Install failed」。现在按 0.3 的调用约定传空对象，并加用例钉住实参。
+  - 🧪 测试：`tests/sidechat/sidechat-install.spec.ts` 断言 `listBundles` 收到 `{}`。
+
 ### v0.34.0
 
 - 🖱️ **所有文件预览都能手动刷新**（[#501](https://github.com/omdsh-dev/DSH-better-sidebar/pull/501)，@huaruoji）：刷新按钮此前只在会向上报告 toolbar 的文本查看器（Markdown / HTML / 代码）出现，PDF、图片、二进制下载这类不挂 toolbar 的预览器没有任何重载入口。现在按钮只隐藏无路径的空态页签；磁盘上的文件更新后点一下就能重新读取，文本草稿的未保存确认逻辑不变。

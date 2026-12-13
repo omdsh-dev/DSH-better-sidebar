@@ -31,9 +31,16 @@ function managerWith(options: {
   install?: { ok: boolean; application?: string; code?: string }
   enable?: { ok: boolean; application?: string; code?: string }
 }) {
-  const calls = { install: [] as Array<{ spec: string; options?: { enabled?: boolean } }>, enable: [] as string[] }
+  const calls = {
+    list: [] as Array<{ names?: readonly string[] } | undefined>,
+    install: [] as Array<{ spec: string; options?: { enabled?: boolean } }>,
+    enable: [] as string[],
+  }
   const manager = {
-    listBundles: async () => ({ ok: true as const, value: options.bundles ?? [] }),
+    listBundles: async (listOptions?: { names?: readonly string[] }) => {
+      calls.list.push(listOptions)
+      return { ok: true as const, value: options.bundles ?? [] }
+    },
     installBundle: async (spec: string, installOptions?: { enabled?: boolean }) => {
       calls.install.push({ spec, ...(installOptions === undefined ? {} : { options: installOptions }) })
       return options.install?.ok === false
@@ -58,6 +65,12 @@ function contextWith(manager: unknown) {
 }
 
 describe('official side-chat install', () => {
+  it('passes an argument object to listBundles (the 0.3 Remote gateway rejects zero arguments)', async () => {
+    const { manager, calls } = managerWith({ bundles: [] })
+    await ensureOfficialSidechat(contextWith(manager))
+    expect(calls.list).toEqual([{}])
+  })
+
   it('asks for the plugin version of this build’s DSH baseline', () => {
     expect(dshEngines()).toContain(`>=${OFFICIAL_SIDECHAT_VERSION}`)
   })
