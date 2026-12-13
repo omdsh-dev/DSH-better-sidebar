@@ -11,6 +11,7 @@ import { createElement, type ReactElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { renderRoot } from '../test-utils.ts'
 import { SubagentView } from '../../src/client/tasks/SubagentView.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 import { attachLocale } from '../../src/client/locales/index.ts'
 import { ContextDiagnosticsHost } from '../../src/client/shell/ContextDiagnostics.tsx'
@@ -444,6 +445,45 @@ describe('Tasks page interactions', () => {
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
     }
+  })
+
+  it('adds and removes external badges on real agent cards in both Tasks views', async () => {
+    const store = makeStore(snapshotWithChildren(2))
+    const service = createBetterSidebarService(createSidebarStore())
+    const { container, unmount } = renderRoot(createElement(SubagentView, {
+      sessionId: 'root',
+      active: true,
+      ctx: makeCtx(store),
+      AgentCardBadges: service.agentCardBadges.Badges,
+    }))
+    const selector = '[data-test-agent-badge]'
+    expect(container.querySelector(selector)).toBeNull()
+    expect(service.features).toContain('agentCardBadges')
+    const descriptor = {
+      id: 'fixture:badge',
+      Component: ({ sessionId }: { sessionId: string }) =>
+        sessionId === 'child-1' ? <span data-test-agent-badge>{sessionId}</span> : null,
+    }
+    let unregister = () => {}
+    await act(async () => { unregister = service.registerAgentCardBadge(descriptor) })
+    expect(container.querySelector(selector)).toBeNull() // folded aggregate is not a session
+    const fold = container.querySelector('[aria-label*="✓ 2 已完成"]') as HTMLElement
+    await act(async () => { fold.click() })
+    expect(container.querySelector('[role="group"]')?.querySelector(selector)?.textContent).toBe('child-1')
+    expect(() => service.registerAgentCardBadge(descriptor)).toThrow(/already registered/)
+    const toTree = container.querySelector('button[aria-label="切换为树状图"]') as HTMLButtonElement
+    await act(async () => { toTree.click() })
+    expect(container.querySelector('[role="tree"]')?.querySelector(selector)?.textContent).toBe('child-1')
+    await act(async () => { unregister() })
+    expect(container.querySelector(selector)).toBeNull()
+    await act(async () => {
+      service.registerAgentCardBadge(descriptor)
+      unregister()
+    })
+    expect(container.querySelector(selector)?.textContent).toBe('child-1')
+    await act(async () => { service.agentCardBadges.dispose() })
+    expect(container.querySelector(selector)).toBeNull()
+    unmount()
   })
 
   it('toggles between graph and tree with the cluster visible in BOTH modes', async () => {
