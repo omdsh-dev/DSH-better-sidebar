@@ -4,6 +4,12 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### v0.35.0
+
+- 🩹 **Selection action popover no longer covers multi-line drag selections**: CodeMirror previously opened the floating menu mid-drag and anchored it to a single point (`sel.head` or only the top edge `top`). Dragging downward across multiple lines or flipping to below-placement near the top of the viewport placed the menu directly over the selected text. The menu now stays hidden while dragging and anchors outside the full `[top, bottom]` vertical bounds (clamped to the visible editor scroller) on release — strictly above the selection when room exists, strictly below its bottom edge otherwise — across CodeMirror, Markdown preview, and Clues surfaces.
+  - 🧪 Tests: `tests/sidechat/selection-action-menu.spec.tsx` covers top multi-line below-anchoring, mid-viewport above-anchoring, and full-viewport clamping; `tests/editor/text-editor-selection-target-ui19.spec.tsx` covers mid-drag suppression and release placement outside full multi-line bounds.
+- 📚 **Refreshed README and v0.35.0 milestone showcase**: replaced the legacy demo video with 8 fresh DSH 0.3.0-rc.1 screenshots (featuring a multi-level running subagent topology hero), tightened feature descriptions, highlighted dual file-tree modes / drag upload / multi-select zip download and deep customization settings, and synced the ecosystem plugin catalog.
+
 ### v0.34.1
 
 - 🩹 **The side-chat "Install and enable" button works on DSH 0.3.0**: the 0.3 Remote gateway validates the argument COUNT, so `pluginManager/listBundles` rejects a zero-argument call with `expected 1 argument(s), got 0` even though its options parameter is optional — the button was stuck on "Install failed". It now passes an empty options object per the 0.3 calling convention, with a test pinning the argument.

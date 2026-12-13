@@ -40,6 +40,8 @@ export interface SelectionPopup<T = string> {
   selection: string
   left: number
   top: number
+  /** Lower edge of the selection band (viewport Y), so below-placement clears multi-line selections. */
+  bottom: number
 }
 
 export interface SelectionPopupOptions<T = string> {
@@ -64,8 +66,8 @@ export interface SelectionPopupControls<T = string> {
    * item's click lands.
    */
   popupRef: MutableRefObject<HTMLElement | null>
-  /** Anchor the popup above a selection (viewport-clamped). */
-  show(insert: T, left: number, top: number, selection?: string): void
+  /** Anchor the popup outside a selection's [top, bottom] band (viewport-clamped). */
+  show(insert: T, left: number, top: number, selection?: string, bottom?: number): void
   /** Hide the popup (idempotent). */
   hide(): void
   /** The button's click: commit the stored payload, then hide. */
@@ -90,12 +92,19 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
   /** The surface visibility observer (created lazily on open). */
   const observerRef = useRef<IntersectionObserver | null>(null)
 
-  const show = (insert: T, left: number, top: number, selection = typeof insert === 'string' ? insert : ''): void => {
+  const show = (
+    insert: T,
+    left: number,
+    top: number,
+    selection = typeof insert === 'string' ? insert : '',
+    bottom = top,
+  ): void => {
     const next: SelectionPopup<T> = {
       insert,
       selection,
       left: Math.min(Math.max(left, 80), window.innerWidth - 80),
       top,
+      bottom: Math.max(top, bottom),
     }
     popupRef.current = next
     setPopup(next)
