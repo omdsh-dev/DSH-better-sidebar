@@ -5,7 +5,7 @@
  * key map in ONE place stops the two from drifting apart when a state is added
  * (the `Record` type makes the new state a compile error here).
  */
-import type { CopyKey } from '../../locales.ts'
+import type { CopyKey } from '../../locales/index.ts'
 import type { ClueSourceStatusKind } from './status.ts'
 
 /** The copy key of each derived source state. */

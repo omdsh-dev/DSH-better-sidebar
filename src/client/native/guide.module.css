@@ -353,3 +353,15 @@
     transition: none;
   }
 }
+
+/* A failed "new side conversation" click: the card needs a started turn. */
+.forkNotice {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}

@@ -155,29 +155,6 @@ export function capabilitiesForScopes(scopes: readonly string[]): FeishuConnecti
       group.some(required => scopes.some(scope => scopeMatches(scope, required)))))
 }
 
-/** The declared capabilities the granted scopes do not cover. */
-export function missingConnectionCapabilities(
-  capabilities: readonly string[],
-): FeishuConnectionCapability[] {
-  return FEISHU_CONNECTION_CAPABILITIES.filter(capability => !capabilities.includes(capability))
-}
-
-/** The documented scope names required by one capability. */
-function requiredScopeNames(capability: FeishuConnectionCapability): readonly string[] {
-  return CAPABILITY_SCOPE_GROUPS[capability].flat()
-}
-
-/**
- * A safe explanation of the missing capability families. Only fixed scope
- * names are interpolated, never a CLI message.
- * @param missing - capabilities the granted scopes do not cover.
- */
-export function missingScopesDetail(missing: readonly FeishuConnectionCapability[]): string {
-  const scopes = [...new Set(missing.flatMap(capability => requiredScopeNames(capability)))]
-  return `The Feishu authorization is missing scopes for ${missing.join(', ')} `
-    + `(${scopes.join(', ')}). Re-run authorization to grant them.`
-}
-
 /** The inspection shown when the application configuration is absent. */
 export function missingConfigurationInspection(): ConnectionInspection {
   return {

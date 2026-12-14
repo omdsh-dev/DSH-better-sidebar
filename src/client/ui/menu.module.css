@@ -9,6 +9,15 @@
   font-size: 13px;
   line-height: 20px;
 }
+
+/* The host paints its menu material (a negative-z child) with a translucent
+   token and a backdrop filter; in a portaled menu that token can resolve to a
+   fully transparent fill and the card reads as text over the page. Pin the
+   material to the panel's own layer fill so the card always has a surface. */
+.menu [data-menu-material] {
+  background: var(--dsw-alias-bg-layer-2);
+  backdrop-filter: none;
+}
 .menu [role='menuitem'] { min-height: 28px; border-radius: 4px; font: inherit; }
 .menu [role='separator'] { border-width: 1px; }
 @media (pointer: coarse) { .menu [role='menuitem'] { min-height: 44px; } }

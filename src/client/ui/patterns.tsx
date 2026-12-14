@@ -489,6 +489,28 @@ export function ActionFooter({ start, end, bleed, className, ...dataProps }: Act
   )
 }
 
+/** Props of {@link Callout}. */
+export interface CalloutProps extends DataAttributes {
+  readonly label?: ReactNode
+  readonly tone?: 'neutral' | PatternTone
+  readonly className?: string
+  readonly children: ReactNode
+}
+
+/**
+ * A flat Linear callout block: uniform 1px hairline border with a subtle tone
+ * tint on `bg-base`. Used for latest progress notes, uncertainties, and
+ * action-required notices inside windows and panels.
+ */
+export function Callout({ label, tone = 'neutral', className, children, ...dataProps }: CalloutProps): ReactNode {
+  return (
+    <div {...dataProps} className={clsx(css.callout, className)} data-tone={tone}>
+      {label !== undefined && <div className={css.calloutLabel}>{label}</div>}
+      <div className={css.calloutBody}>{children}</div>
+    </div>
+  )
+}
+
 /** Props of {@link Disclosure}. */
 export interface DisclosureProps extends DataAttributes {
   readonly summary: ReactNode

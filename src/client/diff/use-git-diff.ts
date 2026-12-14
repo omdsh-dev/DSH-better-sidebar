@@ -12,10 +12,10 @@
  * how the preview pane hosts non-git (session-op) targets.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { SessionScope } from '../api.ts'
-import { api } from '../api.ts'
-import type { SidebarDiffRef } from '../state.ts'
-import { resolveSidebarPath } from '../paths.ts'
+import type { SessionScope } from '../shell/api.ts'
+import { api } from '../shell/api.ts'
+import type { SidebarDiffRef } from '../shell/state.ts'
+import { resolveSidebarPath } from '../explorer/paths.ts'
 import { displayPath, foldRowsFromContents, type DiffFile, type DiffRow, type FoldSegment } from './rows.ts'
 
 /** The loaded state of one git diff target. */

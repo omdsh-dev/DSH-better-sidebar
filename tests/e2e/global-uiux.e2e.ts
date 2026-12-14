@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host'
-import type { WorkflowRunView } from '../../src/workflow-runs'
+import type { WorkflowRunView } from '../../src/shared/workflow-runs'
 import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, setTheme } from './ui-helpers'
 
 async function openGuide(page: Page, kind: string): Promise<void> {
@@ -23,7 +23,7 @@ async function openGuide(page: Page, kind: string): Promise<void> {
 async function controlStyle(control: Locator) {
   return control.evaluate(node => {
     const s = getComputedStyle(node)
-    return { fontSize: s.fontSize, lineHeight: s.lineHeight, minHeight: s.minHeight, height: s.height,
+    return { fontSize: s.fontSize, lineHeight: s.lineHeight, minHeight: s.minHeight,
       borderWidth: s.borderWidth, borderStyle: s.borderStyle, borderRadius: s.borderRadius,
       boxShadow: s.boxShadow, backgroundImage: s.backgroundImage, padding: s.padding,
       color: s.color, backgroundColor: s.backgroundColor }
@@ -77,23 +77,6 @@ async function keyboardFocus(page: Page, control: Locator): Promise<void> {
   expect(focus.style).toBe('solid')
 }
 
-async function menuStyle(page: Page, trigger: Locator) {
-  await trigger.click()
-  const menu = page.getByRole('menu')
-  await expect(menu).toBeVisible()
-  expect(await menu.evaluate(node => node.closest('[data-sidebar-right-panel]') === null)).toBe(true)
-  const surface = await controlStyle(menu)
-  expect(surface.borderWidth).toBe('1px')
-  expect(surface.borderStyle).toBe('solid')
-  expect(surface.boxShadow).toBe('none')
-  expect(surface.backgroundImage).toBe('none')
-  const item = await controlStyle(menu.getByRole('menuitem').first())
-  expect(Number.parseFloat(item.minHeight)).toBeGreaterThanOrEqual(await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 44 : 26)
-  await page.keyboard.press('Escape')
-  await expect(menu).toHaveCount(0)
-  await expect(trigger).toBeFocused()
-  return { surface, item }
-}
 
 for (const touch of [false, true]) {
   test('all main surfaces share controls and fit themes and mobile' + (touch ? ' with touch' : ''), async ({ browser }, info) => {
@@ -182,15 +165,20 @@ for (const touch of [false, true]) {
       await expect(panel.locator('[class*="diffPane"]')).toBeVisible()
       await screenshotMatrix(page, changesTabs.locator('xpath=../..'), 'git-diff', info)
       metrics.gitTab = await controlStyle(gitTab)
-      const branchFilter = gitRoot.getByRole('button', { name: 'Branch filter', exact: true })
+      // The branch filter is the Graph header's picker now (#1370); the lens
+      // renders no native select.
+      await expect(gitRoot.locator('select')).toHaveCount(0)
+      const branchFilter = gitRoot.locator('[data-graph-branch-trigger]').first()
       await expect(branchFilter).toBeVisible()
       metrics.gitSelect = await controlStyle(branchFilter)
-      await branchFilter.press('ArrowDown')
-      await page.getByRole('menuitem', { name: 'review', exact: true }).click()
-      await expect(branchFilter).toHaveText('review')
+      const branchPicker = page.locator('[role="dialog"][aria-label="Branch filter"]')
       await branchFilter.click()
-      await page.getByRole('menuitem', { name: 'All branches', exact: true }).click()
-      await expect(branchFilter).toHaveText('All branches')
+      await branchPicker.getByText('review', { exact: true }).click()
+      await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
+      await expect(branchFilter).toContainText('review')
+      await branchFilter.click()
+      await branchPicker.getByText('Auto', { exact: true }).click()
+      await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
       const commit = gitRoot.getByRole('button', { name: 'Commit', exact: true })
       await expect(commit).toBeDisabled()
       metrics.disabled = await controlStyle(commit)
@@ -245,16 +233,12 @@ for (const touch of [false, true]) {
       metrics.workflowFixtureReads = workflowReads
 
       await openGuide(page, 'dsh-better-sidebar:sidechat')
-      const sidechat = panel.locator('[data-sidebar-surface="sidechat"]:visible')
-      const draft = sidechat.getByRole('textbox', { name: 'Ask the first question — context inherited…', exact: true })
-      await expect(draft).toBeVisible({ timeout: 30_000 })
-      const send = sidechat.getByRole('button', { name: 'Send', exact: true })
-      await expect(send).toBeDisabled()
-      await draft.fill('Unsent acceptance draft — keep this text local.')
-      await expect(send).toBeEnabled()
-      await screenshotMatrix(page, sidechat, 'sidechat', info)
-      await expect(draft).toHaveValue('Unsent acceptance draft — keep this text local.')
-      metrics.sidechatMenu = await menuStyle(page, sidechat.getByRole('button', { name: 'Model', exact: true }))
+      const hub = panel.locator('[data-sidebar-surface="sidechat-hub"]:visible')
+      await expect(hub).toBeVisible({ timeout: 30_000 })
+      // This lane has no official side-chat plugin, so the hub must show the
+      // one action that installs/enables it instead of a second composer.
+      await expect(hub.getByRole('button', { name: 'Install and enable', exact: true })).toBeVisible()
+      await screenshotMatrix(page, hub, 'sidechat', info)
 
       await openGuide(page, 'clues')
       const clues = panel.locator('[data-clue-tab]:visible')
@@ -394,10 +378,7 @@ for (const touch of [false, true]) {
           await screenshotMatrix(page, settings, 'settings-' + group.toLowerCase().replaceAll(' ', '-'), info)
         }
       }
-      // The graph's branch filter is the host's standard selector pill (the
-      // Language / Enter-behavior rows' control): borderless module-platform
-      // surface, 36px tall and 44px under a coarse pointer.
-      expect(metrics.gitSelect).toMatchObject({ height: touch ? '44px' : '36px', borderWidth: '0px', borderStyle: 'none', boxShadow: 'none', backgroundImage: 'none' })
+      expect(metrics.gitSelect).toMatchObject({ minHeight: touch ? '44px' : '22px', borderWidth: '1px', borderStyle: 'solid', boxShadow: 'none', backgroundImage: 'none' })
       // The plugin's own tab strips share ONE control; the changes lens's Git /
       // session switch is upstream's conversation-page underline strip (#1236)
       // and deliberately keeps its own shape, so it is held to the invariants

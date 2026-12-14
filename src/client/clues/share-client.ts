@@ -18,9 +18,9 @@
  * Nothing here executes an import, accesses a source, or reads a credential:
  * the host owns all of that; this module only moves bytes and reports state.
  */
-import { call } from '../api.ts'
+import { call } from '../shell/api.ts'
 import { invalidateClueRequests } from './request-cache.ts'
-import { hostRouteUrl } from '../host-route-url.ts'
+import { hostRouteUrl } from '../shell/host-route-url.ts'
 
 /** The two archive modes (mirrors the S7 protocol; no node import). */
 export type CluepackMode = 'snapshot' | 'references'

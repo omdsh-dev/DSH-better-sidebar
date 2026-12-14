@@ -80,6 +80,7 @@ const RPC_ARGS_KEY: Record<string, string> = {
   'workspace.create': 'request',
   'session.create': 'request',
   'session.list': '_request',
+  'session.prompt': 'request',
 }
 
 /** Build one host RPC request (method in dot form, e.g.

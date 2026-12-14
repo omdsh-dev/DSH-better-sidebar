@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import { diffStats, displayPath, parseUnifiedDiff, unifiedSegments, untrackedFile, type DiffFile, type DiffRow, type FoldSegment, type ParsedDiff } from './rows.ts'
 import { langOfPath } from './highlight.ts'
 import { StatusBadge } from '../ui/index.ts'
@@ -36,6 +36,13 @@ const DEFAULT_EXPANDED_LINE_BUDGET = 2_000
 /** Source files open by default; tests, docs, generated files and unknown types stay folded. */
 function defaultExpandedFiles(files: readonly DiffFile[]): Set<number> {
   const expanded = new Set<number>()
+  // A one-file preview (the common worktree row) always opens: folding it left
+  // an empty pane behind a header the reader had to find and click.
+  if (files.length === 1) {
+    const only = files[0]
+    if (only !== undefined && !only.binary && only.hunks.length > 0) expanded.add(0)
+    return expanded
+  }
   let budget = 0
   files.forEach((file, index) => {
     const path = displayPath(file.newPath === '/dev/null' ? file.oldPath : file.newPath)

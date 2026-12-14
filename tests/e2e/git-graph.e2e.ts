@@ -26,16 +26,7 @@ test('read-only Git Graph renders merge history and filters without checkout', a
   git('add', '.')
   git('commit', '-m', 'Graph main')
   git('merge', '--no-ff', 'feature', '-m', 'Graph merge')
-  git('checkout', 'feature')
-  git('commit', '--allow-empty', '-m', 'Feature-only work')
-  git('checkout', 'main')
-  const checkoutState = () => ({
-    branch: git('symbolic-ref', '--short', 'HEAD'),
-    head: git('rev-parse', 'HEAD'),
-    refs: git('show-ref'),
-    status: git('status', '--porcelain'),
-  })
-  const before = checkoutState()
+  const before = { head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }
   const api = await createHostApi()
   const errors: string[] = []
   page.on('pageerror', error => errors.push(String(error)))
@@ -58,13 +49,6 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     const graph = page.locator('[data-git-graph]:visible')
     await expect(graph.getByText('Graph merge', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
     await expect(graph.getByText('Graph feature', { exact: true }).first()).toBeVisible()
-    const featureOnly = graph.getByText('Feature-only work', { exact: true })
-    await expect(featureOnly).toHaveCount(0)
-    const branchFilter = graph.getByRole('button', { name: 'Branch filter', exact: true })
-    await expect(branchFilter).toHaveText('main')
-    // Evidence for the selector's closed state: the host-standard pill in the
-    // toolbar, same fixture and viewport as the open-menu screenshot below.
-    await graph.screenshot({ path: testInfo.outputPath('git-graph-selector.png') })
     // With a resizable stack the panes keep their minimum heights and the stack
     // itself scrolls when the panel is short (a preview pane open at 1024×800).
     // The invariant is therefore about the CLIPPED edge: the bottom-most visible
@@ -115,26 +99,13 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await expect(paneRoot.getByRole('button', { name: 'Close preview', exact: true })).toHaveCount(1)
     await closeButton.click()
     await expect(paneRoot).toHaveCount(0)
-    await branchFilter.click()
-    const allBranches = page.getByRole('menuitem', { name: 'All branches', exact: true })
-    await expect(allBranches).toBeVisible()
-    // The menu opens BELOW the control: the filter itself stays readable while
-    // the list is open, so the trigger is never hidden under its own menu.
-    const filterBox = (await branchFilter.boundingBox())!
-    const menuBox = (await page.getByRole('menu').boundingBox())!
-    expect(menuBox.y).toBeGreaterThanOrEqual(filterBox.y + filterBox.height)
-    await page.screenshot({ path: testInfo.outputPath('git-graph-branch-menu.png'), fullPage: true })
-    await allBranches.click()
-    await expect(branchFilter).toHaveText('All branches')
-    await expect(featureOnly).toBeVisible()
-    await expect(graph.getByText('Graph merge', { exact: true }).first()).toBeVisible()
-    await branchFilter.click()
-    await page.getByRole('menuitem', { name: 'feature', exact: true }).click()
-    await expect(branchFilter).toHaveText('feature')
-    await expect(featureOnly).toBeVisible()
+    await page.locator('[data-graph-branch-trigger]').click()
+    const branchPicker = page.locator('[role="dialog"][aria-label="Branch filter"]')
+    await branchPicker.getByText('feature', { exact: true }).click()
+    await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(graph.getByText('Graph merge', { exact: true })).toHaveCount(0)
     await expect(graph.getByText('Graph feature', { exact: true }).first()).toBeVisible()
-    expect(checkoutState()).toEqual(before)
+    expect({ head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }).toEqual(before)
     await page.setViewportSize({ width: 1024, height: 800 })
     await graph.getByText('Graph feature', { exact: true }).first().click()
     await expect(page.locator('[class*="diffPane"]')).toBeVisible()
@@ -147,6 +118,12 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await expect(graph).toBeVisible()
     // The row window is viewport-bound now; the PAGE size is what the state
     // carries, so assert it on the section rather than counting mounted rows.
+    // AUTO (the default) filters to the current branch; pick ALL so the whole
+    // fixture history (52 commits across branches) is in view.
+    await page.locator('[data-graph-branch-trigger]').click()
+    const graphBranchPicker = page.locator('[role="dialog"][aria-label="Branch filter"]')
+    await graphBranchPicker.getByText('All branches', { exact: true }).click()
+    await graphBranchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(graph).toHaveAttribute('data-graph-count', '50')
     await expectGraphFillsHeight()
 

@@ -8,6 +8,10 @@
   overflow-y: auto;
 }
 .stackPane { display: flex; flex: none; min-width: 0; }
+/* A pane's child owns the full band even when the section inside is collapsed:
+   a collapsed section has no `flex`, so the row-flex pane used to shrink it to
+   its own content width (the half-width "提交图" bar). */
+.stackPane > * { width: 100%; min-width: 0; }
 .stackPane[data-expanded='true'] { flex: 1 0 112px; min-height: 112px; }
 .sash {
   position: relative;

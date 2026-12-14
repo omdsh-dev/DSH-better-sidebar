@@ -19,8 +19,6 @@ import {
 } from '../src/client/service.ts'
 import type {
   BetterSidebarService,
-  SidechatSurface,
-  SidechatSurfaceAdapter,
   FileFetchStrategy,
   FileIconDescriptor,
   FileViewerDescriptor,
@@ -32,6 +30,11 @@ import type {
   SidebarSettingToggleType,
   TabComponentProps,
   TabDescriptor,
+  TreeDockContext,
+  TreeDockDescriptor,
+  TreeDockProps,
+  TreeToolbarActionContext,
+  TreeToolbarActionDescriptor,
 } from '../src/client/service.ts'
 import type {
   SessionScope,
@@ -154,6 +157,39 @@ service.matchFolderIcon(true, 'node_modules')
 service.fileIcon('/p/a.csv', 14)
 service.folderIcon('/p', true, 14)
 
+/** File-tree toolbar action and dock surface (features `treeToolbarActions` / `treeDocks`, v0.33.0). */
+const treeAction: TreeToolbarActionDescriptor = {
+  id: 'my-plugin:tree-action',
+  label: (context: TreeToolbarActionContext) => `Tree ${context.sessionId}`,
+  title: (context: TreeToolbarActionContext) => `cwd ${context.root ?? ''}`,
+  icon: (context: TreeToolbarActionContext) => {
+    void context.now()
+    return (props: { size: number }) => props.size > 0 ? null : null
+  },
+  order: 10,
+  when: (context: TreeToolbarActionContext) => context.visible,
+  pressed: (context: TreeToolbarActionContext) => context.visible,
+  disabled: false,
+  onAction: async (context: TreeToolbarActionContext) => {
+    void context.root
+  },
+}
+const disposeTreeAction: () => void = service.registerTreeToolbarAction(treeAction)
+service.getTreeToolbarActions()
+const treeDock: TreeDockDescriptor = {
+  id: 'my-plugin:tree-dock',
+  order: 20,
+  when: (context: TreeDockContext) => context.visible,
+  component: (props: TreeDockProps) => {
+    const { sessionId, root, visible } = props
+    void sessionId; void root; void visible
+    return null
+  },
+}
+const disposeTreeDock: () => void = service.registerTreeDock(treeDock)
+service.getTreeDocks()
+void disposeTreeAction; void disposeTreeDock
+
 /** Named state vocabulary stays importable (the pre-0.12 gap). */
 const diff: SidebarDiffRef = { kind: 'worktree', path: '/p/a.ts', staged: false }
 const prefs: SidebarPrefs = { ...({} as SidebarPrefs) }
@@ -169,16 +205,3 @@ const strategy: FileFetchStrategy = 'mediaUrl'
 void diff; void prefs; void store; void declaration; void typeName; void strategy
 
 
-/** Proposed sidechat adapter: browser-only types, no host implementation import. */
-const sidechatAdapter: SidechatSurfaceAdapter = {
-  id: 'my-plugin:sidechat',
-  mount: (surface: SidechatSurface) => {
-    const source: 'dsh-better-sidebar/sidechat' = surface.source
-    const root: HTMLElement = surface.root
-    const identity: [string, number, number] = [surface.threadId, surface.eventSeq, surface.contentBlockIndex]
-    const send: (text: string) => Promise<void> = surface.sendPrompt
-    void source; void root; void identity; void send
-    return () => {}
-  },
-}
-service.registerSidechatSurfaceAdapter(sidechatAdapter)()

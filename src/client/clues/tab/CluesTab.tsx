@@ -18,25 +18,25 @@ import type { ReactNode } from 'react'
 import { IconArchiveOutlineRegular, IconQuestionOutlineRegular, IconSearchOutlineRegular, IconSettingsOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { TabComponentProps } from '../../service.ts'
 import type { BetterSidebarService } from '../../service.ts'
-import type { SidebarPrefs } from '../../../prefs-shared.ts'
+import type { SidebarPrefs } from '../../../shared/prefs-shared.ts'
 import type { ClueCandidate, CluePack, JsonValue } from '../../../clues/types.ts'
 import type { BetterSidebarCluesClientFace } from '../registry.ts'
 import { resolveWorkspaceIdForSession, listClueWorkspaces } from '../workspace-id.ts'
 import { insertClueReference, insertPackReference } from '../insert.ts'
 import { notifyClue } from '../notify.ts'
 import { revealClueFile } from '../file-reveal.ts'
-import { api } from '../../api.ts'
-import { parsePrefs, syncClueWindowSurface } from '../../prefs.ts'
-import { t } from '../../locales.ts'
-import { CluePacksSection } from './packs.tsx'
-import { ClueBrowser } from './browser.tsx'
-import { ClueHelpOverlay, clueHelpSeen, markClueHelpSeen } from './help.tsx'
+import { api } from '../../shell/api.ts'
+import { parsePrefs, syncClueWindowSurface } from '../../shell/prefs.ts'
+import { t } from '../../locales/index.ts'
+import { CluePacksSection } from './Packs.tsx'
+import { ClueBrowser } from './Browser.tsx'
+import { ClueHelpOverlay, clueHelpSeen, markClueHelpSeen } from './Help.tsx'
 import { ActionButton, EmptyState, IconButton, SidebarToolbar, WorkbenchSection, WorkbenchStack } from '../../ui/index.ts'
-import { openClueDetailWindow, type ClueDetailTarget } from '../windows/detail.tsx'
-import { openClueCollectionForTarget } from '../windows/collect.tsx'
-import { openPackManagementWindow } from '../windows/pack.tsx'
-import { openClueSettingsWindow } from '../windows/settings.tsx'
-import { openShareWindow } from '../windows/share.tsx'
+import { openClueDetailWindow, type ClueDetailTarget } from '../windows/Detail.tsx'
+import { openClueCollectionForTarget } from '../windows/Collect.tsx'
+import { openPackManagementWindow } from '../windows/Pack.tsx'
+import { openClueSettingsWindow } from '../windows/Settings.tsx'
+import { openShareWindow } from '../windows/Share.tsx'
 import { LoadingIndicator } from '../../ui/LoadingIndicator.tsx'
 import { SelectMenu } from '../../ui/SelectMenu.tsx'
 import design from '../../ui/design.module.css'
@@ -277,14 +277,14 @@ export function CluesTab({ ctx, store, scope, visible }: CluesTabProps): ReactNo
 
   const revealFile = useCallback((candidate: ClueCandidate): void => {
     if (service === undefined) {
-      notifyClue(t('clueBrowserRevealUnavailable' as import('../../locales.ts').CopyKey))
+      notifyClue(t('clueBrowserRevealUnavailable' as import('../../locales/index.ts').CopyKey))
       return
     }
     void revealClueFile({ ctx, store, service, candidate, sessionId: scope.sessionId }).then(result => {
-      if (result.status === 'queued') notifyClue(t('clueBrowserRevealQueued' as import('../../locales.ts').CopyKey))
+      if (result.status === 'queued') notifyClue(t('clueBrowserRevealQueued' as import('../../locales/index.ts').CopyKey))
       else if (result.status === 'unavailable') notifyClue(t(result.reason === 'tree-root-mismatch'
-        ? 'clueBrowserRevealRootMismatch' as import('../../locales.ts').CopyKey
-        : 'clueBrowserRevealUnavailable' as import('../../locales.ts').CopyKey))
+        ? 'clueBrowserRevealRootMismatch' as import('../../locales/index.ts').CopyKey
+        : 'clueBrowserRevealUnavailable' as import('../../locales/index.ts').CopyKey))
     })
   }, [ctx, store, service, scope.sessionId])
 

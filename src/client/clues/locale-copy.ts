@@ -9,7 +9,7 @@
  */
 import type { FeishuClientLabels } from './sources/feishu/labels.ts'
 import type { ClueContentReferenceErrorReason, ClueMentionsCopy } from './mentions.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 
 /** A key of the sidebar dictionary. */
 type CopyKey = Parameters<typeof t>[0]

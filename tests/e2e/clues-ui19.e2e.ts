@@ -104,7 +104,7 @@ async function interceptFixture(page: Page): Promise<FixtureState> {
         await route.fulfill({ status: 403, json: { ok: false, error: { code: 'forbidden', message: 'UI19 fixture blocks source writes and unexpected clue methods' } } })
     }
   })
-  for (const path of ['**/sidebar/api/sidechat.start', '**/api/session/prompt', '**/sidebar/agent/clues/commit']) {
+  for (const path of ['**/api/session/prompt', '**/sidebar/agent/clues/commit']) {
     await page.route(path, async route => {
       state.blocked.push(new URL(route.request().url()).pathname)
       await route.fulfill({ status: 403, json: { ok: false, error: { code: 'forbidden', message: 'UI19 fixture never sends model/session messages or commits' } } })
@@ -323,36 +323,6 @@ test('UI19 translates read-only body and comments inline and inserts without sen
   expectQuiet(state)
 })
 
-for (const width of [1440, 390]) test('UI19 inserts a side draft without sending at width ' + width, async ({ page }, info) => {
-  const { state, surface, sessionId } = await openFixture(page)
-  await page.unroute('**/sidebar/api/sidechat.start')
-  const creations: Record<string, unknown>[] = []
-  page.on('request', request => { if (request.url().endsWith('/sidebar/api/sidechat.start')) creations.push(request.postDataJSON()) })
-  await page.route('**/sidebar/api/sidechat.prompt', async route => {
-    state.blocked.push('sidechat.prompt')
-    await route.fulfill({ status: 403, json: { ok: false, error: { code: 'forbidden', message: 'insertion must not send' } } })
-  })
-  await page.setViewportSize({ width, height: 900 })
-  const menu = await selectText(page, surface.locator('[data-window-document-body]'), BODY_SELECTION)
-  await menu.locator('[data-clue-selection-action="insertSide"]').click()
-  await expect(menu).toHaveCount(0)
-  const floatingChat = page.locator('[data-floating-window]').filter({ has: page.locator('textarea[placeholder="Ask the first question — context inherited…"]') })
-  if (width >= 768) {
-    await expect(floatingChat).toHaveCount(1)
-    await expect(floatingChat.locator('[data-window-dock]')).toHaveCount(0)
-  } else {
-    await expect(floatingChat).toHaveCount(0)
-    await surface.getByRole('button', { name: 'Close', exact: true }).click()
-  }
-  const composer = page.getByPlaceholder('Ask the first question — context inherited…', { exact: true })
-  await expect(composer).toBeVisible()
-  await expect(composer).toHaveValue('[[dsh-clue:ui19-stable]]\n\n' + BODY_SELECTION)
-  expect(creations).toEqual([{ sessionId, question: '' }])
-  expect(state.actions).toHaveLength(0)
-  await (width >= 768 ? floatingChat : page.locator('[data-sidebar-right-panel]:visible')).screenshot({ path: info.outputPath('selection-sidechat-' + width + '.png') })
-  expectQuiet(state)
-})
-
 test('UI19 moves the same draft and scroll DOM between floating and native sidebar at narrow width', async ({ page }) => {
   const { state, surface } = await openFixture(page)
   // Set the viewport before recording scroll; resizing itself may reflow text.
@@ -492,7 +462,7 @@ test('UI19 keeps the CodeMirror long-selection menu focused until a compact chip
   } finally { await api.dispose() }
   const blocked: string[] = [], errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  for (const route of ['**/sidebar/api/clues.actions.start', '**/sidebar/api/clues.comments.create', '**/sidebar/api/clues.saveEdit', '**/sidebar/api/fs.write', '**/sidebar/api/sidechat.start', '**/sidebar/agent/clues/commit', '**/api/session/prompt', '**/api/session/*/prompt']) {
+  for (const route of ['**/sidebar/api/clues.actions.start', '**/sidebar/api/clues.comments.create', '**/sidebar/api/clues.saveEdit', '**/sidebar/api/fs.write', '**/sidebar/agent/clues/commit', '**/api/session/prompt', '**/api/session/*/prompt']) {
     await page.route(route, async request => {
       blocked.push(new URL(request.request().url()).pathname)
       await request.fulfill({ status: 403, json: { ok: false, error: { code: 'forbidden', message: 'selection insertion must not write files or send messages' } } })

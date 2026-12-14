@@ -1,3 +1,4 @@
+.inputSm { min-height: var(--ds-sidebar-control-sm); padding: 2px 8px; font-size: 12px; }
 .number { font-variant-numeric: tabular-nums; }
 .textarea { display: block; width: 100%; min-height: 80px; line-height: 20px; resize: vertical; }
 .checkbox { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; vertical-align: middle; }
@@ -31,11 +32,20 @@
 .tabSegmented { flex: 1 1 0; min-width: 0; min-height: 28px; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 13px; font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabSegmented[aria-selected='true'] { background: var(--dsw-alias-bg-layer-3); border: 0.5px solid var(--dsw-alias-border-l3); color: var(--dsw-alias-label-primary); }
 .tabSegmented:disabled { opacity: .4; }
+
+/* Underline: lens switcher tabs with a bottom accent bar riding the header rule. */
+.tabsUnderline { align-items: stretch; gap: 24px; padding: 0; border-bottom: 0; }
+.tabUnderline { position: relative; min-height: 28px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xs-13); font-weight: 500; }
+.tabUnderline:hover:not(:disabled):not([aria-disabled='true']) { background: transparent; color: var(--dsw-alias-label-primary); }
+.tabUnderline::after { content: ''; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 2px; background: transparent; }
+.tabUnderline[aria-selected='true'] { background: transparent; color: var(--dsw-alias-state-business-primary); font-weight: 500; }
+.tabUnderline[aria-selected='true']::after { background: var(--dsw-alias-state-business-primary); }
+.tabUnderline:focus-visible { outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent); outline-offset: -2px; }
 .settingRow { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--dsw-alias-border-l1); }
 .settingCopy { flex: 1; min-width: 0; }
 .settingLabel { color: var(--dsw-alias-label-primary); font: inherit; }
 .settingDescription { margin-top: 4px; color: var(--dsw-alias-label-tertiary); font: var(--dsw-font-xxs-12); overflow-wrap: anywhere; }
 .settingControl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; max-width: 60%; min-width: 0; }
 @media (max-width: 480px) { .settingRow { align-items: flex-start; flex-direction: column; gap: 8px; } .settingControl { max-width: 100%; width: 100%; justify-content: flex-start; } }
-@media (pointer: coarse) { .checkbox, .switch { min-width: 44px; min-height: 44px; } .tab, .tabSegmented { min-height: 44px; } }
+@media (pointer: coarse) { .checkbox, .switch { min-width: 44px; min-height: 44px; } .tab, .tabSegmented, .tabUnderline { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .switchThumb { transition: none; } }

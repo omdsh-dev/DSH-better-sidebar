@@ -76,6 +76,32 @@ export function orderGuideEntries<T extends GuideLayoutEntry>(
 }
 
 /**
+ * Move one key one place in an explicit order. The move is a pure function of
+ * the order it is given, so the reorder dialog builds it from the CURRENT
+ * local order (not a render-time snapshot) — two presses inside one render
+ * must accumulate instead of computing the same next array twice (#1339).
+ * @param keys - the full order the move starts from.
+ * @param key - the card to move.
+ * @param delta - -1 for one place up, 1 for one place down.
+ * @returns the next order, or null when the key is absent or the move leaves
+ *   the list.
+ */
+export function moveGuideEntry(
+  keys: readonly string[],
+  key: string,
+  delta: -1 | 1,
+): string[] | null {
+  const at = keys.indexOf(key)
+  const to = at + delta
+  if (at < 0 || to < 0 || to >= keys.length) return null
+  const next = [...keys]
+  const [moved] = next.splice(at, 1)
+  if (moved === undefined) return null
+  next.splice(to, 0, moved)
+  return next
+}
+
+/**
  * Resolve the cards one start page draws.
  *
  * Hidden cards are removed before the capacity check, so hiding a card never

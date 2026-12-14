@@ -16,7 +16,7 @@
  * windows, and it empties on teardown.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { isLikelyImeKey } from '../ime-guard.ts'
+import { isLikelyImeKey } from '../shell/ime-guard.ts'
 
 /** The base z-index of the floating layer (the value the old window CSS used). */
 export const WINDOW_LAYER_BASE_Z = 90

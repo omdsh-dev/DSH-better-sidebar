@@ -20,29 +20,29 @@ client bundle 禁止 **value-import** `@dsh-external/*` 或非白名单的 `@dee
 
 重依赖只在 `lib/client-<name>.js`（editor / mermaid / locale / terminal），由 `/sidebar/bundle` 按需下发；**核心 bundle 禁止静态 import `src/client/chunks/*`**。
 
-chunk 名的真源是 `CHUNK_NAMES`（src/bundle-route.ts），另有 5 处镜像必须同步：
+chunk 名的真源是 `CHUNK_NAMES`（src/host/bundle-route.ts），另有 4 处镜像必须同步：
 
 1. tsdown.config.ts
-2. src/client/chunk-loader.ts
+2. src/client/shell/chunk-loader.ts
 3. package.json 的 files
-4. scripts/package-registry.mjs
-5. tests/bundle-route.spec.ts / tests/chunk-artifact.spec.ts
+4. tests/contracts/bundle-route.spec.ts / tests/contracts/chunk-artifact.spec.ts
 
 ## 3. 客户端
 
 ### i18n
 
-- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales-*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/locales.spec.ts 守护。
-- 渲染 MarkdownText 一律经 `markdownTextProps()`（src/client/markdown-labels.tsx），它负责必填的 labels 嵌套结构；漏传会回退硬编码中文。
+- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales/*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/contracts/locales.spec.ts 守护。
+- 渲染 MarkdownText 一律经 `markdownTextProps()`（src/client/editor/markdown-labels.tsx），它负责必填的 labels 嵌套结构；漏传会回退硬编码中文。
 
-### 皮肤契约
+### 皮肤契约与统一 UI
 
-- 视觉值只用 `--dsw-alias-*` / `--dsw-font-*` / `--ds-*` 令牌，**零硬编码颜色**；插件没有任何豁免面（含每个 tab glyph 与设置页图标）。tests/theme.spec.ts 与[指南 §12](external-plugin-guide.md) 共同守护。
+- 视觉值只用 `--dsw-alias-*` / `--dsw-font-*` / `--ds-*` 令牌，**零硬编码颜色**；插件没有任何豁免面（含每个 tab glyph 与设置页图标）。tests/contracts/theme.spec.ts 与[指南 §12](external-plugin-guide.md) 共同守护。
+- 对话框、下拉菜单、弹出菜单与选项卡一律经 `src/client/ui/` 套件（`Dialog` / `SelectMenu` / `Menu` / `MenuSurface` / `Tabs` / `ActionButton` / `IconButton` / `TextInput` / `TextArea` / `SearchField`）；流内表面保持纯平面（`box-shadow: none` 或 `inset` 边线），仅浮层/弹出层允许使用 `--dsw-shadow-lv2/lv3` 或 `--ds-sidebar-shadow-floating/popover`，由 `tests/contracts/ui-consistency.spec.ts` 守护。
 - 改样式要同步更新指南里对应的接口说明。
 
 ### 图标
 
-- 宿主 `Icon<Name>Regular` / `Icon<Name>Medium` 的默认 size 是 **16**；要 14px 必须显式 `size={14}`（漏传是静默变大 2px，typecheck 拦不住）。导入面由 tests/primitives-exports.spec.ts 守护。
+- 宿主 `Icon<Name>Regular` / `Icon<Name>Medium` 的默认 size 是 **16**；要 14px 必须显式 `size={14}`（漏传是静默变大 2px，typecheck 拦不住）。导入面由 tests/contracts/primitives-exports.spec.ts 守护。
 - **设置页导航图标走宿主的 settings.section.icon 插槽**：注册时 id 必须等于 settings.section 的 id；宿主按 owner props 的 size 要一个正方形图标并用 currentColor 着色，未注册时保留自己的默认图标。**不要**再用「按文字标记导航行 + CSS 遮罩盖住默认图标」的做法——宿主给图标加了外层容器后遮盖会失效，表现为一行两个图标（v0.30.1 修的就是这个）。
 
 ### 文件 / 文件夹图标
@@ -57,7 +57,7 @@ src/client/service.ts 与 src/client/builtins/ 的行为变更必须同步 [docs
 
 ### 保存语义（fs.write）
 
-写盘**前**按磁盘现状还原文件格式：`fileFormatOf` 一趟 64 KiB sniff 得出 {encoding, eol}，落盘走 `encodeText(restoreEol(...))`；**客户端只发送 LF**，行尾由服务端还原；新文件 UTF-8 + LF，不推断项目级约定。改这条路径 tests/text-encoding.spec.ts 与 tests/fs-write-route.spec.ts 必须跟着红。
+写盘**前**按磁盘现状还原文件格式：`fileFormatOf` 一趟 64 KiB sniff 得出 {encoding, eol}，落盘走 `encodeText(restoreEol(...))`；**客户端只发送 LF**，行尾由服务端还原；新文件 UTF-8 + LF，不推断项目级约定。改这条路径 tests/editor/text-encoding.spec.ts 与 tests/files/fs-write-route.spec.ts 必须跟着红。
 
 ### git 状态轮询只有一条
 
@@ -72,7 +72,7 @@ src/client/ui/git-status.ts，一次抓取 4 个进程：基线 30 s、慢往返
 - 模块级 Map 一律有**上限与淘汰**（在用项与有在飞请求的键不淘汰）。
 - 新增周期性调用 `cwdOf()` 之前先估最坏成本（冷会话读 header 也要钱）。
 
-tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
+tests/core/steady-state.spec.tsx 与 perf lane 守护这些约束。
 
 ## 5. 测试
 
@@ -80,15 +80,18 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 
 契约写在每个 spec 的**头注释**里。常用映射：
 
-| 子系统 | 代表 spec |
+| 子系统 | 目录 |
 | --- | --- |
-| 注册表 / 服务 | service · builtins · market-manifest |
-| 原生承载面 | native-surface · native-registration · native-surface-cross-session |
-| 文件树 | fs-tree-* · file-tree-* · fs-watch |
-| 编辑器与文件路由 | file-stream-route · fs-read-page · text-encoding · fs-write-route |
-| Git | git-status-poll · git-scm · git-graph* |
-| 侧边对话 | sidechat-* |
-| 皮肤 / 词典 / 图标 | theme · locales · primitives-exports |
+| 线索收集（Clues） | `tests/clues/` |
+| 文件树 / 文件读写 / Watch / Worktree | `tests/files/` |
+| Git / Changes / Diff / Graph | `tests/git/` |
+| 编辑器 / Markdown / Mermaid / HTML / 预览 | `tests/editor/` |
+| 原生承载面 / 侧栏 / Tab / 浮窗 / Guide | `tests/native/` |
+| 任务管理 / Subagent / Team / Timeline | `tests/tasks/` |
+| 侧边对话 / 划选引用 | `tests/sidechat/` |
+| 宿主基线 / Manifest / 皮肤 / i18n / 图标 / 产物契约 | `tests/contracts/` |
+| 服务注册 / 路由 / 配置 / 终端 / 稳态 / 通用工具 | `tests/core/` |
+| Playwright 端到端与真机挂载 | `tests/e2e/` |
 
 ### 跨平台（ubuntu + windows 双 runner）三条硬规则
 
@@ -100,7 +103,18 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 
 - spec 命名 `*.e2e.ts`，与 vitest 的 exclude 双保险；**改 exclude 必须保留默认排除项**。
 - Windows lane 用 `pnpm test:windows`（`--maxWorkers=1`），vitest.config.ts 的 `testTimeout: 30_000` 与它配套。
-- 已知 flake：tests/fs-watch.spec.ts 在满载下偶发超时（#868），隔离运行稳定——不要为它改代码，也不要把它当成本批次回归。
+- 已知 flake：tests/files/fs-watch.spec.ts 在满载下偶发超时（#868），隔离运行稳定——不要为它改代码，也不要把它当成本批次回归。
+
+### 隔离测试（真机 / 手工 DSH 验证必守）
+
+任何启动真实 `dsh`（含 `dsh web`、插件安装验证、Playwright 截图或手工复现）的测试，**禁止**复用开发机默认 `~/.dsh` 或固定端口（如 `3000`），必须按以下流程隔离并清理：
+
+1. **独立临时 `DSH_HOME` + 新建 profile 配置**：每次测试在 `/tmp` 下创建全新目录（如 `SCRATCH=$(mktemp -d /tmp/dsh-test.XXXXXX)`，设置 `export DSH_HOME="$SCRATCH/home"`），在其下初始化独立 profile（`package.json` / `cordis.patch.yml` / `pnpm-workspace.yaml`），绝不写入 `~/.dsh`。
+2. **新端口启动**：一律使用 `--port 0 --no-open`（让 OS 分配空闲端口；若脚本需显式端口则先探测随机未占用端口），避免与本机正在运行的 DSH 实例冲突。
+3. **测完清理**：测试结束（无论成功或失败，建议通过 `trap` 兜底）必须：
+   - 杀掉本次拉起的 `dsh web` 后台进程；
+   - 删除临时 `SCRATCH` 目录（`rm -rf "$SCRATCH"`）；
+   - 清理仓库根目录遗留的临时 `.tgz`、临时截图目录（`.tmp-*`）与不需要的测试产物。
 
 ### 挂载冒烟（部署层唯一信号）
 
@@ -124,3 +138,36 @@ tests/steady-state.spec.tsx 与 perf lane 守护这些约束。
 | 挂载冒烟 | pnpm test:mount |
 | 双挂载回归 | pnpm test:mount:aggregate |
 | 依赖 peer 体检 | pnpm peers check |
+
+## 7. 分支、门禁与宿主边界
+
+### 分支模型（`dev` 集成 / `main` 只收发版）
+
+- 功能与修复先进 `dev`：`feat|fix|chore|docs|test/*` 从 `dev` 切出、合回 `dev`；回填贡献者 PR 沿用对方分支名。
+- **不要用 `dev/` 前缀命名分支**：本地已有 `refs/heads/dev`，`dev/x` 会撞 ref（`cannot lock ref`）。
+- `main` 只在发版时从 `dev` 合入，流程见 [release.md](release.md)。
+- **纯文档改动**（README / AGENTS.md / docs/ / CHANGELOG）允许不切分支，直接提交 `dev`（`main` 受保护，仍须走 PR）。
+- CI 的 `push` 覆盖 `main` 与 `dev`；`pull_request` 不看 base，合进 `dev` 的每一批都有门禁。
+- 并行开发用 `.worktrees/`（每槽独立 `node_modules`）；**集成只在单一 worktree 串行做**。
+- **`main` 受保护：禁止强推、禁止删除，所有改动必须走 PR**（审批数 0、`enforce_admins` 打开——作者可自行合并，不需要 approve，也不要求 CI 绿）；发版合 `main` 同样走 PR，不能直接 `git push origin main`；见 [release.md](release.md)。
+- 外部贡献者走 `gh pr create` + review；维护者整合贡献者 PR 时优先把对方分支 rebase 到最新 `dev` 后 `git merge --ff-only`（保留作者并让贡献提交进入 first-parent），只有无法 rebase / 必须保留合并关系时才用 `--no-ff`，并在 merge message 与发布 note 中写明贡献者；每批都要跑门禁。
+
+### 门禁：改什么跑什么
+
+| 改动 | 必跑 |
+| --- | --- |
+| 任何非文档改动 | typecheck + lint + test |
+| 动构建产物 / 公开导出面 | 上面 + build + check:consumer-types |
+| 动承载面（客户端渲染、tab、原生侧栏、编辑器、文件 / Git / 终端路由、事件通道） | 上面 + **test:mount**（真实宿主 + Chromium） |
+| 动 win32 分支 / 安装脚本 | 上面 + test:windows |
+| 改搜索引擎 | check:engines |
+| 抬 DSH 基线 | [dsh-version-adaptation.md](dsh-version-adaptation.md) 的清单 |
+
+挂载冒烟的机制、断言与环境注意见 §5「挂载冒烟」，命令见 §6。已知 flake：tests/files/fs-watch.spec.ts 在满载下偶发超时（#868），隔离跑通过即可，不要为它改代码。
+
+### 宿主边界与发布约束
+
+- **禁止修改 DSH 源码**（官方 checkout `~/.dsh/source/current` 零写入）。缺能力时用宿主现成的只读 / 公开 API 或插件自有路由；做不到先说明取舍。
+- **挂载只走 `cordis.patch.yml` + profile 机制**：插件作为独立包被 profile 引用，不反向侵入 DSH。
+- **市场受管安装约束**：`dependencies` / `peerDependencies` / `optionalDependencies` 不得出现 `cordis`；`scripts` 不得含 `preinstall` / `install` / `postinstall` / `prepare`（tests/contracts/market-manifest.spec.ts 守护）。
+- **不写运行时兼容层**：抬基线就抬下限，旧宿主固定旧插件版本（见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。
