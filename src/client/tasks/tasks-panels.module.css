@@ -487,6 +487,7 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  justify-content: flex-start;
   align-items: center;
   gap: 7px;
   padding: 0;
@@ -496,6 +497,20 @@
   color: inherit;
   cursor: pointer;
   text-align: left;
+}
+
+/* The row's content lives inside the label wrapper `ActionButton` renders, so the
+   button's own `justify-content` never reaches it — and that wrapper is a flex item
+   with the default `min-width: auto`, i.e. it refuses to shrink below its min-content
+   width. A background-job command is thousands of pixels wide, so the wrapper grew
+   past the button, stayed centred, and the row showed the middle of the command with
+   both ends clipped and nothing ellipsised (#1410: dot, kind tag, status tag and the
+   elapsed time all fell outside the drawer). Let the wrapper shrink and fill the row
+   instead, and start its contents at the leading edge. */
+.jobsRowMain > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
 }
 
 .jobsRow:hover {
