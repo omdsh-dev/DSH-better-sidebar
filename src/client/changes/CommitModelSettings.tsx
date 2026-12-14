@@ -24,6 +24,17 @@ import css from './changes.module.css'
 /** The plugin-owned setting key (mirrored host-side in src/index.ts). */
 export const COMMIT_MODEL_SETTING_KEY = 'commitModel'
 
+/** The plugin-owned setting key for commit message language preference. */
+export const COMMIT_LANG_SETTING_KEY = 'commitLanguage'
+
+/** Valid commit language values. */
+export type CommitLanguagePref = 'auto' | 'zh' | 'en'
+
+/** Validate one stored language value; unknown/absent falls back to 'auto'. */
+export function parseCommitLanguage(value: unknown): CommitLanguagePref {
+  return value === 'zh' || value === 'en' ? value : 'auto'
+}
+
 /** Cap of the filtered candidate list (a huge catalog stays scrollable). */
 const OPTION_LIMIT = 40
 
@@ -89,6 +100,8 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
   const [query, setQuery] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [open, setOpen] = useState(false)
+  // Language preference: 'auto' follows system locale, 'zh'/'en' forces that language
+  const langValue = parseCommitLanguage(pluginSettings[COMMIT_LANG_SETTING_KEY])
 
   useEffect(() => {
     if (sessionId === undefined) return
@@ -244,6 +257,20 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
         <Notice kind="hint" tone="inline">{t('commitModelEmpty')}</Notice>
       )}
       {error !== null && <Notice kind="error" tone="inline">{error}</Notice>}
+      {/* Language selector: auto (follow system) / zh / en */}
+      <SettingRow label={t('commitLangTitle')} desc={t('commitLangDesc')}>
+        <select
+          className={css.commitLangSelect}
+          value={langValue}
+          onChange={(e) => {
+            updatePluginSetting(COMMIT_LANG_SETTING_KEY, e.target.value)
+          }}
+        >
+          <option value="auto">{t('commitLangAuto')}</option>
+          <option value="zh">{t('commitLangZh')}</option>
+          <option value="en">{t('commitLangEn')}</option>
+        </select>
+      </SettingRow>
     </div>
   )
 }
