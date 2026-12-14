@@ -205,7 +205,18 @@ export const builtinTabPlugins: readonly PluginEntry[] = [
     // differential injection (only what changed), review-date reminders,
     // ranked search and a read-only sidebar tab. lib/ ships prebuilt, so the
     // pinned github:-form install needs no local build.
-    install: 'cd ~/.dsh && dsh plugin --profile web add "github:lpf20200901/dsh-memory-delta#v1.3.8"',
+    install: 'cd ~/.dsh && dsh plugin --profile web add "github:lpf20200901/dsh-memory-delta#v1.4.1"',
+  },
+  {
+    id: 'dsh-product-flow',
+    name: () => t('pluginProductFlowName'),
+    url: 'https://github.com/lpf20200901/dsh-product-flow',
+    description: () => t('pluginProductFlowDesc'),
+    // Product flow as a panel + two skills: the seven stages (kickoff to retro)
+    // and their docs/state live in the project repo under docs/product/; the
+    // panel reads that folder read-only, the skills write it. Pure ESM source,
+    // no build step, so the pinned tag installs as-is.
+    install: 'cd ~/.dsh && dsh plugin --profile web add "github:lpf20200901/dsh-product-flow#v0.1.4"',
   },
   {
     id: 'dsh-pr-inbox',
