@@ -304,6 +304,6 @@ export const builtinTabPlugins: readonly PluginEntry[] = [
     // session-level inputActions to put the citation into the composer; when
     // better-sidebar is installed, that same tab opens PDF/Markdown through
     // this plugin's openFile. Install from the tagged GitHub release.
-    install: 'cd ~/.dsh && dsh plugin --profile web add "github:hudsonhou/dsh-zotero-workspace#v0.1.0"',
+    install: 'cd ~/.dsh && dsh plugin --profile web add "github:hudsonhou/dsh-zotero-workspace#v0.1.1"',
   },
 ]
