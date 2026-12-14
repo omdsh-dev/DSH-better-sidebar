@@ -4,6 +4,11 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- 🩹 **Settings → Side card scrolls with the wheel again** ([#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)): the host settings shell's `.options` column is a plain block scroller, so the section is height-adaptive there and `.groupPane` never overflows; its `overscroll-behavior: contain` then swallowed the wheel on the non-overflowing scroll container instead of chaining to `.options`, deadlocking the page. The declaration is removed so the wheel chains to the host scroller; the plugin's own constrained settings seat still scrolls internally (boundary wheel now chains by default).
+  - 🧪 Tests: `tests/e2e/settings-scroll-chain.e2e.ts` pins, in the real-host mount lane, that when the pane does not overflow and the outer scroller does, the wheel must scroll the outer scroller — red without the fix.
+
 ### v0.35.1
 
 - 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
