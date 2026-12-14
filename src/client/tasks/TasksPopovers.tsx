@@ -216,6 +216,8 @@ export function AgentNodePopover(props: {
   const liveText = node.live?.text !== undefined ? flatten(node.live.text) : undefined
   /** Tokens the node's own session was billed for (host projection). */
   const usage = node.metrics?.usage
+  /** The route of the node's latest request (provider / model / effort), when the host published one. */
+  const route = node.metrics?.route
   /**
    * How long it worked. Read per render on purpose: the page re-reads its live
    * snapshot every 3s, which is also the cadence at which a running node's open
@@ -269,6 +271,23 @@ export function AgentNodePopover(props: {
           <PopRow label={t('tasksNodeTeamRole')}>
             {node.team.role === 'lead' ? 'lead' : node.team.name}
           </PopRow>
+        )}
+        {/*
+          Under the role, the leg it actually ran on: provider / model / effort.
+          A delegated child started from a role or an agent preset runs on that
+          preset's pinned route, and when a fallback chain switched legs this is
+          the leg that was used — which is why it is read from the session's own
+          `modelSelection` projection instead of being re-derived from config.
+          A session without the projection shows no rows at all.
+        */}
+        {route !== undefined && (
+          <>
+            <PopRow label={t('tasksNodeProvider')} mono>{route.provider}</PopRow>
+            <PopRow label={t('tasksNodeModel')} mono>{route.model}</PopRow>
+            <PopRow label={t('tasksNodeEffort')}>
+              {route.reasoningEffort ?? t('tasksNodeEffortDefault')}
+            </PopRow>
+          </>
         )}
         {/*
           What the node SPENT and how long it worked: both come from the host's

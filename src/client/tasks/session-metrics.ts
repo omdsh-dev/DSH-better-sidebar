@@ -23,6 +23,7 @@
  */
 import type {
   SidebarProjectionSnapshot,
+  SidebarSessionRoute,
   SidebarSubagentTiming,
   SidebarTokenUsage,
 } from '../../shared/context-types.ts'
@@ -31,6 +32,12 @@ import type {
 export interface SessionMetrics {
   usage?: SidebarTokenUsage
   timing?: SidebarSubagentTiming
+  /**
+   * The route of the node's latest model request (provider / model / effort).
+   * For a delegated child that was started from a role or agent preset this is
+   * the leg that role actually ran on, which is the question the popover answers.
+   */
+  route?: SidebarSessionRoute
 }
 
 /** The billed input tokens: every bucket that is not output. */
@@ -75,10 +82,14 @@ export function sessionMetrics(
   for (const [sessionId, snapshot] of Object.entries(projections ?? {})) {
     const usage = snapshot.values.tokenUsage
     const timing = snapshot.values.subagentTiming
-    if (usage === undefined && timing === undefined) continue
+    // `lastUsed` is null on a session whose first request has not been recorded yet:
+    // that is "no route", not "route to null", so the row stays hidden.
+    const route = snapshot.values.modelSelection?.lastUsed ?? undefined
+    if (usage === undefined && timing === undefined && route === undefined) continue
     out[sessionId] = {
       ...(usage === undefined ? {} : { usage }),
       ...(timing === undefined ? {} : { timing }),
+      ...(route === undefined ? {} : { route }),
     }
   }
   return out

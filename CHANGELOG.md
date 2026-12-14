@@ -2,6 +2,11 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
+### 未发布
+
+- 🧩 **任务管理节点详情新增「服务商 / 模型 / 推理档位」**：子代理节点只显示状态、角色和 token，看不出这次到底跑在哪条腿上——尤其编排类插件按角色/预设给子会话钉了路由、又配了兜底链时，用户只能去别的页面查。现在节点详情在「团队角色」下方依次列出该会话最近一次模型请求的**服务商**、**模型**与**推理档位**（后者缺省时显示「默认」），数据取自宿主 `modelSelection` 投影的 `lastUsed`，因此显示的是**实际跑过的那条腿**（换过腿就是换上的那条），没有该投影的会话三行都不出现。
+  - 🧪 测试：`tests/core/session-metrics.spec.ts` 覆盖 `lastUsed` 折入、`lastUsed: null` 不产节点、只有 tokenUsage 时不受影响。
+
 ### v0.35.1
 
 - 📣 **全渠道介绍口径与插件元数据同步更新**：统一 npm（`package.json`）、GitHub About、中英文 README 以及 DSH 客户端插件市场详情页（`locale/*.json` 与 `detail/DETAIL*.md`）的描述，聚焦 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并补齐 v0.35 全套功能说明与客户端界面安装指引。

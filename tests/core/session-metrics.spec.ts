@@ -42,6 +42,32 @@ describe('sessionMetrics', () => {
     expect(sessionMetrics(undefined)).toEqual({})
   })
 
+  it('carries the latest request route beside the metrics', () => {
+    // A delegated child started from a role/preset runs on that preset's pinned
+    // route; the popover shows the leg that actually ran, so the fold keeps it.
+    const metrics = sessionMetrics({
+      a: snapshot({ modelSelection: { lastUsed: { provider: 'opencode-go', model: 'deepseek-v4.1-flash', reasoningEffort: 'high' } } }),
+      b: snapshot({ modelSelection: { lastUsed: { provider: 'zai-coding-cn', model: 'glm-5.4' } } }),
+      c: snapshot({ tokenUsage: USAGE }),
+    })
+    expect(Object.keys(metrics).sort()).toEqual(['a', 'b', 'c'])
+    expect(metrics.a?.route).toEqual({ provider: 'opencode-go', model: 'deepseek-v4.1-flash', reasoningEffort: 'high' })
+    // No effort recorded means the provider/model default — not an empty string.
+    expect(metrics.b?.route?.reasoningEffort).toBeUndefined()
+    expect(metrics.c?.route).toBeUndefined()
+    expect(metrics.c?.usage?.outputTokens).toBe(4_000)
+  })
+
+  it('reports no route for a session whose first request is not recorded yet', () => {
+    // `lastUsed: null` is the projection's init state, so it is "no route",
+    // and a session carrying nothing else is omitted entirely.
+    const metrics = sessionMetrics({
+      a: snapshot({ modelSelection: { lastUsed: null } }),
+      b: snapshot({ modelSelection: null }),
+    })
+    expect(metrics).toEqual({})
+  })
+
   it('sums the four DISJOINT buckets as the session total', () => {
     expect(inputTokens(USAGE)).toBe(21_500)
     expect(totalTokens(USAGE)).toBe(25_500)

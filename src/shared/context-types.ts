@@ -568,6 +568,11 @@ export interface SidebarProjectionSnapshot {
     tokenUsage?: SidebarTokenUsage
     /** Turn timing of a descriptor-backed CHILD session (see ./session-metrics.ts). */
     subagentTiming?: SidebarSubagentTiming
+    /**
+     * Route of the session's latest recorded model request (see
+     * {@link SidebarSessionRoute}); absent or null when no request is recorded yet.
+     */
+    modelSelection?: SidebarModelSelectionProjection | null
   }
   state: 'idle' | 'loading' | 'ready' | 'error'
   error: { code?: string; message?: string } | null
@@ -584,6 +589,26 @@ export interface SidebarTokenUsage {
   outputTokens: number
   cacheReadTokens: number
   cacheWriteTokens: number
+}
+
+/** One model request's route: the provider route, its model id and the adapter-owned effort. */
+export interface SidebarSessionRoute {
+  readonly provider: string
+  readonly model: string
+  /** Adapter-owned reasoning effort; absent means the provider/model default. */
+  readonly reasoningEffort?: string
+}
+
+/**
+ * The host's `modelSelection` projection: the route used by the session's latest
+ * recorded model request (`lastUsed`), plus a pending switch when one is mid-flight.
+ *
+ * Only `lastUsed` is mirrored: the Tasks page answers "which leg did this node
+ * actually run on", which is what the ledger of a routed subagent is about. A
+ * session that never issued a request carries no projection at all.
+ */
+export interface SidebarModelSelectionProjection {
+  readonly lastUsed?: SidebarSessionRoute | null
 }
 
 /**

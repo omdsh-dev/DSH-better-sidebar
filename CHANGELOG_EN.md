@@ -4,6 +4,11 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- 🧩 **Tasks node detail gains Provider / Model / Reasoning effort**: a subagent node only showed state, role and tokens, so there was no way to tell which leg it actually ran on — the exact question a role- or preset-routed delegation raises, especially once fallback chains are involved. The popover now lists the session's latest model request as **provider**, **model** and **reasoning effort** (the last one falls back to "Default"), read from the host's `modelSelection` projection (`lastUsed`) so it reports the leg that really ran — including a leg reached by a fallback. Sessions without the projection show no rows.
+  - 🧪 Tests: `tests/core/session-metrics.spec.ts` covers folding `lastUsed` in, `lastUsed: null` producing no entry, and a session with only `tokenUsage` staying unaffected.
+
 ### v0.35.1
 
 - 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
