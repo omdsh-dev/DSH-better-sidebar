@@ -22,6 +22,7 @@ import { usePolling } from '../shell/use-polling.ts'
 import { baseName, relativeTo } from '../explorer/paths.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
 import { isZh, t } from '../locales/index.ts'
+import { parseCommitLanguage } from './CommitModelSettings.tsx'
 import { GitGraphSection, type GraphDetailsSelection } from './GitGraphSection.tsx'
 import { GraphBranchPicker, type GraphBranchValue } from './GraphBranchPicker.tsx'
 import type { SidebarDiffRef } from '../shell/state.ts'
@@ -454,6 +455,13 @@ export function GitLens(props: GitLensProps) {
     service === undefined ? builtinFolderIcon(14) : service.folderIcon(path, open, 14)
   ), [service])
 
+  /** Read commit language preference from plugin settings */
+  const commitLanguage = useMemo(() => {
+    const snapshot = service?.getSnapshot()
+    const pluginSettings = snapshot?.prefs?.pluginSettings?.git as Record<string, unknown> | undefined
+    return parseCommitLanguage(pluginSettings?.commitLanguage)
+  }, [service])
+
   const [worktrees, setWorktrees] = useState<GitWorktree[]>([])
   const [selectedWorktree, setSelectedWorktree] = useState<string | undefined>()
   const [repoRoot, setRepoRoot] = useState<string | undefined>()
@@ -884,7 +892,9 @@ export function GitLens(props: GitLensProps) {
     setSuggesting(true)
     setActionError(null)
     try {
-      const { message } = await api.gitSuggestMessage(gitScopeNow(), isZh() ? 'zh' : 'en', selectedWorktree)
+      // Determine language: 'auto' follows system locale, otherwise use the pinned value
+      const lang = commitLanguage === 'auto' ? (isZh() ? 'zh' : 'en') : commitLanguage
+      const { message } = await api.gitSuggestMessage(gitScopeNow(), lang, selectedWorktree)
       if (generation === scopeGen.current) writeDraft(message)
     } catch (reason) {
       if (generation !== scopeGen.current) return

@@ -647,6 +647,29 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+/* Language selector: a compact inline select matching the setting row style. */
+.commitLangSelect {
+  appearance: none;
+  background: var(--dsw-alias-bg-secondary);
+  border: 1px solid var(--dsw-alias-border-primary);
+  border-radius: 4px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  padding: 4px 24px 4px 8px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 6px center;
+}
+.commitLangSelect:hover {
+  border-color: var(--dsw-alias-border-focus);
+}
+.commitLangSelect:focus {
+  outline: none;
+  border-color: var(--dsw-alias-border-focus);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-focus);
+}
+
 /* ── Session lens (this round's files) ─────────────────────────────────── */
 
 .session { flex: 1; min-height: 0; display: flex; flex-direction: column; }
