@@ -9,6 +9,8 @@
  *   "topic" while its value is "refs/heads/topic" and either one finds it.
  * - Typing never commits a free-form value: the callers feed git, where an
  *   invented ref or identity is an error. Only a listed, enabled row commits.
+ * - Clearing the query back to empty selects the caller's empty row (when it
+ *   exists) and clears the filter without closing the list.
  * - ArrowDown/ArrowUp move the highlight, Enter commits it, Escape closes
  *   without a change, and a query with no hits says so instead of showing an
  *   empty menu.
@@ -58,10 +60,26 @@ it('reads as the current choice while closed and lists every row when opened', a
   await open()
   expect(field().getAttribute('aria-expanded')).toBe('true')
   expect(labels()).toEqual(['All branches', 'main', 'topic', 'gone'])
-  // The open list keeps the current selection as its placeholder, so the
-  // reader does not lose sight of what is chosen while typing.
-  expect(field().getAttribute('placeholder')).toBe('main')
+  // The open field is a search, not a second copy of the choice: the
+  // selected label must not reappear under the caret as a placeholder.
+  expect(field().getAttribute('placeholder')).toBe('Branch')
   expect(onChange).not.toHaveBeenCalled()
+})
+
+it('clears the filter when the query is deleted to empty and does not restore the label', async () => {
+  // Regression: deleting the typed query to the last character used to show
+  // the branch name again as the placeholder while the graph stayed filtered
+  // by it. Empty is the "all" choice, so the filter is cleared in place.
+  const onChange = vi.fn()
+  view = renderRoot(createElement(SearchSelect, { value: 'refs/heads/main', options, onChange, ariaLabel: 'Branch', emptyLabel: 'All branches' }))
+  await type('top')
+  expect(labels()).toEqual(['topic'])
+  await type('')
+  expect(field().value).toBe('')
+  expect(field().getAttribute('aria-expanded')).toBe('true')
+  expect(field().getAttribute('placeholder')).toBe('Branch')
+  expect(labels()).toEqual(['All branches', 'main', 'topic', 'gone'])
+  expect(onChange).toHaveBeenCalledExactlyOnceWith('')
 })
 
 it('narrows by label or by raw value', async () => {
@@ -140,6 +158,16 @@ it('keeps the list open while it is being scrolled, and closes on a scroll elsew
   await act(async () => { document.documentElement.dispatchEvent(new Event('scroll')) })
   expect(document.querySelector('[role="listbox"]')).toBeNull()
   expect(field().getAttribute('aria-expanded')).toBe('false')
+})
+
+it('does not invent an empty choice when the caller did not offer one', async () => {
+  const onChange = vi.fn()
+  view = renderRoot(createElement(SearchSelect, { value: 'refs/heads/main', options, onChange, ariaLabel: 'Branch' }))
+  await type('top')
+  await type('')
+  expect(field().value).toBe('')
+  expect(labels()).toEqual(['main', 'topic', 'gone'])
+  expect(onChange).not.toHaveBeenCalled()
 })
 
 it('offers the empty row only when the caller labels it', async () => {

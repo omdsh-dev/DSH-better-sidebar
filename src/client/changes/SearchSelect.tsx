@@ -20,7 +20,11 @@
  * Typing never commits a free-form value: only a listed option can be chosen,
  * because the callers pass these values straight to git (a branch ref, a
  * commit identity, a repository root) where an invented string is an error
- * rather than a filter.
+ * rather than a filter. Deleting the query back to empty is the one edit that
+ * has a listed destination: when the caller offers the empty row, the filter
+ * itself is cleared (the menu stays open for a fresh search). Without that,
+ * the old choice stayed applied while its label reappeared as the placeholder,
+ * which read as the text being restored.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -165,7 +169,12 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
         aria-autocomplete="list" autoComplete="off" spellCheck={false}
         aria-activedescendant={open && shown.length > 0 ? `${listId}-${active}` : undefined}
         disabled={disabled} title={selected?.title ?? display}
-        placeholder={open ? display : undefined}
+        // An open field is a SEARCH, not a second copy of the choice. Using the
+        // choice as its placeholder made a cleared query look like the old
+        // value had come back — the reader cleared the text and the branch
+        // name reappeared under the caret. The prompt is the control's own
+        // (translated) label instead; the selected row still shows in the list.
+        placeholder={open ? ariaLabel : undefined}
         // The closed control IS the current choice; opening swaps in the query
         // so the reader can start typing without deleting the selection first.
         value={open ? query : display}
@@ -173,8 +182,12 @@ export function SearchSelect({ value, options, onChange, ariaLabel, emptyLabel, 
         onClick={() => { if (!open) openMenu() }}
         onChange={event => {
           if (!open) openMenu()
-          setQuery(event.target.value)
+          const next = event.target.value
+          setQuery(next)
           setActive(0)
+          // Empty is not a free-form value: the caller's `''` row is the
+          // "everything" choice, so clearing the search clears the filter.
+          if (next === '' && value !== '' && emptyLabel !== undefined) onChange('')
         }}
         onKeyDown={event => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
