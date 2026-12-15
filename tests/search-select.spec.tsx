@@ -145,7 +145,7 @@ it('commits on the press, so a host that steals focus cannot eat the choice', as
   expect(onChange).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the list open while it is being scrolled, and closes on a scroll elsewhere', async () => {
+it('keeps the list open while it is being scrolled, and closes on a scroll that moves it', async () => {
   // The list scrolls itself for long branch / author / root lists; the
   // document-level capture listener must not read that as "the page moved".
   view = renderRoot(createElement(SearchSelect, { value: '', options, onChange: () => {}, ariaLabel: 'Branch', emptyLabel: 'All branches' }))
@@ -154,10 +154,28 @@ it('keeps the list open while it is being scrolled, and closes on a scroll elsew
   await act(async () => { list.dispatchEvent(new Event('scroll')) })
   expect(document.querySelector('[role="listbox"]')).not.toBeNull()
   expect(field().getAttribute('aria-expanded')).toBe('true')
-  // Any other scroll invalidates the (fixed) anchor and closes the list.
+  // A scroll that moves the control (the page/an ancestor) invalidates the
+  // fixed anchor and closes the list.
   await act(async () => { document.documentElement.dispatchEvent(new Event('scroll')) })
   expect(document.querySelector('[role="listbox"]')).toBeNull()
   expect(field().getAttribute('aria-expanded')).toBe('false')
+})
+
+it('keeps the list open while an unrelated pane scrolls', async () => {
+  // The conversation auto-scrolls while the agent streams/runs commands; the
+  // filter is not inside that scroller, so its menu must survive the scroll
+  // instead of dropping the typed query and showing the committed label
+  // again (the "text restores by itself" report).
+  view = renderRoot(createElement(SearchSelect, { value: 'refs/heads/main', options, onChange: () => {}, ariaLabel: 'Branch', emptyLabel: 'All branches' }))
+  await open()
+  const other = document.createElement('div')
+  document.body.appendChild(other)
+  try {
+    await act(async () => { other.dispatchEvent(new Event('scroll')) })
+    expect(document.querySelector('[role="listbox"]')).not.toBeNull()
+    expect(field().getAttribute('aria-expanded')).toBe('true')
+    expect(field().getAttribute('placeholder')).toBe('Branch')
+  } finally { other.remove() }
 })
 
 it('does not invent an empty choice when the caller did not offer one', async () => {
