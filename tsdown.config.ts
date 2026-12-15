@@ -101,12 +101,22 @@ function injectTag(pluginId: string, fileId: string, cssText: string): string {
   return [
     `const css = ${JSON.stringify(cssText)};`,
     `const tagId = ${JSON.stringify(tagId)};`,
-    `if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') === null) {`,
-    `  const tag = document.createElement('style');`,
-    `  tag.dataset.plugin = ${JSON.stringify(pluginId)};`,
-    `  tag.dataset.pluginCss = tagId;`,
-    `  tag.textContent = css;`,
-    `  document.head.appendChild(tag);`,
+    // Replace an existing tag's text as well as creating the first one. The
+    // host can re-import a changed client bundle in-page (plugin updates and
+    // HMR): the new JS then uses the new build's CSS module class names while
+    // the old style tags would otherwise survive and style nothing.
+    `if (typeof document !== 'undefined') {`,
+    `  const selector = 'style[data-plugin-css=' + JSON.stringify(tagId) + ']';`,
+    `  const existing = document.querySelector(selector);`,
+    `  if (existing === null) {`,
+    `    const tag = document.createElement('style');`,
+    `    tag.dataset.plugin = ${JSON.stringify(pluginId)};`,
+    `    tag.dataset.pluginCss = tagId;`,
+    `    tag.textContent = css;`,
+    `    document.head.appendChild(tag);`,
+    `  } else if (existing.textContent !== css) {`,
+    `    existing.textContent = css;`,
+    `  }`,
     `}`,
   ].join('\n')
 }
