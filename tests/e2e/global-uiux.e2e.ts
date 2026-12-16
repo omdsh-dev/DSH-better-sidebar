@@ -229,6 +229,18 @@ for (const touch of [false, true]) {
       await tasks.getByRole('button', { name: 'Switch to the tree', exact: true }).click()
       await expect(tasks.locator('[data-tasks-row]').first()).toBeVisible()
       await screenshotMatrix(page, tasks, 'tasks-tree', info)
+      // Measure the two text lines, not the full row height: running tasks
+      // can have additional activity lines, and touch controls may be taller.
+      const workflow = tasks.locator('[data-tree-node="run:uiux-review"]')
+      const spacing = await workflow.getByText('Local UI review', { exact: true }).evaluate(title => {
+        const row = title.closest('[data-tasks-row]')!.getBoundingClientRect()
+        const label = title.getBoundingClientRect()
+        const status = title.nextElementSibling!.getBoundingClientRect()
+        return { above: label.top - row.top, between: status.top - label.bottom, below: row.bottom - status.bottom }
+      })
+      expect(spacing.above).toBeGreaterThanOrEqual(3)
+      expect(spacing.between).toBeGreaterThanOrEqual(2)
+      expect(spacing.below).toBeGreaterThanOrEqual(3)
       expect(workflowReads).toBeGreaterThan(0)
       metrics.workflowFixtureReads = workflowReads
 
