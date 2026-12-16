@@ -4,6 +4,8 @@
 
 ### 未发布
 
+- 🪟 **macOS 桌面版新增「一键关闭窗口」按钮：会话头右排、底部工作台开关旁边，点一下收起窗口**：宿主的关窗通道（`shortcuts.closeWindow()` → preload `window.dshDesktop.keyboard.closeWindow(revision)` → 主进程 `window.close()`）此前没有任何插件入口，而 macOS 走 `titleBarStyle: "hiddenInset"`，连原生关窗按钮都没有。控件注册进 `conversation.session.header.utilities`（`order: 30`，排在 `order: 10` 的工作台开关与 `order: 20` 的 dsh-context 诊断入口之后），只在 macOS 桌面版（Electron preload 打的 `<html data-platform>` 为 `darwin`）渲染——Windows / Linux 桌面壳保留原生标题栏关闭按钮，不重复放；Web 部署没有 keyboard 桥，`closeWindow()` 必然 throw，也不出现。关窗是异步的：点击后按钮进入 `data-busy` 禁用态，失败（例如窗口没焦点）恢复可用并只打一条 `Window close failed` 控制台错误。主进程的 `window.on('close')` 是 preventDefault + hide，因此这个按钮等于「收起窗口到后台」，不退出进程——退出仍是 Cmd+Q。
+  - 🧪 测试：`tests/native/close-window.spec.tsx`（macOS 桌面渲染 / Windows 与 Linux 桌面缺席 / Web 缺席 / 点击走上宿主通道 / 失败恢复可用 / inject 把方法绑回服务本身 / `shortcuts` 缺席时报明确错误）。
 - 🩹 **设置「侧边卡片」页恢复滚轮滚动**（[#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)）：宿主设置弹窗的 `.options` 是块级滚动容器，设置节在其中高度自适应、`.groupPane` 自身永不溢出；其上原有的 `overscroll-behavior: contain` 使滚轮在这个不溢出的滚动容器上被吞掉、阻断向 `.options` 的滚动链，整页滚轮无响应。移除该声明后滚轮正常链回宿主滚动容器；插件自带侧栏设置座（限高父级）仍内部滚动，仅边界处滚轮按默认行为外链。
   - 🧪 测试：`tests/e2e/settings-scroll-chain.e2e.ts` 在真实宿主挂载冒烟断言「pane 不溢出且外层溢出时，滚轮必须滚动外层滚动容器」——去掉修复即红。
 

@@ -25,6 +25,7 @@ import { createNativeGuideCatalog } from './native/guide-catalog.ts'
 import { createHostTabCatalog } from './native/host-tabs.ts'
 import { registerBottomToggle } from './shell/BottomToggle.tsx'
 import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './shell/ContextDiagnostics.tsx'
+import { registerCloseWindow } from './shell/close-window.tsx'
 import { createNativeSurface } from './native/surface.ts'
 import { isTargetAvailable, openInterceptedLink, registerLinkInterception, shouldTakeOverLink } from './shell/link-intercept.ts'
 import { registerImeGuard } from './shell/ime-guard.ts'
@@ -354,6 +355,14 @@ export function apply(ctx: Context): void {
   ctx.effect(
     () => registerBottomToggle(ctx, sidebarStore),
     'dsh-better-sidebar: bottom-workbench toggle',
+  )
+  // The macOS-desktop-only "close window" control, at the inner end of the same
+  // header utilities row (dock toggle 10, diagnostics 20, this 30). It renders
+  // nothing on Web or on Windows / Linux desktop (those shells keep their native
+  // title-bar close button; Web has no keyboard bridge behind closeWindow).
+  ctx.effect(
+    () => registerCloseWindow(ctx),
+    'dsh-better-sidebar: close window control',
   )
   ctx.effect(
     () => () => { nativeSurface.dispose(); service.setSurface(undefined) },

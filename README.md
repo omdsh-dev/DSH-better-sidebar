@@ -81,6 +81,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 </div>
 
 - **🖥️ Bottom Workbench**: self-drawn bottom panel coexisting with the native right sidebar — drag-to-split panes, multiple terminal tabs per session, fullscreen auto-collapse, and automatic mobile drawer fallback (`<768px`).
+- **🪟 macOS-desktop-only "Close Window" button**: a one-click close control at the right end of the session header, beside the bottom-workbench toggle, tucks the window away; rendered only on macOS desktop, absent on Web and on Windows / Linux desktop, which keep their native title bars.
 
 ---
 

@@ -211,6 +211,7 @@ export const fr: Record<string, string> = {
   newTab: 'Nouvel onglet',
   brokenSymlink: 'Lien symbolique cassé',
   close: 'Fermer',
+  closeWindow: 'Fermer la fenêtre',
   windowMaximize: 'Agrandir',
   windowRestore: 'Restaurer',
   windowBack: 'Retour',
