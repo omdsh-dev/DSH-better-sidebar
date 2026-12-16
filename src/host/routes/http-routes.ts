@@ -133,7 +133,7 @@ export function registerSidebarRoutes({
       // Clue methods are cancellable too: the dispatcher below is the one
       // route that serves them (no second route, no second fence).
       const clueService = ctx.get('betterSidebarClues') as CluesService | undefined
-      const controller = method === 'changes.ops' || method === 'selection.translate' || clueService?.hasApi(method) === true
+      const controller = method === 'changes.ops' || method === 'selection.translate' || method === 'selection.rewrite' || clueService?.hasApi(method) === true
         ? new AbortController()
         : undefined
       const response = controller === undefined ? undefined : res as ServerResponse
