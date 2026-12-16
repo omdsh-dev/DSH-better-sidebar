@@ -6,6 +6,8 @@
 
 ### Unreleased
 
+- 🩹 **Settings → Side card scrolls with the wheel again** ([#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)): the host settings shell's `.options` column is a plain block scroller, so the section is height-adaptive there and `.groupPane` never overflows; its `overscroll-behavior: contain` then swallowed the wheel on the non-overflowing scroll container instead of chaining to `.options`, deadlocking the page. The declaration is removed so the wheel chains to the host scroller; the plugin's own constrained settings seat still scrolls internally (boundary wheel now chains by default).
+  - 🧪 Tests: `tests/e2e/settings-scroll-chain.e2e.ts` pins, in the real-host mount lane, that when the pane does not overflow and the outer scroller does, the wheel must scroll the outer scroller — red without the fix.
 - 🌐 **Git commit message generation supports independent language selection**: Previously, commit message generation followed the system language. Now you can select the generation language independently in the Git card settings (Follow system / Chinese / English). The setting is stored in `pluginSettings.git.commitLanguage`, with `auto` as the default (preserving original behavior of following system language). Selecting `zh` or `en` forces commit messages to be generated in the corresponding language.
 
 ### v0.35.1

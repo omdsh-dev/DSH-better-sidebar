@@ -2,8 +2,10 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
-### Unreleased
+### 未发布
 
+- 🩹 **设置「侧边卡片」页恢复滚轮滚动**（[#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)）：宿主设置弹窗的 `.options` 是块级滚动容器，设置节在其中高度自适应、`.groupPane` 自身永不溢出；其上原有的 `overscroll-behavior: contain` 使滚轮在这个不溢出的滚动容器上被吞掉、阻断向 `.options` 的滚动链，整页滚轮无响应。移除该声明后滚轮正常链回宿主滚动容器；插件自带侧栏设置座（限高父级）仍内部滚动，仅边界处滚轮按默认行为外链。
+  - 🧪 测试：`tests/e2e/settings-scroll-chain.e2e.ts` 在真实宿主挂载冒烟断言「pane 不溢出且外层溢出时，滚轮必须滚动外层滚动容器」——去掉修复即红。
 - 🌐 **Git 提交信息生成支持独立语言选择**：此前生成提交信息时只能跟随系统语言，现在可以在 Git 卡片设置中单独选择生成语言（跟随系统 / 中文 / 英文）。设置值存储在 `pluginSettings.git.commitLanguage`，默认 `auto` 保持原有行为（跟随系统语言），选择 `zh` 或 `en` 则强制使用对应语言生成提交信息。
 
 ### v0.35.1

@@ -10,10 +10,9 @@
  * Enter / Space activation, and the fold rows (a fold row reveals its OWN
  * group; the control cluster keeps the page-level switch).
  *
- * Readability: rows sit on the page's 32px rhythm (a 2px accent bar marks the
- * current session, hover is the native fill, settled rows recede), and every
- * line that can be ellipsised carries its full text as `title` — the label, the
- * workflow name and the fold previews.
+ * A 2px accent bar marks the current session. Settled rows recede and
+ * truncated labels, workflow names and fold previews keep their full text
+ * in `title`.
  */
 import { useCallback, useMemo, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import clsx from 'clsx'
@@ -161,8 +160,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
     }
   }
 
-  /** One row plus its nested children (the connector line is drawn by
-   *  `.treeKids` in tasks-graph.module.css). */
+  /** One row plus its nested children. The .treeChild wrapper draws the connector. */
   const renderNode = (node: TasksNode, depth: number, last: boolean): ReactNode => {
     const children = childrenOf.get(node.id) ?? []
     /** The mode chip this row shows (also decides what the mono line holds). */
