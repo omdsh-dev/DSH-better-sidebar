@@ -74,6 +74,8 @@ type ViewMode = 'preview' | 'edit'
  */
 interface SelectionInsert extends PendingReference {
   selection: QuoteSelection
+  /** Direct rewrite accept hook (CodeMirror selections only); absent in preview. */
+  applyRewrite?: (text: string) => boolean
 }
 
 /** Build the popup payload for one selection. */
@@ -82,6 +84,7 @@ function selectionInsertOf(
   cwd: string | undefined,
   lines: SelectionLines | undefined,
   text: string,
+  applyRewrite?: (text: string) => boolean,
 ): SelectionInsert {
   return {
     ...buildSelectionInsert(path, cwd, lines, text),
@@ -91,6 +94,7 @@ function selectionInsertOf(
       ...(lines === undefined ? {} : { lines }),
       text,
     },
+    ...(applyRewrite === undefined ? {} : { applyRewrite }),
   }
 }
 
@@ -471,9 +475,23 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         start: doc.lineAt(sel.from).number,
         end: doc.lineAt(sel.to).number,
       }
+      const from = sel.from
+      const to = sel.to
+      // Accept applies the rewritten text to the edited buffer only; the
+      // user still saves explicitly, and the transaction stays undoable.
+      const applyRewrite = (next: string): boolean => {
+        if (viewRef.current !== cmView) return false
+        if (to > cmView.state.doc.length || cmView.state.sliceDoc(from, to) !== text) return false
+        cmView.dispatch({
+          changes: { from, to, insert: next },
+          selection: { anchor: from + next.length },
+        })
+        cmView.focus()
+        return true
+      }
       setSelectionActionTarget(resolverRef.current?.())
       selectionPopup.show(
-        selectionInsertOf(path, scope.cwd, lines, text),
+        selectionInsertOf(path, scope.cwd, lines, text, applyRewrite),
         headRect.left - window.scrollX + (headRect.right - headRect.left) / 2,
         selTop,
         text,
@@ -1328,6 +1346,9 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
               top={selectionPopup.popup.top}
               bottom={selectionPopup.popup.bottom}
               onInsert={selectionActionInsert}
+              applyRewrite={selectionPopup.popup.insert.applyRewrite}
+              restoreFocus={() => { viewRef.current?.focus() }}
+              autoFocus={false}
               onClose={() => { selectionPopup.hide() }}
               containerRef={selectionPopup.popupRef}
             />
@@ -1341,6 +1362,9 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
               top={selectionPopup.popup.top}
               bottom={selectionPopup.popup.bottom}
               onInsert={selectionActionInsert}
+              applyRewrite={selectionPopup.popup.insert.applyRewrite}
+              restoreFocus={() => { viewRef.current?.focus() }}
+              autoFocus={false}
               onClose={() => { selectionPopup.hide() }}
               containerRef={selectionPopup.popupRef}
             />,

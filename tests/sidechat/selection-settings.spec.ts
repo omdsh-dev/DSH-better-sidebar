@@ -22,7 +22,7 @@ const DEFAULTS: SelectionSettings = {
   enabled: true,
   autoRun: true,
   disabled: {},
-  menuOrder: ['rewrite', 'translate'],
+  menuOrder: ['translate', 'rewrite'],
   rewriteOrder: [...REWRITE_ACTIONS],
   prompts: {},
   customActions: [],

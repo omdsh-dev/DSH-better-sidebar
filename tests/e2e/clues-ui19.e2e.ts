@@ -203,7 +203,7 @@ async function selectText(page: Page, scope: Locator, text: string, right = fals
   expect(handled).toBe(true)
   const menu = page.locator('[data-clue-selection-menu]')
   await expect(menu).toBeVisible()
-  await expect(menu).toHaveAttribute('role', 'menu')
+  await expect(menu.locator('[role="toolbar"]')).toBeVisible()
   return menu
 }
 
@@ -271,17 +271,25 @@ test('UI19 translates read-only body and comments inline and inserts without sen
   const body = surface.locator('[data-window-document-body]')
   let menu = await selectText(page, body, BODY_SELECTION, true)
   expect(await menu.locator('[data-clue-selection-action]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-clue-selection-action'))))
-    .toEqual(['translate', 'insertMain', 'insertSide'])
+    .toEqual(['insertMain', 'insertSide', 'translate'])
   await expect(menu.getByRole('menuitemradio')).toHaveCount(0)
-  expect((await menu.boundingBox())!.width).toBeLessThanOrEqual(220)
+  const pillBox = (await menu.boundingBox())!
+  expect(pillBox.height).toBeLessThanOrEqual(44)
+  expect(pillBox.width).toBeLessThanOrEqual(360)
   await menu.locator('[data-clue-selection-action="translate"]').click()
   await expect(menu.locator('[data-selection-translation]')).toContainText('Translated selection.')
   const footer = menu.locator('[data-selection-translation-footer]')
-  await expect(footer.getByRole('menuitem')).toHaveText(['Back', 'Copy'])
-  const back = (await footer.getByRole('menuitem', { name: 'Back', exact: true }).boundingBox())!
-  const copy = (await footer.getByRole('menuitem', { name: 'Copy', exact: true }).boundingBox())!
+  await expect(footer.locator('button')).toHaveText(['Back', 'Copy'])
+  const panel = menu.locator('[data-selection-translation-view]')
+  const panelBox = (await panel.boundingBox())!
+  const back = (await footer.locator('[data-selection-translation-back]').boundingBox())!
+  const copy = (await footer.locator('[data-selection-translation-copy]').boundingBox())!
   expect(back.y).toBe(copy.y)
   expect(back.x + back.width).toBeLessThan(copy.x)
+  expect(back.height).toBeLessThanOrEqual(32)
+  expect(copy.height).toBeLessThanOrEqual(32)
+  expect(back.width).toBeLessThan(panelBox.width / 2)
+  expect(copy.width).toBeLessThan(panelBox.width / 2)
   expect(translated).toEqual([{ sessionId, text: BODY_SELECTION, language: 'en' }])
   for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme)
@@ -298,22 +306,22 @@ test('UI19 translates read-only body and comments inline and inserts without sen
   }, { message: 'the menu re-clamps inside the 390px viewport' }).toBeLessThanOrEqual(390)
   const bounds = (await menu.boundingBox())!
   expect(bounds.x).toBeGreaterThanOrEqual(0)
-  await expect(footer.getByRole('menuitem', { name: 'Back', exact: true })).toBeVisible()
-  await expect(footer.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible()
+  await expect(footer.locator('[data-selection-translation-back]')).toBeVisible()
+  await expect(footer.locator('[data-selection-translation-copy]')).toBeVisible()
   expect(await menu.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
   await menu.screenshot({ path: info.outputPath('selection-translation-mobile.png') })
-  await footer.getByRole('menuitem', { name: 'Back', exact: true }).click()
+  await footer.locator('[data-selection-translation-back]').click()
   translationText = 'Long translation paragraph.\n\n'.repeat(100)
   await menu.locator('[data-clue-selection-action="translate"]').click()
   await expect(menu.locator('[data-selection-translation]')).toContainText('Long translation paragraph.')
   expect(await menu.locator('[data-selection-translation]').evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true)
-  await expect(footer.getByRole('menuitem', { name: 'Back', exact: true })).toBeInViewport()
-  await expect(footer.getByRole('menuitem', { name: 'Copy', exact: true })).toBeInViewport()
+  await expect(footer.locator('[data-selection-translation-back]')).toBeInViewport()
+  await expect(footer.locator('[data-selection-translation-copy]')).toBeInViewport()
   expect(await menu.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true)
   await page.keyboard.press('Escape')
   menu = await selectText(page, surface.locator('[data-clue-comment="ui19-comment"] [data-clue-selection-surface]'), COMMENT_SELECTION)
   expect(await menu.locator('[data-clue-selection-action]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-clue-selection-action'))))
-    .toEqual(['translate', 'insertMain', 'insertSide'])
+    .toEqual(['insertMain', 'insertSide', 'translate'])
   await menu.locator('[data-clue-selection-action="insertMain"]').click()
   const composer = page.getByRole('textbox', { name: /^(Describe what you want to build|Message or run a task|描述你想要构建)/ })
   await expect(composer).toContainText(COMMENT_SELECTION)
@@ -445,7 +453,7 @@ test('UI19 reveals a real scratch file through the clues menu into the expanded 
   expect(errors).toEqual([])
 })
 
-test('UI19 keeps the CodeMirror long-selection menu focused until a compact chip is inserted', async ({ page }) => {
+test('UI19 keeps the CodeMirror selection pill active and inserts a compact chip without stealing editor focus', async ({ page }) => {
   const rootEnv = process.env.DSH_E2E_WORKSPACE
   expect(rootEnv, 'only create selection fixtures under the mount lane scratch root').toBeTruthy()
   const root = realpathSync(rootEnv!)
@@ -499,27 +507,14 @@ test('UI19 keeps the CodeMirror long-selection menu focused until a compact chip
   await code.dispatchEvent('mouseup', { button: 0, bubbles: true })
   const menu = page.locator('[data-clue-selection-menu]')
   await expect(menu).toBeVisible()
-  await expect(menu.locator('[data-clue-selection-action="rewrite"]')).toBeFocused()
+  expect(await menu.locator('[data-clue-selection-action]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-clue-selection-action'))))
+    .toEqual(['insertMain', 'insertSide', 'translate', 'rewrite'])
+  // Selecting text must not move focus out of CodeMirror: Backspace/Delete act
+  // on the selection (see the dedicated deletion case below).
+  expect(await page.evaluate(() => document.activeElement?.closest('.cm-editor') !== null)).toBe(true)
   // The final line ends near the editor's right edge: CodeMirror anchors at
   // the selection head, not the mouse/contextmenu coordinates.
   await expect(menu).toBeVisible()
-  const rewrite = menu.locator('[data-clue-selection-action="rewrite"]')
-  await rewrite.hover()
-  const flyout = page.locator('[data-selection-submenu-panel]')
-  await expect(flyout).toBeVisible()
-  await expect(flyout).toHaveAttribute('data-selection-submenu-side', 'left')
-  await expect(rewrite).toBeFocused()
-  const parentBounds = (await menu.boundingBox())!
-  const childBounds = (await flyout.boundingBox())!
-  expect(parentBounds.width).toBe(220)
-  expect(childBounds.x + childBounds.width).toBeLessThan(parentBounds.x)
-  await rewrite.press('ArrowRight')
-  await expect(flyout.locator('[data-clue-selection-action="expand"]')).toBeFocused()
-  expect(await flyout.locator('[data-clue-selection-action]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-clue-selection-action'))))
-    .toEqual(['expand', 'humanize', 'shorten', 'continue'])
-  await page.keyboard.press('Escape')
-  await expect(menu.locator('[data-clue-selection-action="rewrite"]')).toBeFocused()
-  await expect(flyout).toHaveCount(0)
   await menu.locator('[data-clue-selection-action="insertMain"]').click()
   await expect(menu).toHaveCount(0)
   const composer = composerEditable(page)
@@ -542,9 +537,9 @@ test('UI19 keeps the CodeMirror long-selection menu focused until a compact chip
   expect(blocked).toEqual([])
   expect(errors).toEqual([])
 })
-test.describe('Selection flyouts with touch input', () => {
+test.describe('Selection edit panel with touch input', () => {
   test.use({ hasTouch: true })
-  test('UI19 rewrite flyouts open right and remain lateral with overlap on touch-sized screens', async ({ page }, info) => {
+  test('UI19 edit opens the prompt panel in-viewport and reports agent failures inline on touch-sized screens', async ({ page }, info) => {
     const root = realpathSync(process.env.DSH_E2E_WORKSPACE!)
     const name = `ui19-flyout-${Date.now()}.md`
     writeFileSync(join(root, name), '# Rewrite fixture\n\nA short passage for the lateral rewrite menu.\n')
@@ -576,36 +571,25 @@ test.describe('Selection flyouts with touch input', () => {
     const detail = await floatClueWindow(page, page.locator('[data-window-document]'))
     const body = detail.locator('[data-window-document-body]')
     let menu = await selectText(page, body, 'A short passage for the lateral rewrite menu.', true)
-    const flyout = page.locator('[data-selection-submenu-panel]')
-    await menu.locator('[data-clue-selection-action="rewrite"]').hover()
-    await expect(flyout).toHaveAttribute('data-selection-submenu-side', 'right')
-    expect((await flyout.boundingBox())!.x).toBeGreaterThan((await menu.boundingBox())!.x + 220)
     for (const theme of ['light', 'dark'] as const) {
       await setTheme(page, theme)
-      await page.screenshot({ path: info.outputPath('selection-flyout-' + theme + '.png') })
+      await page.screenshot({ path: info.outputPath('selection-pill-' + theme + '.png') })
     }
     await page.keyboard.press('Escape')
-    await expect(flyout).toHaveCount(0); await expect(menu).toBeVisible()
-    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
     await page.setViewportSize({ width: 390, height: 844 })
     menu = await selectText(page, body, 'A short passage for the lateral rewrite menu.', true)
     const trigger = menu.locator('[data-clue-selection-action="rewrite"]')
     await trigger.tap()
-    await expect(flyout).toBeVisible()
-    const triggerBounds = (await trigger.boundingBox())!
-    const flyoutBounds = (await flyout.boundingBox())!
-    expect(flyoutBounds.y >= triggerBounds.y + triggerBounds.height || flyoutBounds.y + flyoutBounds.height <= triggerBounds.y).toBe(true)
-    await flyout.getByRole('menuitem', { name: 'Back', exact: true }).tap()
-    await expect(flyout).toHaveCount(0); await expect(menu).toBeVisible()
-    await trigger.tap()
-    await expect(flyout).toBeVisible()
-    await expect(menu.locator('[data-clue-selection-action="translate"]')).toBeAttached()
-    const bounds = (await flyout.boundingBox())!
+    const edit = menu.locator('[data-selection-edit]')
+    await expect(edit).toBeVisible()
+    const bounds = (await edit.boundingBox())!
     expect(bounds.x).toBeGreaterThanOrEqual(8)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(382)
-    await page.screenshot({ path: info.outputPath('selection-flyout-mobile.png') })
+    await page.screenshot({ path: info.outputPath('selection-edit-mobile.png') })
     // A real click in the side card must reach its handler, not the outside-click guard.
-    await flyout.locator('[data-clue-selection-action="expand"]').tap()
+    await edit.locator('[data-selection-edit-chip="expand"]').tap()
+    await edit.locator('[data-selection-edit-confirm]').tap()
     await expect(menu.locator('[data-clue-selection-error]')).toBeVisible()
     expect(blocked).toEqual(['clues.actions.start'])
     expect(errors).toEqual([])
