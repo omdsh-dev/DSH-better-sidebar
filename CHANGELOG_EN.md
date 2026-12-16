@@ -4,6 +4,10 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### Unreleased
+
+- 🩹 **Task tree rows are easier to scan.** Each row now has 3px of padding above and below, with 2px between the title and status. The disclosure buttons and connectors stay aligned. Graph layout is unchanged. ([#1404](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1404))
+
 ### v0.35.1
 
 - 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
