@@ -584,7 +584,7 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       return (
         <Button
           key={id}
-          variant="outline"
+          variant="ghost"
           size="sm"
           className={css.pillLoading}
           data-clue-selection-action={id}
@@ -710,7 +710,7 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
           <div className={css.resultFooter} data-selection-translation-footer>
             <Button variant="outline" size="sm" onClick={backToMain} data-selection-translation-back="">{t('selectionBack')}</Button>
             <Button
-              variant="outline"
+              variant="primary"
               size="sm"
               onClick={() => {
                 void navigator.clipboard.writeText(translation).catch(error => {

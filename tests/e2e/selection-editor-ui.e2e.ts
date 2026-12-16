@@ -112,14 +112,14 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(menu.locator('[data-clue-selection-action="translate"]')).toHaveAttribute('aria-busy', 'true')
   await expect(menu.locator('[data-clue-selection-action="translate"] [data-loading-indicator]')).toBeVisible()
   await expect(page.locator('[data-loading-indicator][data-centered]')).toHaveCount(0)
-  // Loading uses the official small Button outline face, matching Reject/Accept.
+  // Loading uses the official small Button without a border.
   const busyTranslate = menu.locator('[data-clue-selection-action="translate"]')
   const loadingFace = await busyTranslate.evaluate(node => {
     const style = getComputedStyle(node)
-    return { borderStyle: style.borderTopStyle, shadow: style.boxShadow }
+    return { borderWidth: parseFloat(style.borderTopWidth), height: node.getBoundingClientRect().height }
   })
-  expect(loadingFace.borderStyle).toBe('solid')
-  expect(loadingFace.shadow).not.toBe('none')
+  expect(loadingFace.borderWidth).toBe(0)
+  expect(loadingFace.height).toBeLessThanOrEqual(32)
   releaseTranslate()
   translateGate = undefined
   const translation = menu.locator('[data-selection-translation]')
@@ -146,6 +146,12 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   expect(copyBox.height).toBeLessThanOrEqual(32)
   expect(backBox.width).toBeLessThan(panelBox.width / 2)
   expect(copyBox.width).toBeLessThan(panelBox.width / 2)
+  const copyFace = await copy.evaluate(node => {
+    const style = getComputedStyle(node)
+    return { background: style.backgroundColor, borderWidth: parseFloat(style.borderTopWidth) }
+  })
+  expect(copyFace.background).not.toBe('rgba(0, 0, 0, 0)')
+  expect(copyFace.borderWidth).toBe(0)
   await back.click()
   await expect(menu.locator('[data-clue-selection-action="translate"]')).toBeVisible()
 
@@ -197,6 +203,7 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   const accept = menu.locator('[data-selection-diff-accept]')
   const rejectBox = (await reject.boundingBox())!
   const acceptBox = (await accept.boundingBox())!
+  expect(await accept.evaluate(node => getComputedStyle(node).backgroundColor)).toBe(copyFace.background)
   expect(diffPanelBox.width).toBeLessThanOrEqual(320)
   expect(rejectBox.height).toBeLessThanOrEqual(32)
   expect(acceptBox.height).toBeLessThanOrEqual(32)
