@@ -41,7 +41,7 @@ export function selectionSettingsOf(prefs: { pluginSettings?: Record<string, Rec
     enabled: raw.enabled !== false,
     autoRun: raw.autoRun !== false,
     disabled: Object.fromEntries(Object.entries(object(raw.disabled)).filter(([, value]) => value === true)) as Record<string, boolean>,
-    menuOrder: order(raw.menuOrder, ['rewrite', 'translate']),
+    menuOrder: order(raw.menuOrder, ['translate', 'rewrite']),
     rewriteOrder: order(raw.rewriteOrder, all),
     prompts: Object.fromEntries(Object.entries(object(raw.prompts)).filter(([id, value]) => REWRITE_ACTIONS.includes(id as RewriteAction) && typeof value === 'string').map(([id, value]) => [id, (value as string).slice(0, 8192)])),
     customActions: customs,

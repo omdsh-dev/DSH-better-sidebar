@@ -1,6 +1,6 @@
 /**
- * UI19 selection actions: the ONE menu a rendered clue body (and the shared
- * text editor) opens for a non-empty text selection.
+ * UI19 selection actions: the ONE selection control shared by the shared text
+ * editor and rendered clue surfaces.
  *
  * Two integration seams, deliberately separate:
  * - `ResourceSelectionActions` wraps a rendered body/comments surface with the
@@ -9,17 +9,19 @@
  *   installs once to supply `onInsert` (and, when the wrapper is not in the
  *   tree, the workspace/resource target the text editor should use).
  *
- * The menu itself never reads or mutates the composer draft. `insert` routes
- * through the bridge; every other action sends the RAW selected text to the
- * typed `clues.actions.start` wire method, where the host owns the agent turn.
+ * The control never reads or mutates the composer draft. `insert` routes
+ * through the bridge; translation and direct editing call their host routes.
+ * CodeMirror editors supply `applyRewrite`, so Edit runs a direct one-shot
+ * rewrite and shows a before/after diff that only changes the editor on
+ * Accept. Other surfaces keep the agent-backed selection action.
  */
 import {
   createContext,
   createElement,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -29,15 +31,17 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { usePointerGrace } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import clsx from 'clsx'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { call } from '../shell/api.ts'
 import { t } from '../locales/index.ts'
 import { useSelectionPopup } from '../sidechat/selection-popup.ts'
 import type { PendingReference } from '../sidechat/conversation-draft.ts'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import { useViewportSize } from '../shell/breakpoints.ts'
-import { ActionButton, LoadingIndicator, MenuSurface } from '../ui/index.ts'
+import { Chip, LoadingIndicator, MenuSurface } from '../ui/index.ts'
 import { selectionSettingsOf, selectionPrompt, type SelectionSettings } from '../../shared/selection-settings.ts'
+import { diffLines } from '../diff/rows.ts'
 import type { ClueClientResourceInput } from './api.ts'
 import { categoryOf, clueErrorHint } from './copy.ts'
 import css from './selection-actions.module.css'
@@ -234,6 +238,22 @@ function clueSelectionActionLabel(action: ClueSelectionAction): string {
   return clueSelectionLabel(action)
 }
 
+/** A failure that can be retried from the compact error line. */
+interface SelectionFailure {
+  readonly message: string
+  readonly retry?: () => void
+}
+
+/** One quick-edit chip derived from the persisted rewrite action list. */
+interface RewriteChip {
+  readonly id: string
+  readonly label: string
+  readonly prompt: string
+  readonly custom: boolean
+}
+
+type SelectionPanel = 'main' | 'edit' | 'translate' | 'diff'
+
 /**
  * Request-safe resource: the server's `clues.actions.start` scope is exactly
  * `clueId` OR `sourceId+typeId+locator`; the session is its own field and a
@@ -242,6 +262,26 @@ function clueSelectionActionLabel(action: ClueSelectionAction): string {
 function requestResourceOf(resource: ClueClientResourceInput): ClueClientResourceInput {
   const { sessionId: _sessionId, offset: _offset, ...rest } = resource
   return rest as ClueClientResourceInput
+}
+
+function failureMessageOf(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error)
+  return /another DSH instance/u.test(raw) ? t('clueSelectionWriterHeld') : clueErrorHint(categoryOf(error)) ?? raw
+}
+
+function rewriteChipsOf(settings: SelectionSettings): RewriteChip[] {
+  const chips: RewriteChip[] = []
+  for (const id of settings.rewriteOrder) {
+    if (settings.disabled[id] === true) continue
+    const custom = settings.customActions.find(action => action.id === id)
+    const prompt = selectionPrompt(settings, id).trim()
+    if (prompt === '') continue
+    const label = custom?.name ?? (id === 'expand' || id === 'humanize' || id === 'shorten' || id === 'continue'
+      ? clueSelectionActionLabel(id)
+      : id)
+    chips.push({ id, label, prompt, custom: custom !== undefined })
+  }
+  return chips
 }
 
 /** One menu anchor (viewport coordinates, like `SelectionPopup`). */
@@ -260,133 +300,91 @@ interface SelectionActionMenuProps {
   /** Lower viewport edge of the selection band; prevents below-placement from covering multi-line selections. */
   readonly bottom?: number
   readonly onInsert?: ClueSelectionInsertHandler
+  /**
+   * Apply an accepted direct rewrite to the owning surface. Present on
+   * CodeMirror editors; absent on rendered clue surfaces, which keep the
+   * existing side-conversation edit pipeline.
+   */
+  readonly applyRewrite?: (text: string) => boolean
+  /** Return focus to the owning editor when a result panel steps back. */
+  readonly restoreFocus?: () => void
+  /** Focus the first action when the control mounts (rendered clue surfaces
+   *  keep the menu keyboard contract; CodeMirror keeps focus in its editor so
+   *  Backspace/Delete act on the selection). */
+  readonly autoFocus?: boolean
   onClose?(): void
   /** The hook's whole-surface ref, so its outside-click guard keeps the menu. */
   readonly containerRef?: MutableRefObject<HTMLElement | null>
 }
 
 /**
- * The presentational menu. Both the wrapper and the shared TextEditor render
- * this same component in a portal, so keyboard, dismissal and wire behavior
- * cannot drift between surfaces.
+ * The presentational control. Both the wrapper and the shared TextEditor render
+ * this same component in a portal, so dismissal and wire behavior cannot
+ * drift between surfaces.
  */
 export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode {
   const { workspaceId, sessionId, resource, selection, insert, left, top, bottom } = props
   const settings = useSelectionMenuSettings()
   const viewport = useViewportSize()
-  const [submenu, setSubmenu] = useState(false)
+  const [panel, setPanel] = useState<SelectionPanel>('main')
   const [busy, setBusy] = useState<string | null>(null)
-  const [failure, setFailure] = useState<{ message: string; action: string } | null>(null)
+  const [failure, setFailure] = useState<SelectionFailure | null>(null)
   const [translation, setTranslation] = useState<string | null>(null)
-  const menuRef = useRef<HTMLDivElement | null>(null)
-  const flyoutRef = useRef<HTMLDivElement | null>(null)
-  const rewriteRef = useRef<HTMLButtonElement | null>(null)
-  const enterFlyout = useRef(false)
-  const flyoutId = useId()
-  const [flyoutPosition, setFlyoutPosition] = useState({ top: 8, maxHeight: viewport.height - 16 })
+  const [diff, setDiff] = useState<{ readonly before: string; readonly after: string } | null>(null)
+  const [instruction, setInstruction] = useState('')
+  const [selectedChip, setSelectedChip] = useState<string | null>(null)
+  const [measuredWidth, setMeasuredWidth] = useState(0)
+  const surfaceRef = useRef<HTMLDivElement | null>(null)
+  const barRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
   const busyRef = useRef(false)
   const controller = useRef<AbortController | null>(null)
   const lastRequest = useRef<{ key: string; id: string } | null>(null)
-  const attachRef = (element: HTMLDivElement | null): void => {
-    if (props.containerRef !== undefined) props.containerRef.current = element
-  }
+  const chips = useMemo(() => rewriteChipsOf(settings), [settings])
+  const diffRows = useMemo(() => diff === null ? [] : diffLines(diff.before, diff.after), [diff])
+
   useEffect(() => () => { controller.current?.abort() }, [])
+
+  // Attach the portal surface ref the selection-popup hook's dismissal guards read.
+  const attachRef = useCallback((element: HTMLDivElement | null): void => {
+    surfaceRef.current = element
+    if (props.containerRef !== undefined) props.containerRef.current = element
+  }, [props.containerRef])
+
+  // Focus the active surface once (never on an editor's initial selection,
+  // where the document must keep focus for Backspace/Delete).
   useEffect(() => {
-    menuRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-  }, [translation])
-  const closeSubmenu = useCallback((): void => {
-    if (flyoutRef.current?.contains(document.activeElement)) rewriteRef.current?.focus({ preventScroll: true })
-    setSubmenu(false)
-  }, [])
-  const grace = usePointerGrace(closeSubmenu)
-  const openSubmenu = (enter: boolean): void => {
-    grace.cancel()
-    enterFlyout.current = enter && !submenu
-    if (submenu && enter) flyoutRef.current?.querySelector<HTMLButtonElement>('[data-clue-selection-action]:not(:disabled)')?.focus({ preventScroll: true })
-    setSubmenu(true)
-  }
-  useEffect(() => {
-    if (!submenu) return
-    const onEscape = (event: globalThis.KeyboardEvent): void => {
-      if (event.key !== 'Escape' || isLikelyImeKey(event)) return
-      event.preventDefault(); event.stopPropagation()
-      closeSubmenu()
-    }
-    document.addEventListener('keydown', onEscape, true)
-    return () => document.removeEventListener('keydown', onEscape, true)
-  }, [submenu, closeSubmenu])
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (isLikelyImeKey(event.nativeEvent)) return
-    if (event.key === 'Escape' || (submenu && event.key === 'ArrowLeft')) {
-      event.preventDefault(); event.stopPropagation()
-      if (submenu) closeSubmenu()
-      else props.onClose?.()
+    const root = surfaceRef.current
+    if (root === null) return
+    if (panel === 'edit') {
+      const input = inputRef.current ?? root.querySelector<HTMLInputElement>('input')
+      input?.focus({ preventScroll: true })
       return
     }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-    event.preventDefault(); event.stopPropagation()
-    const activeMenu = flyoutRef.current?.contains(document.activeElement) ? flyoutRef.current : menuRef.current
-    const items = Array.from(activeMenu?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
-    const current = items.indexOf(document.activeElement as HTMLButtonElement)
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-      : event.key === 'ArrowDown' ? (current + 1) % items.length : (current - 1 + items.length) % items.length
-    items[next]?.focus()
-  }
-  const run = async (id: string): Promise<void> => {
-    if (busyRef.current) return
-    busyRef.current = true
-    grace.cancel(); closeSubmenu()
-    setBusy(id); setFailure(null)
-    try {
-      if (id === 'insertMain' || id === 'insertSide') {
-        const reference = props.reference ?? { label: selection.trim().split('\n')[0]!.slice(0, 80), text: insert }
-        const result = await props.onInsert?.({ workspaceId, sessionId, resource, selection, insert, reference, target: id === 'insertSide' ? 'side' : 'main' })
-        if (result === false || props.onInsert === undefined) throw new Error(t('clueInsertFailed'))
-        props.onClose?.()
-      } else if (id === 'translate') {
-        const abort = new AbortController()
-        controller.current = abort
-        const route = settings.translationModel
-        const slash = route.indexOf('/')
-        const result = await call<{ text: string }>('selection.translate', {
-          sessionId, text: selection,
-          language: settings.translationLanguage || selectionBridge().language?.() || navigator.language,
-          ...(slash < 1 ? {} : { model: { provider: route.slice(0, slash), model: route.slice(slash + 1) } }),
-        }, abort.signal)
-        if (!abort.signal.aborted) setTranslation(result.text)
-      } else {
-        if (workspaceId === undefined || resource === undefined) throw new Error(t('selectionUnavailable'))
-        const custom = settings.customActions.find(action => action.id === id)
-        const action = custom === undefined ? id as ClueSelectionServerAction : 'custom'
-        const instruction = selectionPrompt(settings, id)
-        const payload = {
-          workspaceId, sessionId, resource: requestResourceOf(resource), action,
-          target: 'side' as const, selection, instruction,
-          actionLabel: custom?.name ?? clueSelectionActionLabel(action),
-          prepareOnly: !settings.autoRun,
-          ...(props.comment === true ? { comment: true } : {}),
-        }
-        const key = JSON.stringify(payload)
-        if (lastRequest.current?.key !== key) lastRequest.current = { key, id: crypto.randomUUID() }
-        await startClueSelectionAction({ ...payload, requestId: lastRequest.current!.id })
-        props.onClose?.()
-      }
-    } catch (error) {
-      if (!controller.current?.signal.aborted) {
-        const raw = error instanceof Error ? error.message : String(error)
-        const message = /another DSH instance/u.test(raw) ? t('clueSelectionWriterHeld') : clueErrorHint(categoryOf(error)) ?? raw
-        setFailure({ message, action: id })
-      }
-    } finally {
-      busyRef.current = false
-      setBusy(null)
+    if (panel === 'translate' || panel === 'diff') {
+      root.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+      return
     }
-  }
+    if (props.autoFocus !== false) {
+      root.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    }
+  }, [panel, props.autoFocus])
+
+  // Measure the compact pill so viewport clamping centers the real width; a
+  // result panel uses the fixed 320px card width.
+  useLayoutEffect(() => {
+    if (panel !== 'main') return
+    const bar = barRef.current
+    if (bar === null) return
+    const width = bar.getBoundingClientRect().width || bar.offsetWidth || 0
+    if (width > 0 && Math.abs(width - measuredWidth) > 0.5) setMeasuredWidth(width)
+  }, [panel, viewport.width, busy, measuredWidth, chips, settings])
+
   const selTop = Math.max(8, Math.min(top, viewport.height - 56))
   const selBottom = Math.max(selTop, Math.min(bottom ?? top, viewport.height - 8))
   const aboveHeight = Math.max(0, selTop - 16)
   const belowHeight = Math.max(0, viewport.height - selBottom - 16)
-  const desiredHeight = translation === null ? 160 : 320
+  const desiredHeight = panel === 'translate' || panel === 'diff' ? 320 : panel === 'edit' ? 140 : 40
   const fullViewportSelection = aboveHeight < 64 && belowHeight < 64
   const placeBelow = fullViewportSelection
     || (aboveHeight < desiredHeight && (belowHeight >= desiredHeight || belowHeight > aboveHeight))
@@ -403,91 +401,360 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
         ? belowHeight
         : aboveHeight,
   )
-  const width = Math.min(translation === null ? 220 : 320, Math.max(0, viewport.width - 16))
-  const menuLeft = Math.min(Math.max(left, width / 2 + 8), viewport.width - width / 2 - 8)
-  const flyoutWidth = Math.min(180, Math.max(0, viewport.width - 16))
-  const rightSpace = viewport.width - (menuLeft + width / 2) - 8
-  const leftSpace = menuLeft - width / 2 - 8
-  const flyoutSide = rightSpace >= flyoutWidth + 4 || (leftSpace < flyoutWidth + 4 && rightSpace >= leftSpace) ? 'right' : 'left'
-  // On narrow screens keep the side card, overlapping the parent if needed.
-  const flyoutLeft = Math.max(8, Math.min(viewport.width - flyoutWidth - 8,
-    flyoutSide === 'right' ? menuLeft + width / 2 + 4 : menuLeft - width / 2 - flyoutWidth - 4))
-  const flyoutOverlaps = flyoutLeft < menuLeft + width / 2 && flyoutLeft + flyoutWidth > menuLeft - width / 2
-  useLayoutEffect(() => {
-    if (!submenu || flyoutRef.current === null || rewriteRef.current === null) return
-    const row = rewriteRef.current.getBoundingClientRect()
-    let maxHeight = viewport.height - 16
-    let top = row.top
-    if (flyoutOverlaps) {
-      // Keep an overlapping card off the trigger row, so opening it cannot
-      // turn the same pointer/touch into an accidental rewrite selection.
-      const below = viewport.height - row.bottom - 12
-      const above = row.top - 12
-      const placeBelow = below >= above
-      maxHeight = Math.max(0, placeBelow ? below : above)
-      const height = Math.min(flyoutRef.current.scrollHeight + 2, maxHeight)
-      top = placeBelow ? row.bottom + 4 : row.top - height - 4
+  const panelWidth = panel === 'edit'
+    ? Math.min(400, Math.max(0, viewport.width - 16))
+    : Math.min(320, Math.max(0, viewport.width - 16))
+  const widthForClamp = panel === 'main'
+    ? Math.min(measuredWidth > 0 ? measuredWidth : 260, Math.max(0, viewport.width - 16))
+    : panelWidth
+  const half = widthForClamp / 2
+  const menuLeft = Math.min(
+    Math.max(left, half + 8),
+    Math.max(half + 8, viewport.width - half - 8),
+  )
+
+  const translateEnabled = !settings.disabled.translate
+  const canDirectRewrite = props.applyRewrite !== undefined
+  const canAgentRewrite = !props.comment && props.writable !== false && workspaceId !== undefined && resource !== undefined
+  const editEnabled = !settings.disabled.rewrite && (canDirectRewrite || canAgentRewrite)
+  const hasInsertMain = !settings.disabled.insertMain
+  const hasInsertSide = !settings.disabled.insertSide
+  const visibleMid = settings.menuOrder.filter(id => (id === 'translate' ? translateEnabled : editEnabled))
+  if (!settings.enabled || (!hasInsertMain && !hasInsertSide && visibleMid.length === 0)) return null
+  if (panel === 'edit' && !editEnabled) return null
+  if (panel === 'translate' && (!translateEnabled || translation === null)) return null
+
+  const retryFailure = (): void => {
+    const retry = failure?.retry
+    setFailure(null)
+    retry?.()
+  }
+
+  const runInsert = async (id: 'insertMain' | 'insertSide'): Promise<void> => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(id)
+    setFailure(null)
+    try {
+      const reference = props.reference ?? { label: selection.trim().split('\n')[0]!.slice(0, 80), text: insert }
+      const result = await props.onInsert?.({ workspaceId, sessionId, resource, selection, insert, reference, target: id === 'insertSide' ? 'side' : 'main' })
+      if (result === false || props.onInsert === undefined) throw new Error(t('clueInsertFailed'))
+      props.onClose?.()
+    } catch (error) {
+      setFailure({ message: failureMessageOf(error), retry: () => { void runInsert(id) } })
+    } finally {
+      busyRef.current = false
+      setBusy(null)
     }
-    const height = Math.min(flyoutRef.current.scrollHeight + 2, maxHeight)
-    setFlyoutPosition({ top: Math.max(8, Math.min(top, viewport.height - height - 8)), maxHeight })
-    if (enterFlyout.current) {
-      enterFlyout.current = false
-      flyoutRef.current.querySelector<HTMLButtonElement>('[data-clue-selection-action]:not(:disabled)')?.focus({ preventScroll: true })
+  }
+
+  const startTranslate = async (): Promise<void> => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy('translate')
+    setFailure(null)
+    const abort = new AbortController()
+    controller.current = abort
+    try {
+      const route = settings.translationModel
+      const slash = route.indexOf('/')
+      const result = await call<{ text: string }>('selection.translate', {
+        sessionId,
+        text: selection,
+        language: settings.translationLanguage || selectionBridge().language?.() || navigator.language,
+        ...(slash < 1 ? {} : { model: { provider: route.slice(0, slash), model: route.slice(slash + 1) } }),
+      }, abort.signal)
+      if (!abort.signal.aborted) {
+        setTranslation(result.text)
+        setPanel('translate')
+      }
+    } catch (error) {
+      if (!abort.signal.aborted) setFailure({ message: failureMessageOf(error), retry: () => { void startTranslate() } })
+    } finally {
+      if (controller.current === abort) controller.current = null
+      busyRef.current = false
+      setBusy(null)
     }
-  }, [submenu, viewport.height, viewport.width, menuLeft, menuTop, placeBelow, flyoutOverlaps, settings])
-  const rewriteIds = settings.rewriteOrder.filter(id => !settings.disabled[id])
-  const actionButton = (id: string, label: string): ReactNode => <ActionButton key={id} role="menuitem" variant="ghost"
-    className={css.item} busy={busy === id} disabled={busy !== null} data-clue-selection-action={id}
-    onPointerEnter={() => { if (id === 'translate' || id.startsWith('insert')) { grace.cancel(); closeSubmenu() } }}
-    onFocus={() => { if (id === 'translate' || id.startsWith('insert')) closeSubmenu() }}
-    onClick={() => { void run(id) }}>{label}</ActionButton>
-  const canRewrite = !props.comment && props.writable !== false && workspaceId !== undefined && resource !== undefined && rewriteIds.length > 0
-  const mainActions = settings.menuOrder.filter(id => !settings.disabled[id] && (id !== 'rewrite' || canRewrite))
-  if (!settings.enabled || (mainActions.length === 0 && settings.disabled.insertMain && settings.disabled.insertSide)) return null
-  // Both fixed cards stay inside the popup ref: outside-click and editor focus
-  // guards must regard the flyout as part of this same selection interaction.
-  return <div ref={attachRef} className={css.surface} data-selection-submenu={submenu} onKeyDown={onKeyDown}
-    onMouseDown={(event: MouseEvent<HTMLDivElement>) => {
-      event.stopPropagation()
-      if (event.target === menuRef.current || event.target === flyoutRef.current) event.preventDefault()
-    }}>
-    <MenuSurface compact ref={menuRef} className={[css.menu, placeBelow ? css.menuBelow : '', translation !== null ? css.translationView : ''].join(' ')}
-      aria-label={clueSelectionLabel('menu')} data-clue-selection-menu
-      style={{ left: menuLeft, top: menuTop, width, maxHeight: availableHeight }} onScroll={closeSubmenu}>
-      {translation !== null ? <>
-        <div className={css.translation} data-selection-translation tabIndex={0}>{translation}</div>
-        <div className={css.insertGroup} data-selection-translation-footer>
-          <ActionButton variant="ghost" className={css.item} role="menuitem" onClick={() => { setTranslation(null) }}>{t('selectionBack')}</ActionButton>
-          <ActionButton variant="ghost" className={css.item} role="menuitem" onClick={() => {
-            void navigator.clipboard.writeText(translation).catch(error => { setFailure({ message: String(error), action: 'translate' }) })
-          }}>{t('copy')}</ActionButton>
+  }
+
+  const openEdit = (): void => {
+    setFailure(null)
+    setInstruction('')
+    setSelectedChip(null)
+    setPanel('edit')
+  }
+
+  const confirmEdit = async (): Promise<void> => {
+    if (busyRef.current) return
+    const typed = instruction.trim()
+    const chip = selectedChip === null ? undefined : chips.find(item => item.id === selectedChip)
+    if (selectedChip !== null && chip === undefined) return
+    if (chip === undefined && typed === '') return
+    const parts: string[] = []
+    if (chip !== undefined) parts.push(chip.prompt)
+    if (typed !== '') parts.push(typed)
+    const prompt = parts.join('\n\n').slice(0, 8192)
+    const actionLabel = (chip?.label ?? typed).slice(0, 100)
+    busyRef.current = true
+    setBusy('rewrite')
+    setFailure(null)
+    const abort = new AbortController()
+    controller.current = abort
+    try {
+      if (props.applyRewrite !== undefined) {
+        const result = await call<{ text: string }>('selection.rewrite', { sessionId, text: selection, instruction: prompt }, abort.signal)
+        if (!abort.signal.aborted) {
+          setDiff({ before: selection, after: result.text })
+          setPanel('diff')
+        }
+        return
+      }
+      if (workspaceId === undefined || resource === undefined) throw new Error(t('selectionUnavailable'))
+      const custom = chip?.custom === true
+        ? settings.customActions.find(action => action.id === chip.id)
+        : undefined
+      const action: ClueSelectionServerAction = chip === undefined || custom !== undefined
+        ? 'custom'
+        : chip.id as ClueSelectionServerAction
+      const payload = {
+        workspaceId,
+        sessionId,
+        resource: requestResourceOf(resource),
+        action,
+        target: 'side' as const,
+        selection,
+        instruction: prompt,
+        actionLabel,
+        prepareOnly: !settings.autoRun,
+        ...(props.comment === true ? { comment: true } : {}),
+      }
+      const key = JSON.stringify(payload)
+      if (lastRequest.current?.key !== key) lastRequest.current = { key, id: crypto.randomUUID() }
+      await startClueSelectionAction({ ...payload, requestId: lastRequest.current!.id })
+      props.onClose?.()
+    } catch (error) {
+      if (!abort.signal.aborted) setFailure({ message: failureMessageOf(error), retry: () => { void confirmEdit() } })
+    } finally {
+      if (controller.current === abort) controller.current = null
+      busyRef.current = false
+      setBusy(null)
+    }
+  }
+
+  const backToMain = (): void => {
+    setPanel('main')
+    setTranslation(null)
+    setDiff(null)
+    setFailure(null)
+    props.restoreFocus?.()
+  }
+
+  const acceptDiff = (): void => {
+    if (diff === null || props.applyRewrite === undefined || busyRef.current) return
+    if (!props.applyRewrite(diff.after)) {
+      setFailure({ message: t('clueSelectionFailed') })
+      return
+    }
+    setDiff(null)
+    props.onClose?.()
+  }
+
+  const rejectDiff = (): void => {
+    setDiff(null)
+    props.onClose?.()
+  }
+
+  const editKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || isLikelyImeKey(event.nativeEvent)) return
+    event.preventDefault()
+    if (busy === null && (instruction.trim() !== '' || selectedChip !== null)) void confirmEdit()
+  }
+
+  const errorNode = (className?: string): ReactNode => failure === null ? null : (
+    <div className={clsx(css.error, className)} role="alert" data-clue-selection-error>
+      <span className={css.errorText}>{failure.message}</span>
+      {failure.retry === undefined ? null : (
+        <Button variant="outline" size="sm" onClick={retryFailure} data-selection-retry>{t('retry')}</Button>
+      )}
+    </div>
+  )
+
+  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => {
+    if (busy === id) {
+      return (
+        <Button
+          key={id}
+          variant="ghost"
+          size="sm"
+          className={css.pillLoading}
+          data-clue-selection-action={id}
+          aria-busy={true}
+          aria-disabled={true}
+          onClick={onClick}
+        >
+          <LoadingIndicator inline size={12} label="" role="presentation" />
+          <span>{label}</span>
+        </Button>
+      )
+    }
+    return (
+      <button
+        key={id}
+        type="button"
+        className={css.pillAction}
+        data-clue-selection-action={id}
+        disabled={busy !== null}
+        onClick={onClick}
+      >
+        <span>{label}</span>
+      </button>
+    )
+  }
+
+  const editCanConfirm = (instruction.trim() !== '' || selectedChip !== null) && busy === null
+
+  return (
+    <div
+      ref={attachRef}
+      className={clsx(css.floating, placeBelow ? css.below : css.above)}
+      style={{ left: menuLeft, top: menuTop }}
+      data-clue-selection-menu=""
+      data-selection-panel={panel}
+      data-selection-placement={placeBelow ? 'below' : 'above'}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== 'Escape' || isLikelyImeKey(event.nativeEvent)) return
+        event.preventDefault()
+        props.onClose?.()
+      }}
+      onMouseDown={(event: MouseEvent<HTMLDivElement>) => {
+        const target = event.target as HTMLElement
+        // Keep CodeMirror focused for Backspace/Delete when an action is
+        // clicked; inputs still receive focus and result text stays selectable.
+        if (target.closest('input') !== null) return
+        if (target.closest('[data-selection-translation], [data-selection-diff]') !== null) return
+        event.preventDefault()
+      }}
+    >
+      {panel === 'main' && <>
+        <div ref={barRef} className={css.pillBar} role="toolbar" aria-label={clueSelectionLabel('menu')}>
+          {hasInsertMain && pillButton('insertMain', t('selectionInsertMain'), () => { void runInsert('insertMain') })}
+          {hasInsertSide && pillButton('insertSide', t('selectionInsertSide'), () => { void runInsert('insertSide') })}
+          {settings.menuOrder.map(id => id === 'translate'
+            ? (translateEnabled ? pillButton('translate', clueSelectionLabel('translate'), () => { void startTranslate() }) : null)
+            : (editEnabled ? pillButton('rewrite', clueSelectionLabel('rewrite'), openEdit) : null))}
         </div>
-      </> : <>
-        {mainActions.map(id => id === 'rewrite'
-          ? <ActionButton ref={rewriteRef} key={id} role="menuitem" variant="ghost" className={css.item + ' ' + css.rewrite}
-            disabled={busy !== null} data-clue-selection-action="rewrite" aria-haspopup="menu" aria-expanded={submenu} aria-controls={submenu ? flyoutId : undefined}
-            onPointerEnter={event => { if (event.pointerType !== 'touch' && busy === null) openSubmenu(false) }}
-            onPointerLeave={event => { if (event.pointerType !== 'touch') grace.arm() }}
-            onKeyDown={event => { if (event.key === 'ArrowRight') { event.preventDefault(); event.stopPropagation(); openSubmenu(true) } }}
-            onClick={() => { openSubmenu(true) }}>{t('clueSelectionRewrite')} <span className={css.chevron} aria-hidden="true">{flyoutSide === 'left' ? '‹' : '›'}</span></ActionButton>
-          : actionButton(id, t('clueSelectionTranslate')))}
-        <div className={css.insertGroup}>
-          {!settings.disabled.insertMain && actionButton('insertMain', t('selectionInsertMain'))}
-          {!settings.disabled.insertSide && actionButton('insertSide', t('selectionInsertSide'))}
-        </div>
+        {errorNode(css.errorCard)}
       </>}
-      {busy === 'translate' && <LoadingIndicator label={t('clueSelectionTranslate')} centered />}
-      {failure !== null && <div className={css.error} role="alert" data-clue-selection-error>{failure.message}
-        <ActionButton variant="ghost" size="sm" role="menuitem" disabled={busy !== null} onClick={() => { void run(failure.action) }}>{t('retry')}</ActionButton>
-      </div>}
-    </MenuSurface>
-    {submenu && <MenuSurface compact ref={flyoutRef} id={flyoutId} className={css.flyout} aria-label={t('clueSelectionRewrite')}
-      data-selection-submenu-panel data-selection-submenu-side={flyoutSide}
-      style={{ left: flyoutLeft, top: flyoutPosition.top, width: flyoutWidth, maxHeight: flyoutPosition.maxHeight }} onPointerEnter={grace.cancel} onPointerLeave={event => { if (event.pointerType !== 'touch') grace.arm() }}>
-      {flyoutOverlaps && <ActionButton variant="ghost" className={css.item} role="menuitem" onClick={closeSubmenu}>{t('selectionBack')}</ActionButton>}
-      {rewriteIds.map(id => actionButton(id, settings.customActions.find(action => action.id === id)?.name ?? clueSelectionActionLabel(id as ClueSelectionAction)))}
-    </MenuSurface>}
-  </div>
+      {panel === 'edit' && (
+        <MenuSurface
+          role="dialog"
+          aria-label={clueSelectionLabel('rewrite')}
+          className={clsx(css.panel, css.editPanel)}
+          style={{ width: panelWidth, maxHeight: availableHeight, borderRadius: 'var(--dsw-radius-lg)' }}
+          data-selection-edit=""
+        >
+          <div className={css.editRow}>
+            <Input
+              ref={inputRef}
+              className={css.editInput}
+              value={instruction}
+              onChange={(event) => { setInstruction(event.target.value); if (failure !== null) setFailure(null) }}
+              onKeyDown={editKeyDown}
+              placeholder={t('selectionEditPlaceholder')}
+              aria-label={t('selectionEditPlaceholder')}
+              disabled={busy !== null}
+              maxLength={8192}
+              data-selection-edit-input=""
+            />
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!editCanConfirm}
+              aria-busy={busy === 'rewrite' ? true : undefined}
+              onClick={() => { void confirmEdit() }}
+              data-selection-edit-confirm=""
+            >
+              {busy === 'rewrite' && <LoadingIndicator inline size={12} label="" role="presentation" />}
+              {t('selectionConfirm')}
+            </Button>
+          </div>
+          {chips.length > 0 && (
+            <div className={css.chips} role="group" aria-label={clueSelectionLabel('menu')}>
+              {chips.map(chip => (
+                <Chip
+                  key={chip.id}
+                  active={selectedChip === chip.id}
+                  disabled={busy !== null}
+                  title={chip.label}
+                  data-selection-edit-chip={chip.id}
+                  onClick={() => {
+                    setSelectedChip(current => current === chip.id ? null : chip.id)
+                    if (failure !== null) setFailure(null)
+                  }}
+                >{chip.label}</Chip>
+              ))}
+            </div>
+          )}
+          {errorNode()}
+        </MenuSurface>
+      )}
+      {panel === 'translate' && translation !== null && (
+        <MenuSurface
+          role="dialog"
+          aria-label={clueSelectionLabel('translate')}
+          className={clsx(css.panel, css.resultView)}
+          style={{ width: panelWidth, maxHeight: availableHeight, borderRadius: 'var(--dsw-radius-lg)' }}
+          data-selection-translation-view=""
+        >
+          <div className={css.translation} data-selection-translation tabIndex={0}>{translation}</div>
+          <div className={css.resultFooter} data-selection-translation-footer>
+            <Button variant="outline" size="sm" onClick={backToMain} data-selection-translation-back="">{t('selectionBack')}</Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                void navigator.clipboard.writeText(translation).catch(error => {
+                  setFailure({ message: failureMessageOf(error) })
+                })
+              }}
+              data-selection-translation-copy=""
+            >{t('copy')}</Button>
+          </div>
+          {errorNode()}
+        </MenuSurface>
+      )}
+      {panel === 'diff' && diff !== null && (
+        <MenuSurface
+          role="dialog"
+          aria-label={clueSelectionLabel('rewrite')}
+          className={clsx(css.panel, css.resultView)}
+          style={{ width: panelWidth, maxHeight: availableHeight, borderRadius: 'var(--dsw-radius-lg)' }}
+          data-selection-diff-view=""
+        >
+          <div className={css.diff} data-selection-diff tabIndex={0}>
+            {diffRows.map((row, index) => {
+              const kind = row.kind === 'context'
+                ? 'context'
+                : row.kind === 'add' || (row.kind === 'mod' && row.oldLine === undefined)
+                  ? 'add'
+                  : 'del'
+              return (
+                <div key={index} className={clsx(css.diffRow, kind === 'del' && css.diffDel, kind === 'add' && css.diffAdd, kind === 'context' && css.diffContext)} data-diff-kind={kind}>
+                  <span className={css.diffSign} aria-hidden="true">{kind === 'del' ? '-' : kind === 'add' ? '+' : ' '}</span>
+                  <span className={css.diffText}>{row.text}</span>
+                </div>
+              )
+            })}
+          </div>
+          <div className={css.resultFooter} data-selection-diff-footer>
+            <Button variant="outline" size="sm" onClick={rejectDiff} data-selection-diff-reject="">{t('selectionReject')}</Button>
+            <Button variant="primary" size="sm" onClick={acceptDiff} data-selection-diff-accept="">{t('selectionAccept')}</Button>
+          </div>
+          {errorNode()}
+        </MenuSurface>
+      )}
+    </div>
+  )
 }
 
 /** Props of the wrapper surface. */

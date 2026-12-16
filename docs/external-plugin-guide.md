@@ -1064,13 +1064,13 @@ ctx.effect(() =>
 
 ### 7.2 划选「添加到对话」的引用 chip（v0.30.0+）
 
-内置编辑器（`code` / `markdown` / `jsonl` 的 CodeMirror 面，以及 markdown 预览）、线索正文和评论共用划选浮层。底部「插入主会话 / 插入到侧边」只写草稿，不发送：主会话 composer 使用引用 chip，侧边 composer 使用保留来源的原文。其他动作与设置见下。此处记录引用 chip 的契约与降级，第三方插件可复用。
+内置编辑器（`code` / `markdown` / `jsonl` 的 CodeMirror 面，以及 markdown 预览）、线索正文和评论共用划选控件：官方引用文本 pill 风格的横向条，顺序为「引用 | 侧栏引用 | 翻译 | 编辑」。CodeMirror 面在划选后保持编辑器焦点（不自动把焦点移入控件），因此 Backspace / Delete 直接删除选区并隐藏控件；「引用 / 侧栏引用」只写草稿，不发送：主会话 composer 使用引用 chip，侧边 composer 使用保留来源的原文。其他动作与设置见下。此处记录引用 chip 的契约与降级，第三方插件可复用。
 
-设置页「划选操作」复用原设置文档，配置存入 `pluginSettings.clues.selection`：`enabled`、`autoRun`、`disabled`（逐项禁用 map）、`menuOrder`（rewrite / translate）、`rewriteOrder`、`prompts`、`customActions`（id / name / prompt）、`translationLanguage`、`translationModel`（provider/model；空为跟随主会话）。两级排序独立，插入保留底部一组；空目标语言跟随实际 UI locale（由 page bridge 跨 lazy editor bundle 传递），不是浏览器语言。
+设置页「划选操作」复用原设置文档，配置存入 `pluginSettings.clues.selection`：`enabled`、`autoRun`、`disabled`（逐项禁用 map）、`menuOrder`（translate / rewrite，默认 translate 在前）、`rewriteOrder`、`prompts`、`customActions`（id / name / prompt）、`translationLanguage`、`translationModel`（provider/model；空为跟随主会话）。引用两项固定排在最前；空目标语言跟随实际 UI locale（由 page bridge 跨 lazy editor bundle 传递），不是浏览器语言。
 
-改写（扩写 / 去 AI 味 / 缩短 / 续写 / 自定义）固定进入新的**官方**侧边会话：客户端调用官方插件的 `sidechat.fork` 在当前进度分叉并打开官方 Tab，产物写进宿主 composer 的草稿；关闭 `autoRun` 只准备指令不发送。本地文件直接操作原路径；远程正文仍用来源已有的草稿提交与并发保存流程。只读正文、评论和当前存在未保存编辑的表面不提供改写。官方插件缺失时入口不建会话、报错返回，用户可在侧边对话中枢页一键安装并启用后再试。
+「编辑」打开输入面板：官方组件输入框（占位「描述编辑内容...」）+「确认」按钮，下方快捷 Chip（扩写 / 去 AI 味 / 缩写 / 续写，按 `rewriteOrder` 与 `disabled` 过滤，自定义动作也作为 Chip 出现）。输入框为空且未选 Chip 时确认禁用。CodeMirror 面确认后走 `selection.rewrite` 直接改写路由并在返回后切换为可滚动的 diff 弹层（原选区 `-` / 改写结果 `+`），右下角小号「拒绝 / 接受」按钮；接受只把结果写回当前编辑器缓冲区（可撤销，仍需保存），不写盘、不建草稿。`selection.rewrite` 与翻译共用宿主 LLM service 与模型路由，只传 `sessionId`、选区和 `instruction`；选区是数据不是指令；失败 / 截断 / 空结果不当作成功，关闭取消请求。预览与线索表面（没有 `applyRewrite`）的编辑仍走原有侧边会话路径：客户端调用官方插件的 `sidechat.fork` 在当前进度分叉并打开官方 Tab，产物写进宿主 composer 的草稿；关闭 `autoRun` 只准备指令不发送（`clues.actions.start`）。本地文件直接操作原路径；远程正文仍用来源已有的草稿提交与并发保存流程。只读正文、评论和当前存在未保存编辑的表面不提供编辑。官方插件缺失时入口不建会话、报错返回，用户可在侧边对话中枢页一键安装并启用后再试。
 
-翻译走正常认证的 `selection.translate` 路由和宿主 LLM service；仅传选区、目标语言、会话模型路由及可选独立模型，不建立 Agent、侧边会话、资源草稿或写盘。译文在原浮层显示；失败/截断不当作成功，关闭取消请求。没有独立 API Key 配置或流式新通道。
+翻译走正常认证的 `selection.translate` 路由和宿主 LLM service；仅传选区、目标语言、会话模型路由及可选独立模型，不建立 Agent、侧边会话、资源草稿或写盘。译文显示在 320px 弹层（可滚动）中，底部右对齐小号官方「返回 / 复制」按钮；翻译与编辑的加载反馈使用操作按钮内联 spinner，不再使用居中加载蒙版；失败/截断不当作成功，关闭取消请求。没有独立 API Key 配置或流式新通道。
 
 线索详情的正文和评论选区另有来源要求：显式插入前，未持久化的候选先调用 `clues.ensure` 取得稳定 ID；已存线索复用现有 ID。随后用内置 `reference` chip 携带 `[[dsh-clue:<id>]]`、空行和选区原文，发送时两者一起展开；不改用只序列化 token 的线索 codec，以免丢失选区。纯文本降级也保留两者。失败时保留菜单，插入本身不发送消息。
 
@@ -1664,4 +1664,3 @@ better-sidebar 的内置 tab 和 viewer 就是参考实现（"吃狗粮"），�
 通过 `ctx.betterSidebar` 的三方插件 [dsh-sidebar-qa](https://github.com/ChenRuoT/dsh-sidebar-qa) —— 基于 better-sidebar 的划选提问：对话划选 → 右侧面板提问 → 同工作区独立追问会话（❓追问·主题）；快速无思考模型压缩主对话上下文后与引文一起注入，不打断主对话；追问可嵌套、可继续、可归档。
 
 更多插件接入后欢迎在此登记（一句话 + 链接）。
-

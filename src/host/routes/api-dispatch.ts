@@ -52,6 +52,7 @@ import { parentModelSelection, type SessionLogEvent } from '../session-model-sel
 import type { SidebarSettingsFace } from '../settings-face.ts'
 import { requireString, SidebarError } from '../wire.ts'
 import { createSelectionTranslationHandler } from './selection-translation.ts'
+import { createSelectionRewriteHandler } from './selection-rewrite.ts'
 import { buildSubagentLiveApi, type SidebarSubagentLiveRoutes } from './subagent-live-route.ts'
 import { buildTeamsApi, type SidebarTeamsRoutes } from './team-routes.ts'
 import { buildWorkflowsApi, type SidebarWorkflowRoutes } from './workflow-routes.ts'
@@ -122,6 +123,14 @@ export function buildApi(
   // subagent runtime is absent (the page has no topology to show anyway).
   const subagentLiveApi: SidebarSubagentLiveRoutes = buildSubagentLiveApi(ctx)
   const changesOps = createChangesOpsApi(ctx)
+  /** Resolve the LLM route a direct selection transform (translate/rewrite)
+   *  should use: the conversation's pinned route, then its model route, then
+   *  the harness default. */
+  const resolveSelectionRoute = (sessionId: string) => {
+    const events = ctx.sessions.get(sessionId)?.snapshotEvents()
+    const selected = events === undefined ? undefined : parentModelSelection(events as unknown as readonly SessionLogEvent[])
+    return selected ?? conversationModelRoute(ctx, sessionId) ?? defaultModelRoute(ctx)
+  }
   // Workflow runs: no service registry exists in DSH (runs are
   // holder-owned), so the route folds the `tool-workflow/*` session events
   // the tool's recorder appends — the same four types the official panel
@@ -450,11 +459,14 @@ export function buildApi(
     'selection.translate': async (payload, signal) => {
       const llm = ctx.get('llm') as LlmServiceFace | undefined
       if (llm === undefined) throw new SidebarError('selection-error', 'the harness LLM service is unavailable', 503)
-      return createSelectionTranslationHandler({ llm, resolveModel: sessionId => {
-        const events = ctx.sessions.get(sessionId)?.snapshotEvents()
-        const selected = events === undefined ? undefined : parentModelSelection(events as unknown as readonly SessionLogEvent[])
-        return selected ?? conversationModelRoute(ctx, sessionId) ?? defaultModelRoute(ctx)
-      } })(payload, signal)
+      return createSelectionTranslationHandler({ llm, resolveModel: resolveSelectionRoute })(payload, signal)
+    },
+    // The editor's inline edit: one direct transform of the selected text,
+    // displayed as a diff and applied only on accept. No agent/draft/write.
+    'selection.rewrite': async (payload, signal) => {
+      const llm = ctx.get('llm') as LlmServiceFace | undefined
+      if (llm === undefined) throw new SidebarError('selection-error', 'the harness LLM service is unavailable', 503)
+      return createSelectionRewriteHandler({ llm, resolveModel: resolveSelectionRoute })(payload, signal)
     },
     // Commit-message suggestion: build a prompt from the pending changes and
     // stream it through the harness LLM service (`ctx.llm`) — no agent is
