@@ -32,14 +32,14 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Button, Input, Pill } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { call } from '../shell/api.ts'
 import { t } from '../locales/index.ts'
 import { useSelectionPopup } from '../sidechat/selection-popup.ts'
 import type { PendingReference } from '../sidechat/conversation-draft.ts'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import { useViewportSize } from '../shell/breakpoints.ts'
-import { LoadingIndicator, MenuSurface } from '../ui/index.ts'
+import { Chip, LoadingIndicator, MenuSurface } from '../ui/index.ts'
 import { selectionSettingsOf, selectionPrompt, type SelectionSettings } from '../../shared/selection-settings.ts'
 import { diffLines } from '../diff/rows.ts'
 import type { ClueClientResourceInput } from './api.ts'
@@ -401,7 +401,9 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
         ? belowHeight
         : aboveHeight,
   )
-  const panelWidth = Math.min(320, Math.max(0, viewport.width - 16))
+  const panelWidth = panel === 'edit'
+    ? Math.min(400, Math.max(0, viewport.width - 16))
+    : Math.min(320, Math.max(0, viewport.width - 16))
   const widthForClamp = panel === 'main'
     ? Math.min(measuredWidth > 0 ? measuredWidth : 260, Math.max(0, viewport.width - 16))
     : panelWidth
@@ -577,20 +579,37 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
     </div>
   )
 
-  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => (
-    <button
-      key={id}
-      type="button"
-      className={css.pillAction}
-      data-clue-selection-action={id}
-      disabled={busy !== null}
-      aria-busy={busy === id ? true : undefined}
-      onClick={onClick}
-    >
-      {busy === id && <LoadingIndicator inline size={12} label="" role="presentation" />}
-      <span>{label}</span>
-    </button>
-  )
+  const pillButton = (id: string, label: string, onClick: () => void): ReactNode => {
+    if (busy === id) {
+      return (
+        <Button
+          key={id}
+          variant="outline"
+          size="sm"
+          className={css.pillLoading}
+          data-clue-selection-action={id}
+          aria-busy={true}
+          aria-disabled={true}
+          onClick={onClick}
+        >
+          <LoadingIndicator inline size={12} label="" role="presentation" />
+          <span>{label}</span>
+        </Button>
+      )
+    }
+    return (
+      <button
+        key={id}
+        type="button"
+        className={css.pillAction}
+        data-clue-selection-action={id}
+        disabled={busy !== null}
+        onClick={onClick}
+      >
+        <span>{label}</span>
+      </button>
+    )
+  }
 
   const editCanConfirm = (instruction.trim() !== '' || selectedChip !== null) && busy === null
 
@@ -628,11 +647,10 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       </>}
       {panel === 'edit' && (
         <MenuSurface
-          compact
           role="dialog"
           aria-label={clueSelectionLabel('rewrite')}
           className={clsx(css.panel, css.editPanel)}
-          style={{ width: panelWidth, maxHeight: availableHeight }}
+          style={{ width: panelWidth, maxHeight: availableHeight, borderRadius: 'var(--dsw-radius-lg)' }}
           data-selection-edit=""
         >
           <div className={css.editRow}>
@@ -663,16 +681,17 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
           {chips.length > 0 && (
             <div className={css.chips} role="group" aria-label={clueSelectionLabel('menu')}>
               {chips.map(chip => (
-                <Pill
+                <Chip
                   key={chip.id}
                   active={selectedChip === chip.id}
                   disabled={busy !== null}
+                  title={chip.label}
                   data-selection-edit-chip={chip.id}
                   onClick={() => {
                     setSelectedChip(current => current === chip.id ? null : chip.id)
                     if (failure !== null) setFailure(null)
                   }}
-                >{chip.label}</Pill>
+                >{chip.label}</Chip>
               ))}
             </div>
           )}
@@ -681,16 +700,15 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       )}
       {panel === 'translate' && translation !== null && (
         <MenuSurface
-          compact
           role="dialog"
           aria-label={clueSelectionLabel('translate')}
           className={clsx(css.panel, css.resultView)}
-          style={{ width: panelWidth, maxHeight: availableHeight }}
+          style={{ width: panelWidth, maxHeight: availableHeight, borderRadius: 'var(--dsw-radius-lg)' }}
           data-selection-translation-view=""
         >
           <div className={css.translation} data-selection-translation tabIndex={0}>{translation}</div>
           <div className={css.resultFooter} data-selection-translation-footer>
-            <Button variant="ghost" size="sm" onClick={backToMain} data-selection-translation-back="">{t('selectionBack')}</Button>
+            <Button variant="outline" size="sm" onClick={backToMain} data-selection-translation-back="">{t('selectionBack')}</Button>
             <Button
               variant="outline"
               size="sm"
@@ -707,11 +725,10 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       )}
       {panel === 'diff' && diff !== null && (
         <MenuSurface
-          compact
           role="dialog"
           aria-label={clueSelectionLabel('rewrite')}
           className={clsx(css.panel, css.resultView)}
-          style={{ width: panelWidth, maxHeight: availableHeight }}
+          style={{ width: panelWidth, maxHeight: availableHeight, borderRadius: 'var(--dsw-radius-lg)' }}
           data-selection-diff-view=""
         >
           <div className={css.diff} data-selection-diff tabIndex={0}>

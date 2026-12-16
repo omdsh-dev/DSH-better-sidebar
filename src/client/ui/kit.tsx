@@ -113,19 +113,21 @@ export function Chip(props: {
   disabled?: boolean
   onClick(): void
   className?: string | undefined
-}): ReactNode {
+} & DataAttributes): ReactNode {
+  const { children, active, count, title, disabled, onClick, className, ...data } = props
   return (
     <button
+      {...data}
       type="button"
-      className={clsx(css.chip, props.active === true && css.chipActive, props.className)}
-      data-active={props.active === true ? 'true' : undefined}
-      aria-pressed={props.active === true}
-      title={props.title}
-      disabled={props.disabled}
-      onClick={() => { props.onClick() }}
+      className={clsx(css.chip, active === true && css.chipActive, className)}
+      data-active={active === true ? 'true' : undefined}
+      aria-pressed={active === true}
+      title={title}
+      disabled={disabled}
+      onClick={() => { onClick() }}
     >
-      <span className={css.chipLabel}>{props.children}</span>
-      {props.count !== undefined && <span className={css.chipCount}>{props.count}</span>}
+      <span className={css.chipLabel}>{children}</span>
+      {count !== undefined && <span className={css.chipCount}>{count}</span>}
     </button>
   )
 }

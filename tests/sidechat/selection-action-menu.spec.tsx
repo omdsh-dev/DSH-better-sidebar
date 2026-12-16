@@ -94,11 +94,14 @@ it('opens Edit with the placeholder, disabled Confirm, and quick chips; Escape c
   expect(confirm.textContent).toContain('Confirm')
   const chips = [...document.querySelectorAll('[data-selection-edit-chip]')]
   expect(chips.map(node => node.getAttribute('data-selection-edit-chip'))).toEqual(['expand', 'humanize', 'shorten', 'continue'])
-  expect(chips.map(node => node.textContent?.trim())).toEqual(['Expand', 'Naturalize', 'Shorten', 'Continue writing'])
+  expect(chips.map(node => node.textContent?.trim())).toEqual(['Expand', 'Naturalize', 'Shorten', 'Continue'])
   // Selecting a chip enables Confirm; clicking it again deselects and disables.
   await clickNode(chips[0]!)
+  expect(chips[0]!.getAttribute('data-active')).toBe('true')
+  expect(chips[0]!.getAttribute('aria-pressed')).toBe('true')
   expect(confirm.disabled).toBe(false)
   await clickNode(chips[0]!)
+  expect(chips[0]!.getAttribute('data-active')).toBeNull()
   expect(confirm.disabled).toBe(true)
   // Typing a description also enables Confirm.
   setInputValue(input, 'Make it formal')
@@ -192,11 +195,11 @@ it('shows translation inline loading, result panel with compact Back/Copy button
   const close = vi.fn()
   const restoreFocus = vi.fn()
   mount(configured({ translationModel: 'provider/model/with-slash' }), { onClose: close, restoreFocus })
-  const translate = action('translate')!
-  act(() => { translate.click() })
+  act(() => { action('translate')!.click() })
   await act(async () => { await Promise.resolve() })
-  expect(translate.getAttribute('aria-busy')).toBe('true')
-  expect(translate.querySelector('[data-loading-indicator]')).not.toBeNull()
+  const busyTranslate = action('translate')!
+  expect(busyTranslate.getAttribute('aria-busy')).toBe('true')
+  expect(busyTranslate.querySelector('[data-loading-indicator]')).not.toBeNull()
   expect(document.querySelector('[data-loading-indicator][data-centered]')).toBeNull()
   const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
   expect(String(url)).toContain('/sidebar/api/selection.translate')

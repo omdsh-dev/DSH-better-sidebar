@@ -112,6 +112,14 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(menu.locator('[data-clue-selection-action="translate"]')).toHaveAttribute('aria-busy', 'true')
   await expect(menu.locator('[data-clue-selection-action="translate"] [data-loading-indicator]')).toBeVisible()
   await expect(page.locator('[data-loading-indicator][data-centered]')).toHaveCount(0)
+  // Loading uses the official small Button outline face, matching Reject/Accept.
+  const busyTranslate = menu.locator('[data-clue-selection-action="translate"]')
+  const loadingFace = await busyTranslate.evaluate(node => {
+    const style = getComputedStyle(node)
+    return { borderStyle: style.borderTopStyle, shadow: style.boxShadow }
+  })
+  expect(loadingFace.borderStyle).toBe('solid')
+  expect(loadingFace.shadow).not.toBe('none')
   releaseTranslate()
   translateGate = undefined
   const translation = menu.locator('[data-selection-translation]')
@@ -123,6 +131,17 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   const backBox = (await back.boundingBox())!
   const copyBox = (await copy.boundingBox())!
   expect(panelBox.width).toBeLessThanOrEqual(320)
+  const expectedRadius = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.position = 'fixed'
+    probe.style.borderRadius = 'var(--dsw-radius-lg)'
+    document.body.append(probe)
+    const value = getComputedStyle(probe).borderTopLeftRadius
+    probe.remove()
+    return value
+  })
+  expect(expectedRadius).not.toBe('0px')
+  expect(await translationPanel.evaluate(node => getComputedStyle(node).borderTopLeftRadius)).toBe(expectedRadius)
   expect(backBox.height).toBeLessThanOrEqual(32)
   expect(copyBox.height).toBeLessThanOrEqual(32)
   expect(backBox.width).toBeLessThan(panelBox.width / 2)
@@ -137,8 +156,20 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(edit.locator('[data-selection-edit-input]')).toHaveAttribute('placeholder', 'Describe the edit...')
   const confirm = edit.locator('[data-selection-edit-confirm]')
   await expect(confirm).toBeDisabled()
-  expect(await edit.locator('[data-selection-edit-chip]').allTextContents()).toEqual(['Expand', 'Naturalize', 'Shorten', 'Continue writing'])
+  expect(await edit.locator('[data-selection-edit-chip]').allTextContents()).toEqual(['Expand', 'Naturalize', 'Shorten', 'Continue'])
+  const chipNodes = edit.locator('[data-selection-edit-chip]')
+  const chipFaces = await chipNodes.evaluateAll(nodes => nodes.map(node => {
+    const style = getComputedStyle(node)
+    return { borderStyle: style.borderTopStyle, borderWidth: parseFloat(style.borderTopWidth) }
+  }))
+  expect(chipFaces.every(face => face.borderStyle === 'solid' && face.borderWidth > 0)).toBe(true)
+  const chipBoxes = await Promise.all((await chipNodes.all()).map(async node => (await node.boundingBox())!))
+  expect(new Set(chipBoxes.map(box => Math.round(box.y))).size).toBe(1)
+  const editBox = (await edit.boundingBox())!
+  expect(chipBoxes.every(box => box.x + box.width <= editBox.x + editBox.width)).toBe(true)
   await edit.locator('[data-selection-edit-chip="expand"]').click()
+  await expect(edit.locator('[data-selection-edit-chip="expand"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(edit.locator('[data-selection-edit-chip="expand"]')).toHaveAttribute('data-active', 'true')
   await expect(confirm).toBeEnabled()
   rewriteGate = new Promise<void>(resolve => { releaseRewrite = resolve })
   await confirm.click()
@@ -157,6 +188,10 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(diff).toContainText(rewritten)
   const diffPanel = menu.locator('[data-selection-diff-view]')
   const diffPanelBox = (await diffPanel.boundingBox())!
+  expect(await diffPanel.evaluate(node => getComputedStyle(node).borderTopLeftRadius)).toBe(expectedRadius)
+  const diffBox = (await diff.boundingBox())!
+  const firstDiffRow = (await diff.locator('[data-diff-kind]').first().boundingBox())!
+  expect(Math.abs(firstDiffRow.y - diffBox.y)).toBeLessThanOrEqual(1)
   const reject = menu.locator('[data-selection-diff-reject]')
   const accept = menu.locator('[data-selection-diff-accept]')
   const rejectBox = (await reject.boundingBox())!

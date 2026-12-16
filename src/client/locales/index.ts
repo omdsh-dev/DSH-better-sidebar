@@ -1329,7 +1329,7 @@ export const en: Record<keyof typeof zh, string> = {
   clueBrowserRevealUnavailable: "Cannot locate this file in the file tree. Its workspace, session or path is unavailable or unsupported.",
   clueBrowserRevealRootMismatch: "Cannot locate this file because this session's file tree uses a different working directory or linked worktree.",
   clueBrowserRevealQueued: "Reveal requested for the workspace session. Return to that session to view its file tree.",
-  clueSelectionContinue: "Continue writing",
+  clueSelectionContinue: "Continue",
   clueSelectionTarget: "Send action to",
   clueSelectionTargetMain: "Main conversation",
   clueSelectionTargetSide: "Side conversation",
