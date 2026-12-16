@@ -183,7 +183,8 @@
 .chipActive,
 .chipActive:hover {
   background: var(--dsw-alias-interactive-bg-hover-accent);
-  border-color: var(--dsw-alias-state-business-primary);
+  border-width: 0;
+  padding: 0 9px;
   color: var(--dsw-alias-label-primary);
 }
 

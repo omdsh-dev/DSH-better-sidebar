@@ -170,6 +170,7 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await edit.locator('[data-selection-edit-chip="expand"]').click()
   await expect(edit.locator('[data-selection-edit-chip="expand"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(edit.locator('[data-selection-edit-chip="expand"]')).toHaveAttribute('data-active', 'true')
+  expect(await edit.locator('[data-selection-edit-chip="expand"]').evaluate(node => parseFloat(getComputedStyle(node).borderTopWidth))).toBe(0)
   await expect(confirm).toBeEnabled()
   rewriteGate = new Promise<void>(resolve => { releaseRewrite = resolve })
   await confirm.click()

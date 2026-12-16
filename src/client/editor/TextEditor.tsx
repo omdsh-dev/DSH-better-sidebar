@@ -566,8 +566,13 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
         ...(selectionPopupEnabled ? [
           CodeMirrorView.updateListener.of((update) => {
             if (update.geometryChanged || update.viewportChanged) {
-              selectionPopup.hide()
-              return
+              // Geometry-only updates (scrolling, resizing) dismiss the popup.
+              // A transaction that also changed selection/doc/focus keeps
+              // flowing so selecting right after an edit still opens it.
+              if (!(update.selectionSet || update.docChanged || update.focusChanged)) {
+                selectionPopup.hide()
+                return
+              }
             }
             if (draggingSelection) {
               selectionPopup.hide()

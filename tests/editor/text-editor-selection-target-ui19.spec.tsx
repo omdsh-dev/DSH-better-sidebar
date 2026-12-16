@@ -209,13 +209,14 @@ it('keeps CodeMirror focused for the selection control, moves focus into its con
   expect(editor.state.doc.toString()).toBe(' \ngamma delta')
   expect(document.querySelector('[data-clue-selection-menu]')).toBeNull()
 
-  // Moving focus into a control keeps the menu open (selection survives).
+  // Opening Edit moves focus into its input while keeping the control mounted.
   act(() => { editor.focus() })
-  act(() => { editor.dispatch({ selection: { anchor: 7, head: 12 } }) })
+  await flush()
+  act(() => { editor.dispatch({ selection: { anchor: 2, head: 7 } }) })
   await flush()
   const rewrite = document.querySelector<HTMLButtonElement>('[data-clue-selection-action="rewrite"]')!
   expect(rewrite).not.toBeNull()
-  act(() => { rewrite.focus(); rewrite.click() })
+  act(() => { rewrite.click() })
   await flush()
   expect(document.querySelector('[data-selection-edit]')).not.toBeNull()
   expect(document.activeElement?.getAttribute('data-selection-edit-input')).toBe('')
