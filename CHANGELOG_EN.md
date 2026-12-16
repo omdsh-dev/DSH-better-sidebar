@@ -6,7 +6,8 @@
 
 ### Unreleased
 
-- 🩹 **Task tree rows are easier to scan.** Each row now has 3px of padding above and below, with 2px between the title and status. The disclosure buttons and connectors stay aligned. Graph layout is unchanged. ([#1404](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1404))
+- 🩹 **Settings → Side card scrolls with the wheel again** ([#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)): the host settings shell's `.options` column is a plain block scroller, so the section is height-adaptive there and `.groupPane` never overflows; its `overscroll-behavior: contain` then swallowed the wheel on the non-overflowing scroll container instead of chaining to `.options`, deadlocking the page. The declaration is removed so the wheel chains to the host scroller; the plugin's own constrained settings seat still scrolls internally (boundary wheel now chains by default).
+  - 🧪 Tests: `tests/e2e/settings-scroll-chain.e2e.ts` pins, in the real-host mount lane, that when the pane does not overflow and the outer scroller does, the wheel must scroll the outer scroller — red without the fix.
 
 ### v0.35.1
 

@@ -4,7 +4,8 @@
 
 ### 未发布
 
-- 🩹 **任务树更易扫读**。每个任务上下各增加 3px 留白，标题与状态之间增加 2px 间距。折叠按钮和连接线随之对齐，拓扑图布局保持不变。 ([#1404](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1404))
+- 🩹 **设置「侧边卡片」页恢复滚轮滚动**（[#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)）：宿主设置弹窗的 `.options` 是块级滚动容器，设置节在其中高度自适应、`.groupPane` 自身永不溢出；其上原有的 `overscroll-behavior: contain` 使滚轮在这个不溢出的滚动容器上被吞掉、阻断向 `.options` 的滚动链，整页滚轮无响应。移除该声明后滚轮正常链回宿主滚动容器；插件自带侧栏设置座（限高父级）仍内部滚动，仅边界处滚轮按默认行为外链。
+  - 🧪 测试：`tests/e2e/settings-scroll-chain.e2e.ts` 在真实宿主挂载冒烟断言「pane 不溢出且外层溢出时，滚轮必须滚动外层滚动容器」——去掉修复即红。
 
 ### v0.35.1
 
