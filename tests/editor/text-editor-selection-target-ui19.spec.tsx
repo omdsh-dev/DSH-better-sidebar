@@ -30,6 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 async function flush(): Promise<void> { await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() }) }
+async function settle(): Promise<void> { await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) }) }
 async function confirmEditChip(id: string): Promise<void> {
   act(() => { document.querySelector<HTMLButtonElement>('[data-clue-selection-action="rewrite"]')!.click() })
   act(() => { document.querySelector<HTMLButtonElement>(`[data-selection-edit-chip="${id}"]`)!.click() })
@@ -178,7 +179,7 @@ it('keeps CodeMirror focused for the selection control, moves focus into its con
   const editor = EditorView.findFromDOM(host)!
   expect(editor).toBeDefined()
   act(() => { editor.focus(); editor.dispatch({ selection: { anchor: 0, head: 5 } }) })
-  await flush()
+  await settle()
   const menu = document.querySelector('[data-clue-selection-menu]')
   expect(menu).not.toBeNull()
   // The editor keeps focus while the pill is open (the former auto-focus
@@ -191,33 +192,33 @@ it('keeps CodeMirror focused for the selection control, moves focus into its con
       key: 'Backspace', code: 'Backspace', keyCode: 8, which: 8, bubbles: true, cancelable: true,
     }))
   })
-  await flush()
+  await settle()
   expect(editor.state.doc.toString()).toBe(' beta\ngamma delta')
   expect(document.querySelector('[data-clue-selection-menu]')).toBeNull()
 
   act(() => { editor.focus() })
   expect(editor.hasFocus).toBe(true)
   act(() => { editor.dispatch({ selection: { anchor: 1, head: 5 } }) })
-  await flush()
+  await settle()
   expect(document.querySelector('[data-clue-selection-menu]')).not.toBeNull()
   act(() => {
     editor.contentDOM.dispatchEvent(new KeyboardEvent('keydown', {
       key: 'Delete', code: 'Delete', keyCode: 46, which: 46, bubbles: true, cancelable: true,
     }))
   })
-  await flush()
+  await settle()
   expect(editor.state.doc.toString()).toBe(' \ngamma delta')
   expect(document.querySelector('[data-clue-selection-menu]')).toBeNull()
 
   // Opening Edit moves focus into its input while keeping the control mounted.
   act(() => { editor.focus() })
-  await flush()
+  await settle()
   act(() => { editor.dispatch({ selection: { anchor: 2, head: 7 } }) })
-  await flush()
+  await settle()
   const rewrite = document.querySelector<HTMLButtonElement>('[data-clue-selection-action="rewrite"]')!
   expect(rewrite).not.toBeNull()
   act(() => { rewrite.click() })
-  await flush()
+  await settle()
   expect(document.querySelector('[data-selection-edit]')).not.toBeNull()
   expect(document.activeElement?.getAttribute('data-selection-edit-input')).toBe('')
 })
