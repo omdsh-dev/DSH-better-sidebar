@@ -746,6 +746,31 @@ const url = ctx.betterSidebar.hostRouteUrl(
 
 > 注：内置的 `api.ts` 是 better-sidebar 内部模块，外部插件 **不要** value-import 它（构建纯度门会挡）；按上表模式自己 fetch 即可，路由一律经 `hostRouteUrl()`（或等价的「相对路径 + 页面前缀」解析）。所有 HTTP/WS 路由复用宿主 `ctx.connection.requestRejection(req)`：Host/Origin 与浏览器认证均由宿主裁决，只有返回 `undefined` 才准入；同源页面也必须先完成宿主登录。
 
+### 6.2 会话媒体目录（`media.list`，尚未发布）
+
+把**一个会话**日志里出现过的图片、视频、音频与文档折叠成目录，供「会话媒体」页和外部插件读取。宿主自己只按聊天位置渲染媒体，没有「这个会话看过哪些媒体」的入口。
+
+```ts
+const res = await fetch(route('sidebar/api/media.list'), {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ sessionId }),
+})
+const { value } = await res.json()
+// value = { rows: SessionMediaItem[] }
+// row = { id, kind, source, block?, mediaType?, name?, bytes?, width?, height?, path?, seq, time, turn? }
+```
+
+| 字段 | 说明 |
+|---|---|
+| `rows[].id` | 身份：附件行是内容地址 `sha256:<64 hex>`；交付文件行是**绝对路径** |
+| `rows[].kind` | `image` / `video` / `audio` / `document` / `other`，由媒体类型或扩展名判定 |
+| `rows[].source` | 来源：`user`、`tool`、`inbox`（PTC / 子代理回放）、`presented`（`present` 交付的工作区文件） |
+| `rows[].block` | 附件行带 `image` / `file`；交付文件行没有 |
+| `rows[].seq` / `time` / `turn?` | 最早出现这条媒体的会话事件位置 |
+
+目录覆盖四类会话事件：`user/message`、`tool/result`、`agent/inbox/spliced`、`deliverables/presented`；同一媒体被回放多次只占一行（按 `id` 去重，最早 `seq` 定案），日志超过 200,000 条事件时只读最新一段。附件行按 `attachmentId` 去重，交付文件行按绝对路径识别。折叠结果按会话缓存 **5 s**，实时会话以自身 `seq` 失效；缓存由每次挂载持有、卸载时清空（`src/host/media/media-cache.ts`）。
+
 ---
 
 ## 7. 服务方法完整清单

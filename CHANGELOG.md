@@ -12,6 +12,9 @@
 - 🩹 **设置「侧边卡片」页恢复滚轮滚动**（[#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)）：宿主设置弹窗的 `.options` 是块级滚动容器，设置节在其中高度自适应、`.groupPane` 自身永不溢出；其上原有的 `overscroll-behavior: contain` 使滚轮在这个不溢出的滚动容器上被吞掉、阻断向 `.options` 的滚动链，整页滚轮无响应。移除该声明后滚轮正常链回宿主滚动容器；插件自带侧栏设置座（限高父级）仍内部滚动，仅边界处滚轮按默认行为外链。
   - 🧪 测试：`tests/e2e/settings-scroll-chain.e2e.ts` 在真实宿主挂载冒烟断言「pane 不溢出且外层溢出时，滚轮必须滚动外层滚动容器」——去掉修复即红。
 
+- 🖼 **会话媒体（1/3）：会话媒体目录接口**：新增 `media.list`，把会话日志里的图片、视频、音频与文档折叠成一个目录（覆盖 `user/message` / `tool/result` / `agent/inbox/spliced` / `deliverables/presented` 四类事件，附件按内容地址去重、交付文件按路径识别，最早 `seq` 定案）。折叠结果按会话缓存 5 s，实时会话以自身 `seq` 失效；缓存由每次插件挂载持有、卸载清空。
+  - 🧪 测试：`tests/media/session-media.spec.ts`（四类事件、去重、最早 `seq`、字段补全、畸形输入）、`tests/media/media-cache.spec.ts`（TTL、容量、清理）、`tests/media/media-list.spec.ts`（活跃/持久化日志、空目录、`seq` 失效与请求校验）。
+
 ### v0.35.1
 
 - 📣 **全渠道介绍口径与插件元数据同步更新**：统一 npm（`package.json`）、GitHub About、中英文 README 以及 DSH 客户端插件市场详情页（`locale/*.json` 与 `detail/DETAIL*.md`）的描述，聚焦 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并补齐 v0.35 全套功能说明与客户端界面安装指引。
