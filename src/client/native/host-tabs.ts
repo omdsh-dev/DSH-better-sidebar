@@ -23,7 +23,7 @@
  * looking like a broken feature.
  */
 import type { ComponentType } from 'react'
-import type { Context } from '../../context-types.ts'
+import type { Context } from '../../shared/context-types.ts'
 import { isNativeOwnedId } from './guide-ids.ts'
 
 /** One tab type this plugin does not own. */

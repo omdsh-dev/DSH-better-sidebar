@@ -15,8 +15,8 @@
  * (`pluginSettings.git.commitModel`); empty/absent means "follow".
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { api, type GitModelCatalog } from '../api.ts'
-import { t } from '../locales.ts'
+import { api, type GitModelCatalog } from '../shell/api.ts'
+import { t } from '../locales/index.ts'
 import type { SidebarSettingsRenderProps } from '../service.ts'
 import { Menu, Notice, SettingRow, TextInput, ToggleSwitch } from '../ui/index.ts'
 import css from './changes.module.css'

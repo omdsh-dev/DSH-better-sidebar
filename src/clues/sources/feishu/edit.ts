@@ -723,23 +723,6 @@ function tokenizeInlineXml(text: string): string {
 }
 
 /**
- * Whether one block's inner text is structurally well-formed inline XML.
- *
- * Text nodes may contain raw `&`/`<` (they are escaped by
- * {@link normalizeDocBlockInner}); the check is about TAGS: every opened inline
- * tag must close with the same name. It therefore rejects `<b>unclosed` and
- * `<b>x</i>` instead of matching only the block's own outer tag.
- */
-export function isWellFormedXmlFragment(text: string): boolean {
-  try {
-    tokenizeInlineXml(text)
-    return true
-  } catch {
-    return false
-  }
-}
-
-/**
  * The safe inner XML of one edited block.
  *
  * `plain` blocks (title/code) are always escaped. XML blocks keep their

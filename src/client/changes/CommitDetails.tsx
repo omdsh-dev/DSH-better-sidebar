@@ -14,11 +14,11 @@
 import {
   IconClockOutlineRegular, IconCopyOutlineRegular, IconUserOutlineRegular, MarkdownText, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { relativeTime, t } from '../locales.ts'
-import { markdownTextProps } from '../markdown-labels.tsx'
+import { relativeTime, t } from '../locales/index.ts'
+import { markdownTextProps } from '../editor/markdown-labels.tsx'
 import { IconButton } from '../ui/index.ts'
 import { refPills, RefPill } from './GitGraphSection.tsx'
-import type { GitCommitInfo } from '../../git.ts'
+import type { GitCommitInfo } from '../../shared/git-types.ts'
 import css from './graph.module.css'
 
 /** The commit metadata the card renders: a graph entry is one of these, and a

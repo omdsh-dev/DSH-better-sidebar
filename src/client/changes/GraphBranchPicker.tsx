@@ -10,9 +10,9 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { IconBranchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { ActionButton, Checkbox, SearchField } from '../ui/index.ts'
-import { t } from '../locales.ts'
-import type { GitGraphBranch } from '../api.ts'
-import { AnchoredPopover } from '../AnchoredPopover.tsx'
+import { t } from '../locales/index.ts'
+import type { GitGraphBranch } from '../shell/api.ts'
+import { AnchoredPopover } from '../shell/AnchoredPopover.tsx'
 import css from './graph-branch-picker.module.css'
 
 /** What the graph should show: the current branch, every branch, or one ref. */

@@ -294,20 +294,6 @@ export function parseLarkFailure(text: string): LarkFailure | undefined {
   return failureOfValue(parseJsonPayload(text))
 }
 
-/**
- * Parse the device-flow completion payload from stdout.
- *
- * Real 1.0.55 shapes this tolerates:
- * - `{event:"authorization_complete", user_name, scope, missing, warning?}`
- *   (exit 0 on success, exit 3 when requested scopes were not granted);
- * - `{event:"authorization_failed", error:"…"}` (see {@link parseLarkFailure});
- * - nested `{ok:false, data:{authorization_complete:{status:'warning',
- *   missing:[…]}}}` and `{authorization_complete:{warning, missing}}`.
- */
-export function parseLarkCompletion(text: string): LarkCompletion | undefined {
-  return completionOfValue(parseJsonPayload(text))
-}
-
 /** The completion projection of one parsed stdout value. */
 function completionOfValue(value: unknown): LarkCompletion | undefined {
   const envelope = recordOf(value)
@@ -652,10 +638,4 @@ export function recordField(
   key: string,
 ): Record<string, JsonValue> | undefined {
   return recordOf(data[key])
-}
-
-/** An array field of a parsed data object. */
-export function arrayField(data: Record<string, JsonValue>, key: string): JsonValue[] | undefined {
-  const value = data[key]
-  return Array.isArray(value) ? value : undefined
 }

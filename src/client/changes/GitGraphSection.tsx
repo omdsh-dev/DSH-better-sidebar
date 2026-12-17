@@ -11,13 +11,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   IconBranchOutlineRegular, IconCheckOutlineRegular, IconGlobeOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { api, SidebarApiError, type SessionScope } from '../api.ts'
-import type { SidebarDiffRef } from '../state.ts'
-import { relativeTime, t } from '../locales.ts'
+import { api, SidebarApiError, type SessionScope } from '../shell/api.ts'
+import type { SidebarDiffRef } from '../shell/state.ts'
+import { relativeTime, t } from '../locales/index.ts'
 import { ActionButton, Notice } from '../ui/index.ts'
-import { AnchoredPopover } from '../AnchoredPopover.tsx'
+import { AnchoredPopover } from '../shell/AnchoredPopover.tsx'
 import { edgePath, layoutGraph } from './graph-layout.ts'
-import { createFrameBatcher } from '../frame-batcher.ts'
+import { createFrameBatcher } from '../shell/frame-batcher.ts'
 import { windowedRange } from './git-graph-windowing.ts'
 import css from './graph.module.css'
 

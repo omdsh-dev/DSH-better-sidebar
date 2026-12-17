@@ -1,58 +1,130 @@
-# dsh-better-sidebar
-
 <div align="center">
-  <b style="font-size: 1.15em;">A dual workbench for DSH: native right sidebar + self-drawn bottom panel, with the <code>ctx.betterSidebar</code> service open to every plugin</b><br /><br />
-  <a href="https://www.npmjs.com/package/dsh-better-sidebar"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-better-sidebar" /></a>
-  <a href="https://www.npmjs.com/package/dsh-better-sidebar"><img alt="npm downloads" src="https://img.shields.io/npm/dm/dsh-better-sidebar" /></a>
-  <a href="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml/badge.svg" /></a>
-  <a href="https://github.com/omdsh-dev/DSH-better-sidebar/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/omdsh-dev/DSH-better-sidebar" /></a>
-  <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="Supported DSH versions: 0.2.3-alpha.2+" src="https://img.shields.io/badge/DSH-0.2.3--alpha.2%2B-4d6bfe" /></a>
+  <img src="./icon.svg" width="56" height="56" alt="dsh-better-sidebar icon" />
+  <h1>dsh-better-sidebar</h1>
+  <p><b>A genuinely better sidebar &amp; bottom workbench for DeepSeek Harness — an out-of-the-box dev workbench, deeply customizable with one-click fallback to official tabs</b></p>
+
+  <p>
+    <a href="https://www.npmjs.com/package/dsh-better-sidebar"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-better-sidebar" /></a>
+    <a href="https://www.npmjs.com/package/dsh-better-sidebar"><img alt="npm downloads" src="https://img.shields.io/npm/dm/dsh-better-sidebar" /></a>
+    <a href="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml/badge.svg" /></a>
+    <a href="https://github.com/omdsh-dev/DSH-better-sidebar/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/omdsh-dev/DSH-better-sidebar" /></a>
+    <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
+    <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="Supported DSH versions: 0.3.0-rc.1+" src="https://img.shields.io/badge/DSH-0.3.0--rc.1%2B-4d6bfe" /></a>
+  </p>
+
+  <p>
+    🌏 <a href="./README_ZH.md">中文</a> · <a href="./README.md"><b>English</b></a>
+  </p>
+
+  <p>
+    <a href="#-core-features">Core Features</a> ·
+    <a href="#-deep-customization">Customization</a> ·
+    <a href="#-installation">Installation</a> ·
+    <a href="#-whats-new">What's New</a> ·
+    <a href="#-plugin-ecosystem">Ecosystem</a> ·
+    <a href="#-faq">FAQ</a>
+  </p>
 </div>
 
-<div align="center">
-  🌏 <a href="./README_ZH.md">中文</a> · <a href="./README.md"><b>English</b></a>
-</div>
+```sh
+dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc.1+, then hard-refresh (Cmd/Ctrl+Shift+R)
+```
 
 <div align="center">
-  <video src="https://github.com/user-attachments/assets/23187822-047e-45cc-b480-fe997bd55b86" muted autoplay loop playsinline controls width="100%"></video>
+  <img alt="Better Sidebar v0.35.0 multi-level running subagents and Tasks topology on DSH 0.3.0-rc.1" src="./docs/screenshots/v034/hero-overview.png" width="100%" />
+  <sub>Multi-level subagent topology, files & editable previews, Git & commit graph, Clues hub, enhanced Timeline, official Side Chat, and bottom workbench — all isolated per session.</sub>
 </div>
 
-## ✨ Features
+---
 
-| | |
+## ✨ Core Features
+
+### 🗂️ Files & Editable Previews · 🌿 Git & Commit Graph
+
+| **🗂️ Files & Editable Previews** | **🌿 Git & Read-only Commit Graph** |
 |---|---|
-| **🗂️ File Management**<br/>Lazy-loading tree, git status colors, live directory watch, global search, drag-and-drop upload, multi-select batch actions, dual-source "Open with" menu.<br/><img alt="File tree with git colors" src="./docs/screenshots/files-tree.png" /><br/><img alt="Context menu: Open with + Zip and download" src="./docs/screenshots/files-menu-openwith.png" /> | **🌿 Git**<br/>Source Control (Merge / Staged / Changes groups, message box with Generate, branch + sync footer) plus a this-session AI-changes lens, with a **read-only commit graph** (lanes, branch and tag badges, branch filter, commit details) in one tab.<br/><img alt="Git: changes and commit graph with tags" src="./docs/screenshots/changes-tree.png" /> |
-| **📝 Editable Editor & Previews**<br/>An editable CodeMirror (the stock preview is read-only), Markdown + Mermaid + floating outline, sandboxed HTML preview, `.jsonl` record cards, paged preview for huge files, streaming transfers with no size caps.<br/><img alt="Markdown + Mermaid preview" src="https://github.com/user-attachments/assets/fe0e5182-55bb-45cc-b98b-a2877c2bdd38" /> | **🧩 Tasks**<br/>Live subagent topology (workflow graph / tree modes) + background task list: exit codes, live output, force-kill.<br/><img alt="Tasks: subagent topology" src="https://github.com/user-attachments/assets/dcd8ed2f-59fa-405b-937b-2d250f5034dd" /> |
-| **💬 Side Chat**<br/>Forks on the official side-chat plugin: clicking Side Chat starts a conversation at the current progress, one page per conversation (host transcript + host composer), and closing a tab never closes the conversation. The composer's left cluster starts, switches and promotes conversations (one-click save as a top-level session), folding into a "more" menu when the row is narrow; a missing official plugin is installed and enabled from the same page.<br/><img alt="Side Chat" src="https://github.com/user-attachments/assets/3a338c36-f5de-4000-95f3-4b1cd04f60fc" /> | **🖥️ Bottom Workbench**<br/>A self-drawn bottom panel that coexists with the native right sidebar: drag-to-split panes, multiple terminal tabs, per-session persisted layout.<br/><img alt="Dual workbench" src="https://github.com/user-attachments/assets/dfdb875e-a1a8-4d4b-8340-353736b1708f" /> |
+| <img alt="Files tree with Git colors and live Markdown + Mermaid preview" src="./docs/screenshots/v034/files-editor.png" /> | <img alt="Git Source Control and read-only multi-lane Commit Graph" src="./docs/screenshots/v034/git-graph.png" /> |
+| - **Dual file-tree modes**: switch between **Merged** (docked drawer inside the editor) and **Split** (standalone explorer tab).<br/>- **Rich file operations**: Git status colors, live watch, global search, **drag-and-drop upload**, **multi-select zip & download**, right-click **Add to conversation**, and **Open with** external apps.<br/>- **Editable CodeMirror & previews**: edit & save in place, Markdown + Mermaid + outline, HTML sandbox, `.jsonl` cards, paged large-file preview, and universal manual refresh. | - **Resizable Source Control**: Merge / Staged / Changes groups, **discard unstaged changes** in place, repo init, AI commit message generator, and a **this-session AI changes** lens.<br/>- **Read-only Git Graph**: multi-lane branches & tags, non-destructive branch filter (never checks out/fetches), plus click-through **commit file list, revision file content, and diff**. |
 
-**Also**: 📂 the `sidebar_open` tool lets the model open the sidebar itself · ⚡ ~325KB core at startup, heavy chunks load on demand · 🌏 i18n follows DSH · 📱 narrow screens switch to a full-width drawer
+### 🧭 Clues Hub & Selection · 🕒 Enhanced Timeline
 
-- **🔗 Markdown paths in chat**: complete absolute `.md` / `.markdown` paths in inline code are clickable in each turn's final assistant message and open through the current session's file address in the native sidebar; missing files show a read error.
+| **🧭 Clues Hub & Selection** | **🕒 Enhanced Timeline (`@deepseek-ai/dsh-timeline`)** |
+|---|---|
+| <img alt="Clues Hub with multi-source browser and curated collections" src="./docs/screenshots/v034/clues.png" /> | <img alt="Enhanced Timeline task hierarchy and progress view" src="./docs/screenshots/v034/timeline.png" /> |
+| - **Multi-source context hub**: organize **local files, Feishu, and GitHub** into Resources & Collections with persistent floating detail windows.<br/>- **Cross-session `@` mentions & `.cluepack`**: stable tokens usable across sessions and exportable/importable packs.<br/>- **Official quote-pill selection bar**: **Quote / Quote in sidebar / Translate / Edit**, with prompt + quick chips and a diff Reject/Accept flow, never overlapping selected text. | - **In-place upgrade for official Timeline**: keeps all official data, `timeline_*` tools, `TaskDock`, and `/timeline` command (toggleable off anytime).<br/>- **Unified hierarchy & chronicle**: L0 segmented progress & ETA, L1 stages, L2+ serial tree + parallel swimlanes, 2-column chronicle rollups, and `.timeline.json` import/export. |
 
-### 🌿 Git Graph (read-only commit graph)
+### 💬 Side Chat · 🧩 Tasks · 🖥️ Bottom Workbench
 
-Switch to **Git Graph** at the top of the Git panel for commit nodes, forks and merge edges across local branches, remote-tracking branches and HEAD. The branch selector only filters history — it **never checks out or fetches**; each commit is one line (lane edges + ref pills + subject), hover shows the author and short hash, and selecting one opens its full message and diff in the bottom pane. History loads in pages; reference changes during pagination prompt a refresh; reads are bounded (200 commits per page, offset 10,000, 1,000 branches) and report an explicit error past a limit. Lightweight and annotated tags appear on commits in the graph, rows and details use neutral tag pills, and tag changes invalidate pagination. Tag decorations keep the first 5,000 tags by ref name, further bounded by an 8 MiB complete-line output prefix; excess tags are omitted without failing the graph.
+<div align="center">
+  <img alt="Official Side Chat tab with aligned composer actions" src="./docs/screenshots/v034/sidechat.png" width="100%" />
+</div>
 
-### 🧭 dsh-context diagnostics (optional)
+- **💬 Official Side Chat**: powered by `@deepseek-ai/dsh-client-ui-sidechat` — one-click fork at current progress, host-aligned **New / Switch / Save as new session** composer controls, closing a tab never ends the conversation, and one-click install if missing.
 
-With the `dsh-context` plugin installed, three places offer a one-click jump into that conversation's **Context** view: an agent node's detail card on the Tasks page, a background job's output window (the job's real owner session — never merely the session its row was watched under), and the session header. The entries **appear only** while dsh-context's `Context` page is actually registered: a deployment without it (or with that page hidden) shows no control at all, and while one jump is in flight every entry point is disabled. A failed jump is reported once, in a dismissible alert at the frame's bottom edge; nothing is polled while idle.
+<table>
+  <tr>
+    <td width="46%" valign="top">
+      <img alt="Tasks multi-level subagent topology and background jobs drawer" src="./docs/screenshots/v034/tasks.png" width="100%" />
+    </td>
+    <td width="54%" valign="top">
+      <ul>
+        <li><b>🧩 Multi-level Tasks Topology</b>: live <b>Workflow Graph</b> & <b>Tree</b> views for nested subagents, real-time running indicators, auto-fold rules, and an <b>Agent Team</b> board.</li>
+        <li><b>Background Jobs</b>: live stdout/stderr output windows, exit codes, and kill confirmation.</li>
+        <li><b>Optional <code>dsh-context</code> jumps</b>: one-click diagnostics from agent cards, job windows, and the session header when installed.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <img alt="Dual workbench with multi-tab bottom terminal and native right sidebar" src="./docs/screenshots/v034/bottom-workbench.png" width="100%" />
+</div>
+
+- **🖥️ Bottom Workbench**: self-drawn bottom panel coexisting with the native right sidebar — drag-to-split panes, multiple terminal tabs per session, fullscreen auto-collapse, and automatic mobile drawer fallback (`<768px`).
+
+---
+
+## 🎛️ Deep Customization
+
+**BSB (`dsh-better-sidebar`) is built around user choice.** Almost every tab, layout, and workflow behavior can be tailored in **Sidebar Settings**:
+
+- **Customize the Start page**: reorder cards and adjust the sidebar Start page UI to match your daily workflow.
+- **Toggle any tab on or off**: if you prefer DSH's stock tab for a given feature, simply disable BSB's version under **Tabs** to fall back seamlessly to the official tab.
+- **Per-tab fine-grained settings**: click the **gear icon (⚙️)** next to any tab to tune its behavior — dual file-tree mode (Merged vs Split), file exclude globs, Open-with apps, AI commit model, Tasks auto-fold rules, Enhanced Timeline takeover & default fold level, selection menu actions, and more.
+
+> [!TIP]
+> **How to open Sidebar Settings**
+> - **Bottom-left `More` → `Settings` → `Side card`**
+> - **Sidebar Start page → `More` → `Sidebar settings`**
+
+---
 
 ## 🚀 Installation
+
+**Option 1 · In-app UI (recommended)**
+- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@0.35.1`** (or `dsh-better-sidebar@latest`), and confirm.
+
+**Option 2 · CLI**
 
 ```sh
 dsh plugin --profile web add dsh-better-sidebar@latest
 ```
 
-Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.2.3-alpha.2+**.
+Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with your profile name if different.
 
-> **Compatibility warning — match the plugin to the host line.** As of 2026-11-24, DSH's npm `latest` and `next` are both **0.2.2-rc.5**. **v0.34.0-alpha.4 requires DSH 0.2.3-alpha.4+** (alpha line; hosts still on 0.2.3-alpha.3 must pin `dsh-better-sidebar@0.34.0-alpha.3`), while the stable **v0.33.0** needs DSH 0.2.2-rc.3+; hosts on **0.2.2-rc.2** must pin `dsh-better-sidebar@0.32.1`, and hosts on **0.2.2-rc.1** must pin `dsh-better-sidebar@0.32.0`. Hosts on the 0.2.1 line (**0.2.1-rc.1 ~ rc.5**) must pin `dsh-better-sidebar@0.28.2` — v0.29.0 was never published to npm. DSH 0.2.1-alpha.5 users must pin `dsh-better-sidebar@0.28.0-alpha.0`, and hosts still on **0.2.0-rc.2** must pin `dsh-better-sidebar@0.26.1`. A 0.x caret never spans a minor version, so one plugin build cannot serve two host lines. The marketplace installer picks the plugin's `latest` regardless of host version, so an old host gets a version-rejection error — upgrade the host or pin the version explicitly. The two packages' `latest` tags are independent.
+> [!IMPORTANT]
+> **Match the plugin version to your DSH host line.**
+> - **v0.35.1 requires DSH `0.3.0-rc.1+`** (`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`, Cordis `4.2.0`).
+> - Hosts on **DSH `0.2.3-alpha.4+`** must pin `dsh-better-sidebar@0.34.0-alpha.4`.
+> - Hosts on **DSH `0.2.2-rc.3+`** must pin `dsh-better-sidebar@0.33.0`.
+> - A `0.x` semver caret never spans a minor version, so one build serves one host line. Upgrade DSH or pin the exact version from the matrix below.
 
 <details>
-<summary><b>Pick the plugin version for your DSH version</b></summary>
+<summary><b>📋 Full DSH ↔ Plugin version compatibility matrix</b></summary>
 
 | Your DSH version | Install command |
 | --- | --- |
+| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.35.1` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
@@ -63,85 +135,90 @@ Then **hard-refresh the browser** (Cmd/Ctrl+Shift+R). Requires DSH **0.2.3-alpha
 | **0.2.0-rc.2** | `dsh plugin --profile web add dsh-better-sidebar@0.26.1` |
 | **0.2.0-rc.1** | `dsh plugin --profile web add dsh-better-sidebar@0.24.1` |
 | **0.1.7-rc.1 ~ 0.1.7 stable** | `dsh plugin --profile web add dsh-better-sidebar@0.22.1` |
-| 0.1.7-alpha.x | No compatible release — upgrade DSH to rc.1 first |
-| 0.1.6 and earlier (incl. the 0.1.5 line) | `dsh plugin --profile web add dsh-better-sidebar@0.19.1` |
+| 0.1.7-alpha.x | No compatible release — upgrade DSH to `0.1.7-rc.1` first |
+| 0.1.6 and earlier (incl. 0.1.5 line) | `dsh plugin --profile web add dsh-better-sidebar@0.19.1` |
 
-Always pin **exact versions** for older releases (`latest` moves forward with each new stable). Replace `web` with your own profile name.
+Always pin **exact versions** for older hosts (`latest` advances with each new stable).
 
 </details>
 
 <details>
-<summary><b>Other ways to install</b></summary>
+<summary><b>🛠️ Other ways to install & update</b></summary>
 
 **Let DSH install it for you** — paste this prompt into any DSH session:
 
 ```text
-Install the dsh-better-sidebar plugin (a sidebar workbench for DSH):
-1. Confirm DSH is 0.2.3-alpha.4 (alpha line) or newer, then run dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4
-2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards
-If something fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
+Install the dsh-better-sidebar plugin (a dual-workbench sidebar for DSH):
+1. Confirm DSH is 0.3.0-rc.1 or newer, then run: dsh plugin --profile web add dsh-better-sidebar@0.35.1
+2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards.
+If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
 ```
 
-**One-line script** — clone this repo and run `bash scripts/install.sh 0.34.0-alpha.4` (macOS / Linux / Windows Git Bash; `./scripts/install.ps1 -Version 0.34.0-alpha.4` for native Windows). It handles installation + bundle registration.
+**One-line script** — clone this repo and run:
+- macOS / Linux / Windows Git Bash: `bash scripts/install.sh 0.35.1`
+- Native Windows PowerShell: `./scripts/install.ps1 -Version 0.35.1`
 
-**Updating**: just re-run the install command, then hard-refresh the browser.
+**Updating**: re-run the install command for your host line, then hard-refresh the browser.
 
 </details>
 
-<details>
-<summary><b>FAQ</b></summary>
+<details id="-faq">
+<summary><b>❓ FAQ & Troubleshooting</b></summary>
 
 | Symptom | Cause & fix |
 |---|---|
-| `Ignored build scripts` error | pnpm 11 blocked a transitive dependency's build script. Run `pnpm approve-builds` in the profile directory (`~/.dsh/profiles/web`) — this plugin itself has no build-script dependencies. |
+| `Ignored build scripts` error | pnpm 11 blocked a transitive dependency's build script. Run `pnpm approve-builds` in `~/.dsh/profiles/web` — this plugin itself has no build-script dependencies. |
 | `minimum release age` / version younger than 24h | The release is less than 24 hours old. Wait 24h or re-run (pnpm auto-adds `minimumReleaseAgeExclude`). |
 | "Profile directory not found" | Run `dsh web` once to initialize `~/.dsh/profiles/web`. |
-| Host dies on start: `DesktopHostFatalError: … required plugins did not activate / better-sidebar` | The profile carries its own `@deepseek-ai/dsh-*` copies (left by an older DSH, or listed in the profile's `package.json` / overrides) and they resolve ahead of the installation, so the `dsh-subagent` this plugin imports statically binds to a mixed set; when an export is missing the host only reports this fatal and never names the package. Confirm with the check shipped in the current plugin: `node ~/.dsh/profiles/web/node_modules/dsh-better-sidebar/scripts/check-profile-host-tree.mjs ~/.dsh/profiles/web`. Fix: remove `@deepseek-ai/dsh-*` from the profile's `package.json` / overrides and `pnpm install` there (the installation then supplies them), or align both copies to one version; then restart. The install scripts run this check for you. |
-| The Tasks tab shows nothing but `dsh-better-sidebar: Cannot read properties of undefined (reading 'map')` and Retry | A guaranteed crash when the plugin is **≤0.30.1** on the **DSH 0.2.2** line — not a configuration problem: 0.2.2's `agentTeam` session projection no longer carries `members` (the roster moved out and is served by `subagentCatalog`), while older builds still read `team.members.map(...)` in the 0.1.7 shape, so `undefined.map` hands the whole tab to the error boundary. Retry never helps — the projection's shape does not change. Upgrade to **≥0.31.0** (v0.33.0 on 0.2.2-rc.3+; pick from the matrix above). See [#1169](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1169). |
-| **Two sidebars** on the page | Double mounting. Remove the legacy manual mount line (`- insert: ... better-sidebar ...`) from `~/.dsh/profiles/web/cordis.patch.yml`; aggregate packages mounting this package under a different id are auto-yielded, no action needed. |
-| Settings values gone after upgrade | Since DSH 0.1.7, preferences live on this plugin's mount row in the profile (default entry id `better-sidebar`). The plugin migrates your old `settings.yaml` values once on first start and never overwrites newer values. |
-| Terminal unavailable | Terminals are provided by **DSH itself** (this plugin ships no PTY) — see DSH docs; "host provides no terminal capability" in the bottom terminal means this deployment has no terminal controller mounted. |
-| `dsh: command not found` | Install DSH first; or use `npx -y --package @deepseek-ai/dsh@0.2.3-alpha.4 dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4`. |
+| Host dies on start: `DesktopHostFatalError: … required plugins did not activate / better-sidebar` | Stale `@deepseek-ai/dsh-*` copies in the profile's `package.json` / overrides shadow the host installation. Verify with `node ~/.dsh/profiles/web/node_modules/dsh-better-sidebar/scripts/check-profile-host-tree.mjs ~/.dsh/profiles/web`, remove `@deepseek-ai/dsh-*` from profile `package.json` / overrides, run `pnpm install`, and restart. |
+| Tasks tab shows only `Cannot read properties of undefined (reading 'map')` and Retry | Plugin **≤0.30.1** on **DSH 0.2.2+**: `agentTeam` moved `members` to `subagentCatalog`. Upgrade to `v0.33.0` (0.2.2-rc.3+) or `v0.35.1` (0.3.0-rc.1+). See [#1169](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1169). |
+| **Two sidebars** on the page | Double mounting. Remove legacy manual `- insert: ... better-sidebar ...` lines from `~/.dsh/profiles/web/cordis.patch.yml`. Aggregate packages mounting under a different id are auto-yielded. |
+| Settings values gone after upgrade | Since DSH 0.1.7, preferences live on the plugin's mount row (`better-sidebar`); legacy `settings.yaml` values migrate once on first start without overwriting newer values. |
+| Terminal unavailable | Terminals are provided by **DSH itself** (no PTY shipped in this plugin); "host provides no terminal capability" means no terminal controller is mounted in this deployment. |
+| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.35.1`. |
 
 </details>
 
-## 🆕 Recent Updates
+---
 
-**v0.34.0-alpha.4 — side conversations move to the official plugin backend**
+## 🆕 What's New
 
-- **Official side-chat backend**: `@deepseek-ai/dsh-client-ui-sidechat` is now the only implementation, and the plugin's own subagent backend with its second transcript/composer is fully retired. Clicking Side Chat forks at the current progress and opens the conversation immediately, one page per conversation (host transcript + host composer); closing the tab only closes the view, and the conversation reopens from the host Session panel.
-- **Controls live in the composer**: new / switch / save-as-new-session glyphs on the left fold into a single "more" menu when the row is narrow; the host's permission-mode and model selectors collapse to icon-only first in the side pane.
-- **DSH 0.2.3-alpha.4 support**: all 14 DSH peers and the install floor move to `0.2.3-alpha.4`, with Cordis `4.2.0-alpha.3`; hosts still on 0.2.3-alpha.3 must pin v0.34.0-alpha.3.
-- A missing official side-chat plugin is installed and enabled from one page.
+> Full item-by-item history: [CHANGELOG.md](./CHANGELOG.md) (authoritative ZH) · [CHANGELOG_EN.md](./CHANGELOG_EN.md) · [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)
 
-**v0.34.0-alpha.3 — the enhanced Timeline tab, plus the commit-message fix for session-routed providers**
+### v0.35.1 — Updated Product Positioning & Package Metadata
+- **Unified positioning across npm, GitHub, README, and in-app Plugins page**: repositioned Better Sidebar as a genuinely better, out-of-the-box dev workbench for DeepSeek Harness (deeply customizable with one-click fallback to official tabs), and refreshed `package.json`, `locale/*.json`, and `detail/DETAIL*.md` to match the full v0.35 feature set.
 
-- **Enhanced Timeline tab**: when the official `@deepseek-ai/dsh-timeline` is active, Better Sidebar shadows its right-sidebar tab body in place, keeping every official data source, `timeline_*` tool, report schedule, `TaskDock` progress bar and the `/timeline` command, and rebuilds it as a unified task hierarchy plus a dated chronicle: a serial tree with parallel swimlanes, segmented progress with real active-work time, one reverse-chronological stream for reports and task milestones, and detail windows / import-export built from the sidebar's shared kit. The takeover can be switched off at any time to restore the stock UI, and the default fold level is configurable.
-- **"Generate commit message" no longer always fails** on session-routed providers such as opencode-go: the auxiliary call now passes the conversation's session id (the gateway required it and answered `400 MissingSessionID`), and a failure carries the provider's own message.
-- The takeover ships with all eight official dictionaries.
+### v0.35.0 — Selection Popover Overlap Fix & Milestone Polish
+- **Selection menu no longer covers drag selections**: suppressed mid-drag popups in CodeMirror and anchored `SelectionActionMenu` outside the full `[top, bottom]` vertical selection bounds (strictly above or strictly below) across CodeMirror, Markdown preview, and Clues.
+- **Refreshed docs & visuals**: 8 fresh DSH 0.3.0-rc.1 screenshots, tighter feature overview, highlighted customization entry points, and synced ecosystem catalog.
 
-**v0.34.0-alpha.2 — DSH 0.2.3-alpha.3 support, and a choice of side-chat engines**
+### v0.34.0 / v0.34.1 — DSH 0.3.0-rc.1 · Clues Hub · Enhanced Timeline · Official Side Chat
+- **DSH 0.3.0-rc.1 support**: all 14 DSH peers and `engines.dsh` move to `>=0.3.0-rc.1 <0.4.0` (Cordis `4.2.0`), with desktop file actions migrated to `remote.desktopFiles` and side-chat one-click install fixed on DSH 0.3.0.
+- **Major features**: Clues Hub (Local / Feishu / GitHub + `.cluepack` + inline LLM translate/rewrite), Enhanced Timeline takeover, Official Side Chat backend, resizable Git stack + in-place discard + revision file viewer, universal viewer refresh, file-tree toolbar/dock hooks, unified flat UI kit, **40–51ms → 1.6–4.2ms** streaming style recalc, and **60fps** resident frame-loop cap.
 
-- **DSH 0.2.3-alpha.3 (alpha line)**: the DSH peers and install floor move to `0.2.3-alpha.3`, with the Cordis line at `4.2.0-alpha.2`; hosts still on 0.2.3-alpha.2 stay on v0.34.0-alpha.1.
-- **A choice of side-chat engines**: the default is still the plugin's own sub-session (snapshot at click time); with the official Side chat plugin installed you can switch to the official implementation — a fork at the last completed turn, with the host drawing the message area and composer, and selections, clues and rewrites pre-filling the host composer.
-- **Coexistence with the official plugin**: the side-chat page registers under a package-prefixed tab kind, so both plugins can be installed at once; the conversation area of a tab opened by the official `/side` is drawn by this plugin.
+---
 
 ## 🔌 Plugin Ecosystem
 
-`ctx.betterSidebar` offers five extension points to every plugin — `registerTab` / `registerFileViewer` / `registerFileIcon` / `registerFileAction` / `registerTabAction`; the built-in 6 tabs + 5 viewers use the very same API. The GitHub topic [`dsh-better-sidebar`](https://github.com/topics/dsh-better-sidebar) already lists **30+ ecosystem plugins**; the full integration guide is at **[docs/external-plugin-guide.md](./docs/external-plugin-guide.md)**.
+`ctx.betterSidebar` exposes **7 registration hooks** — `registerTab`, `registerFileViewer`, `registerFileIcon`, `registerFileAction`, `registerTabAction`, `registerTreeToolbarAction`, and `registerTreeDock` — alongside the **`clues`** and **`windows`** client faces. All **7 built-in tabs + 5 built-in viewers** run on the very same public API.
+
+Over **50+ ecosystem plugins** live under the GitHub topic [`dsh-better-sidebar`](https://github.com/topics/dsh-better-sidebar) and the in-app catalog. Full integration guide: **[docs/external-plugin-guide.md](./docs/external-plugin-guide.md)**.
 
 ```ts
-import type {} from 'dsh-better-sidebar'  // triggers the ctx.betterSidebar type merge
+import type {} from 'dsh-better-sidebar' // augments ctx.betterSidebar types
 export const inject = ['betterSidebar']
+
 export function apply(ctx: Context) {
   ctx.effect(() => ctx.betterSidebar.registerTab({
-    id: 'my-plugin:db', title: 'Database', component: ({ scope }) => <DbView sessionId={scope.sessionId} />,
+    id: 'my-plugin:db',
+    title: 'Database',
+    component: ({ scope }) => <DbView sessionId={scope.sessionId} />,
   }))
 }
 ```
 
 <details>
-<summary><b>Ecosystem catalog (28 tab plugins · 4 viewer plugins · 5 enhancements)</b></summary>
+<summary><b>📦 Ecosystem catalog (47 tab plugins · 7 viewer plugins · 5 enhancements)</b></summary>
 
 ### 📑 Tab plugins (sidebar pages)
 
@@ -175,15 +252,37 @@ export function apply(ctx: Context) {
 | [baosfeng/my-dsh-plugins](https://github.com/baosfeng/my-dsh-plugins) | <img alt="stars" src="https://img.shields.io/github/stars/baosfeng/my-dsh-plugins?style=flat&color=4d6bfe" /> | Personal plugin collection (`dsh-file-activity`): sidebar file-activity page — read / create / modify history and stats |
 | [Hoemr/dsh-better-overleaf](https://github.com/Hoemr/dsh-better-overleaf) | <img alt="stars" src="https://img.shields.io/github/stars/Hoemr/dsh-better-overleaf?style=flat&color=4d6bfe" /> | Overleaf tab: CDP browser login, project switching, local git mirror with two-way sync |
 | [Andor-Z/dsh-turn-outline](https://github.com/Andor-Z/dsh-turn-outline) | <img alt="stars" src="https://img.shields.io/github/stars/Andor-Z/dsh-turn-outline?style=flat&color=4d6bfe" /> | Turn-trace page: folds the session by user turns, click any step to jump back to its chat position; zero LLM, read-only |
+| [CCColastic/dsh-session-sources](https://github.com/CCColastic/dsh-session-sources) | <img alt="stars" src="https://img.shields.io/github/stars/CCColastic/dsh-session-sources?style=flat&color=4d6bfe" /> | Session Sources: recover images, files, and HTTP/HTTPS links from the current conversation with per-session isolation |
+| [lucagiftzek/dsh-artifacts](https://github.com/lucagiftzek/dsh-artifacts) | <img alt="stars" src="https://img.shields.io/github/stars/lucagiftzek/dsh-artifacts?style=flat&color=4d6bfe" /> | Artifacts tab: lists agent-produced files with in-place preview, live reload, version history, and templates |
+| [lucagiftzek/dsh-conductor](https://github.com/lucagiftzek/dsh-conductor) | <img alt="stars" src="https://img.shields.io/github/stars/lucagiftzek/dsh-conductor?style=flat&color=4d6bfe" /> | Conductor tab: context meter, `/new` handoff, `/rewind` file & chat rollback, auto-compaction, and inter-chat inbox |
+| [lucagiftzek/dsh-mail](https://github.com/lucagiftzek/dsh-mail) | <img alt="stars" src="https://img.shields.io/github/stars/lucagiftzek/dsh-mail?style=flat&color=4d6bfe" /> | Mail tab & tools: IMAP / POP3 / SMTP / OAuth2 accounts, approval-gated drafts, scheduled & bulk sends |
+| [lucagiftzek/dsh-phone](https://github.com/lucagiftzek/dsh-phone) | <img alt="stars" src="https://img.shields.io/github/stars/lucagiftzek/dsh-phone?style=flat&color=4d6bfe" /> | Phone tab: SMS, calls, live voicemail transcripts, and Telegram via Twilio / SIP + bundled `phone-hookd` |
+| [lucagiftzek/dsh-voice](https://github.com/lucagiftzek/dsh-voice) | <img alt="stars" src="https://img.shields.io/github/stars/lucagiftzek/dsh-voice?style=flat&color=4d6bfe" /> | Voice Reader tab: read-aloud and dictation across 23 TTS / STT providers with per-language voice routing |
+| [modusensus/dsh-mneme](https://github.com/modusensus/dsh-mneme) | <img alt="stars" src="https://img.shields.io/github/stars/modusensus/dsh-mneme?style=flat&color=4d6bfe" /> | Mneme Memory Library: offline cross-session memory engine (SQLite + editable Markdown mirror, `autoDream` consolidation) |
+| [Awoodwhale/dsh-agent-persona](https://github.com/Awoodwhale/dsh-agent-persona) | <img alt="stars" src="https://img.shields.io/github/stars/Awoodwhale/dsh-agent-persona?style=flat&color=4d6bfe" /> | Agent Personas: workspace- or session-scoped system-prompt personas with exact / prefix / substring / regex matching |
+| [kp-z/dsh-plugins](https://github.com/kp-z/dsh-plugins) | <img alt="stars" src="https://img.shields.io/github/stars/kp-z/dsh-plugins?style=flat&color=4d6bfe" /> | `dsh-dev-git-graph`: vscode-git-graph port with full checkout / merge / rebase / push / tag / stash operations |
+| [lhh010/dsh-file-trace](https://github.com/lhh010/dsh-file-trace) | <img alt="stars" src="https://img.shields.io/github/stars/lhh010/dsh-file-trace?style=flat&color=4d6bfe" /> | File Trace: records every file read / written / edited by the model with per-file diffs and secret masking |
+| [meyaomiao/dsh-github-workbench](https://github.com/meyaomiao/dsh-github-workbench) | <img alt="stars" src="https://img.shields.io/github/stars/meyaomiao/dsh-github-workbench?style=flat&color=4d6bfe" /> | GitHub Workbench: remote repo tree + Issues / PRs / Actions with full write support (create, comment, merge, re-run CI) |
+| [KannaKuron/dsh-ide-git](https://github.com/KannaKuron/dsh-ide-git) | <img alt="stars" src="https://img.shields.io/github/stars/KannaKuron/dsh-ide-git?style=flat&color=4d6bfe" /> | IDE Git tool window: branch tree, filtered commit graph, line diffs, merge / rebase / cherry-pick / reset / stash |
+| [lpf20200901/dsh-memory-delta](https://github.com/lpf20200901/dsh-memory-delta) | <img alt="stars" src="https://img.shields.io/github/stars/lpf20200901/dsh-memory-delta?style=flat&color=4d6bfe" /> | Memory Delta: differential cross-session memory injection (zero injection when unchanged), review reminders, ranked search |
+| [omdsh-dev/dsh-pr-inbox](https://github.com/omdsh-dev/dsh-pr-inbox) | <img alt="stars" src="https://img.shields.io/github/stars/omdsh-dev/dsh-pr-inbox?style=flat&color=4d6bfe" /> | PR Inbox: read-only GitHub PR buckets (authored / awaiting review / merged) using your local `gh` login |
+| [meyaomiao/DSH-server-deck](https://github.com/meyaomiao/DSH-server-deck) | <img alt="stars" src="https://img.shields.io/github/stars/meyaomiao/DSH-server-deck?style=flat&color=4d6bfe" /> | Server Deck: host cards with live CPU / memory / disk / latency, one-click xterm.js SSH terminal, `~/.ssh/config` import |
+| [xlennart/dsh-side-chat](https://github.com/xlennart/dsh-side-chat) | <img alt="stars" src="https://img.shields.io/github/stars/xlennart/dsh-side-chat?style=flat&color=4d6bfe" /> | Independent native DSH side conversation with standalone split view and optional Better Sidebar page |
+| [YZDame/dsh-suhuang-scroll](https://github.com/YZDame/dsh-suhuang-scroll) | <img alt="stars" src="https://img.shields.io/github/stars/YZDame/dsh-suhuang-scroll?style=flat&color=4d6bfe" /> | Suhuang Scroll: connects local Suhuang Scroll Runtime to DSH settings and sidebar for continuous grading controls |
+| [Johnblur/dsh-bilingual-reader](https://github.com/Johnblur/dsh-bilingual-reader) | <img alt="stars" src="https://img.shields.io/github/stars/Johnblur/dsh-bilingual-reader?style=flat&color=4d6bfe" /> | Bilingual Reader: native PDF paper reader with context-aware LLM selection translation isolated from main chat |
+| [hudsonhou/dsh-zotero-workspace](https://github.com/hudsonhou/dsh-zotero-workspace) | <img alt="stars" src="https://img.shields.io/github/stars/hudsonhou/dsh-zotero-workspace?style=flat&color=4d6bfe" /> | Zotero Workspace: collection tree, server-side search, inline PDF/Markdown reading, and one-click citation insertion |
 
 ### 🖼️ Viewer plugins (file viewers)
 
 | Plugin | ⭐ | Description |
 |---|---|---|
-| [HuanLinOTO/dsh-plugin-better-sidebar-plugin-office](https://github.com/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office) | <img alt="stars" src="https://img.shields.io/github/stars/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office?style=flat&color=4d6bfe" /> | Office trio preview (.docx / .xlsx / .pptx), shipped as a separate slim bundle |
+| [HuanLinOTO/dsh-plugin-better-sidebar-plugin-office](https://github.com/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office) | <img alt="stars" src="https://img.shields.io/github/stars/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office?style=flat&color=4d6bfe" /> | Office trio preview (`.docx` / `.xlsx` / `.pptx`), shipped as a separate slim bundle |
 | [HuanLinOTO/dsh-plugin-better-sidebar-plugin-audio](https://github.com/HuanLinOTO/dsh-plugin-better-sidebar-plugin-audio) | <img alt="stars" src="https://img.shields.io/github/stars/HuanLinOTO/dsh-plugin-better-sidebar-plugin-audio?style=flat&color=4d6bfe" /> | Audio preview: zoomable waveform player + realtime spectrum, HTTP Range streaming route, scrubbable at any size |
-| [zemul/dsh-video-preview](https://github.com/zemul/dsh-video-preview) | <img alt="stars" src="https://img.shields.io/github/stars/zemul/dsh-video-preview?style=flat&color=4d6bfe" /> | Inline video preview: .mp4 / .webm / .mov / .mkv / .avi with HTTP Range seeking |
+| [zemul/dsh-video-preview](https://github.com/zemul/dsh-video-preview) | <img alt="stars" src="https://img.shields.io/github/stars/zemul/dsh-video-preview?style=flat&color=4d6bfe" /> | Inline video preview: `.mp4` / `.webm` / `.mov` / `.mkv` / `.avi` with HTTP Range seeking |
 | [dong-victor/dsh-better-sidebar-jupyter](https://github.com/dong-victor/dsh-better-sidebar-jupyter) | <img alt="stars" src="https://img.shields.io/github/stars/dong-victor/dsh-better-sidebar-jupyter?style=flat&color=4d6bfe" /> | Runnable `.ipynb` notebook view: lazy Python kernel, streaming output, save-back |
+| [AnakinCao/dsh-md-export](https://github.com/AnakinCao/dsh-md-export) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-md-export?style=flat&color=4d6bfe" /> | Markdown export: one-click export of `.md` (with tables, code blocks, and Mermaid diagrams) to standalone HTML or PDF |
+| [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-code-nav?style=flat&color=4d6bfe" /> | Code preview navigator: syntax highlighting, class/method/variable symbol outline with one-click jump, and in-file search |
+| [shuuul/dsh-bioviewer](https://github.com/shuuul/dsh-bioviewer) | <img alt="stars" src="https://img.shields.io/github/stars/shuuul/dsh-bioviewer?style=flat&color=4d6bfe" /> | BioViewer: Mol\* molecular viewer (`.pdb` / `.cif` / `.mrc` / `.cmm`, incl. `.gz`) plus BioViewer tab and `bio_open` / `bio_add` tools |
 
 ### 🧰 Enhancements & tools
 
@@ -197,7 +296,12 @@ export function apply(ctx: Context) {
 
 </details>
 
-> 📣 **List your plugin**: tag your repo with the `dsh-better-sidebar` topic to appear on the [topic page](https://github.com/topics/dsh-better-sidebar); then PR a `PluginEntry` into [`src/client/plugins-tabs.ts`](./src/client/plugins-tabs.ts) / [`plugins-viewers.ts`](./src/client/plugins-viewers.ts) to join the in-app recommended catalog.
+> [!TIP]
+> **List your plugin**: tag your repo with the `dsh-better-sidebar` topic to appear on the [topic page](https://github.com/topics/dsh-better-sidebar), then PR a `PluginEntry` into [`src/client/shell/plugins-tabs.ts`](./src/client/shell/plugins-tabs.ts) or [`src/client/shell/plugins-viewers.ts`](./src/client/shell/plugins-viewers.ts) to join the in-app recommended catalog.
+
+---
+
+## 📚 Reference
 
 <details>
 <summary><b>⌨️ Keyboard Shortcuts</b></summary>
@@ -211,20 +315,20 @@ export function apply(ctx: Context) {
 | Git commit | `Ctrl + Enter` |
 | Close tab | Middle-click |
 | Split / merge panes | Drag a tab to a pane edge / center |
-| Reference a file in the input box | Hover a row → `@file` button |
+| Reference a file in composer | Hover a tree row → `@file` button (or right-click → **Add to conversation**) |
 
 </details>
 
 <details>
-<summary><b>🔐 Security & ⚠️ Known Limitations</b></summary>
+<summary><b>🔐 Security & Known Limitations</b></summary>
 
-- Routes sit behind a Host-header trust fence (same as `/api`); `fs.write` is atomic; git is only invoked via CLI and never sets identity
-- ⚠️ **Since v0.23.0 the fs routes do no workspace-containment check**: they can read/write any path the host user can reach (OS permissions only) — callers must not treat these routes as fenced
-- HTML previews render in an **opaque-origin sandboxed iframe** and serve relative CSS, JavaScript, JSON, fonts and WebAssembly with their content types; the sandbox can be disabled per feature in settings (off by default, with warnings)
-- No git push/pull/fetch; the file tree only watches **expanded** directories; Markdown preview renders the saved file
-- Read-only formats (spreadsheets / PDF / images / Office) are rendered by DSH's own document preview and follow the host version; the browser view only exists in the desktop profile
-- Unsaved drafts are confirmed before closing a tab / deleting a file / refreshing; saving after external modification is rejected, never silently overwritten
-- On mobile (<768px) there is no bottom panel — its tabs merge into the right sidebar's full-width drawer
+- Routes sit behind DSH's Host-header & `connection.admit` trust fence (same as `/api`); `fs.write` is atomic and preserves original encoding & EOL; git runs strictly via CLI and never modifies user identity.
+- ⚠️ **Since v0.23.0, `/sidebar/api/fs.*` routes perform no workspace-containment check**: they can read/write any path accessible to the host OS user — callers must not treat these routes as workspace-fenced.
+- HTML previews render inside an **opaque-origin sandboxed iframe** serving relative CSS, JS, JSON, fonts, and WebAssembly; sandbox relaxations are opt-in per feature in Settings (off by default, with explicit warnings).
+- Built-in Git has no remote `push` / `pull` / `fetch` (see ecosystem plugins like `dsh-git-remotes` / `dsh-ide-git`); the file tree watches **expanded** directories only; Markdown preview renders the saved file on disk.
+- Read-only document previews (spreadsheets / PDF / images / Office) are provided by DSH's own previewers and follow the host version; the browser view exists in the desktop profile only.
+- Unsaved drafts always prompt before closing a tab, deleting a file, or refreshing; saving after external disk modification is rejected rather than silently overwritten.
+- On mobile (`<768px`), the bottom panel merges its tabs into the right sidebar's full-width drawer.
 
 </details>
 
@@ -232,21 +336,23 @@ export function apply(ctx: Context) {
 <summary><b>🛠️ Development & Build</b></summary>
 
 ```sh
-pnpm install      # @deepseek-ai/* devDependencies are published, resolves directly
+pnpm install      # @deepseek-ai/* devDependencies resolve directly from npm
 pnpm typecheck && pnpm lint && pnpm build && pnpm test
-make check        # aggregate gate (matches CI)
-make mount        # real-mount smoke: build + pack → pnpm test:mount
+make check        # aggregate quality gate (matches CI)
+make mount        # real-host mount smoke: build + pack → pnpm test:mount
 ```
 
-**Architecture**: a single npm package with host/client halves — host (`src/index.ts`): `/sidebar/api/*` JSON API, media / HTML preview / upload routes and two WebSockets; client (`src/client/index.tsx`): native right-sidebar tabs + bottom workbench; state persisted per session in localStorage. Repository rules: [`AGENTS.md`](./AGENTS.md).
+**Architecture**: single npm package split into domain-organized halves — `src/shared/`, `src/host/`, and `src/client/<domain>/`, with domain-mirrored `tests/`. Heavy chunks (`client-editor`, `client-mermaid`, `client-terminal`, `client-locale`) load on demand; repository rules live in [`AGENTS.md`](./AGENTS.md) and [`docs/development.md`](./docs/development.md).
 
-Windows / Linux / macOS supported (macOS verified daily, the rest covered by unit tests and Windows CI); no native dependencies — building needs only Node ≥ 20 + pnpm ≥ 10.
+Windows / Linux / macOS supported; zero native dependencies — requires Node ≥ 20 + pnpm ≥ 10.
 
 </details>
 
+---
+
 ## 💬 Community
 
-QQ group: 577011007
+QQ group: **577011007**
 
 <div align="center">
   <img width="220" alt="WeChat group QR" src="https://github.com/user-attachments/assets/62b8f6e7-c00a-4ae2-853b-ab332a459e9c" />
@@ -255,9 +361,9 @@ QQ group: 577011007
 
 ## 🤝 Contributing
 
-- **Code changes go through PRs**: develop on a `feat/*` / `fix/*` branch → `gh pr create`; run `pnpm typecheck && pnpm build && pnpm test` (or `make check`) before submitting
-- **List an ecosystem plugin**: tag your repo with `dsh-better-sidebar` + PR an entry into [`src/client/plugins-tabs.ts`](./src/client/plugins-tabs.ts) / [`plugins-viewers.ts`](./src/client/plugins-viewers.ts)
-- Repository rules: [`AGENTS.md`](./AGENTS.md)
+- **Code changes go through PRs**: branch from `dev` (`feat/*` / `fix/*`) → `gh pr create`; run `pnpm typecheck && pnpm lint && pnpm build && pnpm test` (or `make check`) before submitting.
+- **List an ecosystem plugin**: add the `dsh-better-sidebar` repo topic + PR an entry into [`src/client/shell/plugins-tabs.ts`](./src/client/shell/plugins-tabs.ts) / [`src/client/shell/plugins-viewers.ts`](./src/client/shell/plugins-viewers.ts).
+- Full engineering rules: [`AGENTS.md`](./AGENTS.md) · [`docs/development.md`](./docs/development.md).
 
 ## 👥 Contributors
 
@@ -265,7 +371,7 @@ QQ group: 577011007
   <img src="https://contrib.rocks/image?repo=omdsh-dev/DSH-better-sidebar" alt="Contributors" />
 </a>
 
-Text list for the current unreleased cycle: [CONTRIBUTORS.md](./CONTRIBUTORS.md).
+Unreleased cycle text ledger: [CONTRIBUTORS.md](./CONTRIBUTORS.md).
 
 ## 🔗 Friends
 
@@ -273,7 +379,7 @@ Text list for the current unreleased cycle: [CONTRIBUTORS.md](./CONTRIBUTORS.md)
 - [dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI): Claude Code-style fullscreen terminal plugin — pixel-whale header, streaming thoughts, context progress bar + TPS gauge
 - [dshfind plugin store](https://dshfind.com/zh/plugins): third-party plugin market — public repos under the `dsh-plugin` topic, synced daily
 - [DeepSeek Harness Desktop Tauri](https://github.com/hairyf/deepseek-harness-desktop): Tauri desktop build — 5MB installer, zero setup, plugins preinstalled
-- [DeepSeek Harness Desktop](https://github.com/anywhere-labs/deepseek-harness-desktop): a modern desktop app — start and manage local Harness services without configuring Node.js; [website](https://www.dshdesktop.cn)
+- [DeepSeek Harness Desktop](https://github.com/anywhere-labs/deepseek-harness-desktop): modern desktop app — start and manage local Harness services without configuring Node.js; [website](https://www.dshdesktop.cn)
 
 ---
 

@@ -95,15 +95,6 @@
 .iconButton {
   composes: iconButton iconButtonSm from '../../ui/kit.module.css';
 }
-.toolButton { composes: button buttonSm from '../../ui/kit.module.css'; }
-.primaryButton {
-  composes: buttonPrimary buttonSm from '../../ui/kit.module.css';
-  background: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-alias-label-primary-foreground);
-}
-.primaryButton:hover:not(:disabled) {
-  background: var(--dsw-alias-button-primary-hover);
-}
 .querySubmit {
   composes: iconButton iconButtonSm from '../../ui/kit.module.css';
   background: transparent;
@@ -113,26 +104,16 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 .iconButton:hover:not(:disabled),
-.toolButton:hover:not(:disabled):not([aria-disabled='true']),
 .scopeButton:hover {
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
-.toolButton[aria-pressed='true'] {
-  background: var(--dsw-alias-interactive-bg-active);
-  color: var(--dsw-alias-label-primary);
-}
 .iconButton:disabled,
-.toolButton:disabled,
-.toolButton[aria-disabled='true'],
-.primaryButton:disabled,
 .querySubmit:disabled {
   opacity: 0.4;
   cursor: default;
 }
 .iconButton:focus-visible,
-.toolButton:focus-visible,
-.primaryButton:focus-visible,
 .workspaceSelect:focus-visible,
 .scopeButton:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary);
@@ -367,8 +348,7 @@
   display: inline-flex;
   color: var(--dsw-alias-label-secondary);
 }
-.pinsInline [data-clue-pin='true'],
-.pinAccent {
+.pinsInline [data-clue-pin='true'] {
   color: var(--dsw-alias-state-warn-label, var(--dsw-alias-state-warn-primary, var(--dsw-alias-label-secondary)));
 }
 .pinnedBadge {
@@ -449,8 +429,6 @@
 }
 @media (hover: none), (pointer: coarse) {
   .selectionActions > button,
-  .toolButton,
-  .primaryButton,
   .scopeChoice,
   .scopeButton,
   .querySubmit,

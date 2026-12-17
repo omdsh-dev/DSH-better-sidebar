@@ -10,42 +10,42 @@
  */
 import { createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import type { Context } from '../context-types.ts'
-import { createSidebarStore } from './state.ts'
+import type { Context } from '../shared/context-types.ts'
+import { createSidebarStore } from './shell/state.ts'
 import { createBetterSidebarService, matchUrlTarget } from './service.ts'
-import { revalidateChunksOnReactivate, setChunkModuleSystem } from './chunk-loader.ts'
-import { createFrameLoop, type FrameLoop } from './frame-loop.ts'
+import { revalidateChunksOnReactivate, setChunkModuleSystem } from './shell/chunk-loader.ts'
+import { createFrameLoop, type FrameLoop } from './shell/frame-loop.ts'
 import { registerBuiltins } from './builtins/index.ts'
-import { Sidebar } from './Sidebar.tsx'
+import { Sidebar } from './shell/Sidebar.tsx'
 import { WindowHost, registerWindowSidebarSurface } from './windows/index.ts'
-import { RenderBoundary } from './RenderBoundary.tsx'
-import { createNativeTabRecords } from './native/tab-adapter.tsx'
+import { RenderBoundary } from './shell/RenderBoundary.tsx'
+import { createNativeTabRecords } from './native/TabAdapter.tsx'
 import { registerNativeSurface } from './native/index.ts'
 import { createNativeGuideCatalog } from './native/guide-catalog.ts'
 import { createHostTabCatalog } from './native/host-tabs.ts'
-import { registerBottomToggle } from './sidebar/bottom-toggle.tsx'
-import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './context-diagnostics-ui.tsx'
+import { registerBottomToggle } from './shell/BottomToggle.tsx'
+import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './shell/ContextDiagnostics.tsx'
 import { createNativeSurface } from './native/surface.ts'
-import { isTargetAvailable, openInterceptedLink, registerLinkInterception, shouldTakeOverLink } from './link-intercept.ts'
-import { registerImeGuard } from './ime-guard.ts'
-import { registerQuoteSource } from './selection-quote.ts'
-import { IconSideCardNav } from './icons.tsx'
-import { registerChatMarkdownMentions } from './chat-mentions.ts'
+import { isTargetAvailable, openInterceptedLink, registerLinkInterception, shouldTakeOverLink } from './shell/link-intercept.ts'
+import { registerImeGuard } from './shell/ime-guard.ts'
+import { registerQuoteSource } from './sidechat/selection-quote.ts'
+import { IconSideCardNav } from './shell/icons.tsx'
+import { registerChatMarkdownMentions } from './sidechat/chat-mentions.ts'
 import type { SettingsSectionIconOwnerProps } from '@deepseek-ai/dsh-client-ui-settings/client'
-import { awaitBootDecision, type BootDecision } from './prefs.ts'
-import { SideCardSection } from './SideCardSection.tsx'
-import { api, call } from './api.ts'
-import { insertReferenceOrText } from './conversation-draft.ts'
-import { bindOfficialSidechatFork, registerOfficialSidechatCover, startSideConversation } from './sidechat-official.tsx'
-import { registerSidechatComposerMenu } from './sidechat-header.tsx'
-import { registerOfficialTimelineCover } from './timeline/official-cover.tsx'
-import { selectionSettingsOf } from '../selection-settings.ts'
+import { awaitBootDecision, type BootDecision } from './shell/prefs.ts'
+import { SideCardSection } from './shell/SideCardSection.tsx'
+import { api, call } from './shell/api.ts'
+import { insertReferenceOrText } from './sidechat/conversation-draft.ts'
+import { bindOfficialSidechatFork, registerOfficialSidechatCover, startSideConversation } from './sidechat/SidechatOfficial.tsx'
+import { registerSidechatComposerMenu } from './sidechat/SidechatHeader.tsx'
+import { registerOfficialTimelineCover } from './timeline/OfficialCover.tsx'
+import { selectionSettingsOf } from '../shared/selection-settings.ts'
 import { serializeClueToken } from '../clues/context/tokens.ts'
-import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/selection-actions.tsx'
+import { setClueSelectionActionContext, setClueSelectionActionStarter, setSelectionMenuSettings } from './clues/SelectionActions.tsx'
 import { createClueActionRefreshWatcher, type ClueActionDraftStatus, type ClueActionRefreshResult } from './clues/action-refresh.ts'
 import { invalidateClueAgentSave, type ClueClientResourceInput } from './clues/api.ts'
-import { LOCALE_NS, attachLocale, attachLocaleDicts, t, zh, en } from './locales.ts'
-import { loadChunk } from './chunk-loader.ts'
+import { LOCALE_NS, attachLocale, attachLocaleDicts, t, zh, en } from './locales/index.ts'
+import { loadChunk } from './shell/chunk-loader.ts'
 
 /** Official host languages whose dictionaries ride the lazy `locale` chunk. */
 const LAZY_LOCALES = new Set(['ja', 'de', 'es', 'fr', 'pt', 'ru'])
@@ -58,8 +58,8 @@ import { clueMentionsCopy, feishuClientLabels } from './clues/locale-copy.ts'
 import { notifyClue } from './clues/notify.ts'
 import { resolveWorkspaceIdForSession } from './clues/workspace-id.ts'
 import { openClueReference } from './clues/open-reference.ts'
-import css from './sidebar.module.css'
-import './layout.css'
+import css from './shell/shell.module.css'
+import './shell/layout.css'
 
 /** Services required before mounting (provided by the client runtime; the
  *  locale service backs the sidebar's copy — see locales.ts). `modules`
@@ -68,14 +68,12 @@ import './layout.css'
  *  recovery lifecycle the side chat's disconnect banner reads — Cordis guards
  *  service access without inject.
  *
- *  `remote` / `remote.session` (0.1.7) are the Host Remote namespace the
- *  "open in app" adapter calls (`canOpenWorkspacePath` /
- *  `workspacePathApplications` / `openWorkspacePath`). BOTH entries are
- *  required: Cordis validates the nested property access
- *  (`ctx.get('remote').session`) against the inject list, and a missing
- *  entry throws `cannot get property "remote.session" without inject` —
- *  which, thrown from a render path, blanks the whole sidebar panel. */
-export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote', 'remote.session']
+ *  `remote` (0.1.7) is the Host Remote transport the "open in app" adapter
+ *  reaches through; the adapter resolves the `remote.desktopFiles` namespace
+ *  service by its full name with an unchecked read, so this entry alone is
+ *  declared. Requiring the nested namespace here would gate the whole panel on
+ *  one optional capability existing. */
+export const inject = ['slots', 'sessions', 'locale', 'modules', 'connection', 'remote']
 
 /**
  * Error boundary over the sidebar tree (root scope): a render error in the

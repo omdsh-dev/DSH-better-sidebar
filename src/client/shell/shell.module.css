@@ -1,0 +1,279 @@
+/**
+ * Sidebar shell styles: unified panel host, bottom workbench drawer, desktop
+ * drag-region opt-outs, and crash containment. Per the DSH web-styling rules
+ * every visual value rides the theme: --dsw-alias-* semantic tokens for
+ * colors, --dsw-font-* typography roles (size paired with line-height), and
+ * --ds-* for motion. Flat chrome (no box-shadows on in-flow surfaces).
+ */
+
+/* ── Shell ─────────────────────────────────────────────────────────────── */
+
+/* Skinning contract (token-driven): every surface here consumes DSH's
+   generic tokens (`--dsw-alias-*`), NEVER `--dsw-specific-sidebar-fill` —
+   skin systems override that token to restyle the APP's own left-nav column
+   (dsh-web-ui skins make it translucent glass or theme colors, Aqua makes it
+   transparent), and a panel consuming it would lose its fill or clash with
+   the label tokens. The panels use the generic card surface
+   `--dsw-alias-bg-layer-1`, which every dsh-web-ui skin overrides — so
+   switching skins in the dsh-web-ui skin center re-skins the sidebar panels
+   automatically (see AGENTS.md §8). */
+
+/* The unified panel host: a fixed, viewport-sized, click-transparent
+   containing block for every panel element. Panels are ABSOLUTE within it
+   (not fixed), so a desktop shell's intermediate wrapper transform can
+   never hijack their containing block — the host itself is the only fixed
+   element, appended directly to document.body. The layer sits at z-index 25:
+   above the app's shell overlay (AppFrame overlayLayer, 20) and in-flow
+   content, below DSH's ui-cordis dynamic-plugin panel (fixed, 30 — the
+   inventory/surfacing surface must never be hidden behind the workbench),
+   and below the app's overlay stack at 100+; each panel re-enables pointer
+   events on itself. Degraded mode ([data-dsh-panel-host-degraded]) covers
+   the rare shell that transforms <html>/<body> itself: the host becomes
+   absolute and the mount self-check pins it to the viewport every frame. */
+:global([data-dsh-panel-host]) {
+  position: fixed;
+  inset: 0;
+  /* Explicit viewport height — NOT a containing-block derivation (issue
+     #616). TWO declarations, cascade order is the contract (issue #1014):
+     `vh` stays first as the fallback for engines without `dvh`, and `dvh`
+     is declared last so it tracks the dynamic viewport (`innerHeight`). */
+  height: 100vh;
+  height: 100dvh;
+  z-index: 25;
+  pointer-events: none;
+  /* Clip at the viewport edge without being a scroll container: `hidden`
+     stays first as an old-engine fallback and `clip` wins everywhere else. */
+  overflow: hidden;
+  overflow: clip;
+}
+
+/* Desktop drag regions ignore pointer-events: take the host and layer out of
+   the app-region computation; `!important` because the shell's
+   `body > :not(#root)` selector outranks ours. The panels themselves stay
+   no-drag so their controls keep receiving clicks (issue #772). */
+:global(html[data-platform] body > [data-dsh-better-sidebar]),
+:global([data-dsh-panel-host]) {
+  -webkit-app-region: initial !important;
+}
+
+:global([data-dsh-panel-host]) > * {
+  -webkit-app-region: no-drag;
+}
+
+/* Raise the host float window's resize grip (`data-dockkit-float-resize`)
+   above tab content that stacks at z-index 1. */
+:global([data-dockkit-float-resize]) {
+  z-index: 2;
+}
+
+:global([data-dsh-panel-host][data-dsh-panel-host-degraded]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* 空白会话（宿主不渲染会话头）时的底部工作台入口（shell/DockFallback.tsx）：
+   fixed 定位到宿主「Open right sidebar」按钮左侧紧邻，top/left 由 JS 按 rect 对齐。 */
+.dockFallback {
+  position: fixed;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 40;
+}
+
+.toggleButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition:
+    background var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    color var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+}
+
+.toggleButton:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.toggleButton:disabled,
+.toggleButton[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+}
+
+/* One tab's descriptor badge (a count capped at 99+, or a short text). */
+.tabBadge {
+  flex: none;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font: var(--dsw-font-xxxs-strong-11);
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-brand-primary);
+}
+
+/* ── Bottom panel ──────────────────────────────────────────────────────── */
+
+.bottomPanel {
+  position: absolute;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-layer-1);
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  pointer-events: auto;
+  padding-bottom: env(safe-area-inset-bottom);
+  transition:
+    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    height var(--ds-transition-duration-slow) var(--ds-ease-in-out);
+}
+
+/* Collapsed: slid off-screen, interactive nothing, hidden after the slide. */
+.bottomPanelHidden {
+  transform: translateY(102%);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    height var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    visibility 0s linear var(--ds-transition-duration-slow);
+}
+
+/* 宿主右侧栏全屏时，底部工作台由 body 布尔标签收起（见 shell/right-panel-fullscreen.ts）。
+   属性选择器只在 body 自己的属性变化时失效，避免 :has() 全量重算（issue #1365）。 */
+body[data-dsh-sidebar-fullscreen] .bottomPanel {
+  transform: translateY(102%);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    visibility 0s linear var(--ds-transition-duration-slow);
+}
+
+/* Height drags write at pointer cadence; easing would detach the edge. */
+.bottomPanel[data-dragging] {
+  transition: none;
+}
+
+/* Layout isolation: panel-internal reflows never leak into the app shell. */
+.bottomPanel {
+  contain: layout style;
+}
+
+body[data-dsh-sidebar-dragging] .panel,
+body[data-dsh-sidebar-dragging] .bottomPanel {
+  will-change: transform;
+}
+
+/* The bottom panel's height drag: the top edge strip. */
+.bottomResize {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 8px;
+  cursor: row-resize;
+  z-index: 2;
+  touch-action: none;
+}
+
+.bottomResizeActive {
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+}
+
+/* The bottom panel's close control, pinned to the tab strip's right end. */
+.bottomClose {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  flex: none;
+}
+
+.bottomClose:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ── Crash containment ─────────────────────────────────────────────────── */
+
+.boundaryError {
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 16px;
+  background: var(--dsw-alias-bg-layer-1);
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-state-error-primary);
+  overflow: auto;
+}
+
+/* The PER-TAB error strip: fills one tab's content area. */
+.tabBoundaryError {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 12px 16px;
+  overflow: auto;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* ── Shared interaction rules ──────────────────────────────────────────── */
+
+.toggleButton:focus-visible,
+.bottomClose:focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline-offset: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottomPanel,
+  .bottomPanelHidden,
+  .toggleButton {
+    transition: none;
+    animation: none;
+  }
+}

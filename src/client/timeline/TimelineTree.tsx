@@ -26,8 +26,8 @@ import {
   IconPlayOutlineRegular,
   StateDot,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useAutoAnimateRef } from '../use-auto-animate.ts'
-import { t } from '../locales.ts'
+import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
+import { t } from '../locales/index.ts'
 import { EmptyState, IconButton, StatusBadge } from '../ui/index.ts'
 import {
   formatMinutes,
@@ -39,7 +39,8 @@ import {
 import type { TimelineFoldNode, TimelineGraphNode } from './graph-model.ts'
 import { priorityBadgeTone, timelineDotState, timelineStatusBadgeTone, timelineStatusLabel } from './SegmentedProgress.tsx'
 import type { TimelineDetailTarget } from './view-store.ts'
-import css from './timeline.module.css'
+import headerCss from './timeline-header.module.css'
+import css from './timeline-tree.module.css'
 
 function TreeLevel({
   items,
@@ -428,7 +429,7 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
   return (
     <div className={css.graphView}>
       {roots.length === 0 ? (
-        <div className={css.centerState}>
+        <div className={headerCss.centerState}>
           <EmptyState title={t('timelineFilterEmpty')} />
         </div>
       ) : (

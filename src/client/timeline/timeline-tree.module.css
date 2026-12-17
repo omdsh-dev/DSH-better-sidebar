@@ -1,0 +1,388 @@
+/**
+ * Timeline unified task view: serial stage/leaf tree + native parallel swimlanes.
+ *
+ * Flat surface policy: in-flow rows, stage bars, and parallel lane cards carry
+ * `box-shadow: none` and separate via 1px `--dsw-alias-border-l1/l2`.
+ */
+
+/* ── Unified Task View (Serial Tree + Native Parallel Swimlanes) ───────── */
+
+.graphView {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.treeView {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 16px;
+}
+
+.treeTopGroup {
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.treeTopGroup:last-child {
+  border-bottom: none;
+}
+
+/* L1 Stage Section Bar: elevated bg-layer-1 header with a crisp 2px bottom progress line */
+.treeStageBar {
+  position: relative;
+  min-height: 32px;
+  padding: 7px 10px 7px 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  align-items: center;
+}
+
+.treeStageBar:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.treeStageBar .treeGroupTitle {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.treeStageBar.treeRowSettled .treeGroupTitle {
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.treeSubGroupRow {
+  padding: 5px 10px 5px 4px;
+  background: var(--dsw-alias-bg-base);
+}
+
+.stageDoneGlyph {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--ds-sidebar-success-ink);
+}
+
+.stageWeightMeta {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.stageProgressCluster {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stagePctText {
+  font: var(--dsw-font-xxxs-strong-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.stagePctDone {
+  color: var(--ds-sidebar-success-ink);
+}
+
+.stageCountText {
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.stageUnderlineTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--dsw-alias-border-l1);
+  pointer-events: none;
+}
+
+.stageUnderlineFill {
+  display: block;
+  height: 100%;
+  background: var(--dsw-alias-state-business-primary);
+  transition: width 160ms ease-out;
+}
+
+.stageUnderlineFill[data-status='done'] {
+  background: var(--ds-sidebar-success-fill);
+}
+
+.stageUnderlineFill[data-status='blocked'] {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.stageUnderlineFill[data-status='paused'] {
+  background: var(--dsw-alias-state-warn-primary);
+}
+
+.stageUnderlineFill[data-status='pending'] {
+  background: transparent;
+}
+
+/* L2+ Structural Serial Tree Thread + Elbows */
+.treeKids {
+  position: relative;
+  margin-inline-start: 16px;
+  padding: 4px 0 6px 14px;
+}
+
+.treeChild {
+  position: relative;
+}
+
+.treeChild::before {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.treeChild::after {
+  content: '';
+  position: absolute;
+  left: -14px;
+  top: 13px;
+  width: 10px;
+  height: 1px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.treeChildLast::before {
+  bottom: auto;
+  height: 14px;
+}
+
+/* Native Parallel Swimlanes inside the ONE unified view */
+.parallelGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 8px;
+  padding: 8px 10px 10px 14px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-base);
+}
+
+.parallelLaneCard {
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+}
+
+.parallelLaneCaption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  font: var(--dsw-font-xxxs-11);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.parallelLaneContent {
+  min-width: 0;
+}
+
+.treeRow {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 5px 10px 5px 6px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-base);
+  cursor: pointer;
+}
+
+.treeGroupRow {
+  padding: 6px 10px 6px 8px;
+}
+
+.treeRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.treeRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.treeRowSelected {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.treeRowSettled {
+  opacity: 0.72;
+}
+
+.treeRowSettled:hover {
+  opacity: 1;
+}
+
+.treeFoldRow {
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.treeFoldTitle {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-weight: 600;
+  color: var(--ds-sidebar-success-ink);
+}
+
+.treeFoldPreview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.treeFoldAction {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.treeCaretBtn {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+.treeLeadIcon {
+  flex: none;
+  display: inline-flex;
+  color: var(--ds-sidebar-success-ink);
+}
+
+.leafGlyph {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.leafGlyph[data-status='done'] {
+  color: var(--ds-sidebar-success-ink);
+}
+
+.treeContent {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.treePrimaryLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.treeTitle {
+  flex: 1;
+  min-width: 0;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.treeTitleActive {
+  font-weight: 500;
+}
+
+.treeGroupTitle {
+  font: var(--dsw-font-xxs-strong-12);
+}
+
+.treeRightCluster {
+  flex: none;
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quietMonoMeta {
+  flex: none;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.quietDiscText {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.quietDiscOpen {
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.treeSubMeta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.rowHoverActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.treeRow:hover .rowHoverActions,
+.treeRow:focus-within .rowHoverActions {
+  opacity: 1;
+}
+
+.rowQuickBtn {
+  width: 20px;
+  height: 20px;
+}

@@ -5,7 +5,7 @@
  * BOTH `TimelineGraph` and `TimelineTree` so switching views preserves fold
  * and collapse states identically.
  */
-import type { TimelineFoldLevel } from '../../prefs-shared.ts'
+import type { TimelineFoldLevel } from '../../shared/prefs-shared.ts'
 import type {
   TimelineAnnotation,
   TimelineMeasure,
@@ -90,8 +90,6 @@ export interface BuildTimelineGraphOptions {
   annotations: readonly TimelineAnnotation[]
   /** Preferred fold aggressiveness (`'stage'` collapses completed main tasks + sibling leaves; `'leaf'` folds leaves only; `'none'` disables auto-fold). */
   foldLevel?: TimelineFoldLevel
-  /** Legacy boolean fallback when `foldLevel` is omitted. */
-  autoFoldDone?: boolean
   statusFilter?: TimelineStatusFilter
   unwrapSingleRoot?: boolean
   foldedIds: ReadonlySet<string>
@@ -115,8 +113,7 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
     measures,
     priorities,
     annotations,
-    foldLevel,
-    autoFoldDone = true,
+    foldLevel = 'stage',
     statusFilter = 'all',
     unwrapSingleRoot = true,
     foldedIds,
@@ -125,9 +122,8 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
     toggledStageIds,
   } = options
 
-  const resolvedFoldLevel: TimelineFoldLevel = foldLevel ?? (autoFoldDone ? 'stage' : 'none')
-  const autoFoldStages = resolvedFoldLevel === 'stage'
-  const autoFoldLeaves = resolvedFoldLevel === 'stage' || resolvedFoldLevel === 'leaf'
+  const autoFoldStages = foldLevel === 'stage'
+  const autoFoldLeaves = foldLevel === 'stage' || foldLevel === 'leaf'
 
   const activeTasks = tree.tasks.filter(task => task.status !== 'retired')
   const childrenByParent = new Map<string | null, TimelineTask[]>()

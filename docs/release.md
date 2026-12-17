@@ -38,15 +38,19 @@ PATH=/tmp/dsh-pnpm:$PATH pnpm test          # 全量；fs-watch 满载 flake 隔
 
 发版前**不再**重跑 mount lane——它属于批次门禁；若本批没跑过，现在补跑。
 
-### 步骤 3 · 合入 `main`
+### 步骤 3 · 合入 `main`（走 PR）
+
+`main` 受保护（禁止直接 `git push origin main`），发版同样通过 PR 合入：
 
 ```sh
+gh pr create --base main --head dev \
+  --title "release: vX.Y.Z (<一句话摘要>)" \
+  --body "Release vX.Y.Z from dev."
+gh pr merge --merge          # 保留 release merge 提交（作者可直接合并）
 git checkout main && git pull --ff-only
-git merge --no-ff dev -m "release: merge dev for vX.Y.Z (<一句话摘要>)"
-git push origin main
 ```
 
-**先 fetch**：`main` 上可能有网页端直接提交的 README 改动，落后者会 non-fast-forward。
+**注意**：若 `main` 上有网页端直接提交的文档改动，先在 `dev` 侧同步合并后再开 PR。
 
 ### 步骤 4 · 打 tag
 
@@ -83,14 +87,13 @@ npm 元数据传播有延迟（实测 v0.30.0 约 8 分钟才可见），期间�
 
 | 文件 | 改什么 | 守护 |
 | --- | --- | --- |
-| `package.json` | `version` | — |
-| `dsh.plugin.json` | `version` | `tests/plugin-meta.spec.ts` |
-| `src/client/service.ts` | `SIDEBAR_SERVICE_VERSION` | `tests/service.spec.ts`（与 package.json 锁步） |
-| `CHANGELOG.md` | `### 未发布` → `### vX.Y.Z` | `tests/changelog-integrity.spec.ts` |
+| `package.json` | `version` | `tests/contracts/plugin-meta.spec.ts` |
+| `src/client/service.ts` | `SIDEBAR_SERVICE_VERSION` | `tests/core/service.spec.ts`（与 package.json 锁步） |
+| `CHANGELOG.md` | `### 未发布` → `### vX.Y.Z` | `tests/contracts/changelog-integrity.spec.ts` |
 | `CHANGELOG_EN.md` | `### Unreleased` → `### vX.Y.Z` | 同上 |
 | `README.md` / `README_ZH.md` | 安装命令 `@X.Y.Z`、`install.sh X.Y.Z` / `-Version X.Y.Z`、版本对照表、Recent Updates 顶部一块（保留最近三条） | — |
 | `docs/external-plugin-guide.md` | 「当前版本」行 | — |
-| `docs/dsh-version-adaptation.md` / `AGENTS.md` | **仅当支持线变化**（抬基线 / 新增 peer） | `tests/market-manifest.spec.ts` / `tests/dsh-baseline.spec.ts` |
+| `docs/dsh-version-adaptation.md` / `AGENTS.md` | **仅当支持线变化**（抬基线 / 新增 peer） | `tests/contracts/market-manifest.spec.ts` / `tests/contracts/dsh-baseline.spec.ts` |
 | `.github/workflows/ci.yml`、`scripts/e2e-common.sh`、`scripts/install.sh`、`scripts/install.ps1` | **仅当抬基線**，见 [dsh-version-adaptation.md](dsh-version-adaptation.md) | 同上 |
 
 ## 5. Release note 格式

@@ -105,7 +105,6 @@
   background: transparent;
   color: var(--dsw-alias-label-primary);
 }
-.scmDisclosure { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: none; background: transparent; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xxs-strong-12); text-align: left; cursor: pointer; }
 .scmActions { display: flex; align-items: center; gap: 2px; opacity: 0; }
 .scmHeader:hover .scmActions, .scmHeader:focus-within .scmActions { opacity: 1; }
 @media (hover: none) { .scmActions { opacity: 1; } }
@@ -279,7 +278,6 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-
 /* A band action (stage all / unstage all) stays out of the way until the band
    is hovered or holds focus — a keyboard tab reveals it too. Touch devices
    have no hover, so there it is always visible. */
@@ -548,19 +546,6 @@
   cursor: default;
 }
 
-.suggestBusy {
-  color: var(--dsw-alias-interactive-bg-hover-accent);
-  animation: commitSuggestPulse 1.2s ease-in-out infinite;
-}
-
-@keyframes commitSuggestPulse {
-  50% { opacity: 0.45; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .suggestBusy { animation: none; }
-}
-
 /* The Git card's pinned-model setting (rendered through settings.render). */
 .commitModel {
   display: flex;
@@ -572,33 +557,6 @@
 .commitModelTitle {
   font: var(--dsw-font-xxs-strong-12);
   color: var(--dsw-alias-label-primary);
-}
-
-.commitModelDesc {
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-tertiary);
-}
-
-/* Follow-the-conversation switch: a native checkbox (real semantics and
-   focus) beside its label, matching the side card's switch rows. */
-.commitModelRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.commitModelSwitch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-primary);
-  cursor: pointer;
-}
-
-.commitModelSwitch input {
-  accent-color: var(--dsw-alias-interactive-bg-hover-accent);
 }
 
 /* The searchable route box: the wrapper span the Menu renders around the
@@ -689,19 +647,6 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-.commitModelHint {
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-tertiary);
-}
-
-/* ── Commit graph ──────────────────────────────────────────────────────── */
-
-.graphSvg { flex: none; max-width: 40%; height: 22px; overflow: hidden; }
-.graphContent { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; padding-right: 4px; }
-.logRefs { display: inline-flex; gap: 3px; flex-shrink: 1; min-width: 0; max-width: 45%; overflow: hidden; }
-.logRef { flex: none; padding: 0 4px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 3px; font: var(--dsw-font-xxxs-strong-11); color: var(--dsw-alias-brand-primary); white-space: nowrap; }
-
-
 /* ── Session lens (this round's files) ─────────────────────────────────── */
 
 .session { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -789,7 +734,7 @@
 
 /* Keyboard focus rings match the shared sidebar convention (the kit atoms and
    the tree rows carry their own). */
-.opRow:focus-visible, .scmDisclosure:focus-visible,
+.opRow:focus-visible,
 .branchButton:focus-visible, .syncButton:focus-visible, .suggestButton:focus-visible,
 .select:focus-visible, .dragHandle:focus-visible {
   outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);

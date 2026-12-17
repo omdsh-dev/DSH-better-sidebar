@@ -18,13 +18,13 @@
 import { Component, useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { IconChevronLeftOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { IconButton } from '../ui/index.ts'
-import { useViewportSize } from '../breakpoints.ts'
-import { FloatingWindow } from '../FloatingWindow.tsx'
-import { RenderBoundary } from '../RenderBoundary.tsx'
+import { useViewportSize } from '../shell/breakpoints.ts'
+import { FloatingWindow } from '../shell/FloatingWindow.tsx'
+import { RenderBoundary } from '../shell/RenderBoundary.tsx'
 import { ClueFormatHost, type FormatRendererRegistry } from './format-content.tsx'
 import { isWindowDocumentContent, windowHostLayerKey } from './host.ts'
 import type { WindowContent, WindowHostController, WindowView } from './types.ts'
-import { t } from '../locales.ts'
+import { t } from '../locales/index.ts'
 import css from './windows.module.css'
 
 /** Props of the single mounted host. */

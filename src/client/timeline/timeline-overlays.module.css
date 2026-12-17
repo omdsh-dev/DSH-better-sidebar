@@ -1,0 +1,405 @@
+/**
+ * Timeline overlays stylesheet: bottom discussions drawer, FloatingWindow
+ * detail surface, and checkpoint transfer dialog.
+ *
+ * Flat surface policy: docked drawers, FloatingWindow bodies, and dialogs
+ * carry `box-shadow: none` and separate via 1px `--dsw-alias-border-l1`.
+ */
+
+/* ── Bottom Discussions Drawer (mirrors JobsDrawer) ────────────────────── */
+
+.drawer {
+  flex: none;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.drawerBar {
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-start;
+  border-radius: 0;
+}
+
+.drawerTitle {
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+.drawerCount {
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.drawerChev {
+  margin-inline-start: auto;
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary);
+  transition: transform 150ms ease;
+}
+
+.drawerChev[data-open='true'] {
+  transform: rotate(180deg);
+}
+
+.drawerBody {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 6px 10px 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawerFilterRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.drawerRows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.drawerRow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawerRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.drawerRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
+.drawerRowTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.drawerTargetTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+.drawerMessage {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.drawerReply {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--ds-sidebar-success-ink);
+}
+
+/* ── FloatingWindow Detail Surface (`v7`) ──────────────────────────────── */
+
+.detailToolbarWrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detailToolbarRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detailToolbarLeft {
+  flex: 1 1 160px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detailEyebrow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.detailToolbarActions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detailBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Crisp bg-base content card sitting on FloatingWindow's bg-layer-1 chrome */
+.detailCard {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  gap: 8px;
+}
+
+.detailCardHeader {
+  margin: -10px -12px 0;
+  width: auto;
+}
+
+.detailCardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.detailDisclosureCard {
+  min-width: 0;
+  padding: 4px 12px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+}
+
+.detailProgressHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detailProgressLabel {
+  font: var(--dsw-font-xxxs-strong-11);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.detailProgressValue {
+  font: var(--dsw-font-xxs-strong-12);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.detailFactsWrap {
+  padding-top: 4px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.detailListStack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -4px;
+}
+
+.markdownBody {
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.factWithHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.helpMark {
+  display: inline-flex;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: help;
+}
+
+.annotationList,
+.historyList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.annotationItem,
+.historyItem {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.annotationHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.annotationAuthor {
+  font: var(--dsw-font-xxxs-11);
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.annotationTime {
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.annotationStatus {
+  margin-inline-start: auto;
+}
+
+.annotationReply {
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--ds-sidebar-radius);
+  background: var(--dsw-alias-bg-base);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.historyPct {
+  margin-inline-start: auto;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.historyTitle {
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+.reportDetailBullets {
+  margin: 0;
+  padding-inline-start: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.windowFooter {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.detailFooterRow {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detailFooterStart {
+  flex: 1;
+  min-width: 0;
+}
+
+.composerForm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.composerField {
+  padding: 0;
+}
+
+.composerActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.composerCount {
+  margin-inline-end: auto;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.priorityOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Transfer Dialog ───────────────────────────────────────────────────── */
+
+.transferBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.transferOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.transferCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--dsw-font-xxs-12);
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+}

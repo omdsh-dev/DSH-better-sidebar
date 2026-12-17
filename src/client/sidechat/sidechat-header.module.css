@@ -1,0 +1,21 @@
+/* The side-conversation controls sit in the host composer's tool row. Wide
+ * panes show one glyph per action; narrow panes fold them into a single
+ * "more" glyph. The group itself is a flex row with the composer's own 4px
+ * rhythm so the glyphs read as one cluster. */
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Match the Host composer's secondary controls, measured on 0.3.0-rc.1: the
+ * permission mode and model selector are 32x28 triggers with an 8px radius and
+ * a 16px medium-weight glyph, while the leading attach control is a 32px
+ * circle. The plugin's glyphs take the same 32x28/8px box so they read as one
+ * row with the Host's own controls instead of a smaller second cluster. */
+.actions .action {
+  width: 32px;
+  height: 28px;
+  border-radius: 8px;
+}

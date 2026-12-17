@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host'
-import type { WorkflowRunView } from '../../src/workflow-runs'
+import type { WorkflowRunView } from '../../src/shared/workflow-runs'
 import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, setTheme } from './ui-helpers'
 
 async function openGuide(page: Page, kind: string): Promise<void> {
@@ -167,6 +167,7 @@ for (const touch of [false, true]) {
       metrics.gitTab = await controlStyle(gitTab)
       // The branch filter is the Graph header's picker now (#1370); the lens
       // renders no native select.
+      await expect(gitRoot.locator('select')).toHaveCount(0)
       const branchFilter = gitRoot.locator('[data-graph-branch-trigger]').first()
       await expect(branchFilter).toBeVisible()
       metrics.gitSelect = await controlStyle(branchFilter)
@@ -228,6 +229,18 @@ for (const touch of [false, true]) {
       await tasks.getByRole('button', { name: 'Switch to the tree', exact: true }).click()
       await expect(tasks.locator('[data-tasks-row]').first()).toBeVisible()
       await screenshotMatrix(page, tasks, 'tasks-tree', info)
+      // Measure the two text lines, not the full row height: running tasks
+      // can have additional activity lines, and touch controls may be taller.
+      const workflow = tasks.locator('[data-tree-node="run:uiux-review"]')
+      const spacing = await workflow.getByText('Local UI review', { exact: true }).evaluate(title => {
+        const row = title.closest('[data-tasks-row]')!.getBoundingClientRect()
+        const label = title.getBoundingClientRect()
+        const status = title.nextElementSibling!.getBoundingClientRect()
+        return { above: label.top - row.top, between: status.top - label.bottom, below: row.bottom - status.bottom }
+      })
+      expect(spacing.above).toBeGreaterThanOrEqual(3)
+      expect(spacing.between).toBeGreaterThanOrEqual(2)
+      expect(spacing.below).toBeGreaterThanOrEqual(3)
       expect(workflowReads).toBeGreaterThan(0)
       metrics.workflowFixtureReads = workflowReads
 
