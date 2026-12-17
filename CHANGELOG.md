@@ -4,6 +4,9 @@
 
 ### 未发布
 
+- 🩹 **配对远端下文件下载与预览不再整页跳到 `forbidden`**（[#1302](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1302)）：手机经远程 Web UI 配对后，文件树「下载」、查看器里的下载链接、压缩下载与 HTML 预览都会整页变成一行 `forbidden`（HTTP 403）。根因在发起方：这些入口用 `<a href>` 做**顶层导航**，而远程通道只改写了 fetch / WebSocket / 资源 `src`，导航带不上设备凭据，裸 `/sidebar/file` 于是被宿主围栏（`connection.admit`）拒掉。现在插件内置的下载/预览 URL 经新增的 `hostNavigationUrl()` 解析：通道安装期间（页面存在 `__DSH_REMOTE_CHANNEL_BOOT__`）自动补 `/remote` 且不叠加，而 `hostRouteUrl()`（fetch 用）与 `hostWebSocketUrl()` 保持裸路径——通道只注册了固定几条升级路由，名单外加前缀只会把 403 换成 404；通道退役后自动回到裸路径。
+  - 🧪 测试：`tests/core/base-path.spec.ts` 新增五例——四类 HTTP 路由在前缀下的精确形状、fetch 路由保持裸路径、重复前缀不叠加、WebSocket 不被改写、通道退役后回到裸路径。
+
 - 🖱️ **划选浮层改为官方引用 pill，并修复编辑器选区 Backspace/Delete 失效**（[#1419](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1419)）：CodeMirror 选中文字后不再把焦点自动抢到菜单按钮上——原来的首项自动聚焦使用户按 Backspace/Delete 时按键落在菜单按钮上，选区既不删除、控件也不消失；现在焦点留在编辑器，删除键正常删除选区并隐藏控件。选区控件改为官方引用文本 pill 风格的「引用 | 侧栏引用 | 翻译 | 编辑」，不再有二级改写悬浮菜单。
   - 点击「编辑」显示官方组件输入框（占位「描述编辑内容...」+ 确认按钮）与快捷 Chip「扩写 / 去 AI 味 / 缩写 / 续写」；输入框为空且未选 Chip 时确认禁用。CodeMirror 面确认后走 `selection.rewrite` 直接改写路由，结果切换为可滚动 diff 弹层，右下角使用小号官方「拒绝 / 接受」按钮，接受只写回当前编辑器缓冲区（保留撤销与显式保存）；预览与线索表面仍走原有侧边会话编辑链路。
   - 翻译结果弹层按钮同步改为右对齐小号官方「返回 / 复制」按钮，不再占满宽高；翻译与编辑的加载反馈改为操作按钮内联 spinner，移除原来的居中加载蒙版。`selection.rewrite` 与翻译共用宿主 LLM service / 会话模型路由，不建立 Agent、草稿或写盘；选区按数据处理，失败、截断、空结果与取消均按原契约报错。
