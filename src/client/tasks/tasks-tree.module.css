@@ -60,6 +60,10 @@
   opacity: 0.62;
 }
 
+.treeRowSettled:has([data-model]) {
+  opacity: 0.85;
+}
+
 /* The leading marks of a tree row (state dot + node glyph) ride the FIRST text
    line — the 18px title line — so a row that grows with a live / task line
    keeps them where the eye reads the node, not glued to the row's top edge. */
@@ -166,6 +170,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.modelText {
+  color: var(--dsw-alias-label-primary);
 }
 
 .treeFoldRow {

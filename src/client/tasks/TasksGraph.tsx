@@ -53,7 +53,7 @@ function prefersReducedMotion(): boolean {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 import {
-  activityLine, agentChip, agentMeta, flatten, foldErrorTally, foldPreviews, FoldGlyph,
+  activityLine, agentAccessibleLabel, agentChip, agentModelLabels, flatten, foldErrorTally, foldPreviews, FoldGlyph,
   foldTally, TaskLine, WorkflowGlyph, workflowMeta,
 } from './TasksShared.tsx'
 import { CardBar, CardTop, type CardKind } from './TasksCard.tsx'
@@ -725,7 +725,7 @@ function renderAgentNode(
       data-depth={node.depth}
       role="button"
       tabIndex={-1}
-      aria-label={`${node.label} ${agentMeta(node)}`}
+      aria-label={agentAccessibleLabel(node)}
       aria-current={node.current ? 'true' : undefined}
       className={clsx(
         css.node,
@@ -774,7 +774,7 @@ const AgentCardContents = memo(function AgentCardContents(props: {
   const foldable = (settled || node.state === 'idle') && node.parentId !== undefined
   /** The merged process line the bar shows in place of the state word. */
   const activity = activityLine(node)
-  /** The identity word beside the kind badge (one badge row, no meta line). */
+  /** The identity word beside the kind badge. */
   const chip = agentChip(node)
   /**
    * The newest assistant text, under the name: what the node is SAYING (a
@@ -783,6 +783,7 @@ const AgentCardContents = memo(function AgentCardContents(props: {
    * from the layout so the card never renders taller than its box.
    */
   const tail = node.live?.text === undefined ? undefined : flatten(node.live.text)
+  const model = agentModelLabels(node)
   return (
     <>
       <CardTop
@@ -792,6 +793,7 @@ const AgentCardContents = memo(function AgentCardContents(props: {
         {...(chip === undefined ? {} : { chip })}
         {...(tail === undefined ? {} : { text: { value: tail, lines: textTailLines(tail) } })}
         name={node.label}
+        {...(model === undefined ? {} : { model })}
       >
         <TaskLine tasks={node.tasks} onOpenTask={onOpenTask} />
       </CardTop>

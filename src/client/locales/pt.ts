@@ -582,6 +582,7 @@ export const pt: Record<string, string> = {
   tasksNodeDuration: "Duration",
   tasksNodeOpenMain: "Open in the main window",
   tasksNodeMode: 'Modo',
+  tasksNodeModel: 'Modelo',
   tasksNodeTeamRole: 'Função na equipe',
   tasksStateRunning: 'Em execução',
   tasksStateIdle: 'Em espera',

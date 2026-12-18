@@ -187,6 +187,21 @@ export function agentMeta(node: TasksAgentNode): string {
   return fallback === undefined ? state : `${fallback} · ${state}`
 }
 
+/** The short card label and full route of the recorded model. */
+export function agentModelLabels(node: TasksAgentNode): { label: string; route: string } | undefined {
+  if (node.model === undefined) return undefined
+  const { provider, model, reasoningEffort } = node.model
+  const label = reasoningEffort === undefined ? model : `${model} (${reasoningEffort})`
+  return { label, route: `${provider}/${label}` }
+}
+
+/** Include the full model route in the node's accessible name. */
+export function agentAccessibleLabel(node: TasksAgentNode): string {
+  const identity = `${node.label} ${agentMeta(node)}`
+  const model = agentModelLabels(node)
+  return model === undefined ? identity : `${identity} · ${t('tasksNodeModel')} ${model.route}`
+}
+
 /**
  * The identity CHIP of an agent card: the word that rides BESIDE the kind badge
  * (一次性 / 可持续), or the one team state the badge cannot express (准备中 /

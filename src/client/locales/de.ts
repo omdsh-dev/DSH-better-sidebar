@@ -585,6 +585,7 @@ export const de: Record<string, string> = {
   tasksNodeDuration: "Dauer",
   tasksNodeOpenMain: "Im Hauptfenster öffnen",
   tasksNodeMode: 'Modus',
+  tasksNodeModel: 'Modell',
   tasksNodeTeamRole: 'Teamrolle',
   tasksStateRunning: 'Läuft',
   tasksStateIdle: 'Bereit',

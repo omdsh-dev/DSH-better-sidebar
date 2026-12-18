@@ -1730,6 +1730,48 @@ describe('Tasks page: node metrics and the sidebar transcript jump', () => {
     unmount()
   })
 
+  it('shows each session’s model on graph cards, tree rows, and node details', async () => {
+    const list = snapshotWithChildren(2)
+    const projections = list.projectionsBySession!
+    const root = { provider: 'group', model: 'advanced', reasoningEffort: 'xhigh' }
+    const child = { provider: 'deepseek', model: 'deepseek-v4-flash' }
+    const store = makeStore({
+      ...list,
+      projectionsBySession: {
+        ...projections,
+        root: { ...projections.root!, values: { ...projections.root!.values, modelSelection: { lastUsed: root, next: child } } },
+        'child-0': {
+          ...projections['child-0']!,
+          values: { ...projections['child-0']!.values, modelSelection: { lastUsed: null, next: child } },
+        },
+      },
+    })
+    const { unmount, container } = renderRoot(createElement(SubagentView, {
+      sessionId: 'root', active: true, ctx: makeCtx(store),
+    }))
+    await flushJobs()
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="展开已完成的节点"]')!.click()
+    })
+    const rootCard = container.querySelector('[data-graph-node="root"]')
+    expect(rootCard?.querySelector('[title="group/advanced (xhigh)"]')?.textContent).toBe('advanced (xhigh)')
+    expect(rootCard?.textContent).not.toContain('deepseek-v4-flash')
+    const childCard = container.querySelector('[data-graph-node="child-0"]')
+    expect(childCard?.querySelector('[title="deepseek/deepseek-v4-flash"]')?.textContent).toBe('deepseek-v4-flash')
+    expect(container.querySelector('[data-graph-node="child-1"]')?.textContent).not.toContain('deepseek-v4-flash')
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="切换为树状图"]')!.click()
+    })
+    expect(container.querySelector('[data-tree-node="root"]')?.textContent).toContain('group/advanced (xhigh)')
+    expect(container.querySelector('[data-tree-node="child-0"]')?.textContent).toContain('deepseek/deepseek-v4-flash')
+    await act(async () => {
+      container.querySelector<HTMLElement>('[data-tree-node="child-0"]')!.click()
+    })
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('模型deepseek/deepseek-v4-flash')
+    unmount()
+  })
+
   it('hides both rows when the host published no measurements', async () => {
     const { unmount, dialog } = await openDetail(makeCtx(makeStore(snapshotWithChildren(1))))
     expect(dialog.textContent).not.toContain('Token 用量')
