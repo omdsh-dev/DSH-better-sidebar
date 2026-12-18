@@ -10,6 +10,8 @@ import { FS_TREES_MAX_PATHS } from '../../shared/fs-batch.ts'
 import type { GitGraphOptions } from '../../shared/git-types.ts'
 import type { ArchiveTasks } from '../archive/archive-route.ts'
 import type { ResolvedSidebarConfig } from '../config.ts'
+import type { MediaCaches } from '../media/media-cache.ts'
+import { buildMediaApi } from '../media/media-routes.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { compileExcludePatterns } from '../fs/exclude-patterns.ts'
 import {
@@ -74,6 +76,7 @@ export function buildApi(
   resolved: ResolvedSidebarConfig,
   getSettings: () => SidebarSettingsFace | undefined,
   archiveTasks: ArchiveTasks,
+  mediaCaches: MediaCaches,
 ): Record<string, ApiMethod> {
   /**
    * Same-key sharing for the shared cwd path. Every file/Git route below
@@ -142,7 +145,10 @@ export function buildApi(
   // the tree root leading no team → `{team:null}`. Mutations ride the
   // service's own CAS result union (conflicts stay distinct).
   const teamsApi: SidebarTeamsRoutes = buildTeamsApi(ctx)
+  // Session media catalogue: the fold and its per-mount cache.
+  const mediaApi = buildMediaApi(ctx, mediaCaches)
   return {
+    ...mediaApi,
     'session.phase': async (payload) => {
       const sessionId = requireString(payload, 'sessionId')
       const session = ctx.sessions.get(sessionId)
