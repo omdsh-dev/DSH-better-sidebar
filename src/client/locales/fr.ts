@@ -343,6 +343,8 @@ export const fr: Record<string, string> = {
   graphBranchFilter: 'Filtre par branche',
   graphAllAuthors: 'Tous les auteurs',
   graphAuthorFilter: 'Filtre par auteur',
+  graphAuthorSearch: 'Filtrer les auteurs',
+  filterNoMatch: 'Aucun résultat',
   graphEmpty: 'Aucun commit',
   graphLoadError: 'Impossible de charger l’historique des commits',
   graphLinearFallback: 'Trop de branches ; l’historique des commits est affiché sans graphe des branches',

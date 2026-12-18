@@ -15,7 +15,7 @@ import {
   IconRefreshOutlineRegular, IconSparkleRegular, IconTrashOutlineRegular, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../shared/context-types.ts'
-import type { GitGraphBranch, GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
+import type { GitGraphAuthor, GitGraphBranch, GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
 import { api, SidebarApiError } from '../shell/api.ts'
 import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
 import { usePolling } from '../shell/use-polling.ts'
@@ -24,6 +24,7 @@ import { resolveSidebarPath } from '../explorer/paths.ts'
 import { isZh, t } from '../locales/index.ts'
 import { GitGraphSection, type GraphDetailsSelection } from './GitGraphSection.tsx'
 import { GraphBranchPicker, type GraphBranchValue } from './GraphBranchPicker.tsx'
+import { GraphAuthorPicker } from './GraphAuthorPicker.tsx'
 import type { SidebarDiffRef } from '../shell/state.ts'
 import { buildRepositoryLabels } from './repo-labels.ts'
 import { RepoSwitcher } from './RepoSwitcher.tsx'
@@ -475,6 +476,10 @@ export function GitLens(props: GitLensProps) {
   const [changesOpen, setChangesOpen] = useState(true)
   const [graphBranch, setGraphBranch] = useState<GraphBranchValue>({ mode: 'auto', ref: '' })
   const [graphBranches, setGraphBranches] = useState<readonly GitGraphBranch[]>([])
+  /** Author filter keyed by the checkout scope: a new session/repo/worktree
+   *  must not send the previous checkout's identity on its first render. */
+  const [graphAuthorSelection, setGraphAuthorSelection] = useState<{ key: string; value: string }>()
+  const [graphAuthors, setGraphAuthors] = useState<readonly GitGraphAuthor[]>([])
   const [graphOpen, setGraphOpen] = useState(true)
   /** Section weights of the changes/graph stack; kept in memory, the Git page has no settings key yet. */
   const [sectionWeights, setSectionWeights] = useState<Record<string, number>>({})
@@ -617,6 +622,7 @@ export function GitLens(props: GitLensProps) {
   if (lastStatus.current.key !== statusKey) lastStatus.current = { key: statusKey, value: null }
   if (status.snapshot !== null) lastStatus.current.value = status.snapshot
   const snapshot: GitStatusResult | null = status.snapshot ?? lastStatus.current.value
+  const graphAuthor = graphAuthorSelection?.key === statusKey ? graphAuthorSelection.value : ''
   // Display-only labels for the picker and the ⋯ → Repository menu. The
   // reference is the session's existing cwd (best effort — it can shift with
   // the active worktree); `hostHome` only disambiguates `//` dialects and is
@@ -655,6 +661,8 @@ export function GitLens(props: GitLensProps) {
     setSuggesting(false)
     setCommitting(false)
     setBranchNames([])
+    setGraphAuthorSelection(undefined)
+    setGraphAuthors([])
     setGraphRefresh(value => value + 1)
     setActionError(null)
     setFileMenu(null)
@@ -1316,9 +1324,16 @@ export function GitLens(props: GitLensProps) {
                 content: (
 <section className={graphOpen ? css.graphSection : undefined} data-scm-section="graph">
           <WorkbenchSection title={t('gitGraph')} open={graphOpen} onOpenChange={setGraphOpen} headerClassName={css.scmHeader}
-            actions={<GraphBranchPicker branches={graphBranches}
-              currentBranch={typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? snapshot.branch : undefined}
-              value={graphBranch} onChange={value => { setGraphBranch(value); props.onClearPreview?.() }} />}
+            actions={<>
+              <GraphBranchPicker branches={graphBranches}
+                currentBranch={typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? snapshot.branch : undefined}
+                value={graphBranch} onChange={value => { setGraphBranch(value); props.onClearPreview?.() }} />
+              <GraphAuthorPicker authors={graphAuthors} value={graphAuthor}
+                onChange={author => {
+                  setGraphAuthorSelection({ key: statusKey, value: author })
+                  props.onClearPreview?.()
+                }} />
+            </>}
             className={css.graphWorkbench} bodyClassName={css.graphArea}>
           {graphOpen && <div data-scm-graph className={css.graphArea}>
             <GitGraphSection
@@ -1326,7 +1341,9 @@ export function GitLens(props: GitLensProps) {
               branch={graphBranch.mode === 'all' ? undefined
                 : graphBranch.mode === 'ref' ? graphBranch.ref
                 : typeof snapshot?.branch === 'string' && snapshot.branch !== '' ? `refs/heads/${snapshot.branch}` : undefined}
+              author={graphAuthor || undefined}
               onBranches={setGraphBranches}
+              onAuthors={setGraphAuthors}
               worktree={selectedWorktree}
               visible={visible && active && graphOpen}
               refreshTick={graphRefresh}

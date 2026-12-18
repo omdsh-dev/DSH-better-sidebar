@@ -59,6 +59,7 @@ function graphFor(target?: string, index = 0, hasMore = false): Awaited<ReturnTy
       message: `${agent ? 'Agent' : 'Main'} checkout commit ${index}\n`,
     }],
     branches: [{ ref: `refs/heads/${agent ? 'agent' : 'main'}`, name: agent ? 'agent' : 'main', hashFull: `${digit.repeat(32)}${suffix}` }],
+    authors: [{ name: 'Test', email: 'test@example.test' }],
     hasMore,
     snapshot: `${digit}${suffix}`,
   }
@@ -183,6 +184,54 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       // narrowing" (undefined) or by its own path depending on how it was
       // chosen — the rows above are the real evidence.
       expect([undefined, MAIN]).toContain(graph.mock.calls.at(-1)?.[2])
+    } finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+
+  it('filters history by the chosen author and resets that filter with the checkout', async () => {
+    const mainAuthors = [
+      { name: 'Ada Lovelace', email: 'ada@example.test' },
+      { name: 'Grace Hopper', email: 'grace@example.test' },
+    ]
+    const agentAuthors = [{ name: 'Agent Author', email: 'agent@example.test' }]
+    vi.spyOn(api, 'gitWorktrees').mockResolvedValue(inventories)
+    vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
+    vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
+      current: target === AGENT ? 'agent' : 'main',
+      names: target === AGENT ? ['agent'] : ['main'],
+    }))
+    const graph = vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => ({
+      ...graphFor(target),
+      authors: target === AGENT ? agentAuthors : mainAuthors,
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    const authorTrigger = (): HTMLButtonElement => container.querySelector<HTMLButtonElement>('[data-graph-author-trigger]')!
+    const authorDialog = (): HTMLElement => document.body.querySelector<HTMLElement>(`[role="dialog"][aria-label="${t('graphAuthorFilter')}"]`)!
+    const labels = (): string[] => [...authorDialog().querySelectorAll('label')].map(node => node.textContent ?? '')
+    try {
+      mountGit(root)
+      await flushEffects()
+      // The clean primary + one dirty linked checkout auto-selects AGENT.
+      expect(authorTrigger().textContent).toBe(t('graphAllAuthors'))
+      await act(async () => { authorTrigger().click() })
+      expect(labels()).toEqual([t('graphAllAuthors'), 'Agent Author <agent@example.test>'])
+      await act(async () => { authorDialog().querySelectorAll<HTMLInputElement>('label')[1]!.querySelector('input')!.click() })
+      await act(async () => {
+        [...authorDialog().querySelectorAll('button')].find(button => button.textContent === t('confirm'))!.click()
+      })
+      await flushEffects()
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: 'Agent Author <agent@example.test>', cursor: undefined })
+      expect(authorTrigger().textContent).toBe('Agent Author')
+
+      await chooseMoreOption(container, t('worktree'), 'main · main (0)')
+      expect(graph.mock.calls.at(-1)![1]?.author).toBeUndefined()
+      expect(authorTrigger().textContent).toBe(t('graphAllAuthors'))
+      await act(async () => { authorTrigger().click() })
+      expect(labels()).toEqual([t('graphAllAuthors'), 'Ada Lovelace <ada@example.test>', 'Grace Hopper <grace@example.test>'])
     } finally {
       act(() => { root.unmount() })
       container.remove()

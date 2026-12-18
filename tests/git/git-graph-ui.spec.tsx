@@ -9,7 +9,7 @@ import { relativeTime, t } from '../../src/client/locales/index.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 setupReactAct()
 const entry = (hashFull: string, parents: string[] = []) => ({ hash: hashFull.slice(0, 7), hashFull, parents, subject: `subject ${hashFull}`, author: 'Author', date: '2026-01-01', refs: ['main'], message: 'Full commit message' })
-const page = (hash = 'a', more = false) => ({ isRepo: true, root: '/repo', entries: [entry(hash)], branches: [{ ref: 'refs/heads/topic', name: 'topic', hashFull: hash }], hasMore: more, nextCursor: more ? 'opaque' : undefined, snapshot: 'snapshot' })
+const page = (hash = 'a', more = false) => ({ isRepo: true, root: '/repo', entries: [entry(hash)], branches: [{ ref: 'refs/heads/topic', name: 'topic', hashFull: hash }], authors: [{ name: 'Author', email: 'author@example.test' }], hasMore: more, nextCursor: more ? 'opaque' : undefined, snapshot: 'snapshot' })
 const defaults: GitGraphSectionProps = { scope: { sessionId: 'one', cwd: '/repo', repoRoot: '/repo' }, worktree: '/linked', visible: true, onPreview: () => {}, selectedRef: null }
 const flush = async () => { await act(async () => { await Promise.resolve() }) }
 function button(container: HTMLElement, text: string): HTMLButtonElement {
@@ -101,6 +101,40 @@ describe('read-only graph', () => {
       expect(mounted.container.textContent).not.toContain('subject a')
     } finally { mounted.unmount() }
   })
+  it('sends the author filter and reports only the first-page author inventory', async () => {
+    const authors = [{ name: 'Ada Lovelace', email: 'ada@example.test' }, { name: 'Grace Hopper', email: 'grace@example.test' }]
+    const first = { ...graphPage([commit(HASH_A, ['main'])], [], authors), hasMore: true, nextCursor: 'opaque' }
+    const second = graphPage([commit(HASH_B, ['main'])], [], [])
+    const graph = vi.spyOn(api, 'gitGraph').mockResolvedValueOnce(first).mockResolvedValue(second)
+    const onAuthors = vi.fn()
+    const mounted = renderRoot(createElement(GitGraphSection, { ...defaults, onAuthors }))
+    try {
+      await flush()
+      expect(onAuthors).toHaveBeenCalledTimes(1)
+      expect(onAuthors).toHaveBeenLastCalledWith(authors)
+      await act(async () => { button(mounted.container, t('graphLoadMore')).click() })
+      expect(graph.mock.calls[1]![1]?.cursor).toBe('opaque')
+      expect(onAuthors).toHaveBeenCalledTimes(1)
+      mounted.rerender(createElement(GitGraphSection, { ...defaults, author: 'Grace Hopper <grace@example.test>', onAuthors }))
+      await flush()
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: 'Grace Hopper <grace@example.test>', cursor: undefined })
+    } finally { mounted.unmount() }
+  })
+  it('tolerates a host that answers without the author inventory', async () => {
+    const legacy = {
+      isRepo: true, root: '/repo', entries: [entry('a')],
+      branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: 'a' }],
+      hasMore: false, snapshot: 'snapshot',
+    }
+    vi.spyOn(api, 'gitGraph').mockResolvedValue(legacy as unknown as ReturnType<typeof page>)
+    const onAuthors = vi.fn()
+    const mounted = renderRoot(createElement(GitGraphSection, { ...defaults, onAuthors }))
+    try {
+      await flush()
+      expect(onAuthors).toHaveBeenCalledWith([])
+      expect(mounted.container.textContent).toContain('subject a')
+    } finally { mounted.unmount() }
+  })
   it('aborts hidden and old-session requests and ignores late answers', async () => {
     let resolve!: (value: ReturnType<typeof page>) => void
     const graph = vi.spyOn(api, 'gitGraph').mockImplementationOnce(() => new Promise(yes => { resolve = yes })).mockResolvedValue(page('new'))
@@ -186,7 +220,7 @@ type GraphPage = Awaited<ReturnType<typeof api.gitGraph>>
  *  colour cases need to control exactly which names a row carries. */
 const commit = (hashFull: string, refs: string[], parents: string[] = []): GraphEntry => ({ ...entry(hashFull, parents), refs })
 /** A page of hand-built rows; `page()` carries only one synthetic commit. */
-const graphPage = (entries: GraphEntry[], branches: GraphPage['branches'] = []): GraphPage => ({ isRepo: true, root: '/repo', entries, branches, hasMore: false, nextCursor: undefined, snapshot: 'snapshot' })
+const graphPage = (entries: GraphEntry[], branches: GraphPage['branches'] = [], authors: GraphPage['authors'] = []): GraphPage => ({ isRepo: true, root: '/repo', entries, branches, authors, hasMore: false, nextCursor: undefined, snapshot: 'snapshot' })
 const dialog = (): HTMLElement | null => document.body.querySelector<HTMLElement>('[role="dialog"]')
 
 describe('graph toolbar', () => {
