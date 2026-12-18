@@ -64,6 +64,39 @@ better-sidebar 从 v0.4.0 起把自己改造成一个**注册表服务**：
 
 ---
 
+### 1.1 任务管理的 Agent 卡片徽标
+
+`ctx.betterSidebar.features.includes('agentCardBadges')` 表示支持
+`registerAgentCardBadge({ id, Component })`。在消费插件的客户端使用独立的
+Cordis 注入作用域；这样侧栏未安装时，不影响消费插件的其他功能。
+
+```tsx
+import type { Context } from '@deepseek-ai/cordis'
+import type { AgentCardBadgeProps } from 'dsh-better-sidebar/client/service'
+
+function ExampleBadge({ sessionId }: AgentCardBadgeProps) {
+  return isManagedSession(sessionId) ? <span>Managed</span> : null
+}
+
+function apply(ctx: Context): void {
+  ctx.inject(['betterSidebar'], scope => {
+    if (!scope.betterSidebar.features.includes('agentCardBadges')) return
+    scope.effect(() => scope.betterSidebar.registerAgentCardBadge({
+      id: 'my-plugin:managed',
+      Component: ExampleBadge,
+    }), 'my-plugin: Tasks agent card badge')
+  })
+}
+```
+
+工作流图和树共用这一注册；只有真实会话卡片能收到 `sessionId`，聚合、
+工作流标题和没有会话的待执行占位节点不参与。组件应为非交互、紧凑的
+行内内容，不显示时返回 `null`；从自有数据判断身份，不修改任务卡片状态。
+同名 ID 不能重复注册；按注册顺序渲染，返回的清理函数可重复调用。
+插件卸载或该界面不可见时组件卸载；单个徽标的渲染错误不会破坏任务页。
+
+---
+
 ## 2. 前置：类型合并与依赖声明
 
 ### 2.1 类型合并（统一 `@deepseek-ai/cordis`）

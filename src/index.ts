@@ -39,6 +39,8 @@ export type { SidebarConfig, ResolvedSidebarConfig }
 // registerTab / registerFileViewer arguments without reaching into /client.
 export type { Context } from './shared/context-types.ts'
 export type {
+  AgentCardBadgeDescriptor,
+  AgentCardBadgeProps,
   BetterSidebarService,
   TabDescriptor,
   TabComponentProps,

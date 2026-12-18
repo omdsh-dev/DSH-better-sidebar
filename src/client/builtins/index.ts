@@ -8,6 +8,7 @@
  */
 import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService } from '../service.ts'
+import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
 import { builtinTabs } from './tabs.tsx'
 import { cluesTab } from './clues.tsx'
 import { builtinViewers } from './viewers.tsx'
@@ -22,9 +23,10 @@ import { builtinViewers } from './viewers.tsx'
 export function registerBuiltins(
   ctx: Context,
   service: BetterSidebarService,
+  AgentCardBadges?: AgentCardBadgeComponent,
 ): () => void {
   const disposers: (() => void)[] = []
-  for (const tab of [...builtinTabs(ctx), cluesTab]) {
+  for (const tab of [...builtinTabs(ctx, AgentCardBadges), cluesTab]) {
     disposers.push(service.registerTab(tab))
   }
   for (const viewer of builtinViewers()) {

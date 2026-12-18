@@ -167,6 +167,7 @@ export function apply(ctx: Context): void {
   // are ready by the time the sidebar renders.
   const service = createBetterSidebarService(sidebarStore)
   ctx.provide('betterSidebar', service)
+  ctx.effect(() => service.agentCardBadges.dispose, 'dsh-better-sidebar: agent card badges')
   ctx.effect(() => registerChatMarkdownMentions(ctx), 'dsh-better-sidebar: chat Markdown mentions')
   // The shared draft-insert helpers (file tree / Tab) report refusals through
   // the plugin's ONE visible notice sink. Without this wiring they fell back
@@ -358,7 +359,7 @@ export function apply(ctx: Context): void {
   // service (eating our own dogfood). The disposer unregisters them on
   // fiber disposal (HMR-safe).
   ctx.effect(
-    () => registerBuiltins(ctx, service),
+    () => registerBuiltins(ctx, service, service.agentCardBadges.Badges),
     'dsh-better-sidebar: register built-in tabs and viewers',
   )
   // The quote chip's input-trigger source ("add selection to conversation"):

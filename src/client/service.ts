@@ -1,3 +1,5 @@
+import { createAgentCardBadges, type AgentCardBadgeDescriptor } from './agent-card-badges.tsx'
+export type { AgentCardBadgeDescriptor, AgentCardBadgeProps } from './agent-card-badges.tsx'
 /**
  * The BetterSidebar client service: a registry that external plugins use
  * to contribute sidebar tab types and file previewers. The service is
@@ -919,6 +921,8 @@ export interface SidebarSurface {
  * The registry service published as `ctx.betterSidebar`.
  */
 export interface BetterSidebarService {
+  /** Contribute inline content beside built-in Tasks agent badges. */
+  registerAgentCardBadge(descriptor: AgentCardBadgeDescriptor): () => void
   registerTab(descriptor: TabDescriptor): () => void
   registerFileViewer(descriptor: FileViewerDescriptor): () => void
   registerFileIcon(descriptor: FileIconDescriptor): () => void
@@ -1173,6 +1177,7 @@ export interface BetterSidebarService {
  * @internal
  */
 export interface BetterSidebarServiceHost extends BetterSidebarService {
+  readonly agentCardBadges: ReturnType<typeof createAgentCardBadges>
   /** The same controller as `windows`, with the activation-internal members. */
   readonly windowHost: WindowHostController
 }
@@ -1260,6 +1265,8 @@ export const SIDEBAR_SERVICE_VERSION = '0.35.1'
  * - 'treeDocks' (v0.33.0): registerTreeDock/getTreeDocks — external
  *   components docked under the file list (below the tree, above the upload
  *   overlay), mounted with `(sessionId, root, visible)`.
+ * - 'agentCardBadges': registerAgentCardBadge — inline badge content on
+ *   real session cards in the Tasks graph and tree.
  *
  * v0.19.0 REMOVED 'floatWindows': the free-window feature is gone (DSH 0.1.5
  * owns the right column, so the plugin keeps only its bottom workbench).
@@ -1286,6 +1293,7 @@ export const SIDEBAR_FEATURES = [
   'windowHost',
   'treeToolbarActions',
   'treeDocks',
+  'agentCardBadges',
 ] as const
 
 /** Run one plugin callback; a throw is logged and never breaks the caller. */
@@ -1313,6 +1321,7 @@ export function isMultipleTab(descriptor: Pick<TabDescriptor, 'multiple'>): bool
 }
 
 export function createBetterSidebarService(store: SidebarStore): BetterSidebarServiceHost {
+  const agentCardBadges = createAgentCardBadges()
   const tabs = new Map<string, TabDescriptor>()
   const viewers = new Map<string, FileViewerDescriptor>()
   const fileIcons = new Map<string, FileIconDescriptor>()
@@ -2002,6 +2011,8 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
   }
 
   const service: BetterSidebarServiceHost = {
+    agentCardBadges,
+    registerAgentCardBadge: agentCardBadges.register,
     registerTab,
     registerFileViewer,
     registerFileIcon,

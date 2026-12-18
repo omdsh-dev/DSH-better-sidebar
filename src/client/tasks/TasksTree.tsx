@@ -26,6 +26,7 @@ import {
   foldTally, LiveLine, nodeDotState, stateLabel, TaskLine, WorkflowGlyph, workflowMeta,
 } from './TasksShared.tsx'
 import { FoldToggleButton, ViewModeToggle } from './TasksGraph.tsx'
+import { agentCardSessionId, type AgentCardBadgeComponent } from '../agent-card-badges.tsx'
 import { useAutoAnimateRef } from '../shell/use-auto-animate.ts'
 import { t } from '../locales/index.ts'
 import { ActionButton, IconButton, Notice } from '../ui/index.ts'
@@ -53,6 +54,7 @@ function TreeLevel(props: { items: readonly ReactNode[]; visible: boolean }): Re
 }
 
 export interface TasksTreeProps {
+  AgentCardBadges?: AgentCardBadgeComponent
   visible?: boolean
   nodes: readonly TasksNode[]
   folded: boolean
@@ -166,6 +168,8 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
     /** The mode chip this row shows (also decides what the mono line holds). */
     const chip = node.kind === 'agent' ? agentChip(node) : undefined
     const model = node.kind === 'agent' ? agentModelLabels(node) : undefined
+    const badgeSessionId = node.kind === 'agent' ? agentCardSessionId(node) : undefined
+    const AgentCardBadges = props.AgentCardBadges
     /**
      * The row's own wrapper is the child of its parent's level: it draws the
      * elbow that connects it to that level's thread, and the LAST sibling stops
@@ -302,6 +306,8 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
                   the name, instead of a mono line that repeated it on every row.
                 */}
                 {chip !== undefined && <span className={css.treeChip}>{chip}</span>}
+                {AgentCardBadges !== undefined && badgeSessionId !== undefined
+                  ? <AgentCardBadges sessionId={badgeSessionId} /> : null}
               </span>
               {/* With the chip carrying the mode, the mono line holds what is
                   left: the node's own state (and, for the root, its identity). */}

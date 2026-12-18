@@ -64,6 +64,7 @@ import { t } from '../locales/index.ts'
 import { diagnosticAddressOf } from '../shell/ContextDiagnostics.tsx'
 import type { ContextDiagnosticTarget } from '../shell/context-diagnostics.ts'
 import { buildTasksModel, type TasksAgentNode, type TasksFoldNode, type TasksWorkflowNode } from './tasks-model.ts'
+import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
 import { TasksGraph } from './TasksGraph.tsx'
 import { TasksTree } from './TasksTree.tsx'
 import { JobsDrawer, JobOutputWindow } from './JobsDrawer.tsx'
@@ -287,6 +288,7 @@ type PagePopover =
  *   jump-notify hook fired right before `openSubagent`.
  */
 export function SubagentView(props: {
+  AgentCardBadges?: AgentCardBadgeComponent
   sessionId: string
   active: boolean
   ctx: Context
@@ -294,6 +296,7 @@ export function SubagentView(props: {
   onOpenChild?: (address: SidebarSubagentAddress) => void
 }): ReactNode {
   const { sessionId, active, ctx, store, onOpenChild } = props
+  const AgentCardBadges = active ? props.AgentCardBadges : undefined
   const sessions = ctx.sessions
 
   // The same list feed the official catalog consumes. DSH 0.1.7 publishes the
@@ -786,6 +789,7 @@ export function SubagentView(props: {
         mode === 'graph'
           ? (
             <TasksGraph
+              {...(AgentCardBadges === undefined ? {} : { AgentCardBadges })}
               nodes={model}
               folded={folded}
               rootId={rootId}
@@ -802,6 +806,7 @@ export function SubagentView(props: {
           )
           : (
             <TasksTree
+              {...(AgentCardBadges === undefined ? {} : { AgentCardBadges })}
               visible={active}
               nodes={model}
               folded={folded}

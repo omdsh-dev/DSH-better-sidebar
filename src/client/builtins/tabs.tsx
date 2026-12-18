@@ -29,6 +29,7 @@ import { OpenWithSettings } from '../explorer/OpenWithSettings.tsx'
 import { CommitModelSettings } from '../changes/CommitModelSettings.tsx'
 import { ChangesTab, opCountOf } from '../changes/ChangesTab.tsx'
 import { DiffTab } from '../changes/DiffTab.tsx'
+import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
 import { SubagentView } from '../tasks/SubagentView.tsx'
 import { LazyTerminalBottom } from '../terminal/TerminalLazy.tsx'
 import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal/terminal-client.ts'
@@ -63,7 +64,7 @@ function freshId(): string {
 }
 
 /** The 6 built-in tab descriptors (the host owns the right-Sidebar terminal and browser). */
-export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
+export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeComponent): readonly TabDescriptor[] {
   return [
     {
       id: 'editor',
@@ -227,6 +228,7 @@ export function builtinTabs(ctx: Context): readonly TabDescriptor[] {
       },
       component: ({ ctx, store, scope, visible, onSubagentJump }) => (
         <SubagentView
+          {...(AgentCardBadges === undefined ? {} : { AgentCardBadges })}
           sessionId={scope.sessionId}
           ctx={ctx}
           store={store}
