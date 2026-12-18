@@ -11,8 +11,7 @@
  *
  * 镜像而不自建状态：宿主的 `data-sidebar-right-panel` 是**唯一权威**（普通态
  * `"push"`、全屏态 `"fullscreen"`，被保留的会话还会留下不可见的副本）。本模块
- * 只把同一个判断结果搬到 body 上，不写宿主属性、也不判可见性 —— 与原来那条
- * `:has()` 规则的匹配条件逐字一致。
+ * 只镜像当前会话的面板；会话或面板归属未知时仍按全屏标记判断。
  *
  * 观察面刻意只取**属性变更**：`attributeFilter` 在事件产生前就过滤掉其它属性，
  * 别的属性再怎么变都不产生回调。进入/退出全屏正是宿主在同一个面板元素上翻属性
@@ -23,6 +22,7 @@
 
 /** 宿主面板的态属性（普通态 `push`、全屏态 `fullscreen`）。 */
 const HOST_PANEL_ATTR = 'data-sidebar-right-panel'
+const HOST_SESSION_ATTR = 'data-sidebar-right-session'
 
 /** 全屏态选择器：与原 `body:has(...)` 规则的参数逐字一致。 */
 const FULLSCREEN_SELECTOR = `[${HOST_PANEL_ATTR}="fullscreen"]`
@@ -35,10 +35,13 @@ export const FULLSCREEN_BODY_ATTR = 'data-dsh-sidebar-fullscreen'
  * 时什么都不做。
  * @returns 当前是否全屏。
  */
-export function syncRightPanelFullscreen(): boolean {
+export function syncRightPanelFullscreen(ownerSessionId?: string): boolean {
   const body = typeof document === 'undefined' ? null : document.body
   if (body === null) return false
-  const fullscreen = document.querySelector(FULLSCREEN_SELECTOR) !== null
+  const fullscreen = Array.from(document.querySelectorAll(FULLSCREEN_SELECTOR)).some(panel => {
+    const sessionId = panel.getAttribute(HOST_SESSION_ATTR)
+    return ownerSessionId === undefined || !sessionId || sessionId === ownerSessionId
+  })
   // 只有答案**变了**才动 DOM：这个标签每写一次都是一次 body 属性变更，而 body
   // 的属性变更会让 `.bottomPanel` 那一族后代失效 —— 正是本模块要省掉的开销。
   if (fullscreen === body.hasAttribute(FULLSCREEN_BODY_ATTR)) return fullscreen
@@ -51,19 +54,20 @@ export function syncRightPanelFullscreen(): boolean {
  * 开始把宿主的全屏态镜像到 `<body>`：立刻读一次，此后只在该属性变化时重读。
  * @returns 拆掉观察者并抹掉自己写的标签（侧栏卸载 / 插件停用时调用）。
  */
-export function installRightPanelFullscreenFlag(): () => void {
+export function installRightPanelFullscreenFlag(getOwnerSessionId?: () => string | undefined): () => void {
   const doc = typeof document === 'undefined' ? undefined : document
   if (doc === undefined) return () => {}
   const clear = (): void => { doc.body?.removeAttribute(FULLSCREEN_BODY_ATTR) }
-  syncRightPanelFullscreen()
+  const sync = (): void => { syncRightPanelFullscreen(getOwnerSessionId?.()) }
+  sync()
   // 没有 MutationObserver 的环境（老引擎、部分测试运行时）退化成「装一次」：
   // 标签仍是权威值，只是不会跟着宿主翻。
   if (typeof MutationObserver === 'undefined') return clear
-  const watcher = new MutationObserver(() => { syncRightPanelFullscreen() })
+  const watcher = new MutationObserver(sync)
   watcher.observe(doc.documentElement, {
     attributes: true,
     subtree: true,
-    attributeFilter: [HOST_PANEL_ATTR],
+    attributeFilter: [HOST_PANEL_ATTR, HOST_SESSION_ATTR],
   })
   return () => {
     watcher.disconnect()
