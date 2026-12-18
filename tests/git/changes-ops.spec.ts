@@ -463,6 +463,37 @@ describe('change tree (the Git lens reads its groups through it)', () => {
       .toEqual(['Adir', 'zdir', 'a.ts', 'B.ts', 'Zed.ts'])
   })
 
+  it('orders digit runs by value in directories and files alike', () => {
+    const order = (list: readonly string[]): string[] =>
+      band(list.map(path => entry(path))).map(node => node.name)
+    const names = ['v10.tex', 'file-10.txt', 'v2.tex', 'file-2.txt', 'v01.md', 'v1.md']
+    expect(order(names)).toEqual(['file-2.txt', 'file-10.txt', 'v1.md', 'v01.md', 'v2.tex', 'v10.tex'])
+    expect(order([...names].reverse())).toEqual(order(names))
+
+    expect(order(['dir-10/a.ts', 'dir-2/a.ts', 'Zed.ts'])).toEqual(['dir-2', 'dir-10', 'Zed.ts'])
+    expect(order(['dir-10/a.ts', 'dir-2/a.ts'])).toEqual(['dir-2', 'dir-10'])
+  })
+
+  it('compares long digit runs by BigInt value, not by their textual form', () => {
+    const order = (list: readonly string[]): string[] =>
+      band(list.map(path => entry(path))).map(node => node.name)
+    const names = ['export-10000000000000000000.txt', 'export-9999999999999999999.txt', 'shot-10.png', 'shot-2.png']
+    expect(order(names)).toEqual([
+      'export-9999999999999999999.txt', 'export-10000000000000000000.txt', 'shot-2.png', 'shot-10.png',
+    ])
+    expect(order([...names].reverse())).toEqual(order(names))
+  })
+
+  it('breaks equal numeric values by leading zeros and keeps the pinned collation for the rest', () => {
+    const order = (list: readonly string[]): string[] =>
+      band(list.map(path => entry(path))).map(node => node.name)
+    const names = ['v2.ts', 'v02.ts', 'v002.ts', 'v1-beta.ts', 'v01-alpha.ts', 'A.md', 'a.md']
+    expect(order(names)).toEqual([
+      'A.md', 'a.md', 'v1-beta.ts', 'v01-alpha.ts', 'v2.ts', 'v02.ts', 'v002.ts',
+    ])
+    expect(order([...names].reverse())).toEqual(order(names))
+  })
+
   it('mixes root-level files with nested paths and keeps same-named files apart', () => {
     expect(shape(band([
       entry('b/index.ts'), entry('index.ts'), entry('a/index.ts'),

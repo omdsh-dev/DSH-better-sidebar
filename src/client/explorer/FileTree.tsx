@@ -614,9 +614,8 @@ export function FileTree(props: {
    */
   openWithShowPluginTargets?: boolean
   /**
-   * The explorer's row order (the header control's choice). Absent → the
-   * server's own order, which {@link DEFAULT_FILE_TREE_SORT} reproduces, so an
-   * older caller renders exactly what it rendered before the control existed.
+   * The explorer's row order (the header control's choice). Absent →
+   * {@link DEFAULT_FILE_TREE_SORT} (natural, number-aware name order).
    */
   sort?: FileTreeSort
   /**
