@@ -111,6 +111,9 @@ export function RepoSwitcher({ labels, value, standInLabel, disabled, visible, o
               size="sm"
               className={css.repoPickSelect}
               ariaLabel={t('gitRepository')}
+              searchable
+              searchLabel={t('gitRepository')}
+              searchEmptyLabel={t('filterNoMatch')}
               placeholder={t('gitRepository')}
               value={value ?? ''}
               disabled={disabled}

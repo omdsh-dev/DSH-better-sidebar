@@ -4,7 +4,7 @@
  *
  * Contract:
  * - The same discovered-root list renders as horizontal chips while every
- *   label fits on one line, and as one native <select> once it does not. The
+ *   label fits on one line, and as one searchable SelectMenu once it does not. The
  *   decision is content-driven (hidden natural-width measurement row), never a
  *   fixed viewport breakpoint; a hidden tab keeps the chips form.
  * - Chips and options share the display-only labels from
@@ -166,6 +166,41 @@ it('switches the same list to a SelectMenu when the row does not fit', async () 
   act(() => { node.click() })
 
   await pickOption(view.container, 'work-admin (C:\\)')
+  await flush()
+  await flush()
+  expect(view.scopes.at(-1)?.repoRoot).toBe(ADMIN)
+  expect(picker(view.container).title).toBe(ADMIN)
+})
+
+it('filters repository options by label or full root path through the host menu search', async () => {
+  const view = await mount({ sessionId: 'scm-repos-search', widths: { host: 120, content: 300 } })
+  const node = picker(view.container)
+  act(() => { node.click() })
+  const search = document.querySelector<HTMLInputElement>('input[role="searchbox"]')
+  expect(search).not.toBeNull()
+  expect(search!.getAttribute('aria-label')).toBe(t('gitRepository'))
+  const type = async (text: string): Promise<void> => {
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(search!, text)
+      search!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  const labels = (): string[] => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .map(item => item.textContent?.trim() ?? '')
+
+  await type('admin')
+  expect(labels()).toEqual(['work-admin (C:\\)'])
+  await type('C:/work-docs')
+  expect(labels()).toEqual(['work-docs (C:\\)'])
+  await type('nowhere')
+  expect(labels()).toEqual([])
+  expect(document.body.textContent).toContain(t('filterNoMatch'))
+
+  await type('admin')
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(entry => entry.textContent?.trim() === 'work-admin (C:\\)')!
+  await act(async () => { item.click() })
   await flush()
   await flush()
   expect(view.scopes.at(-1)?.repoRoot).toBe(ADMIN)
