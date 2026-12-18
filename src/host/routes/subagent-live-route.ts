@@ -42,10 +42,6 @@ export interface SidebarSubagentLiveRoutes {
   live(payload: unknown): Promise<{ live: Record<string, SidebarChildLiveView> }>
 }
 
-/**
- * Build the live-preview routes bound to the plugin context.
- * @param ctx - host plugin context.
- */
 /** One session's fold, keyed by the exact log window it was derived from. */
 interface FoldEntry {
   /** `snapshotEvents().length` when the fold ran. */
@@ -57,6 +53,10 @@ interface FoldEntry {
   view: SidebarChildLiveView
 }
 
+/**
+ * Build the live-preview routes bound to the plugin context.
+ * @param ctx - host plugin context.
+ */
 export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
   /**
    * Per-session fold cache.

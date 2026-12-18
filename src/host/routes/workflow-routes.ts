@@ -69,13 +69,6 @@ function createWorkflowEventMirror(ctx: Context): { entries(sessionId: string): 
   return { entries: (sessionId) => perSession.get(sessionId) ?? [] }
 }
 
-/**
- * Build the workflow-runs route bound to the plugin context. The tree walk
- * reuses the host subagent runtime (`ctx.get('subagents')`); without it the
- * route still folds the root session alone (a degraded but honest tree of
- * one), matching the Subagent page's own fallback lineage.
- * @param ctx - host plugin context.
- */
 /** One session's folded runs, keyed by the exact input window they came from. */
 interface RunCacheEntry {
   /** Store log length when the fold ran. */
@@ -89,6 +82,13 @@ interface RunCacheEntry {
   runs: WorkflowRunView[]
 }
 
+/**
+ * Build the workflow-runs route bound to the plugin context. The tree walk
+ * reuses the host subagent runtime (`ctx.get('subagents')`); without it the
+ * route still folds the root session alone (a degraded but honest tree of
+ * one), matching the Subagent page's own fallback lineage.
+ * @param ctx - host plugin context.
+ */
 export function buildWorkflowsApi(ctx: Context): SidebarWorkflowRoutes {
   const mirror = createWorkflowEventMirror(ctx)
   /**
