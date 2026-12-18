@@ -57,35 +57,66 @@ interface PluginManagerRemote {
   setBundleEnabled(name: string, enabled: boolean): Promise<RemoteResult<ChangeResult>>
 }
 
-/**
- * The official plugin release that matches this plugin's DSH baseline.
- *
- * DSH's alpha line publishes every client package at the HOST version, so the
- * official side-chat plugin version is the peer baseline (kept in step with
- * `engines.dsh` by tests/sidechat-install.spec.ts). The registry's `latest`
- * tag on this line is older than the Host, and a dist-tag spec is not
- * guaranteed to resolve through every mirror, so the exact version goes
- * first and the tags are only fallbacks.
- */
-export const OFFICIAL_SIDECHAT_VERSION = '0.3.0-rc.1'
+/** The injected client module system's release facts (structural slice). */
+interface HostModules {
+  readonly manifest?: {
+    readonly release?: {
+      readonly version?: unknown
+    }
+  }
+}
+
+/** Exact semver only: a tag or range cannot name the release matching the Host. */
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+
+function exactVersion(value: unknown): string | undefined {
+  return typeof value === 'string' && EXACT_VERSION.test(value) ? value : undefined
+}
 
 /**
- * The spec a fresh installation asks for.
+ * The running DSH release.
  *
- * A bare package name resolves the registry's `latest` tag, which on this
- * alpha line is an OLDER release (0.2.3-alpha.3) than the Host that just
- * started — its client would then speak the wrong side-chat API. The `alpha`
- * tag follows the same line as the Host; a host-pinned `installTarget` wins
- * when the catalog offers one, and the bare name is the last resort for a
- * registry that carries neither tag.
+ * DSH publishes its client packages (including the official side-chat plugin)
+ * at the Host version, and the client boot manifest carries that release
+ * identity. Read the parsed manifest from the injected module system first,
+ * then the raw boot global that manifest was parsed from.
  */
-const OFFICIAL_SIDECHAT_SPECS = [
-  `${OFFICIAL_SIDECHAT_PLUGIN_ID}@${OFFICIAL_SIDECHAT_VERSION}`,
-  `${OFFICIAL_SIDECHAT_PLUGIN_ID}@alpha`,
-  OFFICIAL_SIDECHAT_PLUGIN_ID,
-] as const
+function hostVersionOf(ctx: Context): string | undefined {
+  try {
+    const read = ctx.get as unknown as (key: string) => unknown
+    const modules = read.call(ctx, 'modules') as HostModules | undefined
+    const version = exactVersion(modules?.manifest?.release?.version)
+    if (version !== undefined) return version
+    /* v8 ignore next 3 -- a registry that throws on `get` still has the boot global */
+  } catch {
+    // Fall through to the boot global.
+  }
+  const boot = (globalThis as { __DSH_BOOT__?: { release?: { version?: unknown } } }).__DSH_BOOT__
+  return exactVersion(boot?.release?.version)
+}
 
-
+/**
+ * The specs a fresh installation tries, in order.
+ *
+ * The exact release of the running Host goes first; a host-pinned
+ * `installTarget` wins when the catalog lists one for that same release. The
+ * `next` tag is the only fallback: `alpha` belongs to an older prerelease line
+ * and `latest` still points at 0.2.3-alpha.3, whose client speaks the retired
+ * side-chat API and declares no DSH peers, so the Host cannot reject it.
+ * Every candidate must resolve to the expected release (enforced by the Host's
+ * `expected` option); when none does, the caller reports the failure instead
+ * of installing an incompatible shell.
+ */
+function sidechatSpecs(hostVersion: string, target: BundleInfo['installTarget']): readonly string[] {
+  const specs: string[] = []
+  const add = (spec: string | undefined): void => {
+    if (spec !== undefined && spec !== '' && !specs.includes(spec)) specs.push(spec)
+  }
+  if (target !== undefined && target.version === hostVersion) add(target.spec)
+  add(`${OFFICIAL_SIDECHAT_PLUGIN_ID}@${hostVersion}`)
+  add(`${OFFICIAL_SIDECHAT_PLUGIN_ID}@next`)
+  return specs
+}
 
 /** The outcome the hub renders. */
 export type OfficialSidechatEnsure =
@@ -132,10 +163,16 @@ export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSide
   } catch (error) {
     return { kind: 'failed', message: error instanceof Error ? error.message : String(error) }
   }
-  const installed = bundles.find(bundle => bundle.name === OFFICIAL_SIDECHAT_PLUGIN_ID)
+  const listedBundle = bundles.find(bundle => bundle.name === OFFICIAL_SIDECHAT_PLUGIN_ID)
+  const installed = listedBundle?.installed === true ? listedBundle : undefined
+  const hostVersion = hostVersionOf(ctx)
+  const installedMismatch = hostVersion !== undefined
+    && installed?.version !== undefined
+    && installed.version !== hostVersion
   try {
+    if (installedMismatch) return { kind: 'failed', message: 'incompatible-installed-version' }
     if (installed !== undefined && installed.enabled) return { kind: 'ready' }
-    const target = installed === undefined ? undefined : installed.installTarget
+    const target = listedBundle?.installTarget
     if (installed !== undefined) {
       const enabled = await manager.setBundleEnabled(OFFICIAL_SIDECHAT_PLUGIN_ID, true)
       if (!enabled.ok) return { kind: 'failed', message: enabled.error.code ?? 'enable-failed' }
@@ -145,10 +182,15 @@ export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSide
       }
       return { kind: 'reload-required' }
     }
-    const specs = target === undefined ? OFFICIAL_SIDECHAT_SPECS : [target.spec, ...OFFICIAL_SIDECHAT_SPECS]
+    const expectedVersion = hostVersion ?? exactVersion(target?.version)
+    if (expectedVersion === undefined) return { kind: 'failed', message: 'host-version-unavailable' }
+    const specs = sidechatSpecs(expectedVersion, target)
     let lastError = 'install-failed'
     for (const spec of specs) {
-      const result = await manager.installBundle(spec, { enabled: true })
+      const result = await manager.installBundle(spec, {
+        enabled: true,
+        expected: { name: OFFICIAL_SIDECHAT_PLUGIN_ID, version: expectedVersion },
+      })
       if (!result.ok) { lastError = result.error.code ?? 'install-failed'; continue }
       if (result.value.application === 'restart-required') return { kind: 'restart-required' }
       if (result.value.application === 'failed' || result.value.application === 'cancelled') {
