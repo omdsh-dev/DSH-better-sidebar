@@ -18,6 +18,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 import { GitLens } from '../../src/client/changes/GitLens.tsx'
 import { api, SidebarApiError, type GitStatusResult } from '../../src/client/shell/api.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -38,6 +40,7 @@ function pendingStatus(): GitStatusResult {
 async function mount(options: {
   visible?: boolean
   model?: { route?: { provider: string; model: string }; pinned: boolean }
+  ctx?: Context
 } = {}): Promise<{ container: HTMLElement; unmount: () => void }> {
   vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: CWD, branch: 'main', current: true, changes: 1 }])
   vi.spyOn(api, 'gitStatus').mockResolvedValue(pendingStatus())
@@ -55,6 +58,7 @@ async function mount(options: {
       onPreview: () => {},
       selectedRef: null,
       visible: options.visible ?? true,
+      ...(options.ctx === undefined ? {} : { ctx: options.ctx }),
     }))
   })
   await act(async () => { await Promise.resolve() })
@@ -68,10 +72,9 @@ async function mount(options: {
   }
 }
 
-/** The suggest button (aria-label carries the localized copy; default en). */
+/** The message box's generate button (independent of the active locale). */
 function suggestButton(container: HTMLElement): HTMLButtonElement {
-  // Prefix match: the label gains a model suffix once one resolves.
-  const button = container.querySelector<HTMLButtonElement>('button[aria-label^="Generate commit message"]')
+  const button = container.querySelector<HTMLButtonElement>('[data-message-box] button')
   if (button === null) throw new Error('the suggest button is missing')
   return button
 }
@@ -82,7 +85,31 @@ function commitInput(container: HTMLElement): HTMLTextAreaElement {
   return input
 }
 
-afterEach(() => { vi.restoreAllMocks() })
+/** A Git lens context whose service snapshot carries the Git card's settings blob. */
+function settingsContext(): {
+  ctx: Context
+  blob: Record<string, unknown>
+} {
+  const blob: Record<string, unknown> = {}
+  const service = {
+    fileIcon: () => null,
+    folderIcon: () => null,
+    getSnapshot: () => ({ prefs: { pluginSettings: { git: blob } } }),
+  }
+  const ctx = {
+    get: (name: string) => (name === 'betterSidebar' ? service : undefined),
+  } as unknown as Context
+  return { ctx, blob }
+}
+
+function useLocale(active: string): void {
+  attachLocale({ getSnapshot: () => ({ active }) })
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  attachLocale(undefined)
+})
 
 describe('GitLens commit-message suggestion', () => {
   it('fills the commit box with the host-generated message', async () => {
@@ -204,6 +231,46 @@ describe('GitLens commit-message suggestion', () => {
     try {
       await act(async () => { await Promise.resolve() })
       expect(suggestButton(container).title).toBe('Generate commit message (using deepseek/deepseek-chat)')
+    } finally {
+      unmount()
+    }
+  })
+
+  it('uses a pinned commit language over the panel locale and follows it for auto', async () => {
+    const suggest = vi.spyOn(api, 'gitSuggestMessage')
+      .mockResolvedValue({ message: 'fix: guard the empty diff', provider: 'deepseek', model: 'deepseek-chat' })
+    useLocale('zh-CN')
+    const { ctx, blob } = settingsContext()
+    blob.commitLanguage = 'en'
+    const { container, unmount } = await mount({ ctx })
+    try {
+      await act(async () => { suggestButton(container).click() })
+      await act(async () => { await Promise.resolve() })
+      expect(suggest.mock.calls[0]?.[1]).toBe('en')
+
+      blob.commitLanguage = 'auto'
+      await act(async () => { suggestButton(container).click() })
+      await act(async () => { await Promise.resolve() })
+      expect(suggest.mock.calls.at(-1)?.[1]).toBe('zh')
+    } finally {
+      unmount()
+    }
+  })
+
+  it('re-reads the language preference for each suggestion and follows the locale for auto', async () => {
+    const suggest = vi.spyOn(api, 'gitSuggestMessage')
+      .mockResolvedValue({ message: 'fix: guard the empty diff', provider: 'deepseek', model: 'deepseek-chat' })
+    useLocale('en-US')
+    const { ctx, blob } = settingsContext()
+    blob.commitLanguage = 'zh'
+    const { container, unmount } = await mount({ ctx })
+    try {
+      for (const [stored, expected] of [['zh', 'zh'], ['auto', 'en'], ['klingon', 'en']] as const) {
+        blob.commitLanguage = stored
+        await act(async () => { suggestButton(container).click() })
+        await act(async () => { await Promise.resolve() })
+        expect(suggest.mock.calls.at(-1)?.[1]).toBe(expected)
+      }
     } finally {
       unmount()
     }

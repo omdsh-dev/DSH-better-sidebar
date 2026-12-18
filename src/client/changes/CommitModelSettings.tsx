@@ -13,16 +13,30 @@
  *
  * The value lives in the descriptor's own plugin-settings blob
  * (`pluginSettings.git.commitModel`); empty/absent means "follow".
+ *
+ * The same panel hosts the commit-message language preference
+ * (`pluginSettings.git.commitLanguage`: auto / zh / en).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, type GitModelCatalog } from '../shell/api.ts'
 import { t } from '../locales/index.ts'
 import type { SidebarSettingsRenderProps } from '../service.ts'
-import { Menu, Notice, SettingRow, TextInput, ToggleSwitch } from '../ui/index.ts'
+import { Menu, Notice, SelectMenu, SettingRow, TextInput, ToggleSwitch } from '../ui/index.ts'
 import css from './changes.module.css'
 
 /** The plugin-owned setting key (mirrored host-side in src/index.ts). */
 export const COMMIT_MODEL_SETTING_KEY = 'commitModel'
+
+/** The plugin-owned setting key for commit message language preference. */
+export const COMMIT_LANG_SETTING_KEY = 'commitLanguage'
+
+/** Valid commit language values. */
+export type CommitLanguagePref = 'auto' | 'zh' | 'en'
+
+/** Validate one stored language value; unknown/absent falls back to 'auto'. */
+export function parseCommitLanguage(value: unknown): CommitLanguagePref {
+  return value === 'zh' || value === 'en' ? value : 'auto'
+}
 
 /** Cap of the filtered candidate list (a huge catalog stays scrollable). */
 const OPTION_LIMIT = 40
@@ -89,6 +103,8 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
   const [query, setQuery] = useState('')
   const [invalid, setInvalid] = useState(false)
   const [open, setOpen] = useState(false)
+  // Language preference: 'auto' follows system locale, 'zh'/'en' forces that language
+  const langValue = parseCommitLanguage(pluginSettings[COMMIT_LANG_SETTING_KEY])
 
   useEffect(() => {
     if (sessionId === undefined) return
@@ -172,7 +188,7 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
 
   return (
     <div className={css.commitModel}>
-      <SettingRow label={t('commitModelTitle')}>
+      <SettingRow label={t('commitModelTitle')} className={css.commitSettingRow}>
         <span>{t('commitModelFollow')}</span>
         <ToggleSwitch aria-label={t('commitModelFollow')} checked={follow}
           onChange={next => {
@@ -244,6 +260,19 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
         <Notice kind="hint" tone="inline">{t('commitModelEmpty')}</Notice>
       )}
       {error !== null && <Notice kind="error" tone="inline">{error}</Notice>}
+      {/* Language preference: auto follows the system locale; zh / en pin it. */}
+      <SettingRow label={t('commitLangTitle')} description={t('commitLangDesc')} className={css.commitSettingRow}>
+        <SelectMenu
+          ariaLabel={t('commitLangTitle')}
+          value={langValue}
+          options={[
+            { value: 'auto', label: t('commitLangAuto') },
+            { value: 'zh', label: t('commitLangZh') },
+            { value: 'en', label: t('commitLangEn') },
+          ]}
+          onChange={(next) => { updatePluginSetting(COMMIT_LANG_SETTING_KEY, next) }}
+        />
+      </SettingRow>
     </div>
   )
 }

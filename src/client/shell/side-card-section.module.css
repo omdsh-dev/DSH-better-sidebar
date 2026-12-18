@@ -239,16 +239,9 @@
 .suffix { font-size: 12px; color: var(--dsw-alias-label-secondary); }
 .cssTextArea { width: 100%; min-height: 120px; font-family: var(--ds-font-family-code, monospace); resize: vertical; }
 .popupDialog.popupDialog {
-  max-height: 100%;
-  gap: var(--ds-sidebar-space-4);
-  background: var(--dsw-alias-bg-layer-1);
-  width: min(calc(var(--ds-sidebar-content-width) + var(--ds-sidebar-gutter) * 2), 100%);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 6px;
-  box-shadow: none;
+  /* Keep the shared Dialog chrome and `size="md"` width; only expose the
+     container so the feature rows can still collapse on narrow dialogs. */
   container: sidebar-settings-dialog / inline-size;
-  font-size: 13px;
-  line-height: 20px;
 }
 .popupRows {
   display: flex;
@@ -426,7 +419,7 @@
   overscroll-behavior: contain;
 }
 .dialogContent > div:first-child > h2 { font-size: 14px; line-height: 20px; }
-@container sidebar-settings-dialog (max-width: 560px) {
+@container sidebar-settings-dialog (max-width: 480px) {
   .popupRow { flex-direction: column; align-items: stretch; }
   .popupRow > :last-child { max-width: 100%; width: 100%; justify-content: flex-start; }
   .openWithEditorRow { grid-template-columns: minmax(0, 1fr) auto; }

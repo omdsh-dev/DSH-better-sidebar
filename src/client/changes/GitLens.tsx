@@ -22,6 +22,7 @@ import { usePolling } from '../shell/use-polling.ts'
 import { baseName, relativeTo } from '../explorer/paths.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
 import { isZh, t } from '../locales/index.ts'
+import { parseCommitLanguage } from './CommitModelSettings.tsx'
 import { GitGraphSection, type GraphDetailsSelection } from './GitGraphSection.tsx'
 import { GraphBranchPicker, type GraphBranchValue } from './GraphBranchPicker.tsx'
 import type { SidebarDiffRef } from '../shell/state.ts'
@@ -454,6 +455,15 @@ export function GitLens(props: GitLensProps) {
     service === undefined ? builtinFolderIcon(14) : service.folderIcon(path, open, 14)
   ), [service])
 
+  /** The prompt language for the next suggestion: the Git card preference,
+   *  read at click time so changing it applies without remounting this
+   *  kept-mounted tab; `auto` follows the sidebar's active locale. */
+  const commitPromptLanguage = (): 'zh' | 'en' => {
+    const stored = service?.getSnapshot().prefs.pluginSettings.git?.commitLanguage
+    const preference = parseCommitLanguage(stored)
+    return preference === 'auto' ? (isZh() ? 'zh' : 'en') : preference
+  }
+
   const [worktrees, setWorktrees] = useState<GitWorktree[]>([])
   const [selectedWorktree, setSelectedWorktree] = useState<string | undefined>()
   const [repoRoot, setRepoRoot] = useState<string | undefined>()
@@ -884,7 +894,7 @@ export function GitLens(props: GitLensProps) {
     setSuggesting(true)
     setActionError(null)
     try {
-      const { message } = await api.gitSuggestMessage(gitScopeNow(), isZh() ? 'zh' : 'en', selectedWorktree)
+      const { message } = await api.gitSuggestMessage(gitScopeNow(), commitPromptLanguage(), selectedWorktree)
       if (generation === scopeGen.current) writeDraft(message)
     } catch (reason) {
       if (generation !== scopeGen.current) return

@@ -13,6 +13,7 @@ import { CommitModelSettings } from '../../src/client/changes/CommitModelSetting
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 import { api, type GitModelCatalog } from '../../src/client/shell/api.ts'
 import type { BetterSidebarService } from '../../src/client/service.ts'
+import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
@@ -32,10 +33,12 @@ const CATALOG: GitModelCatalog = {
 async function mount(pluginSettings: Record<string, unknown>): Promise<{
   container: HTMLElement
   writes: unknown[]
+  settingWrites: Array<{ key: string; value: unknown }>
   unmount: () => void
 }> {
   vi.spyOn(api, 'gitModels').mockResolvedValue(CATALOG)
   const writes: unknown[] = []
+  const settingWrites: Array<{ key: string; value: unknown }> = []
   const store = createSidebarStore()
   store.setSession('session')
   const container = document.createElement('div')
@@ -47,7 +50,10 @@ async function mount(pluginSettings: Record<string, unknown>): Promise<{
       service: {} as unknown as BetterSidebarService,
       prefs: store.getPrefs(),
       pluginSettings,
-      updatePluginSetting: (_key: string, value: unknown) => { writes.push(value) },
+      updatePluginSetting: (key: string, value: unknown) => {
+        writes.push(value)
+        settingWrites.push({ key, value })
+      },
       close: () => {},
     }))
   })
@@ -56,6 +62,7 @@ async function mount(pluginSettings: Record<string, unknown>): Promise<{
   return {
     container,
     writes,
+    settingWrites,
     unmount: () => {
       act(() => { root.unmount() })
       container.remove()
@@ -73,6 +80,14 @@ function followSwitch(container: HTMLElement): HTMLButtonElement {
   const box = container.querySelector<HTMLButtonElement>('button[role="switch"]')
   if (box === null) throw new Error('the follow switch is missing')
   return box
+}
+
+function languageTrigger(container: HTMLElement): HTMLButtonElement {
+  const trigger = container.querySelector<HTMLButtonElement>(
+    `button[aria-haspopup="menu"][aria-label="${t('commitLangTitle')}"]`,
+  )
+  if (trigger === null) throw new Error('the commit language selector is missing')
+  return trigger
 }
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -180,6 +195,41 @@ describe('CommitModelSettings', () => {
       expect(writes.at(-1)).toBe('')
     } finally {
       unmount()
+    }
+  })
+
+  it('defaults the commit language to auto and persists the picked option', async () => {
+    const { container, settingWrites, unmount } = await mount({})
+    try {
+      const trigger = languageTrigger(container)
+      expect(trigger.textContent).toContain(t('commitLangAuto'))
+      expect(container.querySelector('select')).toBeNull()
+
+      await act(async () => { trigger.click() })
+      const option = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+        .find(row => row.textContent?.includes(t('commitLangZh')))
+      if (option === undefined) throw new Error('the Chinese option is missing')
+      await act(async () => { option.click() })
+      await act(async () => { await Promise.resolve() })
+
+      expect(settingWrites).toEqual([{ key: 'commitLanguage', value: 'zh' }])
+    } finally {
+      unmount()
+    }
+  })
+
+  it('shows a stored language and falls back to auto for an unknown value', async () => {
+    const first = await mount({ commitLanguage: 'en' })
+    try {
+      expect(languageTrigger(first.container).textContent).toContain(t('commitLangEn'))
+    } finally {
+      first.unmount()
+    }
+    const second = await mount({ commitLanguage: 'klingon' })
+    try {
+      expect(languageTrigger(second.container).textContent).toContain(t('commitLangAuto'))
+    } finally {
+      second.unmount()
     }
   })
 })
