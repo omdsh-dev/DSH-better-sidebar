@@ -60,6 +60,20 @@ const canCreateSymlink = (() => {
   }
 })()
 
+/** Directory links/junctions may be created without elevation on Windows. */
+const canCreateDirLink = (() => {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-sidebar-link-probe-'))
+  try {
+    mkdirSync(join(dir, 'target'))
+    symlinkSync(join(dir, 'target'), join(dir, 'link'), process.platform === 'win32' ? 'junction' : 'dir')
+    return true
+  } catch {
+    return false
+  } finally {
+    removeTree(dir)
+  }
+})()
+
 interface FakeContext {
   connection: { admit: () => ({ peer: null }) }
   webServer: {
@@ -1410,6 +1424,37 @@ describe('session cwd resolution over the API route', () => {
       const route = mount({ sessions: { get: () => ({ header: { cwd: workspace } }) } })
       const tree = await invoke(route, 'fs.tree', { sessionId: 'security', path: join(workspace, 'missing') })
       expect(tree).toMatchObject({ ok: false, status: 400, error: { code: 'fs-error' } })
+    } finally {
+      removeTree(root)
+    }
+  })
+
+  it.skipIf(!canCreateDirLink)('fs.realpath canonicalizes relative and linked paths and falls back on a missing target', async () => {
+    const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-sidebar-fs-realpath-')))
+    const workspace = join(root, 'workspace')
+    const mirror = join(root, 'mirror')
+    mkdirSync(join(mirror, 'docs'), { recursive: true })
+    writeFileSync(join(mirror, 'docs', 'x.html'), 'x')
+    mkdirSync(workspace)
+    try {
+      symlinkSync(join(mirror, 'docs'), join(workspace, 'docs'), process.platform === 'win32' ? 'junction' : 'dir')
+      const route = mount({ sessions: { get: () => ({ header: { cwd: workspace } }) } })
+      const canonical = join(mirror, 'docs', 'x.html')
+      // The row path is session-relative and reaches through a junction:
+      // the host resolves it against the session cwd and returns realpath.
+      const relative = await invoke(route, 'fs.realpath', { sessionId: 's-realpath', path: 'docs/x.html' })
+      expect(relative.ok).toBe(true)
+      expect(relative.value).toEqual({ path: canonical })
+      // A path that is already absolute still gets its junction segment resolved.
+      const absolute = await invoke(route, 'fs.realpath', { sessionId: 's-realpath', path: join(workspace, 'docs', 'x.html') })
+      expect(absolute.ok).toBe(true)
+      expect(absolute.value).toEqual({ path: canonical })
+      expect(canonical).not.toBe(join(workspace, 'docs', 'x.html'))
+      // A missing target cannot be canonicalized: the lexical resolution is
+      // returned so the caller keeps its existing failure path.
+      const missing = await invoke(route, 'fs.realpath', { sessionId: 's-realpath', path: 'missing/file.txt' })
+      expect(missing.ok).toBe(true)
+      expect(missing.value).toEqual({ path: join(workspace, 'missing', 'file.txt') })
     } finally {
       removeTree(root)
     }
