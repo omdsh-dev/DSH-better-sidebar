@@ -9,7 +9,7 @@
  */
 import { useMemo, useState } from 'react'
 import { relativeTime, t } from '../locales/index.ts'
-import type { FileOp, FileOpKind } from './ops.ts'
+import { fileOpId, type FileOp, type FileOpKind } from './ops.ts'
 import { formatBytes } from '../diff/rows.ts'
 import { Chip, Notice, StatusBadge } from '../ui/index.ts'
 import css from './changes.module.css'
@@ -27,7 +27,7 @@ export interface SessionLensProps {
   loadError: boolean
   /** Preview one op in the shared bottom pane. */
   onPreview: (path: string, op: FileOp) => void
-  /** The op currently previewed (row highlight); null when the pane is closed. */
+  /** The op row currently previewed (row highlight); null when the pane is closed. */
   selectedCallId: string | null
 }
 
@@ -51,7 +51,7 @@ export function SessionLens({ ops, loadError, onPreview, selectedCallId }: Sessi
     const sizes = new Map<string, string>()
     for (const op of ops) {
       if (op.kind !== 'read' && !op.isError) {
-        sizes.set(op.callId, formatBytes(new Blob([op.edit?.newString ?? op.content ?? '']).size))
+        sizes.set(fileOpId(op), formatBytes(new Blob([op.edit?.newString ?? op.content ?? '']).size))
       }
     }
     return sizes
@@ -81,12 +81,12 @@ export function SessionLens({ ops, loadError, onPreview, selectedCallId }: Sessi
         {filteredOps.map(op => (
           <button
             type="button"
-            key={op.callId}
+            key={fileOpId(op)}
             className={css.opRow}
             data-op-kind={op.kind}
             data-op-error={op.isError ? 'true' : undefined}
-            data-selected={selectedCallId === op.callId ? 'true' : undefined}
-            aria-pressed={selectedCallId === op.callId}
+            data-selected={selectedCallId === fileOpId(op) ? 'true' : undefined}
+            aria-pressed={selectedCallId === fileOpId(op)}
             onClick={() => { onPreview(op.path, op) }}
           >
             <StatusBadge tone={op.kind}>{t(KIND_LABEL[op.kind])}</StatusBadge>
@@ -94,9 +94,9 @@ export function SessionLens({ ops, loadError, onPreview, selectedCallId }: Sessi
             {op.isError && <span className={css.opFlagError}>{t('changesError')}</span>}
             <span className={css.filePath} title={op.path}>{op.path}</span>
             <span className={css.opMeta}>
-              {opSizes.get(op.callId) !== undefined && (
+              {opSizes.get(fileOpId(op)) !== undefined && (
                 <span className={css.opSize}>
-                  {opSizes.get(op.callId)}
+                  {opSizes.get(fileOpId(op))}
                 </span>
               )}
               <span className={css.opTime}>{relativeTime(new Date(op.time).toISOString())}</span>
