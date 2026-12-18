@@ -1,18 +1,14 @@
 /**
- * Live preview for markdown: one pane, rendered in place, source only where the
- * caret is (Typora / Obsidian's "live preview").
+ * Live preview for markdown: one pane, rendered like the preview, source only
+ * where the caret is (Typora / Obsidian's "live preview").
  *
- * The editor never stops being an editor — this is a decoration layer, not a
- * second renderer. Markdown STRUCTURE is styled inline (heading sizes, list
- * dots, quote bars, code blocks, tables) and the syntax marks around inline
- * spans (`**`, `_`, `` ` ``, `~~`, `>`, `#`) are hidden, except on the lines
- * the caret touches: there the raw markdown comes back so it stays editable.
- * Nothing is replaced by a different document, so undo, selection, search and
- * the git gutter all keep working.
- *
- * Deliberately NOT handled here: links and images (they need the page's media
- * base and the host's navigation policy; the rendered preview already owns
- * that surface) — their source stays visible.
+ * The editor never stops being an editor. This is a decoration layer over the
+ * same CodeMirror document: source lines that are not touched by the caret are
+ * dressed with the preview's typography and widgets (headings, paragraphs,
+ * lists, task boxes, blockquotes, links, images, rules, GFM tables and fenced
+ * code blocks). The lines the caret or selection touches show their Markdown
+ * source so they stay editable. Nothing is replaced by a different document,
+ * so undo, selection, search, saving and the git gutter keep working.
  */
 import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { Compartment, StateField } from '@codemirror/state'
@@ -24,6 +20,12 @@ import css from './editor.module.css'
 /** The lezer node type without adding `@lezer/common` as a direct dependency
  *  (it is a transitive type of the CodeMirror language package). */
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode']
+
+/** Per-editor capabilities the widgets need (image paths, copy button copy). */
+export interface LivePreviewOptions {
+  resolveImage?: (destination: string) => string | undefined
+  copyLabel?: string
+}
 
 /** A stylesheet class by name. CSS Modules arrive as an index signature under
  *  `noUncheckedIndexedAccess`, so the lookup reads `string | undefined`; the
@@ -98,6 +100,24 @@ function markSpans(node: SyntaxNode): { from: number; to: number }[] {
     child = child.nextSibling
   }
   return spans
+}
+
+/** The previous line that has visible text (skipping blank separator lines). */
+function previousNonBlankLine(state: EditorState, lineNumber: number): { number: number; from: number; to: number; text: string } | null {
+  for (let n = lineNumber - 1; n >= 1; n -= 1) {
+    const line = state.doc.line(n)
+    if (line.text.trim() !== '') return line
+  }
+  return null
+}
+
+/** Whether a source line is a horizontal rule (the block before a heading). */
+const RULE_LINE = /^\s*([-*_])(\s*\1){2,}\s*$/
+
+function resolveImageSource(destination: string, resolve: ((destination: string) => string | undefined) | undefined): string | undefined {
+  const trimmed = destination.trim().replace(/^<|>$/g, '')
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return resolve?.(trimmed)
 }
 
 class BulletWidget extends WidgetType {
@@ -195,16 +215,20 @@ function parseTable(source: string): ParsedTable | null {
   return { header, rows, aligns }
 }
 
-/** Basic inline markdown inside a cell: `**bold**`, `*em*`, `` `code` ``. */
+/** Basic inline markdown inside a cell: `**bold**`, `*em*`, `~~del~~`, `` `code` ``. */
 function inlineInto(target: HTMLElement, text: string): void {
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
+  const pattern = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|`[^`]+`)/g
   let last = 0
   for (const match of text.matchAll(pattern)) {
     const at = match.index ?? 0
     if (at > last) target.appendChild(document.createTextNode(text.slice(last, at)))
     const token = match[0]
-    const el = document.createElement(token.startsWith('**') ? 'strong' : token.startsWith('`') ? 'code' : 'em')
-    el.textContent = token.replace(/^\*\*|\*\*$/g, '').replace(/^[`*]|[`*]$/g, '')
+    const el = document.createElement(
+      token.startsWith('**') ? 'strong'
+        : token.startsWith('~~') ? 'del'
+          : token.startsWith('`') ? 'code' : 'em',
+    )
+    el.textContent = token.replace(/^\*\*|\*\*$/g, '').replace(/^~~|~~$/g, '').replace(/^[`*]|[`*]$/g, '')
     target.appendChild(el)
     last = at + token.length
   }
@@ -227,7 +251,8 @@ class TableWidget extends WidgetType {
     const parsed = parseTable(this.source)
     if (parsed === null) return wrap
     const table = document.createElement('table')
-    table.className = styleOf('mdliveTable')
+    const fill = parsed.header.length < 4
+    table.className = `${styleOf('mdliveTable')}${fill ? ` ${styleOf('mdliveTableFill')}` : ''}`
     const head = document.createElement('thead')
     const headRow = document.createElement('tr')
     parsed.header.forEach((cell, index) => {
@@ -271,14 +296,158 @@ class TableWidget extends WidgetType {
   }
 }
 
+interface ParsedFence {
+  lang: string
+  code: string
+}
+
+/** Parse a fenced code block (or an indented code block) into its info and body. */
+function parseFence(source: string): ParsedFence {
+  const lines = source.split('\n')
+  const openMatch = /^\s*(`{3,}|~{3,})\s*([^`\s]*)/.exec(lines[0] ?? '')
+  if (openMatch === null) {
+    // Indented code block: strip one four-space level (or a tab) from every line.
+    const code = lines.map(line => line.replace(/^(?: {4}|\t)/, '')).join('\n')
+    return { lang: '', code }
+  }
+  const fence = openMatch[1] ?? '```'
+  const lang = openMatch[2] ?? ''
+  let end = lines.length
+  for (let i = lines.length - 1; i > 0; i -= 1) {
+    const trimmed = (lines[i] ?? '').trim()
+    if (trimmed.startsWith(fence.slice(0, 3)) && trimmed.replaceAll(fence[0] ?? '`', '') === '') {
+      end = i
+      break
+    }
+  }
+  return { lang, code: lines.slice(1, end).join('\n') }
+}
+
+/** A rendered fenced code block styled like the preview; clicking it drops the
+ *  caret onto the block so editing happens on the source lines. */
+class CodeWidget extends WidgetType {
+  constructor(readonly source: string, readonly at: number, readonly copyLabel: string) {
+    super()
+  }
+
+  eq(other: CodeWidget): boolean {
+    return other.source === this.source && other.at === this.at && other.copyLabel === this.copyLabel
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const parsed = parseFence(this.source)
+    const wrap = document.createElement('div')
+    wrap.className = styleOf('mdliveCodeBlock')
+    const header = document.createElement('div')
+    header.className = styleOf('mdliveCodeHeader')
+    const lang = document.createElement('span')
+    lang.className = styleOf('mdliveCodeLang')
+    lang.textContent = parsed.lang || 'text'
+    const actions = document.createElement('div')
+    actions.className = styleOf('mdliveCodeActions')
+    const copy = document.createElement('button')
+    copy.type = 'button'
+    copy.className = styleOf('mdliveCodeAction')
+    copy.setAttribute('aria-label', this.copyLabel)
+    copy.title = this.copyLabel
+    copy.textContent = '⧉'
+    copy.addEventListener('mousedown', (event) => { event.preventDefault() })
+    copy.addEventListener('click', (event) => {
+      event.preventDefault()
+      void navigator.clipboard?.writeText(parsed.code)
+    })
+    actions.appendChild(copy)
+    header.append(lang, actions)
+    const pre = document.createElement('pre')
+    pre.className = styleOf('mdliveCodePre')
+    const code = document.createElement('code')
+    code.textContent = parsed.code
+    pre.appendChild(code)
+    wrap.append(header, pre)
+    wrap.addEventListener('mousedown', (event) => {
+      if ((event.target as HTMLElement | null)?.closest('button') !== null) return
+      event.preventDefault()
+      view.dispatch({ selection: { anchor: this.at } })
+      view.focus()
+    })
+    return wrap
+  }
+
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
+/** A markdown image rendered from its resolved destination, or its alt text
+ *  when the destination cannot be resolved safely. */
+class ImageWidget extends WidgetType {
+  constructor(readonly src: string | undefined, readonly alt: string, readonly raw: string) {
+    super()
+  }
+
+  eq(other: ImageWidget): boolean {
+    return other.src === this.src && other.alt === this.alt && other.raw === this.raw
+  }
+
+  toDOM(): HTMLElement {
+    if (this.src === undefined) {
+      const fallback = document.createElement('span')
+      fallback.className = styleOf('mdliveImageAlt')
+      fallback.textContent = this.alt
+      return fallback
+    }
+    const image = document.createElement('img')
+    image.className = styleOf('mdliveImage')
+    image.src = this.src
+    image.alt = this.alt
+    image.loading = 'lazy'
+    return image
+  }
+
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
+/** A horizontal rule rendered like the preview's 0.5px line; clicking it moves
+ *  the caret to its source line. */
+class RuleWidget extends WidgetType {
+  constructor(readonly at: number) {
+    super()
+  }
+
+  eq(other: RuleWidget): boolean {
+    return other.at === this.at
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const box = document.createElement('div')
+    box.className = styleOf('mdliveHrBox')
+    const rule = document.createElement('hr')
+    rule.className = styleOf('mdliveHr')
+    box.appendChild(rule)
+    box.addEventListener('mousedown', (event) => {
+      event.preventDefault()
+      view.dispatch({ selection: { anchor: this.at } })
+      view.focus()
+    })
+    return box
+  }
+
+  ignoreEvent(): boolean {
+    return false
+  }
+}
+
 /** Build the decoration set for the whole document.
  *
- *  A StateField (not a ViewPlugin) is required: the rendered table is a BLOCK
- *  widget, and CodeMirror refuses block decorations from plugins — the whole
- *  set is dropped and nothing renders. The whole document is walked rather than
- *  the viewport for the same reason (a state field has no viewport), so the
- *  document is parsed eagerly up to a small time budget first. */
-function build(state: EditorState): DecorationSet {
+ *  A StateField (not a ViewPlugin) is required: rendered tables, fenced code
+ *  blocks and rules are BLOCK widgets, and CodeMirror refuses block decorations
+ *  from plugins — the whole set is dropped and nothing renders. The whole
+ *  document is walked rather than the viewport for the same reason (a state
+ *  field has no viewport), so the document is parsed eagerly up to a small time
+ *  budget first. */
+function build(state: EditorState, options: LivePreviewOptions): DecorationSet {
   if (state.doc.lines > LIVE_MAX_LINES) return Decoration.none
   ensureSyntaxTree(state, state.doc.length, 60)
   const active = activeLines(state)
@@ -289,6 +458,9 @@ function build(state: EditorState): DecorationSet {
   // One line can carry several classes (a fence inside a quote); the same
   // class twice on the same line is never wanted.
   const lined = new Set<string>()
+  /** Ranges replaced by block widgets or shown as verbatim code source: blank
+   *  separator lines inside them must not be collapsed. */
+  const covered: { from: number; to: number }[] = []
 
   const addLines = (from: number, to: number, cls: string): void => {
     const last = state.doc.lineAt(to).to
@@ -313,33 +485,102 @@ function build(state: EditorState): DecorationSet {
       const heading = /^(?:ATX|Setext)Heading([1-6])$/.exec(name)
       const level = heading?.[1]
       if (level !== undefined) {
-        addLines(node.from, node.to, headingClass(level))
+        const first = state.doc.lineAt(node.from)
+        if (name.startsWith('Setext')) {
+          ranges.push(lineClass(headingClass(level)).range(first.from))
+        } else {
+          addLines(node.from, node.to, headingClass(level))
+        }
+        const prev = previousNonBlankLine(state, first.number)
+        if (prev !== null && !RULE_LINE.test(prev.text)) {
+          ranges.push(lineClass(styleOf('mdliveHeadingSpaced')).range(first.from))
+        }
         return
       }
       if (name === 'HeaderMark') {
-        if (!touches(state, active, node.from, node.to)) ranges.push(HIDDEN.range(node.from, node.to))
+        if (!touches(state, active, node.from, node.to)) {
+          let end = node.to
+          if (end < state.doc.length && state.doc.sliceString(end, end + 1) === ' ') end += 1
+          ranges.push(HIDDEN.range(node.from, end))
+        }
         return
       }
-      if (name === 'Emphasis' || name === 'StrongEmphasis' || name === 'Strikethrough' || name === 'InlineCode') {
+      if (name === 'InlineCode') {
+        const tree = node.node
+        const span = inner(tree)
+        if (span.to > span.from) ranges.push(markClass(styleOf('mdliveCode')).range(span.from, span.to))
+        if (!touches(state, active, node.from, node.to)) {
+          for (const mark of markSpans(tree)) ranges.push(HIDDEN.range(mark.from, mark.to))
+        }
+        // Inline code has no nested markdown; skipping its CodeMark children
+        // keeps them from being styled like a code-fence delimiter.
+        return false
+      }
+      if (name === 'Emphasis' || name === 'StrongEmphasis' || name === 'Strikethrough') {
         // `enter` hands over a lightweight ref; only `.node` carries children.
         const tree = node.node
         const span = inner(tree)
         const cls = name === 'StrongEmphasis' ? styleOf('mdliveStrong')
           : name === 'Emphasis' ? styleOf('mdliveEm')
-            : name === 'Strikethrough' ? styleOf('mdliveStrike')
-              : styleOf('mdliveCode')
+            : styleOf('mdliveStrike')
         if (span.to > span.from) ranges.push(markClass(cls).range(span.from, span.to))
         if (!touches(state, active, node.from, node.to)) {
           for (const mark of markSpans(tree)) ranges.push(HIDDEN.range(mark.from, mark.to))
         }
         return
       }
+      if (name === 'Link') {
+        if (touches(state, active, node.from, node.to)) return false
+        const tree = node.node
+        const marks: { from: number; to: number }[] = []
+        let url: { from: number; to: number } | undefined
+        for (let child = tree.firstChild; child !== null; child = child.nextSibling) {
+          if (child.name === 'URL') url = { from: child.from, to: child.to }
+          else if (child.name === 'LinkMark') marks.push({ from: child.from, to: child.to })
+        }
+        const start = marks[0]?.to ?? node.from
+        const end = marks[1]?.from ?? url?.from ?? node.to
+        if (end > start) ranges.push(markClass(styleOf('mdliveLink')).range(start, end))
+        for (const mark of marks) ranges.push(HIDDEN.range(mark.from, mark.to))
+        if (url !== undefined) ranges.push(HIDDEN.range(url.from, url.to))
+        return false
+      }
+      if (name === 'URL') {
+        if (!touches(state, active, node.from, node.to)) {
+          ranges.push(markClass(styleOf('mdliveLink')).range(node.from, node.to))
+        }
+        return
+      }
+      if (name === 'Image') {
+        if (touches(state, active, node.from, node.to)) return false
+        const tree = node.node
+        const marks: { from: number; to: number }[] = []
+        let url: { from: number; to: number } | undefined
+        for (let child = tree.firstChild; child !== null; child = child.nextSibling) {
+          if (child.name === 'URL') url = { from: child.from, to: child.to }
+          else if (child.name === 'LinkMark') marks.push({ from: child.from, to: child.to })
+        }
+        if (url === undefined) return false
+        const altStart = marks[0]?.to ?? node.from
+        const altEnd = marks[1]?.from ?? url.from
+        const alt = state.doc.sliceString(altStart, altEnd)
+        const destination = state.doc.sliceString(url.from, url.to)
+        const src = resolveImageSource(destination, options.resolveImage)
+        if (node.to > node.from) {
+          ranges.push(Decoration.replace({ widget: new ImageWidget(src, alt, destination) }).range(node.from, node.to))
+        }
+        return false
+      }
       if (name === 'Blockquote') {
         addLines(node.from, node.to, styleOf('mdliveQuote'))
         return
       }
       if (name === 'QuoteMark') {
-        if (!touches(state, active, node.from, node.to)) ranges.push(HIDDEN.range(node.from, node.to))
+        if (!touches(state, active, node.from, node.to)) {
+          let end = node.to
+          if (end < state.doc.length && state.doc.sliceString(end, end + 1) === ' ') end += 1
+          ranges.push(HIDDEN.range(node.from, end))
+        }
         return
       }
       if (name === 'ListMark') {
@@ -359,24 +600,49 @@ function build(state: EditorState): DecorationSet {
         return
       }
       if (name === 'HorizontalRule') {
-        if (!touches(state, active, node.from, node.to)) {
+        if (touches(state, active, node.from, node.to)) return
+        const line = state.doc.lineAt(node.from)
+        const lastLine = state.doc.lineAt(node.to)
+        if (line.from === node.from && lastLine.to === node.to) {
+          ranges.push(Decoration.replace({ widget: new RuleWidget(node.from), block: true }).range(node.from, node.to))
+          covered.push({ from: node.from, to: node.to })
+        } else {
           ranges.push(HIDDEN.range(node.from, node.to))
           addLines(node.from, node.to, styleOf('mdliveRule'))
         }
         return
       }
       if (name === 'FencedCode' || name === 'CodeBlock') {
+        if (touches(state, active, node.from, node.to)) {
+          covered.push({ from: node.from, to: node.to })
+          addLines(node.from, node.to, styleOf('mdliveFence'))
+          return
+        }
+        const line = state.doc.lineAt(node.from)
+        const lastLine = state.doc.lineAt(node.to)
+        if (line.from === node.from && lastLine.to === node.to) {
+          const source = state.doc.sliceString(node.from, node.to)
+          ranges.push(Decoration.replace({
+            widget: new CodeWidget(source, node.from, options.copyLabel ?? 'Copy'),
+            block: true,
+          }).range(node.from, node.to))
+          covered.push({ from: node.from, to: node.to })
+          return false
+        }
         addLines(node.from, node.to, styleOf('mdliveFence'))
         return
       }
       if (name === 'CodeMark' || name === 'CodeInfo') {
-        // The fence itself stays visible (it is the block's handle); it is only
-        // dimmed so the code inside reads as the content.
+        // Only reached inside a code block that is being edited (the caret is
+        // inside it): dim the fence so the code reads as the content.
         ranges.push(markClass(styleOf('mdliveFenceMark')).range(node.from, node.to))
         return
       }
       if (name === 'Table') {
-        if (touches(state, active, node.from, node.to)) return
+        if (touches(state, active, node.from, node.to)) {
+          covered.push({ from: node.from, to: node.to })
+          return false
+        }
         const source = state.doc.sliceString(node.from, node.to)
         const line = state.doc.lineAt(node.from)
         // A block widget must start and end on line boundaries: replace the
@@ -387,40 +653,59 @@ function build(state: EditorState): DecorationSet {
           widget: new TableWidget(source, node.from),
           block: true,
         }).range(node.from, node.to))
+        covered.push({ from: node.from, to: node.to })
+        return false
       }
     },
   })
+
+  // Blank separator lines shrink to the preview's block gap (16px) while the
+  // caret is elsewhere; the line the caret sits on keeps its normal height.
+  // Lines inside rendered blocks or verbatim code source are left alone.
+  covered.sort((a, b) => a.from - b.from)
+  let coverIndex = 0
+  for (let n = 1; n <= state.doc.lines; n += 1) {
+    const line = state.doc.line(n)
+    while (coverIndex < covered.length && covered[coverIndex]!.to < line.from) coverIndex += 1
+    const inside = coverIndex < covered.length
+      && covered[coverIndex]!.from <= line.from
+      && covered[coverIndex]!.to >= line.to
+    if (inside || active.has(n) || line.text.trim() !== '') continue
+    const key = `${styleOf('mdliveBlank')}:${line.from}`
+    if (lined.has(key)) continue
+    lined.add(key)
+    ranges.push(lineClass(styleOf('mdliveBlank')).range(line.from))
+  }
 
   // `true` = sort before building: the tree walk visits parents and children
   // out of position order, and line decorations tie with inline ones.
   return Decoration.set(ranges, true)
 }
 
-const liveField = StateField.define<DecorationSet>({
-  create: state => build(state),
-  update: (value, tr) => {
-    if (tr.docChanged || tr.selection !== undefined) return build(tr.state)
-    // A background parse pass can finish between keystrokes: the tree object
-    // changes without the document, and the decorations built from the older
-    // tree are stale.
-    if (syntaxTree(tr.state) !== syntaxTree(tr.startState)) return build(tr.state)
-    return value
-  },
-  provide: field => EditorView.decorations.from(field),
-})
-
-/** The compartment that carries the live layer, so a mode flip installs or
- *  removes it without rebuilding the view (document, history and scroll
- *  survive — the same pattern as the theme and gutter compartments). */
-const liveCompartment = new Compartment()
-
-/** The live layer's initial extension, in its compartment (empty when the
- *  editor opens in source mode). */
-export function livePreviewExtension(on: boolean): Extension {
-  return liveCompartment.of(on ? liveField : [])
-}
-
-/** Install or remove the live layer on an existing view. */
-export function setLivePreview(view: EditorView, on: boolean): void {
-  view.dispatch({ effects: liveCompartment.reconfigure(on ? liveField : []) })
+/** One controller per editor view: the live StateField is bound to this
+ *  editor's image resolver / copy label, and its compartment toggles the layer
+ *  without rebuilding the view (document, undo history and scroll survive). */
+export function createLivePreview(options: LivePreviewOptions = {}): {
+  extension: (on: boolean) => Extension
+  set: (view: EditorView, on: boolean) => void
+} {
+  const field = StateField.define<DecorationSet>({
+    create: state => build(state, options),
+    update: (value, tr) => {
+      if (tr.docChanged || tr.selection !== undefined) return build(tr.state, options)
+      // A background parse pass can finish between keystrokes: the tree object
+      // changes without the document, and the decorations built from the older
+      // tree are stale.
+      if (syntaxTree(tr.state) !== syntaxTree(tr.startState)) return build(tr.state, options)
+      return value
+    },
+    provide: f => EditorView.decorations.from(f),
+  })
+  const compartment = new Compartment()
+  return {
+    extension: (on: boolean): Extension => compartment.of(on ? field : []),
+    set: (view: EditorView, on: boolean): void => {
+      view.dispatch({ effects: compartment.reconfigure(on ? field : []) })
+    },
+  }
 }

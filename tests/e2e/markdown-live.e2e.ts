@@ -86,8 +86,12 @@ test('markdown Live renders tables/task boxes and the header hosts the font step
   await expect(stepper.locator('[data-md-font-value]')).toHaveText('13px')
 
   // Preview size steps to 14px; live/edit start at their own 13px.
+  const previewParagraph = surface.locator('[class*="editorMd"] p').first()
+  const previewFontBefore = await previewParagraph.evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize))
   await stepper.locator('[data-md-font-action="increase"]').click()
   await expect(stepper.locator('[data-md-font-value]')).toHaveText('14px')
+  expect(await previewParagraph.evaluate(node => Number.parseFloat(getComputedStyle(node).fontSize)))
+    .toBeGreaterThan(previewFontBefore)
   const liveTab = surface.locator('[role="tab"]').filter({ hasText: /^(Live|实时)$/ })
   await liveTab.click()
   await expect(liveTab).toHaveAttribute('aria-selected', 'true')
@@ -105,6 +109,13 @@ test('markdown Live renders tables/task boxes and the header hosts the font step
   await expect(surface.locator('[class*="mdliveTableWrap"] table')).toHaveCount(1)
   const boxes = surface.locator('[class*="mdliveCheck"]')
   await expect(boxes).toHaveCount(2)
+  const codeBlock = surface.locator('[class*="mdliveCodeBlock"]')
+  await expect(codeBlock).toContainText('ts')
+  await expect(codeBlock).toContainText('const answer = 42')
+  // The rendered surface uses the preview's sans typography and hides the
+  // CodeMirror gutter instead of looking like a source editor.
+  expect(await surface.locator('.cm-content').evaluate(node => getComputedStyle(node).fontFamily)).not.toContain('Mono')
+  await expect(surface.locator('.cm-gutters')).toBeHidden()
   await expect(boxes.nth(0)).not.toBeChecked()
   await expect(boxes.nth(1)).toBeChecked()
 

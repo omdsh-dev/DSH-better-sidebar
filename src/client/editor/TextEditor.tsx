@@ -61,7 +61,7 @@ import { MdToc } from './MdToc.tsx'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { localeSignature, t } from '../locales/index.ts'
 import { HtmlPreviewFrame } from './HtmlPreviewFrame.tsx'
-import { livePreviewExtension, setLivePreview } from './editor-live-preview.ts'
+import { createLivePreview } from './editor-live-preview.ts'
 import { MarkdownFontStepper } from './MarkdownFontStepper.tsx'
 import { useMarkdownFontSize } from './markdown-font.ts'
 import type { EditorToolbarState, EditorViewMode, FileViewerProps } from '../service.ts'
@@ -215,6 +215,9 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   /** The uncommitted-change gutter compartment (issue #212; reconfigured on a
    *  setting flip instead of rebuilding the view). */
   const gitCompRef = useRef<CmGitGutterCompartment | null>(null)
+  /** The live-preview controller of the current view (bound to this file's
+   *  image resolver and copy label). */
+  const liveRef = useRef<ReturnType<typeof createLivePreview> | null>(null)
   /** The effective UI language (DSH locale id + loaded dictionary count).
    *  Read during render and subscribed below: the tab-cell memo only
    *  compares the DSH locale revision, so a lazily loaded dictionary
@@ -454,7 +457,12 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     // The live layer renders the document in place (headings, emphasis, quotes,
     // lists, tables, task boxes) and reveals the syntax marks on the caret's
     // lines; one state field in a compartment, flipped in place on mode change.
-    const liveComp = livePreviewExtension(modeRef.current === 'live')
+    const live = createLivePreview({
+      resolveImage: createMarkdownPathImages(scope, path, hostHttpBase()).resolve,
+      copyLabel: t('copy'),
+    })
+    liveRef.current = live
+    const liveComp = live.extension(modeRef.current === 'live')
     // Keep the preview draft in step with live-mode typing, one debounced beat
     // after the keystrokes stop.
     let livePreviewTimer: number | undefined
@@ -662,6 +670,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       themeCompRef.current = null
       searchPhrasesRef.current = null
       gitCompRef.current = null
+      liveRef.current = null
       // The flash's clear timer must not fire against a destroyed view.
       if (flashTimerRef.current !== undefined) clearTimeout(flashTimerRef.current)
       flashTimerRef.current = undefined
@@ -856,7 +865,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   useEffect(() => {
     const view = viewRef.current
     if (view === null) return
-    setLivePreview(view, mode === 'live')
+    liveRef.current?.set(view, mode === 'live')
   }, [mode, content, path])
 
   // CodeMirror caches line heights: a font-size change repaints on its own,
@@ -1305,6 +1314,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           )}
           <div
             className={clsx(css.editorCm, showingPreview && css.editorCmHidden)}
+            data-editor-mode={mode}
             ref={hostRef}
           />
         </>

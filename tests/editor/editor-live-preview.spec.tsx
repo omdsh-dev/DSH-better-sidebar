@@ -216,6 +216,37 @@ describe('markdown live preview', () => {
     expect(host.querySelectorAll('input[type="checkbox"]').length).toBe(2)
   })
 
+  it('renders fenced code blocks and links like the preview and returns code to source on click', async () => {
+    const sample = '# 标题\n\n正文 [链接](https://example.com) 与 `行内代码`。\n\n```ts\nconst answer = 42\n```\n\n结尾。\n'
+    const { host, view } = mount({ content: sample, path: '/workspace/code-sample.md' })
+    openLive()
+    caret(view, sample.indexOf('\n\n') + 1)
+    expect(container!.querySelector('[data-editor-mode]')?.getAttribute('data-editor-mode')).toBe('live')
+
+    const code = host.querySelector<HTMLElement>('[class*="mdliveCodeBlock"]')
+    expect(code, 'the fenced block renders as a preview-like code block').not.toBeNull()
+    expect(code!.textContent).toContain('ts')
+    expect(code!.textContent).toContain('const answer = 42')
+    // The fence markers and language info are hidden while rendered.
+    expect(host.querySelector('.cm-content')?.textContent).not.toContain('```')
+
+    const link = host.querySelector<HTMLElement>('[class*="mdliveLink"]')
+    expect(link?.textContent).toBe('链接')
+    expect(host.querySelector('.cm-content')?.textContent).not.toContain('https://example.com')
+    // The document keeps its Markdown source untouched.
+    expect(view.state.doc.toString()).toBe(sample)
+
+    // Clicking the rendered block drops the caret onto its first line and
+    // exposes the editable Markdown source again.
+    act(() => {
+      code!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    })
+    await vi.waitFor(() => {
+      expect(host.querySelector('[class*="mdliveCodeBlock"]')).toBeNull()
+      expect(host.querySelector('.cm-content')?.textContent).toContain('```ts')
+    })
+  })
+
   it('offers 预览 / 实时 / 编辑 for markdown and no mode strip for other viewers', () => {
     mount()
     expect(tabs(container!).map(tab => tab.id.split(':').at(-1))).toEqual(['preview', 'live', 'edit'])
