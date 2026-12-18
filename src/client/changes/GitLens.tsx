@@ -455,12 +455,14 @@ export function GitLens(props: GitLensProps) {
     service === undefined ? builtinFolderIcon(14) : service.folderIcon(path, open, 14)
   ), [service])
 
-  /** Read commit language preference from plugin settings */
-  const commitLanguage = useMemo(() => {
-    const snapshot = service?.getSnapshot()
-    const pluginSettings = snapshot?.prefs?.pluginSettings?.git as Record<string, unknown> | undefined
-    return parseCommitLanguage(pluginSettings?.commitLanguage)
-  }, [service])
+  /** The prompt language for the next suggestion: the Git card preference,
+   *  read at click time so changing it applies without remounting this
+   *  kept-mounted tab; `auto` follows the sidebar's active locale. */
+  const commitPromptLanguage = (): 'zh' | 'en' => {
+    const stored = service?.getSnapshot().prefs.pluginSettings.git?.commitLanguage
+    const preference = parseCommitLanguage(stored)
+    return preference === 'auto' ? (isZh() ? 'zh' : 'en') : preference
+  }
 
   const [worktrees, setWorktrees] = useState<GitWorktree[]>([])
   const [selectedWorktree, setSelectedWorktree] = useState<string | undefined>()
@@ -892,9 +894,7 @@ export function GitLens(props: GitLensProps) {
     setSuggesting(true)
     setActionError(null)
     try {
-      // Determine language: 'auto' follows system locale, otherwise use the pinned value
-      const lang = commitLanguage === 'auto' ? (isZh() ? 'zh' : 'en') : commitLanguage
-      const { message } = await api.gitSuggestMessage(gitScopeNow(), lang, selectedWorktree)
+      const { message } = await api.gitSuggestMessage(gitScopeNow(), commitPromptLanguage(), selectedWorktree)
       if (generation === scopeGen.current) writeDraft(message)
     } catch (reason) {
       if (generation !== scopeGen.current) return

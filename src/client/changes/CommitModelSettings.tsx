@@ -13,12 +13,15 @@
  *
  * The value lives in the descriptor's own plugin-settings blob
  * (`pluginSettings.git.commitModel`); empty/absent means "follow".
+ *
+ * The same panel hosts the commit-message language preference
+ * (`pluginSettings.git.commitLanguage`: auto / zh / en).
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, type GitModelCatalog } from '../shell/api.ts'
 import { t } from '../locales/index.ts'
 import type { SidebarSettingsRenderProps } from '../service.ts'
-import { Menu, Notice, SettingRow, TextInput, ToggleSwitch } from '../ui/index.ts'
+import { Menu, Notice, SelectMenu, SettingRow, TextInput, ToggleSwitch } from '../ui/index.ts'
 import css from './changes.module.css'
 
 /** The plugin-owned setting key (mirrored host-side in src/index.ts). */
@@ -257,19 +260,18 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
         <Notice kind="hint" tone="inline">{t('commitModelEmpty')}</Notice>
       )}
       {error !== null && <Notice kind="error" tone="inline">{error}</Notice>}
-      {/* Language selector: auto (follow system) / zh / en */}
-      <SettingRow label={t('commitLangTitle')} desc={t('commitLangDesc')}>
-        <select
-          className={css.commitLangSelect}
+      {/* Language preference: auto follows the system locale; zh / en pin it. */}
+      <SettingRow label={t('commitLangTitle')} description={t('commitLangDesc')}>
+        <SelectMenu
+          ariaLabel={t('commitLangTitle')}
           value={langValue}
-          onChange={(e) => {
-            updatePluginSetting(COMMIT_LANG_SETTING_KEY, e.target.value)
-          }}
-        >
-          <option value="auto">{t('commitLangAuto')}</option>
-          <option value="zh">{t('commitLangZh')}</option>
-          <option value="en">{t('commitLangEn')}</option>
-        </select>
+          options={[
+            { value: 'auto', label: t('commitLangAuto') },
+            { value: 'zh', label: t('commitLangZh') },
+            { value: 'en', label: t('commitLangEn') },
+          ]}
+          onChange={(next) => { updatePluginSetting(COMMIT_LANG_SETTING_KEY, next) }}
+        />
       </SettingRow>
     </div>
   )
