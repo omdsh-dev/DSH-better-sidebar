@@ -780,6 +780,7 @@ export function EditorHost(props: {
   const treeOpen = treeOpenOf(tab)
   /** Persist the panel flag on the tab (survives reloads with the layout). */
   const toggleTree = (): void => { patchMeta(ctx, tab, scope.sessionId, { treeOpen: !treeOpen }) }
+  const sourceLabel = t(toolbar?.largeFile === true ? 'changesHtmlRaw' : 'edit')
   const saveLabel = toolbar === null ? ''
     : toolbar.saveState === 'saving' ? t('loading')
       : toolbar.saveState === 'saved' ? t('saved')
@@ -869,8 +870,8 @@ export function EditorHost(props: {
           <Tabs
             className={css.editorModeToggle}
             value={toolbar.mode}
-            ariaLabel={`${t('preview')} / ${t('edit')}`}
-            options={[{ value: 'preview', label: t('preview') }, { value: 'edit', label: t('edit') }]}
+            ariaLabel={`${t('preview')} / ${sourceLabel}`}
+            options={[{ value: 'preview', label: t('preview') }, { value: 'edit', label: sourceLabel }]}
             onChange={(mode) => {
               // Preserve the draft and failed-save baseline when returning to preview.
               if (mode === 'preview' && toolbar.mode === 'edit' && toolbar.dirty !== true && toolbar.saveState !== 'failed') {

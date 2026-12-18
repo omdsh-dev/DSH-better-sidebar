@@ -15,8 +15,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import type { Context } from '../../src/shared/context-types.ts'
-import { downloadUrl } from '../../src/client/shell/api.ts'
+import { downloadUrl, htmlUrl } from '../../src/client/shell/api.ts'
 import { LargeFileView, MAX_PREVIEW_ROWS } from '../../src/client/editor/LargeFileView.tsx'
+import { HTML_IFRAME_SANDBOX } from '../../src/client/editor/html-preview.ts'
 import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 import { attachLocale, t } from '../../src/client/locales/index.ts'
@@ -157,6 +158,56 @@ describe('TextEditor over-limit preview', () => {
       expect(container.querySelector('button[aria-label="Save"]')).toBeNull()
       expect(container.querySelector('a[download]')).not.toBeNull()
       expect(readPage).toHaveBeenCalledWith(expect.anything(), PATH, 0)
+    } finally {
+      unmount()
+    }
+  })
+
+  it('renders long-line HTML independently of the read-only paged source (#1415)', async () => {
+    attachLocale(new FakeLocale())
+    const path = '/p/minified.html'
+    readPage.mockResolvedValue({
+      kind: 'text', text: PAGE, offset: 0, nextOffset: LONG_LINE_SIZE, eof: true, size: LONG_LINE_SIZE, encoding: 'utf8',
+    })
+    const { container, unmount } = renderRoot(createElement(TextEditor, viewerProps({
+      path, viewerId: 'html', size: LONG_LINE_SIZE, largeFile: { size: LONG_LINE_SIZE, reason: 'line' },
+    })))
+    const tab = (label: string) => [...container.querySelectorAll('button')].find(button => button.textContent === label)
+    try {
+      await flush()
+      const frame = container.querySelector('iframe')
+      expect(frame?.getAttribute('src')).toBe(htmlUrl(SCOPE, path))
+      expect(frame?.getAttribute('sandbox')).toBe(HTML_IFRAME_SANDBOX)
+      expect(readPage).not.toHaveBeenCalled()
+      expect(tab(t('edit'))).toBeUndefined()
+      expect(container.querySelector('.cm-editor, button[aria-label="Save"]')).toBeNull()
+
+      await act(async () => { tab(t('changesHtmlRaw'))!.click() })
+      expect(container.querySelector('iframe, .cm-editor, button[aria-label="Save"]')).toBeNull()
+      expect(readPage).toHaveBeenCalledWith(expect.anything(), path, 0)
+      expect(container.textContent).toContain('alpha')
+      expect(container.querySelector('a[download]')?.getAttribute('href')).toBe(downloadUrl(SCOPE, path))
+
+      await act(async () => { tab(t('preview'))!.click() })
+      expect(container.querySelector('iframe')?.getAttribute('sandbox')).toBe(HTML_IFRAME_SANDBOX)
+      expect(container.querySelector('.cm-editor')).toBeNull()
+    } finally {
+      unmount()
+    }
+  })
+
+  it('keeps HTML over the byte limit on the paged path (#1415)', async () => {
+    readPage.mockResolvedValue({
+      kind: 'text', text: PAGE, offset: 0, nextOffset: SIZE, eof: true, size: SIZE, encoding: 'utf8',
+    })
+    const { container, unmount } = renderRoot(createElement(TextEditor, viewerProps({
+      path: '/p/huge.html', viewerId: 'html', size: SIZE, largeFile: { size: SIZE, reason: 'size' },
+    })))
+    try {
+      await flush()
+      expect(container.querySelector('iframe, .cm-editor, [role="tab"]')).toBeNull()
+      expect(container.textContent).toContain('alpha')
+      expect(container.querySelector('a[download]')).not.toBeNull()
     } finally {
       unmount()
     }

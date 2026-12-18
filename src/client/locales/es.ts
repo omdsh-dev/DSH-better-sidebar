@@ -253,7 +253,7 @@ export const es: Record<string, string> = {
   saveConflict: "El archivo cambió en el disco desde que se cargó. Se detuvo el guardado; tus cambios siguen en el editor.",
   saveConflictReload: "Recargar desde el disco",
   previewOnlyNotice: "El archivo es demasiado grande ({size}); solo vista previa paginada; editable hasta {limit}",
-  previewLongLineNotice: "El archivo contiene una línea muy larga ({size}); solo vista previa paginada",
+  previewLongLineNotice: "El archivo contiene una línea muy larga ({size}). El código fuente se muestra por páginas en modo de solo lectura",
   largeFileEmpty: "(archivo vacío)",
   pagedLineRange: "Líneas {from}–{to}",
   loadAll: "Cargar todo",
