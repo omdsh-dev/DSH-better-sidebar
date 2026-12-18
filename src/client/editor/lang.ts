@@ -7,7 +7,7 @@ import { Language, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import { javascript, jsxLanguage, typescriptLanguage, tsxLanguage } from '@codemirror/lang-javascript'
 import { json } from '@codemirror/lang-json'
 import { jsonlLanguage } from './lang-jsonl.ts'
-import { markdown } from '@codemirror/lang-markdown'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import { html } from '@codemirror/lang-html'
 import { css, cssLanguage } from '@codemirror/lang-css'
@@ -69,7 +69,7 @@ export function languageKeyForExt(ext: string): string | null {
     // grammar treats every record after the first as an error (see
     // lang-jsonl.ts).
     case 'jsonl': case 'ndjson': return 'jsonl'
-    case 'md': case 'markdown': return 'md'
+    case 'md': case 'markdown': case 'mdx': return 'md'
     case 'py': case 'pyw': return 'python'
     case 'html': case 'htm': return 'html'
     case 'css': return 'css'
@@ -138,7 +138,9 @@ const FACTORIES: Record<string, () => Language | LanguageSupport> = {
   tsx: () => javascript({ typescript: true, jsx: true }),
   json: () => json(),
   jsonl: () => jsonlLanguage,
-  md: () => markdown(),
+  // GFM on top of CommonMark: strikethrough, tables and task lists are the
+  // nodes the live-preview layer decorates.
+  md: () => markdown({ base: markdownLanguage }),
   python: () => python(),
   html: () => html(),
   css: () => css(),

@@ -18,7 +18,9 @@ import { ONE_DARK, ONE_LIGHT } from './one-dark-palette.ts'
 export const cmSurfaceTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '13px',
+    // Markdown's edit/live surfaces ride the persisted reader size set on the
+    // viewer root (`--md-edit-font-size`); every other editor keeps 13px.
+    fontSize: 'var(--md-edit-font-size, 13px)',
     backgroundColor: 'transparent',
     color: 'var(--dsw-alias-label-primary)',
   },

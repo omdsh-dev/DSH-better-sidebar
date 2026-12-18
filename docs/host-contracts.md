@@ -6,7 +6,7 @@
 ## A. 现行平台约束
 
 - **HTTP/WS 准入**：均由宿主 Connection 的 `admit(req)` 裁决 Host/Origin 与浏览器认证，读返回对象上的 `rejection` 字段。`admit` 委托给嵌套服务 `connection.authentication`，须在 `ctx.inject(['connection.authentication'])` 子 fiber 内执行；服务缺席即抛错，不自建信任表。
-- **只读文件预览的让出边界**：插件把 `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx` 让给宿主 `ui-sidebar-documentpreview`（`src/client/native/index.ts` 的 `editor.canOpen` 认领前拒绝，返回 `false` 交回内置 `text` 的 `fallback` 档）；自己保留 `md/markdown`、`html/htm`（沙箱预览 + 开关）与 `code` catch-all（可编辑 CodeMirror + 保存）。**拒绝清单不得宽于宿主渲染器**，由 `tests/native/native-surface.spec.ts` 双向钉住。未知二进制（`.zip`/`.wasm`）仍由 `code` 认领并在 `EditorHost.tsx` 走 `load.status === 'binary'` 下载面板。
+- **只读文件预览的让出边界**：插件把 `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx` 让给宿主 `ui-sidebar-documentpreview`（`src/client/native/index.ts` 的 `editor.canOpen` 认领前拒绝，返回 `false` 交回内置 `text` 的 `fallback` 档）；自己保留 `md/markdown/mdx`、`html/htm`（沙箱预览 + 开关）与 `code` catch-all（可编辑 CodeMirror + 保存）。**拒绝清单不得宽于宿主渲染器**，由 `tests/native/native-surface.spec.ts` 双向钉住。未知二进制（`.zip`/`.wasm`）仍由 `code` 认领并在 `EditorHost.tsx` 走 `load.status === 'binary'` 下载面板。
 - **宿主 `browser` kind 在 web profile 不挂载**，e2e 显式断言它缺席。
 - **外链接管只认领声明了 `urlTarget` 的链接**，其余放行给宿主；目标类型不可用时回退 `window.open(url, '_blank', 'noopener,noreferrer')`。
 - **`files` kind 由插件接管**：宿主自带 watch 覆盖不到它，插件自持 `src/host/fs/fs-watch.ts`（每连接一组 `fs.watch`，150ms 去抖，上限 64 句柄）+ `src/client/explorer/use-dir-watch.ts`（`/sidebar/ws/fs-watch` 按展开目录订阅，折叠即退订）。

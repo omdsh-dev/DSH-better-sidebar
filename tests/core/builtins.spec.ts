@@ -318,6 +318,7 @@ describe('built-in file viewer registrations', () => {
     const { service } = setup()
     expect(service.matchFileViewer('readme.md')?.id).toBe('markdown')
     expect(service.matchFileViewer('readme.markdown')?.id).toBe('markdown')
+    expect(service.matchFileViewer('readme.mdx')?.id).toBe('markdown')
     expect(service.matchFileViewer('readme.md', new Uint8Array([0x61]))?.id).toBe('markdown')
   })
 
