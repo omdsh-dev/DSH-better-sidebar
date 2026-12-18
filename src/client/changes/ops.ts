@@ -2,7 +2,7 @@
  * 将会话日志中的直接调用与 PTC 子调用整理为文件操作，供本轮文件视角使用。
  */
 import type { SidebarSessionEvent } from '../../shared/context-types.ts'
-import { resolveSidebarPath } from '../explorer/paths.ts'
+import { resolveNativeSidebarPath } from '../explorer/paths.ts'
 
 /** The file-touching operation kinds the tracer distinguishes. */
 export type FileOpKind = 'read' | 'write' | 'edit'
@@ -210,7 +210,7 @@ function parseMetaDiffs(meta: unknown): MetaDiff[] {
 
 /** A path comparison key tolerant of slash style and Windows drive casing. */
 function pathMatchKey(cwd: string | undefined, path: string): string {
-  const unified = resolveSidebarPath(cwd, path).replace(/\\/g, '/')
+  const unified = resolveNativeSidebarPath(cwd, path).replace(/\\/g, '/')
   const windows = /^[A-Za-z]:\//.test(unified) || unified.startsWith('//')
   return windows ? unified.toLowerCase() : unified
 }
@@ -309,7 +309,7 @@ export function extractFileOps(events: readonly SidebarSessionEvent[], cwd?: str
         callId: baseCallId,
         id: key,
         kind: entry.kind,
-        path: resolveSidebarPath(cwd, entry.path),
+        path: resolveNativeSidebarPath(cwd, entry.path),
         time,
         running: true,
         isError: false,
@@ -339,7 +339,7 @@ export function extractFileOps(events: readonly SidebarSessionEvent[], cwd?: str
         if (kind === undefined) continue
         const rawPath = pathOf(args)
         if (rawPath === undefined) continue
-        const path = resolveSidebarPath(cwd, rawPath)
+        const path = resolveNativeSidebarPath(cwd, rawPath)
         const time = event.type === 'tool/ptc-dispatch' ? byKey.get(callId)?.time ?? event.time : event.time
         const base: FileOp = { callId, kind, path, time, running: true, isError: false }
         let op = base

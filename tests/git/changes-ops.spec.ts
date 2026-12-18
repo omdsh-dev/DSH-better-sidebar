@@ -320,6 +320,34 @@ describe('extractFileOps', () => {
     expect(ops.every(op => !op.running && op.isError && op.errorText === 'Patch rejected before any change')).toBe(true)
   })
 
+  it('normalizes mixed separators under a Windows cwd', () => {
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: src/added.ts',
+      '+a',
+      '*** Delete File: src/gone.ts',
+      '*** End Patch',
+    ].join('\n')
+    const ops = extractFileOps([
+      call(1, 'read', 'r1', { file_path: 'src/config.ts' }),
+      call(2, 'apply_patch', 'p1', { input }),
+      ev('tool/result', 3, 3, {
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId: 'p1' },
+          content: [{ type: 'text', text: 'Success.' }],
+        },
+        meta: { diffs: [{ path: 'src\\gone.ts', oldText: 'old', newText: '' }] },
+      }),
+    ], 'C:\\repo')
+    expect(ops.map(op => op.path)).toEqual([
+      'C:\\repo\\src\\added.ts',
+      'C:\\repo\\src\\gone.ts',
+      'C:\\repo\\src\\config.ts',
+    ])
+    expect(ops.find(op => op.path === 'C:\\repo\\src\\gone.ts')?.edit).toEqual({ oldString: 'old', newString: '' })
+  })
+
   it('supports apply_patch inside PTC dispatches and keeps their start time', () => {
     const input = [
       '*** Begin Patch',
