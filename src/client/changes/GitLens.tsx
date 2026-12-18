@@ -1023,7 +1023,10 @@ export function GitLens(props: GitLensProps) {
     if (selectedRef === null || selectedRef.kind !== 'worktree') return false
     return selectedRef.path === path && selectedRef.staged === staged
       && (selectedRef.worktree ?? '') === (selectedWorktree ?? '')
-      && (selectedRef.repoRoot ?? '') === (repoRoot ?? '')
+      // A worktree preview ref now always carries the repository root it was
+      // resolved against (`repoRootRef.current ?? snapshot.root`); match the
+      // same resolved root when no child repository was explicitly chosen.
+      && (selectedRef.repoRoot ?? '') === (repoRoot ?? snapshot?.root ?? '')
   }
 
   const entries = snapshot?.entries ?? NO_ENTRIES

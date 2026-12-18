@@ -99,6 +99,7 @@ async function mount(options: {
   widths?: { host: number; content: number }
   entries?: GitStatusEntry[]
   onPreview?: (ref: SidebarDiffRef) => void
+  selectedRef?: SidebarDiffRef | null
 }) {
   if (options.widths !== undefined) stubWidths(options.widths.host, options.widths.content)
   const scopes: SessionScope[] = []
@@ -116,7 +117,7 @@ async function mount(options: {
   })
   const view = renderRoot(
     <GitLens scope={{ sessionId: options.sessionId, cwd: CWD }} visible
-      selectedRef={null} onOpenFile={() => {}} onPreview={options.onPreview ?? (() => {})} />,
+      selectedRef={options.selectedRef ?? null} onOpenFile={() => {}} onPreview={options.onPreview ?? (() => {})} />,
   )
   cleanups.push(() => { view.unmount() })
   await flush()
@@ -242,4 +243,22 @@ it('mints changed-file preview refs against the resolved child repository', asyn
     worktree: CWD,
     repoRoot: CHILD,
   }])
+})
+
+it('marks the previewed row selected when no child repository was explicitly chosen', async () => {
+  // The preview ref carries the status root when the user never picked a
+  // child repository (a normal repo, or a container with one discovered
+  // repo); the row's selection highlight must compare that same resolved root.
+  const CHILD = 'C:/work/tasks-repo'
+  const view = await mount({
+    sessionId: 'scm-repos-preview-selected',
+    repositories: [CHILD],
+    resolvedRoot: () => CHILD,
+    entries: [{ path: 'task/readme.md', xy: '??' }],
+    selectedRef: {
+      kind: 'worktree', path: 'task/readme.md', staged: false, untracked: true,
+      worktree: CWD, repoRoot: CHILD,
+    },
+  })
+  expect(view.container.querySelector('[data-row="task/readme.md"]')?.getAttribute('data-selected')).toBe('true')
 })
