@@ -52,6 +52,7 @@ import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, 
 import type { EditorToolbarControls, EditorToolbarState, FileViewerDescriptor, TabActionDescriptor } from '../service.ts'
 import { firstLeaf, insertLeafAt, leafWithTab, mintTabId, type SidebarStore, type SidebarTab } from '../shell/state.ts'
 import { ActionButton, IconButton, LoadingIndicator, Tabs, TextInput } from '../ui/index.ts'
+import { MarkdownFontStepper } from './MarkdownFontStepper.tsx'
 import css from './editor.module.css'
 
 /**
@@ -768,11 +769,12 @@ export function EditorHost(props: {
     opBaseline.current = { key, revision: ops.revision }
     // Dirty priority (#228, #855): a draft lives only in the editor instance,
     // and reloading remounts it — the user's unsaved input must never be
-    // overwritten by what the model wrote. An open edit session is skipped for
-    // the same reason (it would drop the caret); the pre-existing
-    // edit→preview edge reloads on the way back, and the header's refresh
-    // button stays the explicit escape hatch in both cases.
-    if (toolbar?.dirty === true || toolbar?.mode === 'edit') return
+    // overwritten by what the model wrote. An open editing surface (raw source
+    // or the live layer) is skipped for the same reason (it would drop the
+    // caret); the pre-existing edit→preview edge reloads on the way back, and
+    // the header's refresh button stays the explicit escape hatch in both
+    // cases.
+    if (toolbar?.dirty === true || (toolbar?.mode !== undefined && toolbar.mode !== 'preview')) return
     setReloadSeq(sequence => sequence + 1)
     // Granular deps: only the two scope fields gate this decision.
   }, [ops, path, scope.sessionId, scope.cwd, toolbar?.dirty, toolbar?.mode])
@@ -866,18 +868,26 @@ export function EditorHost(props: {
     <div className={css.editor} data-sidebar-surface="editor">
       <div className={css.editorHeader}>
         <EditorPathInput key={path} path={path} cwd={scope.cwd} onOpen={openFile} />
+        {toolbar?.live === true && (
+          <MarkdownFontStepper store={store} surface={toolbar.mode === 'preview' ? 'preview' : 'edit'} />
+        )}
         {toolbar?.modes === true && (
           <Tabs
             className={css.editorModeToggle}
             value={toolbar.mode}
-            ariaLabel={`${t('preview')} / ${sourceLabel}`}
-            options={[{ value: 'preview', label: t('preview') }, { value: 'edit', label: sourceLabel }]}
+            ariaLabel={toolbar.live === true ? `${t('preview')} / ${t('liveView')} / ${sourceLabel}` : `${t('preview')} / ${sourceLabel}`}
+            options={[
+              { value: 'preview', label: t('preview') },
+              ...(toolbar.live === true ? [{ value: 'live', label: t('liveView'), title: t('liveViewHint') }] : []),
+              { value: 'edit', label: sourceLabel },
+            ]}
             onChange={(mode) => {
-              // Preserve the draft and failed-save baseline when returning to preview.
-              if (mode === 'preview' && toolbar.mode === 'edit' && toolbar.dirty !== true && toolbar.saveState !== 'failed') {
+              // Preserve the draft and failed-save baseline when returning to
+              // preview from either editing surface (raw source or live).
+              if (mode === 'preview' && toolbar.mode !== 'preview' && toolbar.dirty !== true && toolbar.saveState !== 'failed') {
                 setReloadSeq(sequence => sequence + 1)
               }
-              controlsRef.current?.setMode(mode as 'preview' | 'edit')
+              controlsRef.current?.setMode(mode as EditorToolbarState['mode'])
             }}
           />
         )}

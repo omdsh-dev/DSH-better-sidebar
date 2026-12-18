@@ -232,12 +232,183 @@
   font: var(--dsw-font-xxxs-11);
 }
 
+/* Markdown font stepper (issue #1153): between the path input and the mode
+   strip. Shows the active surface's px; ± step one pixel inside 10–32. */
+.fontStepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.fontStepButton {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.fontStepSign {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.fontStepperValue {
+  min-width: 28px;
+  text-align: center;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  user-select: none;
+}
+
+/* Markdown live preview (the third "live" mode, issue #1390): rendered in
+   place inside the editor. Only paint here — decorations hide the marks and
+   styles below ride the active editor font size so the +/- control and the
+   preview sizing stay relative. Token-only colours. */
+.mdliveH1 {
+  font-size: 1.55em;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH2 {
+  font-size: 1.35em;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH3 {
+  font-size: 1.2em;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH4 {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveH5,
+.mdliveH6 {
+  font-size: 1em;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveStrong {
+  font-weight: 650;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveEm {
+  font-style: italic;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveStrike {
+  text-decoration: line-through;
+  opacity: 0.75;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveCode {
+  font-family: var(--ds-font-family-code);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.mdliveQuote {
+  padding-left: 8px;
+  border-left: 2px solid var(--dsw-alias-border-l1);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.mdliveBullet {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.mdliveCheck {
+  margin: 0 4px 0 0;
+  vertical-align: middle;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+
+.mdliveRule {
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+.mdliveFence {
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.mdliveFenceMark {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.mdliveTableWrap {
+  padding: 2px 0;
+  overflow-x: auto;
+  cursor: text;
+}
+
+.mdliveTable {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.mdliveTable th,
+.mdliveTable td {
+  padding: 3px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  vertical-align: top;
+}
+
+.mdliveTable th {
+  font-weight: 600;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+/* The syntax highlighter paints token spans with its own palette class; the
+   rendered live runs hand the colour back to their line's token so a heading
+   does not keep the alarm-red tag colour. */
+.mdliveH1 :global(span),
+.mdliveH2 :global(span),
+.mdliveH3 :global(span),
+.mdliveH4 :global(span),
+.mdliveH5 :global(span),
+.mdliveH6 :global(span),
+.mdliveStrong :global(span),
+.mdliveEm :global(span),
+.mdliveStrike :global(span),
+.mdliveCode :global(span) {
+  color: inherit;
+}
+
 .editorMd {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 12px 16px;
   font: var(--dsw-font-xs-13);
+  /* The rendered preview follows its own persisted reader size (set on the
+     viewer root by TextEditor) independently of the editor surface. */
+  font-size: var(--md-preview-font-size, 13px);
+}
+
+/* The editable text surface follows the markdown edit size when that variable
+   is present (md/markdown/mdx); all other code editors keep the theme's 13px
+   fallback. `.cm-content:focus` loses the UA ring: the caret is the focus
+   indicator. */
+.editorCm :global(.cm-content:focus),
+.editorCm :global(.cm-content:focus-visible) {
+  outline: none;
 }
 
 .editorMd :global(.md-code-block:not([data-mermaid-processed])) > :global(div):first-child {

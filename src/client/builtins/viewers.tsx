@@ -59,7 +59,7 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       id: 'markdown',
       title: () => t('viewerMarkdown'),
       icon: (size: number) => <IconMarkdownOutline16 size={size} />,
-      exts: ['md', 'markdown'],
+      exts: ['md', 'markdown', 'mdx'],
       fetchStrategy: 'fsRead',
       component: (props) => <LazyTextEditor {...props} />,
     },

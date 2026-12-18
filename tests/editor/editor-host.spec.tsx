@@ -85,6 +85,9 @@ vi.mock('../../src/client/shell/api.ts', () => ({
     // built-in viewer is registered in these scenarios — `setup()` registers
     // the editor tab type only — so only the case that drives it below reads.
     fsRead: (...args: unknown[]) => fsRead(...args),
+    settingsUpdate: vi.fn(async (patch: Record<string, unknown>) => ({
+      value: { pluginSettings: patch.pluginSettings },
+    })),
     // A `vi.fn` so the external-open cases can drive a refusal: the host route
     // reports a real failure since #412 instead of a silent `{ started: true }`.
     openExternal: vi.fn(async () => ({ started: true })),
@@ -758,6 +761,70 @@ describe('EditorHost (files window)', () => {
       // The preview→edit hop: the panel lives in the CodeMirror surface.
       expect(modeButton('Edit').getAttribute('aria-selected')).toBe('true')
       expect(modeButton('Preview').getAttribute('aria-selected')).toBe('false')
+    } finally {
+      unmount()
+    }
+  })
+
+  it('hosts the markdown Live tab and the font stepper between the path input and the mode strip', async () => {
+    const { store, ctx } = setup()
+    const service = ctx.betterSidebar
+    service.registerFileViewer({ id: 'markdown', exts: ['md', 'markdown', 'mdx'], fetchStrategy: 'fsRead', component: TextEditor })
+    fsRead.mockResolvedValue({ kind: 'text', content: '# Title\n\nbody text\n', size: 20 })
+    service.openTab({ type: 'editor', title: 'a.md', path: '/tmp/a.md', id: 'editor:/tmp/a.md' })
+    const fileTab = (): SidebarTab =>
+      allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
+        .find(tab => tab.path === '/tmp/a.md')!
+    const { container, unmount } = mountHost(ctx, store, fileTab)
+    try {
+      await act(async () => { await new Promise<void>(resolve => { setTimeout(resolve, 0) }) })
+      const header = container.querySelector('input')!.parentElement!
+      const pathInput = header.querySelector('input')!
+      const stepper = header.querySelector<HTMLElement>('[data-md-font-stepper]')
+      const tablist = header.querySelector<HTMLElement>('[role="tablist"]')
+      expect(stepper, 'editable markdown shows the font stepper in the host header').not.toBeNull()
+      expect(tablist).not.toBeNull()
+      // Path input -> font stepper -> mode strip (issue #1153's placement).
+      expect(pathInput.compareDocumentPosition(stepper!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(stepper!.compareDocumentPosition(tablist!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const tabs = (): HTMLButtonElement[] => [...header.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      expect(tabs().map(tab => tab.textContent)).toEqual(['Preview', 'Live', 'Edit'])
+      expect(tabs()[0]!.getAttribute('aria-selected')).toBe('true')
+      const value = (): string => stepper!.querySelector('[data-md-font-value]')?.textContent ?? ''
+      expect(value()).toBe('13px')
+      expect(fsRead.mock.calls.length).toBe(1)
+
+      // Preview steps its own size to 14px.
+      act(() => { stepper!.querySelector<HTMLButtonElement>('[data-md-font-action="increase"]')!.click() })
+      expect(value()).toBe('14px')
+      expect(store.getPrefs().pluginSettings.markdown).toMatchObject({ previewFontPx: 14, editFontPx: 13 })
+
+      // Switching to Live and to Edit never reloads/remounts the editor.
+      const liveTab = (): HTMLButtonElement => tabs().find(tab => tab.id.endsWith(':live'))!
+      const editTab = (): HTMLButtonElement => tabs().find(tab => tab.id.endsWith(':edit'))!
+      act(() => { liveTab().click() })
+      expect(liveTab().getAttribute('aria-selected')).toBe('true')
+      expect(stepper!.getAttribute('data-md-font-stepper')).toBe('edit')
+      expect(value()).toBe('13px')
+      expect(fsRead.mock.calls.length).toBe(1)
+      // Live uses and edits the edit-surface size, leaving preview at 14px.
+      act(() => { stepper!.querySelector<HTMLButtonElement>('[data-md-font-action="increase"]')!.click() })
+      expect(value()).toBe('14px')
+      act(() => { liveTab().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
+      expect(document.activeElement).toBe(editTab())
+      expect(value()).toBe('14px')
+      expect(fsRead.mock.calls.length).toBe(1)
+      act(() => { stepper!.querySelector<HTMLButtonElement>('[data-md-font-action="increase"]')!.click() })
+      expect(value()).toBe('15px')
+      expect(store.getPrefs().pluginSettings.markdown).toMatchObject({ previewFontPx: 14, editFontPx: 15 })
+
+      // Back to Preview: its own 14px is remembered, and the clean flip
+      // reloads the preview from disk once.
+      act(() => { tabs().find(tab => tab.id.endsWith(':preview'))!.click() })
+      expect(stepper!.getAttribute('data-md-font-stepper')).toBe('preview')
+      expect(value()).toBe('14px')
+      await act(async () => { await new Promise<void>(resolve => { setTimeout(resolve, 0) }) })
+      expect(fsRead.mock.calls.length).toBe(2)
     } finally {
       unmount()
     }

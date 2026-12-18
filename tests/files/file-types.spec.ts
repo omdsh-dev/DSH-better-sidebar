@@ -76,7 +76,7 @@ describe('editor language mapping', () => {
     const pairs: Array<[string, string]> = [
       ['js', 'js'], ['mjs', 'js'], ['cjs', 'js'], ['jsx', 'jsx'],
       ['ts', 'ts'], ['mts', 'ts'], ['cts', 'ts'], ['tsx', 'tsx'],
-      ['json', 'json'], ['jsonc', 'json'], ['md', 'md'], ['markdown', 'md'],
+      ['json', 'json'], ['jsonc', 'json'], ['md', 'md'], ['markdown', 'md'], ['mdx', 'md'],
       // Newline-delimited JSON has its own per-line language (a `json()` mapping
       // would report every record after the first as a parse error).
       ['jsonl', 'jsonl'], ['ndjson', 'jsonl'],
