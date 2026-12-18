@@ -21,7 +21,7 @@ import type { SidebarTab } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
-const css = readFileSync('src/client/shell/workbench.module.css', 'utf8')
+const css = readFileSync('src/client/shell/workbench.module.css', 'utf8').replace(/\r\n/g, '\n')
 
 function block(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
