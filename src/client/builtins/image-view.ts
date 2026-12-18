@@ -1,30 +1,15 @@
 /**
  * Geometry behind the built-in image viewer.
  *
- * The viewer works in three coordinate spaces:
+ * The viewer works in two coordinate spaces:
  *
  * - **image edge** — origin at the image's top-left corner, one unit per pixel
  *   BORDER (`0 … width`, `0 … height`).
- * - **image pixel** — origin at the same corner, one unit per pixel CELL
- *   (`0 … width-1`, `0 … height-1`). The status bar uses it to report the
- *   pixel under the cursor.
  * - **stage** — CSS pixels relative to the stage's top-left corner. The view
  *   renders `stage = origin + imageEdge × scale`.
  *
  * Pure (no React, no DOM) so every rule here is unit-testable.
  */
-
-/** A point on the pixel grid, in image edge coordinates. */
-export interface EdgePoint {
-  x: number
-  y: number
-}
-
-/** A pixel cell index (integers, `0 … size-1`). */
-export interface PixelPoint {
-  x: number
-  y: number
-}
 
 /** The image's natural size in pixels. */
 export interface ImageSize {
@@ -165,36 +150,6 @@ export function zoomAt(view: ViewTransform, scale: number, anchor: StagePoint): 
     scale,
     tx: anchor.x - (anchor.x - view.tx) * ratio,
     ty: anchor.y - (anchor.y - view.ty) * ratio,
-  }
-}
-
-/**
- * Convert a stage point into image edge coordinates (fractional).
- * @param view - the current transform.
- * @param point - the stage point.
- * @returns the edge coordinates (may sit outside the image).
- */
-export function stageToEdge(view: ViewTransform, point: StagePoint): EdgePoint {
-  return {
-    x: (point.x - view.tx) / view.scale,
-    y: (point.y - view.ty) / view.scale,
-  }
-}
-
-/**
- * The pixel cell under a stage point, or `null` when the point is outside the
- * image. Used by the status bar readout.
- * @param view - the current transform.
- * @param point - the stage point.
- * @param image - the decoded image size.
- * @returns the 0-based pixel index.
- */
-export function pixelUnderStage(view: ViewTransform, point: StagePoint, image: ImageSize): PixelPoint | null {
-  const edge = stageToEdge(view, point)
-  if (edge.x < 0 || edge.y < 0 || edge.x >= image.width || edge.y >= image.height) return null
-  return {
-    x: clamp(Math.floor(edge.x), 0, image.width - 1),
-    y: clamp(Math.floor(edge.y), 0, image.height - 1),
   }
 }
 

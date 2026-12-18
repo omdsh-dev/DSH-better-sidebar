@@ -87,15 +87,13 @@ function button(container: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('image viewer', () => {
-  it('fits a decoded image, centers it and reports its size', async () => {
+  it('fits a decoded image and centers it', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 100, 50)
     expect(img.parentElement?.style.transform).toBe('translate(150px, 125px) scale(1)')
     expect(img.style.imageRendering).toBe('pixelated')
-    expect(container.textContent).toContain('100 × 50 px')
     expect(button(container, 'Actual pixels (100%)').textContent).toBe('100%')
-    act(() => { pointer(stage, 'pointermove', 150, 125) })
-    expect(container.textContent).toContain('0, 0')
+    expect(stage.querySelector('img')).toBe(img)
   })
 
   it('zooms continuously around the cursor and keeps nearest-neighbour rendering', async () => {

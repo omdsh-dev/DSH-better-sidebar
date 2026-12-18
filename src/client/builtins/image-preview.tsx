@@ -3,8 +3,8 @@
  * pixel grid.
  *
  * Why this owns images again: DSH's `ui-sidebar-documentpreview` renders
- * images but cannot name a pixel or show a pixel grid. The plugin's own
- * viewer keeps the bitmap at its natural size and applies ONE
+ * images but has no nearest-neighbour rendering or pixel grid. The plugin's
+ * own viewer keeps the bitmap at its natural size and applies ONE
  * `translate(tx,ty) scale(s)` transform, so 100% is exactly one image pixel per
  * CSS pixel, and `image-rendering: pixelated` keeps every magnified pixel a
  * whole device-pixel block (no interpolation, no invented pixels).
@@ -28,11 +28,9 @@ import {
   clampTransform,
   fitTransform,
   formatZoom,
-  pixelUnderStage,
   quantizeZoom,
   zoomAt,
   type ImageSize,
-  type PixelPoint,
   type StagePoint,
   type StageSize,
   type ViewTransform,
@@ -120,8 +118,6 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   const [view, setView] = useState<ViewTransform>({ scale: 1, tx: 0, ty: 0 })
   /** A pointer pan is active right now. */
   const [panning, setPanning] = useState(false)
-  /** The pixel under the pointer, for the status bar. */
-  const [hover, setHover] = useState<PixelPoint | null>(null)
   const [failed, setFailed] = useState(false)
 
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -266,18 +262,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    const current = imageRef.current
-    if (current === null) return
     const point = stagePointOf(event)
     const interaction = interactionRef.current
-    if (interaction === null) {
-      const pixel = pixelUnderStage(viewRef.current, point, current)
-      setHover(previous => (
-        previous?.x === pixel?.x && previous?.y === pixel?.y ? previous : pixel
-      ))
-      return
-    }
-    if (interaction.pointerId !== event.pointerId) return
+    if (interaction === null || interaction.pointerId !== event.pointerId) return
     if (interaction.button === 'right' && !interaction.moved) {
       // Below the threshold this is still a "right click": leave the view
       // alone so the menu action never nudges the picture.
@@ -333,12 +320,6 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     }, { x: event.clientX, y: event.clientY })
   }
 
-  const onPointerLeave = (): void => {
-    if (interactionRef.current === null) {
-      setHover(null)
-    }
-  }
-
   /** The zoom buttons are inert until the bitmap reports a size. */
   const ready = image !== null && !failed
   const zoomLabel = formatZoom(view.scale)
@@ -348,46 +329,50 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   return (
     <div className={css.imageViewer}>
       <div className={css.imageToolbar}>
-        <button
-          type="button"
-          className={css.imageToolButton}
-          title={t('mermaidZoomOut')}
-          aria-label={t('mermaidZoomOut')}
-          disabled={!ready}
-          onClick={() => { zoomBy(1 / 1.25) }}
-        >
-          <IconMinusOutline16 size={14} />
-        </button>
-        <button
-          type="button"
-          className={`${css.imageToolButton} ${css.imageZoomValue}`}
-          title={t('imageActualSize')}
-          aria-label={t('imageActualSize')}
-          disabled={!ready}
-          onClick={actualSize}
-        >
-          {ready ? zoomLabel : '—'}
-        </button>
-        <button
-          type="button"
-          className={css.imageToolButton}
-          title={t('mermaidZoomIn')}
-          aria-label={t('mermaidZoomIn')}
-          disabled={!ready}
-          onClick={() => { zoomBy(1.25) }}
-        >
-          <IconPlusOutlineRegular size={14} />
-        </button>
-        <button
-          type="button"
-          className={css.imageToolButton}
-          title={t('imageFit')}
-          aria-label={t('imageFit')}
-          disabled={!ready}
-          onClick={fitImage}
-        >
-          <IconFitWindowOutline16 size={14} />
-        </button>
+        <div className={css.imageToolGroup}>
+          <button
+            type="button"
+            className={css.imageToolButton}
+            title={t('mermaidZoomOut')}
+            aria-label={t('mermaidZoomOut')}
+            disabled={!ready}
+            onClick={() => { zoomBy(1 / 1.25) }}
+          >
+            <IconMinusOutline16 size={14} />
+          </button>
+          <button
+            type="button"
+            className={`${css.imageToolButton} ${css.imageZoomValue}`}
+            title={t('imageActualSize')}
+            aria-label={t('imageActualSize')}
+            disabled={!ready}
+            onClick={actualSize}
+          >
+            {ready ? zoomLabel : '—'}
+          </button>
+          <button
+            type="button"
+            className={css.imageToolButton}
+            title={t('mermaidZoomIn')}
+            aria-label={t('mermaidZoomIn')}
+            disabled={!ready}
+            onClick={() => { zoomBy(1.25) }}
+          >
+            <IconPlusOutlineRegular size={14} />
+          </button>
+        </div>
+        <div className={css.imageToolGroup}>
+          <button
+            type="button"
+            className={css.imageToolButton}
+            title={t('imageFit')}
+            aria-label={t('imageFit')}
+            disabled={!ready}
+            onClick={fitImage}
+          >
+            <IconFitWindowOutline16 size={14} />
+          </button>
+        </div>
       </div>
       <div
         ref={stageRef}
@@ -398,7 +383,6 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
         onPointerMove={onPointerMove}
         onPointerUp={endInteraction}
         onPointerCancel={endInteraction}
-        onPointerLeave={onPointerLeave}
         onContextMenu={onContextMenu}
       >
         {image !== null && (
@@ -466,14 +450,6 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
             <DownloadLink href={downloadUrl(scope, path)}>{t('download')}</DownloadLink>
           </div>
         )}
-      </div>
-      <div className={css.imageStatus}>
-        <span>{image === null ? '' : `${image.width} × ${image.height} px`}</span>
-        <span className={css.imageStatusHint}>
-          {ready ? t('imageHint') : ''}
-        </span>
-        <span>{ready ? zoomLabel : ''}</span>
-        <span>{hover === null ? '' : `${hover.x}, ${hover.y}`}</span>
       </div>
     </div>
   )

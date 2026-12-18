@@ -4,54 +4,90 @@
    pixel per CSS pixel; `image-rendering` is switched to nearest-neighbour
    inline from 100% up, keeping every magnified pixel a whole device-pixel block. */
 .imageViewer {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--dsw-alias-bg-document-preview, var(--dsw-alias-bg-base));
+  background: var(--dsw-alias-bg-base);
 }
 
+/* Mirrors the host's floating quote-text pill: capsule, floating-button fill
+   and xs-13 label type. The controls float at the bottom left / right so the
+   image keeps the host preview's clean surface without separate chrome. */
 .imageToolbar {
-  flex: none;
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  padding: 4px 6px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.imageToolGroup {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-button-floating-fill);
+  box-shadow: var(--dsw-shadow-lv2);
+  color: var(--dsw-alias-label-primary);
+  pointer-events: auto;
 }
 
 .imageToolButton {
+  box-sizing: border-box;
   appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+  gap: 4px;
+  min-height: 28px;
+  padding: 5px 10px;
   border: 0;
-  border-radius: var(--dsw-radius-sm, 4px);
+  border-radius: 0;
   background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.imageToolButton:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
+@media (hover: hover) {
+  .imageToolButton:hover:not(:disabled) {
+    background: var(--dsw-alias-button-floating-hover);
+  }
 }
 
 .imageToolButton:disabled {
-  opacity: 0.4;
+  opacity: 0.55;
   cursor: default;
+}
+
+.imageToolButton:focus-visible {
+  background: var(--dsw-alias-button-floating-hover);
+  outline: none;
 }
 
 .imageZoomValue {
   width: auto;
-  min-width: 46px;
-  padding: 0 5px;
+  min-width: 52px;
+  padding: 5px 8px;
   font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .imageToolButton {
+    min-height: 36px;
+    padding: 8px 12px;
+  }
 }
 
 .imageStage {
@@ -132,30 +168,4 @@
   text-align: center;
   font: var(--dsw-font-xxs-12);
   color: var(--dsw-alias-label-tertiary);
-}
-
-.imageStatus {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 8px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.imageStatus > span:not(.imageStatusHint) {
-  flex: none;
-  white-space: nowrap;
-}
-
-.imageStatusHint {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
 }

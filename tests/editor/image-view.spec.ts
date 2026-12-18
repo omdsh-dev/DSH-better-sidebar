@@ -1,6 +1,6 @@
 /**
  * Geometry spec for the built-in image viewer: the fit/zoom/pan transform,
- * 25% overscroll clamp, pixel coordinate lookup, and zoom quantization.
+ * 25% overscroll clamp, and zoom quantization.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -10,13 +10,9 @@ import {
   clampTransform,
   fitTransform,
   formatZoom,
-  pixelUnderStage,
   quantizeZoom,
-  stageToEdge,
   zoomAt,
 } from '../../src/client/builtins/image-view.ts'
-
-const IMAGE_5 = { width: 5, height: 5 }
 
 describe('image view transform', () => {
   it('fits inside the stage with padding, centered', () => {
@@ -65,16 +61,6 @@ describe('image view transform', () => {
   it('zooms around the anchor point, keeping it stationary', () => {
     const zoomed = zoomAt({ scale: 1, tx: 0, ty: 0 }, 2, { x: 100, y: 50 })
     expect(zoomed).toEqual({ scale: 2, tx: -100, ty: -50 })
-    expect(stageToEdge(zoomed, { x: 100, y: 50 })).toEqual({ x: 100, y: 50 })
-  })
-
-  it('reports the pixel under a stage point, or null outside the image', () => {
-    const view = { scale: 10, tx: 20, ty: 30 }
-    expect(pixelUnderStage(view, { x: 20, y: 30 }, IMAGE_5)).toEqual({ x: 0, y: 0 })
-    // Right border belongs to no pixel.
-    expect(pixelUnderStage(view, { x: 70, y: 30 }, IMAGE_5)).toBeNull()
-    expect(pixelUnderStage(view, { x: 19, y: 30 }, IMAGE_5)).toBeNull()
-    expect(pixelUnderStage(view, { x: 69.9, y: 30 }, IMAGE_5)).toEqual({ x: 4, y: 0 })
   })
 })
 
