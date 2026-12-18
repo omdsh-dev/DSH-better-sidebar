@@ -16,6 +16,7 @@ import {
   type SidebarConfig,
 } from './host/config.ts'
 import { createArchiveTasks } from './host/archive/archive-route.ts'
+import { createMediaCaches } from './host/media/media-cache.ts'
 import { AgentOpenRegistry } from './host/routes/agent-opens.ts'
 import { buildApi } from './host/routes/api-dispatch.ts'
 import { mediaTypeForPath, registerSidebarRoutes } from './host/routes/http-routes.ts'
@@ -126,7 +127,10 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // closing the in-flight descriptor before the unlink is what keeps a
   // Windows temp file from becoming undeletable.
   ctx.effect(() => () => archiveTasks.dispose(), 'dsh-better-sidebar: archive task table')
-  const api = buildApi(ctx, resolved, settings.getSettings, archiveTasks)
+  // One catalogue cache per mount: the API reads it, teardown clears it.
+  const mediaCaches = createMediaCaches()
+  ctx.effect(() => () => mediaCaches.catalogue.clear(), 'dsh-better-sidebar: media cache')
+  const api = buildApi(ctx, resolved, settings.getSettings, archiveTasks, mediaCaches)
 
   // A clue operation whose target is a side conversation forks through the
   // OFFICIAL plugin's host service (`ctx.sidechat`), then prompts the child

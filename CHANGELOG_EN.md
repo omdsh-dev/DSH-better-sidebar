@@ -8,6 +8,9 @@
 
 - Preview works again for HTML files up to 5 MiB that contain very long lines. Raw shows paged, read-only source with a download link. Editing stays disabled to prevent freezes. ([#1415](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1415))
 
+- 🖼 **Session media (1/3): session media catalogue API**: adds `media.list`, folding a conversation's images, clips, audio and documents into one catalogue (the four sources `user/message` / `tool/result` / `agent/inbox/spliced` / `deliverables/presented`; attachments deduplicated by content address, delivered files by path, the earliest `seq` wins). The folded catalogue is cached per session for 5 s and invalidated by a live session's own `seq`; the cache belongs to each mount and is cleared on teardown.
+  - 🧪 Tests: `tests/media/session-media.spec.ts` (four sources, dedupe, earliest `seq`, field completion, malformed input), `tests/media/media-cache.spec.ts` (TTL, bound, clear) and `tests/media/media-list.spec.ts` (live and persisted logs, empty catalogue, `seq` invalidation and payload validation).
+
 ### v0.35.1
 
 - 📣 **Unified positioning & package metadata refresh**: updated npm (`package.json`), GitHub About, bilingual READMEs, and the in-app DSH Plugins page (`locale/*.json`, `detail/DETAIL*.md`) around a crisp user-focused tagline — a genuinely better, out-of-the-box dev workbench for DeepSeek Harness, deeply customizable with one-click fallback to official tabs — and added the in-app GUI installation guide.
