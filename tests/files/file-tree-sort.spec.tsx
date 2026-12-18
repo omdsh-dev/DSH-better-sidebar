@@ -3,11 +3,12 @@
  * two surfaces that consume it — FileTree's rows and the tree header's menu in
  * TreePanel.
  *
- * The contract under test: the DEFAULT choice (name + folders first) reproduces
- * the server's own order EXACTLY (`fs-tree.ts`'s `compareEntries` drives the
- * expectation, so a divergence on either side fails here), "by type" groups by
- * extension, and the folders-first switch is independent of the key (it really
- * mixes directories into the key's order when off).
+ * The contract under test: the DEFAULT choice (name + folders first) is a
+ * natural, number-aware name order — digit-free names still coincide with the
+ * server's order (`fs-tree.ts`'s `compareEntries` drives that expectation),
+ * while runs of digits sort by value; "by type" groups by extension, and the
+ * folders-first switch is independent of the key (it really mixes directories
+ * into the key's order when off).
  */
 // @vitest-environment jsdom
 import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
@@ -47,19 +48,54 @@ const HOST_ORDER: SidebarFsEntry[] = [
 const names = (entries: readonly { name: string }[]): string[] => entries.map(entry => entry.name)
 
 describe('file tree sort (pure ordering)', () => {
-  it('defaults to the server order: same key, folders first', () => {
+  it('defaults to name with folders first', () => {
     expect(DEFAULT_FILE_TREE_SORT).toEqual({ key: 'name', dirsFirst: true })
   })
 
-  it('reproduces compareEntries EXACTLY for the default choice', () => {
-    // The host comparator is the reference: the default client order must be
-    // the same listing order, element for element (the control ON with its
-    // initial value changes nothing).
+  it('matches compareEntries for digit-free names', () => {
+    // For names without digit runs the default client order is the same
+    // listing order the host sends, element for element.
     expect(names(sortEntries(HOST_ORDER, DEFAULT_FILE_TREE_SORT)))
       .toEqual(names([...HOST_ORDER].sort(compareEntries)))
     // …and it is not a no-op by accident: an unsorted level comes out ordered.
     const shuffled = [HOST_ORDER[2]!, HOST_ORDER[0]!, HOST_ORDER[3]!, HOST_ORDER[1]!]
     expect(names(sortEntries(shuffled, DEFAULT_FILE_TREE_SORT))).toEqual(['zdir', 'alpha.ts', 'beta', 'Gamma.MD'])
+  })
+
+  it('orders digit runs by value, keeping folders first and the case tie-break', () => {
+    const entries = [
+      row('v10.tex', false), row('file-10.txt', false), row('v2.tex', false),
+      row('file-2.txt', false), row('v01.md', false), row('v1.md', false),
+      row('a.md', false), row('A.md', false), row('dir-10', true), row('dir-2', true),
+    ]
+    const expected = [
+      'dir-2', 'dir-10', 'A.md', 'a.md',
+      'file-2.txt', 'file-10.txt', 'v1.md', 'v01.md', 'v2.tex', 'v10.tex',
+    ]
+    expect(names(sortEntries(entries, { key: 'name', dirsFirst: true }))).toEqual(expected)
+    // Reversing the input cannot move a row: this is a total order.
+    expect(names(sortEntries([...entries].reverse(), { key: 'name', dirsFirst: true }))).toEqual(expected)
+  })
+
+  it('compares digit runs beyond Number.MAX_SAFE_INTEGER without losing precision', () => {
+    const entries = [row('export-10000000000000000000.txt', false), row('export-9999999999999999999.txt', false)]
+    expect(names(sortEntries(entries, { key: 'name', dirsFirst: true })))
+      .toEqual(['export-9999999999999999999.txt', 'export-10000000000000000000.txt'])
+  })
+
+  it('breaks equal numeric values by leading zeros, then by what follows', () => {
+    const entries = [
+      row('v002.ts', false), row('v2.ts', false), row('v02.ts', false),
+      row('v1-beta.ts', false), row('v01-alpha.ts', false), row('v0', false), row('v00', false),
+    ]
+    expect(names(sortEntries(entries, { key: 'name', dirsFirst: true })))
+      .toEqual(['v0', 'v00', 'v1-beta.ts', 'v01-alpha.ts', 'v2.ts', 'v02.ts', 'v002.ts'])
+  })
+
+  it('keeps the number-aware name order as the tie-break inside the type order', () => {
+    const entries = [row('b-10.txt', false), row('a-10.md', false), row('b-2.txt', false), row('a-2.md', false)]
+    expect(names(sortEntries(entries, { key: 'type', dirsFirst: true })))
+      .toEqual(['a-2.md', 'a-10.md', 'b-2.txt', 'b-10.txt'])
   })
 
   it('orders by name case-insensitively with the host tie-break when folders are first', () => {
@@ -170,7 +206,7 @@ describe('FileTree sort prop', () => {
     return { container, unmount: () => { act(() => { root.unmount() }); container.remove() } }
   }
 
-  it('renders the host order by default (the control is invisible until used)', async () => {
+  it('renders the default name order (the control is invisible until used)', async () => {
     harness = mountTree()
     await act(async () => {})
     expect(rowNames(harness.container)).toEqual(['zdir', 'alpha.ts', 'beta', 'Gamma.MD'])
