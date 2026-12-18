@@ -111,8 +111,8 @@
     "@deepseek-ai/dsh-settings": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-subagent": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-tools": "^0.3.0-rc.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-ui-sidebar-right": {
