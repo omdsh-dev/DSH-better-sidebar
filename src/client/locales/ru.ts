@@ -593,6 +593,7 @@ export const ru: Record<string, string> = {
   tasksNodeDuration: "Duration",
   tasksNodeOpenMain: "Open in the main window",
   tasksNodeMode: 'Режим',
+  tasksNodeModel: 'Модель',
   tasksNodeTeamRole: 'Роль в команде',
   tasksStateRunning: 'Выполняется',
   tasksStateIdle: 'Ожидает',

@@ -307,7 +307,7 @@ export function TasksTree(props: TasksTreeProps): ReactNode {
                   left: the node's own state (and, for the root, its identity). */}
               <span className={css.treeMeta}>{chip === undefined ? agentMeta(node) : stateLabel(node.state)}</span>
               {model !== undefined && (
-                <span className={clsx(css.treeMeta, css.modelText)} title={model.route}>{model.route}</span>
+                <span className={clsx(css.treeMeta, css.modelText)} title={model.route} data-model>{model.route}</span>
               )}
               {node.state === 'running' && <LiveLine live={node.live} />}
               <TaskLine tasks={node.tasks} onOpenTask={onOpenTask} />

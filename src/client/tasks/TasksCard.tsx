@@ -145,7 +145,7 @@ export function CardTop(props: {
         <span className={css.cardMeta} title={props.meta}>{props.meta}</span>
       )}
       {props.model !== undefined && (
-        <span className={clsx(css.cardMeta, css.modelText)} title={props.model.route}>{props.model.label}</span>
+        <span className={clsx(css.cardMeta, css.modelText)} title={props.model.route} data-model>{props.model.label}</span>
       )}
       {text !== undefined && (
         <span

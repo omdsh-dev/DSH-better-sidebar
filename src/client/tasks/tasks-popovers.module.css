@@ -120,6 +120,11 @@
   font-size: 11px;
 }
 
+.popModel {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* A section inside a card opens with the family's one hairline. */
 .popSection {
   margin-top: 4px;
