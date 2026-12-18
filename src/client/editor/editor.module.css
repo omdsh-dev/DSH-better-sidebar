@@ -16,8 +16,12 @@
 .editorHeader {
   flex: none;
   display: flex;
+  /* Narrow sidebars (mobile/touch) wrap the path+stepper+mode strip and the
+     trailing icon buttons onto a second row instead of overflowing. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  row-gap: 4px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
