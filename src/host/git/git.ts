@@ -12,13 +12,12 @@
  * user.name/user.email).
  */
 import { readdir, realpath } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { spawn } from 'node:child_process'
-import { resolve } from 'node:path'
-import type { GitCommitInfo } from '../../shared/git-types.ts'
+import type { GitCommitInfo, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
 import { resolveMsysDrivePath } from '../session-path.ts'
 
-export type { GitCommitInfo }
+export type { GitCommitInfo, GitRepository, GitRepositoryHead }
 
 /** A parsed porcelain status entry (v1 XY convention). */
 export interface GitStatusEntry {
@@ -1076,6 +1075,97 @@ export async function status(cwd: string, selected?: string): Promise<GitStatusR
   }
 }
 
+/** How many repository summaries may run their Git probes at once. */
+const REPOSITORY_SUMMARY_CONCURRENCY = 6
+
+/** The repository's checkout kind and its parent path, if any, mirroring
+ *  VS Code's Git extension (`commonPath` -> worktree, `superProjectPath` ->
+ *  submodule, otherwise a plain repository). */
+async function repositoryLocation(root: string): Promise<{ kind: GitRepository['kind']; parentPath?: string }> {
+  const raw = await runGit(root, ['rev-parse', '--git-dir', '--git-common-dir', '--show-superproject-working-tree'], DISCOVERY_TIMEOUT_MS)
+  // Normalize Git's own path output (MSYS drive paths / WSL trees) the
+  // same way discovery does, so identity and parent matching stay in one
+  // spelling on Windows and nested submodules keep their parent link.
+  const [gitDir = '', commonDir = '', superProject = ''] = raw.split(/\r?\n/).map(line => gitPathToHost(line.trim(), root))
+  if (gitDir !== '' && commonDir !== '' && pathIdentity(resolve(root, gitDir)) !== pathIdentity(resolve(root, commonDir))) {
+    return { kind: 'worktree', parentPath: dirname(resolve(root, commonDir)) }
+  }
+  if (superProject !== '') return { kind: 'submodule', parentPath: superProject }
+  return { kind: 'repository' }
+}
+
+/** One repository's row facts: HEAD type/name, tracking state, remotes and
+ *  its parent repository when that parent is also open in this workspace. */
+async function repositorySummary(
+  root: string,
+  rootsByIdentity: ReadonlyMap<string, string>,
+): Promise<GitRepository> {
+  const [location, rawStatus, rawRemotes] = await Promise.all([
+    repositoryLocation(root),
+    runGit(root, ['status', '--porcelain=v2', '--branch', '-z', '--untracked-files=no'], DISCOVERY_TIMEOUT_MS),
+    runGit(root, ['remote'], DISCOVERY_TIMEOUT_MS).catch(() => ''),
+  ])
+  const parsed = parseStatusPorcelainV2Z(rawStatus)
+  let oid = ''
+  for (const token of porcelainV2Tokens(rawStatus)) {
+    if (token.kind === 'meta' && token.line.startsWith('# branch.oid ')) {
+      oid = token.line.slice('# branch.oid '.length).trim()
+      break
+    }
+  }
+  let head: GitRepositoryHead | undefined
+  if (parsed.branch !== undefined) {
+    head = { type: 'branch', name: parsed.branch, hash: oid === '(initial)' ? '' : oid }
+  } else if (parsed.detached === true && oid !== '') {
+    // VS Code labels a detached HEAD with an exact tag when one points at the
+    // commit, otherwise with the 8-character commit hash.
+    const tag = (await runGit(root, ['tag', '--points-at', 'HEAD'], DISCOVERY_TIMEOUT_MS).catch(() => ''))
+      .split(/\r?\n/).map(line => line.trim()).find(line => line !== '')
+    head = tag !== undefined
+      ? { type: 'tag', name: tag, hash: oid }
+      : { type: 'commit', name: oid.slice(0, 8), hash: oid }
+  }
+  const parentRoot = location.parentPath === undefined ? undefined : rootsByIdentity.get(pathIdentity(location.parentPath))
+  const name = basename(root.replace(/[\\/]+$/, '')) || root
+  return {
+    root,
+    name,
+    kind: location.kind,
+    ...(parentRoot !== undefined && pathIdentity(parentRoot) !== pathIdentity(root) ? { parentRoot } : {}),
+    ...(head !== undefined ? { head } : {}),
+    ...(parsed.upstream !== undefined ? { upstream: parsed.upstream } : {}),
+    ...(parsed.ahead !== undefined ? { ahead: parsed.ahead } : {}),
+    ...(parsed.behind !== undefined ? { behind: parsed.behind } : {}),
+    hasRemotes: rawRemotes.split(/\r?\n/).some(line => line.trim() !== ''),
+  }
+}
+
+/**
+ * Every discovered repository with the facts the Source Control Repositories
+ * tree renders. Discovery order is preserved; a repository that vanished
+ * between discovery and its probe is skipped instead of failing the tree.
+ */
+export async function repositories(cwd: string): Promise<GitRepository[]> {
+  const roots = await repoRoots(cwd)
+  if (roots.length === 0) return []
+  const rootsByIdentity = new Map(roots.map(root => [pathIdentity(root), root]))
+  const results: (GitRepository | undefined)[] = new Array(roots.length)
+  let next = 0
+  const worker = async (): Promise<void> => {
+    for (;;) {
+      const index = next
+      next += 1
+      if (index >= roots.length) return
+      results[index] = await repositorySummary(roots[index]!, rootsByIdentity).catch(() => undefined)
+    }
+  }
+  await Promise.all(Array.from(
+    { length: Math.min(REPOSITORY_SUMMARY_CONCURRENCY, roots.length) },
+    () => worker(),
+  ))
+  return results.filter((entry): entry is GitRepository => entry !== undefined)
+}
+
 /** Platform-aware identity used only for comparing absolute checkout roots. */
 function pathIdentity(path: string): string {
   const absolute = resolve(path).replace(/[\\/]+$/, '')
@@ -1313,6 +1403,17 @@ export async function cherryPick(cwd: string, hash: string, selected?: string): 
  *  for a caller-supplied value to smuggle in as an option. */
 export async function push(cwd: string, selected?: string): Promise<void> {
   await runGit(await repoRoot(cwd, selected), ['push'])
+}
+
+/** Publish the current branch to the first configured remote (preferring
+ *  `origin`) and set its upstream. HEAD is the refspec, so no caller-supplied
+ *  branch name can be parsed as a push option. */
+export async function publish(cwd: string, selected?: string): Promise<void> {
+  const root = await repoRoot(cwd, selected)
+  const names = (await runGit(root, ['remote'])).split(/\r?\n/).map(line => line.trim()).filter(line => line !== '')
+  const remote = names.includes('origin') ? 'origin' : names[0]
+  if (remote === undefined) throw new GitCommandError('no remote configured', 'git-error', 'remote')
+  await runGit(root, ['push', '--set-upstream', remote, 'HEAD'])
 }
 
 /** Pull upstream changes into the current branch (`git pull --ff-only`).

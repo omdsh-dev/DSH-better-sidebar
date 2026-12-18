@@ -250,4 +250,40 @@ describe('git remote routes (real repository + bare origin)', () => {
       removeTree(fixture.scratch)
     }
   })
+
+  it('lists repository rows and publishes a branch that has no upstream yet', async () => {
+    const fixture = makeRemoteFixture()
+    try {
+      gitRun(fixture.work, ['checkout', '-q', '-b', 'topic'])
+      const { route } = mount()
+      const scope = { sessionId: 's-repositories', cwd: fixture.work }
+      const listed = await invoke<Array<{
+        root: string
+        name: string
+        kind: string
+        head?: { type: string; name: string; hash: string }
+        upstream?: string
+        hasRemotes: boolean
+      }>>(route, 'git.repositories', scope)
+      expect(listed).toMatchObject({
+        ok: true,
+        value: [{
+          name: 'work',
+          kind: 'repository',
+          head: { type: 'branch', name: 'topic' },
+          hasRemotes: true,
+        }],
+      })
+      expect(listed.value?.[0]?.upstream).toBeUndefined()
+
+      const published = await invoke(route, 'git.publish', scope)
+      expect(published).toMatchObject({ ok: true, value: { ok: true } })
+      expect(gitRun(fixture.origin, ['rev-parse', 'refs/heads/topic']).trim())
+        .toBe(gitRun(fixture.work, ['rev-parse', 'HEAD']).trim())
+      const after = await invoke<Array<{ upstream?: string; ahead?: number; behind?: number }>>(route, 'git.repositories', scope)
+      expect(after.value?.[0]).toMatchObject({ upstream: 'origin/topic', ahead: 0, behind: 0 })
+    } finally {
+      removeTree(fixture.scratch)
+    }
+  })
 })

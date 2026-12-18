@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { parseUnifiedDiff } from '../../src/client/diff/rows.ts'
-import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, repoRoots, stage, status, unstage } from '../../src/host/git/git.ts'
+import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, publish, repositories, repoRoots, stage, status, unstage } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const execFileAsync = promisify(execFile)
@@ -781,6 +781,165 @@ describe('字面 pathspec 不误伤同名文件', () => {
       expect(patch).not.toContain('a1.txt')
     } finally {
       removeTree(root)
+    }
+  })
+})
+
+describe('repositories (Source Control Repositories tree)', () => {
+  const run = (cwd: string, args: string[]): string => execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Sidebar test',
+      GIT_AUTHOR_EMAIL: 'sidebar@example.invalid',
+      GIT_COMMITTER_NAME: 'Sidebar test',
+      GIT_COMMITTER_EMAIL: 'sidebar@example.invalid',
+    },
+  }).trim()
+  const initRepo = (dir: string, branch: string, commit: boolean): void => {
+    mkdirSync(dir, { recursive: true })
+    run(dir, ['init', '-q', '-b', branch])
+    if (!commit) return
+    writeFileSync(join(dir, 'file.txt'), `${branch}\n`)
+    run(dir, ['add', '-A'])
+    run(dir, ['commit', '-q', '-m', `init ${branch}`])
+  }
+
+  it('summarizes tags, detached commits, unborn branches, remotes and upstreams', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-git-repositories-'))
+    const repo = join(root, 'work')
+    const bare = join(root, 'origin.git')
+    const unborn = join(root, 'unborn')
+    try {
+      initRepo(repo, 'main', true)
+      run(repo, ['tag', 'v1.0.0'])
+      const hash = run(repo, ['rev-parse', 'HEAD'])
+      run(repo, ['checkout', '-q', '--detach', 'v1.0.0'])
+      expect(await repositories(repo)).toEqual([{
+        root: canonical(repo), name: 'work', kind: 'repository',
+        head: { type: 'tag', name: 'v1.0.0', hash }, hasRemotes: false,
+      }])
+
+      run(repo, ['tag', '-d', 'v1.0.0'])
+      expect(await repositories(repo)).toEqual([{
+        root: canonical(repo), name: 'work', kind: 'repository',
+        head: { type: 'commit', name: hash.slice(0, 8), hash }, hasRemotes: false,
+      }])
+
+      run(root, ['init', '-q', '--bare', bare])
+      run(repo, ['remote', 'add', 'origin', bare])
+      run(repo, ['checkout', '-q', 'main'])
+      run(repo, ['push', '-q', '-u', 'origin', 'main'])
+      expect(await repositories(repo)).toMatchObject([{
+        root: canonical(repo), name: 'work', kind: 'repository',
+        head: { type: 'branch', name: 'main', hash },
+        upstream: 'origin/main', ahead: 0, behind: 0, hasRemotes: true,
+      }])
+
+      run(repo, ['checkout', '-q', '-b', 'topic'])
+      const topic = await repositories(repo)
+      expect(topic[0]?.head).toEqual({ type: 'branch', name: 'topic', hash })
+      expect(topic[0]?.upstream).toBeUndefined()
+      expect(topic[0]?.hasRemotes).toBe(true)
+
+      initRepo(unborn, 'fresh', false)
+      expect(await repositories(unborn)).toEqual([{
+        root: canonical(unborn), name: 'unborn', kind: 'repository',
+        head: { type: 'branch', name: 'fresh', hash: '' }, hasRemotes: false,
+      }])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('discovers nested submodule parents and keeps non-repository workspaces empty', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-git-submodules-'))
+    const main = join(root, 'app')
+    const runtime = join(root, 'runtime')
+    const electron = join(root, 'electron')
+    try {
+      initRepo(electron, 'main', true)
+      run(electron, ['tag', 'v45.0.0'])
+      initRepo(runtime, 'feat/runtime', true)
+      run(runtime, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', electron, 'electron'])
+      run(runtime, ['commit', '-q', '-m', 'add electron submodule'])
+      initRepo(main, 'main', true)
+      run(main, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', runtime, 'runtime'])
+      run(main, ['commit', '-q', '-m', 'add runtime submodule'])
+      run(main, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive'])
+      const childElectron = join(main, 'runtime', 'electron')
+      run(childElectron, ['checkout', '-q', '--detach', 'v45.0.0'])
+
+      const entries = await repositories(main)
+      expect(entries.map(entry => entry.name)).toEqual(['app', 'runtime', 'electron'])
+      const byName = new Map(entries.map(entry => [entry.name, entry]))
+      expect(byName.get('app')).toMatchObject({
+        root: canonical(main), kind: 'repository', head: { type: 'branch', name: 'main' },
+      })
+      expect(byName.get('app')?.parentRoot).toBeUndefined()
+      expect(byName.get('runtime')).toMatchObject({
+        root: canonical(join(main, 'runtime')),
+        kind: 'submodule',
+        parentRoot: canonical(main),
+        head: { type: 'branch', name: 'feat/runtime' },
+      })
+      expect(byName.get('electron')).toMatchObject({
+        root: canonical(childElectron),
+        kind: 'submodule',
+        parentRoot: canonical(join(main, 'runtime')),
+        head: { type: 'tag', name: 'v45.0.0' },
+      })
+
+      const empty = mkdtempSync(join(tmpdir(), 'dsh-git-not-repo-'))
+      try {
+        expect(await repositories(empty)).toEqual([])
+      } finally {
+        await rm(empty, { recursive: true, force: true })
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('publishes the current branch to origin and sets its upstream', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-git-publish-'))
+    const repo = join(root, 'work')
+    const bare = join(root, 'origin.git')
+    try {
+      initRepo(repo, 'main', true)
+      await expect(publish(repo)).rejects.toThrow('no remote configured')
+      run(root, ['init', '-q', '--bare', bare])
+      run(repo, ['remote', 'add', 'origin', bare])
+      run(repo, ['checkout', '-q', '-b', 'topic'])
+      await publish(repo)
+      expect(run(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])).toBe('origin/topic')
+      expect(run(bare, ['rev-parse', 'refs/heads/topic'])).toBe(run(repo, ['rev-parse', 'HEAD']))
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('classifies linked worktrees with the main repository as their parent', async () => {
+    const workspace = mkdtempSync(join(tmpdir(), 'dsh-git-worktrees-'))
+    const main = join(workspace, 'app')
+    const linked = join(workspace, 'app-linked')
+    try {
+      initRepo(main, 'main', true)
+      run(main, ['worktree', 'add', '-q', '-b', 'linked', linked])
+      expect(await repositories(workspace)).toMatchObject([
+        {
+          root: canonical(main), name: 'app', kind: 'repository',
+          head: { type: 'branch', name: 'main' },
+        },
+        {
+          root: canonical(linked), name: 'app-linked', kind: 'worktree',
+          parentRoot: canonical(main),
+          head: { type: 'branch', name: 'linked' },
+        },
+      ])
+    } finally {
+      await rm(workspace, { recursive: true, force: true })
     }
   })
 })

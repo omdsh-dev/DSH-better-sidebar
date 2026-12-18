@@ -67,3 +67,33 @@ export interface GitGraphResult {
   nextCursor?: string
   snapshot: string
 }
+
+/** The HEAD summary of one repository row in the Source Control Repositories tree. */
+export interface GitRepositoryHead {
+  /** Branch, tag, or a detached commit. */
+  type: 'branch' | 'tag' | 'commit'
+  /** Branch name, tag name, or the 8-character commit hash. */
+  name: string
+  /** Full HEAD commit hash; empty for an unborn branch. */
+  hash: string
+}
+
+/** One discovered repository of the workspace for the Repositories tree. */
+export interface GitRepository {
+  /** Absolute checkout root (the same spelling discovery returns). */
+  root: string
+  /** Display name: the repository directory's basename. */
+  name: string
+  /** Repository kind, matching VS Code's Source Control Repositories view. */
+  kind: 'repository' | 'submodule' | 'worktree'
+  /** Parent repository root for submodules and linked worktrees, when open. */
+  parentRoot?: string
+  /** HEAD summary; absent only when Git could not identify a HEAD. */
+  head?: GitRepositoryHead
+  /** Native tracking ref (e.g. origin/main); never inferred from a remote. */
+  upstream?: string
+  ahead?: number
+  behind?: number
+  /** Whether the repository has at least one configured remote. */
+  hasRemotes: boolean
+}
