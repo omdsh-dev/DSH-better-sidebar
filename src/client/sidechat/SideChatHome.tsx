@@ -23,7 +23,13 @@ import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../shared/context-types.ts'
 import { t } from '../locales/index.ts'
 import { ActionButton, Callout, EmptyState, ListRow, SidebarToolbar } from '../ui/index.ts'
-import { officialSidechatInstalled, openOfficialSidechat, sidechatSourceOf } from './SidechatOfficial.tsx'
+import {
+  officialSidechatFailureKey,
+  officialSidechatStateOf,
+  openOfficialSidechat,
+  sidechatSourceOf,
+  type OfficialSidechatFailureKey,
+} from './SidechatOfficial.tsx'
 import { ensureOfficialSidechat, type OfficialSidechatEnsure } from './sidechat-install.ts'
 import {
   EMPTY_SIDECHAT_LIST,
@@ -53,6 +59,19 @@ function outcomeMessage(outcome: OfficialSidechatEnsure | undefined): string | u
   return `${t('sideChatOfficialFailed')}: ${outcome.message}`
 }
 
+/** The host's plugin-manager navigation face, when the Plugins page exists. */
+interface PluginNavigationFace {
+  openList?: () => void
+}
+
+/** Open the host's plugin manager, or undefined on a host without it. */
+function openPluginsOf(ctx: Context): (() => void) | undefined {
+  const navigation = ctx.get('pluginNavigation') as unknown as PluginNavigationFace | undefined
+  return typeof navigation?.openList === 'function'
+    ? () => { navigation.openList!() }
+    : undefined
+}
+
 /**
  * Render the hub for one conversation's side conversations.
  * @param props - the client context and the conversation the page is bound to.
@@ -69,16 +88,19 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
   )
   const snapshot = useCallback(() => store?.getSnapshot() ?? EMPTY_SIDECHAT_LIST, [store])
   const list = useSyncExternalStore(subscribe, snapshot)
-  const installed = officialSidechatInstalled(ctx)
+  const state = officialSidechatStateOf(ctx)
   const [busy, setBusy] = useState<'new' | 'install' | undefined>(undefined)
   const [outcome, setOutcome] = useState<OfficialSidechatEnsure | undefined>(undefined)
+  const [failure, setFailure] = useState<OfficialSidechatFailureKey | null>(null)
   const children: SidechatListRow[] = sidechatChildrenOf(list, sessionId)
 
   const create = (): void => {
     if (busy !== undefined) return
     setBusy('new')
+    setFailure(null)
     void openOfficialSidechat(ctx, sidechatSourceOf(ctx, sessionId), '').catch((error: unknown) => {
       console.error('[dsh-better-sidebar] new side conversation failed:', error)
+      setFailure(officialSidechatFailureKey(error))
     }).finally(() => { setBusy(undefined) })
   }
 
@@ -89,12 +111,13 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
   }
 
   const outcomeText = outcomeMessage(outcome)
+  const openPlugins = state === 'outdated' ? openPluginsOf(ctx) : undefined
 
   return (
-    <div className={css.page} data-sidebar-surface="sidechat-hub">
+    <div className={css.page} data-sidebar-surface="sidechat-hub" data-better-sidechat-state={state}>
       <SidebarToolbar
         start={<span className={css.title}>{t('sideChat')}</span>}
-        end={installed
+        end={state === 'ready'
           ? (
               <ActionButton variant="outline" size="sm" busy={busy === 'new'} onClick={create} data-better-sidechat-new="">
                 {t('sideChatNew')}
@@ -103,7 +126,22 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
           : undefined}
       />
       <div className={css.body}>
-        {!installed
+        {state === 'outdated'
+          ? (
+              <EmptyState
+                icon={sidechatTabIcon(20)}
+                title={t('sideChatOfficialOutdated')}
+                description={t('sideChatOfficialOutdatedDesc')}
+                actions={openPlugins === undefined
+                  ? undefined
+                  : (
+                      <ActionButton variant="primary" onClick={openPlugins} data-better-sidechat-open-plugins="">
+                        {t('sideChatOfficialOpenPlugins')}
+                      </ActionButton>
+                    )}
+              />
+            )
+          : state === 'missing'
           ? (
               <EmptyState
                 icon={sidechatTabIcon(20)}
@@ -141,6 +179,11 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
         {outcomeText !== undefined && (
           <Callout tone={outcome?.kind === 'failed' ? 'warn' : 'neutral'} data-better-sidechat-outcome={outcome?.kind}>
             {outcomeText}
+          </Callout>
+        )}
+        {failure !== null && (
+          <Callout tone="warn" data-better-sidechat-failure={failure}>
+            {t(failure)}
           </Callout>
         )}
       </div>

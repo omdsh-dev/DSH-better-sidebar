@@ -36,7 +36,7 @@ import { awaitBootDecision, type BootDecision } from './shell/prefs.ts'
 import { SideCardSection } from './shell/SideCardSection.tsx'
 import { api, call } from './shell/api.ts'
 import { insertReferenceOrText } from './sidechat/conversation-draft.ts'
-import { bindOfficialSidechatFork, registerOfficialSidechatCover, startSideConversation } from './sidechat/SidechatOfficial.tsx'
+import { officialSidechatFailureKey, registerOfficialSidechatCover, startSideConversation } from './sidechat/SidechatOfficial.tsx'
 import { registerSidechatComposerMenu } from './sidechat/SidechatHeader.tsx'
 import { registerOfficialTimelineCover } from './timeline/OfficialCover.tsx'
 import { selectionSettingsOf } from '../shared/selection-settings.ts'
@@ -276,31 +276,6 @@ export function apply(ctx: Context): void {
     () => registerSidechatComposerMenu(ctx),
     'dsh-better-sidebar: side-chat composer menu',
   )
-  // The official engine calls the official plugin's `sidechat/fork` Remote.
-  // Cordis only resolves a NESTED Remote namespace for a context that injects
-  // it, so the method is bound while the official plugin is loaded and cleared
-  // when it unloads; without it the engine simply reports unavailable.
-  ctx.effect(() => {
-    const handle = ctx.inject(['remote'], (scoped) => {
-      const bind = (): void => {
-        // The namespace is its own Cordis service (`remote.sidechat`), mounted
-        // by the official plugin through `remote.$mount`; `ctx.get` reaches it
-        // without the nested-property inject gate, and the service event keeps
-        // the binding in step with a load/unload.
-        const read = scoped.get as unknown as (key: string) => unknown
-        const namespace = read.call(scoped, 'remote.sidechat') as {
-          fork(request: { sessionId: string }): Promise<never>
-        } | undefined
-        bindOfficialSidechatFork(namespace === undefined
-          ? undefined
-          : sessionId => namespace.fork({ sessionId }) as never)
-      }
-      bind()
-      const off = scoped.on('internal/service', (name: string) => { if (name === 'remote.sidechat') bind() })
-      return () => { off(); bindOfficialSidechatFork(undefined) }
-    })
-    return () => { void handle.dispose() }
-  }, 'dsh-better-sidebar: official side-chat Remote')
   // Cover the OFFICIAL Timeline tab's body (`sidebar.right.pane.tab` keyed at
   // `@deepseek-ai/dsh-timeline`, priority -1) when enabled in settings.
   ctx.effect(
@@ -326,7 +301,12 @@ export function apply(ctx: Context): void {
         if (input.sessionId === undefined) return false
         const text = input.clueId === undefined ? input.reference?.text ?? input.insert
           : serializeClueToken('clue', input.clueId) + '\n\n' + input.selection
-        await startSideConversation(ctx, input.sessionId, text)
+        try {
+          await startSideConversation(ctx, input.sessionId, text)
+        } catch (error) {
+          console.error('[dsh-better-sidebar] side-conversation insertion failed:', error)
+          throw new Error(t(officialSidechatFailureKey(error)), { cause: error })
+        }
         return true
       }
       const inserted = input.sessionId !== undefined && (input.clueId === undefined
@@ -339,7 +319,14 @@ export function apply(ctx: Context): void {
       const result = await call<ClueActionRefreshResult & { prompt?: string }>('clues.actions.start', { ...request })
       if (!active) return result
       if (result.prompt !== undefined) {
-        const childId = await startSideConversation(ctx, request.sessionId, result.prompt)
+        let childId: string | undefined
+        try {
+          childId = await startSideConversation(ctx, request.sessionId, result.prompt)
+        } catch (error) {
+          if (!active) return result
+          console.error('[dsh-better-sidebar] side conversation failed:', error)
+          throw new Error(t(officialSidechatFailureKey(error)), { cause: error })
+        }
         if (!active) return result
         if (childId !== undefined) refresh.track(request, { ...result, deliveryId: childId })
       } else {
