@@ -53,21 +53,65 @@ type RemoteResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: { readonly code?: string; readonly details?: { readonly sessionId?: string } } }
 
-/** The `sidechat/fork` Remote method the official plugin mounts (alpha.4+). */
-export type OfficialSidechatFork = (sessionId: string) => Promise<RemoteResult<{ readonly sessionId: string }>>
+/** The `sidechat` Remote namespace the official plugin mounts (0.3.0+). */
+interface OfficialSidechatRemote {
+  fork(request: { readonly sessionId: string }): Promise<RemoteResult<{ readonly sessionId: string }>>
+}
+
+/** The error both the missing Remote and a missing Sidebar service throw. */
+export const OFFICIAL_SIDECHAT_API_UNAVAILABLE = 'the official side conversation API is unavailable'
 
 /**
- * The bound Remote method. Cordis resolves NESTED Remote namespaces only for a
- * context that injects them (`remote.sidechat`), and this plugin must not
- * require the optional official plugin — so the host entry binds the method
- * from a `ctx.inject(['remote.sidechat'], …)` callback and clears it again
- * when the official plugin unloads.
+ * The live `remote.sidechat` namespace, or undefined when the mounted official
+ * plugin predates the Remote (0.2.x bundles only hold the legacy tab).
+ *
+ * Every Remote namespace is its own Cordis service (`remote.sidechat`). Read
+ * by its FULL name: Cordis gates the nested property read (`ctx.get('remote')
+ * .sidechat`) against this plugin's inject list, while the full-name service
+ * lookup resolves without that gate (the same seam `open-in-app.ts` uses for
+ * `remote.desktopFiles`).
  */
-let officialFork: OfficialSidechatFork | undefined
+function officialSidechatRemoteOf(ctx: Context): OfficialSidechatRemote | undefined {
+  try {
+    const read = ctx.get as unknown as (key: string) => unknown
+    const remote = read.call(ctx, 'remote.sidechat') as Partial<OfficialSidechatRemote> | undefined
+    return remote !== undefined && typeof remote.fork === 'function'
+      ? remote as OfficialSidechatRemote
+      : undefined
+  } catch {
+    return undefined
+  }
+}
 
-/** Bind or clear the official `sidechat/fork` Remote (called by the client entry). */
-export function bindOfficialSidechatFork(fork: OfficialSidechatFork | undefined): void {
-  officialFork = fork
+/** Compatibility of the installed official side-chat plugin with this DSH. */
+export type OfficialSidechatState = 'ready' | 'outdated' | 'missing'
+
+/**
+ * Whether the official plugin holds the host's `sidechat` tab kind, and whether
+ * its `sidechat.fork` Remote is mounted too.
+ *
+ * The old 0.2.3-alpha.3 plugin registers the SAME `sidechat` tab type id but
+ * forks through the legacy `sessions.fork` flow with an inert Host half and no
+ * `remote.sidechat`; a tab-id-only probe would treat that incompatible plugin
+ * as the 0.3.0 backend and send every click down a doomed fork path.
+ * @param ctx - the client context.
+ * @returns `ready` for the 0.3.0+ plugin, `outdated` for the legacy tab kind,
+ *          `missing` when no official plugin holds the kind.
+ */
+export function officialSidechatStateOf(ctx: Context): OfficialSidechatState {
+  // Unit harnesses build partial contexts (the settings rows read this through
+  // the descriptor closure); a context without the service registry simply has
+  // no official plugin.
+  if (typeof ctx.get !== 'function') return 'missing'
+  const tabs = ctx.get('sidebarRightTabs') as unknown as OfficialTabRegistry | undefined
+  if (tabs === undefined || typeof tabs.get !== 'function') return 'missing'
+  try {
+    if (tabs.get('sidechat')?.id !== OFFICIAL_SIDECHAT_PLUGIN_ID) return 'missing'
+    /* v8 ignore next 3 -- a registry that throws on `get` can never be trusted */
+  } catch {
+    return 'missing'
+  }
+  return officialSidechatRemoteOf(ctx) === undefined ? 'outdated' : 'ready'
 }
 
 /**
@@ -86,26 +130,16 @@ interface OfficialConversationProps {
 }
 
 /**
- * Whether the official side-conversation plugin currently holds the host's
- * `sidechat` kind. Only then is the official engine offerable: the engine IS
- * that plugin's fork flow and tab, so offering it without the plugin would
- * promise a tab nothing can draw.
+ * Whether the COMPATIBLE official side-conversation plugin is active for this
+ * DSH: it holds the host's `sidechat` kind AND mounts the `sidechat.fork`
+ * Remote. Only then is the official engine offerable — the engine IS that
+ * plugin's fork flow and tab, so offering it for the legacy plugin (which
+ * only registers the tab) would send users to a fork API that does not exist.
  * @param ctx - the client context.
- * @returns true while the official plugin's tab type is in force.
+ * @returns true while the official plugin's current tab type and Remote work.
  */
 export function officialSidechatInstalled(ctx: Context): boolean {
-  // Unit harnesses build partial contexts (the settings rows read this through
-  // the descriptor closure); a context without the service registry simply has
-  // no official plugin.
-  if (typeof ctx.get !== 'function') return false
-  const tabs = ctx.get('sidebarRightTabs') as unknown as OfficialTabRegistry | undefined
-  if (tabs === undefined || typeof tabs.get !== 'function') return false
-  try {
-    return tabs.get('sidechat')?.id === OFFICIAL_SIDECHAT_PLUGIN_ID
-    /* v8 ignore next 3 -- a registry that throws on `get` can never be trusted */
-  } catch {
-    return false
-  }
+  return officialSidechatStateOf(ctx) === 'ready'
 }
 
 /** Whether the plugin should use the official engine for a new side chat. */
@@ -115,6 +149,25 @@ export function sidechatUsesOfficialEngine(ctx: Context): boolean {
   // engine setting is gone — an uninstalled plugin is answered with the
   // install/enable entry instead of a second, differently-behaved backend.
   return officialSidechatInstalled(ctx)
+}
+
+/** Locale key the entry points show for one failed fork attempt. */
+export type OfficialSidechatFailureKey = 'sideChatNeedsTurn' | 'sideChatOfficialOutdated' | 'sideChatCreateFailed'
+
+/**
+ * Map a failed fork to the user-facing cause.
+ *
+ * - `session/fork-unavailable`: the source has no started/completed turn yet;
+ * - the API-unavailable error: the official plugin's sidechat Remote is absent;
+ * - anything else: the generic creation failure.
+ * @param error - what `forkOfficialSidechat` / `openOfficialSidechat` threw.
+ * @returns the locale key of the actionable notice.
+ */
+export function officialSidechatFailureKey(error: unknown): OfficialSidechatFailureKey {
+  const message = error instanceof Error ? error.message : String(error)
+  if (message.includes('session/fork-unavailable')) return 'sideChatNeedsTurn'
+  if (message.includes(OFFICIAL_SIDECHAT_API_UNAVAILABLE)) return 'sideChatOfficialOutdated'
+  return 'sideChatCreateFailed'
 }
 
 /**
@@ -161,15 +214,15 @@ function seedOfficialDraft(ctx: Context, childId: string, text: string): void {
  * @returns the child Session id.
  */
 export async function forkOfficialSidechat(ctx: Context, sessionId: string, draft = ''): Promise<string> {
-  const fork = officialFork
-  if (fork === undefined) throw new Error('the official side conversation API is unavailable')
+  const remote = officialSidechatRemoteOf(ctx)
+  if (remote === undefined) throw new Error(OFFICIAL_SIDECHAT_API_UNAVAILABLE)
   // DSH 0.2.3-alpha.4 moved the side conversation to the official plugin's
   // `sidechat` Remote: the HOST cuts at the latest event (a running turn
   // included), numbers the title, rejects side/subagent sources, and records
   // the child in the source's `sideConversations` projection — which is what
   // lets the Session panel reopen it. A bare `sessions.fork` no longer does
   // any of that.
-  const forked = await fork(sessionId)
+  const forked = await remote.fork({ sessionId })
   if (!forked.ok) {
     const partial = forked.error.details?.sessionId
     if (forked.error.code === 'session/workspace-attach-failed' && partial !== undefined) {
@@ -187,7 +240,7 @@ export async function forkOfficialSidechat(ctx: Context, sessionId: string, draf
 export async function openOfficialSidechat(ctx: Context, sessionId: string, draft = ''): Promise<string> {
   const right = ctx.get('sidebarRight') as unknown as OfficialSidebarRight | undefined
   if (right?.openResourceIn === undefined) {
-    throw new Error('the official side conversation API is unavailable')
+    throw new Error(OFFICIAL_SIDECHAT_API_UNAVAILABLE)
   }
   const childId = await forkOfficialSidechat(ctx, sessionId, draft)
   const mounted = right.mounted?.getSnapshot()

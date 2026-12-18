@@ -23,7 +23,14 @@ import type { SidebarStore } from '../shell/state.ts'
 import type { BetterSidebarService } from '../service.ts'
 import { t } from '../locales/index.ts'
 import { IconButton } from '../ui/index.ts'
-import { forkOfficialSidechat, officialSidechatAddress, officialSidechatInstalled, sidechatSourceOf } from '../sidechat/SidechatOfficial.tsx'
+import {
+  forkOfficialSidechat,
+  officialSidechatAddress,
+  officialSidechatFailureKey,
+  officialSidechatInstalled,
+  sidechatSourceOf,
+  type OfficialSidechatFailureKey,
+} from '../sidechat/SidechatOfficial.tsx'
 import { mergeGuideEntries, type NativeGuideCatalog, type NativeGuideEntry } from './guide-catalog.ts'
 import { columnsForWidth, computeGuideLayout, moveGuideEntry, orderGuideEntries } from './guide-layout.ts'
 import { GuideOrderDialog } from './GuideOrder.tsx'
@@ -390,7 +397,8 @@ export function NativeGuide(props: NativeGuideProps) {
   // `sidechat`) that opens its tab first and forks inside it. On a session
   // without a started turn that leaves a tab stuck on “Opening conversation…”;
   // our own card starts the conversation in one click, so hide the duplicate
-  // while the official plugin is installed.
+  // while the COMPATIBLE official plugin (tab + Remote) is active. An outdated
+  // legacy plugin keeps its own card as a fallback.
   const cardEntries = ctx !== undefined && officialSidechatInstalled(ctx)
     ? entries.filter(entry => entry.kind !== 'sidechat')
     : entries
@@ -400,9 +408,9 @@ export function NativeGuide(props: NativeGuideProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const width = useGuideWidth(rootRef)
   const actions = useTabInfo?.()?.tab.actions
-  // A fork needs a started turn; when the click cannot start one, say so
-  // instead of leaving the guide silently unchanged.
-  const [forkNotice, setForkNotice] = useState(false)
+  // The last failed fork's cause: only `session/fork-unavailable` means the
+  // source lacks a started turn, and the other errors get their own message.
+  const [forkNotice, setForkNotice] = useState<OfficialSidechatFailureKey | null>(null)
 
   /**
    * The order a reorder press builds on, read at CLICK time. The store is
@@ -429,8 +437,11 @@ export function NativeGuide(props: NativeGuideProps) {
       && officialSidechatInstalled(ctx)) {
       // Fork first, then REPLACE this guide tab with the conversation: the
       // guide sheet disappears exactly like the host's own card opens, instead
-      // of leaving a "Start" tab beside the new conversation.
-      setForkNotice(false)
+      // of leaving a "Start" tab beside the new conversation. When the official
+      // plugin is missing or outdated the click falls through to our hub tab,
+      // which explains the compatible-plugin state instead of attempting a
+      // fork the legacy plugin cannot serve.
+      setForkNotice(null)
       void forkOfficialSidechat(ctx, sidechatSourceOf(ctx, sessionId), '').then(childId => {
         const address = officialSidechatAddress(childId)
         if (actions.openResource !== undefined) {
@@ -443,7 +454,7 @@ export function NativeGuide(props: NativeGuideProps) {
         right?.openResourceIn?.(sessionId, address)
       }).catch((error: unknown) => {
         console.error('[dsh-better-sidebar] new side conversation failed:', error)
-        setForkNotice(true)
+        setForkNotice(officialSidechatFailureKey(error))
       })
       return
     }
@@ -478,9 +489,9 @@ export function NativeGuide(props: NativeGuideProps) {
         onOpenSettings={onOpenSettings}
         shellMenu={shellMenu}
       />
-      {forkNotice && (
-        <div className={css.forkNotice} role="status" data-better-sidechat-fork-notice="">
-          {t('sideChatNeedsTurn')}
+      {forkNotice !== null && (
+        <div className={css.forkNotice} role="status" data-better-sidechat-fork-notice={forkNotice}>
+          {t(forkNotice)}
         </div>
       )}
     </div>
