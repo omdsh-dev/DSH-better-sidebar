@@ -212,7 +212,9 @@ describe('read-only Git graph', () => {
       commit(join(container, name), name)
     }
     const history = await gitHistory(container)
-    expect(history.root).toBe(join(container, 'alpha'))
+    // Git reports Windows roots with forward slashes (the same spelling the
+    // discoverer and `repoRoot` keep); `join` spells them with backslashes.
+    expect(history.root).toBe(join(container, 'alpha').replaceAll('\\', '/'))
     expect(history.entries.map(entry => entry.subject)).toEqual(['alpha'])
     // The fallback must not turn a genuinely repository-less cwd into an empty
     // page: that error still surfaces as the original git failure.
