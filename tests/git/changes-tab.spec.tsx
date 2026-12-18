@@ -526,6 +526,82 @@ describe('ChangesTab', () => {
     }
   })
 
+  it('shows apply_patch file changes as split session rows with per-file previews', async () => {
+    mockGit([])
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: added.ts',
+      '+added line',
+      '*** Update File: changed.ts',
+      '@@',
+      '-changed old',
+      '+changed new',
+      '*** Delete File: deleted.ts',
+      '*** End Patch',
+    ].join('\n')
+    vi.spyOn(api, 'changesOps').mockResolvedValue({
+      events: [
+        { type: 'tool/call', seq: 1, time: 1, data: { name: 'apply_patch', callId: 'p1', arguments: JSON.stringify({ input }) } },
+        {
+          type: 'tool/result',
+          seq: 2,
+          time: 2,
+          data: {
+            message: {
+              role: 'tool',
+              source: { kind: 'tool', callId: 'p1' },
+              content: [{ type: 'text', text: 'Success. Updated the following files:\nA added.ts\nM changed.ts\nD deleted.ts' }],
+            },
+            meta: {
+              diffs: [
+                { path: 'C:/repo/main/changed.ts', oldText: 'changed old', newText: 'changed new' },
+                { path: 'C:/repo/main/deleted.ts', oldText: 'deleted line', newText: '' },
+              ],
+            },
+          },
+        },
+      ],
+      lastSeq: 2,
+    })
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    try {
+      mount(root, { id: 'git', type: 'git', title: 'Changes', meta: { lens: 'session' } })
+      await flushEffects()
+
+      const rows = (): HTMLButtonElement[] => [...container.querySelectorAll<HTMLButtonElement>('button[data-op-kind]')]
+      expect(rows().map(row => [row.dataset.opKind, row.querySelector('[title]')?.getAttribute('title')])).toEqual([
+        ['write', 'C:/repo/main/added.ts'],
+        ['edit', 'C:/repo/main/changed.ts'],
+        ['edit', 'C:/repo/main/deleted.ts'],
+      ])
+      const chips = [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+      expect(chips.some(chip => new RegExp(`^${t('changesWrite')}\\s*1$`).test(chip.textContent ?? ''))).toBe(true)
+      expect(chips.some(chip => new RegExp(`^${t('changesEdit')}\\s*2$`).test(chip.textContent ?? ''))).toBe(true)
+
+      await act(async () => { rows()[1]!.click() })
+      await flushEffects()
+      expect(rows()[1]!.dataset.selected).toBe('true')
+      expect(rows()[0]!.dataset.selected).toBeUndefined()
+      expect(container.textContent).toContain('changed old')
+      expect(container.textContent).toContain('changed new')
+
+      await act(async () => { rows()[0]!.click() })
+      await flushEffects()
+      expect(container.textContent).toContain('added line')
+
+      await act(async () => { rows()[2]!.click() })
+      await flushEffects()
+      expect(container.textContent).toContain('deleted line')
+      expect(rows()[2]!.dataset.selected).toBe('true')
+    } finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+
   it('keeps operation paths and metadata on one line under width pressure', () => {
     const sheet = readFileSync('src/client/changes/changes.module.css', 'utf8')
     const pathRule = sheet.match(/\n\.filePath \{([^}]+)\}/)?.[1]

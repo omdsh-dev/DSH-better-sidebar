@@ -36,7 +36,7 @@ import { CommitDetails, type CommitFileChange, type CommitInfo } from './CommitD
 import type { GraphDetailsSelection } from './GitGraphSection.tsx'
 import { SessionLens } from './SessionLens.tsx'
 import { DiffPane, clampPaneHeight, diffTabOf, type ChangesPreview } from './DiffPane.tsx'
-import { extractFileOps, knownContentBefore, type FileOp } from './ops.ts'
+import { extractFileOps, fileOpId, knownContentBefore, type FileOp } from './ops.ts'
 import css from './changes.module.css'
 
 /** The default preview pane height (px) before the first drag. */
@@ -179,7 +179,7 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
   const previewTarget = useMemo<ChangesPreview | null>(() => {
     if (selection === null) return null
     if (selection.kind === 'git') return selection
-    const op = ops.find(candidate => candidate.callId === selection.callId)
+    const op = ops.find(candidate => fileOpId(candidate) === selection.callId)
     if (op === undefined) return null
     return { kind: 'op', path: selection.path, op, prior: knownContentBefore(ops, selection.path, op) }
   }, [selection, ops])
@@ -229,7 +229,7 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
    *  READ lands on the content tab — nothing changed, so there is no diff —
    *  a write/edit lands on the diff. */
   const previewOp = (path: string, op: FileOp): void => {
-    setSelection({ kind: 'op', path, callId: op.callId })
+    setSelection({ kind: 'op', path, callId: fileOpId(op) })
     chooseBottomTab(op.kind === 'read' ? 'content' : 'diff')
   }
 
@@ -244,7 +244,7 @@ export function ChangesTab({ ctx, scope, tab, visible, onOpenFile, onOpenDiff }:
     ? (target.ref.kind === 'worktree'
         ? `git:w:${target.ref.path}:${target.ref.staged ? 's' : 'u'}`
         : `git:c:${target.ref.hashFull}`)
-    : `op:${target.op.callId}`
+    : `op:${fileOpId(target.op)}`
 
   return (
     <div className={css.root}>

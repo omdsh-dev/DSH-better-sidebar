@@ -40,7 +40,7 @@ import { langOfPath } from '../diff/highlight.ts'
 import { buildDiffSegments, diffLines, diffStats, displayPath, parseUnifiedDiff, unifiedSegments, type DiffRow, type ParsedDiff } from '../diff/rows.ts'
 import { useGitDiffTarget } from '../diff/use-git-diff.ts'
 import type { CommitFileChange } from './CommitDetails.tsx'
-import { parseReadContent, parseReadLines, type FileOp } from './ops.ts'
+import { fileOpId, parseReadContent, parseReadLines, type FileOp } from './ops.ts'
 import { redactText } from '../shell/redact.ts'
 import { createMarkdownPathImages } from '../editor/markdown-images.ts'
 import { markdownTextProps } from '../editor/markdown-labels.tsx'
@@ -830,7 +830,7 @@ export function DiffPane({ target, ctx, scope, height, onHeightCommit, onClose, 
                   {op !== null && op.kind === 'write'
                     && prior === undefined
                     && <Notice kind="hint" tone="inline">{t('changesPriorUnknown')}</Notice>}
-                  <DiffRows key={target.op.callId} segments={opSegments} lang={opLang} />
+                  <DiffRows key={fileOpId(target.op)} segments={opSegments} lang={opLang} />
                 </div>
               )
               : loading

@@ -51,7 +51,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { SidebarSessionEvent } from '../../shared/context-types.ts'
 import { api, type SessionScope } from './api.ts'
-import { extractFileOps, type FileOp } from '../changes/ops.ts'
+import { extractFileOps, fileOpId, type FileOp } from '../changes/ops.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
 import { usePolling } from './use-polling.ts'
 
@@ -207,7 +207,7 @@ function publish(stream: Stream, ops: readonly FileOp[]): void {
   // `extractFileOps` orders newest first; walking it backwards leaves the
   // NEWEST op of this delta as the one recorded for a path touched twice.
   for (const op of [...ops].reverse()) {
-    stream.published.add(op.callId)
+    stream.published.add(fileOpId(op))
     touched.set(fileOpKey(stream.cwd, op.path), { kind: op.kind as FileOpTouchKind, revision, time: op.time })
   }
   // Bound the memory of a long session. Map iteration is insertion order, and
@@ -233,15 +233,15 @@ function fold(stream: Stream, events: readonly SidebarSessionEvent[], baseline: 
   stream.events = merged.length > EVENT_WINDOW ? merged.slice(merged.length - EVENT_WINDOW) : merged
   const ops = extractFileOps(stream.events)
   if (baseline) {
-    for (const op of ops) stream.published.add(op.callId)
+    for (const op of ops) stream.published.add(fileOpId(op))
   } else {
     const settled = ops.filter(op => (op.kind === 'write' || op.kind === 'edit')
-      && !op.running && !op.isError && !stream.published.has(op.callId))
+      && !op.running && !op.isError && !stream.published.has(fileOpId(op)))
     if (settled.length > 0) publish(stream, settled)
   }
   // Ops that scrolled out of the window cannot settle any more: drop their
   // marks so the set can never grow past what the window can hold.
-  const present = new Set(ops.map(op => op.callId))
+  const present = new Set(ops.map(op => fileOpId(op)))
   for (const callId of stream.published) {
     if (!present.has(callId)) stream.published.delete(callId)
   }

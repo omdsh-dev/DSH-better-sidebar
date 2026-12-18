@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createToolResultMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
-import { extractFileOps, knownContentBefore, parseReadContent, parseReadLines } from '../../src/client/changes/ops.ts'
+import { extractFileOps, fileOpId, knownContentBefore, parseReadContent, parseReadLines } from '../../src/client/changes/ops.ts'
 import { buildChangeTree, type ChangeNode } from '../../src/client/changes/change-tree.ts'
 import { diffLines, buildDiffSegments, coalesceInline, diffInline } from '../../src/client/diff/rows.ts'
 import { langOfPath, scanLine } from '../../src/client/diff/highlight.ts'
@@ -195,6 +195,188 @@ describe('extractFileOps', () => {
     expect(extractFileOps([ev('tool/ptc-dispatch', 1, 10, dispatch)])).toMatchObject([
       { callId: 'root:ptc:1', kind: 'edit', path: 'draft.txt', running: false, isError: false, edit: { oldString: 'before', newString: 'after' } },
     ])
+  })
+
+  it('splits an apply_patch call into one row per touched file', () => {
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: src/added.ts',
+      '+export const added = true',
+      '*** Update File: src/changed.ts',
+      '@@',
+      ' const keep = 1',
+      '-const value = 1',
+      '+const value = 2',
+      '*** Delete File: src/gone.ts',
+      '*** Update File: src/old-name.ts',
+      '*** Move to: src/new-name.ts',
+      '@@',
+      '-old line',
+      '+new line',
+      '*** End Patch',
+    ].join('\n')
+    const ops = extractFileOps([call(1, 'apply_patch', 'p1', { input })], '/repo')
+    expect(ops.map(op => [op.kind, op.path])).toEqual([
+      ['write', '/repo/src/added.ts'],
+      ['edit', '/repo/src/changed.ts'],
+      ['edit', '/repo/src/gone.ts'],
+      ['edit', '/repo/src/new-name.ts'],
+    ])
+    expect(ops.every(op => op.callId === 'p1' && op.running)).toBe(true)
+    expect(new Set(ops.map(fileOpId)).size).toBe(4)
+    expect(ops[0]).toMatchObject({ kind: 'write', content: 'export const added = true\n' })
+    expect(ops[1]).toMatchObject({
+      kind: 'edit',
+      edit: { oldString: 'const keep = 1\nconst value = 1', newString: 'const keep = 1\nconst value = 2' },
+    })
+    expect(ops[3]).toMatchObject({ kind: 'edit', edit: { oldString: 'old line', newString: 'new line' } })
+  })
+
+  it('settles every apply_patch row and enriches deletions from result meta.diffs', () => {
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: added.md',
+      '+# Added',
+      '*** Update File: changed.ts',
+      '@@',
+      '-before',
+      '+after',
+      '*** Delete File: gone.md',
+      '*** End Patch',
+    ].join('\n')
+    const message = {
+      role: 'tool',
+      source: { kind: 'tool', callId: 'p1' },
+      toolCallId: 'p1',
+      isError: false,
+      content: [{ type: 'text', text: 'Success. Updated the following files:\nA added.md\nM changed.ts\nD gone.md' }],
+    }
+    const ops = extractFileOps([
+      call(1, 'apply_patch', 'p1', { input }),
+      ev('tool/result', 2, 2, {
+        message,
+        meta: {
+          diffs: [
+            { path: '/repo/changed.ts', oldText: 'before', newText: 'after' },
+            { path: '/repo/gone.md', oldText: '# Gone\nsecond line', newText: '' },
+          ],
+        },
+      }),
+    ], '/repo')
+    expect(ops.every(op => !op.running && !op.isError)).toBe(true)
+    expect(ops.find(op => op.path === '/repo/added.md')).toMatchObject({
+      kind: 'write',
+      content: '# Added\n',
+    })
+    expect(ops.find(op => op.path === '/repo/changed.ts')).toMatchObject({
+      kind: 'edit',
+      edit: { oldString: 'before', newString: 'after' },
+    })
+    expect(ops.find(op => op.path === '/repo/gone.md')).toMatchObject({
+      kind: 'edit',
+      edit: { oldString: '# Gone\nsecond line', newString: '' },
+    })
+  })
+
+  it('recovers an apply_patch edit from result meta when args carry no explicit hunk', () => {
+    const ops = extractFileOps([
+      call(1, 'apply_patch', 'p1', { input: '*** Begin Patch\n*** Update File: memo.txt\n*** End Patch' }),
+      ev('tool/result', 2, 2, {
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId: 'p1' },
+          toolCallId: 'p1',
+          content: [{ type: 'text', text: 'Success.' }],
+        },
+        meta: {
+          diffs: [
+            { path: 'memo.txt', oldText: 'old memo', newText: 'new memo' },
+          ],
+        },
+      }),
+    ], 'C:\\repo')
+    expect(ops).toHaveLength(1)
+    expect(ops[0]).toMatchObject({
+      kind: 'edit',
+      path: 'C:\\repo\\memo.txt',
+      running: false,
+      edit: { oldString: 'old memo', newString: 'new memo' },
+    })
+  })
+
+  it('propagates an apply_patch failure to every split row', () => {
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: a.txt',
+      '+a',
+      '*** Delete File: b.txt',
+      '*** End Patch',
+    ].join('\n')
+    const ops = extractFileOps([
+      call(1, 'apply_patch', 'p1', { input }),
+      result(2, 'p1', 'Patch rejected before any change', true),
+    ])
+    expect(ops).toHaveLength(2)
+    expect(ops.every(op => !op.running && op.isError && op.errorText === 'Patch rejected before any change')).toBe(true)
+  })
+
+  it('normalizes mixed separators under a Windows cwd', () => {
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: src/added.ts',
+      '+a',
+      '*** Delete File: src/gone.ts',
+      '*** End Patch',
+    ].join('\n')
+    const ops = extractFileOps([
+      call(1, 'read', 'r1', { file_path: 'src/config.ts' }),
+      call(2, 'apply_patch', 'p1', { input }),
+      ev('tool/result', 3, 3, {
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId: 'p1' },
+          content: [{ type: 'text', text: 'Success.' }],
+        },
+        meta: { diffs: [{ path: 'src\\gone.ts', oldText: 'old', newText: '' }] },
+      }),
+    ], 'C:\\repo')
+    expect(ops.map(op => op.path)).toEqual([
+      'C:\\repo\\src\\added.ts',
+      'C:\\repo\\src\\gone.ts',
+      'C:\\repo\\src\\config.ts',
+    ])
+    expect(ops.find(op => op.path === 'C:\\repo\\src\\gone.ts')?.edit).toEqual({ oldString: 'old', newString: '' })
+  })
+
+  it('supports apply_patch inside PTC dispatches and keeps their start time', () => {
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: a.txt',
+      '+a',
+      '*** Update File: b.txt',
+      '@@',
+      '-old',
+      '+new',
+      '*** End Patch',
+    ].join('\n')
+    const base = {
+      rootCallId: 'root', parentCallId: 'root', subCallId: 'root:ptc:1',
+      name: 'apply_patch', arguments: { input },
+    }
+    const ops = extractFileOps([
+      ev('tool/ptc-dispatch-start', 1, 10, base),
+      ev('tool/ptc-dispatch', 2, 40, {
+        ...base,
+        isError: false,
+        content: [{ type: 'text', text: 'Success.' }],
+        meta: { diffs: [{ path: 'b.txt', oldText: 'old', newText: 'new' }] },
+      }),
+    ], '/repo')
+    expect(ops.map(op => [op.kind, op.path, op.time, op.running])).toEqual([
+      ['write', '/repo/a.txt', 10, false],
+      ['edit', '/repo/b.txt', 10, false],
+    ])
+    expect(fileOpId(ops[0]!)).not.toBe(fileOpId(ops[1]!))
   })
 
   it('keeps operations newest-first and recovers prior write content', () => {

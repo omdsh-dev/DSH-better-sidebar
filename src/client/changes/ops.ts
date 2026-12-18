@@ -2,7 +2,7 @@
  * 将会话日志中的直接调用与 PTC 子调用整理为文件操作，供本轮文件视角使用。
  */
 import type { SidebarSessionEvent } from '../../shared/context-types.ts'
-import { resolveSidebarPath } from '../explorer/paths.ts'
+import { resolveNativeSidebarPath } from '../explorer/paths.ts'
 
 /** The file-touching operation kinds the tracer distinguishes. */
 export type FileOpKind = 'read' | 'write' | 'edit'
@@ -11,6 +11,8 @@ export type FileOpKind = 'read' | 'write' | 'edit'
 export interface FileOp {
   /** 直接调用使用 callId，PTC 子调用使用 subCallId。 */
   readonly callId: string
+  /** 一次调用拆成多条记录时的行身份（apply_patch）；其余操作沿用 callId。 */
+  readonly id?: string
   readonly kind: FileOpKind
   /** Path resolved against the session cwd when available. */
   readonly path: string
@@ -28,6 +30,11 @@ export interface FileOp {
   readonly content?: string
   /** For 'read': the file content returned by the tool result. */
   readonly read?: string
+}
+
+/** The stable identity of one row: split apply_patch rows mint an id. */
+export function fileOpId(op: FileOp): string {
+  return op.id ?? op.callId
 }
 
 /** Tool names mapped to each op kind; unknown names are ignored. */
@@ -55,6 +62,181 @@ function parseArgs(argsRaw: string): Record<string, unknown> {
   } catch {
     return {}
   }
+}
+
+/** One parsed apply_patch section, before paths are resolved against cwd. */
+interface ParsedPatchOp {
+  readonly kind: FileOpKind
+  readonly path: string
+  readonly content?: string
+  readonly edit?: { readonly oldString: string; readonly newString: string }
+}
+
+/** One open `*** ... File:` section while scanning an apply_patch payload. */
+interface PatchSection {
+  readonly kind: 'add' | 'update' | 'delete'
+  readonly path: string
+  moveTo?: string
+  readonly added: string[]
+  readonly oldLines: string[]
+  readonly newLines: string[]
+  hasHunk: boolean
+}
+
+/** Finish one parsed patch section; additions are writes, every other file is an edit. */
+function finishPatchSection(section: PatchSection): ParsedPatchOp | undefined {
+  const path = section.kind === 'update' && section.moveTo !== undefined && section.moveTo !== ''
+    ? section.moveTo
+    : section.path
+  if (path === '') return undefined
+  if (section.kind === 'add') {
+    return { kind: 'write', path, content: section.added.map(line => `${line}\n`).join('') }
+  }
+  if (section.kind === 'update' && section.hasHunk) {
+    return {
+      kind: 'edit',
+      path,
+      edit: { oldString: section.oldLines.join('\n'), newString: section.newLines.join('\n') },
+    }
+  }
+  return { kind: 'edit', path }
+}
+
+/**
+ * Parse the file sections of an apply_patch payload into one operation per
+ * touched file. Model-emitted wire data is scanned defensively: unknown lines
+ * are ignored rather than throwing, and only recognized section headers mint
+ * rows. An update with `*** Move to:` is reported once under its destination.
+ */
+function parseApplyPatch(input: string): ParsedPatchOp[] {
+  const ops: ParsedPatchOp[] = []
+  let section: PatchSection | undefined
+  const flush = (): void => {
+    if (section === undefined) return
+    const parsed = finishPatchSection(section)
+    if (parsed !== undefined) ops.push(parsed)
+    section = undefined
+  }
+  const open = (kind: PatchSection['kind'], path: string): void => {
+    flush()
+    section = { kind, path, added: [], oldLines: [], newLines: [], hasHunk: false }
+  }
+  for (const raw of input.replace(/\r\n?/g, '\n').split('\n')) {
+    const trimmed = raw.trim()
+    // Inside an update hunk a leading space is content (a context line), so
+    // only trim the trailing whitespace there, matching the host parser.
+    const header = section?.kind === 'update' ? raw.trimEnd() : trimmed
+    if (header === '*** Begin Patch') {
+      flush()
+      continue
+    }
+    if (header.startsWith('*** Add File: ')) {
+      open('add', header.slice(14))
+      continue
+    }
+    if (header.startsWith('*** Update File: ')) {
+      open('update', header.slice(17))
+      continue
+    }
+    if (header.startsWith('*** Delete File: ')) {
+      open('delete', header.slice(17))
+      continue
+    }
+    if (header === '*** End Patch') {
+      flush()
+      continue
+    }
+    if (section === undefined) continue
+    if (section.kind === 'update' && header.startsWith('*** Move to: ')) {
+      section.moveTo = header.slice(13)
+      continue
+    }
+    if (header === '*** End of File') continue
+    if (section.kind === 'add') {
+      if (raw.startsWith('+')) section.added.push(raw.slice(1))
+      continue
+    }
+    if (section.kind !== 'update') continue
+    if (header.startsWith('@@')) {
+      section.hasHunk = true
+      continue
+    }
+    if (raw.startsWith('+')) {
+      section.newLines.push(raw.slice(1))
+      continue
+    }
+    if (raw.startsWith('-')) {
+      section.oldLines.push(raw.slice(1))
+      continue
+    }
+    if (raw.startsWith(' ')) {
+      const context = raw.slice(1)
+      section.oldLines.push(context)
+      section.newLines.push(context)
+      continue
+    }
+    if (raw === '') {
+      section.oldLines.push('')
+      section.newLines.push('')
+    }
+  }
+  flush()
+  return ops
+}
+
+/** One validated `{ path, oldText, newText }` entry of a tool result's meta. */
+interface MetaDiff {
+  readonly path: string
+  readonly oldText: string | null
+  readonly newText: string
+}
+
+/** Narrow the optional `meta.diffs` payload emitted by apply_patch results. */
+function parseMetaDiffs(meta: unknown): MetaDiff[] {
+  if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return []
+  const diffs = (meta as { diffs?: unknown }).diffs
+  if (!Array.isArray(diffs)) return []
+  const out: MetaDiff[] = []
+  for (const item of diffs) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) continue
+    const { path, oldText, newText } = item as { path?: unknown; oldText?: unknown; newText?: unknown }
+    if (typeof path !== 'string' || path.length === 0) continue
+    if (oldText !== null && typeof oldText !== 'string') continue
+    if (typeof newText !== 'string') continue
+    out.push({ path, oldText, newText })
+  }
+  return out
+}
+
+/** A path comparison key tolerant of slash style and Windows drive casing. */
+function pathMatchKey(cwd: string | undefined, path: string): string {
+  const unified = resolveNativeSidebarPath(cwd, path).replace(/\\/g, '/')
+  const windows = /^[A-Za-z]:\//.test(unified) || unified.startsWith('//')
+  return windows ? unified.toLowerCase() : unified
+}
+
+/**
+ * Fold result-time diffs into one edit payload per path. Creations carry no
+ * result diff (their content came from the call arguments); deletions and
+ * generic edits get their known old/new text here.
+ */
+function metaEdits(meta: unknown, cwd: string | undefined): Map<string, { oldString: string; newString: string }> {
+  const grouped = new Map<string, { oldParts: string[]; newParts: string[] }>()
+  for (const diff of parseMetaDiffs(meta)) {
+    const key = pathMatchKey(cwd, diff.path)
+    let group = grouped.get(key)
+    if (group === undefined) {
+      group = { oldParts: [], newParts: [] }
+      grouped.set(key, group)
+    }
+    if (diff.oldText !== null && diff.oldText.length > 0) group.oldParts.push(diff.oldText)
+    if (diff.newText.length > 0) group.newParts.push(diff.newText)
+  }
+  const out = new Map<string, { oldString: string; newString: string }>()
+  for (const [path, group] of grouped) {
+    out.set(path, { oldString: group.oldParts.join('\n'), newString: group.newParts.join('\n') })
+  }
+  return out
 }
 
 /** PTC sub-call arguments arrive already parsed (an object, never a string). */
@@ -111,57 +293,109 @@ function resultIsError(message: ToolResultMessageLike): boolean {
  * @returns the ordered operation list.
  */
 export function extractFileOps(events: readonly SidebarSessionEvent[], cwd?: string): FileOp[] {
-  const byCall = new Map<string, FileOp>()
+  const byKey = new Map<string, FileOp>()
+  /** `apply_patch` call identity → its split row keys and start time. */
+  const patchCalls = new Map<string, { keys: string[]; time: number }>()
+  const foldPatchCall = (baseCallId: string, args: Record<string, unknown>, time: number): void => {
+    const input = args.input
+    if (typeof input !== 'string' || input.length === 0) return
+    const parsed = parseApplyPatch(input)
+    if (parsed.length === 0) return
+    const keys: string[] = []
+    parsed.forEach((entry, index) => {
+      const key = `${baseCallId}#${index}`
+      keys.push(key)
+      const base: FileOp = {
+        callId: baseCallId,
+        id: key,
+        kind: entry.kind,
+        path: resolveNativeSidebarPath(cwd, entry.path),
+        time,
+        running: true,
+        isError: false,
+      }
+      let op = base
+      if (entry.kind === 'write' && entry.content !== undefined) op = { ...base, content: entry.content }
+      else if (entry.kind === 'edit' && entry.edit !== undefined) op = { ...base, edit: entry.edit }
+      byKey.set(key, op)
+    })
+    patchCalls.set(baseCallId, { keys, time })
+  }
   for (const event of events) {
     if (event.type === 'tool/call' || event.type === 'tool/ptc-dispatch-start' || event.type === 'tool/ptc-dispatch') {
       const data = event.data as { name?: unknown; callId?: unknown; subCallId?: unknown; arguments?: unknown }
       const isPtc = event.type !== 'tool/call'
       const callId = isPtc ? data.subCallId : data.callId
       if (typeof data.name !== 'string' || typeof callId !== 'string') continue
-      const kind = kindOf(data.name)
-      if (kind === undefined) continue
       // A PTC dispatch ships its arguments already parsed, the plain tool call
       // ships the model's JSON string.
       const args = isPtc ? ptcArgs(data.arguments) : parseArgs(typeof data.arguments === 'string' ? data.arguments : '')
-      const rawPath = pathOf(args)
-      if (rawPath === undefined) continue
-      const path = resolveSidebarPath(cwd, rawPath)
-      const time = event.type === 'tool/ptc-dispatch' ? byCall.get(callId)?.time ?? event.time : event.time
-      const base: FileOp = { callId, kind, path, time, running: true, isError: false }
-      let op = base
-      if (kind === 'edit') {
-        const oldString = args.old_string
-        const newString = args.new_string
-        op = typeof oldString === 'string' && typeof newString === 'string'
-          ? { ...base, edit: { oldString, newString } }
-          : base
-      } else if (kind === 'write') {
-        const content = args.content
-        op = typeof content === 'string' && content.length > 0 ? { ...base, content } : base
+      if (data.name === 'apply_patch') {
+        const prior = patchCalls.get(callId)
+        const time = event.type === 'tool/ptc-dispatch' ? prior?.time ?? event.time : event.time
+        foldPatchCall(callId, args, time)
+      } else {
+        const kind = kindOf(data.name)
+        if (kind === undefined) continue
+        const rawPath = pathOf(args)
+        if (rawPath === undefined) continue
+        const path = resolveNativeSidebarPath(cwd, rawPath)
+        const time = event.type === 'tool/ptc-dispatch' ? byKey.get(callId)?.time ?? event.time : event.time
+        const base: FileOp = { callId, kind, path, time, running: true, isError: false }
+        let op = base
+        if (kind === 'edit') {
+          const oldString = args.old_string
+          const newString = args.new_string
+          op = typeof oldString === 'string' && typeof newString === 'string'
+            ? { ...base, edit: { oldString, newString } }
+            : base
+        } else if (kind === 'write') {
+          const content = args.content
+          op = typeof content === 'string' && content.length > 0 ? { ...base, content } : base
+        }
+        byKey.set(callId, op)
       }
-      byCall.set(callId, op)
     }
     if (event.type === 'tool/result' || event.type === 'tool/ptc-dispatch') {
+      const data = event.data as Record<string, unknown>
       const message = event.type === 'tool/result'
-        ? (event.data as { message?: unknown }).message as ToolResultMessageLike | undefined
+        ? data.message as ToolResultMessageLike | undefined
         : event.data as ToolResultMessageLike
-      if (message === undefined) continue
+      if (message === undefined || message === null || typeof message !== 'object') continue
       const callId = event.type === 'tool/result' ? message.source?.callId : event.data.subCallId
       if (typeof callId !== 'string') continue
-      const op = byCall.get(callId)
-      if (op === undefined) continue
       const text = resultText(message)
-      const isError = event.type === 'tool/ptc-dispatch' ? event.data.isError === true : resultIsError(message)
+      const isError = event.type === 'tool/ptc-dispatch' ? data.isError === true : resultIsError(message)
+      const meta = data.meta !== undefined ? data.meta : (message as { meta?: unknown }).meta
+      const patchCall = patchCalls.get(callId)
+      if (patchCall !== undefined) {
+        const edits = metaEdits(meta, cwd)
+        for (const key of patchCall.keys) {
+          const op = byKey.get(key)
+          if (op === undefined) continue
+          const patch: { running: boolean; isError: boolean; errorText?: string; edit?: { oldString: string; newString: string } } = { running: false, isError }
+          if (isError) {
+            if (text !== undefined && text.length > 0) patch.errorText = text
+          } else if (op.kind === 'edit' && op.edit === undefined) {
+            const edit = edits.get(pathMatchKey(cwd, op.path))
+            if (edit !== undefined) patch.edit = edit
+          }
+          byKey.set(key, { ...op, ...patch })
+        }
+        continue
+      }
+      const op = byKey.get(callId)
+      if (op === undefined) continue
       const patch: { running: boolean; isError: boolean; errorText?: string; read?: string; content?: string } = { running: false, isError }
       if (text !== undefined && text.length > 0) {
         if (isError) patch.errorText = text
         else if (op.kind === 'read') patch.read = text
         else if (op.kind === 'write' && op.content === undefined) patch.content = text
       }
-      byCall.set(callId, { ...op, ...patch })
+      byKey.set(callId, { ...op, ...patch })
     }
   }
-  return [...byCall.values()].sort((a, b) => b.time - a.time)
+  return [...byKey.values()].sort((a, b) => b.time - a.time)
 }
 
 /**
