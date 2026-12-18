@@ -81,14 +81,13 @@
   outline: 1px solid var(--dsw-alias-border-l2);
   background-color: var(--dsw-alias-bg-base);
   background-image: conic-gradient(
-    var(--image-checker) 90deg,
+    color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent) 90deg,
     transparent 90deg 180deg,
-    var(--image-checker) 180deg 270deg,
+    color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent) 180deg 270deg,
     transparent 270deg
   );
   background-position: 0 0;
   background-size: 16px 16px;
-  --image-checker: color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent);
 }
 
 /* Photoshop shows its pixel grid from 600% up; the threshold lives in
@@ -97,10 +96,9 @@
   position: absolute;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, var(--image-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--image-grid-line) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent) 1px, transparent 1px);
   background-position: 0 0;
-  --image-grid-line: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
 }
 
 .imageCanvas {
@@ -161,4 +159,3 @@
   white-space: nowrap;
   text-align: center;
 }
-
