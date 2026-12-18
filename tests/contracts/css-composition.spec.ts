@@ -1,4 +1,4 @@
-/** Build through the actual client CSS plugin: composition must survive emission, resolution and style injection. */
+/** Build through the actual client CSS plugin: composition must survive emission, resolution and activation-time style mounting. */
 import { mkdtemp, writeFile, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,7 +17,12 @@ it('emits local, global and transitive cross-file composition with dependency st
     await writeFile(join(directory, 'base.module.css'), '.base { border: 1px solid; padding: 4px; } .primary { composes: base; background: rgb(12, 34, 56); }')
     await writeFile(join(directory, 'middle.module.css'), '.middle { composes: primary from "./base.module.css"; min-height: 32px; }')
     await writeFile(join(directory, 'action.module.css'), '.action { composes: middle from "./middle.module.css"; composes: shared from global; border-radius: 6px; }')
-    await writeFile(join(directory, 'entry.ts'), 'import classes from "./action.module.css"; export { classes };')
+    await writeFile(join(directory, 'entry.ts'), [
+      'import classes from "./action.module.css";',
+      'import { mountStyles } from "dsh-sidebar:styles";',
+      'mountStyles();',
+      'export { classes };',
+    ].join('\n'))
     const client = configs.find(config => config.entry && typeof config.entry === 'object' && 'client' in config.entry)!
     await build({ config: false, entry: join(directory, 'entry.ts'), outDir: join(directory, 'dist'), format: 'iife', platform: 'browser', target: 'es2023', dts: false, sourcemap: false, clean: false, plugins: client.plugins, outputOptions: { name: 'fixture' } })
     const output = (await readdir(join(directory, 'dist'))).find(name => name.endsWith('.js'))!
