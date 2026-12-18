@@ -2201,7 +2201,7 @@ export function SideCardSection(props: SideCardSectionInjected & Partial<PropsRu
           onClose={() => { setSettingsFor(null) }}
           title={featureNameOf(settingsFor)}
           closeLabel={t('close')}
-          size="lg"
+          size="md"
           className={css.popupDialog}
           contentClassName={css.dialogContent}
           footer={(

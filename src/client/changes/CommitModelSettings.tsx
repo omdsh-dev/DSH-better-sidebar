@@ -188,7 +188,7 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
 
   return (
     <div className={css.commitModel}>
-      <SettingRow label={t('commitModelTitle')}>
+      <SettingRow label={t('commitModelTitle')} className={css.commitSettingRow}>
         <span>{t('commitModelFollow')}</span>
         <ToggleSwitch aria-label={t('commitModelFollow')} checked={follow}
           onChange={next => {
@@ -261,7 +261,7 @@ export function CommitModelSettings(props: SidebarSettingsRenderProps) {
       )}
       {error !== null && <Notice kind="error" tone="inline">{error}</Notice>}
       {/* Language preference: auto follows the system locale; zh / en pin it. */}
-      <SettingRow label={t('commitLangTitle')} description={t('commitLangDesc')}>
+      <SettingRow label={t('commitLangTitle')} description={t('commitLangDesc')} className={css.commitSettingRow}>
         <SelectMenu
           ariaLabel={t('commitLangTitle')}
           value={langValue}

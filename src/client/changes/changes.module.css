@@ -550,14 +550,12 @@
 .commitModel {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px 12px;
+  gap: var(--ds-sidebar-space-3);
+  padding: 0;
 }
 
-.commitModelTitle {
-  font: var(--dsw-font-xxs-strong-12);
-  color: var(--dsw-alias-label-primary);
-}
+/* Chrome already spaces sections and draws one footer rule; no row hairlines. */
+.commitSettingRow { padding: 0; border-bottom: 0; }
 
 /* The searchable route box: the wrapper span the Menu renders around the
    input. Its default `.root` is `display: inline-flex`, which shrinks to the
