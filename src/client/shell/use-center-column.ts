@@ -7,18 +7,16 @@
  * slot host — `main.conversation` on DSH 0.1.5-alpha.2+, `conversation` on
  * alpha.1 — and walks up the transparent `display: contents` slot hosts to
  * the column; layout.css's center column) so the workbench tracks the
- * column's
- * real horizontal edges, including the animated track moves while DSH's
- * native right Sidebar opens/closes; a frame that never appears keeps the
+ * column's real horizontal edges. A frame that never appears keeps the
  * initial zero-size fallback (the panel renders at 0 width until measured).
- * The rect lives in a REF (not state): the open/close transition resizes
- * the center column EVERY frame for its duration, and reacting per frame
- * with setState re-renders the whole Sidebar (every mounted tab) at
- * animation cadence — the visible toggle jank (#315). measureCenter
- * writes the bottom panel's edges directly (same DOM-write pattern as
- * applyDrag), so the panel still tracks the column per frame with zero
- * React work; `centerMeasured` flips ONCE to gate the hidden→visible
- * first-paint fallback.
+ * The rect lives in a REF (not state): reacting per frame with setState
+ * re-renders the whole Sidebar (every mounted tab) at animation cadence —
+ * the visible toggle jank (#315). measureCenter writes the bottom panel's
+ * edges directly (same DOM-write pattern as applyDrag) with zero React
+ * work; while the bottom panel is closed it skips layout reads entirely,
+ * and while the host marks the frame `[data-animating]` it debounces the
+ * ResizeObserver measurement until the transition settles. `centerMeasured`
+ * flips ONCE to gate the hidden→visible first-paint fallback.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { resolveCenterColumn } from './center-column.ts'
@@ -26,9 +24,8 @@ import { resolveCenterColumn } from './center-column.ts'
 export function useCenterColumn(
   /** The bottom panel element: measureCenter writes its edges directly. */
   bottomRef: { readonly current: HTMLDivElement | null },
-  /** Re-runs the whole locate/measure chain on change (opening the bottom
-   *  panel re-runs the chain: a panel opened before the center column was
-   *  ever found must not stay invisible forever). */
+  /** Opening the bottom panel measures immediately without tearing down or
+   *  recreating the observers; a closed panel skips layout measurements. */
   bottomOpen: boolean | undefined,
 ) {
   const centerRectRef = useRef({ left: 0, right: 0 })
