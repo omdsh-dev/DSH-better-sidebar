@@ -437,6 +437,16 @@
   outline-offset: -1px;
 }
 
+/* `ActionButton` wraps the bar's children in `.buttonLabel`, which is centred
+   and sized to its content. Let the wrapper fill the bar and start at the
+   leading edge so the title sits on the left and the chevron keeps its
+   `margin-left: auto` anchor on the right (#1410). */
+.jobsDrawerBar > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+}
+
 .jobsDrawerCount {
   min-width: 0;
   font: var(--dsw-font-xxs-12);
@@ -539,8 +549,13 @@
 }
 
 .jobsMeta {
-  flex: 0 1 auto;
+  /* Keep the status meta at its natural width: the label's flex basis is the
+     whole command line, so letting this tiny sibling shrink proportionally
+     collapses the elapsed time to a few pixels before the label reaches its
+     own shrink floor (#1410). */
+  flex: 0 0 auto;
   min-width: 0;
+  max-width: 48%;
   font: var(--dsw-font-xxxs-11);
   font-family: var(--ds-font-family-code, monospace);
   font-variant-numeric: tabular-nums;

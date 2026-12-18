@@ -67,6 +67,27 @@ describe('background-jobs row without clipping', () => {
     expect(wrapper.get('justify-content')).toBe('flex-start')
   })
 
+  it('left-aligns the drawer bar through the same wrapper', () => {
+    const bar = rule('.jobsDrawerBar')
+    expect(bar.get('text-align')).toBe('left')
+    const wrapper = rule('.jobsDrawerBar > span')
+    expect(wrapper.get('min-width')).toBe('0')
+    expect(wrapper.get('flex')).toBe('1 1 auto')
+    expect(wrapper.get('justify-content')).toBe('flex-start')
+  })
+
+  it('keeps the status and elapsed meta from being squeezed by the long label', () => {
+    const meta = rule('.jobsMeta')
+    // The command label's content-sized flex basis otherwise absorbs almost all
+    // shrink, collapsing `.jobsMeta` to a clipped sliver before the label hits
+    // its `min-width: 33%` floor.
+    expect(meta.get('flex')).toBe('0 0 auto')
+    expect(meta.get('max-width')).toBe('48%')
+    expect(meta.get('overflow')).toBe('hidden')
+    expect(meta.get('text-overflow')).toBe('ellipsis')
+    expect(meta.get('white-space')).toBe('nowrap')
+  })
+
   it('keeps the label ellipsising instead of overflowing', () => {
     const label = rule('.jobsLabel')
     expect(label.get('overflow')).toBe('hidden')
