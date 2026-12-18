@@ -25,14 +25,32 @@ import { type TreeJob } from './subagent-jobs.ts'
 const EMPTY_JOBS: SidebarJobsSnapshot = { rows: {}, observed: {} }
 
 /**
+ * Cordis wraps a service in a fresh caller-bound proxy on each `ctx.get`.
+ * The jobs model, a plain observable owned by that service, stays stable.
+ * Keep one proxy per context and live model so React does not release and
+ * re-open its roster watch on every push, treating the new job as baseline.
+ * Probing each time still allows a late provider or a replaced model.
+ */
+const jobsByContext = new WeakMap<Context, {
+  state: SidebarClientJobsService['state']
+  service: SidebarClientJobsService
+}>()
+
+/**
  * The client jobs service, when this deployment mounts the host jobs UI.
  * @param ctx - the client context.
  */
 export function clientJobs(ctx: Context): SidebarClientJobsService | undefined {
   const service = ctx.get('jobs') as SidebarClientJobsService | undefined
-  if (service === undefined) return undefined
-  if (typeof service.watchRows !== 'function' || typeof service.observe !== 'function') return undefined
-  if (typeof service.kill !== 'function' || service.state === undefined) return undefined
+  if (service === undefined || typeof service.watchRows !== 'function' || typeof service.observe !== 'function'
+    || typeof service.kill !== 'function' || service.state === undefined) {
+    jobsByContext.delete(ctx)
+    return undefined
+  }
+  const state = service.state
+  const held = jobsByContext.get(ctx)
+  if (held?.state === state) return held.service
+  jobsByContext.set(ctx, { state, service })
   return service
 }
 
