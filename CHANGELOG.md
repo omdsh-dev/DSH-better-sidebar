@@ -2,18 +2,6 @@
 
 > 本文档收录 dsh-better-sidebar 的完整发布历史（最新版摘要见 [README](README_ZH.md)；同步发布于 [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)）。
 
-### 未发布
-
-- 🧩 **React peer 范围补齐宿主实际提供的 React 19.3.1**：DSH 0.3.0-rc.3 的 `@deepseek-ai/dsh-client-ui-react` 通过浏览器模块表提供 React 19.3.1，而本插件的 `react` / `react-dom` peer 仍限定 `^18.2.0`，与同装的 `dsh-keyboard-shortcut@0.3.0`（`^19.3.1`）在 `pnpm peers check` 中产生 conflicting peer 告警。现将两个 peer 范围放宽为 `^18.2.0 || ^19.0.0`，运行代码不变。
-
-- 🖱️ **划选浮层改为官方引用 pill，并修复编辑器选区 Backspace/Delete 失效**（[#1419](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1419)）：CodeMirror 选中文字后不再把焦点自动抢到菜单按钮上——原来的首项自动聚焦使用户按 Backspace/Delete 时按键落在菜单按钮上，选区既不删除、控件也不消失；现在焦点留在编辑器，删除键正常删除选区并隐藏控件。选区控件改为官方引用文本 pill 风格的「引用 | 侧栏引用 | 翻译 | 编辑」，不再有二级改写悬浮菜单。
-  - 点击「编辑」显示官方组件输入框（占位「描述编辑内容...」+ 确认按钮）与快捷 Chip「扩写 / 去 AI 味 / 缩写 / 续写」；输入框为空且未选 Chip 时确认禁用。CodeMirror 面确认后走 `selection.rewrite` 直接改写路由，结果切换为可滚动 diff 弹层，右下角使用小号官方「拒绝 / 接受」按钮，接受只写回当前编辑器缓冲区（保留撤销与显式保存）；预览与线索表面仍走原有侧边会话编辑链路。
-  - 翻译结果弹层按钮同步改为右对齐小号官方「返回 / 复制」按钮，不再占满宽高；翻译与编辑的加载反馈改为操作按钮内联 spinner，移除原来的居中加载蒙版。`selection.rewrite` 与翻译共用宿主 LLM service / 会话模型路由，不建立 Agent、草稿或写盘；选区按数据处理，失败、截断、空结果与取消均按原契约报错。
-  - 🧪 测试：`tests/sidechat/selection-rewrite.spec.ts` 覆盖新路由校验与流式失败/取消/超时；`tests/sidechat/selection-action-menu.spec.tsx` 覆盖 pill 顺序、中英文案、编辑禁用/加载/diff 接受拒绝与翻译小号按钮；`tests/editor/text-editor-selection-target-ui19.spec.tsx` 与 `tests/e2e/selection-editor-ui.e2e.ts` 在 jsdom 与真实宿主上验证 Backspace/Delete 删除选区并隐藏控件、焦点不再被菜单抢走以及完整编辑/翻译流程。
-
-- 🩹 **设置「侧边卡片」页恢复滚轮滚动**（[#1411](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1411)）：宿主设置弹窗的 `.options` 是块级滚动容器，设置节在其中高度自适应、`.groupPane` 自身永不溢出；其上原有的 `overscroll-behavior: contain` 使滚轮在这个不溢出的滚动容器上被吞掉、阻断向 `.options` 的滚动链，整页滚轮无响应。移除该声明后滚轮正常链回宿主滚动容器；插件自带侧栏设置座（限高父级）仍内部滚动，仅边界处滚轮按默认行为外链。
-  - 🧪 测试：`tests/e2e/settings-scroll-chain.e2e.ts` 在真实宿主挂载冒烟断言「pane 不溢出且外层溢出时，滚轮必须滚动外层滚动容器」——去掉修复即红。
-
 ### v0.35.1
 
 - 📣 **全渠道介绍口径与插件元数据同步更新**：统一 npm（`package.json`）、GitHub About、中英文 README 以及 DSH 客户端插件市场详情页（`locale/*.json` 与 `detail/DETAIL*.md`）的描述，聚焦 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并补齐 v0.35 全套功能说明与客户端界面安装指引。

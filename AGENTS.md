@@ -10,7 +10,7 @@
 - **隔离测试**：每次跑真机 / 手工 DSH 测试必须使用**全新临时 `DSH_HOME` + 新建独立 profile 配置 + 新端口**（`--port 0` 或随机未占用端口，**绝不碰 `~/.dsh`**）；测完必须停掉进程并删除临时目录、临时截图与多余 `.tgz`（做法见 [docs/development.md](docs/development.md)）。
 - **市场受管安装约束**：依赖里不得出现 `cordis`，`scripts` 不得含 `preinstall` / `install` / `postinstall` / `prepare`（`tests/contracts/market-manifest.spec.ts` 守护）。
 - **开发红线**：构建纯度、懒加载 chunk、i18n、皮肤 token、保存语义、稳态开销、单一数据源——见 [docs/development.md](docs/development.md)。
-- **变更日志**：用户可见变更必须同步写入 [CHANGELOG.md](CHANGELOG.md)（中文权威）与 [CHANGELOG_EN.md](CHANGELOG_EN.md)。
+- **变更日志**：用户可见变更在 `CHANGELOG.unpublish/` 新增独立的[中英文条目](docs/release.md#pending)。提交前运行 `node scripts/changelog.mjs`。发版时统一生成两份 CHANGELOG。
 
 ## 文档目录
 
