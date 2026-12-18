@@ -47,7 +47,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type DragEvent
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
-  IconArchiveOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
+  IconArchiveOutlineRegular, IconChevronUpOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
   IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconSendOutlineRegular,
   IconTrashOutlineRegular,
@@ -2507,7 +2507,7 @@ export function FileTree(props: {
             ? [{ id: 'download', label: t('download'), icon: <IconDownloadOutlineRegular size={14} /> }]
             : []),
           ...(menuParentChain !== undefined
-            ? [{ id: 'collapse-to-parent', label: t('collapseToParent') }]
+            ? [{ id: 'collapse-to-parent', label: t('collapseToParent'), icon: <IconChevronUpOutlineRegular size={14} /> }]
             : []),
           // Directory actions: upload into, and create inside (the workspace
           // root row included).

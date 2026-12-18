@@ -230,6 +230,10 @@ describe('FileTree breadcrumb folding', () => {
     harness = mountTree(['/tmp/a', '/tmp/a/b', '/tmp/a/b/c'])
     await flush()
     openMenu(harness.container, 'nested')
+    const collapse = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find(element => element.textContent === 'Collapse to parent')
+    expect(collapse?.querySelector('svg[data-icon="dsw-icon-chevron-up-outline-regular"]')).not.toBeNull()
+    expect(collapse?.querySelector('svg')?.getAttribute('width')).toBe('14')
     clickMenuitem('Collapse to parent')
     expect(harness.toggled).toEqual(['/tmp/a', '/tmp/a/b', '/tmp/a/b/c'])
     harness.rerender([])
