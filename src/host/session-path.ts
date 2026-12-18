@@ -135,15 +135,13 @@ export function resolveSessionPath(
     }
   }
 
-  // Git Bash / MSYS maps a leading single-letter segment to a drive root:
-  // `/e/project` = `E:\\project`. WSL and remote mirror namespaces take precedence.
-  const msys = /^\/([a-zA-Z])\//.exec(target)
-  const drive = msys?.[1]
-  if (drive !== undefined) {
-    const driveRoot = `${drive.toUpperCase()}:\\`
-    const relative = target.slice(3).replace(/\//g, '\\')
-    return win32.resolve(driveRoot, relative)
-  }
+  return resolveMsysDrivePath(target, platform)
+}
 
-  return target
+/** Project a local MSYS drive path onto its Windows drive. */
+export function resolveMsysDrivePath(target: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32') return target
+  const drive = /^\/([a-zA-Z])\//.exec(target)?.[1]
+  if (drive === undefined) return target
+  return win32.resolve(`${drive.toUpperCase()}:\\`, target.slice(3).replace(/\//g, '\\'))
 }

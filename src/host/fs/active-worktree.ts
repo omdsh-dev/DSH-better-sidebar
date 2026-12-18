@@ -38,7 +38,7 @@ import { realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import type { Context, SidebarSessionEvent } from '../../shared/context-types.ts'
 import { requireAbsolute } from './fs-tree.ts'
-import { runGit } from '../git/git.ts'
+import { gitPathToHost, runGit } from '../git/git.ts'
 import { readPersistedSessionOf } from '../session-store.ts'
 
 /**
@@ -200,7 +200,7 @@ async function gitTopLevelOf(cwd: string): Promise<string | undefined> {
   if (cwd === '' || !isAbsolute(cwd)) return undefined
   try {
     if (!(await stat(cwd)).isDirectory()) return undefined
-    return (await runGit(cwd, ['rev-parse', '--show-toplevel'])).trim()
+    return gitPathToHost((await runGit(cwd, ['rev-parse', '--show-toplevel'])).trim(), cwd)
   } catch {
     return undefined
   }
@@ -376,9 +376,10 @@ async function gitIdentityOf(dir: string): Promise<GitIdentity | undefined> {
     if (gitDir !== undefined && gitDir !== '' && commonRaw !== '') {
       // The common dir comes back relative when the checkout is the main one
       // (`.git`); resolve it against the probed directory, not the process cwd.
+      const commonDir = gitPathToHost(commonRaw, dir)
       identity = {
-        gitDir: requireAbsolute(gitDir),
-        commonDir: requireAbsolute(isAbsolute(commonRaw) ? commonRaw : join(dir, commonRaw)),
+        gitDir: requireAbsolute(gitPathToHost(gitDir, dir)),
+        commonDir: requireAbsolute(isAbsolute(commonDir) ? commonDir : join(dir, commonDir)),
       }
     }
   } catch {

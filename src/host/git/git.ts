@@ -16,6 +16,7 @@ import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import type { GitCommitInfo } from '../../shared/git-types.ts'
+import { resolveMsysDrivePath } from '../session-path.ts'
 
 export type { GitCommitInfo }
 
@@ -510,6 +511,17 @@ export function wslRootSpelling(cwd: string, reported: string): string {
     : `\\\\${share}\\${distro}\\${rest.replace(/\//g, '\\')}`
 }
 
+/** Decode a path field from Git. Relative fields retain their command-specific base.
+ * Pass the launch cwd when the runner can execute inside WSL. */
+export function gitPathToHost(reported: string, launchCwd?: string): string {
+  if (!reported.startsWith('/') || reported.startsWith('//')) return reported
+  const projected = launchCwd === undefined ? reported : wslRootSpelling(launchCwd, reported)
+  if (projected !== reported) return projected
+  const native = resolveMsysDrivePath(reported)
+  // Match the drive-path spelling Git for Windows and repo discovery use.
+  return native === reported ? reported : native.replaceAll('\\', '/')
+}
+
 /** Count the NUL bytes of one stdout chunk (the `-z` field separator). */
 function countNulFields(chunk: Buffer): number {
   let count = 0
@@ -819,7 +831,7 @@ export async function init(cwd: string): Promise<void> {
 /** The repository top level containing `cwd` (`git rev-parse --show-toplevel`). */
 async function directRepoRoot(cwd: string): Promise<string> {
   const out = await runGit(cwd, ['rev-parse', '--show-toplevel'], DISCOVERY_TIMEOUT_MS)
-  return out.trim()
+  return gitPathToHost(out.trim(), cwd)
 }
 
 /** Discover the current repository plus child repositories nested up to
@@ -855,10 +867,7 @@ export function repoRoots(cwd: string): Promise<string[]> {
 async function discoverRepoRoots(cwd: string): Promise<string[]> {
   const roots: string[] = []
   try {
-    // git answers from inside the distribution when the cwd lives there, so
-    // the reported root needs the UNC spelling back before it becomes the base
-    // of every later command (issue #1189).
-    roots.push(wslRootSpelling(cwd, await directRepoRoot(cwd)))
+    roots.push(await directRepoRoot(cwd))
   } catch {
     // Current directory is not a Git repository root.
   }
@@ -920,7 +929,7 @@ export async function currentBranch(cwd: string): Promise<string> {
  * directory shared by linked worktrees). `git am` also uses rebase-apply, but
  * only a rebase creates its `rebasing` marker. */
 async function currentOperation(cwd: string): Promise<GitStatusResult['operation']> {
-  const gitDir = (await runGit(cwd, ['rev-parse', '--absolute-git-dir'])).trim()
+  const gitDir = gitPathToHost((await runGit(cwd, ['rev-parse', '--absolute-git-dir'])).trim(), cwd)
   const names = await readdir(gitDir)
   if (names.includes('rebase-merge')
     || (names.includes('rebase-apply') && (await readdir(join(gitDir, 'rebase-apply')).catch((): string[] => [])).includes('rebasing'))) {
@@ -1101,7 +1110,7 @@ async function listedWorktrees(cwd: string): Promise<GitWorktreeRecord[]> {
     // main root does. Re-spell them HERE, the one place both the inventory and
     // the selector read from: a POSIX entry would neither match the current
     // root nor survive as a command target (issue #1189).
-    .map(entry => ({ ...entry, path: wslRootSpelling(cwd, entry.path) }))
+    .map(entry => ({ ...entry, path: gitPathToHost(entry.path, cwd) }))
 }
 
 /**
