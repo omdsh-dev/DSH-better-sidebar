@@ -40,8 +40,12 @@ export interface GitGraphSectionProps {
   worktree?: string
   /** A full branch ref to filter by; absent shows every branch. */
   branch?: string
+  /** A commit identity to filter by (`Name <email>`); absent shows every author. */
+  author?: string
   /** Reports the branch inventory upward for the header's picker. */
   onBranches?: (branches: GraphPage['branches']) => void
+  /** Reports the author inventory upward for the header's picker. */
+  onAuthors?: (authors: GraphPage['authors']) => void
   visible: boolean
   refreshTick?: number
   onPreview: (ref: SidebarDiffRef) => void
@@ -141,7 +145,7 @@ export function RefPill({ pill, slot }: { pill: RefPillModel; slot?: number }) {
   </span>
 }
 
-export function GitGraphSection({ scope, worktree, branch = '', visible, refreshTick = 0, onPreview, selectedRef, onClearPreview, onDetailsChange, onContextMenu, onBranches }: GitGraphSectionProps) {
+export function GitGraphSection({ scope, worktree, branch = '', author = '', visible, refreshTick = 0, onPreview, selectedRef, onClearPreview, onDetailsChange, onContextMenu, onBranches, onAuthors }: GitGraphSectionProps) {
   const [page, setPage] = useState<GraphPage | null>(null)
   const [branches, setBranches] = useState<GraphPage['branches']>([])
   const [linearFallback, setLinearFallback] = useState(false)
@@ -232,18 +236,18 @@ export function GitGraphSection({ scope, worktree, branch = '', visible, refresh
       let fallback = linearFallback
       if (append && linearFallback) {
         const history = await api.gitHistory(scope, { count: 50, cursor: previous?.nextCursor }, worktree, controller.signal)
-        result = { ...history, branches: [] }
+        result = { ...history, branches: [], authors: [] }
       } else {
         try {
           result = await api.gitGraph(scope, {
-            branch: branch || undefined, count: 50,
+            branch: branch || undefined, author: author || undefined, count: 50,
             cursor: append ? previous?.nextCursor : undefined,
           }, worktree, controller.signal)
           fallback = false
         } catch (reason) {
           if (append || !(reason instanceof SidebarApiError) || reason.code !== 'graph-limit') throw reason
           const history = await api.gitHistory(scope, { count: 50 }, worktree, controller.signal)
-          result = { ...history, branches: [] }
+          result = { ...history, branches: [], authors: [] }
           fallback = true
         }
       }
@@ -261,6 +265,12 @@ export function GitGraphSection({ scope, worktree, branch = '', visible, refresh
       setPage(next)
       setBranches(next.branches)
       onBranches?.(next.branches)
+      // The inventory rides the FIRST page only (it is its own full-history
+      // read); an appended page answers empty and must not wipe the picker.
+      // `?? []` also covers a host half older than this client bundle (the
+      // bundle is re-read from disk on every request while the host half only
+      // reloads on restart), which answers without the field at all.
+      if (!append) onAuthors?.(next.authors ?? [])
       const selection = selectionRef.current
       if (!append && selection?.kind === 'commit'
         && selection.worktree === worktree
@@ -292,7 +302,7 @@ export function GitGraphSection({ scope, worktree, branch = '', visible, refresh
     return () => { generation.current += 1; active.current?.abort() }
     // Scope identity is deliberately excluded: its scalar fields are the key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, scope.sessionId, scope.cwd, scope.repoRoot, worktree, branch, refreshTick, retry])
+  }, [visible, scope.sessionId, scope.cwd, scope.repoRoot, worktree, branch, author, refreshTick, retry])
 
   /** Infinite scroll: the next page is requested as soon as the end sentinel
    *  scrolls into view. The button below the rows stays as the fallback path
