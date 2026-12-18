@@ -584,6 +584,7 @@ export const es: Record<string, string> = {
   tasksNodeDuration: "Duración",
   tasksNodeOpenMain: "Abrir en la ventana principal",
   tasksNodeMode: "Modo",
+  tasksNodeModel: "Modelo",
   tasksNodeTeamRole: "Rol en el equipo",
   tasksStateRunning: "En ejecución",
   tasksStateIdle: "Inactivo",

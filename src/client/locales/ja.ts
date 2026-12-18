@@ -593,6 +593,7 @@ export const ja: Record<string, string> = {
   tasksNodeDuration: "所要時間",
   tasksNodeOpenMain: "メインウィンドウで開く",
   tasksNodeMode: 'モード',
+  tasksNodeModel: 'モデル',
   tasksNodeTeamRole: 'チーム役割',
   tasksStateRunning: '実行中',
   tasksStateIdle: '待機',

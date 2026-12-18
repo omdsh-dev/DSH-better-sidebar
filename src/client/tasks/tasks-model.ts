@@ -23,6 +23,8 @@
  *   its sibling group stays folded.
  */
 import type {
+  SidebarModelRoute,
+  SidebarSessionList,
   SidebarSessionSummary,
   SidebarSubagentAddress,
   SidebarSubagentCatalogEntry,
@@ -65,6 +67,8 @@ export interface TasksAgentNode {
   current: boolean
   /** Live tail of a running child (the merged activity + newest text). */
   live?: SidebarChildLiveView
+  /** Last used model route, or the recorded selection before the first request. */
+  model?: SidebarModelRoute
   /** Token usage + turn timing of the node's own session (see ./session-metrics.ts). */
   metrics?: SessionMetrics
   /** Team enrichment (roster row matched by session id). */
@@ -148,6 +152,7 @@ export interface TasksModelInput {
    * hides the row.
    */
   metrics?: Readonly<Record<string, SessionMetrics | undefined>>
+  projections?: SidebarSessionList['projectionsBySession']
   runs: readonly WorkflowRunView[]
   teamMembers: readonly TeamMemberRow[]
   /** The team's shared tasks; each lands on its OWNER's node. */
@@ -305,7 +310,15 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
     byId, catalogs, rootId, currentSessionId, live, runs, teamMembers, folded, foldedIds,
   } = input
   const expandedGroups = input.expandedGroups
-  const metrics = input.metrics
+  const sessionDetails = (id: string): Pick<TasksAgentNode, 'model' | 'metrics'> => {
+    const selection = input.projections?.[id]?.values.modelSelection
+    const model = selection?.lastUsed ?? selection?.next
+    const metrics = input.metrics?.[id]
+    return {
+      ...(model == null ? {} : { model }),
+      ...(metrics === undefined ? {} : { metrics }),
+    }
+  }
   const teamTasks = input.teamTasks ?? []
   const teamById = new Map(teamMembers.map(member => [member.id, member]))
   /** Owner display name → node id (the board assigns by member name). */
@@ -406,7 +419,7 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
         activity,
         current: entry.id === currentSessionId,
         ...(view !== undefined ? { live: view } : {}),
-        ...(metrics?.[entry.id] !== undefined ? { metrics: metrics[entry.id] } : {}),
+        ...sessionDetails(entry.id),
         ...(team !== undefined ? { team } : {}),
         ...(tasksByNode.get(entry.id) !== undefined ? { tasks: tasksByNode.get(entry.id) } : {}),
         hasChildren: !isKnownLeaf(catalogs, entry.id),
@@ -469,8 +482,7 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
               ...(childKnown && catalogs[id] !== undefined ? { hasChildren: !isKnownLeaf(catalogs, id) } : {}),
               current: member.childId !== '' && member.childId === currentSessionId,
               synthesized: true,
-              ...(childKnown && metrics?.[member.childId] !== undefined
-                ? { metrics: metrics[member.childId] } : {}),
+              ...(childKnown ? sessionDetails(id) : {}),
               ...(childKnown && tasksByNode.get(member.childId) !== undefined
                 ? { tasks: tasksByNode.get(member.childId) } : {}),
               ...(childKnown
@@ -513,7 +525,7 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
     activity: rootSummary?.running === true ? 'running' : 'inactive',
     current: rootId === currentSessionId,
     ...(rootLive !== undefined ? { live: rootLive } : {}),
-    ...(metrics?.[rootId] !== undefined ? { metrics: metrics[rootId] } : {}),
+    ...sessionDetails(rootId),
     ...(rootTeam !== undefined ? { team: rootTeam } : {}),
     ...(tasksByNode.get(rootId) !== undefined ? { tasks: tasksByNode.get(rootId) } : {}),
   })

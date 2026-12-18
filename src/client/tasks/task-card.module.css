@@ -145,6 +145,10 @@
   text-overflow: ellipsis;
 }
 
+.modelText {
+  color: var(--dsw-alias-label-primary);
+}
+
 /* ── The state bar ──────────────────────────────────────────────────────── */
 
 .cardBar {
