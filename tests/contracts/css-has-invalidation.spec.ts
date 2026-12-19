@@ -79,7 +79,7 @@ describe('the replacement contracts stay wired end to end', () => {
     expect(module).toContain("'data-sidebar-right-panel'")
     expect(module).toContain("'data-dsh-sidebar-fullscreen'")
     expect(stripComments(read('src/client/shell/shell.module.css'))).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
-    expect(read('src/client/shell/Sidebar.tsx')).toContain('installRightPanelFullscreenFlag()')
+    expect(read('src/client/shell/Sidebar.tsx')).toContain('installRightPanelFullscreenFlag(() => store.getSnapshot().sessionId)')
   })
 
   it('moves the jobs kill confirmation onto the row', () => {

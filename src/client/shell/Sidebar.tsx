@@ -49,7 +49,7 @@ import { confirmDiscardDraft, dirtyCount, editorDirtyRevision, subscribeEditorDi
 import { createOpenInApp } from '../explorer/open-in-app.ts'
 import { useCenterColumn } from './use-center-column.ts'
 import { useHostFeeds } from './use-host-feeds.ts'
-import { installRightPanelFullscreenFlag } from './right-panel-fullscreen.ts'
+import { installRightPanelFullscreenFlag, syncRightPanelFullscreen } from './right-panel-fullscreen.ts'
 import { mountedSessions } from '../native/surface.ts'
 import type { TabDragPayload } from './TabBar.tsx'
 import { localeSignature, t } from '../locales/index.ts'
@@ -470,7 +470,8 @@ export function Sidebar(props: { ctx: Context; store: SidebarStore }) {
   // data-sidebar-right-panel 上，这里把它镜像成 body 上的布尔标签，CSS 只读标签
   // （见 sidebar/right-panel-fullscreen.ts）。卸载即摘掉标签，工作台连同原展开
   // 状态一起恢复。
-  useEffect(() => installRightPanelFullscreenFlag(), [])
+  useEffect(() => installRightPanelFullscreenFlag(() => store.getSnapshot().sessionId), [store])
+  useEffect(() => { syncRightPanelFullscreen(sessionId) }, [sessionId])
 
   const actions: WorkbenchActions = useMemo(() => ({
     closeTab: (paneId, tabId) => {
