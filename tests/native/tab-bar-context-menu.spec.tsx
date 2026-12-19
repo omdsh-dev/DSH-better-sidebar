@@ -259,6 +259,35 @@ describe('tabBar right-click context menu', () => {
     }
   })
 
+  it.each(['/repo/src/a.ts', 'C:\\my repo\\中文.ts'])('copies the inactive tab path %s without activating it', (path) => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', {
+language: 'zh-CN',
+clipboard: { writeText },
+})
+    const { tabEls, onActivate, unmount } = mountBar([
+...fileTabs(),
+{
+id: 'f3',
+type: 'editor',
+path,
+title: 'file',
+},
+], { noRevealResolver: true })
+    try {
+      act(() => { rightClick(tabEls[2]!) })
+      const copy = menuItems().find(item => item.textContent === '复制绝对地址')
+      expect(copy).toBeDefined()
+      act(() => { copy!.click() })
+      expect(writeText).toHaveBeenCalledWith(path)
+      expect(onActivate).not.toHaveBeenCalled()
+      expect(menuItems()).toHaveLength(0)
+    }
+ finally {
+      unmount()
+    }
+  })
+
   it('reveals the right-clicked tab file through the shell resolver', () => {
     stubZh()
     const { tabEls, onRevealInFileManager, onClose, unmount } = mountBar(fileTabs())
@@ -269,6 +298,7 @@ describe('tabBar right-click context menu', () => {
         false,
         false,
         true,
+        false,
         false,
         false,
         false,
@@ -511,7 +541,7 @@ describe('sidebar tab context menu reveal', () => {
       // The copy is pinned by the TabBar block above (against zh); here the
       // shape and the row's live state are what matter (the shell runs on the
       // default locale).
-      expect(menuItems()).toHaveLength(MENU_LABELS.length)
+      expect(menuItems()).toHaveLength(MENU_LABELS.length + 1)
       expect(menuDisabled()[5]).toBe(false)
       await act(async () => { menuItems()[5]!.click() })
       expect(reveal).toHaveBeenCalledTimes(1)
