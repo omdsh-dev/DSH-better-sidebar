@@ -49,7 +49,7 @@ import clsx from 'clsx'
 import {
   IconArchiveOutlineRegular, IconChevronUpOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
-  IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconSendOutlineRegular,
+  IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconRightUpOutlineRegular, IconSendOutlineRegular,
   IconTrashOutlineRegular,
   type MenuEntry, type MenuItem, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -230,12 +230,26 @@ function applicableFileActions(
   return applicable
 }
 
-/** One open-in-app entry's leading glyph: the host's icon route / data URL,
- *  or a generic mark when the host has no icon for it. */
+/** One open-in-app entry's leading glyph, mirroring the official
+ *  OpenTargetButton ApplicationIcon: the host's icon data URL (from the
+ *  remote desktopFiles applications listing or the host icon route), falling
+ *  back to the official native-open glyph when the host has no icon or the
+ *  image fails to load. */
 function AppGlyph(props: { entry: OpenInAppEntry }): ReactNode {
   const { icon } = props.entry
-  if (icon === null || icon === '') return <IconCodeOutlineRegular size={14} />
-  return <img className={css.explorerAppIcon} src={icon} alt="" width={14} height={14} />
+  const [failedSource, setFailedSource] = useState<string | null>(null)
+  if (icon === null || icon === '' || failedSource === icon) return <IconRightUpOutlineRegular size={14} />
+  return (
+    <img
+      className={css.explorerAppIcon}
+      src={icon}
+      alt=""
+      width={14}
+      height={14}
+      draggable={false}
+      onError={() => { setFailedSource(icon) }}
+    />
+  )
 }
 
 /** One file row's props. Everything is a primitive or a stable reference so

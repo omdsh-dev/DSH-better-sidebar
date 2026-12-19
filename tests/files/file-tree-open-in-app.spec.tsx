@@ -231,6 +231,11 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     expect(
       submenuParent().querySelectorAll('svg[data-icon="dsw-icon-chevron-right-outline-regular"]'),
     ).toHaveLength(1)
+    // The default handler's null icon renders the official native-open glyph,
+    // never the generic code mark (#).
+    const defaultRow = menuItems().find(item => item.textContent === 'Open with default app')!
+    expect(defaultRow.querySelector('svg[data-icon="dsw-icon-right-up-outline-regular"]')).not.toBeNull()
+    expect(defaultRow.querySelector('svg[data-icon*="code-outline"]')).toBeNull()
     // No application NAME sits at level 1 any more.
     expect(level1).not.toContain('TextEdit')
     expect(level1).not.toContain('Preview')
@@ -242,6 +247,43 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     const menu = document.querySelector('[role="menuitem"]')!.closest('[role="menu"]')
     expect([...(menu?.querySelectorAll('[role="presentation"]') ?? [])]
       .filter(row => row.children.length === 0)).toEqual([])
+  })
+
+  it('renders host app icons and uses the official native-open glyph when the host has no icon', async () => {
+    const handle = makeHandle({
+      fileApps: async () => [
+        { id: 'plain', name: 'Plain App', icon: null, isDefault: false },
+        { id: 'pictured', name: 'Pictured App', icon: 'data:image/png;base64,AAAA', isDefault: false },
+      ] as readonly OpenInAppEntry[],
+    })
+    harness = await mountTree(handle)
+    await openMenu(harness.container, 'a.ts')
+    // No default handler was reported: both host entries live in the submenu.
+    await openSubmenu()
+    const rows = submenuRows()
+    const plain = rows.find(item => item.textContent?.trim() === 'Plain App')!
+    expect(plain.querySelector('img')).toBeNull()
+    expect(plain.querySelector('svg[data-icon="dsw-icon-right-up-outline-regular"]')).not.toBeNull()
+    expect(plain.querySelector('svg[data-icon*="code-outline"]')).toBeNull()
+    const pictured = rows.find(item => item.textContent?.trim() === 'Pictured App')!
+    expect(pictured.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+  })
+
+  it('falls back to the official native-open glyph when a host icon fails to load', async () => {
+    const handle = makeHandle({
+      fileApps: async () => [
+        { id: 'broken', name: 'Broken Icon App', icon: 'data:image/png;base64,AAAA', isDefault: false },
+      ] as readonly OpenInAppEntry[],
+    })
+    harness = await mountTree(handle)
+    await openMenu(harness.container, 'a.ts')
+    await openSubmenu()
+    const row = submenuRows().find(item => item.textContent?.trim() === 'Broken Icon App')!
+    const img = row.querySelector('img')!
+    expect(img).not.toBeNull()
+    await act(async () => { img.dispatchEvent(new Event('error', { bubbles: true })) })
+    expect(row.querySelector('img')).toBeNull()
+    expect(row.querySelector('svg[data-icon="dsw-icon-right-up-outline-regular"]')).not.toBeNull()
   })
 
   it('keeps the frozen level-1 order: open-with group, open escapes, zip, copy, mutations', async () => {
