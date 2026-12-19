@@ -319,11 +319,12 @@ describe('built-in tab registrations', () => {
 })
 
 describe('built-in file viewer registrations', () => {
-  it('registers the 6 built-in file viewers (only pdf and binary-download remain yielded to the host)', () => {
+  it('registers the 7 built-in file viewers (only pdf and binary-download remain yielded to the host)', () => {
     const { service } = setup()
     expect(service.getFileViewers().map(v => v.id).sort()).toEqual(
       [
         'code',
+        'drawio',
         'html',
         'image',
         'jsonl',
@@ -334,7 +335,7 @@ describe('built-in file viewer registrations', () => {
     // The yielded ids are gone: the host's own document preview
     // (ui-sidebar-documentpreview) owns pdf, spreadsheets, office, SVG
     // and plain text; the plugin keeps markdown / html / the JSONL
-    // record preview / raster images / the media player / the editable
+    // record preview / raster images / the media player / the draw.io preview / the editable
     // code catch-all.
     for (const id of ['pdf', 'binary-download']) {
       expect(service.getFileViewers().map(v => v.id), `${id} must not be built in`).not.toContain(id)
@@ -344,6 +345,14 @@ describe('built-in file viewer registrations', () => {
     for (const id of ['docx', 'xlsx', 'pptx']) {
       expect(service.getFileViewers().map(v => v.id)).not.toContain(id)
     }
+  })
+
+  it('the drawio viewer claims .drawio and .dio before the code catch-all', () => {
+    const { service } = setup()
+    const viewer = service.matchFileViewer('/w/architecture.drawio')
+    expect(viewer?.id).toBe('drawio')
+    expect(service.matchFileViewer('/w/architecture.dio')?.id).toBe('drawio')
+    expect(viewer?.settings?.pluginToggles?.some(row => row.key === 'embedUrl' && row.type === 'text')).toBe(true)
   })
 
   it('the yielded viewer ids stay registrable by external plugins (public contract)', () => {
