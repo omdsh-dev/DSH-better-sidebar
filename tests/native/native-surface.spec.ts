@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Root } from 'react-dom/client'
 import type { SidebarSurface, TabComponentProps } from '../../src/client/service.ts'
-import type { ContextDiagnostics, ContextDiagnosticsSnapshot, ContextDiagnosticTarget } from '../../src/client/shell/context-diagnostics.ts'
+import type { ContextDiagnostics, ContextDiagnosticsSnapshot, ContextDiagnosticTarget } from '../../src/client/shell/context-diagnostics-controller.ts'
 import type { SidebarTab } from '../../src/client/shell/state.ts'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'

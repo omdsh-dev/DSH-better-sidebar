@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Context, SidebarSubagentAddress } from '../../shared/context-types.ts'
 import type { CopyKey } from '../locales/index.ts'
-import type { ContextDiagnosticError, ContextDiagnostics, ContextDiagnosticsSnapshot, ContextDiagnosticTarget } from './context-diagnostics.ts'
+import type { ContextDiagnosticError, ContextDiagnostics, ContextDiagnosticsSnapshot, ContextDiagnosticTarget } from './context-diagnostics-controller.ts'
 import {
   IconCloseOutlineRegular,
   IconContextInjectionOutlineRegular,
@@ -13,7 +13,7 @@ import {
  * job's output window, the session header's utilities row) and the frame-wide
  * error alert they share.
  *
- * Availability comes from the controller (./context-diagnostics.ts), never from
+ * Availability comes from the controller (./context-diagnostics-controller.ts), never from
  * a guess here: it re-proves the optional runtime faces and answers `available`
  * (the tab type AND its keyed body), and its single `busy` flag disables all
  * three entry points for the duration of an open.
@@ -28,11 +28,11 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
 import { mountedSessionId } from '../native/surface.ts'
 import { IconButton } from '../ui/index.ts'
-import css from './context-diagnostics.module.css'
 import {
 
   createContextDiagnostics,
-} from './context-diagnostics.ts'
+} from './context-diagnostics-controller.ts'
+import css from './context-diagnostics.module.css'
 
 /** The entry id both slot registrations use. */
 export const HEADER_ENTRY_ID = 'dsh-better-sidebar:context-diagnostics'

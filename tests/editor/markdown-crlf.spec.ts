@@ -1,4 +1,4 @@
-import type { AnalyzedMarkdownHtml, MdHtmlSegment } from '../../src/client/editor/markdown-html.ts'
+import type { AnalyzedMarkdownHtml, MdHtmlSegment } from '../../src/client/editor/markdown-html-parser.ts'
 import type { MdBlock } from '../../src/client/editor/mermaid-blocks.ts'
 import type { SessionScope } from '../../src/client/shell/api.ts'
 /**
@@ -33,7 +33,7 @@ import {
   analyzeMarkdownHtml,
 
   splitHtmlBlocks,
-} from '../../src/client/editor/markdown-html.ts'
+} from '../../src/client/editor/markdown-html-parser.ts'
 import { rewriteLocalMarkdownLinks } from '../../src/client/editor/markdown-navigation.ts'
 import { splitMermaidBlocks } from '../../src/client/editor/mermaid-blocks.ts'
 

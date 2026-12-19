@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService, NativePathTab } from '../service.ts'
 import type { SessionScope } from '../shell/api.ts'
-import type { ContextDiagnostics } from '../shell/context-diagnostics.ts'
+import type { ContextDiagnostics } from '../shell/context-diagnostics-controller.ts'
 import type { SidebarStore, SidebarTab, TabType } from '../shell/state.ts'
 /**
  * The plugin's side of a native right-Sidebar tab.

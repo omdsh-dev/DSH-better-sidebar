@@ -1,12 +1,12 @@
 import type { MarkdownPathImages } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ReactNode } from 'react'
 import type { SessionScope } from '../shell/api.ts'
-import type { AnalyzedMarkdownHtml } from './markdown-html.ts'
+import type { AnalyzedMarkdownHtml } from './markdown-html-parser.ts'
 import type { MarkdownCopyLabels } from './markdown-labels.tsx'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import DOMPurify from 'dompurify'
 /**
- * The markdown preview's raw-HTML renderer. `markdown-html.ts` lifts HTML
+ * The markdown preview's raw-HTML renderer. `markdown-html-parser.ts` lifts HTML
  * runs out of the markdown stream; this module renders them as sanitized DOM
  * alongside the markdown runs (which keep flowing through the shared
  * `MarkdownText`), nests markdown into unclosed block elements the way
@@ -29,7 +29,7 @@ import { createElement } from 'react'
 import {
 
   analyzeHtmlSegment,
-} from './markdown-html.ts'
+} from './markdown-html-parser.ts'
 import { resolveLocalMediaDest } from './markdown-images.ts'
 import { markdownTextProps } from './markdown-labels.tsx'
 import { rewriteLocalMarkdownLinks } from './markdown-navigation.ts'

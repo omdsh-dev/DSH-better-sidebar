@@ -3,7 +3,7 @@ import type {
   ContextDiagnostics,
   ContextDiagnosticsSnapshot,
   ContextDiagnosticTarget,
-} from '../../src/client/shell/context-diagnostics.ts'
+} from '../../src/client/shell/context-diagnostics-controller.ts'
 import type {
   Context,
   SidebarClientJobsService,

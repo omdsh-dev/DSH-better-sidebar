@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { SidebarSubagentAddress, SidebarTokenUsage } from '../../shared/context-types.ts'
 import type { CopyKey } from '../locales/index.ts'
-import type { ContextDiagnosticTarget } from '../shell/context-diagnostics.ts'
+import type { ContextDiagnosticTarget } from '../shell/context-diagnostics-controller.ts'
 import type { TasksAgentNode, TasksWorkflowNode } from './tasks-model.ts'
 import {
   Button,

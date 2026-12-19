@@ -1,4 +1,4 @@
-import type { ContextDiagnostics } from '../../src/client/shell/context-diagnostics.ts'
+import type { ContextDiagnostics } from '../../src/client/shell/context-diagnostics-controller.ts'
 import type { Context, SidebarSubagentAddress } from '../../src/shared/context-types.ts'
 /**
  * Context diagnostics must remain optional, session-correct and cancellable.
@@ -6,7 +6,7 @@ import type { Context, SidebarSubagentAddress } from '../../src/shared/context-t
  */
 import { Context as CordisContext } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createContextDiagnostics } from '../../src/client/shell/context-diagnostics.ts'
+import { createContextDiagnostics } from '../../src/client/shell/context-diagnostics-controller.ts'
 
 function observable<T>(initial: T) {
   let value = initial

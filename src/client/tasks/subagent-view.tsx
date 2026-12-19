@@ -10,7 +10,7 @@ import type {
 import type { ProcessActivitySummary } from '../../shared/process-activity.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
 import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
-import type { ContextDiagnosticTarget } from '../shell/context-diagnostics.ts'
+import type { ContextDiagnosticTarget } from '../shell/context-diagnostics-controller.ts'
 import type { SidebarStore } from '../shell/state.ts'
 import type { TreeJob } from './subagent-jobs.ts'
 import type { TasksAgentNode, TasksFoldNode, TasksWorkflowNode } from './tasks-model.ts'

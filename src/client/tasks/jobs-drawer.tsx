@@ -1,7 +1,7 @@
 import type { TagTone } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ReactNode } from 'react'
 import type { SidebarClientJobsService, SidebarJobView, SidebarObservedJob } from '../../shared/context-types.ts'
-import type { ContextDiagnosticTarget } from '../shell/context-diagnostics.ts'
+import type { ContextDiagnosticTarget } from '../shell/context-diagnostics-controller.ts'
 import type { TreeJob } from './subagent-jobs.ts'
 import {
   IconChevronUpOutlineRegular,

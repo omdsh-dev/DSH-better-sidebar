@@ -13,7 +13,7 @@ import { act } from 'react-dom/test-utils'
  */
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { analyzeMarkdownHtml } from '../../src/client/editor/markdown-html.ts'
+import { analyzeMarkdownHtml } from '../../src/client/editor/markdown-html-parser.ts'
 import { MarkdownDocument } from '../../src/client/editor/markdown-html.tsx'
 import { createMarkdownPathImages } from '../../src/client/editor/markdown-images.ts'
 

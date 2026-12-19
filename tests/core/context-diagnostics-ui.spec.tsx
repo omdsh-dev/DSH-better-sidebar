@@ -3,7 +3,7 @@ import type {
   ContextDiagnostics,
   ContextDiagnosticsSnapshot,
   ContextDiagnosticTarget,
-} from '../../src/client/shell/context-diagnostics.ts'
+} from '../../src/client/shell/context-diagnostics-controller.ts'
 import type { Context } from '../../src/shared/context-types.ts'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'

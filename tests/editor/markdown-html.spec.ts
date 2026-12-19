@@ -1,4 +1,4 @@
-import type { HtmlPart } from '../../src/client/editor/markdown-html.ts'
+import type { HtmlPart } from '../../src/client/editor/markdown-html-parser.ts'
 /**
  * markdown-html splitter spec: the pure lifting of raw-HTML runs out of the
  * markdown stream (fence-aware), the tag-balance part analysis (unclosed
@@ -12,7 +12,7 @@ import {
   collectReferenceDefinitions,
 
   splitHtmlBlocks,
-} from '../../src/client/editor/markdown-html.ts'
+} from '../../src/client/editor/markdown-html-parser.ts'
 
 /** Structural view of parts: html parts as [html <text>], opens/closes by kind. */
 function shape(parts: readonly HtmlPart[]): string[] {

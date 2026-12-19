@@ -24,7 +24,7 @@
  */
 import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService, TabDescriptor } from '../service.ts'
-import type { ContextDiagnostics } from '../shell/context-diagnostics.ts'
+import type { ContextDiagnostics } from '../shell/context-diagnostics-controller.ts'
 import type { SidebarStore } from '../shell/state.ts'
 import type { NativeGuideCatalog } from './guide-catalog.ts'
 import type { HostTabCatalog } from './host-tabs.ts'
@@ -359,7 +359,7 @@ export interface NativeSurfaceDeps {
   readonly hostTabs?: HostTabCatalog
   /**
    * The activation's optional dsh-context diagnostics controller (see
-   * ../context-diagnostics.ts). Forwarded into the tab bodies' injected bag,
+   * ../context-diagnostics-controller.ts). Forwarded into the tab bodies' injected bag,
    * because a native body renders in the HOST's React tree and cannot read the
    * plugin shell's provider. Omitted = the bodies render without the
    * diagnostics entry points.
