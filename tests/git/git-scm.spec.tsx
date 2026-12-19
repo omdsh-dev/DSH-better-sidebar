@@ -154,16 +154,23 @@ it('keeps directory/all actions inside their group, including Merge directory fo
     expect(rows).toHaveLength(7)
     for (const directory of view.container.querySelectorAll('[data-dir]')) expect(directory.closest('[data-row]')!.querySelector('[data-count]')).toBeNull()
     for (const row of rows) {
-      // The trailing action is the LAST direct button: an unstaged tracked file
-      // carries a discard button to its left (#1371), every other row only the
+      // The trailing action is the LAST direct button: an unstaged tracked
+      // file — and the unstaged folder row whose subtree holds one — carries a
+      // discard button to its left (#1371, #1443); every other row only the
       // one stage action.
       const buttons = [...row.querySelectorAll<HTMLButtonElement>(':scope > button[aria-label]')]
       const action = buttons.at(-1)!
       expect(row.lastElementChild).toBe(action)
       const discard = row.querySelector<HTMLButtonElement>(`:scope > button[aria-label="${t('discard')}"]`)
       const discardable = row.closest('[data-group]')!.getAttribute('data-group') === 'unstaged'
-        && row.getAttribute('data-row') === 'src/partial.ts'
+        && (row.getAttribute('data-row') === 'src/partial.ts' || row.getAttribute('data-row') === 'src')
       expect(discard === null).toBe(!discardable)
+      if (discardable) {
+        const isFolder = row.querySelector('button[data-dir]') !== null
+        expect(buttons.map(button => button.getAttribute('aria-label')))
+          .toEqual([t('discard'), t(isFolder ? 'stageAll' : 'stage')])
+      }
+      else expect(buttons).toHaveLength(1)
       expect(action.querySelector('svg')!.getAttribute('width')).toBe('12')
       expect(action.querySelector('svg')!.getAttribute('height')).toBe('12')
       // Staging and unstaging must not share artwork: a staged row's action
@@ -173,7 +180,11 @@ it('keeps directory/all actions inside their group, including Merge directory fo
       expect(glyphOf(action)).toBe(stagedRow ? MINUS_GLYPH : PLUS_ICON)
     }
     for (const name of ['merge', 'staged', 'unstaged']) {
-      const headerAction = group(name).firstElementChild!.querySelector<HTMLButtonElement>(`button[aria-label="${t(name === 'staged' ? 'unstageAll' : 'stageAll')}"]`)!
+      const headerButtons = [...group(name).firstElementChild!.firstElementChild!.querySelectorAll<HTMLButtonElement>('button[aria-label]')]
+      expect(headerButtons.map(button => button.getAttribute('aria-label'))).toEqual(
+        name === 'unstaged' ? [t('discardAll'), t('stageAll')] : [t(name === 'staged' ? 'unstageAll' : 'stageAll')],
+      )
+      const headerAction = headerButtons.at(-1)!
       expect(headerAction.querySelector('svg')!.getAttribute('width')).toBe('12')
       expect(headerAction.querySelector('svg')!.getAttribute('height')).toBe('12')
       expect(glyphOf(headerAction)).toBe(name === 'staged' ? MINUS_GLYPH : PLUS_ICON)
@@ -264,6 +275,136 @@ it('puts discard to the LEFT of stage on an unstaged row, behind one confirmatio
     await flush()
     expect(discard).toHaveBeenCalledExactlyOnceWith({ sessionId: 'scm-A', cwd: CWD }, 'src/partial.ts', CWD)
     expect(stage).not.toHaveBeenCalled()
+  } finally { view.unmount() }
+})
+
+it('discards only the tracked worktree changes under one unstaged folder row, after confirming', async () => {
+  // #1443: the folder row carries the same discard/stage pair as a file row.
+  // Its discard action covers every discardable leaf beneath that folder only
+  // — never a sibling folder, an untracked leaf, or the staged/merge groups.
+  const snapshot = () => ({
+    ...tracked(),
+    entries: [
+      { path: 'src/app/one.ts', xy: 'MD' },
+      { path: 'src/app/two.ts', xy: ' M' },
+      { path: 'src/app/new.ts', xy: '??' },
+      { path: 'src/other/three.ts', xy: ' M' },
+      { path: 'src/conflict.ts', xy: 'UU' },
+      { path: 'staged-only.ts', xy: 'A ' },
+      { path: 'untracked-dir/fresh.ts', xy: '??' },
+    ],
+  })
+  const discard = vi.spyOn(api, 'gitDiscard').mockResolvedValue({ ok: true })
+  const stage = vi.spyOn(api, 'gitStage').mockResolvedValue({ ok: true })
+  const view = await mount(snapshot)
+  const row = (group: string, path: string): HTMLElement =>
+    view.container.querySelector<HTMLElement>(`[data-group="${group}"] [data-row="${path}"]`)!
+  const labels = (group: string, path: string): (string | null)[] =>
+    [...row(group, path).querySelectorAll<HTMLButtonElement>(':scope > button[aria-label]')]
+      .map(button => button.getAttribute('aria-label'))
+  const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]')
+  const dialogButton = (label: string): HTMLButtonElement =>
+    [...dialog()!.querySelectorAll('button')].find(button => button.textContent === label)!
+  try {
+    // Only the unstaged group's folder rows with a discardable leaf get the
+    // pair. A folder holding only untracked files, a staged folder and a merge
+    // folder keep their single stage/unstage action.
+    expect(labels('unstaged', 'src/app')).toEqual([t('discard'), t('stageAll')])
+    expect(labels('unstaged', 'src')).toEqual([t('discard'), t('stageAll')])
+    expect(labels('unstaged', 'src/other')).toEqual([t('discard'), t('stageAll')])
+    expect(labels('unstaged', 'untracked-dir')).toEqual([t('stageAll')])
+    expect(labels('staged', 'src/app')).toEqual([t('unstageAll')])
+    expect(labels('merge', 'src')).toEqual([t('stageAll')])
+
+    await click(row('unstaged', 'src/app').querySelector<HTMLButtonElement>(`:scope > button[aria-label="${t('discard')}"]`)!)
+    expect(discard).not.toHaveBeenCalled()
+    expect(dialog()!.textContent).toContain(t('discardTitle'))
+    expect(dialog()!.textContent).toContain(t('discardFolderDesc', { path: 'src/app', count: 2 }))
+    await click(dialogButton(t('cancel')))
+    expect(discard).not.toHaveBeenCalled()
+    expect(dialog()).toBeNull()
+
+    // The folder action is a sibling of the disclosure button: clicking it
+    // never folds the folder.
+    await click(row('unstaged', 'src/app').querySelector<HTMLButtonElement>(`:scope > button[aria-label="${t('discard')}"]`)!)
+    expect(row('unstaged', 'src/app').querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true')
+    await click(dialogButton(t('discard')))
+    await flush()
+    await flush()
+    expect(discard.mock.calls.map(call => call[1])).toEqual(['src/app/one.ts', 'src/app/two.ts'])
+    for (const call of discard.mock.calls) {
+      expect(call[0]).toEqual({ sessionId: 'scm-A', cwd: CWD })
+      expect(call[2]).toBe(CWD)
+    }
+    expect(stage).not.toHaveBeenCalled()
+  } finally { view.unmount() }
+})
+
+it('discards every discardable unstaged change from the group header, after confirming', async () => {
+  // #1443: the expanded changes group's header gets a discard-all action left
+  // of stage-all. It covers exactly the rows that offer a per-file discard:
+  // tracked, non-conflict worktree changes — not untracked files, staged-only
+  // entries, conflicts, or anything outside the unstaged group.
+  const snapshot = () => ({
+    ...tracked(),
+    entries: [
+      { path: 'src/a.ts', xy: ' M' },
+      { path: 'src/b.ts', xy: 'MD' },
+      { path: 'docs/c.md', xy: 'D ' },
+      { path: 'new.ts', xy: '??' },
+      { path: 'conflict.ts', xy: 'UU' },
+      { path: 'staged-only.ts', xy: 'A ' },
+    ],
+  })
+  const discard = vi.spyOn(api, 'gitDiscard').mockResolvedValue({ ok: true })
+  const stage = vi.spyOn(api, 'gitStage').mockResolvedValue({ ok: true })
+  const view = await mount(snapshot)
+  const group = (name: string): HTMLElement => view.container.querySelector<HTMLElement>(`[data-group="${name}"]`)!
+  const headerButtons = (name: string): HTMLButtonElement[] =>
+    [...group(name).firstElementChild!.firstElementChild!.querySelectorAll<HTMLButtonElement>('button[aria-label]')]
+  const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]')
+  const dialogButton = (label: string): HTMLButtonElement =>
+    [...dialog()!.querySelectorAll('button')].find(button => button.textContent === label)!
+  try {
+    // Header actions come in Source Control order: discard-all, then stage-all.
+    expect(headerButtons('unstaged').map(button => button.getAttribute('aria-label'))).toEqual([t('discardAll'), t('stageAll')])
+    expect(headerButtons('unstaged')[0]!.getAttribute('data-action')).toBe('discard-all')
+    expect(headerButtons('unstaged')[0]!.getAttribute('title')).toBe(t('discardAll'))
+    expect(headerButtons('staged').map(button => button.getAttribute('aria-label'))).toEqual([t('unstageAll')])
+    expect(headerButtons('merge').map(button => button.getAttribute('aria-label'))).toEqual([t('stageAll')])
+
+    await click(headerButtons('unstaged')[0]!)
+    expect(discard).not.toHaveBeenCalled()
+    expect(dialog()!.textContent).toContain(t('discardTitle'))
+    expect(dialog()!.textContent).toContain(t('discardAllDesc', { count: 2 }))
+    expect(dialogButton(t('discardAll')).textContent).toBe(t('discardAll'))
+    await click(dialogButton(t('cancel')))
+    expect(discard).not.toHaveBeenCalled()
+    expect(dialog()).toBeNull()
+
+    await click(headerButtons('unstaged')[0]!)
+    await click(dialogButton(t('discardAll')))
+    await flush()
+    await flush()
+    expect(discard.mock.calls.map(call => call[1])).toEqual(['src/a.ts', 'src/b.ts'])
+    for (const call of discard.mock.calls) {
+      expect(call[0]).toEqual({ sessionId: 'scm-A', cwd: CWD })
+      expect(call[2]).toBe(CWD)
+    }
+    expect(stage).not.toHaveBeenCalled()
+  } finally { view.unmount() }
+})
+
+it('offers no discard-all action when the unstaged group has nothing discardable', async () => {
+  const discard = vi.spyOn(api, 'gitDiscard').mockResolvedValue({ ok: true })
+  const view = await mount(() => ({ ...tracked(), entries: [{ path: 'new.ts', xy: '??' }, { path: 'conflict.ts', xy: 'UU' }] }))
+  const group = (name: string): HTMLElement => view.container.querySelector<HTMLElement>(`[data-group="${name}"]`)!
+  try {
+    expect([...group('unstaged').firstElementChild!.firstElementChild!.querySelectorAll<HTMLButtonElement>('button[aria-label]')]
+      .map(button => button.getAttribute('aria-label'))).toEqual([t('stageAll')])
+    expect(group('unstaged').querySelector(`button[aria-label="${t('discardAll')}"]`)).toBeNull()
+    expect(group('unstaged').querySelector(`button[aria-label="${t('discard')}"]`)).toBeNull()
+    expect(discard).not.toHaveBeenCalled()
   } finally { view.unmount() }
 })
 
