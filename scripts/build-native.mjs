@@ -8,7 +8,8 @@ const nativeDir = resolve(root, 'native')
 const outPath = resolve(nativeDir, 'dsh_better_sidebar_native.node')
 
 const args = ['build', '--release']
-if (process.argv.includes('--offline')) args.push('--offline')
+if (process.argv.includes('--offline'))
+args.push('--offline')
 
 execFileSync('cargo', args, { cwd: nativeDir, stdio: 'inherit' })
 

@@ -180,12 +180,14 @@ export async function listDirectory(path: string, maxEntries = 1000, exclude?: E
 async function readDirectory(path: string, maxEntries: number, exclude?: ExcludeMatcher, gate?: ProbeGate): Promise<SidebarFsListing> {
   const addon = getNativeAddon()
   const gateEligible = gate === undefined || defaultProbeGates.has(gate)
-  const validLimit = Number.isSafeInteger(maxEntries) && maxEntries >= 0 && maxEntries <= 0xffff_ffff
-  const excludeSpec = exclude === undefined ? undefined : nativeExcludeSpecOf(exclude)
+  const validLimit = Number.isSafeInteger(maxEntries) && maxEntries >= 0 && maxEntries <= 0xFFFF_FFFF
+  const excludeSpec = exclude === undefined
+? undefined
+: nativeExcludeSpecOf(exclude)
   if (addon !== undefined && gateEligible && validLimit && (exclude === undefined || excludeSpec !== undefined)) {
     try {
       const nativeListing = await addon.listDirectoryNative(path, maxEntries, excludeSpec)
-      const entries: SidebarFsEntry[] = nativeListing.entries.map((row) => (
+      const entries: SidebarFsEntry[] = nativeListing.entries.map(row => (
         row.compact === true
           ? {
               name: row.name,
@@ -206,7 +208,8 @@ async function readDirectory(path: string, maxEntries: number, exclude?: Exclude
             }
       ))
       return { path: nativeListing.path, entries, truncated: nativeListing.truncated }
-    } catch (error) {
+    }
+ catch (error) {
       // Non-UTF-8 filenames fall back cleanly to Node; real FS errors throw as fs-error.
       if (messageOf(error) !== 'non-utf8 filename') {
         throw new SidebarError('fs-error', `cannot list "${path}": ${messageOf(error)}`, 400)

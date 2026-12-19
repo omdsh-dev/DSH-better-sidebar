@@ -893,7 +893,8 @@ describe('git.suggest-message: repository safety', () => {
       const commands = harness.gitArgv.map(subcommandOf)
       // The spy is live: the diff really was read through git (status runs
       // in-process when the optional native addon is active).
-      if (getNativeAddon() === undefined) expect(commands).toContain('status')
+      if (getNativeAddon() === undefined)
+expect(commands).toContain('status')
       expect(commands).toContain('diff')
       // …and nothing else was written. This is the safety constraint: a
       // suggestion is a read, never a stage/commit/push.

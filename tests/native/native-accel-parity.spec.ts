@@ -25,9 +25,11 @@ const canSymlink = (() => {
   try {
     symlinkSync('target', join(dir, 'link'))
     return true
-  } catch {
+  }
+ catch {
     return false
-  } finally {
+  }
+ finally {
     removeTree(dir)
   }
 })()
@@ -51,12 +53,15 @@ function runGitSync(cwd: string, args: string[]): string {
 
 async function withNativeMode<T>(enabled: boolean, fn: () => Promise<T>): Promise<T> {
   const prev = process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
-  if (enabled) delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
+  if (enabled)
+delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
   else process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE = '1'
   try {
     return await fn()
-  } finally {
-    if (prev === undefined) delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
+  }
+ finally {
+    if (prev === undefined)
+delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
     else process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE = prev
   }
 }
@@ -66,8 +71,10 @@ const nativeAvailable = (() => {
   delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
   try {
     return getNativeAddon() !== undefined
-  } finally {
-    if (prev === undefined) delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
+  }
+ finally {
+    if (prev === undefined)
+delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
     else process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE = prev
   }
 })()
@@ -88,7 +95,10 @@ describe('native addon bridge gating', () => {
       gitStatusNative: () => {},
     }
     expect(isAddonShape(valid)).toBe(true)
-    expect(isAddonShape({ ...valid, nativeContractSignature: () => 'dsh-better-sidebar-native:v0:stale' })).toBe(false)
+    expect(isAddonShape({
+...valid,
+nativeContractSignature: () => 'dsh-better-sidebar-native:v0:stale',
+})).toBe(false)
     expect(isAddonShape({ ...valid, nativeContractSignature: undefined })).toBe(false)
     expect(isAddonShape({
       ...valid,
@@ -142,7 +152,12 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
       symlinkSync(join(dir, 'dir-b'), join(dir, 'link-only-wrapper', 'only-link'))
     }
 
-    const exclude = compileExcludePatterns(['node_modules', '*.log', 'build/out', '**/cache/tmp'], dir)
+    const exclude = compileExcludePatterns([
+'node_modules',
+'*.log',
+'build/out',
+'**/cache/tmp',
+], dir)
 
     const cases: Array<() => Promise<unknown>> = [
       () => listDirectory(dir, 1000),
@@ -164,7 +179,8 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
         expect((nativeRes as { entries: unknown[] }).entries).toHaveLength((nodeRes as { entries: unknown[] }).entries.length)
         expect((nativeRes as { truncated: boolean }).truncated).toBe(true)
         expect((nodeRes as { truncated: boolean }).truncated).toBe(true)
-      } else {
+      }
+ else {
         expect(nativeRes).toEqual(nodeRes)
       }
     }
@@ -224,7 +240,12 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
     ]
 
     for (const query of queries) {
-      for (const opts of [{}, { exclude }, { maxMatches: 2 }, { maxVisited: 5 }]) {
+      for (const opts of [
+{},
+{ exclude },
+{ maxMatches: 2 },
+{ maxVisited: 5 },
+]) {
         const nativePlain = await withNativeMode(true, () => searchFilesPlain(dir, query, opts))
         const nodePlain = await withNativeMode(false, () => searchFilesPlain(dir, query, opts))
         expect(nativePlain, `searchFilesPlain(${query}, ${JSON.stringify(opts)})`).toEqual(nodePlain)
@@ -232,12 +253,23 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
     }
 
     // Dispatch parity against pure-Node plain walk (no external CLI dependency).
-    setEngineHooks({ prober: async () => [] })
-    for (const query of ['helper', 'utils', 'empty-match-dir', 'records/exp1', 'a[b]', 'link']) {
+    setEngineHooks({
+prober: async () => [],
+})
+    for (const query of [
+'helper',
+'utils',
+'empty-match-dir',
+'records/exp1',
+'a[b]',
+'link',
+]) {
       // With hooks cleared, native dispatch runs parallel Rust walk.
       resetEngines()
       const nativeDispatch = await withNativeMode(true, () => searchFiles(dir, query, { exclude }))
-      setEngineHooks({ prober: async () => [] })
+      setEngineHooks({
+prober: async () => [],
+})
       const nodeDispatch = await withNativeMode(false, () => searchFiles(dir, query, { exclude }))
       expect(nativeDispatch, `searchFiles(${query})`).toEqual(nodeDispatch)
     }
@@ -281,8 +313,12 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
 
     const nativeRoots = await withNativeMode(true, () => repoRoots(container))
     const nodeRoots = await withNativeMode(false, () => repoRoots(containerCopy))
-    expect(nativeRoots.map(p => p.slice(p.indexOf('alpha') !== -1 ? p.indexOf('alpha') : p.indexOf('beta'))))
-      .toEqual(nodeRoots.map(p => p.slice(p.indexOf('alpha') !== -1 ? p.indexOf('alpha') : p.indexOf('beta'))))
+    expect(nativeRoots.map(p => p.slice(p.includes('alpha')
+? p.indexOf('alpha')
+: p.indexOf('beta'))))
+      .toEqual(nodeRoots.map(p => p.slice(p.includes('alpha')
+? p.indexOf('alpha')
+: p.indexOf('beta'))))
 
     // 3. Full git.status parity: unborn -> tracked + upstream ahead/behind + MM + rename + binary + untracked nested dir -> detached -> merge conflict -> rebase.
     const scratch = makeTemp('dsh-parity-git-')
@@ -395,7 +431,9 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
       .toEqual(await withNativeMode(false, () => searchFilesPlain(subRoot, 'hit', { exclude: ancestorExclude })))
     resetEngines()
     const nativeSubDispatch = await withNativeMode(true, () => searchFiles(subRoot, 'hit', { exclude: ancestorExclude }))
-    setEngineHooks({ prober: async () => [] })
+    setEngineHooks({
+prober: async () => [],
+})
     const nodeSubDispatch = await withNativeMode(false, () => searchFiles(subRoot, 'hit', { exclude: ancestorExclude }))
     expect(nativeSubDispatch).toEqual(nodeSubDispatch)
 
@@ -428,7 +466,11 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
       const nonUtf8Dir = join(root, 'non-utf8')
       mkdirSync(nonUtf8Dir)
       writeFileSync(join(nonUtf8Dir, 'good.txt'), 'ok')
-      writeFileSync(Buffer.concat([Buffer.from(`${nonUtf8Dir}/bad-`), Buffer.from([0xff, 0xfe]), Buffer.from('.txt')]), 'bad')
+      writeFileSync(Buffer.concat([
+Buffer.from(`${nonUtf8Dir}/bad-`),
+Buffer.from([0xFF, 0xFE]),
+Buffer.from('.txt'),
+]), 'bad')
       invalidateDirectoryCache()
       const nativeNonUtf8 = await withNativeMode(true, () => listDirectory(nonUtf8Dir, 100))
       invalidateDirectoryCache()
@@ -502,7 +544,14 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
     await assertStatusParity('gone upstream tracking ref', rMain)
 
     const wtDir = join(scratch, 'linked-wt')
-    runGitSync(rMain, ['worktree', 'add', '-q', '-b', 'wt-branch', wtDir])
+    runGitSync(rMain, [
+'worktree',
+'add',
+'-q',
+'-b',
+'wt-branch',
+wtDir,
+])
     writeFileSync(join(wtDir, 'x.txt'), 'x\nedited\n')
     await assertStatusParity('linked worktree status', wtDir)
 
@@ -510,7 +559,8 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
     mkdirSync(embedded)
     runGitSync(embedded, ['init', '-q', '-b', 'main'])
     writeFileSync(join(embedded, 'inner.txt'), 'i\n')
-    if (process.platform !== 'win32') chmodSync(join(rMain, 'run.sh'), 0o755)
+    if (process.platform !== 'win32')
+chmodSync(join(rMain, 'run.sh'), 0o755)
     writeFileSync(join(rMain, '-dash [1] 中文.txt'), 'special\n')
     runGitSync(rMain, ['add', '--', '-dash [1] 中文.txt'])
     await assertStatusParity('embedded repo + mode change + special filename', rMain)
@@ -553,7 +603,15 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
     writeFileSync(join(rParent, 'm.txt'), 'm\n')
     runGitSync(rParent, ['add', '.'])
     runGitSync(rParent, ['commit', '-q', '-m', 'main'])
-    runGitSync(rParent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', rSubSrc, 'deps/sub'])
+    runGitSync(rParent, [
+'-c',
+'protocol.file.allow=always',
+'submodule',
+'add',
+'-q',
+rSubSrc,
+'deps/sub',
+])
     await assertStatusParity('submodule staged', rParent)
     runGitSync(rParent, ['commit', '-q', '-m', 'add sub'])
     writeFileSync(join(rParent, 'deps', 'sub', 's.txt'), 'dirty\n')

@@ -1031,7 +1031,8 @@ async function discoverRepoRoots(cwd: string): Promise<string[]> {
     const addon = getNativeAddon()
     if (addon !== undefined) {
       const nativeRoots = await addon.discoverRepoRootsNative(cwd, DISCOVERY_MAX_DEPTH, DISCOVERY_LIMIT).catch(() => null)
-      if (nativeRoots !== null) return nativeRoots
+      if (nativeRoots !== null)
+return nativeRoots
     }
   }
   const roots: string[] = []
@@ -1214,8 +1215,11 @@ function numstatPathsof(porcelainZ: string): string[] | undefined {
  * ({@link GitStatusEntry} documents why the two are never summed).
  */
 function unpackNativeLineCounts(counts: NativeGitLineCounts | undefined): GitLineCounts | undefined {
-  if (counts === undefined) return undefined
-  return counts.binary ? { binary: true } : { additions: counts.additions, deletions: counts.deletions }
+  if (counts === undefined)
+return undefined
+  return counts.binary
+? { binary: true }
+: { additions: counts.additions, deletions: counts.deletions }
 }
 
 export async function status(cwd: string, selected?: string): Promise<GitStatusResult> {
@@ -1233,11 +1237,21 @@ export async function status(cwd: string, selected?: string): Promise<GitStatusR
           : undefined
         const result: GitStatusResult = {
           isRepo: true,
-          ...(nativeStatus.branch !== undefined ? { branch: nativeStatus.branch } : {}),
-          ...(nativeStatus.upstream !== undefined ? { upstream: nativeStatus.upstream } : {}),
-          ...(nativeStatus.ahead !== undefined ? { ahead: nativeStatus.ahead } : {}),
-          ...(nativeStatus.behind !== undefined ? { behind: nativeStatus.behind } : {}),
-          ...(nativeStatus.detached !== undefined ? { detached: nativeStatus.detached } : {}),
+          ...(nativeStatus.branch !== undefined
+? { branch: nativeStatus.branch }
+: {}),
+          ...(nativeStatus.upstream !== undefined
+? { upstream: nativeStatus.upstream }
+: {}),
+          ...(nativeStatus.ahead !== undefined
+? { ahead: nativeStatus.ahead }
+: {}),
+          ...(nativeStatus.behind !== undefined
+? { behind: nativeStatus.behind }
+: {}),
+          ...(nativeStatus.detached !== undefined
+? { detached: nativeStatus.detached }
+: {}),
           operation,
           entries: nativeStatus.entries.map((entry): GitStatusEntry => {
             const staged = unpackNativeLineCounts(entry.staged)
@@ -1248,8 +1262,12 @@ export async function status(cwd: string, selected?: string): Promise<GitStatusR
             return {
               path: entry.path,
               xy: entry.xy,
-              ...(staged !== undefined ? { staged } : {}),
-              ...(unstaged !== undefined ? { unstaged } : {}),
+              ...(staged !== undefined
+? { staged }
+: {}),
+              ...(unstaged !== undefined
+? { unstaged }
+: {}),
             }
           }),
           truncated: nativeStatus.truncated,

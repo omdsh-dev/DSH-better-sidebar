@@ -58,7 +58,9 @@ const nativeExcludeSpecs = new WeakMap<ExcludeTest, NativeExcludeSpec>()
  * by {@link compileExcludePatterns}, or `undefined` for custom callables.
  */
 export function nativeExcludeSpecOf(exclude: ExcludeTest | undefined): NativeExcludeSpec | undefined {
-  return exclude === undefined ? undefined : nativeExcludeSpecs.get(exclude)
+  return exclude === undefined
+? undefined
+: nativeExcludeSpecs.get(exclude)
 }
 
 /** One compiled pattern and the surface it claims. */

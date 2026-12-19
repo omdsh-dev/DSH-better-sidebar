@@ -204,7 +204,7 @@ function isDirectPathQuery(query: string): boolean {
  */
 /** Whether a numeric budget can be passed losslessly across N-API as `u32`. */
 function isValidNativeU32(value: number): boolean {
-  return Number.isSafeInteger(value) && value >= 0 && value <= 0xffff_ffff
+  return Number.isSafeInteger(value) && value >= 0 && value <= 0xFFFF_FFFF
 }
 
 /** Convert a native search reply into `FsSearchResult`, rethrowing root EACCES/EPERM. */
@@ -224,7 +224,9 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
   const maxVisited = opts.maxVisited ?? DEFAULT_MAX_VISITED
   const addon = getNativeAddon()
-  const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
+  const excludeSpec = opts.exclude === undefined
+? undefined
+: nativeExcludeSpecOf(opts.exclude)
   if (
     addon !== undefined
     && isValidNativeU32(maxMatches)
@@ -441,7 +443,9 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   if (hasSeparator(needle)) {
     const addon = getNativeAddon()
     const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
-    const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
+    const excludeSpec = opts.exclude === undefined
+? undefined
+: nativeExcludeSpecOf(opts.exclude)
     if (
       addon !== undefined
       && opts.maxVisited === undefined
@@ -469,7 +473,9 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   // overridden the CLI engine hooks, search in-process without spawning fd/rg.
   if (!hasCustomEngineHooks() && opts.maxVisited === undefined && isValidNativeU32(maxMatches)) {
     const addon = getNativeAddon()
-    const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
+    const excludeSpec = opts.exclude === undefined
+? undefined
+: nativeExcludeSpecOf(opts.exclude)
     if (addon !== undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
       const nativeResult = await addon.searchFilesNative({
         root,

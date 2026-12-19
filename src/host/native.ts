@@ -1,3 +1,4 @@
+import type { NativeExcludeSpec } from './fs/exclude-patterns.ts'
 /**
  * Optional Rust N-API accelerator bridge for host-side filesystem and Git
  * hotpaths (`fs-tree`, `fs-search`, `git`).
@@ -10,7 +11,6 @@
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { NativeExcludeSpec } from './fs/exclude-patterns.ts'
 
 /** One directory row returned by the native `listDirectoryNative` binding. */
 export interface NativeFsEntry {
@@ -87,16 +87,16 @@ export interface NativeGitStatus {
  * after updating TypeScript) causes {@link getNativeAddon} to reject the binary
  * before any native call and fall back cleanly to the pure-Node path.
  */
-export const EXPECTED_NATIVE_CONTRACT_SIGNATURE =
-  'dsh-better-sidebar-native:v1:listDirectory|searchFiles|discoverRepoRoots|gitStatus'
+export const EXPECTED_NATIVE_CONTRACT_SIGNATURE
+  = 'dsh-better-sidebar-native:v1:listDirectory|searchFiles|discoverRepoRoots|gitStatus'
 
 /** Runtime surface exported by `native/dsh_better_sidebar_native.node`. */
 export interface SidebarNativeAddon {
-  nativeContractSignature(): string
-  listDirectoryNative(path: string, maxEntries: number, exclude?: NativeExcludeSpec): Promise<NativeFsListing>
-  searchFilesNative(options: NativeSearchOptions): Promise<NativeSearchResult>
-  discoverRepoRootsNative(cwd: string, maxDepth: number, limit: number): Promise<string[] | null>
-  gitStatusNative(root: string, limit: number): Promise<NativeGitStatus | null>
+  nativeContractSignature: () => string
+  listDirectoryNative: (path: string, maxEntries: number, exclude?: NativeExcludeSpec) => Promise<NativeFsListing>
+  searchFilesNative: (options: NativeSearchOptions) => Promise<NativeSearchResult>
+  discoverRepoRootsNative: (cwd: string, maxDepth: number, limit: number) => Promise<string[] | null>
+  gitStatusNative: (root: string, limit: number) => Promise<NativeGitStatus | null>
 }
 
 const ADDON_FILENAME = 'dsh_better_sidebar_native.node'
@@ -107,14 +107,17 @@ let cachedAddon: SidebarNativeAddon | null | undefined
 
 /** Validate that a loaded module matches the expected contract signature and exports. */
 export function isAddonShape(candidate: unknown): candidate is SidebarNativeAddon {
-  if (candidate === null || typeof candidate !== 'object') return false
+  if (candidate === null || typeof candidate !== 'object')
+return false
   const record = candidate as Record<string, unknown>
-  if (typeof record.nativeContractSignature !== 'function') return false
+  if (typeof record.nativeContractSignature !== 'function')
+return false
   try {
     if ((record.nativeContractSignature as () => unknown)() !== EXPECTED_NATIVE_CONTRACT_SIGNATURE) {
       return false
     }
-  } catch {
+  }
+ catch {
     return false
   }
   return typeof record.listDirectoryNative === 'function'
@@ -134,8 +137,10 @@ function loadAddonOnce(): SidebarNativeAddon | null {
   for (const candidate of candidates) {
     try {
       const loaded: unknown = requireFromHere(candidate)
-      if (isAddonShape(loaded)) return loaded
-    } catch {
+      if (isAddonShape(loaded))
+return loaded
+    }
+ catch {
       // Missing binary or incompatible ABI/arch: try next candidate or fall back cleanly.
     }
   }
@@ -150,7 +155,8 @@ function loadAddonOnce(): SidebarNativeAddon | null {
  * operators toggle fallback mode dynamically without restarting the process.
  */
 export function getNativeAddon(): SidebarNativeAddon | undefined {
-  if (process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE === '1') return undefined
+  if (process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE === '1')
+return undefined
   if (cachedAddon === undefined) {
     cachedAddon = loadAddonOnce()
   }
