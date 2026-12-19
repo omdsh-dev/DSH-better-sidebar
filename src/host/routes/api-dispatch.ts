@@ -373,6 +373,15 @@ export function buildApi(
       const { cwd } = await gitCwdOf(payload)
       return git.branches(cwd, selectedRepoOf(payload))
     },
+    'git.repositories': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      return git.repositories(cwd)
+    },
+    'git.publish': async (payload) => {
+      const { cwd } = await gitCwdOf(payload)
+      await git.publish(cwd, selectedRepoOf(payload))
+      return { ok: true }
+    },
     'git.checkout': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       await git.checkout(cwd, requireString(payload, 'branch'), selectedRepoOf(payload))

@@ -19,8 +19,8 @@ import type {
   SidebarUpdateTeamTaskRequest,
 } from '../../shared/context-types.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
-import type { GitCommitInfo, GitGraphOptions, GitGraphResult } from '../../shared/git-types.ts'
-export type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch, GitGraphAuthor } from '../../shared/git-types.ts'
+import type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitRepository } from '../../shared/git-types.ts'
+export type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch, GitGraphAuthor, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
 
 /** One wire failure. */
 export class SidebarApiError extends Error {
@@ -532,6 +532,10 @@ export const api = {
     call<{ route?: GitModelRoute; pinned: boolean }>('git.commit-model', scopePayload(scope, {}), signal),
   gitBranch: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<{ current: string; names: string[] }>('git.branch', gitPayload(scope, worktree, {}), signal),
+  gitRepositories: (scope: SessionScope, signal?: AbortSignal) =>
+    call<GitRepository[]>('git.repositories', scopePayload(scope, {}), signal),
+  gitPublish: (scope: SessionScope, worktree?: string) =>
+    call<{ ok: true }>('git.publish', gitPayload(scope, worktree, {})),
   gitCheckout: (scope: SessionScope, branch: string, worktree?: string) =>
     call<{ ok: true }>('git.checkout', gitPayload(scope, worktree, { branch })),
   /** Read-only topological history; stale cursors require a fresh first page. */

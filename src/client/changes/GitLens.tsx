@@ -15,7 +15,7 @@ import {
   IconRefreshOutlineRegular, IconSparkleRegular, IconTrashOutlineRegular, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { Context } from '../../shared/context-types.ts'
-import type { GitGraphAuthor, GitGraphBranch, GitLineCounts, GitLogEntry, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
+import type { GitGraphAuthor, GitGraphBranch, GitLineCounts, GitLogEntry, GitRepository, GitStatusEntry, GitStatusResult, GitWorktree, SessionScope } from '../shell/api.ts'
 import { api, SidebarApiError } from '../shell/api.ts'
 import { builtinFileIcon, builtinFolderIcon } from '../explorer/file-icons.tsx'
 import { usePolling } from '../shell/use-polling.ts'
@@ -27,8 +27,7 @@ import { GitGraphSection, type GraphDetailsSelection } from './GitGraphSection.t
 import { GraphBranchPicker, type GraphBranchValue } from './GraphBranchPicker.tsx'
 import { GraphAuthorPicker } from './GraphAuthorPicker.tsx'
 import type { SidebarDiffRef } from '../shell/state.ts'
-import { buildRepositoryLabels } from './repo-labels.ts'
-import { RepoSwitcher } from './RepoSwitcher.tsx'
+import { RepositoriesSection } from './RepositoriesSection.tsx'
 import {
   ActionButton, ConfirmDialog, IconButton, Menu, Notice, StatusBadge, TextArea, WorkbenchSection, WorkbenchStack, invalidateGitStatus, statusOfXY,
   useGitStatus, type GitFileStatus, type GitTone, type StatusTone,
@@ -96,19 +95,6 @@ const BADGE_TONE: Record<GitTone, StatusTone> = {
  *  this so non-Error rejections never render as '[object Object]'). */
 function errorMessage(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason)
-}
-
-/** Existing Host fact used only to disambiguate ambiguous path spellings (a
- *  leading `//` is either POSIX or Windows UNC). Read through the guarded
- *  face; never rendered and never requested. */
-function hostHomeOf(ctx: Context | undefined): string | undefined {
-  try {
-    const remote = ctx?.get('remote') as { $host?: { home?: unknown } } | undefined
-    return typeof remote?.$host?.home === 'string' ? remote.$host.home : undefined
-  } catch {
-    // A composition without the Remote service must not take the lens down.
-    return undefined
-  }
 }
 
 /** One checkout root in the form comparisons use: `git rev-parse` reports
@@ -513,6 +499,8 @@ export function GitLens(props: GitLensProps) {
    *  status of a SELECTED child reports only itself, so the selector's option
    *  list cannot be re-derived from the current snapshot alone. */
   const [repoChoices, setRepoChoices] = useState<string[]>([])
+  /** The full Repositories tree inventory from `git.repositories`. */
+  const [repositories, setRepositories] = useState<GitRepository[]>([])
   const [branchNames, setBranchNames] = useState<string[]>([])
   /** Bumped by every explicit refresh, the repo/worktree switch and the
    *  branch switch: the commit graph (a child of the Graph section) re-reads
@@ -526,6 +514,7 @@ export function GitLens(props: GitLensProps) {
   const [graphAuthorSelection, setGraphAuthorSelection] = useState<{ key: string; value: string }>()
   const [graphAuthors, setGraphAuthors] = useState<readonly GitGraphAuthor[]>([])
   const [graphOpen, setGraphOpen] = useState(true)
+  const [repositoriesOpen, setRepositoriesOpen] = useState(true)
   /** Section weights of the changes/graph stack; kept in memory, the Git page has no settings key yet. */
   const [sectionWeights, setSectionWeights] = useState<Record<string, number>>({})
   /**
@@ -608,6 +597,9 @@ export function GitLens(props: GitLensProps) {
   /** Bumped whenever the scope resets: a late response of the previous scope
    *  can never publish rows into the new one. */
   const scopeGen = useRef(0)
+  /** Bumped whenever the repository inventory resets or a newer load starts:
+   *  a late answer of the previous scope can never publish into the new one. */
+  const repositoriesGen = useRef(0)
   /** The refresh chain's queue: a request landing while one runs is replayed
    *  once after it settles — a manual refresh is never silently dropped. */
   const gate = useRef({ inFlight: false, queued: false, queuedSilent: true })
@@ -618,6 +610,22 @@ export function GitLens(props: GitLensProps) {
   const gitScopeNow = useCallback((): SessionScope => {
     const base = scopeRef.current
     return repoRootRef.current === undefined ? { ...base } : { ...base, repoRoot: repoRootRef.current }
+  }, [])
+
+  /** Load the Repositories tree's rows for the whole workspace. The inventory
+   *  is intentionally separate from the 2.5 s status poll: it spawns a few
+   *  probes per repository and is refreshed on explicit/non-silent refreshes
+   *  (mount, visibility, refresh, checkout and actions), not on every status
+   *  tick. A transient failure keeps the previous list. */
+  const loadRepositories = useCallback(async (signal?: AbortSignal): Promise<void> => {
+    const generation = ++repositoriesGen.current
+    try {
+      const list = await api.gitRepositories({ sessionId: scopeRef.current.sessionId, cwd: scopeRef.current.cwd }, signal)
+      if (generation !== repositoriesGen.current || signal?.aborted === true) return
+      setRepositories(list)
+    } catch {
+      // Keep the last known rows; the snapshot fallback still allows switching.
+    }
   }, [])
 
   /** Label the generate button with the model the next suggestion would use.
@@ -668,28 +676,27 @@ export function GitLens(props: GitLensProps) {
   if (status.snapshot !== null) lastStatus.current.value = status.snapshot
   const snapshot: GitStatusResult | null = status.snapshot ?? lastStatus.current.value
   const graphAuthor = graphAuthorSelection?.key === statusKey ? graphAuthorSelection.value : ''
-  // Display-only labels for the picker and the ⋯ → Repository menu. The
-  // reference is the session's existing cwd (best effort — it can shift with
-  // the active worktree); `hostHome` only disambiguates `//` dialects and is
-  // never rendered.
-  const hostHome = hostHomeOf(ctx)
   // A requested repoRoot can disappear from server discovery; the server then
-  // falls back. Show the RESOLVED status root, never the stale request or an
-  // arbitrary first option — matched by identity but keeping the option's
-  // original root, or a disabled stand-in with its own short label.
+  // falls back. The active repository is the RESOLVED status root, never the
+  // stale request.
   const actualRoot = snapshot?.root
   const selectedCandidate = actualRoot === undefined ? undefined : repoChoices.find(root => sameRepoRoot(root, actualRoot))
-  const unlistedRoot = actualRoot !== undefined && selectedCandidate === undefined ? actualRoot : undefined
-  const allRepositoryLabels = useMemo(
-    () => buildRepositoryLabels(unlistedRoot === undefined ? repoChoices : [...repoChoices, unlistedRoot], scope.cwd, hostHome),
-    [repoChoices, unlistedRoot, scope.cwd, hostHome],
-  )
-  const repositoryLabels = unlistedRoot === undefined ? allRepositoryLabels : allRepositoryLabels.slice(0, -1)
   const resolvedRepository = selectedCandidate ?? actualRoot
-  const resolvedRepositoryLabel = unlistedRoot === undefined ? undefined : allRepositoryLabels.at(-1)?.label
+  /** The Repositories tree: host summaries once loaded, otherwise a minimal
+   *  snapshot-derived list so switching still works while the inventory loads
+   *  or if the route is temporarily unavailable. */
+  const treeRepositories = useMemo<readonly GitRepository[]>(() => {
+    if (repositories.length > 0) return repositories
+    return repoChoices.map(root => ({
+      root,
+      name: baseName(root),
+      kind: 'repository' as const,
+      hasRemotes: false,
+    }))
+  }, [repositories, repoChoices])
   useEffect(() => {
-    const repositories = snapshot?.repositories
-    if (repositories !== undefined && repositories.length > 1) setRepoChoices(repositories)
+    const roots = snapshot?.repositories
+    if (roots !== undefined && roots.length > 0) setRepoChoices(roots)
   }, [snapshot])
 
   /** Select one checkout (or none) and remember the choice synchronously. */
@@ -732,6 +739,7 @@ export function GitLens(props: GitLensProps) {
    *  The shared status store follows the same selection on its own. */
   const runOnce = useCallback(async (silent: boolean, signal?: AbortSignal): Promise<void> => {
     const generation = scopeGen.current
+    if (!silent) void loadRepositories(signal)
     let listed: GitWorktree[]
     try {
       listed = await api.gitWorktrees(gitScopeNow(), signal)
@@ -779,7 +787,7 @@ export function GitLens(props: GitLensProps) {
     // branch may have moved under it.
     setGraphRefresh(value => value + 1)
     await loadTarget(target)
-  }, [gitScopeNow, loadTarget])
+  }, [gitScopeNow, loadRepositories, loadTarget])
 
   /** Run one refresh, replaying a request that arrives mid-flight exactly once. */
   const refresh = useCallback(async (silent = false, signal?: AbortSignal): Promise<void> => {
@@ -819,6 +827,8 @@ export function GitLens(props: GitLensProps) {
     setSelectedWorktree(undefined)
     setRepoRoot(undefined)
     setRepoChoices([])
+    repositoriesGen.current += 1
+    setRepositories([])
     clearDerived()
     setViewError(null)
     // The three destructive entry points are aimed at a ROW of the previous
@@ -1023,6 +1033,46 @@ export function GitLens(props: GitLensProps) {
         setBusy(false)
       }
     }
+  }
+
+  /** Switch one repository row's branch (a child repository included) without
+   *  changing the active repository; the same busy lock and refresh chain as
+   *  the footer checkout keep every derived surface in step. */
+  const checkoutRepository = async (root: string, branch: string): Promise<void> => {
+    if (actionLock.current !== null) return
+    const lock = Symbol()
+    actionLock.current = lock
+    const generation = scopeGen.current
+    setBusy(true)
+    setViewError(null)
+    try {
+      await api.gitCheckout({ ...scopeRef.current, repoRoot: root }, branch)
+      invalidateGitStatus(scopeRef.current.sessionId)
+      if (generation === scopeGen.current) await refresh(false)
+    } catch (reason) {
+      if (generation === scopeGen.current) setViewError(`${t('checkoutError')}: ${errorMessage(reason)}`)
+    } finally {
+      if (actionLock.current === lock) {
+        actionLock.current = null
+        setBusy(false)
+      }
+    }
+  }
+
+  /** Sync (pull --ff-only, then push) one repository row; failures land on the
+   *  shared footer status line, matching the lens's other remote actions. */
+  const syncRepository = (repo: GitRepository): void => {
+    const targetScope: SessionScope = { ...scopeRef.current, repoRoot: repo.root }
+    void runAction(async () => {
+      try { await api.gitPull(targetScope) } catch (reason) { throw new Error(pullError(reason), { cause: reason }) }
+      try { await api.gitPush(targetScope) } catch (reason) { throw new Error(pushError(reason), { cause: reason }) }
+    })
+  }
+
+  /** Publish an unpushed branch row (`git push --set-upstream`). */
+  const publishRepository = (repo: GitRepository): void => {
+    const targetScope: SessionScope = { ...scopeRef.current, repoRoot: repo.root }
+    void runAction(() => api.gitPublish(targetScope), pushError)
   }
 
   /** Run one destructive operation after the confirm dialog, then refresh. */
@@ -1299,25 +1349,6 @@ export function GitLens(props: GitLensProps) {
         </>}
         {snapshot?.truncated === true && <Notice kind="warn">{t('statusTruncated')}</Notice>}
 
-        {/* A container workspace can hold several independent repositories, and
-            every view below is pinned to ONE of them — without this row the
-            panel silently shows the first root, so nothing on screen says the
-            others exist. The switcher is not a second source of truth:
-            repoChoices comes from the status snapshot, chooseRepo re-pins the
-            scope (reads, writes, graph) to the picked root. It renders chips
-            while they fit and one select otherwise; the list is shared with
-            the More -> Repository submenu. */}
-        {isRepo && repoChoices.length > 1 && (
-          <RepoSwitcher
-            labels={repositoryLabels}
-            value={resolvedRepository}
-            standInLabel={resolvedRepositoryLabel}
-            disabled={busy || suggesting}
-            visible={visible && active}
-            onChoose={chooseRepo}
-          />
-        )}
-
         {isRepo && (
           <WorkbenchStack
             initialWeights={sectionWeights}
@@ -1348,11 +1379,6 @@ export function GitLens(props: GitLensProps) {
                   items={[
                     { id: 'pull', label: t('pull'), disabled: busy || suggesting || snapshot?.detached === true },
                     { id: 'push', label: t('push'), disabled: busy || suggesting || snapshot?.detached === true },
-                    ...(repoChoices.length > 1 ? [{ id: 'repos', label: t('gitRepository'),
-                      submenu: repoChoices.map(root => ({ id: `repo:${root}`,
-                        label: repositoryLabels.find(item => item.root === root)?.label ?? baseName(root), disabled: busy || suggesting,
-                      })),
-                    }] : []),
                     ...(worktrees.length > 1 ? [{ id: 'worktrees', label: t('worktree'),
                       submenu: worktrees.map(entry => ({ id: `worktree:${entry.path}`,
                         label: `${entry.branch || t('gitDetached')} · ${baseName(entry.path)} (${entry.changes})`, disabled: busy || suggesting,
@@ -1363,7 +1389,6 @@ export function GitLens(props: GitLensProps) {
                     setMoreMenu(null)
                     if (id === 'push') push()
                     else if (id === 'pull') pull()
-                    else if (id.startsWith('repo:')) chooseRepo(id.slice(5))
                     else if (id.startsWith('worktree:')) chooseWorktree(id.slice(9))
                   }} />
               </div>}>
@@ -1400,6 +1425,29 @@ export function GitLens(props: GitLensProps) {
           </section>
                 ),
               },
+              ...(treeRepositories.length > 0 ? [{
+                id: 'repositories',
+                title: t('gitRepositories'),
+                open: repositoriesOpen,
+                weight: 1,
+                sizing: 'content' as const,
+                content: (
+                  <section className={css.repositoriesSection} data-scm-section="repositories">
+                    <RepositoriesSection
+                      scope={scope}
+                      repositories={treeRepositories}
+                      activeRoot={resolvedRepository}
+                      open={repositoriesOpen}
+                      onOpenChange={setRepositoriesOpen}
+                      disabled={busy || suggesting}
+                      onSelect={chooseRepo}
+                      onCheckout={(root, branch) => { void checkoutRepository(root, branch) }}
+                      onSync={syncRepository}
+                      onPublish={publishRepository}
+                    />
+                  </section>
+                ),
+              }] : []),
               {
                 id: 'graph',
                 title: t('gitGraph'),

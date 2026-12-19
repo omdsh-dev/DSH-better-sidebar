@@ -9,6 +9,9 @@ export interface WorkbenchStackSection {
   title: string
   open: boolean
   weight: number
+  /** 'content' bounds the pane to its own content (capped by CSS) and keeps it
+   *  out of the flex-weight distribution; default 'flex' shares the stack. */
+  sizing?: 'flex' | 'content'
   content: ReactNode
 }
 
@@ -93,13 +96,16 @@ export function WorkbenchStack({ sections, initialWeights, onResize }: {
     const saved = initialWeights?.[id]
     return [id, typeof saved === 'number' && Number.isFinite(saved) && saved > 0 ? saved : weight]
   })))
-  const opened = sections.filter(section => section.open)
+  const isFlex = (section: WorkbenchStackSection): boolean => (section.sizing ?? 'flex') === 'flex'
+  const opened = sections.filter(section => section.open && isFlex(section))
   const openWeight = opened.reduce((sum, section) => sum + (weights[section.id] ?? section.weight), 0)
   let previous: WorkbenchStackSection | undefined
   return <div className={css.stack}>
     {sections.map(section => {
       const top = section.open ? previous : undefined
       if (section.open) previous = section
+      const flex = isFlex(section)
+      const resizable = flex && top !== undefined && isFlex(top)
       const topWeight = top === undefined ? 0 : weights[top.id] ?? top.weight
       const weight = weights[section.id] ?? section.weight
       const total = topWeight + weight
@@ -111,11 +117,12 @@ export function WorkbenchStack({ sections, initialWeights, onResize }: {
       }
       const id = prefix + section.id
       return <Fragment key={section.id}>
-        {top !== undefined && total > 0 && <Sash key={top.id}
+        {resizable && top !== undefined && total > 0 && <Sash key={top.id}
           top={{ id: prefix + top.id, title: top.title }} bottom={{ id, title: section.title }}
           ratio={topWeight / total} onPreview={ratio => { resize(ratio, false) }} onCommit={ratio => { resize(ratio, true) }} />}
         <div id={id} className={css.stackPane} data-expanded={section.open}
-          style={section.open ? { flexGrow: openWeight === 0 ? 1 : weight / Math.min(1, openWeight) } : undefined}>
+          data-sizing={section.sizing ?? 'flex'}
+          style={section.open && flex ? { flexGrow: openWeight === 0 ? 1 : weight / Math.min(1, openWeight) } : undefined}>
           {section.content}
         </div>
       </Fragment>

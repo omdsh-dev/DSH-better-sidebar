@@ -298,6 +298,18 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
     const branch = vi.spyOn(api, 'gitBranch').mockImplementation(async (scope) => (
       scope.repoRoot === REPO_B ? { current: 'b-main', names: ['b-main'] } : { current: 'a-main', names: ['a-main'] }
     ))
+    vi.spyOn(api, 'gitRepositories').mockResolvedValue([
+      {
+        root: REPO_A, name: 'a', kind: 'repository',
+        head: { type: 'branch', name: 'a-main', hash: 'a'.repeat(40) },
+        upstream: 'origin/a-main', hasRemotes: true,
+      },
+      {
+        root: REPO_B, name: 'b', kind: 'repository',
+        head: { type: 'branch', name: 'b-main', hash: 'b'.repeat(40) },
+        upstream: 'origin/b-main', hasRemotes: true,
+      },
+    ])
     vi.spyOn(api, 'gitGraph').mockResolvedValue(graphFor(undefined))
 
     const container = document.createElement('div')
@@ -307,12 +319,15 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       mountGit(root, { scope: { sessionId: 'session', cwd: WS } })
       await flushEffects()
 
-      // The workspace container's child repositories retain their basename labels.
-      const repoChips = [...container.querySelectorAll<HTMLButtonElement>('[data-scm-repos] [data-scm-repo]')]
-      expect(repoChips.map(chip => chip.textContent)).toEqual(['a', 'b'])
+      // The workspace container's child repositories are rows of the
+      // Repositories disclosure, ordered by discovery.
+      const repoRows = [...container.querySelectorAll<HTMLElement>('[data-scm-repo-row]')]
+      expect(repoRows.map(row => row.dataset.repoRoot)).toEqual([REPO_A, REPO_B])
       const listingsBefore = worktrees.mock.calls.length
 
-      await act(async () => { repoChips.find(chip => chip.dataset.scmRepo === REPO_B)!.click() })
+      await act(async () => {
+        repoRows.find(row => row.dataset.repoRoot === REPO_B)!.querySelector<HTMLButtonElement>(`button[title="${REPO_B}"]`)!.click()
+      })
       await flushEffects()
 
       // The listing carries the selected repoRoot — a container's own listing
@@ -336,8 +351,11 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
       act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
 
-      // The ⋯ → Repository submenu remains the folded/menu fallback.
-      await chooseMoreOption(container, t('gitRepository'), 'a')
+      // The Repositories tree remains the way back to the first child.
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>(`[data-scm-repo-row="${REPO_A}"] button[title="${REPO_A}"]`)!.click()
+      })
+      await flushEffects()
       expect(branchButton(container).title).toBe(`${t('branch')}: a-main*`)
       expect(container.querySelector('[data-path="a-change.ts"]')).not.toBeNull()
       expect(container.querySelector('[data-path="b-change.ts"]')).toBeNull()
