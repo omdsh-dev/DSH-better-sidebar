@@ -8,6 +8,7 @@
 .treeView {
   --ds-sidebar-tree-row-padding: 3px;
   --ds-sidebar-tree-line-gap: 2px;
+  --ds-sidebar-tree-row-gap: 4px;
   --ds-sidebar-tree-summary-height: calc(18px + var(--ds-sidebar-tree-line-gap) + 14px);
   flex: 1;
   min-height: 0;
@@ -25,31 +26,24 @@
   align-items: flex-start;
   gap: 7px;
   padding: var(--ds-sidebar-tree-row-padding) 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 5%, var(--dsw-alias-bg-layer-1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 24%, var(--dsw-alias-border-l1));
+  border-radius: 4px;
   cursor: pointer;
-  --dsw-alias-tasks-role-accent: var(--dsw-alias-label-secondary);
-  --dsw-alias-tasks-role-border: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 72%, var(--dsw-alias-border-l2));
-  --dsw-alias-tasks-role-ink: color-mix(in srgb, var(--dsw-alias-label-primary) 90%, var(--dsw-alias-tasks-role-accent));
 }
 
 .treeRow:hover {
-  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 9%, var(--dsw-alias-bg-layer-1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 44%, var(--dsw-alias-border-l1));
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .treeRow:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
   outline-offset: -1px;
 }
 
-/* Current stays distinct from hover: a quiet inset contour and the existing
-   2px accent bar via pseudo-element so metrics never shift between rows. */
-.treeRowActive,
-.treeRowActive:hover {
-  background: color-mix(in srgb, var(--dsw-alias-tasks-role-accent) 12%, var(--dsw-alias-bg-layer-1));
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-tasks-role-border);
+/* The current session: the row keeps the native selected fill and gains a
+   2px accent bar via pseudo-element so the row stays shadowless and metrics
+   never shift between rows. */
+.treeRowActive {
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .treeRowActive::before {
@@ -60,21 +54,15 @@
   bottom: 4px;
   width: 2px;
   border-radius: 1px;
-  background: var(--dsw-alias-tasks-role-accent);
+  background: var(--dsw-alias-state-business-primary);
 }
 
-/* Keep title, kind glyph and state dot/word at full strength. The mode chip is
-   auxiliary; the disclosure is decoration, not the status signal. */
 .treeRowSettled {
-  --dsw-alias-tasks-role-meta-ink: color-mix(in srgb, var(--dsw-alias-label-secondary) 85%, var(--dsw-alias-label-tertiary));
+  opacity: 0.62;
 }
 
-.treeRowSettled .treeChip {
-  color: var(--dsw-alias-tasks-role-meta-ink);
-}
-
-.treeRowSettled .treeDisclosure:not(:hover):not(:focus-visible) {
-  opacity: 0.72;
+.treeRowSettled:has([data-model]) {
+  opacity: 0.85;
 }
 
 /* The leading marks of a tree row (state dot + node glyph) ride the FIRST text
@@ -95,8 +83,17 @@
 /* Children hang on a hairline thread, never a box. The indent is what the
    CHILD rows measure their elbow against (see .treeChild). */
 .treeKids {
+  margin-top: var(--ds-sidebar-tree-row-gap);
   margin-left: 11px;
   padding-left: 14px;
+}
+
+/* Sibling subtrees get their own vertical lane. Without this the transparent
+   rows share one flush stack; with it the tree reads as separate cards while
+   the connector threads still hang from the row markers. */
+.treeView > .treeChild + .treeChild,
+.treeKids > .treeChild + .treeChild {
+  margin-top: var(--ds-sidebar-tree-row-gap);
 }
 
 /* The row's own disclosure control: at the row's END, the same 16px cell and
@@ -135,7 +132,7 @@
   top: 0;
   bottom: 0;
   width: 1px;
-  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 24%, var(--dsw-alias-border-l2));
+  background: var(--dsw-alias-border-l1);
 }
 
 .treeChildLast::before {
@@ -190,38 +187,8 @@
 }
 
 .treeFoldRow {
-  border: 1px dashed var(--dsw-alias-tasks-role-border);
-  border-radius: 6px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 4px;
   margin: 2px 0;
-  background: color-mix(in srgb, var(--dsw-alias-bg-base) 60%, var(--dsw-alias-bg-layer-1));
-  box-shadow: none;
   color: var(--dsw-alias-label-secondary);
-}
-
-/* Role identity is local to tree rows; the tree gets the same kind from the
-   existing model that the graph's card badges use. These assignments paint
-   no status and introduce no CSS-module classes. Never use agent names,
-   team membership strings or a global palette override here. */
-.treeRow[data-card-kind='main'] {
-  --dsw-alias-tasks-role-accent: var(--dsw-alias-state-business-primary);
-}
-
-.treeRow[data-card-kind='subagent'] {
-  --dsw-alias-tasks-role-accent: color-mix(in oklch, var(--dsw-alias-state-success-primary) 82%, var(--dsw-alias-state-business-primary));
-}
-
-.treeRow[data-card-kind='teammate'] {
-  --dsw-alias-tasks-role-accent: color-mix(in oklch, var(--dsw-alias-state-business-primary) 72%, var(--dsw-alias-state-error-primary));
-}
-
-.treeRow[data-card-kind='workflow'] {
-  --dsw-alias-tasks-role-accent: var(--dsw-alias-state-warn-primary);
-}
-
-.treeRow[data-card-kind='fold'] {
-  --dsw-alias-tasks-role-accent: var(--dsw-alias-label-secondary);
-}
-
-.treeRow > .treeGlyph {
-  color: var(--dsw-alias-tasks-role-ink);
 }

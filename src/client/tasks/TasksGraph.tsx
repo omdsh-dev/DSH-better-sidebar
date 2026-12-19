@@ -4,7 +4,7 @@
  * (never from a node — capturing pointers on the container retargets the
  * derived click and silently swallows node clicks), wheel pan and Ctrl+wheel /
  * trackpad pinch zoom to the cursor,
- * tinted phase frames, fold aggregate nodes, and the bottom-right horizontal
+ * dashed phase frames, fold aggregate nodes, and the bottom-right horizontal
  * control cluster (view toggle / fold / zoom out / level / zoom in / fit)
  * that stays reachable in BOTH modes.
  *
@@ -124,7 +124,7 @@ function totalMembers(node: TasksWorkflowNode): number {
   return total
 }
 
-/** One phase frame of a run node (the tinted box behind its members). */
+/** One phase frame of a run node (the dashed box behind its members). */
 interface PhaseFrame {
   key: string
   title: string | undefined

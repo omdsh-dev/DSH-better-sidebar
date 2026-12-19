@@ -146,6 +146,14 @@ describe('layout: card heights', () => {
     expect(layout.boxes.get('ghost')).toBeDefined()
   })
 
+  it('leaves breathing room between depth rows', () => {
+    const nodes: TasksNode[] = [agent('root'), agent('a', 'root'), agent('b', 'root')]
+    const layout = layoutTasksGraph(nodes)
+    const root = layout.boxes.get('root')!
+    const a = layout.boxes.get('a')!
+    expect(a.y - (root.y + root.h)).toBeGreaterThanOrEqual(64)
+  })
+
   it('wraps a wide sibling band into rows of maxBandCols', () => {
     const nodes: TasksNode[] = [agent('root')]
     for (let index = 0; index < 5; index += 1) nodes.push(agent(`c${index}`, 'root'))
