@@ -49,7 +49,7 @@ import clsx from 'clsx'
 import {
   IconArchiveOutlineRegular, IconChevronUpOutlineRegular, IconCloseFillRegular, IconCodeOutlineRegular, IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
-  IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconSendOutlineRegular,
+  IconEditOutlineRegular, IconFolderOpenRegular, IconLinkOutlineRegular, IconPlusOutlineRegular, IconRightUpOutlineRegular, IconSendOutlineRegular,
   IconTrashOutlineRegular,
   type MenuEntry, type MenuItem, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -64,7 +64,7 @@ import { IconUploadOutline16, IconVscode16 } from '../shell/icons.tsx'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 import type { OpenInApp, OpenInAppEntry } from './open-in-app.ts'
 import type { OpenWithTarget } from './open-with.ts'
-import { relativeTo } from './paths.ts'
+import { relativeTo, resolveSidebarPath } from './paths.ts'
 import { t } from '../locales/index.ts'
 import type { BetterSidebarService, FileActionDescriptor, FileActionRow } from '../service.ts'
 import {
@@ -230,12 +230,26 @@ function applicableFileActions(
   return applicable
 }
 
-/** One open-in-app entry's leading glyph: the host's icon route / data URL,
- *  or a generic mark when the host has no icon for it. */
+/** One open-in-app entry's leading glyph, mirroring the official
+ *  OpenTargetButton ApplicationIcon: the host's icon data URL (from the
+ *  remote desktopFiles applications listing or the host icon route), falling
+ *  back to the official native-open glyph when the host has no icon or the
+ *  image fails to load. */
 function AppGlyph(props: { entry: OpenInAppEntry }): ReactNode {
   const { icon } = props.entry
-  if (icon === null || icon === '') return <IconCodeOutlineRegular size={14} />
-  return <img className={css.explorerAppIcon} src={icon} alt="" width={14} height={14} />
+  const [failedSource, setFailedSource] = useState<string | null>(null)
+  if (icon === null || icon === '' || failedSource === icon) return <IconRightUpOutlineRegular size={14} />
+  return (
+    <img
+      className={css.explorerAppIcon}
+      src={icon}
+      alt=""
+      width={14}
+      height={14}
+      draggable={false}
+      onError={() => { setFailedSource(icon) }}
+    />
+  )
 }
 
 /** One file row's props. Everything is a primitive or a stable reference so
@@ -1604,7 +1618,12 @@ export function FileTree(props: {
       return
     }
     let cancelled = false
-    const listing = isDir ? openInApp.directoryApps() : openInApp.fileApps(path)
+    // The handler listing is verified through the same desktop path check as
+    // open/reveal, so it takes the same session-absolute, canonical path.
+    const listing = isDir
+      ? openInApp.directoryApps()
+      : api.fsRealpath({ sessionId: propsRef.current.sessionId }, resolveSidebarPath(propsRef.current.cwd, path))
+        .then(real => openInApp.fileApps(real))
     void listing.then((entries) => {
       if (cancelled) return
       if (entries !== null) {
@@ -1629,14 +1648,22 @@ export function FileTree(props: {
   const openWithApp = useCallback((path: string, application?: string): void => {
     const handle = propsRef.current.openInApp
     if (handle === undefined) return
-    const call = application === undefined ? handle.open(path) : handle.open(path, application)
-    void call.then((ok) => { if (!ok) reportOpenFailure(path) }).catch(() => { reportOpenFailure(path) })
+    // The row carries a session-relative path, and the Host resolves whatever
+    // it is given against ITS OWN cwd — so make it absolute here, then take the
+    // Host's canonical spelling so a junction/symlink segment still verifies.
+    void api.fsRealpath({ sessionId: propsRef.current.sessionId }, resolveSidebarPath(propsRef.current.cwd, path))
+      .then(real => (application === undefined ? handle.open(real) : handle.open(real, application)))
+      .then((ok) => { if (!ok) reportOpenFailure(path) })
+      .catch(() => { reportOpenFailure(path) })
   }, [reportOpenFailure])
 
   const revealPath = useCallback((path: string): void => {
     const handle = propsRef.current.openInApp
     if (handle === undefined) return
-    void handle.reveal(path).then((ok) => { if (!ok) reportOpenFailure(path) }).catch(() => { reportOpenFailure(path) })
+    void api.fsRealpath({ sessionId: propsRef.current.sessionId }, resolveSidebarPath(propsRef.current.cwd, path))
+      .then(real => handle.reveal(real))
+      .then((ok) => { if (!ok) reportOpenFailure(path) })
+      .catch(() => { reportOpenFailure(path) })
   }, [reportOpenFailure])
 
   /** The menu label of one plugin open target: a locale key for the built-ins,
