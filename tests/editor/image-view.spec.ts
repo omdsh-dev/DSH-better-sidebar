@@ -4,13 +4,30 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  AUTO_SCROLL_EDGE,
+  AUTO_SCROLL_MAX_STEP,
+  autoScrollDelta,
+  checkerTileSize,
   clamp,
   clampTransform,
+  constrainAxis,
+  distanceOf,
+  distanceRectToSegment,
+  distanceToSegment,
+  edgeToStage,
+  endpointPixel,
   fitTransform,
   formatZoom,
+  layoutMeasurementLabels,
   OVERSCROLL_RATIO,
   PIXEL_GRID_MIN_SCALE,
+  pixelUnderStage,
   quantizeZoom,
+  rectsOverlap,
+  resizeSegmentEndpoint,
+  snapToEdge,
+  stageToEdge,
+  translateSegment,
   zoomAt,
 } from '../../src/client/builtins/image-view.ts'
 
@@ -82,12 +99,278 @@ describe('zoom display', () => {
     expect(formatZoom(quantizeZoom(0.0056))).toBe('0.6%')
   })
 
-  it('shows the pixel grid from Photoshop\'s 600% threshold', () => {
-    expect(PIXEL_GRID_MIN_SCALE).toBe(6)
+  it('shows the pixel grid above the 800% threshold and subdivides checkerboard N×N per pixel', () => {
+    expect(PIXEL_GRID_MIN_SCALE).toBe(8)
+    expect(checkerTileSize(8)).toBeNull()
+    // 814% -> 1×1 checker per pixel (tile = 16.28 px).
+    expect(checkerTileSize(8.14)).toBeCloseTo(16.28, 4)
+    // 1442% -> 2×2 checkers per pixel (tile = 14.42 px).
+    expect(checkerTileSize(14.42)).toBeCloseTo(14.42, 4)
+    // 2400% -> 3×3 checkers per pixel (8 px square -> 16 px tile).
+    expect(checkerTileSize(24)).toBe(16)
+    // 3200% -> 4×4 checkers per pixel (8 px square -> 16 px tile).
+    expect(checkerTileSize(32)).toBe(16)
   })
 
   it('clamps into a closed range', () => {
     expect(clamp(4, 0, 3)).toBe(3)
     expect(clamp(-1, 0, 3)).toBe(0)
+  })
+})
+
+describe('pixel measurement geometry', () => {
+  it('maps between stage and image edge coordinates and snaps to borders', () => {
+    const view = { scale: 4, tx: 20, ty: 10 }
+    const edge = stageToEdge(view, { x: 30, y: 22 })
+    expect(edge).toEqual({ x: 2.5, y: 3 })
+    expect(edgeToStage(view, edge)).toEqual({ x: 30, y: 22 })
+    expect(snapToEdge({ x: 2.6, y: -3 }, { width: 10, height: 10 })).toEqual({ x: 3, y: 0 })
+    expect(snapToEdge({ x: 14, y: 9.7 }, { width: 10, height: 10 })).toEqual({ x: 10, y: 10 })
+  })
+
+  it('reports the 0-based pixel cell under the cursor or null outside the image', () => {
+    const view = { scale: 2, tx: 10, ty: 20 }
+    const image = { width: 5, height: 4 }
+    expect(pixelUnderStage(view, { x: 10, y: 20 }, image)).toEqual({ x: 0, y: 0 })
+    expect(pixelUnderStage(view, { x: 19.9, y: 27.9 }, image)).toEqual({ x: 4, y: 3 })
+    expect(pixelUnderStage(view, { x: 9.9, y: 20 }, image)).toBeNull()
+    expect(pixelUnderStage(view, { x: 20, y: 20 }, image)).toBeNull()
+  })
+
+  it('computes distance, single-axis locking, and inclusive endpoint pixels', () => {
+    expect(distanceOf({ x: 0, y: 0 }, { x: 3, y: 4 })).toEqual({ dx: 3, dy: 4, length: 5 })
+    expect(constrainAxis({ x: 2, y: 3 }, { x: 8, y: 5 })).toEqual({ x: 8, y: 3 })
+    expect(constrainAxis({ x: 2, y: 3 }, { x: 4, y: 9 })).toEqual({ x: 2, y: 9 })
+    // Ties lock horizontal.
+    expect(constrainAxis({ x: 2, y: 3 }, { x: 5, y: 6 })).toEqual({ x: 5, y: 3 })
+
+    const image = { width: 5, height: 5 }
+    // Vertical line 0 -> 5 covers pixel rows 0..4 in both drag directions.
+    expect(endpointPixel({ x: 0, y: 0 }, { x: 0, y: 5 }, image)).toEqual({ x: 0, y: 0 })
+    expect(endpointPixel({ x: 0, y: 5 }, { x: 0, y: 0 }, image)).toEqual({ x: 0, y: 4 })
+    expect(endpointPixel({ x: 2, y: 5 }, { x: 2, y: 2 }, image)).toEqual({ x: 2, y: 4 })
+  })
+
+  it('measures point-to-segment distance in stage pixels for the eraser', () => {
+    expect(distanceToSegment({ x: 5, y: 3 }, { x: 0, y: 0 }, { x: 10, y: 0 })).toBe(3)
+    expect(distanceToSegment({ x: 13, y: 4 }, { x: 0, y: 0 }, { x: 10, y: 0 })).toBe(5)
+    expect(distanceToSegment({ x: 3, y: 4 }, { x: 0, y: 0 }, { x: 0, y: 0 })).toBe(5)
+  })
+
+  it('resizes a segment endpoint strictly along its original direction without collapsing', () => {
+    const image = { width: 100, height: 100 }
+    // Horizontal segment (10,20) -> (30,20): vertical pointer drift is ignored.
+    expect(resizeSegmentEndpoint({ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 45, y: 90 }, image))
+      .toEqual({ x: 45, y: 20 })
+    // Trying to drag past the fixed start clamps at length 1 on the same side.
+    expect(resizeSegmentEndpoint({ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 2, y: 20 }, image))
+      .toEqual({ x: 11, y: 20 })
+    // Vertical segment (10,20) -> (10,40): horizontal pointer drift is ignored.
+    expect(resizeSegmentEndpoint({ x: 10, y: 20 }, { x: 10, y: 40 }, { x: 80, y: 55 }, image))
+      .toEqual({ x: 10, y: 55 })
+    // Diagonal 3-4-5 ray (0,0) -> (3,4) extended to length 10 -> (6,8).
+    expect(resizeSegmentEndpoint({ x: 0, y: 0 }, { x: 3, y: 4 }, { x: 6, y: 8 }, image))
+      .toEqual({ x: 6, y: 8 })
+  })
+
+  it('translates a whole segment while preserving its delta and clamping inside the image', () => {
+    const image = { width: 50, height: 40 }
+    expect(translateSegment({ x: 10, y: 10 }, { x: 20, y: 10 }, { x: 5.2, y: -3.1 }, image))
+      .toEqual({
+a: { x: 15, y: 7 },
+b: { x: 25, y: 7 },
+})
+    // Pushing past the right edge clamps both ends while keeping width = 10.
+    expect(translateSegment({ x: 10, y: 10 }, { x: 20, y: 10 }, { x: 99, y: 0 }, image))
+      .toEqual({
+a: { x: 40, y: 10 },
+b: { x: 50, y: 10 },
+})
+  })
+
+  it('computes edge auto-scroll speed on each axis independently', () => {
+    const stage = { width: 400, height: 300 }
+    // Inside safe interior -> no scroll.
+    expect(autoScrollDelta({ x: 200, y: 150 }, stage)).toEqual({ x: 0, y: 0 })
+    // Halfway into the left band -> half max speed moving content right (+x).
+    expect(autoScrollDelta({ x: AUTO_SCROLL_EDGE / 2, y: 150 }, stage))
+      .toEqual({ x: AUTO_SCROLL_MAX_STEP / 2, y: 0 })
+    // Past bottom-right border -> clamped at top speed on both axes (-x, -y).
+    expect(autoScrollDelta({ x: 420, y: 330 }, stage))
+      .toEqual({ x: -AUTO_SCROLL_MAX_STEP, y: -AUTO_SCROLL_MAX_STEP })
+  })
+})
+
+describe('measurement label layout', () => {
+  function assertValidLayout(
+    start: { x: number, y: number },
+    end: { x: number, y: number },
+    layout: ReturnType<typeof layoutMeasurementLabels>,
+    minSegDist = 0,
+  ) {
+    const boxes = [layout.result, layout.start, layout.end]
+    for (const box of boxes) {
+      expect(distanceRectToSegment(box, start, end)).toBeGreaterThan(minSegDist)
+    }
+    expect(rectsOverlap(layout.result, layout.start)).toBe(false)
+    expect(rectsOverlap(layout.result, layout.end)).toBe(false)
+    expect(rectsOverlap(layout.start, layout.end)).toBe(false)
+  }
+
+  it('keeps all three labels disjoint and clear of the segment across 0°–360° in 15° steps', () => {
+    const origin = { x: 400, y: 300 }
+    for (const length of [24, 90, 220]) {
+      for (let deg = 0; deg < 360; deg += 15) {
+        const rad = (deg * Math.PI) / 180
+        const end = {
+          x: origin.x + Math.cos(rad) * length,
+          y: origin.y + Math.sin(rad) * length,
+        }
+        const layout = layoutMeasurementLabels(
+          origin,
+          end,
+          '9.22 px',
+          '(109,49)',
+          '(118,51)',
+        )
+        assertValidLayout(origin, end, layout)
+      }
+    }
+  })
+
+  it('produces identical geometry regardless of drag direction', () => {
+    const a = { x: 100, y: 120 }
+    const b = { x: 190, y: 150 }
+    const forward = layoutMeasurementLabels(a, b, '9.22 px', '(10,12)', '(19,15)')
+    const reverse = layoutMeasurementLabels(b, a, '9.22 px', '(19,15)', '(10,12)')
+
+    expect(reverse.result.centerX).toBeCloseTo(forward.result.centerX, 6)
+    expect(reverse.result.centerY).toBeCloseTo(forward.result.centerY, 6)
+    expect(reverse.start.centerX).toBeCloseTo(forward.end.centerX, 6)
+    expect(reverse.start.centerY).toBeCloseTo(forward.end.centerY, 6)
+    expect(reverse.end.centerX).toBeCloseTo(forward.start.centerX, 6)
+    expect(reverse.end.centerY).toBeCloseTo(forward.start.centerY, 6)
+  })
+
+  it('separates all three labels on very short horizontal, vertical, and tilted segments', () => {
+    const cases: Array<[{ x: number, y: number }, { x: number, y: number }, string, string, string]> = [
+      // 1px & 2px horizontal (left→right and right→left)
+      [
+        { x: 200, y: 200 },
+        { x: 201, y: 200 },
+        '1 px',
+        '(108,37)',
+        '(109,37)',
+      ],
+      [
+        { x: 201, y: 200 },
+        { x: 200, y: 200 },
+        '1 px',
+        '(109,37)',
+        '(108,37)',
+      ],
+      [
+        { x: 200, y: 200 },
+        { x: 202, y: 200 },
+        '2 px',
+        '(108,37)',
+        '(109,37)',
+      ],
+      [
+        { x: 202, y: 200 },
+        { x: 200, y: 200 },
+        '2 px',
+        '(109,37)',
+        '(108,37)',
+      ],
+      // 1px & 2px vertical (top→bottom and bottom→top)
+      [
+        { x: 200, y: 200 },
+        { x: 200, y: 201 },
+        '1 px',
+        '(108,37)',
+        '(108,38)',
+      ],
+      [
+        { x: 200, y: 202 },
+        { x: 200, y: 200 },
+        '2 px',
+        '(108,39)',
+        '(108,37)',
+      ],
+      // 2.24px slightly tilted near 0° / 180° / 90° / 270°
+      [
+        { x: 200, y: 200 },
+        { x: 202, y: 201 },
+        '2.24 px',
+        '(108,37)',
+        '(109,38)',
+      ],
+      [
+        { x: 202, y: 201 },
+        { x: 200, y: 200 },
+        '2.24 px',
+        '(109,38)',
+        '(108,37)',
+      ],
+      [
+        { x: 202, y: 200 },
+        { x: 200, y: 201 },
+        '2.24 px',
+        '(109,37)',
+        '(108,38)',
+      ],
+      [
+        { x: 200, y: 200 },
+        { x: 201, y: 202 },
+        '2.24 px',
+        '(108,37)',
+        '(109,39)',
+      ],
+      [
+        { x: 201, y: 202 },
+        { x: 200, y: 200 },
+        '2.24 px',
+        '(109,39)',
+        '(108,37)',
+      ],
+    ]
+
+    for (const [start, end, resultText, startText, endText] of cases) {
+      assertValidLayout(start, end, layoutMeasurementLabels(start, end, resultText, startText, endText))
+      // Also verify zoomed-in calibration ticks (`scale = 16` -> `tickHalfLength = 8`).
+      assertValidLayout(
+        start,
+        end,
+        layoutMeasurementLabels(start, end, resultText, startText, endText, { tickHalfLength: 8 }),
+      )
+    }
+  })
+
+  it('keeps labels clear of the 135°–225° problem angles reported in manual testing', () => {
+    const start = { x: 300, y: 300 }
+    // 135° down-left, 180° left, 225° up-left
+    const end135 = { x: 240, y: 360 }
+    const end180 = { x: 200, y: 300 }
+    const end225 = { x: 240, y: 240 }
+    assertValidLayout(start, end135, layoutMeasurementLabels(start, end135, '9.22 px', '(109,49)', '(102,55)'))
+    assertValidLayout(start, end180, layoutMeasurementLabels(start, end180, '10 px', '(109,49)', '(99,49)'))
+    assertValidLayout(start, end225, layoutMeasurementLabels(start, end225, '9.22 px', '(109,49)', '(102,42)'))
+  })
+
+  it('computes exact AABB-to-segment distance', () => {
+    const rect = {
+      left: 10,
+      top: 10,
+      right: 30,
+      bottom: 20,
+      width: 20,
+      height: 10,
+      centerX: 20,
+      centerY: 15,
+    }
+    expect(distanceRectToSegment(rect, { x: 0, y: 15 }, { x: 40, y: 15 })).toBe(0)
+    expect(distanceRectToSegment(rect, { x: 0, y: 25 }, { x: 40, y: 25 })).toBe(5)
+    expect(distanceRectToSegment(rect, { x: 33, y: 24 }, { x: 50, y: 40 })).toBe(5)
   })
 })

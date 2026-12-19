@@ -101,6 +101,9 @@ export function parsePrefs(value: unknown): SidebarPrefs {
     editorGitGutter: typeof record.editorGitGutter === 'boolean'
       ? record.editorGitGutter
       : SIDEBAR_PREFS_DEFAULTS.editorGitGutter,
+    imageMeasureTools: typeof record.imageMeasureTools === 'boolean'
+      ? record.imageMeasureTools
+      : SIDEBAR_PREFS_DEFAULTS.imageMeasureTools,
     explorerExclude: stringArrayOf(record.explorerExclude),
     customCss: typeof record.customCss === 'string'
       ? record.customCss

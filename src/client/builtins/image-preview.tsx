@@ -6,59 +6,146 @@ import type {
   SyntheticEvent,
 } from 'react'
 import type { FileViewerProps } from '../service.ts'
-import type { ImageSize, StagePoint, StageSize, ViewTransform } from './image-view.ts'
-import { IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type {
+  EdgePoint,
+  ImageSize,
+  PixelPoint,
+  StagePoint,
+  StageSize,
+  ViewTransform,
+} from './image-view.ts'
+import { IconPlusOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
- * The built-in raster image viewer: continuous pixel-accurate zoom, pan, and
- * pixel grid.
+ * The built-in raster image viewer: continuous pixel-accurate zoom, pan, pixel
+ * grid (> 1000%), and (when enabled in settings) single-axis / two-axis
+ * distance measurement, endpoint handle resizing, select-and-move, per-line
+ * eraser, auto-scroll while dragging, and pixel readout.
  *
- * Why this owns images again: DSH's `ui-sidebar-documentpreview` renders
- * images but has no nearest-neighbour rendering or pixel grid. The plugin's
- * own viewer keeps the bitmap at its natural size and applies ONE
- * `translate(tx,ty) scale(s)` transform, so 100% is exactly one image pixel per
- * CSS pixel, and `image-rendering: pixelated` keeps every magnified pixel a
- * whole device-pixel block (no interpolation, no invented pixels).
+ * The bitmap keeps its natural size and shares ONE `translate(tx,ty) scale(s)`
+ * container with the measurement SVG geometry, so 100% is exactly one image
+ * pixel per CSS pixel, `image-rendering: pixelated` keeps every magnified pixel
+ * a whole device-pixel block, and measured lines can never drift off pixel
+ * borders at fractional zoom.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
 import { downloadUrl } from '../shell/api.ts'
 import {
+  IconEraseOutline16,
   IconFitWindowOutline16,
+  IconHandOutline16,
+  IconMeasureAxisOutline16,
+  IconMeasureLineOutline16,
   IconMinusOutline16,
+  IconSelectOutline16,
 } from '../shell/icons.tsx'
 import { DownloadLink } from '../ui/index.ts'
 import css from './image-preview.module.css'
 import {
+  autoScrollDelta,
+  checkerTileSize,
   clampTransform,
+  constrainAxis,
+  distanceOf,
+  distanceToSegment,
+  edgeToStage,
+  endpointPixel,
   fitTransform,
   formatZoom,
-
+  layoutMeasurementLabels,
   PIXEL_GRID_MIN_SCALE,
+  pixelUnderStage,
   quantizeZoom,
-
+  resizeSegmentEndpoint,
+  snapToEdge,
+  stageToEdge,
+  translateSegment,
   zoomAt,
 } from './image-view.ts'
 
-/** One in-flight pan gesture. */
-interface PanInteraction {
-  pointerId: number
-  start: StagePoint
-  view: ViewTransform
-  /** Which physical button started the gesture. */
-  button: 'left' | 'middle' | 'right'
-  /** Whether a right-button gesture has passed the drag threshold. */
-  moved: boolean
+/** One measurement kind: an axis-locked line or a free two-axis line. */
+type MeasureTool = 'axis' | 'distance'
+
+/** The active input mode of the stage. */
+type Tool = 'pan' | 'select' | 'erase' | MeasureTool
+
+/** Which endpoint of an annotation is being targeted. */
+type EndpointKey = 'a' | 'b'
+
+/** One committed distance measurement, in snapped image edge coordinates. */
+interface Annotation {
+  id: number
+  kind: MeasureTool
+  a: EdgePoint
+  b: EdgePoint
 }
+
+/** The measurement being dragged (not yet committed). */
+type Draft = Omit<Annotation, 'id'>
+
+/** Hover cursor hint over an existing measurement handle or body. */
+type HoverAction = 'move' | 'resize-ew' | 'resize-ns' | 'resize-nwse' | 'resize-nesw' | null
+
+/** One in-flight pointer gesture. */
+type Interaction
+  = | {
+    mode: 'pan'
+    pointerId: number
+    start: StagePoint
+    view: ViewTransform
+    /** Which physical button started the gesture (right = temporary pan). */
+    button: 'left' | 'middle' | 'right'
+    /** Whether a right-button gesture has passed the drag threshold. */
+    moved: boolean
+  }
+  | {
+    mode: 'measure'
+    pointerId: number
+    kind: MeasureTool
+    a: EdgePoint
+    b: EdgePoint
+  }
+  | {
+    mode: 'resize'
+    pointerId: number
+    annotationId: number
+    endpoint: EndpointKey
+    /** The stationary opposite endpoint. */
+    fixed: EdgePoint
+    /** Original moving endpoint (locks the line's direction ray). */
+    originMoving: EdgePoint
+  }
+  | {
+    mode: 'move'
+    pointerId: number
+    annotationId: number
+    /** Pointer position in image edges at drag start. */
+    startEdge: EdgePoint
+    originA: EdgePoint
+    originB: EdgePoint
+  }
+
+/** Any gesture that can drive edge auto-scroll while dragging. */
+type AutoScrollInteraction = Exclude<Interaction, { mode: 'pan' }>
 
 /** How far a right-button drag must travel before it is a pan, not a menu click. */
 const RIGHT_DRAG_THRESHOLD = 4
+
+/** How close a pointer must land to a line/handle to hit it, in CSS px. */
+const HIT_RADIUS = 8
+
+/** The hovered measurement under the eraser or selection, in CSS px. */
+const HIGHLIGHT_STROKE = 5
+
+/** Endpoint handle dot radius in CSS px (fixed 8 px diameter, no hover resize). */
+const HANDLE_RADIUS = 4
 
 /** How much one wheel notch multiplies the scale (trackpad events are finer). */
 const WHEEL_ZOOM_RATE = 0.0015
 
 /**
  * The host's shared menu service (structurally typed: the plugin must not
- *  depend on the host package, and an older host simply has no such service).
+ * depend on the host package, and an older host simply has no such service).
  */
 interface ImageContextMenus {
   open: (
@@ -85,6 +172,26 @@ function imageMediaType(path: string): string {
   }
 }
 
+/** Format a pixel length: whole numbers stay clean, diagonals keep 2 decimals. */
+function formatLength(length: number): string {
+  if (Math.abs(length - Math.round(length)) < 1e-6)
+    return String(Math.round(length))
+  return length.toFixed(2)
+}
+
+/** Pick the resize cursor that matches a segment's orientation. */
+function resizeCursorFor(a: EdgePoint, b: EdgePoint): HoverAction {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  if (dy === 0)
+    return 'resize-ew'
+  if (dx === 0)
+    return 'resize-ns'
+  return dx * dy > 0
+    ? 'resize-nwse'
+    : 'resize-nesw'
+}
+
 /**
  * The stage's screen size. Read from the DOM on demand: the viewer only needs
  * it when the reader zooms or pans, so a ResizeObserver-driven state store
@@ -95,6 +202,29 @@ function stageSizeOf(stage: HTMLDivElement | null): StageSize {
     return { width: 0, height: 0 }
   const rect = stage.getBoundingClientRect()
   return { width: rect.width, height: rect.height }
+}
+
+/** One bare red label centered on its collision-avoided screen-space box. */
+function MeasureLabel(props: {
+  kind: 'result' | 'point'
+  centerX: number
+  centerY: number
+  text: string
+}): ReactNode {
+  return (
+    <span
+      className={`${css.imageLabel} ${props.kind === 'result'
+        ? css.imageLabelResult
+        : css.imageLabelPoint}`}
+      style={{
+        left: props.centerX,
+        top: props.centerY,
+        transform: 'translate(-50%, -50%)',
+      }}
+    >
+      {props.text}
+    </span>
+  )
 }
 
 export function ImagePreview(props: FileViewerProps): ReactNode {
@@ -110,16 +240,40 @@ export function ImagePreview(props: FileViewerProps): ReactNode {
 }
 
 function ImagePreviewDocument(props: FileViewerProps): ReactNode {
-  const { scope, path, title, mediaUrl } = props
+  const { scope, path, title, mediaUrl, store } = props
   /** The host's shared menu service, when this host provides it. */
   const menus = (props.ctx as { get?: (id: string) => unknown }).get?.('contextMenus') as ImageContextMenus | undefined
+
+  /**
+   * Per-viewer opt-in toggle (`settings.toggles` on the `image` viewer): off by
+   * default so the viewer keeps P1's minimal host-like surface; when on, the
+   * single-row measurement capsule and pixel readout stay visible.
+   */
+  const measureToolsEnabled = useSyncExternalStore(
+    useCallback((callback: () => void) => store?.subscribe?.(callback) ?? (() => {}), [store]),
+    useCallback(() => store?.getSnapshot?.()?.prefs?.imageMeasureTools === true, [store]),
+    useCallback(() => store?.getSnapshot?.()?.prefs?.imageMeasureTools === true, [store]),
+  )
 
   /** The decoded image size; `null` until the bitmap reports it. */
   const [image, setImage] = useState<ImageSize | null>(null)
   /** Zoom + pan. Always clamped to the current stage by the setters below. */
   const [view, setView] = useState<ViewTransform>({ scale: 1, tx: 0, ty: 0 })
-  /** A pointer pan is active right now. */
+  /** Active tool when measurement tools are enabled (defaults to single-axis). */
+  const [tool, setTool] = useState<Tool>('axis')
+  /** A pointer pan is active right now (left/middle pan or right-drag pan). */
   const [panning, setPanning] = useState(false)
+  /** A right-button drag pan is temporarily borrowing the hand's pressed state. */
+  const [rightPanning, setRightPanning] = useState(false)
+  /** The measurement under the eraser, so it can be highlighted before a click. */
+  const [eraseHover, setEraseHover] = useState<number | null>(null)
+  /** Selected measurement id (under the select tool). */
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  /** Stage cursor override when hovering a handle or draggable line body. */
+  const [hoverAction, setHoverAction] = useState<HoverAction>(null)
+  const [annotations, setAnnotations] = useState<readonly Annotation[]>([])
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [hover, setHover] = useState<PixelPoint | null>(null)
   const [failed, setFailed] = useState(false)
 
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -128,9 +282,37 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   viewRef.current = view
   /** Whether the view still follows the stage size (the reader has not moved it). */
   const fitRef = useRef(true)
-  const interactionRef = useRef<PanInteraction | null>(null)
+  const interactionRef = useRef<Interaction | null>(null)
+  const nextIdRef = useRef(0)
+  /** Latest pointer stage point for an in-flight measurement/edit (read by auto-scroll). */
+  const gesturePointRef = useRef<StagePoint | null>(null)
+  /** Pending animation frame for edge auto-scroll. */
+  const autoScrollRef = useRef<number | null>(null)
   /** A right-button drag happened, so the contextmenu that follows must not open. */
   const suppressMenuRef = useRef(false)
+
+  /** Effective tool on the stage: always pan when measurement tools are off. */
+  const activeTool: Tool = measureToolsEnabled ? tool : 'pan'
+
+  const stopAutoScroll = useCallback((): void => {
+    if (autoScrollRef.current !== null) {
+      cancelAnimationFrame(autoScrollRef.current)
+      autoScrollRef.current = null
+    }
+  }, [])
+
+  // Cancel any pending auto-scroll frame on unmount or when measurement tools
+  // are turned off mid-gesture.
+  useEffect(() => {
+    if (!measureToolsEnabled) {
+      stopAutoScroll()
+      gesturePointRef.current = null
+      if (interactionRef.current !== null && interactionRef.current.mode !== 'pan') {
+        interactionRef.current = null
+      }
+    }
+    return () => { stopAutoScroll() }
+  }, [measureToolsEnabled, stopAutoScroll])
 
   /**
    * Commit a clamped view. `fitted` records whether the reader owns the view:
@@ -141,7 +323,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (current === null)
       return
     fitRef.current = fitted
-    setView(clampTransform(next, current, stageSizeOf(stageRef.current)))
+    const clamped = clampTransform(next, current, stageSizeOf(stageRef.current))
+    viewRef.current = clamped
+    setView(clamped)
   }, [])
 
   /** Fit the whole image, centered, never past 100%. */
@@ -150,7 +334,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (current === null)
       return
     fitRef.current = true
-    setView(fitTransform(current, stageSizeOf(stageRef.current)))
+    const fitted = fitTransform(current, stageSizeOf(stageRef.current))
+    viewRef.current = fitted
+    setView(fitted)
   }, [])
 
   /** Zoom by `factor` around the stage center (toolbar buttons). */
@@ -181,7 +367,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     setImage(decoded)
     setFailed(false)
     fitRef.current = true
-    setView(fitTransform(decoded, stageSizeOf(stageRef.current)))
+    const fitted = fitTransform(decoded, stageSizeOf(stageRef.current))
+    viewRef.current = fitted
+    setView(fitted)
   }, [])
 
   // Refit while the reader has not taken over the view. A parked tab that
@@ -194,12 +382,18 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     const observer = new ResizeObserver(() => {
       const size = stageSizeOf(stage)
       if (fitRef.current) {
-        setView(fitTransform(image, size))
+        const fitted = fitTransform(image, size)
+        viewRef.current = fitted
+        setView(fitted)
         return
       }
       // The reader owns the view, but a shrunken panel must not leave the
       // image panned entirely off-screen.
-      setView(previous => clampTransform(previous, image, size))
+      setView((previous) => {
+        const clamped = clampTransform(previous, image, size)
+        viewRef.current = clamped
+        return clamped
+      })
     })
     observer.observe(stage)
     return () => observer.disconnect()
@@ -228,11 +422,13 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
         return
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top }
       fitRef.current = false
-      setView(clampTransform(
+      const clamped = clampTransform(
         zoomAt(viewRef.current, scale, anchor),
         current,
         { width: rect.width, height: rect.height },
-      ))
+      )
+      viewRef.current = clamped
+      setView(clamped)
     }
     stage.addEventListener('wheel', onWheel, { passive: false })
     return () => { stage.removeEventListener('wheel', onWheel) }
@@ -244,12 +440,149 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
+  /**
+   * Apply a pointer update to any in-flight measurement, endpoint resize, or
+   * whole-line move gesture under `currentView`.
+   */
+  const applyDragAt = useCallback((interaction: AutoScrollInteraction, point: StagePoint, currentView: ViewTransform): void => {
+    const current = imageRef.current
+    if (current === null)
+      return
+    const edgePoint = stageToEdge(currentView, point)
+    if (interaction.mode === 'measure') {
+      const snapped = snapToEdge(edgePoint, current)
+      const edge = interaction.kind === 'axis'
+        ? constrainAxis(interaction.a, snapped)
+        : snapped
+      interaction.b = edge
+      setDraft({ kind: interaction.kind, a: interaction.a, b: edge })
+    }
+    else if (interaction.mode === 'resize') {
+      const nextEnd = resizeSegmentEndpoint(interaction.fixed, interaction.originMoving, edgePoint, current)
+      setAnnotations(previous => previous.map((annotation) => {
+        if (annotation.id !== interaction.annotationId)
+          return annotation
+        return interaction.endpoint === 'a'
+          ? { ...annotation, a: nextEnd }
+          : { ...annotation, b: nextEnd }
+      }))
+    }
+    else {
+      const delta = {
+        x: edgePoint.x - interaction.startEdge.x,
+        y: edgePoint.y - interaction.startEdge.y,
+      }
+      const moved = translateSegment(interaction.originA, interaction.originB, delta, current)
+      setAnnotations(previous => previous.map(annotation => (
+        annotation.id === interaction.annotationId
+          ? { ...annotation, a: moved.a, b: moved.b }
+          : annotation
+      )))
+    }
+    const pixel = pixelUnderStage(currentView, point, current)
+    setHover(previous => (
+      previous?.x === pixel?.x && previous?.y === pixel?.y
+        ? previous
+        : pixel
+    ))
+  }, [])
+
+  /**
+   * One frame of edge auto-scroll while dragging. Stops automatically when the
+   * pointer leaves the edge band or `clampTransform` reaches overscroll.
+   */
+  const autoScrollTick = useCallback((): void => {
+    autoScrollRef.current = null
+    const interaction = interactionRef.current
+    const current = imageRef.current
+    const stage = stageRef.current
+    const point = gesturePointRef.current
+    if (interaction === null || interaction.mode === 'pan' || current === null || stage === null || point === null)
+      return
+    const size = stageSizeOf(stage)
+    const delta = autoScrollDelta(point, size)
+    if (delta.x === 0 && delta.y === 0)
+      return
+    const next = clampTransform({
+      scale: viewRef.current.scale,
+      tx: viewRef.current.tx + delta.x,
+      ty: viewRef.current.ty + delta.y,
+    }, current, size)
+    if (next.tx === viewRef.current.tx && next.ty === viewRef.current.ty)
+      return
+    viewRef.current = next
+    fitRef.current = false
+    setView(next)
+    applyDragAt(interaction, point, next)
+    autoScrollRef.current = requestAnimationFrame(autoScrollTick)
+  }, [applyDragAt])
+
+  /** Start auto-scrolling when the pointer is in an edge band. */
+  const updateAutoScroll = useCallback((point: StagePoint): void => {
+    if (autoScrollRef.current !== null)
+      return
+    const delta = autoScrollDelta(point, stageSizeOf(stageRef.current))
+    if (delta.x === 0 && delta.y === 0)
+      return
+    if (typeof requestAnimationFrame !== 'function')
+      return
+    autoScrollRef.current = requestAnimationFrame(autoScrollTick)
+  }, [autoScrollTick])
+
+  /**
+   * Find the nearest endpoint handle dot within {@link HIT_RADIUS} CSS px.
+   * Handles take precedence over line bodies so dragging an endpoint is always
+   * easy to grab.
+   */
+  const handleTargetAt = (point: StagePoint): { annotation: Annotation, endpoint: EndpointKey } | null => {
+    if (image === null)
+      return null
+    let hit: { annotation: Annotation, endpoint: EndpointKey } | null = null
+    let nearest = HIT_RADIUS
+    for (const annotation of annotations) {
+      for (const endpoint of ['a', 'b'] as const) {
+        const stageEnd = edgeToStage(viewRef.current, annotation[endpoint])
+        const dist = Math.hypot(point.x - stageEnd.x, point.y - stageEnd.y)
+        if (dist <= nearest) {
+          nearest = dist
+          hit = { annotation, endpoint }
+        }
+      }
+    }
+    return hit
+  }
+
+  /**
+   * Find the measurement segment nearest a stage point within {@link HIT_RADIUS}
+   * CSS px (used by both the eraser and the select-and-move tool).
+   */
+  const segmentTargetAt = (point: StagePoint): Annotation | null => {
+    if (image === null)
+      return null
+    let target: Annotation | null = null
+    let nearest = HIT_RADIUS
+    for (const annotation of annotations) {
+      const distance = distanceToSegment(
+        point,
+        edgeToStage(viewRef.current, annotation.a),
+        edgeToStage(viewRef.current, annotation.b),
+      )
+      if (distance <= nearest) {
+        nearest = distance
+        target = annotation
+      }
+    }
+    return target
+  }
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const current = imageRef.current
     if (current === null)
       return
     if (event.button !== 0 && event.button !== 1 && event.button !== 2)
       return
+    stopAutoScroll()
+    gesturePointRef.current = null
     // A fresh gesture starts with no pending menu suppression. A plain right
     // click must always reach the platform menu (desktop hosts put copy /
     // image actions there), so the right button is NOT prevented here.
@@ -257,6 +590,7 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (event.button === 2) {
       event.currentTarget.setPointerCapture?.(event.pointerId)
       interactionRef.current = {
+        mode: 'pan',
         pointerId: event.pointerId,
         start: stagePointOf(event),
         view: viewRef.current,
@@ -265,54 +599,210 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       }
       return
     }
-    event.preventDefault()
-    event.currentTarget.setPointerCapture?.(event.pointerId)
-    interactionRef.current = {
-      pointerId: event.pointerId,
-      start: stagePointOf(event),
-      view: viewRef.current,
-      button: event.button === 1
-        ? 'middle'
-        : 'left',
-      moved: true,
+    if (event.button === 1) {
+      // The middle button always pans, whatever tool is selected.
+      event.preventDefault()
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      interactionRef.current = {
+        mode: 'pan',
+        pointerId: event.pointerId,
+        start: stagePointOf(event),
+        view: viewRef.current,
+        button: 'middle',
+        moved: true,
+      }
+      setPanning(true)
+      return
     }
-    setPanning(true)
+    const point = stagePointOf(event)
+    if (activeTool === 'erase') {
+      event.preventDefault()
+      const target = segmentTargetAt(point)
+      if (target !== null) {
+        setAnnotations(previous => previous.filter(annotation => annotation.id !== target.id))
+        setEraseHover(null)
+        if (selectedId === target.id)
+          setSelectedId(null)
+      }
+      return
+    }
+    event.preventDefault()
+    if (activeTool === 'pan') {
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      interactionRef.current = {
+        mode: 'pan',
+        pointerId: event.pointerId,
+        start: point,
+        view: viewRef.current,
+        button: 'left',
+        moved: true,
+      }
+      setPanning(true)
+      return
+    }
+    // Endpoint handles can be dragged to lengthen/shorten a line in select,
+    // single-axis, or two-axis mode without switching tools.
+    const handleHit = handleTargetAt(point)
+    if (handleHit !== null) {
+      const { annotation, endpoint } = handleHit
+      const fixed = endpoint === 'a'
+? annotation.b
+: annotation.a
+      const originMoving = annotation[endpoint]
+      setSelectedId(annotation.id)
+      setHoverAction(resizeCursorFor(annotation.a, annotation.b))
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      interactionRef.current = {
+        mode: 'resize',
+        pointerId: event.pointerId,
+        annotationId: annotation.id,
+        endpoint,
+        fixed,
+        originMoving,
+      }
+      gesturePointRef.current = point
+      return
+    }
+    if (activeTool === 'select') {
+      const segHit = segmentTargetAt(point)
+      if (segHit === null) {
+        setSelectedId(null)
+        return
+      }
+      setSelectedId(segHit.id)
+      setHoverAction('move')
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+      interactionRef.current = {
+        mode: 'move',
+        pointerId: event.pointerId,
+        annotationId: segHit.id,
+        startEdge: stageToEdge(viewRef.current, point),
+        originA: segHit.a,
+        originB: segHit.b,
+      }
+      gesturePointRef.current = point
+      return
+    }
+    const edge = stageToEdge(viewRef.current, point)
+    // A measurement starts on the image, not on the padding/overscroll blank.
+    if (edge.x < 0 || edge.y < 0 || edge.x > current.width || edge.y > current.height)
+      return
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    const snapped = snapToEdge(edge, current)
+    interactionRef.current = {
+      mode: 'measure',
+      pointerId: event.pointerId,
+      kind: activeTool,
+      a: snapped,
+      b: snapped,
+    }
+    gesturePointRef.current = point
+    setDraft({ kind: activeTool, a: snapped, b: snapped })
   }
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
+    const current = imageRef.current
+    if (current === null)
+      return
     const point = stagePointOf(event)
     const interaction = interactionRef.current
-    if (interaction === null || interaction.pointerId !== event.pointerId)
+    if (interaction === null) {
+      if (measureToolsEnabled) {
+        const pixel = pixelUnderStage(viewRef.current, point, current)
+        setHover(previous => (
+          previous?.x === pixel?.x && previous?.y === pixel?.y
+            ? previous
+            : pixel
+        ))
+        if (activeTool === 'erase') {
+          setEraseHover(segmentTargetAt(point)?.id ?? null)
+          setHoverAction(null)
+        }
+        else if (activeTool === 'select' || activeTool === 'axis' || activeTool === 'distance') {
+          setEraseHover(null)
+          const handleHit = handleTargetAt(point)
+          if (handleHit !== null) {
+            setHoverAction(resizeCursorFor(handleHit.annotation.a, handleHit.annotation.b))
+          }
+          else {
+            setHoverAction(
+              activeTool === 'select' && segmentTargetAt(point) !== null
+                ? 'move'
+                : null,
+            )
+          }
+        }
+        else {
+          setEraseHover(null)
+          setHoverAction(null)
+        }
+      }
       return
-    if (interaction.button === 'right' && !interaction.moved) {
-      // Below the threshold this is still a "right click": leave the view
-      // alone so the menu action never nudges the picture.
-      const travel = Math.hypot(point.x - interaction.start.x, point.y - interaction.start.y)
-      if (travel < RIGHT_DRAG_THRESHOLD)
-        return
-      interaction.moved = true
-      suppressMenuRef.current = true
-      setPanning(true)
-      // A right-drag is a pan, not a menu gesture: dismiss a menu left open
-      // by an earlier right click (the host ignores right-button downs).
-      menus?.close?.()
     }
-    commitView({
-      scale: interaction.view.scale,
-      tx: interaction.view.tx + (point.x - interaction.start.x),
-      ty: interaction.view.ty + (point.y - interaction.start.y),
-    }, false)
+    if (interaction.pointerId !== event.pointerId)
+      return
+    if (interaction.mode === 'pan') {
+      if (interaction.button === 'right' && !interaction.moved) {
+        // Below the threshold this is still a "right click": leave the view
+        // alone so the menu action never nudges the picture.
+        const travel = Math.hypot(point.x - interaction.start.x, point.y - interaction.start.y)
+        if (travel < RIGHT_DRAG_THRESHOLD)
+          return
+        interaction.moved = true
+        suppressMenuRef.current = true
+        setPanning(true)
+        setRightPanning(true)
+        // A right-drag is a pan, not a menu gesture: dismiss a menu left open
+        // by an earlier right click (the host ignores right-button downs).
+        menus?.close?.()
+      }
+      commitView({
+        scale: interaction.view.scale,
+        tx: interaction.view.tx + (point.x - interaction.start.x),
+        ty: interaction.view.ty + (point.y - interaction.start.y),
+      }, false)
+      return
+    }
+    gesturePointRef.current = point
+    applyDragAt(interaction, point, viewRef.current)
+    updateAutoScroll(point)
   }
 
-  const endInteraction = (event: ReactPointerEvent<HTMLDivElement>): void => {
+  /** End a gesture; `commit` turns a measurement into a persistent annotation. */
+  const endInteraction = (event: ReactPointerEvent<HTMLDivElement>, commit: boolean): void => {
     const interaction = interactionRef.current
     if (interaction === null || interaction.pointerId !== event.pointerId)
       return
     interactionRef.current = null
-    setPanning(false)
+    stopAutoScroll()
+    gesturePointRef.current = null
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
     }
+    if (interaction.mode === 'pan') {
+      setPanning(false)
+      setRightPanning(false)
+      return
+    }
+    if (interaction.mode === 'resize' || interaction.mode === 'move') {
+      return
+    }
+    setDraft(null)
+    if (!commit)
+      return
+    if (interaction.a.x === interaction.b.x && interaction.a.y === interaction.b.y)
+      return
+    const id = nextIdRef.current + 1
+    nextIdRef.current = id
+    setAnnotations(previous => [
+      ...previous,
+      {
+        id,
+        kind: interaction.kind,
+        a: interaction.a,
+        b: interaction.b,
+      },
+    ])
   }
 
   /**
@@ -342,7 +832,15 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     }, { x: event.clientX, y: event.clientY })
   }
 
-  /** The zoom buttons are inert until the bitmap reports a size. */
+  const onPointerLeave = (): void => {
+    if (interactionRef.current === null) {
+      setHover(null)
+      setEraseHover(null)
+      setHoverAction(null)
+    }
+  }
+
+  /** The zoom buttons and tools are inert until the bitmap reports a size. */
   const ready = image !== null && !failed
   const zoomLabel = formatZoom(view.scale)
   const displayWidth = image === null
@@ -352,42 +850,272 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     ? 0
     : image.height * view.scale
 
+  /**
+   * Draw one measurement (committed or draft). The SVG geometry is in IMAGE
+   * edge coordinates inside the bitmap's scaled container so lines can never
+   * drift off pixel borders; labels sit in screen space at the mapped points.
+   */
+  const renderMeasurement = (
+    measurement: Draft,
+    key: number,
+    isDraft: boolean,
+    highlighted = false,
+  ): {
+    key: number
+    shapes: ReactNode
+    labels: ReactNode[]
+  } | null => {
+    if (image === null)
+      return null
+    const { a, b } = measurement
+    const start = edgeToStage(view, a)
+    const end = edgeToStage(view, b)
+    const startPixel = endpointPixel(a, b, image)
+    const endPixel = endpointPixel(b, a, image)
+    const lineClass = isDraft ? css.imageDraftLine : css.imageLine
+    const distance = distanceOf(a, b)
+    // A calibration tick is exactly one image pixel long: 0.5 px on each side
+    // of the measured border, perpendicular to the measured segment.
+    const iux = distance.length === 0
+      ? 1
+      : distance.dx / distance.length
+    const iuy = distance.length === 0
+      ? 0
+      : distance.dy / distance.length
+    const inx = -iuy
+    const iny = iux
+    const labelLayout = layoutMeasurementLabels(
+      start,
+      end,
+      `${formatLength(distance.length)} px`,
+      `(${startPixel.x},${startPixel.y})`,
+      `(${endPixel.x},${endPixel.y})`,
+      {
+        handleRadius: HANDLE_RADIUS,
+        tickHalfLength: 0.5 * view.scale,
+      },
+    )
+    const handleRadius = HANDLE_RADIUS / view.scale
+    const shapes = (
+      <g
+        key={`shape-${key}`}
+        strokeWidth={highlighted
+          ? HIGHLIGHT_STROKE / view.scale
+          : undefined}
+        strokeDasharray={isDraft
+          ? `${4 / view.scale} ${3 / view.scale}`
+          : undefined}
+      >
+        <line className={lineClass} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+        <line
+          className={lineClass}
+          x1={a.x - inx * 0.5}
+          y1={a.y - iny * 0.5}
+          x2={a.x + inx * 0.5}
+          y2={a.y + iny * 0.5}
+        />
+        <line
+          className={lineClass}
+          x1={b.x - inx * 0.5}
+          y1={b.y - iny * 0.5}
+          x2={b.x + inx * 0.5}
+          y2={b.y + iny * 0.5}
+        />
+        <circle className={css.imageHandle} data-handle="a" shapeRendering="geometricPrecision" cx={a.x} cy={a.y} r={handleRadius} />
+        <circle className={css.imageHandle} data-handle="b" shapeRendering="geometricPrecision" cx={b.x} cy={b.y} r={handleRadius} />
+      </g>
+    )
+    const labels: ReactNode[] = [
+      <MeasureLabel
+        key={`result-${key}`}
+        kind="result"
+        centerX={labelLayout.result.centerX}
+        centerY={labelLayout.result.centerY}
+        text={labelLayout.result.text}
+      />,
+      <MeasureLabel
+        key={`start-${key}`}
+        kind="point"
+        centerX={labelLayout.start.centerX}
+        centerY={labelLayout.start.centerY}
+        text={labelLayout.start.text}
+      />,
+      <MeasureLabel
+        key={`end-${key}`}
+        kind="point"
+        centerX={labelLayout.end.centerX}
+        centerY={labelLayout.end.centerY}
+        text={labelLayout.end.text}
+      />,
+    ]
+    return { key, shapes, labels }
+  }
+
+  const rendered = measureToolsEnabled
+    ? [
+        ...annotations.map(annotation => renderMeasurement(
+          annotation,
+          annotation.id,
+          false,
+          (activeTool === 'erase' && eraseHover === annotation.id)
+          || (activeTool === 'select' && selectedId === annotation.id),
+        )),
+        ...(draft === null
+          ? []
+          : [
+renderMeasurement(draft, -1, true),
+]),
+      ].filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    : []
+
+  const geometry = !measureToolsEnabled || image === null || rendered.length === 0
+    ? null
+    : (
+        <svg
+          className={css.imageGeometry}
+          viewBox={`0 0 ${image.width} ${image.height}`}
+          preserveAspectRatio="none"
+          shapeRendering="crispEdges"
+          // Compensate for the ancestor CSS scale so strokes stay 3 CSS px.
+          strokeWidth={3 / view.scale}
+          aria-hidden="true"
+        >
+          {rendered.map(entry => <g key={entry.key}>{entry.shapes}</g>)}
+        </svg>
+      )
+
+  const selectTool = (next: Tool): void => {
+    setTool(next)
+    setEraseHover(null)
+    setHoverAction(null)
+    if (next !== 'select')
+      setSelectedId(null)
+  }
+
   return (
     <div className={css.imageViewer}>
       <div className={css.imageToolbar}>
-        <div className={css.imageToolGroup}>
-          <button
-            type="button"
-            className={css.imageToolButton}
-            title={t('mermaidZoomOut')}
-            aria-label={t('mermaidZoomOut')}
-            disabled={!ready}
-            onClick={() => { zoomBy(1 / 1.25) }}
-          >
-            <IconMinusOutline16 size={14} />
-          </button>
-          <button
-            type="button"
-            className={`${css.imageToolButton} ${css.imageZoomValue}`}
-            title={t('imageActualSize')}
-            aria-label={t('imageActualSize')}
-            disabled={!ready}
-            onClick={actualSize}
-          >
-            {ready ? zoomLabel : '—'}
-          </button>
-          <button
-            type="button"
-            className={css.imageToolButton}
-            title={t('mermaidZoomIn')}
-            aria-label={t('mermaidZoomIn')}
-            disabled={!ready}
-            onClick={() => { zoomBy(1.25) }}
-          >
-            <IconPlusOutlineRegular size={14} />
-          </button>
+        <div className={css.imageToolbarLeft}>
+          {measureToolsEnabled && ready && image !== null && (
+            <div className={css.imageInfoPill} data-image-info="">
+              <span className={css.imageInfoPart}>{`${image.width} × ${image.height} px`}</span>
+              {hover !== null && (
+                <>
+                  <span className={css.imageInfoDivider} aria-hidden="true" />
+                  <span className={css.imageInfoPart}>{`${hover.x}, ${hover.y}`}</span>
+                </>
+              )}
+            </div>
+          )}
+          <div className={css.imageToolGroup}>
+            <button
+              type="button"
+              className={css.imageToolButton}
+              title={t('mermaidZoomOut')}
+              aria-label={t('mermaidZoomOut')}
+              disabled={!ready}
+              onClick={() => { zoomBy(1 / 1.25) }}
+            >
+              <IconMinusOutline16 size={14} />
+            </button>
+            <button
+              type="button"
+              className={`${css.imageToolButton} ${css.imageZoomValue}`}
+              title={t('imageActualSize')}
+              aria-label={t('imageActualSize')}
+              disabled={!ready}
+              onClick={actualSize}
+            >
+              {ready ? zoomLabel : '—'}
+            </button>
+            <button
+              type="button"
+              className={css.imageToolButton}
+              title={t('mermaidZoomIn')}
+              aria-label={t('mermaidZoomIn')}
+              disabled={!ready}
+              onClick={() => { zoomBy(1.25) }}
+            >
+              <IconPlusOutlineRegular size={14} />
+            </button>
+          </div>
         </div>
         <div className={css.imageToolGroup}>
+          {measureToolsEnabled && (
+            <>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                title={t('imageToolPan')}
+                aria-label={t('imageToolPan')}
+                aria-pressed={activeTool === 'pan' || rightPanning}
+                disabled={!ready}
+                onClick={() => { selectTool('pan') }}
+              >
+                <IconHandOutline16 size={14} />
+              </button>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                title={t('imageToolSelect')}
+                aria-label={t('imageToolSelect')}
+                aria-pressed={activeTool === 'select' && !rightPanning}
+                disabled={!ready}
+                onClick={() => { selectTool('select') }}
+              >
+                <IconSelectOutline16 size={14} />
+              </button>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                title={t('imageToolAxis')}
+                aria-label={t('imageToolAxis')}
+                aria-pressed={activeTool === 'axis' && !rightPanning}
+                disabled={!ready}
+                onClick={() => { selectTool('axis') }}
+              >
+                <IconMeasureAxisOutline16 size={14} />
+              </button>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                title={t('imageToolDistance')}
+                aria-label={t('imageToolDistance')}
+                aria-pressed={activeTool === 'distance' && !rightPanning}
+                disabled={!ready}
+                onClick={() => { selectTool('distance') }}
+              >
+                <IconMeasureLineOutline16 size={14} />
+              </button>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                title={t('imageToolErase')}
+                aria-label={t('imageToolErase')}
+                aria-pressed={activeTool === 'erase' && !rightPanning}
+                disabled={!ready}
+                onClick={() => { selectTool('erase') }}
+              >
+                <IconEraseOutline16 size={14} />
+              </button>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                title={t('imageClearMeasurements')}
+                aria-label={t('imageClearMeasurements')}
+                disabled={annotations.length === 0}
+                onClick={() => {
+                  setAnnotations([])
+                  setEraseHover(null)
+                  setSelectedId(null)
+                  setHoverAction(null)
+                }}
+              >
+                <IconTrashOutlineRegular size={14} />
+              </button>
+              <span className={css.imageToolDivider} aria-hidden="true" />
+            </>
+          )}
           <button
             type="button"
             className={css.imageToolButton}
@@ -403,29 +1131,37 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       <div
         ref={stageRef}
         className={css.imageStage}
-        data-tool="pan"
+        data-tool={activeTool}
         data-panning={panning ? 'true' : undefined}
+        data-erase-hover={eraseHover !== null
+? 'true'
+: undefined}
+        data-hover-action={hoverAction ?? undefined}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={endInteraction}
-        onPointerCancel={endInteraction}
+        onPointerUp={(event) => { endInteraction(event, true) }}
+        onPointerCancel={(event) => { endInteraction(event, false) }}
+        onPointerLeave={onPointerLeave}
         onContextMenu={onContextMenu}
       >
-        {image !== null && (
-          <div
-            className={css.imageFrame}
-            data-image-frame=""
-            style={{
-              left: view.tx,
-              top: view.ty,
-              width: displayWidth,
-              height: displayHeight,
-              ...(view.scale >= PIXEL_GRID_MIN_SCALE
-                ? { backgroundSize: `${view.scale * 2}px ${view.scale * 2}px` }
-                : {}),
-            }}
-          />
-        )}
+        {image !== null && (() => {
+          const tile = checkerTileSize(view.scale)
+          return (
+            <div
+              className={css.imageFrame}
+              data-image-frame=""
+              style={{
+                left: view.tx,
+                top: view.ty,
+                width: displayWidth,
+                height: displayHeight,
+                ...(tile === null
+                  ? {}
+                  : { backgroundSize: `${tile}px ${tile}px` }),
+              }}
+            />
+          )
+        })()}
         <div
           className={css.imageCanvas}
           style={{
@@ -457,8 +1193,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
               onDragStart={(event) => { event.preventDefault() }}
             />
           )}
+          {geometry}
         </div>
-        {image !== null && view.scale >= PIXEL_GRID_MIN_SCALE && (
+        {image !== null && view.scale > PIXEL_GRID_MIN_SCALE && (
           <div
             className={css.imageGrid}
             data-image-grid=""
@@ -470,6 +1207,11 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
               backgroundSize: `${view.scale}px ${view.scale}px`,
             } as CSSProperties}
           />
+        )}
+        {measureToolsEnabled && image !== null && rendered.length > 0 && (
+          <div className={css.imageLabels}>
+            {rendered.flatMap(entry => entry.labels)}
+          </div>
         )}
         {!failed && mediaUrl !== undefined && image === null && (
           <div className={css.imageNotice}>{t('loading')}</div>

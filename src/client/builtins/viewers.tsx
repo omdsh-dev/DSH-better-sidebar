@@ -135,6 +135,15 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
         'ico',
       ],
       fetchStrategy: 'mediaUrl',
+      settings: {
+        toggles: [
+          {
+            key: 'imageMeasureTools',
+            title: () => t('settingsImageMeasureToolsTitle'),
+            desc: () => t('settingsImageMeasureToolsDesc'),
+          },
+        ],
+      },
       component: props => <ImagePreview {...props} />,
     },
     {
