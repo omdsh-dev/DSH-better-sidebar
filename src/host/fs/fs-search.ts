@@ -207,14 +207,69 @@ function isValidNativeU32(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0 && value <= 0xFFFF_FFFF
 }
 
-/** Convert a native search reply into `FsSearchResult`, rethrowing root EACCES/EPERM. */
-function unpackNativeSearchResult(root: string, result: NativeSearchResult): FsSearchResult {
-  if (result.rootPermissionError !== undefined) {
-    const { code, message } = result.rootPermissionError
-    const cause = Object.assign(new Error(message), { code })
-    throw new SidebarError('fs-error', `cannot search "${root}": ${message}`, 400, undefined, cause)
+/** Validate the native reply shape before trusting any field. */
+function isNativeSearchResult(value: unknown): value is NativeSearchResult {
+  if (value === null || typeof value !== 'object')
+    return false
+  const result = value as Partial<NativeSearchResult> & { rootPermissionError?: unknown }
+  const validStringArray = (items: unknown): items is string[] => Array.isArray(items) && items.every(item => typeof item === 'string')
+  if (!validStringArray(result.matches) || !validStringArray(result.dirs) || typeof result.truncated !== 'boolean')
+    return false
+  const permissionError = result.rootPermissionError
+  if (permissionError !== undefined && permissionError !== null) {
+    if (typeof permissionError !== 'object')
+      return false
+    const detail = permissionError as Partial<NonNullable<NativeSearchResult['rootPermissionError']>>
+    if (typeof detail.code !== 'string' || typeof detail.message !== 'string')
+      return false
   }
-  return { matches: result.matches, dirs: result.dirs, truncated: result.truncated }
+  return true
+}
+
+interface NativeSearchCall {
+  root: string
+  query: string
+  maxMatches: number
+  maxVisited: number
+  parallel: boolean
+  exclude?: ExcludeTest
+}
+
+/**
+ * Run the optional native search walk. Any native failure (missing addon,
+ * rejected call, malformed reply, root permission error) returns `undefined`
+ * so the caller takes the original pure-Node path and its exact semantics.
+ */
+async function runNativeSearch(call: NativeSearchCall): Promise<FsSearchResult | undefined> {
+  const addon = getNativeAddon()
+  if (addon === undefined)
+    return undefined
+  if (!isValidNativeU32(call.maxMatches) || !isValidNativeU32(call.maxVisited))
+    return undefined
+  const excludeSpec = call.exclude === undefined
+? undefined
+: nativeExcludeSpecOf(call.exclude)
+  if (call.exclude !== undefined && excludeSpec === undefined)
+    return undefined
+  try {
+    const result = await addon.searchFilesNative({
+      root: call.root,
+      query: call.query,
+      maxMatches: call.maxMatches,
+      maxVisited: call.maxVisited,
+      parallel: call.parallel,
+      exclude: excludeSpec,
+    })
+    if (!isNativeSearchResult(result))
+      return undefined
+    const permissionError = (result as { rootPermissionError?: unknown }).rootPermissionError
+    if (permissionError !== undefined && permissionError !== null)
+      return undefined
+    return { matches: result.matches, dirs: result.dirs, truncated: result.truncated }
+  }
+  catch {
+    return undefined
+  }
 }
 
 export async function searchFilesPlain(root: string, query: string, opts: FsSearchOptions = {}): Promise<FsSearchResult> {
@@ -223,26 +278,16 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
     return { matches: [], dirs: [], truncated: false }
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
   const maxVisited = opts.maxVisited ?? DEFAULT_MAX_VISITED
-  const addon = getNativeAddon()
-  const excludeSpec = opts.exclude === undefined
-? undefined
-: nativeExcludeSpecOf(opts.exclude)
-  if (
-    addon !== undefined
-    && isValidNativeU32(maxMatches)
-    && isValidNativeU32(maxVisited)
-    && (opts.exclude === undefined || excludeSpec !== undefined)
-  ) {
-    const nativeResult = await addon.searchFilesNative({
-      root,
-      query,
-      maxMatches,
-      maxVisited,
-      parallel: false,
-      exclude: excludeSpec,
-    })
-    return unpackNativeSearchResult(root, nativeResult)
-  }
+  const nativeResult = await runNativeSearch({
+    root,
+    query,
+    maxMatches,
+    maxVisited,
+    parallel: false,
+    exclude: opts.exclude,
+  })
+  if (nativeResult !== undefined)
+    return nativeResult
   // Path-fragment matching folds the needle's '/' onto the platform's own
   // separator (Windows users paste both styles); POSIX backslashes inside
   // the needle stay literal name characters.
@@ -441,28 +486,20 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   // --fixed-strings has no --full-path; rg's globs match single segments),
   // so the walk's path matching is the single semantics for fragments.
   if (hasSeparator(needle)) {
-    const addon = getNativeAddon()
     const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
-    const excludeSpec = opts.exclude === undefined
-? undefined
-: nativeExcludeSpecOf(opts.exclude)
-    if (
-      addon !== undefined
-      && opts.maxVisited === undefined
-      && isValidNativeU32(maxMatches)
-      && (opts.exclude === undefined || excludeSpec !== undefined)
-    ) {
-      const nativeResult = await addon.searchFilesNative({
+    if (opts.maxVisited === undefined) {
+      const nativeResult = await runNativeSearch({
         root,
         query: needle,
         maxMatches,
         maxVisited: DEFAULT_MAX_VISITED,
         parallel: true,
-        exclude: excludeSpec,
+        exclude: opts.exclude,
       })
-      const result = unpackNativeSearchResult(root, nativeResult)
-      debugLog(`[dsh-search] engine=native root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
-      return result
+      if (nativeResult !== undefined) {
+        debugLog(`[dsh-search] engine=native root=${relRoot(root)} query="${needle}" hits=${nativeResult.matches.length} truncated=${nativeResult.truncated} ${(performance.now() - started).toFixed(0)}ms`)
+        return nativeResult
+      }
     }
     const result = await searchFilesPlain(root, query, opts)
     debugLog(`[dsh-search] engine=plain root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
@@ -471,23 +508,18 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
   // When the optional Rust N-API accelerator is loaded and no test seam has
   // overridden the CLI engine hooks, search in-process without spawning fd/rg.
-  if (!hasCustomEngineHooks() && opts.maxVisited === undefined && isValidNativeU32(maxMatches)) {
-    const addon = getNativeAddon()
-    const excludeSpec = opts.exclude === undefined
-? undefined
-: nativeExcludeSpecOf(opts.exclude)
-    if (addon !== undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
-      const nativeResult = await addon.searchFilesNative({
-        root,
-        query: needle,
-        maxMatches,
-        maxVisited: DEFAULT_MAX_VISITED,
-        parallel: true,
-        exclude: excludeSpec,
-      })
-      const result = unpackNativeSearchResult(root, nativeResult)
-      debugLog(`[dsh-search] engine=native root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
-      return result
+  if (!hasCustomEngineHooks() && opts.maxVisited === undefined) {
+    const nativeResult = await runNativeSearch({
+      root,
+      query: needle,
+      maxMatches,
+      maxVisited: DEFAULT_MAX_VISITED,
+      parallel: true,
+      exclude: opts.exclude,
+    })
+    if (nativeResult !== undefined) {
+      debugLog(`[dsh-search] engine=native root=${relRoot(root)} query="${needle}" hits=${nativeResult.matches.length} truncated=${nativeResult.truncated} ${(performance.now() - started).toFixed(0)}ms`)
+      return nativeResult
     }
   }
   const isExcluded = opts.exclude === undefined

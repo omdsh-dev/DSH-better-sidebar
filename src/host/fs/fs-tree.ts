@@ -1,4 +1,5 @@
 import type { Dir, Dirent } from 'node:fs'
+import type { NativeFsListing } from '../native.ts'
 import type { ExcludeMatcher } from './exclude-patterns.ts'
 /**
  * Single-level directory listing for the sidebar explorer.
@@ -177,6 +178,25 @@ export async function listDirectory(path: string, maxEntries = 1000, exclude?: E
 }
 
 /** Read one level straight from the filesystem (the cache's slow path). */
+function isNativeFsListing(value: unknown): value is NativeFsListing {
+  if (value === null || typeof value !== 'object')
+    return false
+  const listing = value as Partial<NativeFsListing>
+  if (typeof listing.path !== 'string' || typeof listing.truncated !== 'boolean' || !Array.isArray(listing.entries))
+    return false
+  return listing.entries.every((entry) => {
+    if (entry === null || typeof entry !== 'object')
+      return false
+    const row = entry as Partial<NativeFsListing['entries'][number]>
+    return typeof row.name === 'string'
+      && typeof row.path === 'string'
+      && typeof row.isDir === 'boolean'
+      && typeof row.hidden === 'boolean'
+      && typeof row.isSymlink === 'boolean'
+      && typeof row.broken === 'boolean'
+  })
+}
+
 async function readDirectory(path: string, maxEntries: number, exclude?: ExcludeMatcher, gate?: ProbeGate): Promise<SidebarFsListing> {
   const addon = getNativeAddon()
   const gateEligible = gate === undefined || defaultProbeGates.has(gate)
@@ -187,33 +207,34 @@ async function readDirectory(path: string, maxEntries: number, exclude?: Exclude
   if (addon !== undefined && gateEligible && validLimit && (exclude === undefined || excludeSpec !== undefined)) {
     try {
       const nativeListing = await addon.listDirectoryNative(path, maxEntries, excludeSpec)
-      const entries: SidebarFsEntry[] = nativeListing.entries.map(row => (
-        row.compact === true
-          ? {
-              name: row.name,
-              path: row.path,
-              isDir: row.isDir,
-              hidden: row.hidden,
-              isSymlink: row.isSymlink,
-              broken: row.broken,
-              compact: true,
-            }
-          : {
-              name: row.name,
-              path: row.path,
-              isDir: row.isDir,
-              hidden: row.hidden,
-              isSymlink: row.isSymlink,
-              broken: row.broken,
-            }
-      ))
-      return { path: nativeListing.path, entries, truncated: nativeListing.truncated }
-    }
- catch (error) {
-      // Non-UTF-8 filenames fall back cleanly to Node; real FS errors throw as fs-error.
-      if (messageOf(error) !== 'non-utf8 filename') {
-        throw new SidebarError('fs-error', `cannot list "${path}": ${messageOf(error)}`, 400)
+      if (isNativeFsListing(nativeListing)) {
+        const entries: SidebarFsEntry[] = nativeListing.entries.map(row => (
+          row.compact === true
+            ? {
+                name: row.name,
+                path: row.path,
+                isDir: row.isDir,
+                hidden: row.hidden,
+                isSymlink: row.isSymlink,
+                broken: row.broken,
+                compact: true,
+              }
+            : {
+                name: row.name,
+                path: row.path,
+                isDir: row.isDir,
+                hidden: row.hidden,
+                isSymlink: row.isSymlink,
+                broken: row.broken,
+              }
+        ))
+        return { path: nativeListing.path, entries, truncated: nativeListing.truncated }
       }
+    }
+    catch {
+      // A broken/incompatible addon or native-only failure (e.g. non-UTF-8
+      // names) falls through to the pure-Node path, which owns the result and
+      // error semantics.
     }
   }
   let dirents
