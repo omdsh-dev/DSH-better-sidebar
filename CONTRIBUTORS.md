@@ -46,5 +46,6 @@ dsh-better-sidebar is built with the community. This file records the PR authors
 | @wang-kaopu | Windows Git Bash / MSYS drive paths (`/e/…`, `/c/…`) resolve to their drive | [#566](https://github.com/omdsh-dev/DSH-better-sidebar/pull/566) |
 | @lpf20200901 | Catalog: dsh-memory-delta pin v1.3.8 | [#1334](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1334) |
 | @HuanLinOTO | `remote.desktopFiles` migration and the full-service-name read that keeps open-in-app working | [#1369](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1369) |
+| @deestax | Blank-session `session.phase` polling backs off and arms no timer while hidden | [#1198](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1198) |
 
 Maintainer-authored work in the same cycle (issue implementations, fixes, integration and tests) is recorded in the changelog. Add a row here when integrating a contributor PR; the release note is the authoritative, versioned copy.

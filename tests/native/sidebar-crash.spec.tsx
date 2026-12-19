@@ -64,10 +64,10 @@ interface MountedSidebar {
  *  is red on `Errors 1` even though every test passed. */
 const mountedRoots: Array<() => void> = []
 
-/** Intervals created while a test runs. `session-phase.ts` polls through
- *  `setInterval`; a live id here after the roots are unmounted means some
- *  effect leaked a timer (see `mountedRoots`). */
+/** Timers created while a test runs; a live id after unmount means an effect
+ *  leaked one (see `mountedRoots`). Short store debounces are not tracked. */
 const liveIntervals = new Set<ReturnType<typeof setInterval>>()
+const liveTimeouts = new Set<ReturnType<typeof setTimeout>>()
 
 /** Mount the real Sidebar shell against a minimal context (real store + service). */
 /** Unique per-test session ids (see the comment inside). */
@@ -87,6 +87,17 @@ function mountSidebar(): MountedSidebar {
   vi.stubGlobal('clearInterval', ((id: never) => {
     liveIntervals.delete(id)
     realClearInterval(id)
+  }) as never)
+  const realSetTimeout = globalThis.setTimeout
+  const realClearTimeout = globalThis.clearTimeout
+  vi.stubGlobal('setTimeout', ((handler: never, timeout?: number) => {
+    const id = realSetTimeout(handler, timeout)
+    if ((timeout ?? 0) >= 1_000) liveTimeouts.add(id)
+    return id
+  }) as never)
+  vi.stubGlobal('clearTimeout', ((id: never) => {
+    liveTimeouts.delete(id)
+    realClearTimeout(id)
   }) as never)
   const container = document.createElement('div')
   document.body.append(container)
@@ -139,8 +150,9 @@ afterEach(() => {
   // are what clear the pollers. Wiping the DOM instead (the old harness) left
   // them armed and reddened CI with `window is not defined`.
   for (const unmount of mountedRoots.splice(0).reverse()) unmount()
-  const leaked = liveIntervals.size
+  const leaked = liveIntervals.size + liveTimeouts.size
   liveIntervals.clear()
+  liveTimeouts.clear()
   expect(
     leaked,
     'every interval started by a test must be cleared before it ends — an armed one fires after jsdom is torn down',
@@ -154,18 +166,21 @@ afterEach(() => {
 
 describe('test harness', () => {
   // The leak guard itself lives in `afterEach` (no interval may outlive a
-  // test). A poll that never settles keeps the 1s `session.phase` interval
-  // armed from mount to the end of the test — which is exactly the state the
+  // test). A resolved blank read keeps the self-scheduled `session.phase`
+  // timeout armed from mount to the end of the test — exactly the state the
   // old harness (wipe the DOM, never unmount) leaked past teardown: the timer
   // fired after jsdom was gone, React read a missing `window`, and an
   // all-green run went red on `Errors 1`. The assertion below proves the
   // armed state was really reached, so this test cannot pass vacuously.
-  it('arms the session-phase poller, so afterEach has something to clear', () => {
-    vi.stubGlobal('fetch', () => new Promise(() => {}))
+  it('arms the session-phase poller, so afterEach has something to clear', async () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => String(input).includes('session.phase')
+      ? Promise.resolve(new Response(JSON.stringify({ ok: true, value: { blank: true } }), { status: 200 }))
+      : new Promise(() => {}))
     mountSidebar()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(
-      liveIntervals.size,
-      'the hanging route must leave the poller armed',
+      liveTimeouts.size,
+      'the resolved blank read must leave the next poll armed',
     ).toBeGreaterThan(0)
   })
 })
