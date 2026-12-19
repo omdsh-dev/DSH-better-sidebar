@@ -56,10 +56,10 @@ describe('Tasks graph and tree surface style', () => {
     expect(block(tree, '.treeRow')).toContain('padding: var(--ds-sidebar-tree-row-padding) 8px;')
   })
 
-  it('widens the canvas depth gutter so stacked cards keep their own space', () => {
-    expect(GRAPH_GAP_Y).toBeGreaterThanOrEqual(64)
-    // The horizontal gutter stays at the dev value so 720px still fits four
-    // sibling columns at the readability floor.
+  it('keeps the canvas gutters at the dev baseline so fit scale and side space stay unchanged', () => {
+    // Enlarging the vertical pitch shrinks the auto-fit scale and widens the
+    // empty side gutters. The breathing-room fix lives in the tree only.
+    expect(GRAPH_GAP_Y).toBe(53)
     expect(GRAPH_GAP_X).toBe(28)
   })
 })

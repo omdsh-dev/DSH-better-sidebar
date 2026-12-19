@@ -90,11 +90,8 @@ export const GRAPH_TASK_H = NODE_TASK_H
  * column budget must agree, so the constant lives here, next to the geometry).
  */
 export const GRAPH_FIT_MIN_SCALE = 0.78
-/** Breathing room between depth rows (px pre-scale). The previous 53px pitch
- *  still read as tightly stacked cards; the extra vertical gap keeps each card
- *  its own object without changing the card geometry or the column budget. */
-export const GRAPH_GAP_Y = 64
 export const GRAPH_GAP_X = 28
+export const GRAPH_GAP_Y = 53
 export const GRAPH_PAD = 16
 /** The tallest row stride (the run card plus the vertical gutter). */
 export const GRAPH_ROW_STRIDE = GRAPH_NODE_H + GRAPH_GAP_Y
