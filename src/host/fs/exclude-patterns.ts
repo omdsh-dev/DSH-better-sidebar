@@ -38,6 +38,29 @@ export interface ExcludeMatcher extends ExcludeTest {
   readonly key: string
 }
 
+/** One normalized pattern specification passed to the optional native matcher. */
+export interface NativeExcludePattern {
+  readonly kind: 'name' | 'path' | 'suffix'
+  readonly body: string
+}
+
+/** Complete exclude specification passed to the optional native matcher. */
+export interface NativeExcludeSpec {
+  readonly root: string
+  readonly caseInsensitive: boolean
+  readonly patterns: readonly NativeExcludePattern[]
+}
+
+const nativeExcludeSpecs = new WeakMap<ExcludeTest, NativeExcludeSpec>()
+
+/**
+ * Retrieve the native-serializable exclude specification for a matcher built
+ * by {@link compileExcludePatterns}, or `undefined` for custom callables.
+ */
+export function nativeExcludeSpecOf(exclude: ExcludeTest | undefined): NativeExcludeSpec | undefined {
+  return exclude === undefined ? undefined : nativeExcludeSpecs.get(exclude)
+}
+
 /** One compiled pattern and the surface it claims. */
 interface CompiledPattern {
   /**
@@ -128,6 +151,8 @@ export function compileExcludePatterns(
   if (!Array.isArray(raw))
     return undefined
   const compiled: CompiledPattern[] = []
+  const nativePatterns: NativeExcludePattern[] = []
+  const caseInsensitive = platform === 'win32'
   for (const item of raw) {
     if (compiled.length >= EXCLUDE_PATTERN_LIMIT)
       break
@@ -136,8 +161,9 @@ export function compileExcludePatterns(
       continue
     compiled.push({
       kind: normalized.kind,
-      regex: globToRegExp(normalized.body, platform === 'win32'),
+      regex: globToRegExp(normalized.body, caseInsensitive),
     })
+    nativePatterns.push({ kind: normalized.kind, body: normalized.body })
   }
   if (compiled.length === 0)
     return undefined
@@ -179,5 +205,7 @@ export function compileExcludePatterns(
   // cwds match a given directory differently, so they must not share a cache
   // entry. NUL joins because no pattern body can contain one.
   const key = `${root}\0${compiled.map(pattern => `${pattern.kind}:${pattern.regex.source}:${pattern.regex.flags}`).join('\0')}`
-  return Object.assign(probe, { key })
+  const matcher = Object.assign(probe, { key })
+  nativeExcludeSpecs.set(matcher, { root, caseInsensitive, patterns: nativePatterns })
+  return matcher
 }

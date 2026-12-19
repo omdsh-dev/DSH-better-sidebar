@@ -45,14 +45,17 @@
  * semantics alone.
  */
 import type { Dirent } from 'node:fs'
+import type { NativeSearchResult } from '../native.ts'
 import type { ExcludeTest } from './exclude-patterns.ts'
 import { opendir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, sep } from 'node:path'
+import { getNativeAddon } from '../native.ts'
 import { SidebarError } from '../wire.ts'
+import { nativeExcludeSpecOf } from './exclude-patterns.ts'
 import { resolveTarget } from './path-security.ts'
 import { debugLog } from './search-debug.ts'
-import { runEngine, SKIP_DIR_NAMES, usableEngines } from './search-engines.ts'
+import { hasCustomEngineHooks, runEngine, SKIP_DIR_NAMES, usableEngines } from './search-engines.ts'
 
 /**
  * One search: the paths of the matching entries (root-relative,
@@ -199,12 +202,35 @@ function isDirectPathQuery(query: string): boolean {
  *  root keeps answering an empty result (callers that need `not-found` stat
  *  it first).
  */
+/** Convert a native search reply into `FsSearchResult`, rethrowing root EACCES/EPERM. */
+function unpackNativeSearchResult(root: string, result: NativeSearchResult): FsSearchResult {
+  if (result.rootPermissionError !== undefined) {
+    const { code, message } = result.rootPermissionError
+    const cause = Object.assign(new Error(message), { code })
+    throw new SidebarError('fs-error', `cannot search "${root}": ${message}`, 400, undefined, cause)
+  }
+  return { matches: result.matches, dirs: result.dirs, truncated: result.truncated }
+}
+
 export async function searchFilesPlain(root: string, query: string, opts: FsSearchOptions = {}): Promise<FsSearchResult> {
   const needle = query.trim().toLowerCase()
   if (needle === '')
     return { matches: [], dirs: [], truncated: false }
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
   const maxVisited = opts.maxVisited ?? DEFAULT_MAX_VISITED
+  const addon = getNativeAddon()
+  const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
+  if (addon !== undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
+    const nativeResult = await addon.searchFilesNative({
+      root,
+      query,
+      maxMatches,
+      maxVisited,
+      parallel: false,
+      exclude: excludeSpec,
+    })
+    return unpackNativeSearchResult(root, nativeResult)
+  }
   // Path-fragment matching folds the needle's '/' onto the platform's own
   // separator (Windows users paste both styles); POSIX backslashes inside
   // the needle stay literal name characters.
@@ -403,11 +429,45 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   // --fixed-strings has no --full-path; rg's globs match single segments),
   // so the walk's path matching is the single semantics for fragments.
   if (hasSeparator(needle)) {
+    const addon = getNativeAddon()
+    const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
+    if (addon !== undefined && opts.maxVisited === undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
+      const nativeResult = await addon.searchFilesNative({
+        root,
+        query: needle,
+        maxMatches: opts.maxMatches ?? DEFAULT_MAX_MATCHES,
+        maxVisited: DEFAULT_MAX_VISITED,
+        parallel: true,
+        exclude: excludeSpec,
+      })
+      const result = unpackNativeSearchResult(root, nativeResult)
+      debugLog(`[dsh-search] engine=native root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
+      return result
+    }
     const result = await searchFilesPlain(root, query, opts)
     debugLog(`[dsh-search] engine=plain root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
     return result
   }
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
+  // When the optional Rust N-API accelerator is loaded and no test seam has
+  // overridden the CLI engine hooks, search in-process without spawning fd/rg.
+  if (!hasCustomEngineHooks() && opts.maxVisited === undefined) {
+    const addon = getNativeAddon()
+    const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
+    if (addon !== undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
+      const nativeResult = await addon.searchFilesNative({
+        root,
+        query: needle,
+        maxMatches,
+        maxVisited: DEFAULT_MAX_VISITED,
+        parallel: true,
+        exclude: excludeSpec,
+      })
+      const result = unpackNativeSearchResult(root, nativeResult)
+      debugLog(`[dsh-search] engine=native root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
+      return result
+    }
+  }
   const isExcluded = opts.exclude === undefined
     ? undefined
     : engineExcludeProbe(root, opts.exclude)
