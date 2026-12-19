@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createElement, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
+import { DIRECTORY_CACHE_TTL_MS } from '../../src/shared/fs-batch.ts'
 import { useDirectoryWatch } from '../../src/client/explorer/use-dir-watch.ts'
 
 import { setupReactAct } from '../test-utils.ts'
@@ -46,6 +47,7 @@ class FakeSocket {
   }
 
   send(frame: string): void { this.sent.push(frame) }
+  disconnect(): void { this.close(); this.onclose?.() }
   close(): void { this.closed = true; this.readyState = 3 }
   /** The host's connection acknowledgement. */
   open(): void { this.readyState = FakeSocket.OPEN; this.onopen?.() }
@@ -197,6 +199,65 @@ describe('useDirectoryWatch', () => {
     act(() => { socket.open() })
     harness.unmount()
     expect(socket.closed).toBe(true)
+  })
+
+  it('refreshes the current expanded set once after an interrupted connection reopens', () => {
+    vi.useFakeTimers()
+    const onStale = vi.fn()
+    const harness = mountProbe(onStale)
+    try {
+      const first = harness.socket()
+      act(() => { first.open(); first.disconnect() })
+      harness.rerender(['/tmp/b'])
+      act(() => { vi.advanceTimersByTime(1000) })
+      const reopened = FakeSocket.instances[1]!
+      expect(onStale).not.toHaveBeenCalled()
+
+      act(() => { reopened.open() })
+      expect(reopened.frames()).toEqual([
+        { op: 'watch', path: '/tmp' },
+        { op: 'watch', path: '/tmp/b' },
+      ])
+      act(() => { vi.advanceTimersByTime(DIRECTORY_CACHE_TTL_MS - 1) })
+      expect(onStale).not.toHaveBeenCalled()
+      act(() => { vi.advanceTimersByTime(1) })
+      expect(onStale.mock.calls).toEqual([[['/tmp', '/tmp/b']]])
+
+      act(() => { first.frame({ dir: '/tmp/a' }) })
+      expect(onStale).toHaveBeenCalledTimes(1)
+    } finally {
+      harness.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('coalesces failed retries and cancels a pending refresh when parked', () => {
+    vi.useFakeTimers()
+    const onStale = vi.fn()
+    const harness = mountProbe(onStale)
+    try {
+      act(() => {
+        harness.socket().disconnect()
+        vi.advanceTimersByTime(1000)
+        FakeSocket.instances[1]!.disconnect()
+        vi.advanceTimersByTime(2000)
+        FakeSocket.instances[2]!.open()
+      })
+      harness.rerender(['/tmp/current'])
+      act(() => { vi.advanceTimersByTime(DIRECTORY_CACHE_TTL_MS) })
+      expect(onStale.mock.calls).toEqual([[['/tmp', '/tmp/current']]])
+      act(() => {
+        FakeSocket.instances[2]!.disconnect()
+        vi.advanceTimersByTime(1000)
+        FakeSocket.instances[3]!.open()
+      })
+      harness.rerender(['/tmp/current'], false)
+      act(() => { vi.advanceTimersByTime(DIRECTORY_CACHE_TTL_MS) })
+      expect(onStale).toHaveBeenCalledTimes(1)
+    } finally {
+      harness.unmount()
+      vi.useRealTimers()
+    }
   })
 
   it('opens no socket while parked, and a frame from the dropped one re-lists nothing', () => {
