@@ -66,6 +66,14 @@ describe('editor language mapping', () => {
     expect(languageKeyForExt('m')).toBeNull()
   })
 
+  it.each(['solver.F90', 'solver.F95'])('highlights Fortran keywords in %s', (file) => {
+    const mode = languageForPath(file)
+    const language = mode instanceof LanguageSupport
+? mode.language
+: mode
+    expect(language?.parser.parse('program solver').resolveInner(2).name).toBe('keyword')
+  })
+
   // 完备性回归门：switch case 与 FACTORIES 必须双向一一对应。①扩展清单
   // 从 lang.ts 源码的 `case 'xxx'` 正则派生、与下方手写 pairs 双向差集
   // （「加了 case 忘更新清单」在此暴露）；②每个 ext 的 key 逐条断言
@@ -156,6 +164,8 @@ describe('editor language mapping', () => {
       ['jl', 'julia'],
       ['pas', 'pascal'],
       ['vb', 'vb'],
+      ['f90', 'fortran'],
+['f95', 'fortran'],
       ['vhd', 'vhdl'],
       ['tex', 'stex'],
       ['mm', 'objectivecpp'],
