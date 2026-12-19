@@ -108,6 +108,7 @@ export function TabBar(props: {
   // position (the portaled Menu anchors there, following the git lens/FileTree).
   const [tabMenu, setTabMenu] = useState<{ tabId: string; x: number; y: number } | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [dragTabId, setDragTabId] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   // The context target's index in the render-time tab snapshot; -1 when the
   // tab disappeared since the menu opened (the menu hides then).
@@ -128,6 +129,23 @@ export function TabBar(props: {
     ? getTabRightActions(activeRightTab, paneId)
     : null
   const hasRightActions = rightActions !== null && rightActions !== undefined && rightActions !== false
+  const activeTabId = activeRightTab?.id
+  const placedPaneRef = useRef<string | null>(null)
+
+  // Keep the active chip inside the scrollport, gliding to it on a switch
+  // (the official sidebar strip does the same; a first placement jumps).
+  useEffect(() => {
+    const list = listRef.current
+    if (list === null || activeTabId === undefined) return
+    const chip = [...list.querySelectorAll<HTMLElement>('[role="tab"]')]
+      .find(node => node.getAttribute('aria-selected') === 'true')
+    if (chip === undefined || typeof chip.scrollIntoView !== 'function') return
+    const first = placedPaneRef.current !== paneId
+    placedPaneRef.current = paneId
+    const reduce = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    chip.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: first || reduce ? 'auto' : 'smooth' })
+  }, [activeTabId, tabs.length, paneId])
 
   // Middle-click close: the press target is recorded on middle mousedown
   // (preventDefaulted to disarm Chrome's middle-click autoscroll — its
@@ -182,7 +200,7 @@ export function TabBar(props: {
   }, [])
 
   useEffect(() => {
-    const clear = (): void => { setTabDragging(false); setDragOver(false) }
+    const clear = (): void => { setTabDragging(false); setDragOver(false); setDragTabId(null) }
     window.addEventListener('dragend', clear, true)
     window.addEventListener('drop', clear, true)
     window.addEventListener('blur', clear)
@@ -219,16 +237,17 @@ export function TabBar(props: {
         {tabs.map(tab => (
           <div
             key={tab.id}
-            className={clsx(css.tab, activeRightTab?.id === tab.id && css.tabActive)}
+            className={clsx(css.tab, activeRightTab?.id === tab.id && css.tabActive, dragTabId === tab.id && css.tabDragging)}
             role="presentation"
-            title={tab.title}
+            title={tab.path !== undefined && tab.path !== '' ? tab.path : tab.title}
             draggable
             onDragStart={(event) => {
+              setDragTabId(tab.id)
               setTabDragging(true)
               event.dataTransfer.setData(TAB_DRAG_TYPE, serializeDrag({ tabId: tab.id, paneId }))
               event.dataTransfer.effectAllowed = 'move'
             }}
-            onDragEnd={() => { setTabDragging(false); setDragOver(false) }}
+            onDragEnd={() => { setDragTabId(null); setTabDragging(false); setDragOver(false) }}
             onDragOver={(event) => { event.preventDefault(); event.stopPropagation() }}
             onDrop={(event) => {
               event.preventDefault()
@@ -281,22 +300,24 @@ export function TabBar(props: {
                 listRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus()
               }}
             >
-              {getTabIcon?.(tab) ?? null}
-              {getTabBadge?.(tab) ?? null}
-              <span className={css.tabTitle}>{tab.title}</span>
-              {isTabUnread?.(tab) === true
-                ? (
-                  <span
-                    className={css.tabUnreadDot}
-                    role="img"
-                    aria-label={t('tabUnread')}
-                    title={t('tabUnread')}
-                  />
-                )
-                : null}
+              <span className={css.tabContent}>
+                {getTabIcon?.(tab) ?? null}
+                {getTabBadge?.(tab) ?? null}
+                <span className={css.tabTitle}>{tab.title}</span>
+                {isTabUnread?.(tab) === true
+                  ? (
+                    <span
+                      className={css.tabUnreadDot}
+                      role="img"
+                      aria-label={t('tabUnread')}
+                      title={t('tabUnread')}
+                    />
+                  )
+                  : null}
+              </span>
             </button>
             <IconButton
-              size="sm"
+              size="xs"
               className={css.tabClose}
               label={t('close')}
               icon={<IconCloseFillRegular size={14} />}

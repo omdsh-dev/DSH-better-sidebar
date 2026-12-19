@@ -181,13 +181,13 @@ describe('bottom workbench vs host right-panel fullscreen', () => {
     expect(fullscreenRule, 'make it non-interactive').toMatch(/pointer-events:\s*none/)
     expect(fullscreenRule, 'hide it from view').toMatch(/visibility:\s*hidden/)
     // 主语是 body 上的**布尔标签**，不是 `body:has(...)`：后者对每一次 DOM 变更
-    // 都要重新求值（issue #1365）。标签的判据仍然是宿主的 panel 属性，
-    // 与旧规则的匹配条件逐字一致。
+    // 都要重新求值（issue #1365）。标签只镜像当前会话的全屏态。
     expect(stripComments(css)).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
     expect(stripComments(css), 'the :has() form must not come back').not.toContain('body:has(')
     expect(flagModule).toContain("data-sidebar-right-panel")
     expect(flagModule).toContain('="fullscreen"')
-    expect(shell).toContain('installRightPanelFullscreenFlag()')
+    expect(shell).toContain('installRightPanelFullscreenFlag(() => store.getSnapshot().sessionId)')
+    expect(shell).toContain('useEffect(() => { syncRightPanelFullscreen(sessionId) }, [sessionId])')
   })
 
   it('restores the original open state on exit by only changing visuals, never store state', () => {

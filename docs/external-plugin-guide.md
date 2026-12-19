@@ -717,6 +717,8 @@ const { value } = await res.json()   // 错误时 { ok: false, error: { code, me
 
 > **绝不写前导斜杠**（v0.25.0+，issue #753）：`fetch('/sidebar/api/…')` 与 `new URL('/sidebar/ws/…', base)` 会把请求钉在**源站根**。反代把 GUI 挂在子路径时（如 `https://host/dataops/proxy/3080/`），请求会甩掉前缀 → JSON API 404、懒加载 chunk 加载不出来、媒体/HTML 预览空白、WebSocket 1006；桌面壳下 `dsh-app://app/` 更是直接不可达。`hostRouteUrl()` 用宿主同款的传输基底（壳注入的 `__DSH_TRANSPORT__.streamBaseUrl` 优先，回落 `document.baseURI`）解析相对路径，并把前缀原样保留；`features` 含 `'hostRouteUrl'` 时可用，旧版本回退到自查 `document.baseURI`（但拿不到桌面壳的真实基底）。你自己的 HTTP/WS 路由同理：一律**相对路径 + 页面前缀**。
 
+> **远端配对页面：下载/预览这类「导航」URL 会自动带上 `/remote`**（尚未发布）：手机经 `@linxin666/dsh-remote-web-ui` 配对后，页面只有走它的 `/remote` 网关才能到达宿主——宿主的浏览器认证 cookie 与 authority 绑定，手机手里没有，裸 `/sidebar/*` 一律被插件自己的围栏（`connection.admit`）拒成 403。fetch / WebSocket / 资源 `src` 由该插件自行改写，但**导航**（下载锚点、`window.open`、预览 iframe）带不上设备凭据，只能靠 URL 自己点名通道。所以插件内置的导航类 URL（`downloadUrl`/`mediaUrl`、`archiveDownloadUrl`、`htmlUrl`）在该通道安装期间（页面存在 `__DSH_REMOTE_CHANNEL_BOOT__` 这个全局）会自动补 `/remote` 且不叠加；**`hostRouteUrl()` 刻意不加前缀**——被 fetch 的路由必须留在裸路径上，否则通道的 fetch 补丁既不会重写、也不会附上无 cookie 模式所需的 `x-dsh-remote-device`。`hostWebSocketUrl()` 同样不加：通道只注册了固定几条升级路由，名单外的 socket 加前缀只会把 403 换成 404。**结论不变：永远经这些助手拼路由，不要手写 `/sidebar/...`。**
+
 常用方法（完整清单见 `src/client/shell/api.ts`）：
 
 | 方法 | 说明 |
@@ -962,7 +964,8 @@ interface BetterSidebarService {
   /** 把插件自有 host 路由（如 `'sidebar/api/fs.read'`）解析成绝对 URL，
    *  保留反代子路径前缀（v0.25.0+，features 含 'hostRouteUrl'）。前导斜杠会被
    *  去掉——带着它就会甩掉前缀、钉到源站根；桌面壳的真实基底也由它给出。
-   *  详见 §6 的前缀安全说明。 */
+   *  这是 FETCH 用的解析；下载/预览等「导航」URL 走 `hostNavigationUrl()`，
+   *  它在远端配对页面上会自动补通道前缀 `/remote`。详见 §6 的前缀安全说明。 */
   hostRouteUrl(path: string): string
 }
 
@@ -1464,7 +1467,9 @@ ctx.effect(() =>
 )
 ```
 
-> ⚠️ **`toggles` 的 key 必须是本插件 `PrefsSchema` 的字段**（`PrefsSchema` 已并入本插件 Loader 行的 `Config`；内置键：`autoOpenSubagent` / `autoOpenJobs` / `tasksViewMode` / `tasksAutoFoldSettled` / `tasksAutoFoldBranches` / `tasksAutoFoldIdle` / `jobsAutoCollapse` / `mobileNoAutoOpen` / `mobileDefaultTree` / `agentOpenTools` / `editorExplorer` / `editorGitGutter` / `explorerExclude` / `customCss` / `htmlViewerNoSandbox` / `htmlViewerDefaultUnsafe` / `tabsEnabled` / `viewersEnabled` / `pluginSettings`；**已删除**：`workspaceFence`（v0.23.0，围栏整体移除，见 §8.1）/ `titleBarScheme` / `titleBarPresetId` / `titleBarCompat` / `titleBarStripPx`（titleBar 让位机制整体移除，见 §12.1）/ `agentTerminalTools` / `terminalShell` / `terminalShellArgs` / `terminalFontFamily` / `terminalFontSize` / `bottomPanelAutoTerminal` / `browserNoSandbox` / `browserAllowedLoopback` / 三个按协议分流的旧外链接管键）。**v0.12.0 起设置 seam 已开放**：你自己的设置走 `pluginToggles`（声明式行）或 `render`（自定义面板），值持久化在 `pluginSettings[id]`——不再需要本插件的 schema 字段，也不再被 seam 丢弃。值须 JSON 可序列化（行控件只产出 string/number/boolean；自定义面板自行负责）。
+> ⚠️ **`toggles` 的 key 必须是本插件 `PrefsSchema` 的字段**（`PrefsSchema` 已并入本插件 Loader 行的 `Config`；内置键：`autoOpenSubagent` / `autoOpenJobs` / `autoCollapseAfterIdle` / `tasksViewMode` / `tasksAutoFoldSettled` / `tasksAutoFoldBranches` / `tasksAutoFoldIdle` / `jobsAutoCollapse` / `mobileNoAutoOpen` / `mobileDefaultTree` / `agentOpenTools` / `editorExplorer` / `editorGitGutter` / `explorerExclude` / `customCss` / `htmlViewerNoSandbox` / `htmlViewerDefaultUnsafe` / `tabsEnabled` / `viewersEnabled` / `pluginSettings`；**已删除**：`workspaceFence`（v0.23.0，围栏整体移除，见 §8.1）/ `titleBarScheme` / `titleBarPresetId` / `titleBarCompat` / `titleBarStripPx`（titleBar 让位机制整体移除，见 §12.1）/ `agentTerminalTools` / `terminalShell` / `terminalShellArgs` / `terminalFontFamily` / `terminalFontSize` / `bottomPanelAutoTerminal` / `browserNoSandbox` / `browserAllowedLoopback` / 三个按协议分流的旧外链接管键）。**v0.12.0 起设置 seam 已开放**：你自己的设置走 `pluginToggles`（声明式行）或 `render`（自定义面板），值持久化在 `pluginSettings[id]`——不再需要本插件的 schema 字段，也不再被 seam 丢弃。值须 JSON 可序列化（行控件只产出 string/number/boolean；自定义面板自行负责）。
+
+「设置 → 侧边卡片 → 常规」提供默认关闭的 `autoCollapseAfterIdle`：仅当自动激活展开了原本折叠的当前会话侧栏时，在其子代理和后台任务全部结束并连续空闲 3 秒后收起侧栏，保留标签页；用户原本已展开的侧栏、窄屏停放、显式跳转均不会触发自动收起，宽限期内切到其他页面也不会收起；任务页移成浮窗或替换后也不收起原侧栏。空闲等待只跟随当前会话的活动状态，其他会话的推送不重置 3 秒计时。关闭开关、切换会话或卸载会取消等待；使用宿主现有 jobs 推送和会话快照，不增加轮询。
 
 任务管理卡片的原有齿轮还提供四个默认开启的布尔偏好：`tasksAutoFoldSettled` 仅自动折叠已结束且无子 Agent 的叶子任务；`tasksAutoFoldBranches` 仅在整条分支全部结束时聚合（含运行中后代的分支不自动折叠），此开关独立于叶子开关，关闭叶子折叠不影响全结束分支聚合；`tasksAutoFoldIdle` 在同一父级至少 3 个队友空闲时聚合（workflow 内沿用原有不设数量阈值的聚合规则，也受此开关控制）；`jobsAutoCollapse` 在 Agent 总数达到 8 时自动收起后台任务抽屉，仍保留手动展开/收起。它们沿用 `PrefsSchema` → Loader `Config` 的 volatile 设置路径，修改实时生效、不重挂插件；旧文档缺字段或客户端读到非布尔值时回退 `true`，显式 `false` 保留。
 

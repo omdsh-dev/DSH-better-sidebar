@@ -124,9 +124,10 @@ function mountSidebarWithEditor(): Mounted {
   }
 }
 
-/** The a.ts tab's close button (the seeded Files home tab also has one). */
+/** The a.ts tab's close button (the seeded Files home tab also has one; the
+ *  a.ts tab's tooltip now names its absolute path, so locate it by path). */
 function closeButton(container: HTMLDivElement): HTMLButtonElement {
-  const tabNode = Array.from(container.querySelectorAll('[title="a.ts"]'))
+  const tabNode = Array.from(container.querySelectorAll('[title="/tmp/a.ts"]'))
     .find(node => node.querySelector('button') !== null)
   const button = tabNode?.querySelector('button[aria-label="Close"], button[aria-label="关闭"]')
   if (button === undefined || button === null) throw new Error('close button not found')

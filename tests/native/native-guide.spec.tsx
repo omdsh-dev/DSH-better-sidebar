@@ -57,6 +57,11 @@ function entry(key: string, kind = key): NativeGuideEntry {
 /** The five cards most layout tests use. */
 const entries = ['a', 'b', 'c', 'd', 'e'].map(key => entry(key))
 
+const iconless: NativeGuideEntry = {
+  key: 'third::inspector', providerId: 'third', entryId: 'inspector', kind: 'inspector',
+  title: () => 'Session inspector',
+}
+
 /** Render one grid into HTML. */
 function htmlOf(props: {
   entries?: readonly NativeGuideEntry[]
@@ -148,9 +153,24 @@ describe('GuideGrid', () => {
     mounted.unmount()
   })
 
+  it('shows a decorative fallback on an iconless card and keeps the supplied icon on its neighbor', () => {
+    const grid = document.createElement('div')
+    grid.innerHTML = htmlOf({ entries: [iconless, entry('a')] })
+    expect(grid.querySelector('[data-sidebar-right-guide-entry="inspector"] [aria-hidden="true"] svg path')).not.toBeNull()
+    expect(grid.querySelector('[data-sidebar-right-guide-entry="a"] svg[data-icon="entry-a"]')?.getAttribute('width')).toBe('16')
+  })
+
+  it('shows the same fallback and supplied icon in the start-page settings list', () => {
+    const list = document.createElement('div')
+    list.innerHTML = renderToString(<GuideOrderList entries={[iconless, entry('a')]} hidden={{}} onMove={vi.fn()} onToggle={vi.fn()} />)
+    const rows = list.firstElementChild!.children
+    expect(rows[0]?.querySelector(':scope > [aria-hidden="true"] svg path')).toBeInstanceOf(SVGElement)
+    expect(rows[1]?.querySelector(':scope > [aria-hidden="true"] svg[data-icon="entry-a"]')?.getAttribute('width')).toBe('16')
+  })
+
   it('draws the More menu rows with an icon and a title', async () => {
     const mounted = renderRoot(createElement(GuideGrid, {
-      entries,
+      entries: [...entries, iconless],
       prefs: { ...SIDEBAR_PREFS_DEFAULTS, guideRows: 1 },
       width: 600,
       onOpen: () => {},
@@ -165,6 +185,8 @@ describe('GuideGrid', () => {
     const overflow = items.find(node => node.textContent?.includes('B'))
     expect(overflow).toBeDefined()
     expect(overflow?.querySelector('svg[data-icon]')).not.toBeNull()
+    const inspector = items.find(node => node.textContent === 'Session inspector')
+    expect(inspector?.querySelector('[aria-hidden="true"] svg path')).toBeInstanceOf(SVGElement)
     mounted.unmount()
   })
 
