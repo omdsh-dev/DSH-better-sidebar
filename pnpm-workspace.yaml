@@ -1,4 +1,8 @@
-minimumReleaseAgeExcludePrune: true
+packages:
+  - .
+
+overrides:
+  'katex': 0.18.2
 
 # The @deepseek-ai/* packages declare their dsh-* siblings as peerDependencies
 # (the DSH host bundle provides them all at mount time). This repo installs
@@ -12,12 +16,3 @@ minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - '@deepseek-ai/*'
   - '@huanlin/dsh-plugin-better-locale@0.1.0'
-
-trustPolicy: no-downgrade
-shellEmulator: true
-
-packages:
-  - .
-
-overrides:
-  katex: 0.18.2
