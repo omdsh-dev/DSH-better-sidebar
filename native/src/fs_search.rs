@@ -9,8 +9,16 @@ use napi::bindgen_prelude::{AsyncTask, Env, Result as NapiResult, Task};
 use napi_derive::napi;
 use rayon::prelude::*;
 
-use crate::exclude::{ExcludeMatcher, NativeExcludeSpec};
+use crate::exclude::{ExcludeMatcher, NativeExcludeSpec, RootRelation};
 use crate::fs_tree::cmp_utf16;
+
+/// Defensive recursion depth bound for directory walks (prevents stack overflow
+/// on bind-mount cycles or pathological directory trees across all OS stacks).
+const MAX_WALK_DEPTH: usize = 128;
+
+/// Flush interval for `visited` accounting inside a single directory in parallel search
+/// so a huge flat directory stops promptly at `max_visited`.
+const PARALLEL_VISITED_BATCH: usize = 256;
 
 /// Noise directory names excluded from file search (case-insensitive).
 /// Exact mirror of `SKIP_DIR_NAMES` in `src/host/fs/search-engines.ts`.
@@ -176,6 +184,29 @@ fn is_directory_entry(abs_path: &Path, is_dir: bool, is_symlink: bool) -> bool {
     fs::metadata(abs_path).map(|m| m.is_dir()).unwrap_or(false)
 }
 
+fn is_entry_excluded(
+    ex: &ExcludeMatcher,
+    relation: &RootRelation,
+    dir: &Path,
+    rel_path: Option<&str>,
+    name: &str,
+) -> bool {
+    match relation {
+        RootRelation::SameRoot => ex.is_excluded_rel(rel_path.unwrap_or(""), name),
+        RootRelation::Subdir(prefix) => {
+            ex.is_excluded_under_prefix(prefix, rel_path.unwrap_or(""), name)
+        }
+        RootRelation::Other => {
+            if !ex.needs_rel() {
+                ex.is_excluded_rel("", name)
+            } else {
+                let abs = dir.join(name);
+                ex.is_excluded(&abs.to_string_lossy(), name)
+            }
+        }
+    }
+}
+
 /// Deterministic DFS walk matching `searchFilesPlain` in `src/host/fs/fs-search.ts`.
 fn search_deterministic(
     root: &str,
@@ -190,15 +221,15 @@ fn search_deterministic(
         match_full_path: bool,
         max_matches: usize,
         max_visited: usize,
-        exclude: Option<&'a ExcludeMatcher>,
+        exclude: Option<(&'a ExcludeMatcher, RootRelation)>,
         matches: Vec<String>,
         dirs: Vec<String>,
         visited: usize,
         truncated: bool,
     }
 
-    fn walk(dir: &Path, rel_dir: &str, state: &mut State<'_>) {
-        if state.truncated {
+    fn walk(dir: &Path, rel_dir: &str, depth: usize, state: &mut State<'_>) {
+        if state.truncated || depth >= MAX_WALK_DEPTH {
             return;
         }
         let read_dir = match fs::read_dir(dir) {
@@ -246,8 +277,8 @@ fn search_deterministic(
                 None
             };
 
-            if let (Some(ex), Some(ref rel_path)) = (state.exclude, &rel_path_opt) {
-                if ex.is_excluded_rel(rel_path, &name) {
+            if let Some((ex, ref relation)) = state.exclude {
+                if is_entry_excluded(ex, relation, dir, rel_path_opt.as_deref(), &name) {
                     continue;
                 }
             }
@@ -267,6 +298,10 @@ fn search_deterministic(
             };
 
             if hit {
+                if state.max_matches == 0 {
+                    state.truncated = true;
+                    return;
+                }
                 let rel_path = rel_path_opt.take().unwrap_or_else(|| {
                     if rel_dir.is_empty() {
                         name.clone()
@@ -292,7 +327,7 @@ fn search_deterministic(
             }
             if is_dir && !is_symlink {
                 if let (Some(abs), Some(rel_path)) = (abs_path, rel_path_opt) {
-                    walk(&abs, &rel_path, state);
+                    walk(&abs, &rel_path, depth + 1, state);
                     if state.truncated {
                         return;
                     }
@@ -322,19 +357,20 @@ fn search_deterministic(
         };
     }
 
+    let exclude_state = exclude.map(|ex| (ex, ex.root_relation(root)));
     let mut state = State {
         matcher,
         match_full_path,
         max_matches,
         max_visited,
-        exclude,
+        exclude: exclude_state,
         matches: Vec::new(),
         dirs: Vec::new(),
         visited: 0,
         truncated: false,
     };
 
-    walk(root_path, "", &mut state);
+    walk(root_path, "", 0, &mut state);
     state.matches.sort_by(|a, b| cmp_utf16(a, b));
     state.dirs.sort_by(|a, b| cmp_utf16(a, b));
 
@@ -382,7 +418,7 @@ fn search_parallel(
         match_full_path: bool,
         max_matches: usize,
         max_visited: usize,
-        exclude: Option<&'a ExcludeMatcher>,
+        exclude: Option<(&'a ExcludeMatcher, RootRelation)>,
         visited: AtomicUsize,
         match_count: AtomicUsize,
         stopped: AtomicBool,
@@ -390,8 +426,8 @@ fn search_parallel(
         results: Mutex<(Vec<String>, Vec<String>)>,
     }
 
-    fn walk_par(dir: &Path, rel_dir: &str, shared: &Shared<'_>) {
-        if shared.stopped.load(Ordering::Relaxed) {
+    fn walk_par(dir: &Path, rel_dir: &str, depth: usize, shared: &Shared<'_>) {
+        if shared.stopped.load(Ordering::Relaxed) || depth >= MAX_WALK_DEPTH {
             return;
         }
         let read_dir = match fs::read_dir(dir) {
@@ -407,6 +443,19 @@ fn search_parallel(
         for item in read_dir {
             let Ok(entry) = item else { continue };
             local_visited += 1;
+            if local_visited >= PARALLEL_VISITED_BATCH {
+                let prev_visited = shared.visited.fetch_add(local_visited, Ordering::Relaxed);
+                let total = prev_visited + local_visited;
+                local_visited = 0;
+                if total > shared.max_visited {
+                    shared.truncated.store(true, Ordering::Relaxed);
+                    shared.stopped.store(true, Ordering::Relaxed);
+                    break;
+                }
+                if shared.stopped.load(Ordering::Relaxed) {
+                    break;
+                }
+            }
             let Ok(name) = entry.file_name().into_string() else {
                 continue;
             };
@@ -436,8 +485,8 @@ fn search_parallel(
                 None
             };
 
-            if let (Some(ex), Some(ref rel_path)) = (shared.exclude, &rel_path_opt) {
-                if ex.is_excluded_rel(rel_path, &name) {
+            if let Some((ex, ref relation)) = shared.exclude {
+                if is_entry_excluded(ex, relation, dir, rel_path_opt.as_deref(), &name) {
                     continue;
                 }
             }
@@ -457,6 +506,11 @@ fn search_parallel(
             };
 
             if hit {
+                if shared.max_matches == 0 {
+                    shared.truncated.store(true, Ordering::Relaxed);
+                    shared.stopped.store(true, Ordering::Relaxed);
+                    break;
+                }
                 let rel_path = rel_path_opt.take().unwrap_or_else(|| {
                     if rel_dir.is_empty() {
                         name.clone()
@@ -511,21 +565,22 @@ fn search_parallel(
 
         if subdirs.len() == 1 {
             if let Some((sub_path, sub_rel)) = subdirs.into_iter().next() {
-                walk_par(&sub_path, &sub_rel, shared);
+                walk_par(&sub_path, &sub_rel, depth + 1, shared);
             }
         } else {
             subdirs.into_par_iter().for_each(|(sub_path, sub_rel)| {
-                walk_par(&sub_path, &sub_rel, shared);
+                walk_par(&sub_path, &sub_rel, depth + 1, shared);
             });
         }
     }
 
+    let exclude_state = exclude.map(|ex| (ex, ex.root_relation(root)));
     let shared = Shared {
         matcher,
         match_full_path,
         max_matches,
         max_visited,
-        exclude,
+        exclude: exclude_state,
         visited: AtomicUsize::new(0),
         match_count: AtomicUsize::new(0),
         stopped: AtomicBool::new(false),
@@ -533,7 +588,7 @@ fn search_parallel(
         results: Mutex::new((Vec::new(), Vec::new())),
     };
 
-    walk_par(root_path, "", &shared);
+    crate::pool::install(|| walk_par(root_path, "", 0, &shared));
 
     let (mut matches, dirs_raw) = match shared.results.into_inner() {
         Ok(pair) => pair,
@@ -697,6 +752,81 @@ mod tests {
             assert_eq!(path_res.matches, vec!["docs/guide.md"]);
             assert!(!path_res.truncated);
         }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn handles_exclude_ancestor_root_zero_max_matches_and_flat_visited_cap() {
+        let dir = make_temp_dir("dsh-native-search-edge");
+        let sub = dir.join("packages").join("sub");
+        let _ = fs::create_dir_all(sub.join("secret"));
+        let _ = fs::write(sub.join("secret").join("hit.txt"), "s");
+        let _ = fs::write(sub.join("keep-hit.txt"), "k");
+
+        let spec = NativeExcludeSpec {
+            root: dir.to_string_lossy().to_string(),
+            case_insensitive: false,
+            patterns: vec![crate::exclude::NativeExcludePattern {
+                kind: "path".to_owned(),
+                body: "packages/sub/secret".to_owned(),
+            }],
+        };
+        let compiled = match ExcludeMatcher::compile(&spec) {
+            Ok(Some(m)) => m,
+            other => panic!("expected exclude matcher, got {other:?}"),
+        };
+
+        let sub_str = sub.to_string_lossy().to_string();
+        for parallel in [false, true] {
+            let res = search_files_sync(
+                &NativeSearchOptions {
+                    root: sub_str.clone(),
+                    query: "hit".to_owned(),
+                    max_matches: 100,
+                    max_visited: 100_000,
+                    parallel,
+                    exclude: None,
+                },
+                Some(&compiled),
+            );
+            assert_eq!(res.matches, vec!["keep-hit.txt"]);
+            assert!(!res.truncated);
+
+            let zero = search_files_sync(
+                &NativeSearchOptions {
+                    root: sub_str.clone(),
+                    query: "hit".to_owned(),
+                    max_matches: 0,
+                    max_visited: 100_000,
+                    parallel,
+                    exclude: None,
+                },
+                Some(&compiled),
+            );
+            assert!(zero.matches.is_empty());
+            assert!(zero.truncated);
+        }
+
+        // Flat directory exceeding max_visited in parallel mode stops and marks truncated.
+        let flat = dir.join("flat");
+        let _ = fs::create_dir_all(&flat);
+        for i in 0..600 {
+            let _ = fs::write(flat.join(format!("item-{i:04}.txt")), "x");
+        }
+        let flat_res = search_files_sync(
+            &NativeSearchOptions {
+                root: flat.to_string_lossy().to_string(),
+                query: "nomatch".to_owned(),
+                max_matches: 200,
+                max_visited: 300,
+                parallel: true,
+                exclude: None,
+            },
+            None,
+        );
+        assert!(flat_res.matches.is_empty());
+        assert!(flat_res.truncated);
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -3,6 +3,9 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use napi::bindgen_prelude::{AsyncTask, Env, Result as NapiResult, Task};
 use napi_derive::napi;
@@ -18,8 +21,39 @@ const GIT2_MAX_INDEX_ENTRIES: usize = 8_000;
 /// Maximum byte length of explicit pathspec arguments passed to `git diff --numstat`.
 const NUMSTAT_PATHSPEC_MAX_BYTES: usize = 8_000;
 
-/// Maximum stdout bytes accepted from a single `git` command (8 MiB, matching `git.ts`).
+/// Maximum stdout/stderr bytes accepted from a single `git` command (8 MiB, matching `git.ts`).
 const GIT_OUTPUT_MAX_BYTES: usize = 8 * 1024 * 1024;
+
+/// Maximum wall-clock duration for a single `git` subprocess (30 s, matching `git.ts`).
+const GIT_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Maximum size of `.gitattributes` / `.git/info/attributes` scanned for `filter=` directives.
+const GITATTRIBUTES_SCAN_MAX_BYTES: u64 = 64 * 1024;
+
+/// `GIT_INDEX_ENTRY_INTENT_TO_ADD` bit in `git2::IndexEntry::flags_extended` (libgit2 `index.h`).
+const GIT_INDEX_ENTRY_INTENT_TO_ADD: u16 = 1 << 13;
+
+/// Git environment overrides that redirect repository, index, or config resolution away
+/// from the checkout directory; when any are present, fall back to the Node CLI path.
+const GIT_ENV_OVERRIDES: &[&str] = &[
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+    "GIT_CEILING_DIRECTORIES",
+];
+
+fn has_git_env_overrides() -> bool {
+    GIT_ENV_OVERRIDES
+        .iter()
+        .any(|name| std::env::var_os(name).is_some())
+}
 
 /// Line-count summary for one side (staged or unstaged) of a Git status entry.
 #[napi(object)]
@@ -54,13 +88,28 @@ pub struct NativeGitStatus {
     pub truncated: bool,
 }
 
+/// Normalize a Windows `fs::canonicalize` path string (`\\?\C:\...` or `\\?\UNC\server\share\...`)
+/// to forward-slash form matching `git rev-parse --show-toplevel`.
+#[cfg(any(windows, test))]
+fn format_windows_canonical_str(raw: &str) -> String {
+    if let Some(after_verbatim) = raw.strip_prefix(r"\\?\") {
+        if after_verbatim.len() >= 4
+            && after_verbatim.is_char_boundary(4)
+            && after_verbatim[..4].eq_ignore_ascii_case(r"UNC\")
+        {
+            return format!("//{}", after_verbatim[4..].replace('\\', "/"));
+        }
+        return after_verbatim.replace('\\', "/");
+    }
+    raw.replace('\\', "/")
+}
+
 /// Normalize a canonicalized path to match `git rev-parse --show-toplevel` and JS `realpath`.
 fn format_canonical_path(path: &Path) -> String {
     let raw = path.to_string_lossy();
     #[cfg(windows)]
     {
-        let stripped = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
-        return stripped.replace('\\', "/");
+        format_windows_canonical_str(&raw)
     }
     #[cfg(not(windows))]
     {
@@ -160,7 +209,7 @@ pub fn discover_repo_roots_sync(
     max_depth: usize,
     limit: usize,
 ) -> Option<Vec<String>> {
-    if std::env::var_os("GIT_DIR").is_some() || std::env::var_os("GIT_WORK_TREE").is_some() {
+    if has_git_env_overrides() {
         return None;
     }
     let cwd_path = Path::new(cwd);
@@ -215,7 +264,7 @@ pub fn discover_repo_roots_sync(
         };
 
         let scanned: Vec<(bool, Vec<String>)> = if current_slice.len() >= 4 {
-            current_slice.par_iter().map(scan_dir).collect()
+            crate::pool::install(|| current_slice.par_iter().map(scan_dir).collect())
         } else {
             current_slice.iter().map(scan_dir).collect()
         };
@@ -330,25 +379,84 @@ fn collect_diff_line_counts(diff: &git2::Diff<'_>) -> HashMap<String, NativeGitL
     map
 }
 
-fn check_renames_enabled(repo: &git2::Repository) -> bool {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RenameMode {
+    Disabled,
+    Renames,
+    DelegateCli,
+}
+
+fn check_renames_mode(repo: &git2::Repository) -> RenameMode {
     let Ok(cfg) = repo.config() else {
-        return true;
+        return RenameMode::Renames;
     };
-    if let Ok(val) = cfg.get_bool("status.renames") {
-        return val;
+    for key in ["status.renames", "diff.renames"] {
+        if let Ok(raw) = cfg.get_string(key) {
+            let trimmed = raw.trim();
+            if trimmed.eq_ignore_ascii_case("copy") || trimmed.eq_ignore_ascii_case("copies") {
+                return RenameMode::DelegateCli;
+            }
+        }
+        if let Ok(val) = cfg.get_bool(key) {
+            return if val {
+                RenameMode::Renames
+            } else {
+                RenameMode::Disabled
+            };
+        }
     }
-    if let Ok(val) = cfg.get_bool("diff.renames") {
-        return val;
+    RenameMode::Renames
+}
+
+/// Whether a `.gitattributes` file declares clean/smudge filters (such as Git LFS)
+/// that `libgit2` does not execute externally.
+fn has_filter_directive_in_text(text: &str) -> bool {
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        // Attributes follow the path pattern separated by whitespace; look for `filter=<name>`
+        // (excluding `-filter` / `!filter`).
+        for token in trimmed.split_whitespace().skip(1) {
+            if let Some(rest) = token.strip_prefix("filter=") {
+                if !rest.is_empty() {
+                    return true;
+                }
+            }
+        }
     }
-    true
+    false
+}
+
+fn has_filter_attributes(root: &Path, git_dir: &Path) -> bool {
+    for path in [root.join(".gitattributes"), git_dir.join("info").join("attributes")] {
+        let Ok(meta) = fs::metadata(&path) else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        if meta.len() > GITATTRIBUTES_SCAN_MAX_BYTES {
+            // Very large attributes file: defer to system git rather than scanning blindly.
+            return true;
+        }
+        if let Ok(text) = fs::read_to_string(&path) {
+            if has_filter_directive_in_text(&text) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Upper bound on index file size (~8k entries) for fast-skipping `libgit2` open.
 const GIT2_MAX_INDEX_BYTES: u64 = 1024 * 1024;
 
 /// Fast in-process `libgit2` status implementation (zero subprocess spawns).
-/// Returns `None` if the repo uses unsupported extensions, has submodules, or exceeds
-/// `GIT2_MAX_INDEX_ENTRIES` so the caller transparently uses the Rust CLI path.
+/// Returns `None` if the repo uses unsupported extensions, has submodules, custom filters,
+/// intent-to-add entries, copy detection, or exceeds `GIT2_MAX_INDEX_ENTRIES` so the caller
+/// transparently uses the Rust CLI path.
 fn git_status_via_git2(
     root: &Path,
     git_dir: &Path,
@@ -359,6 +467,10 @@ fn git_status_via_git2(
     if root.join(".gitmodules").exists() {
         return None;
     }
+    // External clean/smudge filters (e.g. Git LFS) are not run by libgit2.
+    if has_filter_attributes(root, git_dir) {
+        return None;
+    }
     // Cheap stat gate so large monorepo indexes never pay `libgit2` open/parse cost.
     if let Ok(meta) = fs::metadata(git_dir.join("index")) {
         if meta.len() > GIT2_MAX_INDEX_BYTES {
@@ -367,8 +479,19 @@ fn git_status_via_git2(
     }
 
     let repo = git2::Repository::open(root).ok()?;
+    if repo.is_bare() {
+        return None;
+    }
     let index = repo.index().ok()?;
     if index.len() > GIT2_MAX_INDEX_ENTRIES {
+        return None;
+    }
+    // Intent-to-add (`git add -N`) entries have distinct porcelain v2 ` A` / unstaged-only
+    // semantics that libgit2 reports as `INDEX_NEW | WT_MODIFIED`; delegate to CLI.
+    if index
+        .iter()
+        .any(|entry| (entry.flags_extended & GIT_INDEX_ENTRY_INTENT_TO_ADD) != 0)
+    {
         return None;
     }
     drop(index);
@@ -422,7 +545,11 @@ fn git_status_via_git2(
         return None;
     }
 
-    let renames_enabled = check_renames_enabled(&repo);
+    let renames_enabled = match check_renames_mode(&repo) {
+        RenameMode::Disabled => false,
+        RenameMode::Renames => true,
+        RenameMode::DelegateCli => return None,
+    };
     let mut status_opts = git2::StatusOptions::new();
     status_opts
         .include_untracked(true)
@@ -435,9 +562,10 @@ fn git_status_via_git2(
     let statuses = repo.statuses(Some(&mut status_opts)).ok()?;
 
     for entry in statuses.iter() {
-        if entry.status().is_conflicted() {
-            // Unmerged paths use Git's combined-diff numstat semantics; delegate to the
-            // Rust CLI path so staged/unstaged line counts match `git diff --numstat`.
+        let st = entry.status();
+        if st.is_conflicted() || st.is_index_typechange() || st.is_wt_typechange() {
+            // Unmerged paths and typechanges use Git's combined/split-diff numstat semantics;
+            // delegate to the Rust CLI path so staged/unstaged line counts match `git diff --numstat`.
             return None;
         }
     }
@@ -576,7 +704,7 @@ fn git_status_via_git2(
     let entries = parsed_entries
         .into_iter()
         .map(|(path, xy, is_conflict)| {
-            let (staged, unstaged) = if is_conflict || xy == "??" {
+            let (staged, unstaged) = if is_conflict {
                 (None, None)
             } else {
                 (
@@ -638,15 +766,68 @@ fn run_git_bytes(
     }
 
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    let mut stdout_pipe = child
+    let stdout_pipe = child
         .stdout
         .take()
         .ok_or_else(|| "git stdout unavailable".to_owned())?;
     let stderr_pipe = child.stderr.take();
 
-    // Drain stderr on a helper thread so a verbose stderr never deadlocks the stdout pipe.
-    let stderr_handle = std::thread::spawn(move || -> Vec<u8> {
+    let kill_signal = Arc::new(AtomicBool::new(false));
+    let done_state = Arc::new((Mutex::new(0u8), Condvar::new()));
+
+    // Read stdout on a helper thread so the caller thread can enforce `GIT_COMMAND_TIMEOUT`
+    // and kill stalled processes cleanly on Linux, macOS, and Windows.
+    let stdout_kill = Arc::clone(&kill_signal);
+    let stdout_done = Arc::clone(&done_state);
+    let stdout_handle = std::thread::spawn(move || -> (Vec<u8>, bool, bool, Option<String>) {
+        let mut pipe = stdout_pipe;
+        let mut out = Vec::new();
+        let mut nul_count = 0usize;
+        let mut field_capped = false;
+        let mut byte_capped = false;
+        let mut read_err = None;
+        let mut chunk = [0u8; 32 * 1024];
+
+        loop {
+            match pipe.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => {
+                    if out.len() + n > GIT_OUTPUT_MAX_BYTES {
+                        byte_capped = true;
+                        stdout_kill.store(true, Ordering::Release);
+                        break;
+                    }
+                    out.extend_from_slice(&chunk[..n]);
+                    if let Some(cap) = max_nul_fields {
+                        nul_count += memchr::memchr_iter(0, &chunk[..n]).count();
+                        if nul_count >= cap {
+                            field_capped = true;
+                            stdout_kill.store(true, Ordering::Release);
+                            break;
+                        }
+                    }
+                }
+                Err(err) => {
+                    read_err = Some(err.to_string());
+                    stdout_kill.store(true, Ordering::Release);
+                    break;
+                }
+            }
+        }
+        drop(pipe);
+        if let Ok(mut finished) = stdout_done.0.lock() {
+            *finished = finished.saturating_add(1);
+            stdout_done.1.notify_all();
+        }
+        (out, field_capped, byte_capped, read_err)
+    });
+
+    // Drain stderr concurrently so verbose diagnostics never deadlock the stdout pipe.
+    let stderr_kill = Arc::clone(&kill_signal);
+    let stderr_done = Arc::clone(&done_state);
+    let stderr_handle = std::thread::spawn(move || -> (Vec<u8>, bool) {
         let mut buf = Vec::new();
+        let mut stderr_capped = false;
         if let Some(mut pipe) = stderr_pipe {
             let mut chunk = [0u8; 4096];
             while let Ok(n) = pipe.read(&mut chunk) {
@@ -654,44 +835,69 @@ fn run_git_bytes(
                     break;
                 }
                 if buf.len() + n > GIT_OUTPUT_MAX_BYTES {
+                    stderr_capped = true;
+                    stderr_kill.store(true, Ordering::Release);
                     break;
                 }
                 buf.extend_from_slice(&chunk[..n]);
             }
+            drop(pipe);
         }
-        buf
+        if let Ok(mut finished) = stderr_done.0.lock() {
+            *finished = finished.saturating_add(1);
+            stderr_done.1.notify_all();
+        }
+        (buf, stderr_capped)
     });
 
-    let mut out = Vec::new();
-    let mut nul_count = 0usize;
-    let mut field_capped = false;
-    let mut chunk = [0u8; 32 * 1024];
-
-    loop {
-        let n = stdout_pipe.read(&mut chunk).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        if out.len() + n > GIT_OUTPUT_MAX_BYTES {
-            let _ = child.kill();
-            let _ = child.wait();
-            let _ = stderr_handle.join();
-            return Err(format!("git output exceeded {GIT_OUTPUT_MAX_BYTES} bytes"));
-        }
-        out.extend_from_slice(&chunk[..n]);
-        if let Some(cap) = max_nul_fields {
-            nul_count += memchr::memchr_iter(0, &chunk[..n]).count();
-            if nul_count >= cap {
-                field_capped = true;
-                let _ = child.kill();
+    let deadline = Instant::now() + GIT_COMMAND_TIMEOUT;
+    let mut timed_out = false;
+    if let Ok(mut finished) = done_state.0.lock() {
+        while *finished < 2 && !kill_signal.load(Ordering::Acquire) {
+            let now = Instant::now();
+            if now >= deadline {
+                timed_out = true;
                 break;
+            }
+            let wait_for = deadline.saturating_duration_since(now);
+            match done_state.1.wait_timeout(finished, wait_for) {
+                Ok((guard, wait_res)) => {
+                    finished = guard;
+                    if wait_res.timed_out() && *finished < 2 && !kill_signal.load(Ordering::Acquire)
+                    {
+                        timed_out = true;
+                        break;
+                    }
+                }
+                Err(_) => break,
             }
         }
     }
 
-    drop(stdout_pipe);
+    if timed_out || kill_signal.load(Ordering::Acquire) {
+        let _ = child.kill();
+    }
     let status = child.wait().map_err(|e| e.to_string())?;
-    let stderr_bytes = stderr_handle.join().unwrap_or_default();
+    let (out, field_capped, byte_capped, read_err) =
+        stdout_handle.join().unwrap_or_else(|_| (Vec::new(), false, false, Some("stdout thread panicked".to_owned())));
+    let (stderr_bytes, stderr_capped) = stderr_handle.join().unwrap_or_default();
+
+    if timed_out {
+        return Err(format!(
+            "git {} timed out after {}ms",
+            args.first().copied().unwrap_or(""),
+            GIT_COMMAND_TIMEOUT.as_millis()
+        ));
+    }
+    if byte_capped {
+        return Err(format!("git output exceeded {GIT_OUTPUT_MAX_BYTES} bytes"));
+    }
+    if stderr_capped {
+        return Err(format!("git stderr exceeded {GIT_OUTPUT_MAX_BYTES} bytes"));
+    }
+    if let Some(err) = read_err {
+        return Err(err);
+    }
 
     if field_capped || status.success() {
         Ok(out)
@@ -946,7 +1152,8 @@ fn git_status_via_cli(
     limit: usize,
     operation: Option<String>,
 ) -> Option<NativeGitStatus> {
-    let max_nul_fields = (limit + 1) * 2;
+    // Allow up to 4 `# branch.*` header fields before the `(limit + 1) * 2` row budget.
+    let max_nul_fields = 4usize.saturating_add(limit.saturating_add(1).saturating_mul(2));
     let raw = run_git_with_ownership_retry(
         root,
         &[
@@ -1029,7 +1236,7 @@ fn git_status_via_cli(
 
 /// Core synchronous Git status entrypoint for one resolved repository root.
 pub fn git_status_sync(root: &str, limit: usize) -> Option<NativeGitStatus> {
-    if std::env::var_os("GIT_DIR").is_some() || std::env::var_os("GIT_WORK_TREE").is_some() {
+    if has_git_env_overrides() {
         return None;
     }
     let root_path = Path::new(root);
@@ -1144,5 +1351,31 @@ mod tests {
                 deletions: 0
             })
         );
+    }
+
+    #[test]
+    fn formats_windows_drive_and_unc_verbatim_paths() {
+        assert_eq!(
+            format_windows_canonical_str(r"\\?\C:\Users\dev\repo"),
+            "C:/Users/dev/repo"
+        );
+        assert_eq!(
+            format_windows_canonical_str(r"\\?\UNC\server\share\repo"),
+            "//server/share/repo"
+        );
+        assert_eq!(
+            format_windows_canonical_str(r"\\?\unc\wsl.localhost\Ubuntu\home\repo"),
+            "//wsl.localhost/Ubuntu/home/repo"
+        );
+        assert_eq!(
+            format_windows_canonical_str(r"C:\plain\path"),
+            "C:/plain/path"
+        );
+    }
+
+    #[test]
+    fn detects_filter_directives_in_gitattributes() {
+        assert!(has_filter_directive_in_text("*.bin filter=lfs diff=lfs merge=lfs -text\n"));
+        assert!(!has_filter_directive_in_text("# *.bin filter=lfs\n* text=auto\n*.png binary\n*.txt -filter\n"));
     }
 }

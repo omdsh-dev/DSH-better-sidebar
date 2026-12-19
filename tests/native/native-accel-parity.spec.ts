@@ -4,7 +4,7 @@
  * (`DSH_BETTER_SIDEBAR_DISABLE_NATIVE=1`) and asserts deep equality.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -345,5 +345,195 @@ describe.skipIf(!nativeAvailable)('native vs Node fallback parity', () => {
     expect(nodeHuge.truncated).toBe(true)
     expect(nativeHuge.entries).toHaveLength(2_000)
     expect(nodeHuge.entries).toHaveLength(2_000)
+  })
+
+  it('matches across adversarial fs-tree, fs-search, and exclude edge cases (UTF-8 char boundaries, ancestor exclude root, symlink cycles, non-UTF-8, non-finite limits)', async () => {
+    const root = makeTemp('dsh-parity-edge-fs-')
+
+    // Multi-byte UTF-8 directory name whose byte length intersects exclude.root length
+    // (regression for slice-on-non-char-boundary panic).
+    const excludeProj = compileExcludePatterns(['build/out'], join(root, 'proj'))
+    const cjkDir = join(root, '中文目录')
+    mkdirSync(cjkDir, { recursive: true })
+    writeFileSync(join(cjkDir, 'a.txt'), 'a')
+    invalidateDirectoryCache()
+    const cjkNative = await withNativeMode(true, () => listDirectory(cjkDir, 100, excludeProj))
+    invalidateDirectoryCache()
+    const cjkNode = await withNativeMode(false, () => listDirectory(cjkDir, 100, excludeProj))
+    expect(cjkNative).toEqual(cjkNode)
+
+    // exclude.root is an ancestor of search root: path-anchored patterns must still apply.
+    const subRoot = join(root, 'packages', 'sub')
+    mkdirSync(join(subRoot, 'secret'), { recursive: true })
+    writeFileSync(join(subRoot, 'secret', 'hit.txt'), 's')
+    writeFileSync(join(subRoot, 'keep-hit.txt'), 'k')
+    const ancestorExclude = compileExcludePatterns(['packages/sub/secret'], root)
+    expect(await withNativeMode(true, () => searchFilesPlain(subRoot, 'hit', { exclude: ancestorExclude })))
+      .toEqual(await withNativeMode(false, () => searchFilesPlain(subRoot, 'hit', { exclude: ancestorExclude })))
+    resetEngines()
+    const nativeSubDispatch = await withNativeMode(true, () => searchFiles(subRoot, 'hit', { exclude: ancestorExclude }))
+    setEngineHooks({ prober: async () => [] })
+    const nodeSubDispatch = await withNativeMode(false, () => searchFiles(subRoot, 'hit', { exclude: ancestorExclude }))
+    expect(nativeSubDispatch).toEqual(nodeSubDispatch)
+
+    // Non-finite and zero limits fall back / bound safely without N-API TypeError.
+    invalidateDirectoryCache()
+    expect(await withNativeMode(true, () => listDirectory(cjkDir, 0)))
+      .toEqual(await withNativeMode(false, () => listDirectory(cjkDir, 0)))
+    invalidateDirectoryCache()
+    expect(await withNativeMode(true, () => listDirectory(cjkDir, Infinity)))
+      .toEqual(await withNativeMode(false, () => listDirectory(cjkDir, Infinity)))
+    expect(await withNativeMode(true, () => searchFilesPlain(subRoot, 'hit', { maxMatches: Infinity })))
+      .toEqual(await withNativeMode(false, () => searchFilesPlain(subRoot, 'hit', { maxMatches: Infinity })))
+
+    // Symlink cycles must never loop or crash in either listDirectory or searchFilesPlain.
+    if (canSymlink) {
+      const cyc = join(root, 'cycles')
+      mkdirSync(cyc)
+      symlinkSync('b', join(cyc, 'a'))
+      symlinkSync('a', join(cyc, 'b'))
+      symlinkSync('.', join(cyc, 'self'))
+      invalidateDirectoryCache()
+      expect(await withNativeMode(true, () => listDirectory(cyc, 100)))
+        .toEqual(await withNativeMode(false, () => listDirectory(cyc, 100)))
+      expect(await withNativeMode(true, () => searchFilesPlain(cyc, 'a')))
+        .toEqual(await withNativeMode(false, () => searchFilesPlain(cyc, 'a')))
+    }
+
+    // Non-UTF-8 filenames on Linux must fall back cleanly to Node instead of throwing fs-error.
+    if (process.platform === 'linux') {
+      const nonUtf8Dir = join(root, 'non-utf8')
+      mkdirSync(nonUtf8Dir)
+      writeFileSync(join(nonUtf8Dir, 'good.txt'), 'ok')
+      writeFileSync(Buffer.concat([Buffer.from(`${nonUtf8Dir}/bad-`), Buffer.from([0xff, 0xfe]), Buffer.from('.txt')]), 'bad')
+      invalidateDirectoryCache()
+      const nativeNonUtf8 = await withNativeMode(true, () => listDirectory(nonUtf8Dir, 100))
+      invalidateDirectoryCache()
+      const nodeNonUtf8 = await withNativeMode(false, () => listDirectory(nonUtf8Dir, 100))
+      expect(nativeNonUtf8).toEqual(nodeNonUtf8)
+    }
+  })
+
+  it('matches across adversarial git status edge cases (rm --cached, add -N, typechange, worktree, submodule, CRLF, special filenames, filter attributes, bare/dot-git)', async () => {
+    const scratch = makeTemp('dsh-parity-edge-git-')
+    const assertStatusParity = async (label: string, target: string): Promise<void> => {
+      const nativeRes = await withNativeMode(true, () => status(target))
+      const nodeRes = await withNativeMode(false, () => status(target))
+      expect(nativeRes, label).toEqual(nodeRes)
+    }
+
+    // 1. git rm --cached (emits both D  and ??)
+    const rCached = join(scratch, 'rm-cached')
+    mkdirSync(rCached)
+    runGitSync(rCached, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(rCached, 'a.txt'), 'line1\nline2\n')
+    runGitSync(rCached, ['add', 'a.txt'])
+    runGitSync(rCached, ['commit', '-q', '-m', 'init'])
+    runGitSync(rCached, ['rm', '--cached', '-q', 'a.txt'])
+    await assertStatusParity('git rm --cached', rCached)
+
+    // 2. git add -N (intent-to-add)
+    const rIta = join(scratch, 'ita')
+    mkdirSync(rIta)
+    runGitSync(rIta, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(rIta, 'base.txt'), 'base\n')
+    runGitSync(rIta, ['add', 'base.txt'])
+    runGitSync(rIta, ['commit', '-q', '-m', 'init'])
+    writeFileSync(join(rIta, 'ita.txt'), 'hello\nworld\n')
+    runGitSync(rIta, ['add', '-N', 'ita.txt'])
+    await assertStatusParity('git add -N', rIta)
+
+    // 3. Typechange (file <-> symlink, unstaged & staged)
+    if (canSymlink) {
+      const rTc = join(scratch, 'typechange')
+      mkdirSync(rTc)
+      runGitSync(rTc, ['init', '-q', '-b', 'main'])
+      writeFileSync(join(rTc, 'target.txt'), 't\n')
+      writeFileSync(join(rTc, 'tc.txt'), 'old1\nold2\n')
+      symlinkSync('target.txt', join(rTc, 'sym.txt'))
+      runGitSync(rTc, ['add', '.'])
+      runGitSync(rTc, ['commit', '-q', '-m', 'init'])
+      unlinkSync(join(rTc, 'tc.txt'))
+      symlinkSync('target.txt', join(rTc, 'tc.txt'))
+      unlinkSync(join(rTc, 'sym.txt'))
+      writeFileSync(join(rTc, 'sym.txt'), 'now\na\nregular\nfile\n')
+      await assertStatusParity('typechange unstaged', rTc)
+      runGitSync(rTc, ['add', 'tc.txt', 'sym.txt'])
+      await assertStatusParity('typechange staged', rTc)
+    }
+
+    // 4. Linked worktree, gone upstream, embedded untracked repo, mode-only chmod, special names
+    const rMain = join(scratch, 'main-repo')
+    const rBare = join(scratch, 'bare-remote.git')
+    mkdirSync(rMain)
+    mkdirSync(rBare)
+    runGitSync(rBare, ['init', '-q', '--bare'])
+    runGitSync(rMain, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(rMain, 'x.txt'), 'x\n')
+    writeFileSync(join(rMain, 'run.sh'), '#!/bin/sh\n')
+    runGitSync(rMain, ['add', '.'])
+    runGitSync(rMain, ['commit', '-q', '-m', 'init'])
+    runGitSync(rMain, ['remote', 'add', 'origin', rBare])
+    runGitSync(rMain, ['push', '-q', '-u', 'origin', 'main'])
+    runGitSync(rMain, ['update-ref', '-d', 'refs/remotes/origin/main'])
+    await assertStatusParity('gone upstream tracking ref', rMain)
+
+    const wtDir = join(scratch, 'linked-wt')
+    runGitSync(rMain, ['worktree', 'add', '-q', '-b', 'wt-branch', wtDir])
+    writeFileSync(join(wtDir, 'x.txt'), 'x\nedited\n')
+    await assertStatusParity('linked worktree status', wtDir)
+
+    const embedded = join(rMain, 'embedded')
+    mkdirSync(embedded)
+    runGitSync(embedded, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(embedded, 'inner.txt'), 'i\n')
+    if (process.platform !== 'win32') chmodSync(join(rMain, 'run.sh'), 0o755)
+    writeFileSync(join(rMain, '-dash [1] 中文.txt'), 'special\n')
+    runGitSync(rMain, ['add', '--', '-dash [1] 中文.txt'])
+    await assertStatusParity('embedded repo + mode change + special filename', rMain)
+
+    // Bare repo and inside .git administrative directory
+    await assertStatusParity('bare repo', rBare)
+    await assertStatusParity('inside .git dir', join(rMain, '.git'))
+
+    // Symlinked cwd pointing to a repo
+    if (canSymlink) {
+      const symCwd = join(scratch, 'sym-wt')
+      symlinkSync(wtDir, symCwd)
+      await assertStatusParity('symlinked cwd status', symCwd)
+    }
+
+    // 5. CRLF + core.autocrlf=true and .gitattributes filter=
+    const rCrlf = join(scratch, 'crlf')
+    mkdirSync(rCrlf)
+    runGitSync(rCrlf, ['init', '-q', '-b', 'main'])
+    runGitSync(rCrlf, ['config', 'core.autocrlf', 'true'])
+    writeFileSync(join(rCrlf, '.gitattributes'), '*.dat filter=custom\n')
+    writeFileSync(join(rCrlf, 'win.txt'), 'a\r\nb\r\n')
+    writeFileSync(join(rCrlf, 'a.dat'), 'one\n')
+    runGitSync(rCrlf, ['add', '.'])
+    runGitSync(rCrlf, ['commit', '-q', '-m', 'init'])
+    writeFileSync(join(rCrlf, 'win.txt'), 'a\r\nb\r\nc\r\n')
+    writeFileSync(join(rCrlf, 'a.dat'), 'one\ntwo\n')
+    await assertStatusParity('CRLF + .gitattributes filter=', rCrlf)
+
+    // 6. Submodule (.gitmodules)
+    const rSubSrc = join(scratch, 'sub-src')
+    mkdirSync(rSubSrc)
+    runGitSync(rSubSrc, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(rSubSrc, 's.txt'), 's\n')
+    runGitSync(rSubSrc, ['add', '.'])
+    runGitSync(rSubSrc, ['commit', '-q', '-m', 'sub'])
+    const rParent = join(scratch, 'sub-parent')
+    mkdirSync(rParent)
+    runGitSync(rParent, ['init', '-q', '-b', 'main'])
+    writeFileSync(join(rParent, 'm.txt'), 'm\n')
+    runGitSync(rParent, ['add', '.'])
+    runGitSync(rParent, ['commit', '-q', '-m', 'main'])
+    runGitSync(rParent, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', rSubSrc, 'deps/sub'])
+    await assertStatusParity('submodule staged', rParent)
+    runGitSync(rParent, ['commit', '-q', '-m', 'add sub'])
+    writeFileSync(join(rParent, 'deps', 'sub', 's.txt'), 'dirty\n')
+    await assertStatusParity('submodule dirty', rParent)
   })
 })

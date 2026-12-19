@@ -202,6 +202,11 @@ function isDirectPathQuery(query: string): boolean {
  *  root keeps answering an empty result (callers that need `not-found` stat
  *  it first).
  */
+/** Whether a numeric budget can be passed losslessly across N-API as `u32`. */
+function isValidNativeU32(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0 && value <= 0xffff_ffff
+}
+
 /** Convert a native search reply into `FsSearchResult`, rethrowing root EACCES/EPERM. */
 function unpackNativeSearchResult(root: string, result: NativeSearchResult): FsSearchResult {
   if (result.rootPermissionError !== undefined) {
@@ -220,7 +225,12 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
   const maxVisited = opts.maxVisited ?? DEFAULT_MAX_VISITED
   const addon = getNativeAddon()
   const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
-  if (addon !== undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
+  if (
+    addon !== undefined
+    && isValidNativeU32(maxMatches)
+    && isValidNativeU32(maxVisited)
+    && (opts.exclude === undefined || excludeSpec !== undefined)
+  ) {
     const nativeResult = await addon.searchFilesNative({
       root,
       query,
@@ -430,12 +440,18 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   // so the walk's path matching is the single semantics for fragments.
   if (hasSeparator(needle)) {
     const addon = getNativeAddon()
+    const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
     const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
-    if (addon !== undefined && opts.maxVisited === undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {
+    if (
+      addon !== undefined
+      && opts.maxVisited === undefined
+      && isValidNativeU32(maxMatches)
+      && (opts.exclude === undefined || excludeSpec !== undefined)
+    ) {
       const nativeResult = await addon.searchFilesNative({
         root,
         query: needle,
-        maxMatches: opts.maxMatches ?? DEFAULT_MAX_MATCHES,
+        maxMatches,
         maxVisited: DEFAULT_MAX_VISITED,
         parallel: true,
         exclude: excludeSpec,
@@ -451,7 +467,7 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
   // When the optional Rust N-API accelerator is loaded and no test seam has
   // overridden the CLI engine hooks, search in-process without spawning fd/rg.
-  if (!hasCustomEngineHooks() && opts.maxVisited === undefined) {
+  if (!hasCustomEngineHooks() && opts.maxVisited === undefined && isValidNativeU32(maxMatches)) {
     const addon = getNativeAddon()
     const excludeSpec = opts.exclude === undefined ? undefined : nativeExcludeSpecOf(opts.exclude)
     if (addon !== undefined && (opts.exclude === undefined || excludeSpec !== undefined)) {

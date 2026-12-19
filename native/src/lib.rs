@@ -2,6 +2,7 @@ mod exclude;
 mod fs_search;
 mod fs_tree;
 mod git_status;
+mod pool;
 
 #[napi_derive::module_init]
 fn init_bounded_tokio_runtime() {

@@ -89,6 +89,11 @@ fn has_singleton_child(dir: &str, exclude: Option<&ExcludeMatcher>) -> bool {
         Err(_) => return false,
     };
     let sep = MAIN_SEPARATOR;
+    let dir_prefix = if dir.ends_with(sep) {
+        dir.to_owned()
+    } else {
+        format!("{dir}{sep}")
+    };
     let mut only_is_symlink: Option<bool> = None;
 
     for entry_res in entries {
@@ -104,7 +109,9 @@ fn has_singleton_child(dir: &str, exclude: Option<&ExcludeMatcher>) -> bool {
             continue;
         }
         if let Some(matcher) = exclude {
-            let full = format!("{dir}{sep}{name}");
+            let mut full = String::with_capacity(dir_prefix.len() + name.len());
+            full.push_str(&dir_prefix);
+            full.push_str(&name);
             if matcher.is_excluded(&full, &name) {
                 continue;
             }
@@ -216,13 +223,15 @@ pub fn list_directory_sync(
         .collect();
 
     if symlink_indices.len() >= PARALLEL_PROBE_THRESHOLD {
-        let probed: Vec<(usize, Option<bool>)> = symlink_indices
-            .par_iter()
-            .map(|&idx| {
-                let target_is_dir = fs::metadata(&rows[idx].path).ok().map(|m| m.is_dir());
-                (idx, target_is_dir)
-            })
-            .collect();
+        let probed: Vec<(usize, Option<bool>)> = crate::pool::install(|| {
+            symlink_indices
+                .par_iter()
+                .map(|&idx| {
+                    let target_is_dir = fs::metadata(&rows[idx].path).ok().map(|m| m.is_dir());
+                    (idx, target_is_dir)
+                })
+                .collect()
+        });
         for (idx, target_is_dir) in probed {
             if let Some(row) = rows.get_mut(idx) {
                 match target_is_dir {
@@ -262,10 +271,12 @@ pub fn list_directory_sync(
             .collect();
 
         if compact_indices.len() >= PARALLEL_PROBE_THRESHOLD {
-            let results: Vec<(usize, bool)> = compact_indices
-                .par_iter()
-                .map(|&idx| (idx, has_singleton_child(&rows[idx].path, exclude)))
-                .collect();
+            let results: Vec<(usize, bool)> = crate::pool::install(|| {
+                compact_indices
+                    .par_iter()
+                    .map(|&idx| (idx, has_singleton_child(&rows[idx].path, exclude)))
+                    .collect()
+            });
             for (idx, is_compact) in results {
                 if is_compact {
                     if let Some(row) = rows.get_mut(idx) {

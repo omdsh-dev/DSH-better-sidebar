@@ -18,7 +18,10 @@ const libName = process.platform === 'win32'
     ? 'libdsh_better_sidebar_native.dylib'
     : 'libdsh_better_sidebar_native.so'
 
-const builtPath = resolve(nativeDir, 'target', 'release', libName)
+const targetDir = process.env.CARGO_TARGET_DIR
+  ? resolve(nativeDir, process.env.CARGO_TARGET_DIR)
+  : resolve(nativeDir, 'target')
+const builtPath = resolve(targetDir, 'release', libName)
 if (!existsSync(builtPath)) {
   throw new Error(`Expected built native library at ${builtPath}`)
 }

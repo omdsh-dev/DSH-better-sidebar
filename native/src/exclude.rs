@@ -33,6 +33,17 @@ struct CompiledPattern {
     regex: Regex,
 }
 
+/// Relationship between a caller's traversal directory and `ExcludeMatcher`'s root.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RootRelation {
+    /// Traversal root equals `exclude.root`: root-relative paths match `exclude.root` directly.
+    SameRoot,
+    /// Traversal root is a subdirectory under `exclude.root` at the given `'/'`-separated prefix.
+    Subdir(String),
+    /// Traversal root is outside (or an ancestor of) `exclude.root`: resolve against full paths.
+    Other,
+}
+
 /// Compiled native exclude matcher matching `src/host/fs/exclude-patterns.ts`.
 #[derive(Clone, Debug)]
 pub struct ExcludeMatcher {
@@ -61,13 +72,32 @@ impl ExcludeMatcher {
             return Ok(None);
         }
         let needs_rel = compiled.iter().any(|p| p.kind != PatternKind::Name);
-        let root_norm = normalize_root_for_rel(&spec.root);
+        let root_norm = normalize_path_lexical(&spec.root, cfg!(windows));
         Ok(Some(Self {
             root_norm,
             case_insensitive: spec.case_insensitive,
             needs_rel,
             patterns: compiled,
         }))
+    }
+
+    /// Whether any pattern requires a root-relative path (`path` or `suffix`).
+    pub fn needs_rel(&self) -> bool {
+        self.needs_rel
+    }
+
+    /// Classify `traversal_root` relative to this matcher's configured root.
+    pub fn root_relation(&self, traversal_root: &str) -> RootRelation {
+        match relative_to_root(
+            &self.root_norm,
+            traversal_root,
+            self.case_insensitive,
+            cfg!(windows),
+        ) {
+            Some(rel) if rel.is_empty() => RootRelation::SameRoot,
+            Some(rel) => RootRelation::Subdir(rel),
+            None => RootRelation::Other,
+        }
     }
 
     /// Test whether `entry_path` (with basename `name`) matches any exclude pattern.
@@ -85,7 +115,12 @@ impl ExcludeMatcher {
                         continue;
                     }
                     let rel = rel_cached.get_or_insert_with(|| {
-                        relative_to_root(&self.root_norm, entry_path, self.case_insensitive)
+                        relative_to_root(
+                            &self.root_norm,
+                            entry_path,
+                            self.case_insensitive,
+                            cfg!(windows),
+                        )
                     });
                     if let Some(rel_str) = rel.as_deref() {
                         if !rel_str.is_empty() && pattern.regex.is_match(rel_str) {
@@ -101,7 +136,12 @@ impl ExcludeMatcher {
                         continue;
                     }
                     let rel = rel_cached.get_or_insert_with(|| {
-                        relative_to_root(&self.root_norm, entry_path, self.case_insensitive)
+                        relative_to_root(
+                            &self.root_norm,
+                            entry_path,
+                            self.case_insensitive,
+                            cfg!(windows),
+                        )
                     });
                     if let Some(rel_str) = rel.as_deref() {
                         if !rel_str.is_empty() && matches_suffix_runs(&pattern.regex, rel_str) {
@@ -114,8 +154,8 @@ impl ExcludeMatcher {
         false
     }
 
-    /// Fast-path test when the caller already has the root-relative `'/'`-separated path
-    /// (for example during recursive search under `root`).
+    /// Fast-path test when the caller already has the `exclude.root`-relative `'/'`-separated
+    /// path (for example during recursive search under `root`).
     pub fn is_excluded_rel(&self, rel_path: &str, name: &str) -> bool {
         for pattern in &self.patterns {
             match pattern.kind {
@@ -140,6 +180,17 @@ impl ExcludeMatcher {
             }
         }
         false
+    }
+
+    /// Fast-path test when traversing a subdirectory (`prefix`) under `exclude.root`.
+    pub fn is_excluded_under_prefix(&self, prefix: &str, rel_path: &str, name: &str) -> bool {
+        let mut full_rel = String::with_capacity(prefix.len() + 1 + rel_path.len());
+        full_rel.push_str(prefix);
+        if !rel_path.is_empty() {
+            full_rel.push('/');
+            full_rel.push_str(rel_path);
+        }
+        self.is_excluded_rel(&full_rel, name)
     }
 }
 
@@ -200,64 +251,103 @@ fn glob_to_regex(body: &str, case_insensitive: bool) -> Result<Regex, String> {
     Regex::new(&out).map_err(|err| err.to_string())
 }
 
-fn normalize_root_for_rel(root: &str) -> String {
-    let unified = if cfg!(windows) {
-        root.replace('\\', "/")
-    } else {
-        root.to_owned()
-    };
-    let trimmed = unified.trim_end_matches('/');
-    if trimmed.is_empty() && unified.starts_with('/') {
-        "/".to_owned()
-    } else {
-        trimmed.to_owned()
+/// Lexically normalize separators for prefix-based relative path computation.
+/// Collapses duplicate slashes while preserving a leading `"//"` UNC prefix when
+/// `unify_backslashes` is enabled (Windows).
+fn normalize_path_lexical(path: &str, unify_backslashes: bool) -> String {
+    let mut out = String::with_capacity(path.len());
+    let mut prev_slash = false;
+    let mut chars = path.chars().peekable();
+
+    // Preserve Windows UNC leading `\\` or `//` as `//`.
+    if unify_backslashes {
+        let mut leading_slashes = 0usize;
+        while let Some(&ch) = chars.peek() {
+            if ch == '/' || ch == '\\' {
+                chars.next();
+                leading_slashes += 1;
+            } else {
+                break;
+            }
+        }
+        if leading_slashes >= 2 {
+            out.push_str("//");
+            prev_slash = true;
+        } else if leading_slashes == 1 {
+            out.push('/');
+            prev_slash = true;
+        }
     }
+
+    for ch in chars {
+        let mapped = if unify_backslashes && ch == '\\' {
+            '/'
+        } else {
+            ch
+        };
+        if mapped == '/' {
+            if !prev_slash {
+                out.push('/');
+                prev_slash = true;
+            }
+        } else {
+            out.push(mapped);
+            prev_slash = false;
+        }
+    }
+
+    // Trim trailing slashes unless the entire path is `/` or `//`.
+    while out.len() > 1 && out.ends_with('/') && !(unify_backslashes && out == "//") {
+        out.pop();
+    }
+    out
 }
 
 /// Compute the `'/'`-separated relative path of `entry_path` under `root_norm`.
 /// Returns `None` if `entry_path` is outside `root_norm` (i.e. `path.relative` starts with `..`).
-fn relative_to_root(root_norm: &str, entry_path: &str, case_insensitive: bool) -> Option<String> {
-    let entry_owned;
-    let entry = if cfg!(windows) && entry_path.contains('\\') {
-        entry_owned = entry_path.replace('\\', "/");
-        entry_owned.as_str()
-    } else {
-        entry_path
-    };
-    let entry_trimmed = if entry.len() > 1 {
-        entry.trim_end_matches('/')
-    } else {
-        entry
-    };
+fn relative_to_root(
+    root_norm: &str,
+    entry_path: &str,
+    case_insensitive: bool,
+    unify_backslashes: bool,
+) -> Option<String> {
+    let entry_norm = normalize_path_lexical(entry_path, unify_backslashes);
 
     if root_norm == "/" {
-        if let Some(rest) = entry_trimmed.strip_prefix('/') {
+        if entry_norm == "/" {
+            return Some(String::new());
+        }
+        if let Some(rest) = entry_norm.strip_prefix('/') {
             return Some(rest.to_owned());
         }
         return None;
     }
 
-    if entry_trimmed.len() == root_norm.len() {
+    if entry_norm.len() == root_norm.len() {
         let eq = if case_insensitive {
-            entry_trimmed.eq_ignore_ascii_case(root_norm)
+            entry_norm.eq_ignore_ascii_case(root_norm)
         } else {
-            entry_trimmed == root_norm
+            entry_norm == root_norm
         };
-        if eq {
-            return Some(String::new());
-        }
-        return None;
+        return eq.then(String::new);
     }
 
-    if entry_trimmed.len() > root_norm.len() {
-        let prefix = &entry_trimmed[..root_norm.len()];
+    // Checking the ASCII `'/'` byte at `root_norm.len()` first guarantees a valid
+    // UTF-8 char boundary (`b'/'` is never a UTF-8 continuation byte) and prevents
+    // any slice panic when `entry_norm` has multi-byte UTF-8 characters spanning
+    // `root_norm.len()`.
+    if entry_norm.len() > root_norm.len()
+        && entry_norm.as_bytes().get(root_norm.len()) == Some(&b'/')
+        && entry_norm.is_char_boundary(root_norm.len())
+    {
+        let prefix = &entry_norm[..root_norm.len()];
         let eq = if case_insensitive {
             prefix.eq_ignore_ascii_case(root_norm)
         } else {
             prefix == root_norm
         };
-        if eq && entry_trimmed.as_bytes().get(root_norm.len()) == Some(&b'/') {
-            return Some(entry_trimmed[root_norm.len() + 1..].to_owned());
+        if eq {
+            return Some(entry_norm[root_norm.len() + 1..].to_owned());
         }
     }
 
@@ -315,6 +405,83 @@ mod tests {
     fn outside_root_does_not_match_path_patterns() {
         let m = make_matcher("/work/project", false, &[("path", "build/out")]);
         assert!(!m.is_excluded("/work/other/build/out", "out"));
+    }
+
+    #[test]
+    fn multibyte_utf8_outside_root_never_panics_on_char_boundary() {
+        // "/work/proj" is 10 bytes; in "/work/中文目录/a.txt", byte 10 falls inside '文'.
+        let m = make_matcher("/work/proj", false, &[("path", "build/out")]);
+        assert!(!m.is_excluded("/work/中文目录/a.txt", "a.txt"));
+        let m_ci = make_matcher("/work/proj", true, &[("path", "build/out")]);
+        assert!(!m_ci.is_excluded("/work/中文目录/a.txt", "a.txt"));
+    }
+
+    #[test]
+    fn root_slash_and_duplicate_slashes_normalize_cleanly() {
+        assert_eq!(
+            relative_to_root("/", "//build/out", false, false),
+            Some("build/out".to_owned())
+        );
+        assert_eq!(
+            relative_to_root("/", "/", false, false),
+            Some(String::new())
+        );
+        let root_norm = normalize_path_lexical("/work//project/", false);
+        assert_eq!(root_norm, "/work/project");
+        assert_eq!(
+            relative_to_root(&root_norm, "/work/project//build/out/", false, false),
+            Some("build/out".to_owned())
+        );
+    }
+
+    #[test]
+    fn windows_drive_and_unc_roots_resolve_relative_paths() {
+        let drive_root = normalize_path_lexical(r"C:\", true);
+        assert_eq!(drive_root, "C:");
+        assert_eq!(
+            relative_to_root(&drive_root, r"c:\build\out", true, true),
+            Some("build/out".to_owned())
+        );
+
+        let repo_root = normalize_path_lexical(r"C:\Repo\", true);
+        assert_eq!(repo_root, "C:/Repo");
+        assert_eq!(
+            relative_to_root(&repo_root, r"c:\repo\Build\Out", true, true),
+            Some("Build/Out".to_owned())
+        );
+        assert_eq!(
+            relative_to_root(&repo_root, r"D:\repo\Build\Out", true, true),
+            None
+        );
+
+        let unc_root = normalize_path_lexical(r"\\server\share\repo\", true);
+        assert_eq!(unc_root, "//server/share/repo");
+        assert_eq!(
+            relative_to_root(&unc_root, r"\\SERVER\SHARE\repo\build\out", true, true),
+            Some("build/out".to_owned())
+        );
+        assert_eq!(
+            relative_to_root(&unc_root, r"\\server\other\repo\build\out", true, true),
+            None
+        );
+    }
+
+    #[test]
+    fn root_relation_and_under_prefix_matching() {
+        let m = make_matcher(
+            "/work/project",
+            false,
+            &[("path", "packages/sub/secret"), ("suffix", "cache/tmp")],
+        );
+        assert_eq!(m.root_relation("/work/project"), RootRelation::SameRoot);
+        assert_eq!(
+            m.root_relation("/work/project/packages/sub"),
+            RootRelation::Subdir("packages/sub".to_owned())
+        );
+        assert_eq!(m.root_relation("/work"), RootRelation::Other);
+        assert!(m.is_excluded_under_prefix("packages/sub", "secret", "secret"));
+        assert!(!m.is_excluded_under_prefix("packages/sub", "keep", "keep"));
+        assert!(m.is_excluded_under_prefix("packages/sub", "cache/tmp", "tmp"));
     }
 
     #[test]

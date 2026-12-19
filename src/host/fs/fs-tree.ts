@@ -180,8 +180,9 @@ export async function listDirectory(path: string, maxEntries = 1000, exclude?: E
 async function readDirectory(path: string, maxEntries: number, exclude?: ExcludeMatcher, gate?: ProbeGate): Promise<SidebarFsListing> {
   const addon = getNativeAddon()
   const gateEligible = gate === undefined || defaultProbeGates.has(gate)
+  const validLimit = Number.isSafeInteger(maxEntries) && maxEntries >= 0 && maxEntries <= 0xffff_ffff
   const excludeSpec = exclude === undefined ? undefined : nativeExcludeSpecOf(exclude)
-  if (addon !== undefined && gateEligible && (exclude === undefined || excludeSpec !== undefined)) {
+  if (addon !== undefined && gateEligible && validLimit && (exclude === undefined || excludeSpec !== undefined)) {
     try {
       const nativeListing = await addon.listDirectoryNative(path, maxEntries, excludeSpec)
       const entries: SidebarFsEntry[] = nativeListing.entries.map((row) => (
