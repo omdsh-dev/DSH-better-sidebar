@@ -520,6 +520,7 @@ export const ru: Record<string, string> = {
   viewerImage: 'Изображение',
   imageFit: 'По размеру окна',
   imageActualSize: 'Реальный размер (100%)',
+  imageZoomLevel: 'Масштаб',
   imageToolPan: 'Перемещение',
   imageToolSelect: 'Выбор',
   imageToolAxis: 'Расстояние по оси',

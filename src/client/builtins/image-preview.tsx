@@ -1,3 +1,4 @@
+import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -14,7 +15,7 @@ import type {
   StageSize,
   ViewTransform,
 } from './image-view.ts'
-import { IconPlusOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconChevronDownOutlineRegular, IconPlusOutlineRegular, IconTrashOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * The built-in raster image viewer: continuous pixel-accurate zoom, pan, pixel
  * grid (> 1000%), and (when enabled in settings) single-axis / two-axis
@@ -27,19 +28,18 @@ import { IconPlusOutlineRegular, IconTrashOutlineRegular } from '@deepseek-ai/ds
  * a whole device-pixel block, and measured lines can never drift off pixel
  * borders at fractional zoom.
  */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { t } from '../locales/index.ts'
 import { downloadUrl } from '../shell/api.ts'
 import {
   IconEraseOutline16,
-  IconFitWindowOutline16,
   IconHandOutline16,
   IconMeasureAxisOutline16,
   IconMeasureLineOutline16,
   IconMinusOutline16,
   IconSelectOutline16,
 } from '../shell/icons.tsx'
-import { DownloadLink } from '../ui/index.ts'
+import { DownloadLink, Menu } from '../ui/index.ts'
 import css from './image-preview.module.css'
 import {
   autoScrollDelta,
@@ -142,6 +142,15 @@ const HANDLE_RADIUS = 4
 
 /** How much one wheel notch multiplies the scale (trackpad events are finer). */
 const WHEEL_ZOOM_RATE = 0.0015
+
+/** Preset zoom levels offered in the zoom percentage dropdown menu. */
+const ZOOM_PRESETS = [0.25, 0.5, 1, 2, 4, 8, 16, 32] as const
+
+/** Minimum horizontal gap (CSS px) between adjacent bottom toolbar capsules. */
+const TOOLBAR_MIN_GAP = 10
+
+/** Toolbar layout state derived from the real capsule widths and viewer width. */
+type ToolbarLayout = 'centered' | 'pinned-right' | 'pinned-left' | 'stacked'
 
 /**
  * The host's shared menu service (structurally typed: the plugin must not
@@ -275,8 +284,18 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [hover, setHover] = useState<PixelPoint | null>(null)
   const [failed, setFailed] = useState(false)
+  /** Mirrors `fitRef` so the zoom menu can mark "Fit to window" as active. */
+  const [fitted, setFitted] = useState(true)
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
+  const [zoomMenuPoint, setZoomMenuPoint] = useState<{ x: number, y: number } | undefined>(undefined)
+  const [toolbarLayout, setToolbarLayout] = useState<ToolbarLayout>('centered')
 
   const stageRef = useRef<HTMLDivElement | null>(null)
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const infoPillRef = useRef<HTMLDivElement | null>(null)
+  const zoomPillRef = useRef<HTMLDivElement | null>(null)
+  const toolsPillRef = useRef<HTMLDivElement | null>(null)
+  const zoomTriggerRef = useRef<HTMLButtonElement | null>(null)
   const imageRef = useRef<ImageSize | null>(null)
   const viewRef = useRef(view)
   viewRef.current = view
@@ -318,11 +337,12 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
    * Commit a clamped view. `fitted` records whether the reader owns the view:
    * a fitted image keeps refitting on panel resize, a moved one does not.
    */
-  const commitView = useCallback((next: ViewTransform, fitted: boolean): void => {
+  const commitView = useCallback((next: ViewTransform, isFitted: boolean): void => {
     const current = imageRef.current
     if (current === null)
       return
-    fitRef.current = fitted
+    fitRef.current = isFitted
+    setFitted(isFitted)
     const clamped = clampTransform(next, current, stageSizeOf(stageRef.current))
     viewRef.current = clamped
     setView(clamped)
@@ -334,9 +354,10 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (current === null)
       return
     fitRef.current = true
-    const fitted = fitTransform(current, stageSizeOf(stageRef.current))
-    viewRef.current = fitted
-    setView(fitted)
+    setFitted(true)
+    const fittedView = fitTransform(current, stageSizeOf(stageRef.current))
+    viewRef.current = fittedView
+    setView(fittedView)
   }, [])
 
   /** Zoom by `factor` around the stage center (toolbar buttons). */
@@ -350,11 +371,11 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     commitView(zoomAt(viewRef.current, scale, anchor), false)
   }, [commitView])
 
-  /** Jump to 100% around the stage center. */
-  const actualSize = useCallback((): void => {
+  /** Jump to an explicit zoom scale around the stage center (zoom menu presets). */
+  const zoomTo = useCallback((scale: number): void => {
     const stage = stageSizeOf(stageRef.current)
     const anchor = { x: stage.width / 2, y: stage.height / 2 }
-    commitView(zoomAt(viewRef.current, 1, anchor), false)
+    commitView(zoomAt(viewRef.current, quantizeZoom(scale), anchor), false)
   }, [commitView])
 
   const onImageLoad = useCallback((event: SyntheticEvent<HTMLImageElement>): void => {
@@ -367,9 +388,10 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     setImage(decoded)
     setFailed(false)
     fitRef.current = true
-    const fitted = fitTransform(decoded, stageSizeOf(stageRef.current))
-    viewRef.current = fitted
-    setView(fitted)
+    setFitted(true)
+    const fittedView = fitTransform(decoded, stageSizeOf(stageRef.current))
+    viewRef.current = fittedView
+    setView(fittedView)
   }, [])
 
   // Refit while the reader has not taken over the view. A parked tab that
@@ -422,6 +444,7 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
         return
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top }
       fitRef.current = false
+      setFitted(false)
       const clamped = clampTransform(
         zoomAt(viewRef.current, scale, anchor),
         current,
@@ -512,6 +535,7 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       return
     viewRef.current = next
     fitRef.current = false
+    setFitted(false)
     setView(next)
     applyDragAt(interaction, point, next)
     autoScrollRef.current = requestAnimationFrame(autoScrollTick)
@@ -843,6 +867,87 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   /** The zoom buttons and tools are inert until the bitmap reports a size. */
   const ready = image !== null && !failed
   const zoomLabel = formatZoom(view.scale)
+
+  // Measure the three capsules' real widths so the zoom pill pins at exactly
+  // 10 px from the closer edge and only lifts to the upper row once both left
+  // and right gaps reach 10 px — regardless of image dimension digits.
+  const measureToolbarLayout = useCallback((): void => {
+    if (!measureToolsEnabled || !ready) {
+      setToolbarLayout(previous => (previous === 'centered'
+? previous
+: 'centered'))
+      return
+    }
+    const toolbar = toolbarRef.current
+    const infoEl = infoPillRef.current
+    const zoomEl = zoomPillRef.current
+    const toolsEl = toolsPillRef.current
+    if (toolbar === null || infoEl === null || zoomEl === null || toolsEl === null)
+      return
+    const innerW = toolbar.clientWidth
+    const infoW = infoEl.offsetWidth
+    const zoomW = zoomEl.offsetWidth
+    const toolsW = toolsEl.offsetWidth
+    if (innerW <= 0 || zoomW <= 0)
+      return
+
+    let next: ToolbarLayout
+    const centeredRightGap = (innerW - zoomW) / 2 - toolsW
+    const centeredLeftGap = (innerW - zoomW) / 2 - infoW
+    if (centeredLeftGap >= TOOLBAR_MIN_GAP && centeredRightGap >= TOOLBAR_MIN_GAP) {
+      next = 'centered'
+    }
+    else if (infoW + zoomW + toolsW + TOOLBAR_MIN_GAP * 2 <= innerW) {
+      next = centeredRightGap < centeredLeftGap
+? 'pinned-right'
+: 'pinned-left'
+    }
+    else {
+      next = 'stacked'
+    }
+    setToolbarLayout(previous => (previous === next
+? previous
+: next))
+  }, [measureToolsEnabled, ready])
+
+  useLayoutEffect(() => {
+    measureToolbarLayout()
+    const toolbar = toolbarRef.current
+    if (toolbar === null || typeof ResizeObserver !== 'function')
+      return
+    const observer = new ResizeObserver(measureToolbarLayout)
+    observer.observe(toolbar)
+    if (infoPillRef.current !== null)
+      observer.observe(infoPillRef.current)
+    if (zoomPillRef.current !== null)
+      observer.observe(zoomPillRef.current)
+    if (toolsPillRef.current !== null)
+      observer.observe(toolsPillRef.current)
+    return () => { observer.disconnect() }
+  }, [measureToolbarLayout, image, zoomLabel])
+
+  const anchorZoomMenu = (): void => {
+    const rect = zoomTriggerRef.current?.getBoundingClientRect()
+    setZoomMenuPoint(rect === undefined
+      ? undefined
+      : { x: rect.left, y: rect.top })
+  }
+
+  const zoomMenuItems: readonly MenuEntry[] = [
+    {
+id: 'fit',
+label: t('imageFit'),
+},
+    { type: 'separator', id: 'zoom-presets-sep' },
+    ...ZOOM_PRESETS.map(scale => ({
+      id: String(scale),
+      label: `${scale * 100}%`,
+    })),
+  ]
+
+  const activeZoomMenuId = fitted
+    ? 'fit'
+    : ZOOM_PRESETS.find(scale => Math.abs(view.scale - scale) < 1e-4)?.toString()
   const displayWidth = image === null
     ? 0
     : image.width * view.scale
@@ -994,59 +1099,117 @@ renderMeasurement(draft, -1, true),
 
   return (
     <div className={css.imageViewer}>
-      <div className={css.imageToolbar}>
-        <div className={css.imageToolbarLeft}>
-          {measureToolsEnabled && ready && image !== null && (
-            <div className={css.imageInfoPill} data-image-info="">
-              <span className={css.imageInfoPart}>{`${image.width} × ${image.height} px`}</span>
-              {hover !== null && (
-                <>
-                  <span className={css.imageInfoDivider} aria-hidden="true" />
-                  <span className={css.imageInfoPart}>{`${hover.x}, ${hover.y}`}</span>
-                </>
-              )}
-            </div>
-          )}
-          <div className={css.imageToolGroup}>
-            <button
-              type="button"
-              className={css.imageToolButton}
-              title={t('mermaidZoomOut')}
-              aria-label={t('mermaidZoomOut')}
-              disabled={!ready}
-              onClick={() => { zoomBy(1 / 1.25) }}
-            >
-              <IconMinusOutline16 size={14} />
-            </button>
-            <button
-              type="button"
-              className={`${css.imageToolButton} ${css.imageZoomValue}`}
-              title={t('imageActualSize')}
-              aria-label={t('imageActualSize')}
-              disabled={!ready}
-              onClick={actualSize}
-            >
-              {ready ? zoomLabel : '—'}
-            </button>
-            <button
-              type="button"
-              className={css.imageToolButton}
-              title={t('mermaidZoomIn')}
-              aria-label={t('mermaidZoomIn')}
-              disabled={!ready}
-              onClick={() => { zoomBy(1.25) }}
-            >
-              <IconPlusOutlineRegular size={14} />
-            </button>
+      <div
+        ref={toolbarRef}
+        className={css.imageToolbar}
+        data-measure-tools={measureToolsEnabled ? 'true' : undefined}
+        data-layout={measureToolsEnabled ? toolbarLayout : 'centered'}
+      >
+        {measureToolsEnabled && ready && image !== null && (
+          <div ref={infoPillRef} className={`${css.imageInfoPill} ${css.imageToolbarInfo}`} data-image-info="">
+            <span className={css.imageInfoPart}>{`${image.width} × ${image.height} px`}</span>
+            <span className={css.imageInfoDivider} aria-hidden="true" />
+            <span className={`${css.imageInfoPart} ${css.imageInfoCoord}`} data-image-coord="">
+              <span
+                className={css.imageInfoCoordAxis}
+                data-sizer={'0'.repeat(String(Math.max(0, image.width - 1)).length)}
+              >
+                <span className={css.imageInfoCoordValue}>
+                  {hover === null
+                    ? '—'
+                    : hover.x}
+                </span>
+              </span>
+              <span>, </span>
+              <span
+                className={css.imageInfoCoordAxis}
+                data-sizer={'0'.repeat(String(Math.max(0, image.height - 1)).length)}
+              >
+                <span className={css.imageInfoCoordValue}>
+                  {hover === null
+                    ? '—'
+                    : hover.y}
+                </span>
+              </span>
+            </span>
           </div>
+        )}
+        <div ref={zoomPillRef} className={`${css.imageToolGroup} ${css.imageToolbarZoom}`}>
+          <button
+            type="button"
+            className={css.imageToolButton}
+            aria-label={t('mermaidZoomOut')}
+            disabled={!ready}
+            onClick={() => { zoomBy(1 / 1.25) }}
+          >
+            <IconMinusOutline16 size={14} />
+          </button>
+          <button
+            ref={zoomTriggerRef}
+            type="button"
+            className={`${css.imageToolButton} ${css.imageZoomValue}`}
+            aria-label={t('imageZoomLevel')}
+            aria-haspopup="menu"
+            aria-expanded={zoomMenuOpen && ready}
+            disabled={!ready}
+            onClick={() => {
+              anchorZoomMenu()
+              setZoomMenuOpen(open => !open)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault()
+                anchorZoomMenu()
+                setZoomMenuOpen(true)
+              }
+            }}
+          >
+            <span>{ready ? zoomLabel : '—'}</span>
+            <IconChevronDownOutlineRegular size={12} aria-hidden="true" />
+          </button>
+          {zoomMenuOpen && ready && (
+            <Menu
+              open
+              side="top"
+              align="start"
+              portal
+              compact
+              autoFocus
+              listClassName={css.imageZoomMenu}
+              anchorPoint={zoomMenuPoint}
+              anchor={<span />}
+              items={zoomMenuItems}
+              selectedId={activeZoomMenuId}
+              onClose={() => { setZoomMenuOpen(false) }}
+              onSelect={(id) => {
+                setZoomMenuOpen(false)
+                zoomTriggerRef.current?.focus()
+                if (id === 'fit') {
+                  fitImage()
+                  return
+                }
+                const scale = Number(id)
+                if (Number.isFinite(scale) && scale > 0)
+                  zoomTo(scale)
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className={css.imageToolButton}
+            aria-label={t('mermaidZoomIn')}
+            disabled={!ready}
+            onClick={() => { zoomBy(1.25) }}
+          >
+            <IconPlusOutlineRegular size={14} />
+          </button>
         </div>
-        <div className={css.imageToolGroup}>
-          {measureToolsEnabled && (
-            <>
+        {measureToolsEnabled && (
+          <div ref={toolsPillRef} className={`${css.imageToolGroup} ${css.imageToolbarTools}`}>
+            <Tooltip label={t('imageToolPan')} side="top" portal>
               <button
                 type="button"
                 className={css.imageToolButton}
-                title={t('imageToolPan')}
                 aria-label={t('imageToolPan')}
                 aria-pressed={activeTool === 'pan' || rightPanning}
                 disabled={!ready}
@@ -1054,10 +1217,11 @@ renderMeasurement(draft, -1, true),
               >
                 <IconHandOutline16 size={14} />
               </button>
+            </Tooltip>
+            <Tooltip label={t('imageToolSelect')} side="top" portal>
               <button
                 type="button"
                 className={css.imageToolButton}
-                title={t('imageToolSelect')}
                 aria-label={t('imageToolSelect')}
                 aria-pressed={activeTool === 'select' && !rightPanning}
                 disabled={!ready}
@@ -1065,10 +1229,11 @@ renderMeasurement(draft, -1, true),
               >
                 <IconSelectOutline16 size={14} />
               </button>
+            </Tooltip>
+            <Tooltip label={t('imageToolAxis')} side="top" portal>
               <button
                 type="button"
                 className={css.imageToolButton}
-                title={t('imageToolAxis')}
                 aria-label={t('imageToolAxis')}
                 aria-pressed={activeTool === 'axis' && !rightPanning}
                 disabled={!ready}
@@ -1076,10 +1241,11 @@ renderMeasurement(draft, -1, true),
               >
                 <IconMeasureAxisOutline16 size={14} />
               </button>
+            </Tooltip>
+            <Tooltip label={t('imageToolDistance')} side="top" portal>
               <button
                 type="button"
                 className={css.imageToolButton}
-                title={t('imageToolDistance')}
                 aria-label={t('imageToolDistance')}
                 aria-pressed={activeTool === 'distance' && !rightPanning}
                 disabled={!ready}
@@ -1087,10 +1253,11 @@ renderMeasurement(draft, -1, true),
               >
                 <IconMeasureLineOutline16 size={14} />
               </button>
+            </Tooltip>
+            <Tooltip label={t('imageToolErase')} side="top" portal>
               <button
                 type="button"
                 className={css.imageToolButton}
-                title={t('imageToolErase')}
                 aria-label={t('imageToolErase')}
                 aria-pressed={activeTool === 'erase' && !rightPanning}
                 disabled={!ready}
@@ -1098,10 +1265,11 @@ renderMeasurement(draft, -1, true),
               >
                 <IconEraseOutline16 size={14} />
               </button>
+            </Tooltip>
+            <Tooltip label={t('imageClearMeasurements')} side="top" portal>
               <button
                 type="button"
                 className={css.imageToolButton}
-                title={t('imageClearMeasurements')}
                 aria-label={t('imageClearMeasurements')}
                 disabled={annotations.length === 0}
                 onClick={() => {
@@ -1113,20 +1281,9 @@ renderMeasurement(draft, -1, true),
               >
                 <IconTrashOutlineRegular size={14} />
               </button>
-              <span className={css.imageToolDivider} aria-hidden="true" />
-            </>
-          )}
-          <button
-            type="button"
-            className={css.imageToolButton}
-            title={t('imageFit')}
-            aria-label={t('imageFit')}
-            disabled={!ready}
-            onClick={fitImage}
-          >
-            <IconFitWindowOutline16 size={14} />
-          </button>
-        </div>
+            </Tooltip>
+          </div>
+        )}
       </div>
       <div
         ref={stageRef}
@@ -1189,6 +1346,7 @@ renderMeasurement(draft, -1, true),
                 imageRef.current = null
                 setImage(null)
                 setFailed(true)
+                setZoomMenuOpen(false)
               }}
               onDragStart={(event) => { event.preventDefault() }}
             />

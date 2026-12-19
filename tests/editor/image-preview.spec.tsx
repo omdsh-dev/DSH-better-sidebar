@@ -121,17 +121,28 @@ function button(container: HTMLElement, label: string): HTMLButtonElement {
   return found
 }
 
+function chooseZoomPreset(container: HTMLElement, label: string): void {
+  act(() => { button(container, 'Zoom level').click() })
+  const items = Array.from(document.body.querySelectorAll('[role="menuitem"]'))
+  const item = items.find(node => node.textContent?.trim() === label)
+  if (!(item instanceof HTMLElement))
+    throw new TypeError(`zoom menu item "${label}" missing`)
+  act(() => { item.click() })
+}
+
 describe('image viewer', () => {
   it('fits a decoded image and centers it', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 100, 50)
     expect(img.parentElement?.style.transform).toBe('translate(150px, 125px) scale(1)')
     expect(img.style.imageRendering).toBe('pixelated')
-    expect(button(container, 'Actual pixels (100%)').textContent).toBe('100%')
+    expect(button(container, 'Zoom level').textContent).toBe('100%')
+    expect(container.querySelector('button[aria-label="Fit to window"]')).toBeNull()
+    expect(button(container, 'Zoom in').getAttribute('title')).toBeNull()
     expect(stage.querySelector('img')).toBe(img)
   })
 
-  it('zooms continuously around the cursor and keeps nearest-neighbour rendering', async () => {
+  it('zooms continuously around the cursor, offers zoom presets up to 3200%, and fits from the menu', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 100, 50)
     act(() => {
@@ -147,8 +158,27 @@ describe('image viewer', () => {
     const scale = Number(/scale\(([\d.]+)\)/u.exec(transform)?.[1])
     expect(scale).toBeGreaterThan(1)
     expect(img.style.imageRendering).toBe('pixelated')
-    act(() => { button(container, 'Fit to window').click() })
-    expect(button(container, 'Actual pixels (100%)').textContent).toBe('100%')
+
+    // Menu includes Fit to window and presets through 1600% / 3200%, without a duplicate Actual pixels item.
+    act(() => { button(container, 'Zoom level').click() })
+    const menuLabels = Array.from(document.body.querySelectorAll('[role="menuitem"]')).map(el => el.textContent?.trim())
+    expect(menuLabels).toEqual([
+'Fit to window',
+'25%',
+'50%',
+'100%',
+'200%',
+'400%',
+'800%',
+'1600%',
+'3200%',
+])
+    act(() => { button(container, 'Zoom level').click() })
+
+    chooseZoomPreset(container, '3200%')
+    expect(button(container, 'Zoom level').textContent).toBe('3200%')
+    chooseZoomPreset(container, 'Fit to window')
+    expect(button(container, 'Zoom level').textContent).toBe('100%')
   })
 
   it('shows the pixel grid only above 800% and aligns the checkerboard N×N to pixel cells', async () => {
@@ -169,7 +199,7 @@ describe('image viewer', () => {
   it('pans on left drag and middle drag', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 1000, 1000)
-    act(() => { button(container, 'Actual pixels (100%)').click() })
+    chooseZoomPreset(container, '100%')
     const before = img.parentElement?.style.transform
     act(() => {
       pointer(stage, 'pointerdown', 100, 100, 0)
@@ -197,7 +227,7 @@ describe('image viewer', () => {
     }
     const { container, stage } = mount({ ctx: ctx as never })
     const img = await decode(container, 1000, 1000)
-    act(() => { button(container, 'Actual pixels (100%)').click() })
+    chooseZoomPreset(container, '100%')
 
     // Plain right click -> host menu opens, view stays untouched.
     const before = img.parentElement?.style.transform
@@ -254,6 +284,7 @@ describe('image viewer', () => {
     expect(stage.dataset.tool).toBe('axis')
     expect(button(container, 'Single-axis distance').getAttribute('aria-pressed')).toBe('true')
     expect(container.querySelector('[data-image-info]')?.textContent).toContain('100 × 50 px')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
   })
 
   it('measures single-axis and two-axis distances, updates hover coordinates, and ignores blank margin starts', async () => {
@@ -262,9 +293,11 @@ describe('image viewer', () => {
     // 100×50 at 100% centered in 400×300 -> image spans x: 150..250, y: 125..175.
     await decode(container, 100, 50)
 
-    // Hover inside the image -> info pill reports pixel coordinate.
+    // Hover inside the image -> info pill reports pixel coordinate; leaving keeps the fixed placeholder.
     act(() => { pointer(stage, 'pointermove', 155, 130, 0) })
-    expect(container.querySelector('[data-image-info]')?.textContent).toContain('5, 5')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('5, 5')
+    act(() => { pointer(stage, 'pointermove', 10, 10, 0) })
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
 
     // Starting on the blank margin outside the image creates no measurement.
     act(() => {
@@ -339,7 +372,7 @@ describe('image viewer', () => {
     const store = makeStore(true)
     const { container, stage } = mount({ store: store as never })
     const img = await decode(container, 1000, 1000)
-    act(() => { button(container, 'Actual pixels (100%)').click() })
+    chooseZoomPreset(container, '100%')
 
     // Right-drag temporarily highlights Pan and unpresses Single-axis.
     act(() => {

@@ -9,41 +9,53 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   background: var(--dsw-alias-bg-base);
 }
 
 /* Mirrors the host's floating quote-text pill: capsule, floating-button fill
-   and xs-13 label type. The controls float at the bottom left / right so the
-   image keeps the host preview's clean surface without separate chrome. */
+   and xs-13 label type. Default mode centers the single zoom capsule; when
+   measurement tools are enabled, wide stages (>= 580px) align info / zoom /
+   tools across one three-column row, and narrow stages stack the info pill
+   above the zoom + tools row down to the 320px floor. */
 .imageToolbar {
   position: absolute;
   left: 16px;
   right: 16px;
   bottom: 16px;
   z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
   pointer-events: none;
 }
 
-.imageToolbarLeft {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  pointer-events: none;
+.imageToolbarInfo {
+  grid-column: 1;
+  justify-self: start;
 }
 
-/* Compact readout floating above the bottom-left zoom pill when measurement
-   tools are enabled: image dimensions and hovered pixel separated by a
-   full-height vertical rule, without colliding with the bottom capsules. */
+.imageToolbarZoom {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.imageToolbarTools {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Fixed two-slot readout matching the zoom capsule's exact height, typography,
+   and primary ink: image dimensions on the left, a permanent hairline divider,
+   and a fixed-min-width coordinate slot that displays an em dash when the
+   pointer leaves the bitmap so the capsule never jumps width. */
 .imageInfoPill {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: stretch;
   gap: 8px;
+  min-height: 28px;
   max-width: 100%;
   padding: 0 10px;
   border-radius: 999px;
@@ -51,28 +63,50 @@
   overflow: hidden;
   background: var(--dsw-alias-button-floating-fill);
   box-shadow: var(--dsw-shadow-lv2);
-  color: var(--dsw-alias-label-secondary);
-  font: var(--dsw-font-xxxs-11);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .imageInfoPart {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  padding: 4px 0;
+  min-height: 28px;
+  padding: 5px 0;
+}
+
+.imageInfoCoord {
+  display: inline-flex;
+  align-items: center;
+}
+
+.imageInfoCoordAxis {
+  display: inline-grid;
+  place-items: center;
+}
+
+.imageInfoCoordAxis::before {
+  content: attr(data-sizer);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  user-select: none;
+}
+
+.imageInfoCoordValue {
+  grid-area: 1 / 1;
 }
 
 .imageInfoDivider {
   flex: none;
-  align-self: stretch;
+  align-self: center;
   width: 1px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent);
-}
-
-:global(body[data-ds-dark-theme]) .imageInfoDivider {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent);
+  height: 15px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-primary);
+  opacity: 0.26;
 }
 
 .imageToolGroup {
@@ -146,10 +180,88 @@
   font-variant-numeric: tabular-nums;
 }
 
+.imageZoomMenu {
+  min-width: 112px;
+}
+
+/* Mid-narrow stage (measured via ResizeObserver): once the centered zoom pill
+   reaches the exact 10px gap beside tools (or info), pin it there so it stays
+   stationary while the opposite edge continues narrowing until both gaps reach 10px. */
+.imageToolbar[data-layout='pinned-right'] {
+  grid-template-columns: 1fr auto auto;
+}
+
+.imageToolbar[data-layout='pinned-right'] .imageToolbarZoom {
+  justify-self: end;
+}
+
+.imageToolbar[data-layout='pinned-left'] {
+  grid-template-columns: auto auto 1fr;
+}
+
+.imageToolbar[data-layout='pinned-left'] .imageToolbarZoom {
+  justify-self: start;
+}
+
+/* Narrow stage: once both left and right gaps hit 10px, lift the zoom capsule
+   onto the upper row aligned right, keeping info bottom-left and tools bottom-right. */
+.imageToolbar[data-layout='stacked'] {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  row-gap: 6px;
+}
+
+.imageToolbar[data-layout='stacked'] .imageToolbarZoom {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.imageToolbar[data-layout='stacked'] .imageToolbarInfo {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.imageToolbar[data-layout='stacked'] .imageToolbarTools {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+}
+
+@container (max-width: 399px) {
+  .imageToolbar[data-measure-tools='true'] {
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    gap: 6px;
+  }
+
+  .imageToolbar[data-measure-tools='true'] .imageInfoPill {
+    gap: 6px;
+    padding: 0 8px;
+    font: var(--dsw-font-xxxs-11);
+  }
+
+  .imageToolbar[data-measure-tools='true'] .imageToolButton {
+    padding: 5px 6px;
+  }
+
+  .imageToolbar[data-measure-tools='true'] .imageZoomValue {
+    min-width: 48px;
+    padding: 5px 6px;
+  }
+}
+
 @media (pointer: coarse) {
   .imageToolButton {
     min-height: 36px;
     padding: 8px 12px;
+  }
+
+  .imageInfoPill,
+  .imageInfoPart {
+    min-height: 36px;
   }
 }
 

@@ -521,6 +521,7 @@ export const ja: Record<string, string> = {
   viewerImage: '画像',
   imageFit: 'ウィンドウに合わせる',
   imageActualSize: '実際のピクセル（100%）',
+  imageZoomLevel: 'ズーム倍率',
   imageToolPan: '移動',
   imageToolSelect: '選択',
   imageToolAxis: '単軸距離測定',

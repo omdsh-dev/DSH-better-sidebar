@@ -509,6 +509,7 @@ export const de: Record<string, string> = {
   viewerImage: 'Bild',
   imageFit: 'An Fenster anpassen',
   imageActualSize: 'Tatsächliche Pixel (100 %)',
+  imageZoomLevel: 'Zoomstufe',
   imageToolPan: 'Verschieben',
   imageToolSelect: 'Auswählen',
   imageToolAxis: 'Einachsige Messung',

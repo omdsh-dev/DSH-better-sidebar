@@ -506,6 +506,7 @@ export const pt: Record<string, string> = {
   viewerImage: 'Imagem',
   imageFit: 'Ajustar à janela',
   imageActualSize: 'Pixels reais (100%)',
+  imageZoomLevel: 'Nível de zoom',
   imageToolPan: 'Mover',
   imageToolSelect: 'Selecionar',
   imageToolAxis: 'Distância em um eixo',
