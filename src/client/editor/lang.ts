@@ -27,6 +27,7 @@ import { less, sCSS } from '@codemirror/legacy-modes/mode/css'
 import { diff } from '@codemirror/legacy-modes/mode/diff'
 import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile'
 import { erlang } from '@codemirror/legacy-modes/mode/erlang'
+import { fortran } from '@codemirror/legacy-modes/mode/fortran'
 import { groovy } from '@codemirror/legacy-modes/mode/groovy'
 import { haskell } from '@codemirror/legacy-modes/mode/haskell'
 import { julia } from '@codemirror/legacy-modes/mode/julia'
@@ -115,6 +116,7 @@ export function languageKeyForExt(ext: string): string | null {
     case 'jl': return 'julia'
     case 'pas': return 'pascal'
     case 'vb': return 'vb'
+    case 'f90': case 'f95': return 'fortran'
     case 'vhd': return 'vhdl'
     case 'tex': return 'stex'
     case 'mm': return 'objectivecpp'
@@ -241,6 +243,7 @@ const FACTORIES: Record<string, () => Language | LanguageSupport> = {
   julia: () => StreamLanguage.define(julia),
   pascal: () => StreamLanguage.define(pascal),
   vb: () => StreamLanguage.define(vb),
+  fortran: () => StreamLanguage.define(fortran),
   vhdl: () => StreamLanguage.define(vhdl),
   stex: () => StreamLanguage.define(stex),
   objectivecpp: () => StreamLanguage.define(objectiveCpp),
