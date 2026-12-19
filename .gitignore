@@ -27,6 +27,9 @@ dist/
 .vite/
 registry/
 src/client/editor/mermaid-frame-asset.generated.ts
+native/target/
+native/prebuilds/
+native/*.node
 
 # Test & coverage outputs
 coverage/
