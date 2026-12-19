@@ -147,6 +147,28 @@ interface NativeTabRegistry {
     title: (address: string) => string
     guide?: readonly { id: string; order: number; title: () => string; description?: () => string; icon?: unknown }[]
   }): () => void
+  /** The registration currently holding one host tab kind, when the host exposes it. */
+  get?: (kind: string) => { id: string; kind: string } | undefined
+}
+
+/** Register a type unless another plugin already owns its kind (DSH 0.3.0 rejects a second owner). */
+function registerTabType(tabs: NativeTabRegistry, definition: Parameters<NativeTabRegistry['register']>[0]): (() => void) | undefined {
+  let owner: { id: string; kind: string } | undefined
+  try { owner = tabs.get?.(definition.kind) } catch { /* fall through to register */ }
+  if (owner !== undefined && owner.id !== definition.id) return undefined
+  try {
+    return tabs.register(definition)
+  } catch (error) {
+    if (isDuplicateKindError(error, definition.kind)) return undefined
+    throw error
+  }
+}
+
+/** Whether a registry error says another plugin already owns one tab kind. */
+function isDuplicateKindError(error: unknown, kind: string): boolean {
+  return error instanceof Error
+    && error.message.includes(`tab kind "${kind}"`)
+    && /already registered|duplicate/i.test(error.message)
 }
 
 /** The descriptor's title text, evaluated fresh for the current locale. */
@@ -508,12 +530,13 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       const id = nativeId(descriptor.id)
       const isEditor = descriptor.id === EDITOR_KIND
       const icon = descriptor.icon
-      const disposeType = tabs.register({
+      const kind = descriptor.nativeKind ?? descriptor.id
+      const disposeType = registerTabType(tabs, {
         id,
         // The host routes by KIND; the descriptor's own id stays the plugin
         // identity (and the slot key). A page that would collide with another
         // plugin's kind declares its own via `nativeKind`.
-        kind: descriptor.nativeKind ?? descriptor.id,
+        kind,
         // 0.1.7: the host keeps a visited body MOUNTED through hiding,
         // tab selection and Session switches, so the plugin's own React state
         // (records, tree expansion, scroll, unsaved drafts) survives without
@@ -566,6 +589,9 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
             }],
           }),
       })
+      // Another plugin owns this kind (dsh-excalidraw-plus registers its own
+      // `excalidraw` type): keep the descriptor in `live` with a no-op.
+      if (disposeType === undefined) return () => {}
       // The type is in the host's registry the moment `tabs.register`
       // returns; a slot failure must release it here, or the id stays taken
       // for the rest of the page's life (the host refuses a second

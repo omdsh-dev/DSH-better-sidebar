@@ -40,6 +40,7 @@ import { createSidebarStore } from '../../src/client/shell/state.ts'
  */
 function createRegistry() {
   const registered = new Map<string, () => void>()
+  const kindOwner = new Map<string, string>()
   const events: string[] = []
   /** Every definition the plugin handed the host, guide rows included. */
   const definitions: Array<{ id: string; kind: string; guide?: Array<{ id?: unknown }> }> = []
@@ -49,10 +50,22 @@ function createRegistry() {
     events,
     definitions,
     failRelease(id: string): void { failReleaseOf = id },
+    /** Pretend another plugin already owns a kind, as dsh-excalidraw-plus does. */
+    claim(kind: string, id: string): void {
+      kindOwner.set(kind, id)
+      definitions.push({ id, kind })
+    },
+    get(kind: string): { id: string; kind: string } | undefined {
+      const id = kindOwner.get(kind)
+      return id === undefined ? undefined : { id, kind }
+    },
     register(definition: { id: string; kind: string; guide?: Array<{ id?: unknown }> }): () => void {
       definitions.push(definition)
       if (registered.has(definition.id)) {
         throw new Error(`sidebarRight: tab type id "${definition.id}" is already registered`)
+      }
+      if (kindOwner.has(definition.kind)) {
+        throw new Error(`sidebarRight: tab kind "${definition.kind}" is already registered (extension)`)
       }
       events.push(`register ${definition.id}`)
       // The host's disposer is IDEMPOTENT (a cordis effect disposer returns
@@ -64,8 +77,10 @@ function createRegistry() {
         if (failReleaseOf === definition.id) throw new Error(`cannot release ${definition.id}`)
         released = true
         registered.delete(definition.id)
+        if (kindOwner.get(definition.kind) === definition.id) kindOwner.delete(definition.kind)
         events.push(`release ${definition.id}`)
       }
+      kindOwner.set(definition.kind, definition.id)
       registered.set(definition.id, dispose)
       return dispose
     },
@@ -294,4 +309,25 @@ describe('a bottomOnly descriptor never reaches the native surface', () => {
     expect(host.registry.events.filter(event => event.includes('terminal-bottom'))).toEqual([])
     dispose()
   })
+  it('skips a descriptor whose tab kind another plugin already owns', () => {
+    const host = createHost()
+    const { store, service, records } = createPlugins()
+    service.registerTab({ id: 'excalidraw', title: 'Excalidraw', component: () => null })
+    // dsh-excalidraw-plus registers the kind itself; DSH 0.3.0 rejects a
+    // second owner, so the mirror must not try (and must not report a strip).
+    host.registry.claim('excalidraw', 'dsh-excalidraw-plus')
+    const reports = collectReports()
+    const dispose = registerNativeSurface({
+      ctx: host.ctx as never, store, service, records, reportFailure: reports.report,
+    })
+    expect(reports.phases).toEqual([])
+    expect([...host.registry.registered.keys()].sort()).toEqual([
+      'dsh-better-sidebar:editor',
+      'dsh-better-sidebar:files',
+      'dsh-better-sidebar:git',
+    ])
+    expect(host.registry.events).not.toContain('register dsh-better-sidebar:excalidraw')
+    dispose()
+  })
+
 })
