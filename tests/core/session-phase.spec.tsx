@@ -98,6 +98,7 @@ describe('useSessionPhase backoff', () => {
     for (let i = 0; i < 6; i++) await advance(5_000) // fully backed off
     const before = vi.mocked(sessionPhase).mock.calls.length
     act(() => { setPageHidden(true); document.dispatchEvent(new Event('visibilitychange')) })
+    act(() => { window.dispatchEvent(new Event('focus')) })
     await advance(60_000)
     expect(vi.mocked(sessionPhase).mock.calls.length, '隐藏期间零请求').toBe(before)
     expect(vi.getTimerCount(), '隐藏期间不挂定时器').toBe(0)
@@ -117,6 +118,8 @@ describe('useSessionPhase backoff', () => {
     act(() => { window.dispatchEvent(new Event('focus')) })
     await settle()
     expect(vi.mocked(sessionPhase).mock.calls.length).toBe(before + 1)
+    await advance(1_500)
+    expect(vi.mocked(sessionPhase).mock.calls.length, 'focus 也把间隔重置回快节奏').toBe(before + 2)
   })
 })
 
@@ -163,6 +166,7 @@ describe('useSessionPhase', () => {
     await settle()
     await advance(5_000)
     expect(vi.mocked(sessionPhase), '隐藏期间一次请求都不发').not.toHaveBeenCalled()
+    expect(vi.getTimerCount(), '隐藏挂载时从不挂定时器').toBe(0)
     expect(phaseText(view.container), '没读到就停在 pending').toBe('pending')
 
     act(() => {
@@ -191,6 +195,7 @@ describe('useSessionPhase', () => {
       setPageHidden(false)
       document.dispatchEvent(new Event('visibilitychange'))
     })
+    act(() => { window.dispatchEvent(new Event('focus')) })
     await advance(3_000)
     expect(vi.mocked(sessionPhase), '停表之后不得被可见性事件唤醒').toHaveBeenCalledTimes(1)
     expect(renders).toBe(rendersAfterFirstRead)
@@ -202,6 +207,7 @@ describe('useSessionPhase', () => {
     unmount = view.unmount
     await settle()
     expect(phaseText(view.container), '降级为非 blank').toBe('false')
+    act(() => { window.dispatchEvent(new Event('focus')) })
     await advance(3_000)
     expect(vi.mocked(sessionPhase), '降级即停表').toHaveBeenCalledTimes(1)
   })
