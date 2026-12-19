@@ -1,3 +1,6 @@
+import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { Context } from '../../src/shared/context-types.ts'
+import type { SidebarPrefs } from '../../src/shared/prefs-shared.ts'
 /**
  * Unit tests for the `sidebar_open` tool layer: registry semantics
  * (per-session queue, consume-on-send delivery, attach replay, drain) and
@@ -8,11 +11,10 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import { describe, expect, it } from 'vitest'
-import { validateJsonSchemaValue, type ToolDefinition, type ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { AgentOpenRegistry, registerOpenTool } from '../../src/host/routes/agent-opens.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../src/shared/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** One registration captured by the fake tools service. */
@@ -23,13 +25,18 @@ interface CapturedTool {
 /** A minimal ToolRunContext for one calling session. */
 function exec(sessionId: string): ToolRunContext {
   return {
-    signal: { throwIfAborted: () => {}, aborted: false },
-    agent: { session: { id: sessionId } },
+    signal: {
+      throwIfAborted: () => {},
+      aborted: false,
+    },
+    agent: {
+      session: { id: sessionId },
+    },
   } as unknown as ToolRunContext
 }
 
 /** Register the tool against a fake service + real registry. */
-function mount(overrides: { prefs?: Partial<SidebarPrefs>; resolveCwd?: (sessionId: string) => Promise<string> } = {}) {
+function mount(overrides: { prefs?: Partial<SidebarPrefs>, resolveCwd?: (sessionId: string) => Promise<string> } = {}) {
   const captured: CapturedTool[] = []
   let disposeCount = 0
   const ctx = {
@@ -41,24 +48,33 @@ function mount(overrides: { prefs?: Partial<SidebarPrefs>; resolveCwd?: (session
     },
   } as unknown as Context
   const registry = new AgentOpenRegistry()
-  const prefs: SidebarPrefs = { ...SIDEBAR_PREFS_DEFAULTS, ...overrides.prefs }
+  const prefs: SidebarPrefs = {
+    ...SIDEBAR_PREFS_DEFAULTS,
+    ...overrides.prefs,
+  }
   const dispose = registerOpenTool(
     ctx,
     registry,
     overrides.resolveCwd ?? (async () => '/cwd'),
     () => prefs,
   )
-  return { captured, registry, prefs, dispose: () => { dispose(); return disposeCount } }
+  return {
+    captured,
+    registry,
+    prefs,
+    dispose: () => { dispose(); return disposeCount },
+  }
 }
 
 /** The captured definition for one tool name. */
 function toolOf(captured: CapturedTool[], name: string): ToolDefinition {
   const found = captured.find(candidate => candidate.definition.name === name)
-  if (found === undefined) throw new Error(`tool "${name}" was not registered`)
+  if (found === undefined)
+    throw new Error(`tool "${name}" was not registered`)
   return found.definition
 }
 
-describe('AgentOpenRegistry', () => {
+describe('agentOpenRegistry', () => {
   it('queues without a subscriber, replays on attach (consume-on-send), and reports delivered', () => {
     const registry = new AgentOpenRegistry()
     const queued = registry.enqueue('s1', 'folder', '/work/src', 'src')
@@ -67,7 +83,12 @@ describe('AgentOpenRegistry', () => {
     const received: unknown[] = []
     const detach = registry.attach('s1', (request) => { received.push(request) })
     expect(received).toHaveLength(1)
-    expect(received[0]).toMatchObject({ kind: 'folder', target: '/work/src', title: 'src', sessionId: 's1' })
+    expect(received[0]).toMatchObject({
+      kind: 'folder',
+      target: '/work/src',
+      title: 'src',
+      sessionId: 's1',
+    })
 
     // The request was consumed on send: a second attach sees nothing.
     const later: unknown[] = []
@@ -163,7 +184,9 @@ describe('sidebar_open tool', () => {
     expect(tool.description).toContain('Tab visibility is unconfirmed.')
     expect(tool.output.schema).toMatchObject({
       properties: {
-        delivered: { description: expect.stringContaining('Tab visibility is unconfirmed.') },
+        delivered: {
+          description: expect.stringContaining('Tab visibility is unconfirmed.'),
+        },
       },
     })
   })
@@ -173,22 +196,32 @@ describe('sidebar_open tool', () => {
     try {
       const file = join(dir, 'a.txt')
       writeFileSync(file, 'hello')
-      const { captured, registry } = mount({ resolveCwd: async () => dir })
+      const { captured, registry } = mount({
+        resolveCwd: async () => dir,
+      })
       const received: unknown[] = []
       const detach = registry.attach('s1', (request) => { received.push(request) })
       const tool = toolOf(captured, 'sidebar_open')
       const args = { target: file }
-      const expected = { kind: 'file', target: file, title: 'a.txt', delivered: true }
+      const expected = {
+        kind: 'file',
+        target: file,
+        title: 'a.txt',
+        delivered: true,
+      }
       const value = await tool.execute(args, exec('s1'))
       expect(value).toEqual(expected)
       expect(validateJsonSchemaValue(tool.output.schema, value, 'value')).toEqual([])
       expect(received).toHaveLength(1)
-      expect(tool.output.render(args, expected)).toEqual([{
-        type: 'text',
-        text: `Dispatched the sidebar request to open file "a.txt" (${file}). Tab visibility is unconfirmed.`,
-      }])
+      expect(tool.output.render(args, expected)).toEqual([
+        {
+          type: 'text',
+          text: `Dispatched the sidebar request to open file "a.txt" (${file}). Tab visibility is unconfirmed.`,
+        },
+      ])
       detach()
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -197,23 +230,33 @@ describe('sidebar_open tool', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sidebar-open-'))
     try {
       writeFileSync(join(dir, 'note.md'), '# hi')
-      const { captured, registry } = mount({ resolveCwd: async () => dir })
+      const { captured, registry } = mount({
+        resolveCwd: async () => dir,
+      })
       const tool = toolOf(captured, 'sidebar_open')
       const args = { target: 'note.md' }
       const file = join(dir, 'note.md')
-      const expected = { kind: 'file', target: file, title: 'note.md', delivered: false }
+      const expected = {
+        kind: 'file',
+        target: file,
+        title: 'note.md',
+        delivered: false,
+      }
       const value = await tool.execute(args, exec('s1'))
       expect(value).toEqual(expected)
-      expect(tool.output.render(args, expected)).toEqual([{
-        type: 'text',
-        text: `Queued the sidebar request to open file "note.md" (${file}) pending a connection.`,
-      }])
+      expect(tool.output.render(args, expected)).toEqual([
+        {
+          type: 'text',
+          text: `Queued the sidebar request to open file "note.md" (${file}) pending a connection.`,
+        },
+      ])
       // Queued: a later attach replays it.
       const received: unknown[] = []
       const detach = registry.attach('s1', (request) => { received.push(request) })
       expect(received).toHaveLength(1)
       detach()
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -223,12 +266,20 @@ describe('sidebar_open tool', () => {
     try {
       const sub = join(dir, 'src')
       mkdirSync(sub)
-      const { captured } = mount({ resolveCwd: async () => dir })
+      const { captured } = mount({
+        resolveCwd: async () => dir,
+      })
       const tool = toolOf(captured, 'sidebar_open')
       const value = await tool.execute({ target: sub, title: 'Sources' }, exec('s1'))
-      expect(value).toEqual({ kind: 'folder', target: sub, title: 'Sources', delivered: false })
+      expect(value).toEqual({
+        kind: 'folder',
+        target: sub,
+        title: 'Sources',
+        delivered: false,
+      })
       expect(validateJsonSchemaValue(tool.output.schema, value, 'value')).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -237,7 +288,12 @@ describe('sidebar_open tool', () => {
     const { captured } = mount()
     const tool = toolOf(captured, 'sidebar_open')
     const value = await tool.execute({ target: 'https://example.com/docs' }, exec('s1'))
-    expect(value).toEqual({ kind: 'url', target: 'https://example.com/docs', title: 'example.com', delivered: false })
+    expect(value).toEqual({
+      kind: 'url',
+      target: 'https://example.com/docs',
+      title: 'example.com',
+      delivered: false,
+    })
   })
 
   it('rejects non-http(s) schemes', async () => {
@@ -249,27 +305,41 @@ describe('sidebar_open tool', () => {
   })
 
   it('reports a missing local path instead of opening it', async () => {
-    const { captured } = mount({ resolveCwd: async () => '/definitely/missing' })
+    const { captured } = mount({
+      resolveCwd: async () => '/definitely/missing',
+    })
     const tool = toolOf(captured, 'sidebar_open')
     await expect(tool.execute({ target: '/definitely/missing/nope.txt' }, exec('s1')))
-      .rejects.toThrow(/does not exist/)
+      .rejects
+      .toThrow(/does not exist/)
   })
 
   it('refuses a disabled target tab type with a clear cause', async () => {
-    const { captured } = mount({ prefs: { tabsEnabled: { browser: false } } })
+    const { captured } = mount({
+      prefs: {
+        tabsEnabled: { browser: false },
+      },
+    })
     const tool = toolOf(captured, 'sidebar_open')
     await expect(tool.execute({ target: 'https://example.com/' }, exec('s1')))
-      .rejects.toThrow(/browser tab is disabled/)
+      .rejects
+      .toThrow(/browser tab is disabled/)
 
     const dir = mkdtempSync(join(tmpdir(), 'sidebar-open-'))
     try {
       writeFileSync(join(dir, 'f.txt'), 'x')
-      const { captured: fileCaptured } = mount({ resolveCwd: async () => dir, prefs: { tabsEnabled: { editor: false } } })
+      const { captured: fileCaptured } = mount({
+        resolveCwd: async () => dir,
+        prefs: {
+          tabsEnabled: { editor: false },
+        },
+      })
       const fileTool = toolOf(fileCaptured, 'sidebar_open')
       // A URL is unaffected by the editor gate; a path is refused with cause.
       await expect(fileTool.execute({ target: 'https://example.com/' }, exec('s1'))).resolves.toMatchObject({ kind: 'url' })
       await expect(fileTool.execute({ target: 'f.txt' }, exec('s1'))).rejects.toThrow(/editor tab is disabled/)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -277,7 +347,13 @@ describe('sidebar_open tool', () => {
   it('throws the canonical no-agent error when executed without an agent', async () => {
     const { captured } = mount()
     const tool = toolOf(captured, 'sidebar_open')
-    await expect(tool.execute({ target: '/tmp/x' }, { signal: { throwIfAborted: () => {}, aborted: false } } as unknown as ToolRunContext))
-      .rejects.toThrow(/requires an initiating agent/)
+    await expect(tool.execute({ target: '/tmp/x' }, {
+      signal: {
+        throwIfAborted: () => {},
+        aborted: false,
+      },
+    } as unknown as ToolRunContext))
+      .rejects
+      .toThrow(/requires an initiating agent/)
   })
 })

@@ -1,3 +1,11 @@
+import type { ReactNode } from 'react'
+import type { Root } from 'react-dom/client'
+import type { SidebarSurface, TabComponentProps } from '../../src/client/service.ts'
+import type { ContextDiagnostics, ContextDiagnosticsSnapshot, ContextDiagnosticTarget } from '../../src/client/shell/context-diagnostics.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * Unit tests for the native-surface adapter: the per-tab record registry
@@ -5,16 +13,12 @@
  * (src/client/service.ts `setSurface`).
  */
 import { describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { createNativeTabRecords, NativeTabBody, NativeTabTitle } from '../../src/client/native/TabAdapter.tsx'
-import { ContextDiagnosticsButton } from '../../src/client/shell/ContextDiagnostics.tsx'
-import type { ContextDiagnosticTarget, ContextDiagnostics, ContextDiagnosticsSnapshot } from '../../src/client/shell/context-diagnostics.ts'
-import { createNativeSurface } from '../../src/client/native/surface.ts'
 import { fileParamsOf, registerNativeSurface } from '../../src/client/native/index.ts'
-import { createBetterSidebarService, type SidebarSurface, type TabComponentProps } from '../../src/client/service.ts'
-import { createSidebarStore, toggleExpanded, type SidebarTab } from '../../src/client/shell/state.ts'
+import { createNativeSurface } from '../../src/client/native/surface.ts'
+import { createNativeTabRecords, NativeTabBody, NativeTabTitle } from '../../src/client/native/tab-adapter.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { ContextDiagnosticsButton } from '../../src/client/shell/context-diagnostics.tsx'
+import { createSidebarStore, toggleExpanded } from '../../src/client/shell/state.ts'
 
 const scope = { sessionId: 's1', cwd: '/work' }
 
@@ -23,29 +27,77 @@ describe('createNativeTabRecords', () => {
     const records = createNativeTabRecords()
     const view = records.ensure({
       sessionId: 's1',
-      id: 'tab-1', kind: 'browser', title: 'Browser', params: { url: 'https://a.test', meta: { k: 1 } }, scope,
+      id: 'tab-1',
+      kind: 'browser',
+      title: 'Browser',
+      params: {
+        url: 'https://a.test',
+        meta: { k: 1 },
+      },
+      scope,
     })
-    expect(view.tab).toMatchObject({ id: 'tab-1', type: 'browser', title: 'Browser', meta: { k: 1 } })
+    expect(view.tab).toMatchObject({
+      id: 'tab-1',
+      type: 'browser',
+      title: 'Browser',
+      meta: { k: 1 },
+    })
     expect(view.scope).toBe(scope)
     expect(view.expanded).toEqual([])
   })
 
   it('calls the descriptor factory once for a record that arrives without seed fields', () => {
     const records = createNativeTabRecords()
-    const mint = vi.fn(() => ({ title: 'Side chat', meta: { autoCreate: true } }))
-    const view = records.ensure({ sessionId: 's1', id: 'tab-2', kind: 'sidechat', title: 'Side Chat', params: undefined, scope, mint })
+    const mint = vi.fn(() => ({
+      title: 'Side chat',
+      meta: { autoCreate: true },
+    }))
+    const view = records.ensure({
+      sessionId: 's1',
+      id: 'tab-2',
+      kind: 'sidechat',
+      title: 'Side Chat',
+      params: undefined,
+      scope,
+      mint,
+    })
     expect(mint).toHaveBeenCalledTimes(1)
-    expect(view.tab).toMatchObject({ title: 'Side chat', meta: { autoCreate: true } })
+    expect(view.tab).toMatchObject({
+      title: 'Side chat',
+      meta: { autoCreate: true },
+    })
     // A second render of the same record does not re-mint.
-    records.ensure({ sessionId: 's1', id: 'tab-2', kind: 'sidechat', title: 'Side Chat', params: undefined, scope, mint })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-2',
+      kind: 'sidechat',
+      title: 'Side Chat',
+      params: undefined,
+      scope,
+      mint,
+    })
     expect(mint).toHaveBeenCalledTimes(1)
   })
 
   it('refreshes the seed fields on navigation but keeps the record identity', () => {
     const records = createNativeTabRecords()
-    records.ensure({ sessionId: 's1', id: 'tab-3', kind: 'editor', title: 'a.ts', params: { path: '/work/a.ts' }, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-3',
+      kind: 'editor',
+      title: 'a.ts',
+      params: { path: '/work/a.ts' },
+      scope,
+    })
     records.update('s1', 'tab-3', { title: 'renamed.ts' })
-    const view = records.ensure({ sessionId: 's1', id: 'tab-3', kind: 'editor', title: 'b.ts', params: { path: '/work/b.ts' }, scope })
+    const view = records.ensure({
+      sessionId: 's1',
+      id: 'tab-3',
+      kind: 'editor',
+      title: 'b.ts',
+      params: { path: '/work/b.ts' },
+      scope,
+    })
     expect(view.tab).toMatchObject({ id: 'tab-3', path: '/work/b.ts', title: 'renamed.ts' })
   })
 
@@ -61,13 +113,17 @@ describe('createNativeTabRecords', () => {
       id: 'tab-11',
       kind: 'sidechat',
       title: 'Side Chat',
-      params: { meta: { threadId } },
+      params: {
+        meta: { threadId },
+      },
       scope,
       revision,
     })
     sidechat(1, 't-1')
     // The view binds the thread it minted — the plugin's own meta writer.
-    records.update('s1', 'tab-11', { meta: { threadId: 't-2' } })
+    records.update('s1', 'tab-11', {
+      meta: { threadId: 't-2' },
+    })
 
     sidechat(1, 't-1')
     expect(records.get('s1', 'tab-11')?.tab.meta).toEqual({ threadId: 't-2' })
@@ -76,7 +132,9 @@ describe('createNativeTabRecords', () => {
     expect(records.get('s1', 'tab-11')?.tab.meta).toEqual({ threadId: 't-3' })
 
     // …and the re-delivery of THAT navigation does not undo the next binding.
-    records.update('s1', 'tab-11', { meta: { threadId: 't-4' } })
+    records.update('s1', 'tab-11', {
+      meta: { threadId: 't-4' },
+    })
     sidechat(2, 't-3')
     expect(records.get('s1', 'tab-11')?.tab.meta).toEqual({ threadId: 't-4' })
   })
@@ -88,9 +146,30 @@ describe('createNativeTabRecords', () => {
     // adopted carried a revision (an unguarded comparison would read that
     // stored number as "a different navigation").
     const records = createNativeTabRecords()
-    records.ensure({ sessionId: 's1', id: 'tab-12', kind: 'sidechat', title: 'Side Chat', params: { meta: { threadId: 't-1' } }, scope, revision: 5 })
-    records.update('s1', 'tab-12', { meta: { threadId: 't-2' } })
-    records.ensure({ sessionId: 's1', id: 'tab-12', kind: 'sidechat', title: 'Side Chat', params: { meta: { threadId: 't-9' } }, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-12',
+      kind: 'sidechat',
+      title: 'Side Chat',
+      params: {
+        meta: { threadId: 't-1' },
+      },
+      scope,
+      revision: 5,
+    })
+    records.update('s1', 'tab-12', {
+      meta: { threadId: 't-2' },
+    })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-12',
+      kind: 'sidechat',
+      title: 'Side Chat',
+      params: {
+        meta: { threadId: 't-9' },
+      },
+      scope,
+    })
     expect(records.get('s1', 'tab-12')?.tab.meta).toEqual({ threadId: 't-2' })
   })
 
@@ -99,7 +178,14 @@ describe('createNativeTabRecords', () => {
     store.setSession('s1')
     const records = createNativeTabRecords()
     records.attachStore(store)
-    records.ensure({ sessionId: 's1', id: 'tab-4', kind: 'editor', title: 'Files', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-4',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     const before = records.versionOf('s1', 'tab-4')
     records.toggleExpanded('s1', 'tab-4', '/work/src')
     expect(records.get('s1', 'tab-4')?.expanded).toEqual(['/work/src'])
@@ -117,13 +203,27 @@ describe('createNativeTabRecords', () => {
     store.setSession('s1')
     const records = createNativeTabRecords()
     records.attachStore(store)
-    records.ensure({ sessionId: 's1', id: 'files-1', kind: 'files', title: 'Files', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'files-1',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     records.toggleExpanded('s1', 'files-1', '/work/src')
     records.toggleExpanded('s1', 'files-1', '/work/src/components')
     expect(records.get('s1', 'files-1')?.expanded).toEqual(['/work/src', '/work/src/components'])
 
     records.drop('s1', 'files-1')
-    const rebuilt = records.ensure({ sessionId: 's1', id: 'files-2', kind: 'files', title: 'Files', params: undefined, scope })
+    const rebuilt = records.ensure({
+      sessionId: 's1',
+      id: 'files-2',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     expect(rebuilt.expanded).toEqual(['/work/src', '/work/src/components'])
   })
 
@@ -132,8 +232,22 @@ describe('createNativeTabRecords', () => {
     store.setSession('s1')
     const records = createNativeTabRecords()
     records.attachStore(store)
-    records.ensure({ sessionId: 's1', id: 'files-a', kind: 'files', title: 'Files', params: undefined, scope })
-    records.ensure({ sessionId: 's1', id: 'files-b', kind: 'files', title: 'Files', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'files-a',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
+    records.ensure({
+      sessionId: 's1',
+      id: 'files-b',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
 
     records.toggleExpanded('s1', 'files-a', '/work/src')
     expect(records.get('s1', 'files-b')?.expanded).toEqual(['/work/src'])
@@ -154,8 +268,22 @@ describe('createNativeTabRecords', () => {
     store.setSession('s1')
     const records = createNativeTabRecords()
     records.attachStore(store)
-    records.ensure({ sessionId: 's1', id: 's1-files', kind: 'files', title: 'Files', params: undefined, scope })
-    records.ensure({ sessionId: 's2', id: 's2-files', kind: 'files', title: 'Files', params: undefined, scope: { sessionId: 's2', cwd: '/other' } })
+    records.ensure({
+      sessionId: 's1',
+      id: 's1-files',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
+    records.ensure({
+      sessionId: 's2',
+      id: 's2-files',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope: { sessionId: 's2', cwd: '/other' },
+    })
 
     // The ACTIVE session goes through `reduce`; the background one through
     // `reduceFor` — both must land in their own session only.
@@ -173,13 +301,27 @@ describe('createNativeTabRecords', () => {
     store.reduce(state => toggleExpanded(state, '/work/src'))
     const records = createNativeTabRecords()
     records.attachStore(store)
-    const view = records.ensure({ sessionId: 's1', id: 'late', kind: 'files', title: 'Files', params: undefined, scope })
+    const view = records.ensure({
+      sessionId: 's1',
+      id: 'late',
+      kind: 'files',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     expect(view.expanded).toEqual(['/work/src'])
   })
 
   it('notifies subscribers and forgets a dropped record', () => {
     const records = createNativeTabRecords()
-    records.ensure({ sessionId: 's1', id: 'tab-5', kind: 'terminal', title: 'Terminal', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-5',
+      kind: 'terminal',
+      title: 'Terminal',
+      params: undefined,
+      scope,
+    })
     const listener = vi.fn()
     const off = records.subscribe(listener)
     records.update('s1', 'tab-5', { title: 'zsh' })
@@ -188,7 +330,14 @@ describe('createNativeTabRecords', () => {
     records.drop('s1', 'tab-5')
     expect(records.has('s1', 'tab-5')).toBe(false)
     off()
-    records.ensure({ sessionId: 's1', id: 'tab-6', kind: 'terminal', title: 'Terminal', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-6',
+      kind: 'terminal',
+      title: 'Terminal',
+      params: undefined,
+      scope,
+    })
     records.update('s1', 'tab-6', { title: 'x' })
     expect(listener).toHaveBeenCalledTimes(2)
   })
@@ -242,12 +391,14 @@ describe('fileParamsOf (the file-address seed, #826)', () => {
 })
 
 describe('service routing into the native surface', () => {
-  const mount = (): { surface: SidebarSurface; calls: unknown[]; service: ReturnType<typeof createBetterSidebarService> } => {
+  const mount = (): { surface: SidebarSurface, calls: unknown[], service: ReturnType<typeof createBetterSidebarService> } => {
     const calls: unknown[] = []
     const surface: SidebarSurface = {
-      openTab: input => { calls.push({ op: 'openTab', ...input }) },
-      openResource: input => { calls.push({ op: 'openResource', ...input }) },
-      fileAddress: (sessionId, cwd, path) => `addr://${sessionId}${cwd === undefined ? '' : cwd}${path}`,
+      openTab: (input) => { calls.push({ op: 'openTab', ...input }) },
+      openResource: (input) => { calls.push({ op: 'openResource', ...input }) },
+      fileAddress: (sessionId, cwd, path) => `addr://${sessionId}${cwd === undefined
+        ? ''
+        : cwd}${path}`,
       close: (sessionId, tabId) => ({ type: 'terminal', title: `closed ${tabId} in ${sessionId}` }),
       update: tabId => tabId === 'native-1',
       activate: tabId => tabId === 'native-1',
@@ -265,37 +416,71 @@ describe('service routing into the native surface', () => {
         // A `terminal`-shaped tab id (the plugin no longer ships that type,
         // but the service treats the descriptor id as an open string) keeps
         // this fixture's native routing identical.
-        tab: { id: `terminal:${state.nextBrowser}`, type: 'terminal', title: 'Terminal', meta: { n: state.nextBrowser } },
+        tab: {
+          id: `terminal:${state.nextBrowser}`,
+          type: 'terminal',
+          title: 'Terminal',
+          meta: { n: state.nextBrowser },
+        },
         patch: { nextBrowser: state.nextBrowser + 1 },
       }),
     })
-    service.registerTab({ id: 'git', title: 'Changes', component: () => null })
-    service.registerTab({ id: 'editor', title: 'Files', component: () => null, icon: () => null })
+    service.registerTab({
+      id: 'git',
+      title: 'Changes',
+      component: () => null,
+    })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      component: () => null,
+      icon: () => null,
+    })
     return { surface, calls, service }
   }
 
   it('opens a page type natively, carrying the descriptor factory seed', () => {
     const { service, calls } = mount()
     service.openTab({ type: 'my-plugin:term' }, scope)
-    expect(calls).toEqual([{
-      op: 'openTab',
-      sessionId: 's1',
-      kind: 'my-plugin:term',
-      params: { title: 'Terminal', meta: { n: 1 } },
-      revealIfOpened: false,
-    }])
+    expect(calls).toEqual([
+      {
+        op: 'openTab',
+        sessionId: 's1',
+        kind: 'my-plugin:term',
+        params: {
+          title: 'Terminal',
+          meta: { n: 1 },
+        },
+        revealIfOpened: false,
+      },
+    ])
   })
 
   it('opens a file path as a resource address', () => {
     const { service, calls } = mount()
     service.openTab({ type: 'editor', path: '/work/a.ts', title: 'a.ts' }, scope)
-    expect(calls).toEqual([{ op: 'openResource', sessionId: 's1', address: 'addr://s1/work/work/a.ts', revealIfOpened: true }])
+    expect(calls).toEqual([
+      {
+        op: 'openResource',
+        sessionId: 's1',
+        address: 'addr://s1/work/work/a.ts',
+        revealIfOpened: true,
+      },
+    ])
   })
 
   it('maps a path-less editor open to the files page kind', () => {
     const { service, calls } = mount()
     service.openTab({ type: 'editor' }, scope)
-    expect(calls).toEqual([{ op: 'openTab', sessionId: 's1', kind: 'files', params: {}, revealIfOpened: true }])
+    expect(calls).toEqual([
+      {
+        op: 'openTab',
+        sessionId: 's1',
+        kind: 'files',
+        params: {},
+        revealIfOpened: true,
+      },
+    ])
   })
 
   it('keeps a component type path seed on the page open (no resource reroute)', () => {
@@ -303,15 +488,21 @@ describe('service routing into the native surface', () => {
     // openResource, so the editor (the dsh-resource://file/** claimant)
     // received the open and the registered component never mounted.
     const { service, calls } = mount()
-    service.registerTab({ id: 'my-plugin:doc', title: 'Doc', component: () => null })
+    service.registerTab({
+      id: 'my-plugin:doc',
+      title: 'Doc',
+      component: () => null,
+    })
     service.openTab({ type: 'my-plugin:doc', path: '/work/spec.md', title: 'Spec' }, scope)
-    expect(calls).toEqual([{
-      op: 'openTab',
-      sessionId: 's1',
-      kind: 'my-plugin:doc',
-      params: { title: 'Spec', path: '/work/spec.md' },
-      revealIfOpened: true,
-    }])
+    expect(calls).toEqual([
+      {
+        op: 'openTab',
+        sessionId: 's1',
+        kind: 'my-plugin:doc',
+        params: { title: 'Spec', path: '/work/spec.md' },
+        revealIfOpened: true,
+      },
+    ])
   })
 
   it('carries the path seed and meta on a multi-instance component open', () => {
@@ -319,27 +510,42 @@ describe('service routing into the native surface', () => {
     service.registerTab({
       id: 'my-plugin:console',
       title: 'Console',
-      createTab: (state) => ({
+      createTab: state => ({
         tab: { id: `console:${state.nextBrowser}`, type: 'my-plugin:console', title: 'Console' },
         patch: { nextBrowser: state.nextBrowser + 1 },
       }),
       component: () => null,
     })
-    service.openTab({ type: 'my-plugin:console', path: '/work/x.md', meta: { k: 1 } }, scope)
-    expect(calls).toEqual([{
-      op: 'openTab',
-      sessionId: 's1',
-      kind: 'my-plugin:console',
-      params: { title: 'Console', path: '/work/x.md', meta: { k: 1 } },
-      // Multi-instance kinds mint a fresh tab per open: no forced reveal.
-      revealIfOpened: false,
-    }])
+    service.openTab({
+      type: 'my-plugin:console',
+      path: '/work/x.md',
+      meta: { k: 1 },
+    }, scope)
+    expect(calls).toEqual([
+      {
+        op: 'openTab',
+        sessionId: 's1',
+        kind: 'my-plugin:console',
+        params: {
+          title: 'Console',
+          path: '/work/x.md',
+          meta: { k: 1 },
+        },
+        // Multi-instance kinds mint a fresh tab per open: no forced reveal.
+        revealIfOpened: false,
+      },
+    ])
   })
 
   it('reports a component path seed to onOpen on the synthetic tab', () => {
     const { service } = mount()
     const seen: Array<SidebarTab | undefined> = []
-    service.registerTab({ id: 'my-plugin:doc', title: 'Doc', onOpen: (tab) => { seen.push(tab) }, component: () => null })
+    service.registerTab({
+      id: 'my-plugin:doc',
+      title: 'Doc',
+      onOpen: (tab) => { seen.push(tab) },
+      component: () => null,
+    })
     service.openTab({ type: 'my-plugin:doc', path: '/work/spec.md' }, scope)
     expect(seen).toHaveLength(1)
     expect(seen[0]).toMatchObject({ type: 'my-plugin:doc', path: '/work/spec.md' })
@@ -369,7 +575,11 @@ describe('service routing into the native surface', () => {
       openTab: () => {},
       openResource: () => {},
       fileAddress: () => 'addr',
-      close: () => ({ type: 'my-plugin:term', title: 'T', meta: { threadId: 't-9' } }),
+      close: () => ({
+        type: 'my-plugin:term',
+        title: 'T',
+        meta: { threadId: 't-9' },
+      }),
       update: () => false,
       activate: () => false,
       has: () => true,
@@ -379,10 +589,20 @@ describe('service routing into the native surface', () => {
     const service = createBetterSidebarService(store)
     service.setSurface(surface)
     const seen: SidebarTab[] = []
-    service.registerTab({ id: 'my-plugin:term', title: 'Terminal', component: () => null, onClose: tab => { seen.push(tab) } })
+    service.registerTab({
+      id: 'my-plugin:term',
+      title: 'Terminal',
+      component: () => null,
+      onClose: (tab) => { seen.push(tab) },
+    })
     service.closeTab('native-1', scope)
     expect(seen).toHaveLength(1)
-    expect(seen[0]).toMatchObject({ id: 'native-1', type: 'my-plugin:term', title: 'T', meta: { threadId: 't-9' } })
+    expect(seen[0]).toMatchObject({
+      id: 'native-1',
+      type: 'my-plugin:term',
+      title: 'T',
+      meta: { threadId: 't-9' },
+    })
   })
 
   it('refuses a disabled type before touching the surface', () => {
@@ -391,7 +611,7 @@ describe('service routing into the native surface', () => {
     const store = createSidebarStore()
     void store
     service.setSurface({
-      openTab: input => { calls.push({ op: 'openTab', ...input }) },
+      openTab: (input) => { calls.push({ op: 'openTab', ...input }) },
       openResource: () => { calls.push({ op: 'openResource' }) },
       fileAddress: () => 'addr',
       close: () => undefined,
@@ -419,15 +639,25 @@ describe('createNativeSurface activate/close (the real adapter)', () => {
       close,
       // `ISidebarRight.focus` (dsh >= 0.1.5): the face activate() rides.
       focus,
-      mounted: { getSnapshot: () => 's1', subscribe: () => () => {} },
+      mounted: {
+        getSnapshot: () => 's1',
+        subscribe: () => () => {},
+      },
       openTabIn: () => {},
       openResourceIn: () => {},
       closeIn: () => {},
     }
     const records = createNativeTabRecords()
     const ctx = {
-      get: (name: string) => (name === 'sidebarRight' ? controller : undefined),
-      sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({}) } },
+      get: (name: string) => (name === 'sidebarRight'
+        ? controller
+        : undefined),
+      sessions: {
+        list: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({}),
+        },
+      },
     }
     const surface = createNativeSurface(ctx as never, records)
     return { surface, records, focus, close }
@@ -438,7 +668,16 @@ describe('createNativeSurface activate/close (the real adapter)', () => {
     // focusing anything — external plugins with multi-instance native tabs
     // (dsh-sidenote's side chats) could never bring a tab to the front.
     const { surface, records, focus } = mountSurface()
-    records.ensure({ sessionId: 's1', id: 'tab-9', kind: 'sidechat', title: 'Side Chat', params: { meta: { threadId: 't-1' } }, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-9',
+      kind: 'sidechat',
+      title: 'Side Chat',
+      params: {
+        meta: { threadId: 't-1' },
+      },
+      scope,
+    })
     expect(surface.activate('tab-9')).toBe(true)
     expect(focus).toHaveBeenCalledTimes(1)
     expect(focus).toHaveBeenCalledWith('tab-9')
@@ -452,9 +691,22 @@ describe('createNativeSurface activate/close (the real adapter)', () => {
 
   it('close returns the record meta and rides the on-screen face for the mounted session', () => {
     const { surface, records, close } = mountSurface()
-    records.ensure({ sessionId: 's1', id: 'tab-10', kind: 'sidechat', title: 'hello thread', params: { meta: { threadId: 't-7' } }, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab-10',
+      kind: 'sidechat',
+      title: 'hello thread',
+      params: {
+        meta: { threadId: 't-7' },
+      },
+      scope,
+    })
     const closed = surface.close('s1', 'tab-10')
-    expect(closed).toEqual({ type: 'sidechat', title: 'hello thread', meta: { threadId: 't-7' } })
+    expect(closed).toEqual({
+      type: 'sidechat',
+      title: 'hello thread',
+      meta: { threadId: 't-7' },
+    })
     // The mounted seat is s1's, so the host close rode the on-screen face.
     expect(close).toHaveBeenCalledWith('tab-10')
     expect(records.has('s1', 'tab-10')).toBe(false)
@@ -462,7 +714,14 @@ describe('createNativeSurface activate/close (the real adapter)', () => {
 
   it('close of a non-mounted session rides the per-session face', () => {
     const { surface, records } = mountSurface()
-    records.ensure({ sessionId: 's2', id: 'tab-11', kind: 'sidechat', title: 'bg', params: undefined, scope })
+    records.ensure({
+      sessionId: 's2',
+      id: 'tab-11',
+      kind: 'sidechat',
+      title: 'bg',
+      params: undefined,
+      scope,
+    })
     const closed = surface.close('s2', 'tab-11')
     expect(closed).toEqual({ type: 'sidechat', title: 'bg' })
   })
@@ -484,14 +743,19 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Files', component: () => null, icon: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      component: () => null,
+      icon: () => null,
+    })
     const records = createNativeTabRecords()
 
     const registered: string[] = []
     const disposed: string[] = []
     const registry = {
       current: {
-        register: (definition: { id: string; kind: string }) => {
+        register: (definition: { id: string, kind: string }) => {
           registered.push(definition.kind)
           return () => { disposed.push(definition.kind) }
         },
@@ -500,8 +764,14 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     let runInjected: (() => void) | undefined
     const ctx = {
       inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => void) => {
-        runInjected = () => { callback({ get: () => registry.current }) }
-        return { dispose: () => { runInjected = undefined } }
+        runInjected = () => {
+          callback({
+            get: () => registry.current,
+          })
+        }
+        return {
+          dispose: () => { runInjected = undefined },
+        }
       },
       get: () => registry.current,
       slots: {
@@ -509,7 +779,12 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
         register: () => () => {},
       },
     }
-    const dispose = registerNativeSurface({ ctx: ctx as never, store, service, records })
+    const dispose = registerNativeSurface({
+      ctx: ctx as never,
+      store,
+      service,
+      records,
+    })
     runInjected?.()
     const filesCount = (): number => registered.filter(kind => kind === 'files').length
     expect(filesCount(), 'the takeover registers once').toBe(1)
@@ -520,7 +795,10 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     expect(disposed, 'and nothing was disposed on the way').toEqual([])
 
     // Disabling the editor type DOES retire it — the lifetime it really owns.
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { editor: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { editor: false },
+    })
     expect(disposed, 'the editor switch retired the takeover (with the editor type)').toContain('files')
     expect(filesCount(), 'and it was not rebuilt while disabled').toBe(1)
     dispose()
@@ -536,37 +814,63 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'terminal', title: 'Terminal', component: () => null, description: () => 'Runs a shell' })
-    service.registerTab({ id: 'editor', title: 'Files', component: () => null, icon: () => null, description: () => 'Browse the tree' })
-    service.registerTab({ id: 'browser', title: 'Browser', component: () => null })
+    service.registerTab({
+      id: 'terminal',
+      title: 'Terminal',
+      component: () => null,
+      description: () => 'Runs a shell',
+    })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      component: () => null,
+      icon: () => null,
+      description: () => 'Browse the tree',
+    })
+    service.registerTab({
+      id: 'browser',
+      title: 'Browser',
+      component: () => null,
+    })
     const records = createNativeTabRecords()
 
-    const registered: Array<{ id: string; kind: string; title: (address: string) => string; guide: unknown }> = []
+    const registered: Array<{ id: string, kind: string, title: (address: string) => string, guide: unknown }> = []
     const slotKeys: string[] = []
     // The registry is ABSENT while the slot callback fires and appears later
     // (that ordering is the regression): a holder keeps the timing honest
     // without a reassigned binding.
-    const registry: { current: { register: (definition: { id: string; kind: string; title: (address: string) => string; guide?: unknown }) => () => void } | undefined } = { current: undefined }
+    const registry: { current: { register: (definition: { id: string, kind: string, title: (address: string) => string, guide?: unknown }) => () => void } | undefined } = { current: undefined }
     let runInjected: (() => void) | undefined
 
     const ctx = {
       inject: (deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => void) => {
         expect(deps).toEqual(['sidebarRightTabs', 'sidebarRight'])
-        runInjected = () => { callback({ get: () => registry.current }) }
-        return { dispose: () => { runInjected = undefined } }
+        runInjected = () => {
+          callback({
+            get: () => registry.current,
+          })
+        }
+        return {
+          dispose: () => { runInjected = undefined },
+        }
       },
       get: () => registry.current,
       slots: {
         // The slot is already declared when this plugin activates: the
         // callback runs immediately, with no service in sight.
         inject: (_key: string, callback: () => () => void) => callback(),
-        register: (options: { name: string; key?: string }) => {
+        register: (options: { name: string, key?: string }) => {
           slotKeys.push(options.key ?? options.name)
           return () => {}
         },
       },
     }
-    const dispose = registerNativeSurface({ ctx: ctx as never, store, service, records })
+    const dispose = registerNativeSurface({
+      ctx: ctx as never,
+      store,
+      service,
+      records,
+    })
 
     // Nothing may register while the registry is absent…
     expect(registered).toHaveLength(0)
@@ -575,12 +879,22 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     // …and everything registers once it appears.
     registry.current = {
       register: (definition) => {
-        registered.push({ id: definition.id, kind: definition.kind, title: definition.title, guide: definition.guide })
+        registered.push({
+          id: definition.id,
+          kind: definition.kind,
+          title: definition.title,
+          guide: definition.guide,
+        })
         return () => {}
       },
     }
     runInjected?.()
-    expect(registered.map(entry => entry.kind).sort()).toEqual(['browser', 'editor', 'files', 'terminal'])
+    expect(registered.map(entry => entry.kind).sort()).toEqual([
+      'browser',
+      'editor',
+      'files',
+      'terminal',
+    ])
     expect(registered.map(entry => entry.id)).toContain('dsh-better-sidebar:files')
     expect(slotKeys).toContain('dsh-better-sidebar:terminal')
     expect(slotKeys).toContain('dsh-better-sidebar:files')
@@ -604,7 +918,7 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     expect(filesType?.guide).toBeDefined()
     // The takeover carries the editor's glyph, so the "Files" guide row is
     // not the only one with a blank icon slot.
-    const filesGuide = filesType?.guide as Array<{ icon?: unknown; title: () => string; description?: () => string }> | undefined
+    const filesGuide = filesType?.guide as Array<{ icon?: unknown, title: () => string, description?: () => string }> | undefined
     expect(filesGuide?.[0]?.icon).toBeDefined()
     // DSH 0.1.5-rc.1+ restored the guide `description` as an optional
     // `() => string` (rendered only while the guide lists at most 4
@@ -621,7 +935,7 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     // an empty thunk would render a blank second line instead of a clean
     // title-only capsule.
     const browserGuide = registered.find(entry => entry.kind === 'browser')?.guide as
-      Array<{ title: () => string; description?: unknown }> | undefined
+      Array<{ title: () => string, description?: unknown }> | undefined
     expect(browserGuide?.[0]?.description).toBeUndefined()
     expect('description' in (browserGuide?.[0] ?? {})).toBe(false)
     expect(browserGuide?.[0]?.title?.()).toBe('Browser')
@@ -659,33 +973,50 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: () => 'Files', component: () => null })
-    service.registerTab({ id: 'git', title: () => 'Changes', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: () => 'Files',
+      component: () => null,
+    })
+    service.registerTab({
+      id: 'git',
+      title: () => 'Changes',
+      component: () => null,
+    })
     const records = createNativeTabRecords()
 
     /** Every slot registration, in order (the unregister keys land in `disposed`). */
     const registered: string[] = []
     const disposed: string[] = []
     const registry = {
-      register: (definition: { id: string; kind: string; title: (address: string) => string }) =>
+      register: (definition: { id: string, kind: string, title: (address: string) => string }) =>
         () => { disposed.push(definition.id) },
     }
     const ctx = {
       inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => void) => {
-        callback({ get: () => registry })
-        return { dispose: () => { /* the surface owns the rest */ } }
+        callback({
+          get: () => registry,
+        })
+        return {
+          dispose: () => { /* the surface owns the rest */ },
+        }
       },
       get: () => registry,
       slots: {
         inject: (_key: string, callback: () => () => void) => callback(),
-        register: (options: { name: string; key?: string }) => {
+        register: (options: { name: string, key?: string }) => {
           const key = options.key ?? options.name
           registered.push(key)
           return () => { disposed.push(key) }
         },
       },
     }
-    const dispose = registerNativeSurface({ ctx: ctx as never, store, service, records })
+    const dispose = registerNativeSurface({
+      ctx: ctx as never,
+      store,
+      service,
+      records,
+    })
     const mounted = [...registered]
     /** The takeover's slot registrations: its body + its chip title, one pair. */
     const filesSlots = (): number => registered.filter(key => key === 'dsh-better-sidebar:files').length
@@ -698,15 +1029,21 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     store.reduce(state => toggleExpanded(state, '/work/big/child'))
     // Any other state write behaves the same (the workbench height, a tab
     // switch, the selection — all of them notify the same subscribers).
-    store.update(state => { state.bottomOpen = !state.bottomOpen })
+    store.update((state) => { state.bottomOpen = !state.bottomOpen })
     expect({ registered, disposed }).toEqual({ registered: mounted, disposed: [] })
 
     // The takeover still follows the editor type's own switch: disabling the
     // editor releases it, re-enabling brings it back exactly once.
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { editor: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { editor: false },
+    })
     expect(disposed).toContain('dsh-better-sidebar:files')
     expect(registered).toEqual(mounted)
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { editor: true } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { editor: true },
+    })
     expect(filesSlots(), 'the re-enabled takeover registers again — exactly one pair').toBe(4)
     dispose()
   })
@@ -725,10 +1062,22 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Files', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      component: () => null,
+    })
     service.registerFileViewer({
       id: 'image',
-      exts: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico'],
+      exts: [
+        'png',
+        'jpg',
+        'jpeg',
+        'gif',
+        'webp',
+        'bmp',
+        'ico',
+      ],
       fetchStrategy: 'mediaUrl',
       component: () => null,
     })
@@ -738,18 +1087,29 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
       inject: (_deps: readonly string[], callback: (injected: { get: () => unknown }) => void) => {
         callback({
           get: () => ({
-            register: (definition: { kind: string; canOpen?: (address: string) => boolean }) => {
-              if (definition.kind === 'editor') canOpen = definition.canOpen
+            register: (definition: { kind: string, canOpen?: (address: string) => boolean }) => {
+              if (definition.kind === 'editor')
+                canOpen = definition.canOpen
               return () => {}
             },
           }),
         })
-        return { dispose: () => {} }
+        return {
+          dispose: () => {},
+        }
       },
       get: () => undefined,
-      slots: { inject: (_key: string, callback: () => () => void) => callback(), register: () => () => {} },
+      slots: {
+        inject: (_key: string, callback: () => () => void) => callback(),
+        register: () => () => {},
+      },
     }
-    registerNativeSurface({ ctx: ctx as never, store, service, records })
+    registerNativeSurface({
+      ctx: ctx as never,
+      store,
+      service,
+      records,
+    })
     expect(canOpen, 'the editor type registered no canOpen').toBeTypeOf('function')
     const open = canOpen as (address: string) => boolean
 
@@ -758,31 +1118,59 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
 
     // Formats the host renders and the plugin does not: DSH's own preview owns them.
     for (const name of [
-      'book.xlsx', 'legacy.xls', 'data.csv', 'data.tsv', 'flat.fods',
-      'paper.pdf', 'art.svg',
-      'report.docx', 'report.doc', 'deck.pptx', 'deck.ppt',
+      'book.xlsx',
+      'legacy.xls',
+      'data.csv',
+      'data.tsv',
+      'flat.fods',
+      'paper.pdf',
+      'art.svg',
+      'report.docx',
+      'report.doc',
+      'deck.pptx',
+      'deck.ppt',
     ]) {
       expect(open(file(name)), name).toBe(false)
     }
 
     // Raster images: the plugin's pixel viewer claims them while it is enabled.
-    for (const name of ['photo.png', 'photo.jpg', 'anim.gif', 'photo.webp', 'tile.bmp', 'favicon.ico']) {
+    for (const name of [
+      'photo.png',
+      'photo.jpg',
+      'anim.gif',
+      'photo.webp',
+      'tile.bmp',
+      'favicon.ico',
+    ]) {
       expect(open(file(name)), name).toBe(true)
     }
     // Disabled, the host preview is the fallback (the code catch-all is not a
     // usable renderer for a bitmap).
-    store.setPrefs({ ...store.getPrefs(), viewersEnabled: { image: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      viewersEnabled: { image: false },
+    })
     for (const name of ['photo.png', 'anim.gif']) {
       expect(open(file(name)), `${name} disabled`).toBe(false)
     }
-    store.setPrefs({ ...store.getPrefs(), viewersEnabled: { image: true } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      viewersEnabled: { image: true },
+    })
     expect(open(file('photo.png'))).toBe(true)
 
     // Formats the host has NO renderer for: the plugin claims them, so the
     // `code` catch-all reaches the binary-download pane instead of a dead end.
     for (const name of [
-      'macro.xlsb', 'sheet.xlt', 'template.xltx', 'macro.xltm',
-      'flat.ods', 'flat.ots', 'notes.dot', 'notes.dotx', 'next.avif',
+      'macro.xlsb',
+      'sheet.xlt',
+      'template.xltx',
+      'macro.xltm',
+      'flat.ods',
+      'flat.ots',
+      'notes.dot',
+      'notes.dotx',
+      'next.avif',
     ]) {
       expect(open(file(name)), name).toBe(true)
     }
@@ -795,7 +1183,7 @@ describe('registerNativeSurface lifecycle (service-driven registration)', () => 
   })
 })
 
-describe('NativeTabBody full-height host wrapper', () => {
+describe('nativeTabBody full-height host wrapper', () => {
   it('renders the descriptor component inside the [data-dsh-native-tab-host] wrapper', () => {
     // DSH's native tab body host (`.paneBody`) is a BLOCK scroller with a
     // definite height, not a flex container — our tab roots (`flex: 1;
@@ -814,7 +1202,12 @@ describe('NativeTabBody full-height host wrapper', () => {
       component: () => createElement('div', { 'data-stub-body': '' }, 'stub body'),
     })
     const records = createNativeTabRecords()
-    const sessions = { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: {} }) } }
+    const sessions = {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({ byId: {} }),
+      },
+    }
     const ctx = { sessions } as never
     const info = {
       tab: {
@@ -858,9 +1251,9 @@ describe('NativeTabBody full-height host wrapper', () => {
  * provider cannot reach it. A body whose registration carried no controller
  * renders exactly as before — no entry point, no crash.
  */
-describe('NativeTabBody — the diagnostics provider comes from the injected bag', () => {
+describe('nativeTabBody — the diagnostics provider comes from the injected bag', () => {
   /** A snapshot-driven controller double; it records the targets it is asked to open. */
-  const makeDiagnostics = (): { controller: ContextDiagnostics; opens: ContextDiagnosticTarget[] } => {
+  const makeDiagnostics = (): { controller: ContextDiagnostics, opens: ContextDiagnosticTarget[] } => {
     const opens: ContextDiagnosticTarget[] = []
     const snapshot: ContextDiagnosticsSnapshot = { available: true, busy: false }
     const controller: ContextDiagnostics = {
@@ -873,7 +1266,7 @@ describe('NativeTabBody — the diagnostics provider comes from the injected bag
     return { controller, opens }
   }
 
-  function renderBody(diagnostics?: ContextDiagnostics): { host: HTMLDivElement; root: Root } {
+  function renderBody(diagnostics?: ContextDiagnostics): { host: HTMLDivElement, root: Root } {
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
@@ -887,7 +1280,14 @@ describe('NativeTabBody — the diagnostics provider comes from the injected bag
     })
     service.registerTab({ id: 'probe', title: 'Probe', component })
     const records = createNativeTabRecords()
-    const ctx = { sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: {} }) } } } as never
+    const ctx = {
+      sessions: {
+        list: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({ byId: {} }),
+        },
+      },
+    } as never
     const info = {
       tab: {
         id: 'native-11',
@@ -912,7 +1312,9 @@ describe('NativeTabBody — the diagnostics provider comes from the injected bag
         records,
         descriptorId: 'probe',
         useTabInfo: () => info,
-        ...(diagnostics === undefined ? {} : { diagnostics }),
+        ...(diagnostics === undefined
+          ? {}
+          : { diagnostics }),
       }))
     })
     return { host, root: root! }
@@ -929,7 +1331,9 @@ describe('NativeTabBody — the diagnostics provider comes from the injected bag
     const button = wired.host.querySelector('[data-dsh-ctx-entry="job"]') as HTMLButtonElement
     expect(button, 'the injected controller must reach the body').not.toBeNull()
     await act(async () => { button.click() })
-    expect(fake.opens).toEqual([{ sessionId: 's1', label: 'job owner' }])
+    expect(fake.opens).toEqual([
+      { sessionId: 's1', label: 'job owner' },
+    ])
     act(() => { wired.root.unmount() })
     wired.host.remove()
   })
@@ -952,7 +1356,7 @@ describe('NativeTabBody — the diagnostics provider comes from the injected bag
  * leave the gate permanently closed (the #762 fix silently absent) or
  * permanently open (#684 back).
  */
-describe('NativeTabBody — the navigation revision reaches the record', () => {
+describe('nativeTabBody — the navigation revision reaches the record', () => {
   it('adopts a new navigation meta and keeps the plugin-written one across re-renders', () => {
     const metaSeen: unknown[] = []
     const store = createSidebarStore()
@@ -967,10 +1371,19 @@ describe('NativeTabBody — the navigation revision reaches the record', () => {
       },
     })
     const records = createNativeTabRecords()
-    const ctx = { sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: {} }) } } } as never
-    const navigation: { address: string; params: { meta?: unknown } | undefined; revision: number } = {
+    const ctx = {
+      sessions: {
+        list: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({ byId: {} }),
+        },
+      },
+    } as never
+    const navigation: { address: string, params: { meta?: unknown } | undefined, revision: number } = {
       address: 'sidebar://sidechat',
-      params: { meta: { threadId: 't-1' } },
+      params: {
+        meta: { threadId: 't-1' },
+      },
       revision: 1,
     }
     const info = {
@@ -1015,7 +1428,11 @@ describe('NativeTabBody — the navigation revision reaches the record', () => {
     expect(metaSeen.at(-1)).toBe('t-1')
 
     // The view binds the thread it minted — the `updateTab` path.
-    act(() => { records.update('s1', 'native-7', { meta: { threadId: 't-2' } }) })
+    act(() => {
+      records.update('s1', 'native-7', {
+        meta: { threadId: 't-2' },
+      })
+    })
     expect(metaSeen.at(-1)).toBe('t-2')
 
     // A re-render re-delivers the SAME navigation (same revision).
@@ -1024,7 +1441,9 @@ describe('NativeTabBody — the navigation revision reaches the record', () => {
 
     // The thread menu navigates: the host replaces the params and bumps the
     // revision, so the new thread must win.
-    navigation.params = { meta: { threadId: 't-3' } }
+    navigation.params = {
+      meta: { threadId: 't-3' },
+    }
     navigation.revision = 2
     draw()
     expect(metaSeen.at(-1)).toBe('t-3')
@@ -1043,14 +1462,14 @@ describe('NativeTabBody — the navigation revision reaches the record', () => {
  * decorative, so the chip's name stays exactly the title the e2e lane matches
  * with `getByRole('tab', { name })`.
  */
-describe('NativeTabTitle (the chip glyph)', () => {
+describe('nativeTabTitle (the chip glyph)', () => {
   const renderTitle = (
     records: ReturnType<typeof createNativeTabRecords>,
     service: ReturnType<typeof createBetterSidebarService>,
     info: unknown,
     descriptorId: string,
     sessionId = 's1',
-  ): { host: HTMLDivElement; unmount: () => void } => {
+  ): { host: HTMLDivElement, unmount: () => void } => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     let root: Root | undefined
@@ -1094,7 +1513,14 @@ describe('NativeTabTitle (the chip glyph)', () => {
       icon: (size: number) => createElement('i', { 'data-stub-icon': size }),
       component: () => createElement('div'),
     })
-    records.ensure({ sessionId: 's1', id: 'chip-1', kind: 'stub-tab', title: 'Stub', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'chip-1',
+      kind: 'stub-tab',
+      title: 'Stub',
+      params: undefined,
+      scope,
+    })
 
     const { host, unmount } = renderTitle(records, service, nativeInfo('chip-1', 'stub-tab', 'Stub'), 'stub-tab')
     const chip = host.querySelector('[aria-hidden="true"]')
@@ -1136,7 +1562,14 @@ describe('NativeTabTitle (the chip glyph)', () => {
   it('falls back to the title alone when the type is gone (unregistered descriptor)', () => {
     const records = createNativeTabRecords()
     const service = createBetterSidebarService(createSidebarStore())
-    records.ensure({ sessionId: 's1', id: 'chip-3', kind: 'ghost', title: 'Ghost', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'chip-3',
+      kind: 'ghost',
+      title: 'Ghost',
+      params: undefined,
+      scope,
+    })
 
     const { host, unmount } = renderTitle(records, service, nativeInfo('chip-3', 'ghost', 'Ghost'), 'ghost')
     expect(host.querySelector('[aria-hidden="true"]')).toBeNull()
@@ -1163,10 +1596,21 @@ describe('createNativeTabRecords — per-seat-session identity', () => {
     // Expansion lives in the SESSION state (the one authority), so the registry
     // has to be bound to a store for a toggle to land anywhere.
     records.attachStore(store)
-    const first = records.ensure({ sessionId: 's1', id: 'tab1', kind: 'editor', title: 'Files', params: undefined, scope })
+    const first = records.ensure({
+      sessionId: 's1',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     records.toggleExpanded('s1', 'tab1', '/work/src')
     const second = records.ensure({
-      sessionId: 's2', id: 'tab1', kind: 'editor', title: 'Files', params: undefined,
+      sessionId: 's2',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
       scope: { sessionId: 's2', cwd: '/other' },
     })
     expect(second).not.toBe(first)
@@ -1177,8 +1621,22 @@ describe('createNativeTabRecords — per-seat-session identity', () => {
 
   it('patches and drops exactly one session\'s record', () => {
     const records = createNativeTabRecords()
-    records.ensure({ sessionId: 's1', id: 'tab1', kind: 'editor', title: 'Files', params: undefined, scope })
-    records.ensure({ sessionId: 's2', id: 'tab1', kind: 'editor', title: 'Files', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
+    records.ensure({
+      sessionId: 's2',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     records.update('s2', 'tab1', { title: 'renamed in B' })
     expect(records.get('s1', 'tab1')?.tab.title).toBe('Files')
     expect(records.get('s2', 'tab1')?.tab.title).toBe('renamed in B')
@@ -1189,8 +1647,22 @@ describe('createNativeTabRecords — per-seat-session identity', () => {
 
   it('retain() reclaims the records of sessions that are gone', () => {
     const records = createNativeTabRecords()
-    records.ensure({ sessionId: 's1', id: 'tab1', kind: 'editor', title: 'Files', params: undefined, scope })
-    records.ensure({ sessionId: 's2', id: 'tab1', kind: 'editor', title: 'Files', params: undefined, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
+    records.ensure({
+      sessionId: 's2',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope,
+    })
     const versions = new Map<string, number>()
     records.subscribe(() => { versions.set('seen', (versions.get('seen') ?? 0) + 1) })
     records.retain(new Set(['s1']))
@@ -1222,7 +1694,10 @@ describe('createNativeSurface — session-scoped ids and reclaim', () => {
       openResource: (address: string, options?: unknown) => { calls.push({ op: 'openResource', address, options }) },
       close: (tabId: string) => { calls.push({ op: 'close', tabId }) },
       closeIn: (sessionId: string, tabId: string) => { calls.push({ op: 'closeIn', sessionId, tabId }) },
-      mounted: { getSnapshot: () => mountedId, subscribe: () => () => {} },
+      mounted: {
+        getSnapshot: () => mountedId,
+        subscribe: () => () => {},
+      },
     }
     const ctx = {
       sessions: {
@@ -1231,7 +1706,9 @@ describe('createNativeSurface — session-scoped ids and reclaim', () => {
           getSnapshot: () => ({ byId }),
         },
       },
-      get: (name: string) => (name === 'sidebarRight' ? controller : undefined),
+      get: (name: string) => (name === 'sidebarRight'
+        ? controller
+        : undefined),
     } as never
     return {
       ctx,
@@ -1242,7 +1719,14 @@ describe('createNativeSurface — session-scoped ids and reclaim', () => {
   }
 
   const seed = (records: ReturnType<typeof createNativeTabRecords>, sessionId: string, id: string) =>
-    records.ensure({ sessionId, id, kind: 'editor', title: 'Files', params: undefined, scope: { sessionId, cwd: '/work' } })
+    records.ensure({
+      sessionId,
+      id,
+      kind: 'editor',
+      title: 'Files',
+      params: undefined,
+      scope: { sessionId, cwd: '/work' },
+    })
 
   it('targets the session the caller names, never the same id in another one', () => {
     const { ctx } = fixture(['s1', 's2'], 's1')
@@ -1288,7 +1772,9 @@ describe('createNativeSurface — session-scoped ids and reclaim', () => {
     seed(records, 's2', 'tab1')
     const surface = createNativeSurface(ctx, records)
     expect(surface.close('s1', 'tab1')).toEqual({ type: 'editor', title: 'Files' })
-    expect(calls, 'a background session closes through the per-session face').toEqual([{ op: 'closeIn', sessionId: 's1', tabId: 'tab1' }])
+    expect(calls, 'a background session closes through the per-session face').toEqual([
+      { op: 'closeIn', sessionId: 's1', tabId: 'tab1' },
+    ])
     expect(records.has('s1', 'tab1')).toBe(false)
     expect(records.has('s2', 'tab1')).toBe(true)
     removeSession('s2')
@@ -1303,7 +1789,7 @@ describe('createNativeSurface — session-scoped ids and reclaim', () => {
  * together: neither inherits the other's exploration state, and one going away
  * does not delete the other's record (the #636 chain).
  */
-describe('NativeTabBody — co-resident seats', () => {
+describe('nativeTabBody — co-resident seats', () => {
   const mountSeat = (
     records: ReturnType<typeof createNativeTabRecords>,
     service: ReturnType<typeof createBetterSidebarService>,
@@ -1315,7 +1801,11 @@ describe('NativeTabBody — co-resident seats', () => {
     const sessions = {
       list: {
         subscribe: () => () => {},
-        getSnapshot: () => ({ byId: { [sessionId]: { cwd: `/work/${sessionId}` } } }),
+        getSnapshot: () => ({
+          byId: {
+            [sessionId]: { cwd: `/work/${sessionId}` },
+          },
+        }),
       },
     }
     const ctx = { sessions } as never
@@ -1361,9 +1851,12 @@ describe('NativeTabBody — co-resident seats', () => {
     service.registerTab({
       id: 'explorer',
       title: 'Files',
-      component: props => createElement('div', { 'data-seat': props.scope.sessionId },
-        createElement('span', { 'data-expanded': (props.expanded ?? []).join(',') }),
-        createElement('button', { 'data-toggle': props.scope.sessionId, onClick: () => props.onToggleDir?.('/work/src') })),
+      component: props => createElement('div', { 'data-seat': props.scope.sessionId }, createElement('span', {
+        'data-expanded': (props.expanded ?? []).join(','),
+      }), createElement('button', {
+        'data-toggle': props.scope.sessionId,
+        'onClick': () => props.onToggleDir?.('/work/src'),
+      })),
     })
     // BOTH seats name `tab1` — the host's counter restarts per session.
     const first = mountSeat(records, service, store, 's1', 'tab1')
@@ -1419,27 +1912,86 @@ describe('native records: path enumeration and the navigation gate', () => {
 
   it('lists exactly the records that carry a file path, across seats', () => {
     const records = createNativeTabRecords()
-    records.ensure({ sessionId: 's1', id: 'tab1', kind: 'editor', title: 'a.ts', params: { path: '/w/a.ts' }, scope })
-    records.ensure({ sessionId: 's1', id: 'tab2', kind: 'sidechat', title: 'chat', params: { meta: { threadId: 't' } }, scope })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'a.ts',
+      params: { path: '/w/a.ts' },
+      scope,
+    })
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab2',
+      kind: 'sidechat',
+      title: 'chat',
+      params: {
+        meta: { threadId: 't' },
+      },
+      scope,
+    })
     // A chat link's address is session-scoped and its path workspace-relative:
     // the record keeps that spelling and carries the cwd that resolves it.
-    records.ensure({ sessionId: 's2', id: 'tab1', kind: 'editor', title: 'b.ts', params: { path: 'b.ts' }, scope: { sessionId: 's2', cwd: '/w' } })
-    records.ensure({ sessionId: 's3', id: 'tab9', kind: 'browser', title: 'site', params: { url: 'https://example.test/x' }, scope: { sessionId: 's3' } })
+    records.ensure({
+      sessionId: 's2',
+      id: 'tab1',
+      kind: 'editor',
+      title: 'b.ts',
+      params: { path: 'b.ts' },
+      scope: { sessionId: 's2', cwd: '/w' },
+    })
+    records.ensure({
+      sessionId: 's3',
+      id: 'tab9',
+      kind: 'browser',
+      title: 'site',
+      params: { url: 'https://example.test/x' },
+      scope: { sessionId: 's3' },
+    })
 
     expect(records.pathTabs().sort((left, right) => left.id.localeCompare(right.id))).toEqual([
       // The chip's title rides along: the rename reconciliation retitles a
       // page only when that title is the file name it wrote itself.
-      { sessionId: 's1', scopeSessionId: 's1', cwd: undefined, id: 'tab1', path: '/w/a.ts', title: 'a.ts' },
-      { sessionId: 's2', scopeSessionId: 's2', cwd: '/w', id: 'tab1', path: 'b.ts', title: 'b.ts' },
+      {
+        sessionId: 's1',
+        scopeSessionId: 's1',
+        cwd: undefined,
+        id: 'tab1',
+        path: '/w/a.ts',
+        title: 'a.ts',
+      },
+      {
+        sessionId: 's2',
+        scopeSessionId: 's2',
+        cwd: '/w',
+        id: 'tab1',
+        path: 'b.ts',
+        title: 'b.ts',
+      },
       // A browser seed lands on `path` too (the address bar reads it there).
-      { sessionId: 's3', scopeSessionId: 's3', cwd: undefined, id: 'tab9', path: 'https://example.test/x', title: 'site' },
+      {
+        sessionId: 's3',
+        scopeSessionId: 's3',
+        cwd: undefined,
+        id: 'tab9',
+        path: 'https://example.test/x',
+        title: 'site',
+      },
     ])
   })
 
   it('keeps a plugin-side retarget across a re-delivery of the same navigation', () => {
     const records = createNativeTabRecords()
     const navigate = (revision: number): void => {
-      records.ensure({ sessionId: 's1', id: 'tab1', kind: 'editor', title: 'a.ts', params: { path: '/w/a.ts' }, scope, revision })
+      records.ensure({
+        sessionId: 's1',
+        id: 'tab1',
+        kind: 'editor',
+        title: 'a.ts',
+        params: { path: '/w/a.ts' },
+        scope,
+        revision,
+      })
     }
     navigate(5)
     records.update('s1', 'tab1', { path: '/w/b.ts', title: 'b.ts' })

@@ -1,3 +1,4 @@
+import type { ClueCheckRunState, ClueCheckState, ClueMergeState, CluePerson, ClueResourceBranches, ClueResourceCheck, ClueResourceCounts, ClueResourceInfo, ClueResourceState, ClueResourceTime } from './types.ts'
 /**
  * Validation and time normalization for the display metadata snapshot
  * ({@link ClueResourceInfo}) and the clue subtitle.
@@ -15,22 +16,14 @@
  * There is no "now" fallback.
  */
 import {
-  CLUE_CHECK_STATES,
   CLUE_CHECK_RUN_STATES,
-  CLUE_MERGE_STATES,
+  CLUE_CHECK_STATES,
   CLUE_MAX_CHECK_RUNS,
+  CLUE_MERGE_STATES,
   CLUE_RESOURCE_STATES,
+
   ClueError,
-  type ClueCheckState,
-  type CluePerson,
-  type ClueResourceBranches,
-  type ClueResourceCheck,
-  type ClueCheckRunState,
-  type ClueMergeState,
-  type ClueResourceCounts,
-  type ClueResourceInfo,
-  type ClueResourceState,
-  type ClueResourceTime,
+
 } from './types.ts'
 
 /** Longest display subtitle persisted on a clue. */
@@ -62,7 +55,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function hasControlCharacters(value: string): boolean {
   for (const character of value) {
     const code = character.codePointAt(0) ?? 0
-    if (code < 0x20 || code === 0x7f) return true
+    if (code < 0x20 || code === 0x7F)
+      return true
   }
   return false
 }
@@ -105,7 +99,8 @@ function displayUrl(value: unknown, what: string): string {
   let parsed: URL
   try {
     parsed = new URL(url)
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', `${what} must be an absolute http(s) URL`)
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
@@ -123,15 +118,20 @@ function displayUrl(value: unknown, what: string): string {
  */
 export function isoInstantOf(value: unknown, unit: ClueInstantUnit = 'auto'): string | undefined {
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return undefined
+    if (!Number.isFinite(value))
+      return undefined
     return isoOfEpoch(value, unit)
   }
-  if (typeof value !== 'string') return undefined
+  if (typeof value !== 'string')
+    return undefined
   const text = value.trim()
-  if (text === '') return undefined
+  if (text === '')
+    return undefined
   if (/^-?\d+(?:\.\d+)?$/.test(text)) {
     const numeric = Number(text)
-    return Number.isFinite(numeric) ? isoOfEpoch(numeric, unit) : undefined
+    return Number.isFinite(numeric)
+      ? isoOfEpoch(numeric, unit)
+      : undefined
   }
   // The Feishu CLI spells some task instants as the host-local wall clock
   // (`YYYY-MM-DD HH:mm:ss`, Go's time.DateTime). Its meaning is the local
@@ -147,51 +147,69 @@ export function isoInstantOf(value: unknown, unit: ClueInstantUnit = 'auto'): st
       Number(local[5]),
       Number(local[6]),
     ).getTime()
-    return Number.isFinite(millis) ? new Date(millis).toISOString() : undefined
+    return Number.isFinite(millis)
+      ? new Date(millis).toISOString()
+      : undefined
   }
   const millis = Date.parse(text)
-  if (!Number.isFinite(millis)) return undefined
+  if (!Number.isFinite(millis))
+    return undefined
   return new Date(millis).toISOString()
 }
 
 /** Convert one finite epoch value to ISO using the requested unit. */
 function isoOfEpoch(value: number, unit: ClueInstantUnit): string | undefined {
   let millis: number
-  if (unit === 'ms') millis = value
-  else if (unit === 's') millis = value * 1000
+  if (unit === 'ms') {
+    millis = value
+  }
+  else if (unit === 's') {
+    millis = value * 1000
+  }
   else {
     // Auto-detect follows the documented provider spellings: a 10-digit value
     // is epoch seconds, a 13-digit value is epoch milliseconds. The boundary
     // 1e12 sits between them for every plausible modern date.
-    millis = Math.abs(value) < 1e12 ? value * 1000 : value
+    millis = Math.abs(value) < 1e12
+      ? value * 1000
+      : value
   }
-  if (!Number.isFinite(millis)) return undefined
+  if (!Number.isFinite(millis))
+    return undefined
   const date = new Date(millis)
-  if (Number.isNaN(date.getTime())) return undefined
+  if (Number.isNaN(date.getTime()))
+    return undefined
   return date.toISOString()
 }
 
 /** Normalize one person snapshot, or undefined when the value is absent. */
 function personOf(value: unknown, what: string): CluePerson | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!isRecord(value)) {
     throw new ClueError('invalid-request', `${what} must be a JSON object`)
   }
-  const person: { id?: string; name?: string; handle?: string; url?: string; avatarUrl?: string } = {}
-  if (value.id !== undefined) person.id = displayText(value.id, `${what}.id`, MAX_CLUE_PERSON_TEXT)
-  if (value.name !== undefined) person.name = displayText(value.name, `${what}.name`, MAX_CLUE_PERSON_TEXT)
-  if (value.handle !== undefined) person.handle = displayText(value.handle, `${what}.handle`, MAX_CLUE_PERSON_TEXT)
-  if (value.url !== undefined) person.url = displayUrl(value.url, `${what}.url`)
+  const person: { id?: string, name?: string, handle?: string, url?: string, avatarUrl?: string } = {}
+  if (value.id !== undefined)
+    person.id = displayText(value.id, `${what}.id`, MAX_CLUE_PERSON_TEXT)
+  if (value.name !== undefined)
+    person.name = displayText(value.name, `${what}.name`, MAX_CLUE_PERSON_TEXT)
+  if (value.handle !== undefined)
+    person.handle = displayText(value.handle, `${what}.handle`, MAX_CLUE_PERSON_TEXT)
+  if (value.url !== undefined)
+    person.url = displayUrl(value.url, `${what}.url`)
   if (Object.keys(person).length === 0) {
     throw new ClueError('invalid-request', `${what} must name at least one id, name, handle or url`)
   }
-  if (value.avatarUrl !== undefined) person.avatarUrl = displayUrl(value.avatarUrl, what + '.avatarUrl')
+  if (value.avatarUrl !== undefined)
+    person.avatarUrl = displayUrl(value.avatarUrl, `${what}.avatarUrl`)
   return person
 }
 
 /** Normalize one bounded person list. */
 function peopleOf(value: unknown, what: string): CluePerson[] | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value)) {
     throw new ClueError('invalid-request', `${what} must be an array`)
   }
@@ -209,7 +227,8 @@ function peopleOf(value: unknown, what: string): CluePerson[] | undefined {
 
 /** Normalize the label names of one resource (duplicates are corrupt input). */
 function labelsOf(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value)) {
     throw new ClueError('invalid-request', 'clue resource info labels must be an array')
   }
@@ -231,7 +250,8 @@ function labelsOf(value: unknown): string[] | undefined {
 
 /** Normalize one display time; absent stays absent. */
 function timeOf(value: unknown, what: string): ClueResourceTime | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!isRecord(value)) {
     throw new ClueError('invalid-request', `${what} must be a JSON object`)
   }
@@ -245,27 +265,41 @@ function timeOf(value: unknown, what: string): ClueResourceTime | undefined {
   if (value.allDay !== undefined && typeof value.allDay !== 'boolean') {
     throw new ClueError('invalid-request', `${what}.allDay must be a boolean`)
   }
-  return { at, ...(value.allDay === undefined ? {} : { allDay: value.allDay }) }
+  return {
+    at,
+    ...(value.allDay === undefined
+      ? {}
+      : { allDay: value.allDay }),
+  }
 }
 
 /** Normalize one branch block; an empty block is dropped. */
 function branchesOf(value: unknown): ClueResourceBranches | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!isRecord(value)) {
     throw new ClueError('invalid-request', 'clue resource info branches must be a JSON object')
   }
-  const branches: { head?: string; base?: string; headRepository?: string; baseRepository?: string } = {}
-  for (const key of ['head', 'base', 'headRepository', 'baseRepository'] as const) {
+  const branches: { head?: string, base?: string, headRepository?: string, baseRepository?: string } = {}
+  for (const key of [
+    'head',
+    'base',
+    'headRepository',
+    'baseRepository',
+  ] as const) {
     if (value[key] !== undefined) {
       branches[key] = displayText(value[key], `clue resource info branches.${key}`, MAX_CLUE_PERSON_TEXT)
     }
   }
-  return Object.keys(branches).length === 0 ? undefined : branches
+  return Object.keys(branches).length === 0
+    ? undefined
+    : branches
 }
 
 /** Normalize the provider count block; unknown keys and empty blocks are dropped. */
 function countsOf(value: unknown): ClueResourceCounts | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!isRecord(value)) {
     throw new ClueError('invalid-request', 'clue resource info counts must be a JSON object')
   }
@@ -276,15 +310,24 @@ function countsOf(value: unknown): ClueResourceCounts | undefined {
     additions?: number
     deletions?: number
   } = {}
-  for (const key of ['comments', 'commits', 'changedFiles', 'additions', 'deletions'] as const) {
+  for (const key of [
+    'comments',
+    'commits',
+    'changedFiles',
+    'additions',
+    'deletions',
+  ] as const) {
     const raw = value[key]
-    if (raw === undefined) continue
+    if (raw === undefined)
+      continue
     if (typeof raw !== 'number' || !Number.isSafeInteger(raw) || raw < 0) {
       throw new ClueError('invalid-request', `clue resource info counts.${key} must be a non-negative integer`)
     }
     counts[key] = raw
   }
-  return Object.keys(counts).length === 0 ? undefined : counts
+  return Object.keys(counts).length === 0
+    ? undefined
+    : counts
 }
 
 /** Normalize one CI state value; only the shared vocabulary is accepted. */
@@ -304,7 +347,8 @@ function checkStateOf(value: unknown, what: string): ClueCheckState {
  * display decision the client owns.
  */
 function checkRunsOf(value: unknown): ClueResourceCheck[] | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value)) {
     throw new ClueError('invalid-request', 'clue resource info checkRuns must be an array')
   }
@@ -313,20 +357,30 @@ function checkRunsOf(value: unknown): ClueResourceCheck[] | undefined {
   }
   return value.map((entry, index) => {
     const what = `clue resource info checkRuns[${index}]`
-    if (!isRecord(entry)) throw new ClueError('invalid-request', `${what} must be a JSON object`)
+    if (!isRecord(entry))
+      throw new ClueError('invalid-request', `${what} must be a JSON object`)
     const name = displayText(entry.name, `${what}.name`, MAX_CLUE_CHECK_NAME)
     if (typeof entry.state !== 'string' || !(CLUE_CHECK_RUN_STATES as readonly string[]).includes(entry.state)) {
-      throw new ClueError('invalid-request', what + '.state is not a check run state')
+      throw new ClueError('invalid-request', `${what}.state is not a check run state`)
     }
     const state = entry.state as ClueCheckRunState
-    const url = entry.url === undefined ? undefined : displayUrl(entry.url, `${what}.url`)
-    return { name, state, ...(url === undefined ? {} : { url }) }
+    const url = entry.url === undefined
+      ? undefined
+      : displayUrl(entry.url, `${what}.url`)
+    return {
+      name,
+      state,
+      ...(url === undefined
+        ? {}
+        : { url }),
+    }
   })
 }
 
 /** Normalize one `state` value. */
 function stateOf(value: unknown): ClueResourceState | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (typeof value !== 'string' || !(CLUE_RESOURCE_STATES as readonly string[]).includes(value)) {
     throw new ClueError(
       'invalid-request',
@@ -378,7 +432,8 @@ export function normalizeClueResourceInfo(
   } = {}
 
   const state = stateOf(value.state)
-  if (state !== undefined) info.state = state
+  if (state !== undefined)
+    info.state = state
 
   if (value.number !== undefined) {
     if (typeof value.number !== 'number' || !Number.isSafeInteger(value.number) || value.number <= 0) {
@@ -391,16 +446,21 @@ export function normalizeClueResourceInfo(
     info.repository = displayText(value.repository, `${what}.repository`, MAX_CLUE_PERSON_TEXT)
   }
   const author = personOf(value.author, `${what}.author`)
-  if (author !== undefined) info.author = author
+  if (author !== undefined)
+    info.author = author
   const assignees = peopleOf(value.assignees, `${what}.assignees`)
-  if (assignees !== undefined) info.assignees = assignees
+  if (assignees !== undefined)
+    info.assignees = assignees
   const followers = peopleOf(value.followers, `${what}.followers`)
-  if (followers !== undefined) info.followers = followers
+  if (followers !== undefined)
+    info.followers = followers
   const labels = labelsOf(value.labels)
-  if (labels !== undefined) info.labels = labels
+  if (labels !== undefined)
+    info.labels = labels
 
   for (const key of ['createdAt', 'updatedAt', 'completedAt'] as const) {
-    if (value[key] === undefined) continue
+    if (value[key] === undefined)
+      continue
     const instant = isoInstantOf(value[key])
     if (instant === undefined) {
       throw new ClueError('invalid-request', `${what}.${key} must be an ISO instant`)
@@ -409,13 +469,17 @@ export function normalizeClueResourceInfo(
   }
 
   const start = timeOf(value.start, `${what}.start`)
-  if (start !== undefined) info.start = start
+  if (start !== undefined)
+    info.start = start
   const due = timeOf(value.due, `${what}.due`)
-  if (due !== undefined) info.due = due
+  if (due !== undefined)
+    info.due = due
   const branches = branchesOf(value.branches)
-  if (branches !== undefined) info.branches = branches
+  if (branches !== undefined)
+    info.branches = branches
   const counts = countsOf(value.counts)
-  if (counts !== undefined) info.counts = counts
+  if (counts !== undefined)
+    info.counts = counts
 
   if (value.sizeBytes !== undefined) {
     if (
@@ -437,28 +501,30 @@ export function normalizeClueResourceInfo(
   // field here silently removes the PR status card.
   if (value.review !== undefined) {
     if (value.review !== 'approved' && value.review !== 'changes-requested' && value.review !== 'review-required') {
-      throw new ClueError('invalid-request', what + '.review must be approved, changes-requested or review-required')
+      throw new ClueError('invalid-request', `${what}.review must be approved, changes-requested or review-required`)
     }
     info.review = value.review
   }
   if (value.mergeable !== undefined) {
     if (value.mergeable !== 'mergeable' && value.mergeable !== 'conflicting' && value.mergeable !== 'unknown') {
-      throw new ClueError('invalid-request', what + '.mergeable must be mergeable, conflicting or unknown')
+      throw new ClueError('invalid-request', `${what}.mergeable must be mergeable, conflicting or unknown`)
     }
     info.mergeable = value.mergeable
   }
-  if (value.checks !== undefined) info.checks = checkStateOf(value.checks, what + '.checks')
+  if (value.checks !== undefined)
+    info.checks = checkStateOf(value.checks, `${what}.checks`)
   const checkRuns = checkRunsOf(value.checkRuns)
-  if (checkRuns !== undefined) info.checkRuns = checkRuns
+  if (checkRuns !== undefined)
+    info.checkRuns = checkRuns
   if (value.checkCount !== undefined) {
     if (typeof value.checkCount !== 'number' || !Number.isSafeInteger(value.checkCount) || value.checkCount < 0) {
-      throw new ClueError('invalid-request', what + '.checkCount must be a non-negative integer')
+      throw new ClueError('invalid-request', `${what}.checkCount must be a non-negative integer`)
     }
     info.checkCount = value.checkCount
   }
   if (value.mergeStatus !== undefined) {
     if (typeof value.mergeStatus !== 'string' || !(CLUE_MERGE_STATES as readonly string[]).includes(value.mergeStatus)) {
-      throw new ClueError('invalid-request', what + '.mergeStatus is not a merge state')
+      throw new ClueError('invalid-request', `${what}.mergeStatus is not a merge state`)
     }
     info.mergeStatus = value.mergeStatus as ClueMergeState
   }
@@ -471,7 +537,9 @@ export function optionalClueResourceInfo(
   value: unknown,
   what = 'clue resource info',
 ): ClueResourceInfo | undefined {
-  return value === undefined ? undefined : normalizeClueResourceInfo(value, what)
+  return value === undefined
+    ? undefined
+    : normalizeClueResourceInfo(value, what)
 }
 
 /**
@@ -479,14 +547,17 @@ export function optionalClueResourceInfo(
  * one is bounded display text.
  */
 export function normalizeClueSubtitle(value: unknown): string | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   return displayText(value, 'clue subtitle', MAX_CLUE_SUBTITLE_LENGTH)
 }
 
 /** Stable JSON text (sorted keys) for snapshot equality. */
 function stableJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
-  if (Array.isArray(value)) return `[${value.map(item => stableJson(item)).join(',')}]`
+  if (value === null || typeof value !== 'object')
+    return JSON.stringify(value) ?? 'null'
+  if (Array.isArray(value))
+    return `[${value.map(item => stableJson(item)).join(',')}]`
   const record = value as Record<string, unknown>
   return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${stableJson(record[key])}`).join(',')}}`
 }
@@ -496,6 +567,7 @@ export function sameClueResourceInfo(
   left: ClueResourceInfo | undefined,
   right: ClueResourceInfo | undefined,
 ): boolean {
-  if (left === undefined || right === undefined) return left === right
+  if (left === undefined || right === undefined)
+    return left === right
   return stableJson(left) === stableJson(right)
 }

@@ -1,3 +1,4 @@
+import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
 /**
  * Host route tests for the Agent Teams WRITE API ('teams.taskCreate' /
  * 'teams.taskUpdate'): structural degradation (layer absent → 503, root not
@@ -17,26 +18,41 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { buildTeamsApi } from '../../src/host/routes/team-routes.ts'
-import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
 
 /** One task row. */
 function task(over: Partial<SidebarTeamTaskView> = {}): SidebarTeamTaskView {
   return {
-    id: 'task-1', revision: 1, subject: 's', description: 'd', status: 'pending',
-    blockedBy: [], writeScopes: [], ready: true, writeScopeWarnings: [], ...over,
+    id: 'task-1',
+    revision: 1,
+    subject: 's',
+    description: 'd',
+    status: 'pending',
+    blockedBy: [],
+    writeScopes: [],
+    ready: true,
+    writeScopeWarnings: [],
+    ...over,
   }
 }
 
 /** A context serving the given agentTeams/agents faces. */
 function ctxWith(teams: unknown, agents: unknown): Context {
   return {
-    get: (key: string) => (key === 'agentTeams' ? teams : key === 'agents' ? agents : undefined),
+    get: (key: string) => (key === 'agentTeams'
+      ? teams
+      : key === 'agents'
+        ? agents
+        : undefined),
   } as unknown as Context
 }
 
 /** An agents face resolving one live root agent. */
-function agentsWithRoot(): { get(id: string): { id: string } | undefined } {
-  return { get: (id: string) => (id === 'root' ? { id: 'root' } : undefined) }
+function agentsWithRoot(): { get: (id: string) => { id: string } | undefined } {
+  return {
+    get: (id: string) => (id === 'root'
+      ? { id: 'root' }
+      : undefined),
+  }
 }
 
 /** The service's typed rejection (a `TeamError` / `HarnessError` subclass). */
@@ -53,12 +69,19 @@ describe('teams.taskCreate route', () => {
     }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     const result = await api.taskCreate({
-      rootSessionId: 'root', subject: '新任务', description: '详', blockedBy: ['task-1'],
+      rootSessionId: 'root',
+      subject: '新任务',
+      description: '详',
+      blockedBy: ['task-1'],
     })
     expect(result).toEqual({ ok: true, value: created })
     expect(teams.createTask).toHaveBeenCalledWith(
       { id: 'root' },
-      { subject: '新任务', description: '详', blockedBy: ['task-1'] },
+      {
+        subject: '新任务',
+        description: '详',
+        blockedBy: ['task-1'],
+      },
     )
   })
 
@@ -74,20 +97,33 @@ describe('teams.taskCreate route', () => {
     // afterwards. Capturing `ctx.get('agentTeams')` at build time pins the
     // 503 forever even though the service is live by the time the user
     // submits the form.
-    const mounted: { teams?: { isEnabled: (agent: unknown) => boolean; createTask: (agent: unknown, req: unknown) => Promise<unknown> } } = {}
+    const mounted: { teams?: { isEnabled: (agent: unknown) => boolean, createTask: (agent: unknown, req: unknown) => Promise<unknown> } } = {}
     const ctx = {
-      get: (key: string) => (key === 'agentTeams' ? mounted.teams : key === 'agents' ? agentsWithRoot() : undefined),
+      get: (key: string) => (key === 'agentTeams'
+        ? mounted.teams
+        : key === 'agents'
+          ? agentsWithRoot()
+          : undefined),
     } as unknown as Context
     const api = buildTeamsApi(ctx)
     const created = task({ id: 'task-late' })
-    mounted.teams = { isEnabled: vi.fn(() => true), createTask: vi.fn(async () => created) }
+    mounted.teams = {
+      isEnabled: vi.fn(() => true),
+      createTask: vi.fn(async () => created),
+    }
     await expect(api.taskCreate({ rootSessionId: 'root', subject: '晚挂载' }))
-      .resolves.toEqual({ ok: true, value: created })
+      .resolves
+      .toEqual({ ok: true, value: created })
   })
 
   it('degrades to 404 when the root agent is not live in this process', async () => {
-    const teams = { isEnabled: vi.fn(() => true), createTask: vi.fn() }
-    const api = buildTeamsApi(ctxWith(teams, { get: () => undefined }))
+    const teams = {
+      isEnabled: vi.fn(() => true),
+      createTask: vi.fn(),
+    }
+    const api = buildTeamsApi(ctxWith(teams, {
+      get: () => undefined,
+    }))
     await expect(api.taskCreate({ rootSessionId: 'root', subject: 's' })).rejects.toThrowError(
       expect.objectContaining({ code: 'team-error', status: 404 }),
     )
@@ -95,7 +131,10 @@ describe('teams.taskCreate route', () => {
   })
 
   it('degrades to 404 when isEnabled is false (Agent Teams disabled for the tree)', async () => {
-    const teams = { isEnabled: vi.fn(() => false), createTask: vi.fn() }
+    const teams = {
+      isEnabled: vi.fn(() => false),
+      createTask: vi.fn(),
+    }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     await expect(api.taskCreate({ rootSessionId: 'root', subject: 's' })).rejects.toThrowError(
       expect.objectContaining({ code: 'team-error', status: 404 }),
@@ -114,7 +153,10 @@ describe('teams.taskCreate route', () => {
   })
 
   it('rejects a missing subject as bad-request before calling the service', async () => {
-    const teams = { isEnabled: vi.fn(() => true), createTask: vi.fn() }
+    const teams = {
+      isEnabled: vi.fn(() => true),
+      createTask: vi.fn(),
+    }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     await expect(api.taskCreate({ rootSessionId: 'root' })).rejects.toThrowError(
       expect.objectContaining({ code: 'bad-request' }),
@@ -143,7 +185,10 @@ describe('teams.taskUpdate route', () => {
     }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     const result = await api.taskUpdate({
-      rootSessionId: 'root', taskId: 'task-1', expectedRevision: 1, action: 'complete',
+      rootSessionId: 'root',
+      taskId: 'task-1',
+      expectedRevision: 1,
+      action: 'complete',
     })
     expect(result).toEqual({ ok: true, value: done })
     expect(teams.updateTask).toHaveBeenCalledWith(
@@ -161,7 +206,10 @@ describe('teams.taskUpdate route', () => {
     }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     await expect(api.taskUpdate({
-      rootSessionId: 'root', taskId: 'task-1', expectedRevision: 1, action: 'complete',
+      rootSessionId: 'root',
+      taskId: 'task-1',
+      expectedRevision: 1,
+      action: 'complete',
     })).rejects.toThrowError(expect.objectContaining({ code: 'team-conflict', status: 409 }))
   })
 
@@ -173,7 +221,10 @@ describe('teams.taskUpdate route', () => {
       }
       const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
       await expect(api.taskUpdate({
-        rootSessionId: 'root', taskId: 't', expectedRevision: 1, action: 'complete',
+        rootSessionId: 'root',
+        taskId: 't',
+        expectedRevision: 1,
+        action: 'complete',
       })).rejects.toThrowError(expect.objectContaining({ code: 'team-error', status: 400 }))
     }
   })
@@ -185,23 +236,43 @@ describe('teams.taskUpdate route', () => {
     }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     await expect(api.taskUpdate({
-      rootSessionId: 'root', taskId: 't', expectedRevision: 1, action: 'complete',
+      rootSessionId: 'root',
+      taskId: 't',
+      expectedRevision: 1,
+      action: 'complete',
     })).rejects.toThrowError(
       expect.objectContaining({ code: 'team-error', status: 400, message: 'board exploded' }),
     )
   })
 
   it('validates taskId / expectedRevision / action before calling the service', async () => {
-    const teams = { isEnabled: vi.fn(() => true), updateTask: vi.fn() }
+    const teams = {
+      isEnabled: vi.fn(() => true),
+      updateTask: vi.fn(),
+    }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     await expect(api.taskUpdate({ rootSessionId: 'root', expectedRevision: 1, action: 'complete' }))
-      .rejects.toThrowError(expect.objectContaining({ code: 'bad-request' }))
+      .rejects
+      .toThrowError(expect.objectContaining({ code: 'bad-request' }))
     await expect(api.taskUpdate({ rootSessionId: 'root', taskId: 't', action: 'complete' }))
-      .rejects.toThrowError(expect.objectContaining({ code: 'bad-request' }))
-    await expect(api.taskUpdate({ rootSessionId: 'root', taskId: 't', expectedRevision: -1, action: 'complete' }))
-      .rejects.toThrowError(expect.objectContaining({ code: 'bad-request' }))
-    await expect(api.taskUpdate({ rootSessionId: 'root', taskId: 't', expectedRevision: 1, action: 'nuke' }))
-      .rejects.toThrowError(expect.objectContaining({ code: 'bad-request' }))
+      .rejects
+      .toThrowError(expect.objectContaining({ code: 'bad-request' }))
+    await expect(api.taskUpdate({
+      rootSessionId: 'root',
+      taskId: 't',
+      expectedRevision: -1,
+      action: 'complete',
+    }))
+      .rejects
+      .toThrowError(expect.objectContaining({ code: 'bad-request' }))
+    await expect(api.taskUpdate({
+      rootSessionId: 'root',
+      taskId: 't',
+      expectedRevision: 1,
+      action: 'nuke',
+    }))
+      .rejects
+      .toThrowError(expect.objectContaining({ code: 'bad-request' }))
     expect(teams.updateTask).not.toHaveBeenCalled()
   })
 
@@ -212,22 +283,42 @@ describe('teams.taskUpdate route', () => {
     }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
     await api.taskUpdate({
-      rootSessionId: 'root', taskId: 'task-1', expectedRevision: 2, action: 'reassign', owner: 'writer',
-    })
-    expect(teams.updateTask).toHaveBeenCalledWith(
-      { id: 'root' },
-      { taskId: 'task-1', expectedRevision: 2, action: 'reassign', owner: 'writer' },
-    )
-    teams.updateTask.mockClear()
-    await api.taskUpdate({
-      rootSessionId: 'root', taskId: 'task-1', expectedRevision: 2, action: 'edit',
-      subject: 'S', description: 'D', blockedBy: ['task-2'], writeScopes: ['src/'],
+      rootSessionId: 'root',
+      taskId: 'task-1',
+      expectedRevision: 2,
+      action: 'reassign',
+      owner: 'writer',
     })
     expect(teams.updateTask).toHaveBeenCalledWith(
       { id: 'root' },
       {
-        taskId: 'task-1', expectedRevision: 2, action: 'edit',
-        subject: 'S', description: 'D', blockedBy: ['task-2'], writeScopes: ['src/'],
+        taskId: 'task-1',
+        expectedRevision: 2,
+        action: 'reassign',
+        owner: 'writer',
+      },
+    )
+    teams.updateTask.mockClear()
+    await api.taskUpdate({
+      rootSessionId: 'root',
+      taskId: 'task-1',
+      expectedRevision: 2,
+      action: 'edit',
+      subject: 'S',
+      description: 'D',
+      blockedBy: ['task-2'],
+      writeScopes: ['src/'],
+    })
+    expect(teams.updateTask).toHaveBeenCalledWith(
+      { id: 'root' },
+      {
+        taskId: 'task-1',
+        expectedRevision: 2,
+        action: 'edit',
+        subject: 'S',
+        description: 'D',
+        blockedBy: ['task-2'],
+        writeScopes: ['src/'],
       },
     )
   })
@@ -238,7 +329,12 @@ describe('teams.taskUpdate route', () => {
       updateTask: vi.fn(async () => task()),
     }
     const api = buildTeamsApi(ctxWith(teams, agentsWithRoot()))
-    await api.taskUpdate({ rootSessionId: 'root', taskId: 't', expectedRevision: 1, action: 'claim' })
+    await api.taskUpdate({
+      rootSessionId: 'root',
+      taskId: 't',
+      expectedRevision: 1,
+      action: 'claim',
+    })
     expect(Object.keys(teams)).not.toContain('remoteUpdateTask')
     expect(Object.keys(teams)).not.toContain('remoteView')
   })

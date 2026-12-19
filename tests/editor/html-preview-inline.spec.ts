@@ -1,3 +1,4 @@
+import type { InlineResource } from '../../src/client/editor/html-preview-inline.ts'
 /**
  * Desktop HTML preview inliner tests: resources inside the previewed file's
  * own folder become data URLs or inline blocks, external/data/file references
@@ -9,18 +10,24 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { bytesToBase64, inlineableUrl, inlineHtmlDocument, insidePreviewFolder, type InlineResource } from '../../src/client/editor/html-preview-inline.ts'
+import { bytesToBase64, inlineableUrl, inlineHtmlDocument, insidePreviewFolder } from '../../src/client/editor/html-preview-inline.ts'
 
 const DOC = 'dsh-app://app/sidebar/html/s1/p/docs/index.html'
 
 /** One fetched text resource. */
 function text(body: string, mediaType: string): InlineResource {
-  return { bytes: new TextEncoder().encode(body), mediaType }
+  return {
+    bytes: new TextEncoder().encode(body),
+    mediaType,
+  }
 }
 
 /** One fetched binary resource. */
 function binary(bytes: number[], mediaType: string): InlineResource {
-  return { bytes: Uint8Array.from(bytes), mediaType }
+  return {
+    bytes: Uint8Array.from(bytes),
+    mediaType,
+  }
 }
 
 /** A fetch map that records every URL asked for. */
@@ -129,7 +136,7 @@ describe('inlineHtmlDocument', () => {
       '<!doctype html><html><head>',
       '<base href="./">',
       '<link rel="stylesheet" href="style.css" media="screen">',
-      "<style>.inline{background:url('./inline.png')}</style>",
+      '<style>.inline{background:url(\'./inline.png\')}</style>',
       '</head><body style="background:url(bg.png)">',
       '<img src="img/a.png" srcset="img/a.png 1x, img/b.png 2x">',
       '<video poster="img/a.png"></video>',
@@ -255,6 +262,6 @@ describe('inlineHtmlDocument', () => {
     expect(out).not.toContain('charset="gbk"')
     expect(out).not.toContain('charset=gbk')
     expect(out).toContain('<meta charset="utf-8">')
-    expect(out).toContain("object-src 'none'")
+    expect(out).toContain('object-src \'none\'')
   })
 })

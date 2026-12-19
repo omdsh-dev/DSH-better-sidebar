@@ -1,3 +1,9 @@
+import type { Root } from 'react-dom/client'
+import type { MermaidTheme } from '../../src/client/editor/mermaid-frame.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+
 /**
  * MermaidMarkdown architecture spec: the preview renders the WHOLE document
  * through one MarkdownText pass (cross-fence reference-style links must
@@ -7,17 +13,14 @@
  * renderer instead of pulling mermaid into jsdom.
  */
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setMermaidFrameRendererForTests } from '../../src/client/editor/mermaid-frame.ts'
 
+import { MermaidMarkdown, resetMermaidRenderQueueForTests } from '../../src/client/editor/mermaid-markdown.tsx'
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
 
-import { MermaidMarkdown, resetMermaidRenderQueueForTests } from '../../src/client/editor/MermaidMarkdown.tsx'
-import { setMermaidFrameRendererForTests, type MermaidTheme } from '../../src/client/editor/mermaid-frame.ts'
+setupReactAct()
 
 /** The stub renderer the specs install; each test clears its call log. */
 const renderDiagram = vi.fn(async (_code: string, _theme: MermaidTheme) => (
@@ -25,17 +28,21 @@ const renderDiagram = vi.fn(async (_code: string, _theme: MermaidTheme) => (
 ))
 
 const codeLabels = {
-  copyLabel: 'Copy', copiedLabel: 'Copied', codeLabel: 'Code block', wrapLabel: 'Wrap lines', unwrapLabel: 'Do not wrap lines',
+  copyLabel: 'Copy',
+  copiedLabel: 'Copied',
+  codeLabel: 'Code block',
+  wrapLabel: 'Wrap lines',
+  unwrapLabel: 'Do not wrap lines',
 }
 
-async function renderMarkdown(text: string): Promise<{ container: HTMLElement; root: Root }> {
+async function renderMarkdown(text: string): Promise<{ container: HTMLElement, root: Root }> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   await act(async () => {
     root.render(createElement(MermaidMarkdown, { text, codeLabels }))
     // Let the queued render + its state update settle inside the act scope.
-    await new Promise(resolve => { setTimeout(resolve, 0) })
+    await new Promise((resolve) => { setTimeout(resolve, 0) })
   })
   return { container, root }
 }
@@ -53,9 +60,11 @@ async function waitFor<T>(check: () => T | null | false, timeoutMs = 3000): Prom
   const startedAt = Date.now()
   for (;;) {
     const value = check()
-    if (value) return value
-    if (Date.now() - startedAt > timeoutMs) throw new Error('timed out waiting for the diagram render')
-    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 10) }) })
+    if (value)
+      return value
+    if (Date.now() - startedAt > timeoutMs)
+      throw new Error('timed out waiting for the diagram render')
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10) }) })
   }
 }
 
@@ -70,7 +79,7 @@ afterEach(() => {
   resetMermaidRenderQueueForTests()
 })
 
-describe('MermaidMarkdown', () => {
+describe('mermaidMarkdown', () => {
   it('swaps the mermaid code block for a rendered diagram', async () => {
     const { container, root } = await renderMarkdown('```mermaid\ngraph TD\n  A-->B\n```')
     const diagram = await waitFor(() => container.querySelector('[data-mermaid-diagram] svg'))
@@ -95,10 +104,12 @@ describe('MermaidMarkdown', () => {
     expect(placeholder.style.minHeight, 'the placeholder reserves height so the article does not jump').not.toBe('')
     // The queue starts the render on the next idle slot; release it only after
     // the stub renderer was actually invoked.
-    await waitFor(() => (release === null ? null : true))
+    await waitFor(() => (release === null
+      ? null
+      : true))
     await act(async () => {
       release?.('<svg xmlns="http://www.w3.org/2000/svg"><text>LATE-DIAGRAM</text></svg>')
-      await new Promise(resolve => { setTimeout(resolve, 30) })
+      await new Promise((resolve) => { setTimeout(resolve, 30) })
     })
     await waitFor(() => container.querySelector('[data-mermaid-diagram] svg'))
     expect(container.querySelector('[data-mermaid-pending]'), 'the placeholder is gone once the diagram is in').toBeNull()
@@ -182,7 +193,7 @@ async function openModal(container: HTMLElement): Promise<HTMLElement> {
 }
 
 /** The modal's viewport (the fixed white surface) and its content svg. */
-function modalParts(modal: HTMLElement): { viewport: HTMLElement; content: SVGSVGElement } {
+function modalParts(modal: HTMLElement): { viewport: HTMLElement, content: SVGSVGElement } {
   const viewport = modal.querySelector<HTMLElement>('[data-mermaid-viewport]')
   expect(viewport, 'the modal must own a viewport element').not.toBeNull()
   const content = viewport!.querySelector<SVGSVGElement>('svg')
@@ -190,10 +201,13 @@ function modalParts(modal: HTMLElement): { viewport: HTMLElement; content: SVGSV
   return { viewport: viewport!, content: content! }
 }
 
-const toolbarButton = (modal: HTMLElement, label: string): HTMLButtonElement =>
-  [...modal.querySelectorAll('button')].find(button => button.textContent === label) as HTMLButtonElement
+function toolbarButton(modal: HTMLElement, label: string): HTMLButtonElement {
+  return [
+    ...modal.querySelectorAll('button'),
+  ].find(button => button.textContent === label) as HTMLButtonElement
+}
 
-describe('MermaidZoomModal (issue #683)', () => {
+describe('mermaidZoomModal (issue #683)', () => {
   it('transforms only the content, never the viewport that paints the card', async () => {
     const { container, root } = await renderMarkdown('```mermaid\ngraph TD\n  A-->B\n```')
     const modal = await openModal(container)

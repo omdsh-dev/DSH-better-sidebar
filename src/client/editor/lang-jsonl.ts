@@ -1,3 +1,4 @@
+import type { StringStream } from '@codemirror/language'
 /**
  * A per-line JSON language for JSONL / NDJSON editing.
  *
@@ -20,12 +21,12 @@
  * keys, no nesting depth, no number grammar beyond JSON's shape — a tokenizer
  * is not a parser and pretending otherwise would only produce false errors.
  */
-import { StreamLanguage, type StringStream } from '@codemirror/language'
+import { StreamLanguage } from '@codemirror/language'
 
 /** JSON's number grammar (also used to decide whether a run IS a number). */
-const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/
+const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?/i
 /** A bare word: `true` / `false` / `null`, or something that is not JSON. */
-const WORD = /^[A-Za-z_][A-Za-z0-9_]*/
+const WORD = /^[A-Z_]\w*/i
 
 /** Tags the tokenizer emits, by meaning rather than by name. */
 interface JsonlToken {
@@ -55,15 +56,18 @@ function readToken(stream: StringStream): JsonlToken {
       // RangeError: Invalid string length, on the very first unterminated
       // string a JSONL file contained.
       const next = stream.next()
-      if (next === undefined || next === null) return { text: body, kind: 'invalid' }
+      if (next === undefined || next === null)
+        return { text: body, kind: 'invalid' }
       body += next
       if (next === '\\') {
         const escaped = stream.next()
-        if (escaped === undefined || escaped === null) return { text: body, kind: 'invalid' }
+        if (escaped === undefined || escaped === null)
+          return { text: body, kind: 'invalid' }
         body += escaped
         continue
       }
-      if (next === '"') return { text: body, kind: 'string' }
+      if (next === '"')
+        return { text: body, kind: 'string' }
     }
   }
   if (char === '{' || char === '}' || char === '[' || char === ']' || char === ':' || char === ',') {
@@ -105,14 +109,17 @@ function readToken(stream: StringStream): JsonlToken {
 export const jsonlLanguage = StreamLanguage.define({
   name: 'jsonl',
   token(stream: StringStream): string | null {
-    if (stream.eatSpace()) return null
+    if (stream.eatSpace())
+      return null
     const token = readToken(stream)
     switch (token.kind) {
       case 'string':
         // A string immediately followed (modulo spaces) by ':' is a property
         // name — the one piece of context a token needs, and the reason the
         // lookahead lives here rather than in the caller.
-        return isPropertyName(stream) ? 'propertyName' : 'string'
+        return isPropertyName(stream)
+          ? 'propertyName'
+          : 'string'
       case 'number': return 'number'
       case 'keyword': return 'atom'
       case 'punctuation': return 'punctuation'

@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
 import { parseWorktreeList, resolveWorktree, runGit, status, worktrees } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -16,9 +16,13 @@ const IDENTITY = {
 function git(cwd: string, args: string[]): string {
   const result = spawnSync('git', ['-C', cwd, ...args], {
     encoding: 'utf8',
-    env: { ...process.env, ...IDENTITY },
+    env: {
+      ...process.env,
+      ...IDENTITY,
+    },
   })
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(' ')} failed`)
+  if (result.status !== 0)
+    throw new Error(result.stderr || `git ${args.join(' ')} failed`)
   return result.stdout
 }
 
@@ -34,8 +38,18 @@ describe('linked Git worktrees', () => {
       'detached',
       '',
     ].join('\n'))).toEqual([
-      { path: 'C:/repo/main checkout', branch: 'main', locked: false, prunable: false },
-      { path: 'C:/repo/agent checkout', branch: 'HEAD', locked: false, prunable: false },
+      {
+        path: 'C:/repo/main checkout',
+        branch: 'main',
+        locked: false,
+        prunable: false,
+      },
+      {
+        path: 'C:/repo/agent checkout',
+        branch: 'HEAD',
+        locked: false,
+        prunable: false,
+      },
     ])
   })
 
@@ -51,8 +65,18 @@ describe('linked Git worktrees', () => {
       'prunable gitdir file points to non-existent location',
       '',
     ].join('\0'))).toEqual([
-      { path: 'C:/repo/locked', branch: 'locked', locked: true, prunable: false },
-      { path: 'C:/repo/missing', branch: 'HEAD', locked: false, prunable: true },
+      {
+        path: 'C:/repo/locked',
+        branch: 'locked',
+        locked: true,
+        prunable: false,
+      },
+      {
+        path: 'C:/repo/missing',
+        branch: 'HEAD',
+        locked: false,
+        prunable: true,
+      },
     ])
   })
 
@@ -66,7 +90,14 @@ describe('linked Git worktrees', () => {
       writeFileSync(join(main, 'tracked.txt'), 'base\n')
       git(main, ['add', '-A'])
       git(main, ['commit', '-q', '-m', 'base'])
-      git(main, ['worktree', 'add', '-q', '-b', 'agent', agent])
+      git(main, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        agent,
+      ])
       writeFileSync(join(agent, 'tracked.txt'), 'changed by agent\n')
       // macOS tmpdir() keeps the /var symlink while git reports the resolved
       // /private/var prefix; on Windows TEMP is often the 8.3 short form
@@ -84,7 +115,11 @@ describe('linked Git worktrees', () => {
       // 'changed by agent' is exactly one line replaced, on the worktree side
       // (nothing is staged here, so the index side has no reading at all).
       expect((await status(await resolveWorktree(main, agentPath))).entries).toEqual([
-        { path: 'tracked.txt', xy: ' M', unstaged: { additions: 1, deletions: 1 } },
+        {
+          path: 'tracked.txt',
+          xy: ' M',
+          unstaged: { additions: 1, deletions: 1 },
+        },
       ])
       await expect(resolveWorktree(main, root)).rejects.toThrow('unknown linked worktree')
 
@@ -97,8 +132,10 @@ describe('linked Git worktrees', () => {
       expect(resolve(remaining[0]!.path)).toBe(resolve(realpathSync.native(main)))
       expect(remaining[0]!.current).toBe(true)
       await expect(resolveWorktree(main, agentPath)).rejects.toThrow('unknown linked worktree')
-    } finally {
-      try { git(main, ['worktree', 'remove', '--force', agent]) } catch { /* fixture may not be fully initialized */ }
+    }
+    finally {
+      try { git(main, ['worktree', 'remove', '--force', agent]) }
+      catch { /* fixture may not be fully initialized */ }
       removeTree(root)
     }
   })
@@ -130,7 +167,8 @@ describe('linked Git worktrees', () => {
       // The per-file answer is untouched: the tree's ink and the changes page
       // still expand the same tree file by file.
       expect((await status(main)).entries).toHaveLength(50)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -176,9 +214,15 @@ describe('linked Git worktrees', () => {
         staged: { additions: 1, deletions: 0 },
         unstaged: { additions: 1, deletions: 0 },
       })
-      expect(byPath.get('worktree-only.txt')).toMatchObject({ xy: ' M', unstaged: { additions: 1, deletions: 0 } })
+      expect(byPath.get('worktree-only.txt')).toMatchObject({
+        xy: ' M',
+        unstaged: { additions: 1, deletions: 0 },
+      })
       // A rename that loses its origin from the pathspec reports `1 0` here.
-      expect(byPath.get('renamed.txt')).toMatchObject({ xy: 'R ', staged: { additions: 0, deletions: 0 } })
+      expect(byPath.get('renamed.txt')).toMatchObject({
+        xy: 'R ',
+        staged: { additions: 0, deletions: 0 },
+      })
       // No numstat row exists for an untracked file, pathspec or not.
       expect(byPath.get('untracked.txt')).toEqual({ path: 'untracked.txt', xy: '??' })
 
@@ -195,7 +239,8 @@ describe('linked Git worktrees', () => {
         return sum
       }, { additions: 0, deletions: 0 })
       expect(totals).toEqual({ additions: 3, deletions: 0 })
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -235,7 +280,8 @@ describe('linked Git worktrees', () => {
       // under the (2x) field budget, so nothing is dropped or flagged.
       expect(result.entries).toHaveLength(renames)
       expect(result.truncated).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -250,11 +296,13 @@ describe('linked Git worktrees', () => {
       git(root, ['commit', '-q', '-m', 'big'])
 
       await expect(runGit(root, ['show', 'HEAD:big.txt'], 30_000, { maxBytes: 4_096 }))
-        .rejects.toThrow(/git show output exceeded 4096 bytes/)
+        .rejects
+        .toThrow(/git show output exceeded 4096 bytes/)
       // The default ceiling is far above any legitimate answer: the same read
       // is unaffected without the option.
       await expect(runGit(root, ['show', 'HEAD:big.txt'])).resolves.toHaveLength(256 * 1024)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -275,7 +323,12 @@ describe('linked Git worktrees', () => {
       for (let index = 0; index < files; index += 1) {
         writeFileSync(join(root, `f${index}-${'x'.repeat(120)}.ts`), 'x')
       }
-      const args = ['status', '--porcelain=v1', '-z', '--untracked-files=all']
+      const args = [
+        'status',
+        '--porcelain=v1',
+        '-z',
+        '--untracked-files=all',
+      ]
       const all = await runGit(root, args)
       expect(all.split('\0').filter(field => field !== '')).toHaveLength(files)
 
@@ -285,7 +338,8 @@ describe('linked Git worktrees', () => {
       expect(fields.length).toBeLessThan(files)
       // A complete prefix of the same answer, not a scrambled one.
       expect(all.startsWith(fields.slice(0, 1_000).join('\0'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })

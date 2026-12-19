@@ -1,3 +1,15 @@
+import type {
+  ClueConnectionDefinition,
+  ClueRuntime,
+  ConnectionAdapterContext,
+  ConnectionAuthorizationPrompt,
+  ConnectionCancelInput,
+  ConnectionConnectInput,
+  ConnectionConnectStart,
+  ConnectionInspection,
+  ConnectionPollInput,
+  ConnectionPollResult,
+} from '../../runtime/types.ts'
 /**
  * The shared `github.gh.auth` connection adapter (S3).
  *
@@ -32,18 +44,6 @@
  */
 import { tmpdir } from 'node:os'
 import { ClueError, isClueError } from '../../types.ts'
-import type {
-  ClueConnectionDefinition,
-  ConnectionAdapterContext,
-  ConnectionAuthorizationPrompt,
-  ConnectionCancelInput,
-  ConnectionConnectInput,
-  ConnectionConnectStart,
-  ConnectionInspection,
-  ConnectionPollInput,
-  ConnectionPollResult,
-  ClueRuntime,
-} from '../../runtime/types.ts'
 import { mapGithubCliFailure } from './errors.ts'
 import { authStatusArgs, loginArgs, parseGithubJson, runGithubCli } from './gh.ts'
 import {
@@ -70,10 +70,10 @@ export const GITHUB_CONNECTION_CAPABILITIES = [
 const CONNECTION_NAME = 'GitHub account'
 
 /** Fixed, user-renderable instruction (host-side copy, not a secret). */
-const LOGIN_INSTRUCTIONS =
-  'Open the GitHub device URL and enter the one-time code the GitHub CLI copied to your clipboard. '
-  + 'If the code was not copied (for example on a headless system), cancel and run '
-  + '"gh auth login" in a terminal, then retry. The connection completes after the browser sign-in finishes.'
+const LOGIN_INSTRUCTIONS
+  = 'Open the GitHub device URL and enter the one-time code the GitHub CLI copied to your clipboard. '
+    + 'If the code was not copied (for example on a headless system), cancel and run '
+    + '"gh auth login" in a terminal, then retry. The connection completes after the browser sign-in finishes.'
 
 /** Options of {@link createGithubAuthAdapter}. */
 export interface GithubAuthOptions {
@@ -96,7 +96,7 @@ let sequence = 0
 export interface GithubAuthAdapter {
   readonly definition: ClueConnectionDefinition
   /** Abort every in-flight login and clear adapter state (idempotent). */
-  dispose(): void
+  dispose: () => void
 }
 
 /** One background login attempt (host-side only). */
@@ -121,12 +121,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function capabilitiesOfScopes(scopes: string | undefined): string[] {
   const capabilities: string[] = ['issues.read', 'pulls.read']
-  if (scopes === undefined) return [...capabilities, 'issues.write', 'pulls.write']
+  if (scopes === undefined)
+    return [...capabilities, 'issues.write', 'pulls.write']
   const entries = new Set(scopes.split(',').map(entry => entry.trim()).filter(entry => entry !== ''))
   if (entries.has('repo') || entries.has('public_repo')) {
     capabilities.push('issues.write', 'pulls.write')
   }
-  if (!entries.has('repo') && entries.has('public_repo')) capabilities.push('repo:public')
+  if (!entries.has('repo') && entries.has('public_repo'))
+    capabilities.push('repo:public')
   return capabilities
 }
 
@@ -160,22 +162,32 @@ export function parseGithubAuthStatus(payload: unknown): ConnectionInspection {
       detail: 'not signed in to github.com',
     }
   }
-  const login = typeof active.login === 'string' && active.login !== '' ? active.login : undefined
-  const scopes = typeof active.scopes === 'string' ? active.scopes : undefined
+  const login = typeof active.login === 'string' && active.login !== ''
+    ? active.login
+    : undefined
+  const scopes = typeof active.scopes === 'string'
+    ? active.scopes
+    : undefined
   if (active.state !== 'success') {
     return {
       configuration: 'not-required',
       authorization: 'expired',
-      ...(login === undefined ? {} : { account: login }),
+      ...(login === undefined
+        ? {}
+        : { account: login }),
       detail: 'the stored GitHub sign-in is no longer valid',
     }
   }
   return {
     configuration: 'not-required',
     authorization: 'ready',
-    ...(login === undefined ? {} : { account: login }),
+    ...(login === undefined
+      ? {}
+      : { account: login }),
     capabilities: capabilitiesOfScopes(scopes),
-    ...(scopes === undefined ? {} : { detail: `token scopes: ${scopes}` }),
+    ...(scopes === undefined
+      ? {}
+      : { detail: `token scopes: ${scopes}` }),
   }
 }
 
@@ -196,17 +208,23 @@ export function parseGithubAuthStatus(payload: unknown): ConnectionInspection {
  */
 export function projectLoginPrompt(
   output: string,
-  options: { readonly now?: () => number; readonly ttlMs?: number } = {},
+  options: { readonly now?: () => number, readonly ttlMs?: number } = {},
 ): ConnectionAuthorizationPrompt | undefined {
-  if (typeof output !== 'string' || output === '') return undefined
-  const code = /one-time code[^\n]*?[(:]\s*([A-Za-z0-9-]{4,})/i.exec(output)?.[1]
+  if (typeof output !== 'string' || output === '')
+    return undefined
+  const code = /one-time code[^\n]*?[(:]\s*([A-Z0-9-]{4,})/i.exec(output)?.[1]
   const url = /(https:\/\/github\.com\/login\/device\S*)/i.exec(output)?.[1]
-  if (code === undefined && url === undefined) return undefined
+  if (code === undefined && url === undefined)
+    return undefined
   const now = options.now ?? (() => Date.now())
   const ttl = options.ttlMs ?? GITHUB_AUTH_TIMEOUT_MS
   return {
-    ...(url === undefined ? {} : { verificationUrl: url }),
-    ...(code === undefined ? {} : { userCode: code }),
+    ...(url === undefined
+      ? {}
+      : { verificationUrl: url }),
+    ...(code === undefined
+      ? {}
+      : { userCode: code }),
     expiresAt: new Date(now() + ttl).toISOString(),
     pollAfterMs: GITHUB_AUTH_POLL_AFTER_MS,
     instructions: LOGIN_INSTRUCTIONS,
@@ -231,7 +249,9 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
       cwd,
       timeoutMs: GITHUB_AUTH_STATUS_TIMEOUT_MS,
       maxOutputBytes: GITHUB_AUTH_STATUS_MAX_OUTPUT_BYTES,
-      ...(signal === undefined ? {} : { signal }),
+      ...(signal === undefined
+        ? {}
+        : { signal }),
     })
     if (result.exitCode !== 0) {
       const error = mapGithubCliFailure(result)
@@ -240,7 +260,9 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
       if (error.category === 'auth-required') {
         return {
           configuration: 'not-required',
-          authorization: result.exitCode === 4 ? 'not-authorized' : 'expired',
+          authorization: result.exitCode === 4
+            ? 'not-authorized'
+            : 'expired',
           detail: result.exitCode === 4
             ? 'not signed in to github.com'
             : 'the stored GitHub sign-in is no longer valid',
@@ -256,7 +278,8 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
     const controller = new AbortController()
     const onParentAbort = (): void => controller.abort()
     if (parentSignal !== undefined) {
-      if (parentSignal.aborted) controller.abort()
+      if (parentSignal.aborted)
+        controller.abort()
       else parentSignal.addEventListener('abort', onParentAbort, { once: true })
     }
     const prompt: ConnectionAuthorizationPrompt = {
@@ -285,16 +308,20 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
         })
         if (result.stdoutTruncated) {
           attempt.error = new ClueError('failed', 'the GitHub CLI output exceeded the capture limit and was not parsed')
-        } else if (result.exitCode !== 0) {
+        }
+        else if (result.exitCode !== 0) {
           attempt.error = mapGithubCliFailure(result)
-        } else {
+        }
+        else {
           attempt.succeeded = true
         }
-      } catch (error) {
+      }
+      catch (error) {
         attempt.error = isClueError(error)
           ? error
           : new ClueError('failed', 'the GitHub sign-in could not be started')
-      } finally {
+      }
+      finally {
         attempt.settled = true
         parentSignal?.removeEventListener('abort', onParentAbort)
       }
@@ -302,9 +329,10 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
     return attempt
   }
 
-  const attemptOf = (input: { readonly authorizationId: string; readonly state?: unknown }): LoginAttempt | undefined => {
+  const attemptOf = (input: { readonly authorizationId: string, readonly state?: unknown }): LoginAttempt | undefined => {
     const direct = attempts.get(input.authorizationId)
-    if (direct !== undefined) return direct
+    if (direct !== undefined)
+      return direct
     if (isRecord(input.state) && typeof input.state.attemptId === 'string') {
       return attempts.get(input.state.attemptId)
     }
@@ -345,20 +373,25 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
       _input: ConnectionConnectInput,
       context: ConnectionAdapterContext,
     ): Promise<ConnectionInspection> {
-      if (disposed) throw new ClueError('failed', 'the GitHub connection adapter has been disposed')
+      if (disposed)
+        throw new ClueError('failed', 'the GitHub connection adapter has been disposed')
       return await inspect(context.signal)
     },
     async connect(
       input: ConnectionConnectInput,
       _context: ConnectionAdapterContext,
     ): Promise<ConnectionConnectStart> {
-      if (disposed) throw new ClueError('failed', 'the GitHub connection adapter has been disposed')
+      if (disposed)
+        throw new ClueError('failed', 'the GitHub connection adapter has been disposed')
       // The connect click is itself an explicit status request: an already
       // signed-in account must not start a second device flow.
       const current = await inspect(input.signal)
-      if (current.authorization === 'ready') return { inspection: current }
+      if (current.authorization === 'ready')
+        return { inspection: current }
       // Never run two device flows for one shared connection.
-      for (const pending of [...attempts.values()]) {
+      for (const pending of [
+        ...attempts.values(),
+      ]) {
         pending.controller.abort()
         attempts.delete(pending.id)
       }
@@ -374,7 +407,8 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
       input: ConnectionPollInput,
       context: ConnectionAdapterContext,
     ): Promise<ConnectionPollResult> {
-      if (disposed) throw new ClueError('failed', 'the GitHub connection adapter has been disposed')
+      if (disposed)
+        throw new ClueError('failed', 'the GitHub connection adapter has been disposed')
       const attempt = attemptOf(input)
       if (attempt === undefined) {
         return {
@@ -386,7 +420,8 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
           complete: true,
         }
       }
-      if (!attempt.settled) return { prompt: attempt.prompt }
+      if (!attempt.settled)
+        return { prompt: attempt.prompt }
       if (attempt.succeeded) {
         // Keep the succeeded attempt until the confirming status read returns:
         // a transient `auth status` failure must be retryable by the next poll
@@ -396,11 +431,15 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
         return { inspection, complete: true }
       }
       attempts.delete(attempt.id)
-      return { inspection: failedInspection(attempt.error?.category), complete: true }
+      return {
+        inspection: failedInspection(attempt.error?.category),
+        complete: true,
+      }
     },
     async cancel(input: ConnectionCancelInput, _context: ConnectionAdapterContext): Promise<void> {
       const attempt = attemptOf(input)
-      if (attempt === undefined) return
+      if (attempt === undefined)
+        return
       attempt.controller.abort()
       attempts.delete(attempt.id)
     },
@@ -409,7 +448,8 @@ export function createGithubAuthAdapter(options: GithubAuthOptions): GithubAuthA
   return {
     definition,
     dispose(): void {
-      if (disposed) return
+      if (disposed)
+        return
       disposed = true
       for (const attempt of attempts.values()) attempt.controller.abort()
       attempts.clear()

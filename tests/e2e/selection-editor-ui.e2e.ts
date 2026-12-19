@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test'
 /**
  * T-025 real-host coverage: editor selection deletion, the quote-pill menu
  * (Quote | Quote in sidebar | Translate | Edit), inline edit prompt + chips +
@@ -7,14 +8,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { test, expect, type Locator, type Page } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc } from './host.ts'
 
 const rootEnv = process.env.DSH_E2E_WORKSPACE
-if (!rootEnv) throw new Error('DSH_E2E_WORKSPACE is required — run through scripts/e2e-mount.sh')
+if (!rootEnv)
+  throw new Error('DSH_E2E_WORKSPACE is required — run through scripts/e2e-mount.sh')
 const ROOT = realpathSync(rootEnv)
 
-async function openCodeEditor(page: Page, name: string, content: string): Promise<{ panel: Locator; code: Locator; sessionId: string }> {
+async function openCodeEditor(page: Page, name: string, content: string): Promise<{ panel: Locator, code: Locator, sessionId: string }> {
   const root = join(ROOT, `t025-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
   mkdirSync(root, { recursive: true })
   writeFileSync(join(root, name), content)
@@ -24,20 +26,24 @@ async function openCodeEditor(page: Page, name: string, content: string): Promis
     const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: root })
     const session = await hostRpc<{ sessionId: string }>(api, 'session.create', { workspaceId: workspace.value.workspace.workspaceId })
     sessionId = session.value.sessionId
-  } finally { await api.dispose() }
+  }
+  finally { await api.dispose() }
   await gotoPage(page)
   await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
   await dismissOnboarding(page)
-  await page.locator('[data-row-key="session:' + sessionId + '"]').click()
+  await page.locator(`[data-row-key="session:${sessionId}"]`).click()
   await expect(page.locator('[data-sidebar-right-expand]:visible').first()).toBeVisible({ timeout: 30_000 })
   await page.locator('[data-sidebar-right-expand]:visible').first().click()
-  const panel = page.locator('[data-sidebar-right-panel][data-sidebar-right-session="' + sessionId + '"]:visible')
+  const panel = page.locator(`[data-sidebar-right-panel][data-sidebar-right-session="${sessionId}"]:visible`)
   await expect(panel).toBeVisible({ timeout: 30_000 })
-  if (await panel.locator('[data-sidebar-right-guide]').count() === 0) await panel.locator('[data-dockkit-add-tab]').first().click()
+  if (await panel.locator('[data-sidebar-right-guide]').count() === 0)
+    await panel.locator('[data-dockkit-add-tab]').first().click()
   await panel.locator('[data-sidebar-right-guide-entry="files"]').click()
   const row = panel.locator(`[role="button"][title$="${name}"]:visible`)
   await expect(row).toHaveCount(1, { timeout: 30_000 })
-  await row.click({ position: { x: 8, y: 8 } })
+  await row.click({
+    position: { x: 8, y: 8 },
+  })
   const code = panel.locator('.cm-content:visible').first()
   await expect(code).toBeVisible({ timeout: 30_000 })
   return { panel, code, sessionId }
@@ -47,7 +53,9 @@ test('T-025 Backspace and Delete remove a CodeMirror selection and hide the cont
   const name = `t025-delete-${Date.now()}.ts`
   const content = 'alpha beta\ngamma delta\n'
   const { code } = await openCodeEditor(page, name, content)
-  await code.click({ position: { x: 12, y: 10 } })
+  await code.click({
+    position: { x: 12, y: 10 },
+  })
   await page.keyboard.press('ControlOrMeta+a')
   const menu = page.locator('[data-clue-selection-menu]')
   await expect(menu).toBeVisible()
@@ -59,7 +67,9 @@ test('T-025 Backspace and Delete remove a CodeMirror selection and hide the cont
   await expect(code).not.toContainText('gamma delta')
   await page.keyboard.press('ControlOrMeta+z')
   await expect(code).toContainText('alpha beta')
-  await code.click({ position: { x: 12, y: 10 } })
+  await code.click({
+    position: { x: 12, y: 10 },
+  })
   await page.keyboard.press('ControlOrMeta+a')
   await expect(menu).toBeVisible()
   await page.keyboard.press('Delete')
@@ -77,17 +87,29 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
 
   let releaseTranslate!: () => void
   let translateGate: Promise<void> | undefined
-  await page.route('**/sidebar/api/selection.translate', async route => {
-    if (translateGate !== undefined) await translateGate
-    await route.fulfill({ json: { ok: true, value: { text: 'Translated selection paragraph.\n\nSecond paragraph.' } } })
+  await page.route('**/sidebar/api/selection.translate', async (route) => {
+    if (translateGate !== undefined)
+      await translateGate
+    await route.fulfill({
+      json: {
+        ok: true,
+        value: { text: 'Translated selection paragraph.\n\nSecond paragraph.' },
+      },
+    })
   })
   let releaseRewrite!: () => void
   let rewriteGate: Promise<void> | undefined
   const rewriteBodies: unknown[] = []
-  await page.route('**/sidebar/api/selection.rewrite', async route => {
+  await page.route('**/sidebar/api/selection.rewrite', async (route) => {
     rewriteBodies.push(route.request().postDataJSON())
-    if (rewriteGate !== undefined) await rewriteGate
-    await route.fulfill({ json: { ok: true, value: { text: rewritten } } })
+    if (rewriteGate !== undefined)
+      await rewriteGate
+    await route.fulfill({
+      json: {
+        ok: true,
+        value: { text: rewritten },
+      },
+    })
   })
 
   // Select line one through the real editor selection gesture.
@@ -101,22 +123,35 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(menu).toBeVisible()
 
   expect(await menu.locator('[data-clue-selection-action]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-clue-selection-action'))))
-    .toEqual(['insertMain', 'insertSide', 'translate', 'rewrite'])
-  expect(await menu.locator('[data-clue-selection-action]').allTextContents()).toEqual(['Quote', 'Quote in sidebar', 'Translate', 'Edit'])
+    .toEqual([
+      'insertMain',
+      'insertSide',
+      'translate',
+      'rewrite',
+    ])
+  expect(await menu.locator('[data-clue-selection-action]').allTextContents()).toEqual([
+    'Quote',
+    'Quote in sidebar',
+    'Translate',
+    'Edit',
+  ])
   const pillBox = (await menu.locator('[role="toolbar"]').boundingBox())!
   expect(pillBox.height).toBeLessThanOrEqual(44)
 
   // Translation loading is inline on the button, never a centered mask.
-  translateGate = new Promise<void>(resolve => { releaseTranslate = resolve })
+  translateGate = new Promise<void>((resolve) => { releaseTranslate = resolve })
   await menu.locator('[data-clue-selection-action="translate"]').click()
   await expect(menu.locator('[data-clue-selection-action="translate"]')).toHaveAttribute('aria-busy', 'true')
   await expect(menu.locator('[data-clue-selection-action="translate"] [data-loading-indicator]')).toBeVisible()
   await expect(page.locator('[data-loading-indicator][data-centered]')).toHaveCount(0)
   // Loading uses the official small Button without a border.
   const busyTranslate = menu.locator('[data-clue-selection-action="translate"]')
-  const loadingFace = await busyTranslate.evaluate(node => {
+  const loadingFace = await busyTranslate.evaluate((node) => {
     const style = getComputedStyle(node)
-    return { borderWidth: parseFloat(style.borderTopWidth), height: node.getBoundingClientRect().height }
+    return {
+      borderWidth: Number.parseFloat(style.borderTopWidth),
+      height: node.getBoundingClientRect().height,
+    }
   })
   expect(loadingFace.borderWidth).toBe(0)
   expect(loadingFace.height).toBeLessThanOrEqual(32)
@@ -146,9 +181,12 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   expect(copyBox.height).toBeLessThanOrEqual(32)
   expect(backBox.width).toBeLessThan(panelBox.width / 2)
   expect(copyBox.width).toBeLessThan(panelBox.width / 2)
-  const copyFace = await copy.evaluate(node => {
+  const copyFace = await copy.evaluate((node) => {
     const style = getComputedStyle(node)
-    return { background: style.backgroundColor, borderWidth: parseFloat(style.borderTopWidth) }
+    return {
+      background: style.backgroundColor,
+      borderWidth: Number.parseFloat(style.borderTopWidth),
+    }
   })
   expect(copyFace.background).not.toBe('rgba(0, 0, 0, 0)')
   expect(copyFace.borderWidth).toBe(0)
@@ -162,11 +200,19 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(edit.locator('[data-selection-edit-input]')).toHaveAttribute('placeholder', 'Describe the edit...')
   const confirm = edit.locator('[data-selection-edit-confirm]')
   await expect(confirm).toBeDisabled()
-  expect(await edit.locator('[data-selection-edit-chip]').allTextContents()).toEqual(['Expand', 'Naturalize', 'Shorten', 'Continue'])
+  expect(await edit.locator('[data-selection-edit-chip]').allTextContents()).toEqual([
+    'Expand',
+    'Naturalize',
+    'Shorten',
+    'Continue',
+  ])
   const chipNodes = edit.locator('[data-selection-edit-chip]')
-  const chipFaces = await chipNodes.evaluateAll(nodes => nodes.map(node => {
+  const chipFaces = await chipNodes.evaluateAll(nodes => nodes.map((node) => {
     const style = getComputedStyle(node)
-    return { borderStyle: style.borderTopStyle, borderWidth: parseFloat(style.borderTopWidth) }
+    return {
+      borderStyle: style.borderTopStyle,
+      borderWidth: Number.parseFloat(style.borderTopWidth),
+    }
   }))
   expect(chipFaces.every(face => face.borderStyle === 'solid' && face.borderWidth > 0)).toBe(true)
   const chipBoxes = await Promise.all((await chipNodes.all()).map(async node => (await node.boundingBox())!))
@@ -176,9 +222,9 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await edit.locator('[data-selection-edit-chip="expand"]').click()
   await expect(edit.locator('[data-selection-edit-chip="expand"]')).toHaveAttribute('aria-pressed', 'true')
   await expect(edit.locator('[data-selection-edit-chip="expand"]')).toHaveAttribute('data-active', 'true')
-  expect(await edit.locator('[data-selection-edit-chip="expand"]').evaluate(node => parseFloat(getComputedStyle(node).borderTopWidth))).toBe(0)
+  expect(await edit.locator('[data-selection-edit-chip="expand"]').evaluate(node => Number.parseFloat(getComputedStyle(node).borderTopWidth))).toBe(0)
   await expect(confirm).toBeEnabled()
-  rewriteGate = new Promise<void>(resolve => { releaseRewrite = resolve })
+  rewriteGate = new Promise<void>((resolve) => { releaseRewrite = resolve })
   await confirm.click()
   await expect(confirm).toHaveAttribute('aria-busy', 'true')
   await expect(edit.locator('[data-loading-indicator]')).toBeVisible()
@@ -187,7 +233,10 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   releaseRewrite()
   rewriteGate = undefined
   await expect(rewriteBodies).toHaveLength(1)
-  expect(rewriteBodies[0]).toMatchObject({ text: selected, sessionId: expect.any(String) })
+  expect(rewriteBodies[0]).toMatchObject({
+    text: selected,
+    sessionId: expect.any(String),
+  })
   expect((rewriteBodies[0] as { instruction: string }).instruction).toContain('Expand the selected passage')
   const diff = menu.locator('[data-selection-diff]')
   await expect(diff).toBeVisible()

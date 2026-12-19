@@ -1,3 +1,10 @@
+import type { Root } from 'react-dom/client'
+import type { SessionScope } from '../../src/client/shell/api.ts'
+import type { SidebarDiffRef } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The shared git-diff loader (`diff/use-git-diff.ts`) sits behind BOTH diff
  * surfaces: the changes tab's inline preview pane and the dedicated diff tab.
@@ -8,18 +15,13 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { DiffPane } from '../../src/client/changes/DiffPane.tsx'
-import { DiffTab } from '../../src/client/changes/DiffTab.tsx'
-import { api } from '../../src/client/shell/api.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import type { SessionScope } from '../../src/client/shell/api.ts'
-import type { SidebarDiffRef } from '../../src/client/shell/state.ts'
+import { DiffPane } from '../../src/client/changes/diff-pane.tsx'
+import { DiffTab } from '../../src/client/changes/diff-tab.tsx'
 import { t } from '../../src/client/locales/index.ts'
+import { api } from '../../src/client/shell/api.ts'
 
-import { setupReactAct, renderRoot } from '../test-utils.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const SCOPE: SessionScope = { sessionId: 's1', cwd: '/p' }
@@ -86,14 +88,20 @@ describe('useGitDiffTarget through the inline preview pane (DiffPane)', () => {
       expect(gitDiff).toHaveBeenNthCalledWith(1, expect.anything(), 'src/a.ts', false, undefined)
       expect(gitDiff).toHaveBeenNthCalledWith(2, expect.anything(), 'src/a.ts', true, undefined)
       expect(container.textContent).toContain('staged-side')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 
   it('renders an untracked file as a full-file addition from its content', async () => {
-    const worktree: SidebarDiffRef = { kind: 'worktree', path: 'src/new.ts', staged: false, untracked: true }
+    const worktree: SidebarDiffRef = {
+      kind: 'worktree',
+      path: 'src/new.ts',
+      staged: false,
+      untracked: true,
+    }
     vi.spyOn(api, 'gitDiff').mockResolvedValue({ diff: '' })
     const read = vi.spyOn(api, 'fsRead').mockResolvedValue({ kind: 'text', content: 'brand-new-line', size: 'brand-new-line'.length })
 
@@ -116,7 +124,8 @@ describe('useGitDiffTarget through the inline preview pane (DiffPane)', () => {
 
       expect(read).toHaveBeenCalledWith(expect.anything(), '/p/src/new.ts')
       expect(container.textContent).toContain('brand-new-line')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -166,13 +175,14 @@ describe('useGitDiffTarget through the inline preview pane (DiffPane)', () => {
 
       expect(read.mock.calls.length).toBeGreaterThanOrEqual(2)
       expect(mounted.container.textContent).toContain('second-bytes')
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
 })
 
-describe('DiffPane external exits', () => {
+describe('diffPane external exits', () => {
   it('offers reveal/open when the host can open workspace paths', async () => {
     const worktree: SidebarDiffRef = { kind: 'worktree', path: 'src/a.ts', staged: false }
     vi.spyOn(api, 'gitDiff').mockResolvedValue({ diff: '' })
@@ -180,10 +190,10 @@ describe('DiffPane external exits', () => {
     const ctx = {
       get: (name: string) => name === 'remote.desktopFiles'
         ? {
-          canOpen: async () => ({ ok: true, value: true }),
-          applications: async () => ({ ok: true, value: [] }),
-          open: openPath,
-        }
+            canOpen: async () => ({ ok: true, value: true }),
+            applications: async () => ({ ok: true, value: [] }),
+            open: openPath,
+          }
         : undefined,
     } as unknown as Context
 
@@ -203,7 +213,7 @@ describe('DiffPane external exits', () => {
         }))
       })
       await flushEffects()
-      await act(async () => { await new Promise(resolve => { setTimeout(resolve, 20) }) })
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20) }) })
 
       const reveal = container.querySelector(`button[aria-label="${t('editorOpenInFileManager')}"]`) as HTMLButtonElement | null
       const open = container.querySelector(`button[aria-label="${t('openWithMenu')}"]`) as HTMLButtonElement | null
@@ -217,7 +227,8 @@ describe('DiffPane external exits', () => {
       act(() => { open!.click() })
       await flushEffects()
       expect(openPath).toHaveBeenCalledWith({ path: '/p/src/a.ts' })
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -235,12 +246,18 @@ describe('useGitDiffTarget through the dedicated diff tab (DiffTab)', () => {
       act(() => {
         root.render(createElement(DiffTab, {
           scope: SCOPE,
-          diff: { kind: 'commit', hash: 'abc1234', hashFull: 'a'.repeat(40), subject: 'subject' },
+          diff: {
+            kind: 'commit',
+            hash: 'abc1234',
+            hashFull: 'a'.repeat(40),
+            subject: 'subject',
+          },
         }))
       })
       await flushEffects()
       expect(container.textContent).toContain('staged-side')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -279,7 +296,8 @@ describe('useGitDiffTarget through the dedicated diff tab (DiffTab)', () => {
       expect(show).toHaveBeenCalledTimes(1)
       expect(read).toHaveBeenCalledTimes(1)
       expect(container.textContent).toContain('line-20')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }

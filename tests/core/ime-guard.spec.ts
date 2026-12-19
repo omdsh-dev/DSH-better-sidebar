@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * IME-composition guard tests.
@@ -32,15 +36,12 @@
  * the target phase where stopPropagation does not stop same-node listeners.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 import { isImeComposition, isLikelyImeKey, registerImeGuard } from '../../src/client/shell/ime-guard.ts'
 
 /** Build a KeyboardEvent the way jsdom allows: keyCode/isComposing via defineProperty. */
 function keyEvent(
   type: 'keydown' | 'keyup',
-  init: { key: string; isComposing?: boolean; keyCode?: number; bubbles?: boolean },
+  init: { key: string, isComposing?: boolean, keyCode?: number, bubbles?: boolean },
 ): KeyboardEvent {
   const event = new KeyboardEvent(type, { key: init.key, bubbles: init.bubbles ?? true, cancelable: true })
   if (init.isComposing !== undefined) {
@@ -99,9 +100,11 @@ describe('isLikelyImeKey — the conservative predicate', () => {
     // negative commits a half-composed name. This case guards THAT call site's
     // semantics, not the capture guard's — the guardian of the document-wide
     // stopPropagation is the `isImeComposition` suite above.
-    const onKeyDown = (event: { key: string; isComposing?: boolean; keyCode: number }): void => {
-      if (isLikelyImeKey(event)) return
-      if (event.key === 'Enter') commits += 1
+    const onKeyDown = (event: { key: string, isComposing?: boolean, keyCode: number }): void => {
+      if (isLikelyImeKey(event))
+        return
+      if (event.key === 'Enter')
+        commits += 1
     }
     // Legacy engines report the IME-confirming Enter as keyCode 229 with
     // isComposing === false; outside a composition window the capture guard's
@@ -152,7 +155,12 @@ describe('registerImeGuard — native listeners', () => {
     dispose = registerImeGuard()
     input.dispatchEvent(keyEvent('keydown', { key: 'ArrowDown' }))
     input.dispatchEvent(keyEvent('keyup', { key: 'ArrowDown' }))
-    expect(seen).toEqual(['input:keydown', 'document:keydown', 'input:keyup', 'document:keyup'])
+    expect(seen).toEqual([
+      'input:keydown',
+      'document:keydown',
+      'input:keyup',
+      'document:keyup',
+    ])
   })
 
   it('blocks composition keys (isComposing) from every downstream listener', () => {
@@ -177,7 +185,8 @@ describe('registerImeGuard — native listeners', () => {
       document.dispatchEvent(new Event('compositionend'))
       input.dispatchEvent(keyEvent('keydown', { key: 'a', isComposing: false, keyCode: 229 }))
       expect(seen).toEqual([])
-    } finally {
+    }
+    finally {
       vi.useRealTimers()
     }
   })
@@ -197,7 +206,8 @@ describe('registerImeGuard — native listeners', () => {
       vi.advanceTimersByTime(51)
       input.dispatchEvent(keyEvent('keydown', { key: 'ArrowDown', isComposing: false, keyCode: 229 }))
       expect(seen).toEqual(['input:keydown', 'document:keydown'])
-    } finally {
+    }
+    finally {
       vi.useRealTimers()
     }
   })
@@ -236,7 +246,7 @@ describe('registerImeGuard — React synthetic path', () => {
     document.body.appendChild(container)
     root = createRoot(container)
     act(() => {
-      root.render(createElement('input', { 'data-testid': 'ime-target', onKeyDown: onReactKeyDown }))
+      root.render(createElement('input', { 'data-testid': 'ime-target', 'onKeyDown': onReactKeyDown }))
     })
     input = container.querySelector('input') as HTMLInputElement
     seen.length = 0

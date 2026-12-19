@@ -1,3 +1,8 @@
+import type { ComponentType, ReactNode } from 'react'
+import type { FileViewerProps, TabComponentProps } from '../../src/client/service.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Lazy wrapper tests (src/client/lazy-chunk.tsx): the wrapper that mounts
  * chunk-resident components from the built-in descriptors. Pins the two
@@ -10,16 +15,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createElement, type ComponentType, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot } from '../test-utils.ts'
 import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
 import { builtinViewers } from '../../src/client/builtins/viewers.tsx'
+import css from '../../src/client/editor/editor.module.css'
 import { registerChunkForTests, resetChunks } from '../../src/client/shell/chunk-loader.ts'
 import { lazyChunkComponent } from '../../src/client/shell/lazy-chunk.tsx'
-import type { FileViewerProps, TabComponentProps } from '../../src/client/service.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import css from '../../src/client/editor/editor.module.css'
+import { renderRoot } from '../test-utils.ts'
 
 const Marker = (): ReactNode => createElement('div', { 'data-testid': 'chunk-rendered' }, 'loaded')
 
@@ -39,7 +40,7 @@ describe('lazyChunkComponent', () => {
       calls += 1
       return { TextEditor: Marker }
     })
-    const Wrapper = lazyChunkComponent<{ label: string }>('editor', (mod) => mod.TextEditor as ComponentType<{ label: string }> | undefined)
+    const Wrapper = lazyChunkComponent<{ label: string }>('editor', mod => mod.TextEditor as ComponentType<{ label: string }> | undefined)
     const { container, unmount } = renderRoot(createElement(Wrapper, { label: 'x' }))
     // Initial paint: the loading placeholder (no chunk loaded yet).
     expect(container.querySelector(`.${css.editorPlaceholder}`)).not.toBeNull()
@@ -53,10 +54,11 @@ describe('lazyChunkComponent', () => {
   it('shows the failure reason with a retry that recovers', async () => {
     let fail = true
     registerChunkForTests('editor', async () => {
-      if (fail) throw new Error('boom')
+      if (fail)
+        throw new Error('boom')
       return { TextEditor: Marker }
     })
-    const Wrapper = lazyChunkComponent<Record<string, never>>('editor', (mod) => mod.TextEditor as ComponentType<Record<string, never>> | undefined)
+    const Wrapper = lazyChunkComponent<Record<string, never>>('editor', mod => mod.TextEditor as ComponentType<Record<string, never>> | undefined)
     const { container, unmount } = renderRoot(createElement(Wrapper, {}))
     await act(async () => {})
     expect(container.textContent).toContain('boom')
@@ -73,7 +75,7 @@ describe('lazyChunkComponent', () => {
   it('props flow through to the chunk component', async () => {
     const Recorder = (props: { label: string }): ReactNode => createElement('div', { 'data-testid': 'rec', 'data-label': props.label })
     registerChunkForTests('mermaid', async () => ({ MermaidMarkdown: Recorder }))
-    const Wrapper = lazyChunkComponent<{ label: string }>('mermaid', (mod) => mod.MermaidMarkdown as ComponentType<{ label: string }> | undefined)
+    const Wrapper = lazyChunkComponent<{ label: string }>('mermaid', mod => mod.MermaidMarkdown as ComponentType<{ label: string }> | undefined)
     const { container, unmount } = renderRoot(createElement(Wrapper, { label: 'hello' }))
     await act(async () => {})
     expect(container.querySelector('[data-testid="rec"]')?.getAttribute('data-label')).toBe('hello')
@@ -99,7 +101,9 @@ describe('built-in descriptor contract (render-prop functions)', () => {
     expect(editor).toBeDefined()
     // The descriptor renders from props; a real tab is part of the contract —
     // Sidebar always provides one.
-    const props = { tab: { id: 'editor:1', type: 'editor', title: '文件' } } as unknown as TabComponentProps
+    const props = {
+      tab: { id: 'editor:1', type: 'editor', title: '文件' },
+    } as unknown as TabComponentProps
     expect(() => editor!.component(props)).not.toThrow()
   })
 

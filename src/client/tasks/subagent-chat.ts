@@ -29,12 +29,12 @@ export const SUBAGENT_CHAT_ADDRESS = 'dsh-resource://subagentchat/session/'
 
 /** The tab registry, probed structurally (the service can arrive late). */
 interface TabRegistryFace {
-  get?(kind: string): unknown
+  get?: (kind: string) => unknown
 }
 
 /** The write face of the native right column, structurally probed. */
 interface SidebarRightFace {
-  openResource?(address: string, options?: { kind?: string; preferNewPane?: boolean }): void
+  openResource?: (address: string, options?: { kind?: string, preferNewPane?: boolean }) => void
 }
 
 /**
@@ -50,9 +50,11 @@ export function subagentChatAddress(address: SidebarSubagentAddress): string {
 export function hasTranscriptAside(ctx: Context): boolean {
   try {
     const tabs = ctx.get('sidebarRightTabs') as unknown as TabRegistryFace | undefined
-    if (tabs?.get?.(SUBAGENT_CHAT_KIND) === undefined) return false
+    if (tabs?.get?.(SUBAGENT_CHAT_KIND) === undefined)
+      return false
     return typeof (ctx.get('sidebarRight') as unknown as SidebarRightFace | undefined)?.openResource === 'function'
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -71,7 +73,8 @@ export function openTranscriptAside(
   address: SidebarSubagentAddress,
   preferNewPane = false,
 ): boolean {
-  if (!hasTranscriptAside(ctx)) return false
+  if (!hasTranscriptAside(ctx))
+    return false
   try {
     const right = ctx.get('sidebarRight') as unknown as SidebarRightFace
     // `preferNewPane` mirrors the host's own subagent list: the transcript sits
@@ -82,10 +85,13 @@ export function openTranscriptAside(
       // The default is the SAME right-sidebar pane: a transcript jump must not
       // silently split the column. The explicit "open to the side" gesture
       // passes true.
-      ...(preferNewPane ? { preferNewPane: true } : {}),
+      ...(preferNewPane
+        ? { preferNewPane: true }
+        : {}),
     })
     return true
-  } catch (error) {
+  }
+  catch (error) {
     console.error('[dsh-better-sidebar] open the child transcript in the sidebar failed:', error)
     return false
   }

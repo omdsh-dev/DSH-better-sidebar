@@ -1,21 +1,21 @@
+import type { Context, SidebarJobView, SidebarSessionList } from '../../shared/context-types.ts'
+import type { SidebarStore } from './state.ts'
 /**
- * Host-feed subscriptions (extracted from Sidebar.tsx, behavior identical):
+ * Host-feed subscriptions (extracted from sidebar.tsx, behavior identical):
  * the WebSocket push (agent opens) and the session-list / job-list driven
  * auto-activation triggers (subagent, background jobs, topology
  * jump-back). All of it reacts to the host's live feeds for the CURRENT
  * session; the sidebar shell only consumes the returned jump-back ref.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Context, SidebarJobView, SidebarSessionList } from '../../shared/context-types.ts'
-import type { SidebarStore } from './state.ts'
-import { isNarrowWidth } from './breakpoints.ts'
-import { hostWebSocketUrl } from './host-route-url.ts'
+import { t } from '../locales/index.ts'
+import { mountedSessionId } from '../native/surface.ts'
 import { isSessionActivityIdle } from '../tasks/host-activity.ts'
+import { clientJobs, useJobsSnapshot } from '../tasks/jobs-client.ts'
 import { detectNewDirectSubagent } from '../tasks/subagent-detect.ts'
 import { detectNewJob } from '../tasks/subagent-jobs.ts'
-import { clientJobs, useJobsSnapshot } from '../tasks/jobs-client.ts'
-import { mountedSessionId } from '../native/surface.ts'
-import { t } from '../locales/index.ts'
+import { isNarrowWidth } from './breakpoints.ts'
+import { hostWebSocketUrl } from './host-route-url.ts'
 
 /**
  * Application-level heartbeat interval (ms) for the agent-opens socket. The
@@ -77,11 +77,15 @@ interface AutoCollapseTarget {
 interface NativeColumnFace {
   isExpanded?: () => boolean
   toggleExpanded?: () => void
-  /** The active tab of the active pane (`ISidebarRight.active`): which page the
-   *  reader is looking at. Absent on a host older than the reader gate. */
-  active?: () => { id?: string; kind?: string } | undefined
-  /** The host's own binding for the column it would act on (`commandTarget`):
-   *  the session, pane host, and active tab id. Absent on an older host. */
+  /**
+   * The active tab of the active pane (`ISidebarRight.active`): which page the
+   *  reader is looking at. Absent on a host older than the reader gate.
+   */
+  active?: () => { id?: string, kind?: string } | undefined
+  /**
+   * The host's own binding for the column it would act on (`commandTarget`):
+   *  the session, pane host, and active tab id. Absent on an older host.
+   */
   commandTarget?: (element?: Element | null) => AutoCollapseTarget | undefined
   /** Whether that binding still describes the same mounted column. */
   isTargetCurrent?: (target: AutoCollapseTarget) => boolean
@@ -145,7 +149,7 @@ function activateTasksPage(
   ctx: Context,
   store: SidebarStore,
   sessionId: string,
-  options: { background: boolean; owned?: AutoCollapseTarget },
+  options: { background: boolean, owned?: AutoCollapseTarget },
 ): AutoCollapseTarget | undefined {
   const column = ctx.get('sidebarRight') as unknown as NativeColumnFace | undefined
   // The face acts on the MOUNTED session: both gates below are only meaningful
@@ -163,11 +167,17 @@ function activateTasksPage(
     // still owns this page there is nothing for a second wave to reveal.
     const owned = options.owned
     if (owned?.sessionId === sessionId && shown?.kind === 'subagent' && shown.id === owned.tabId
-      && column.isTargetCurrent?.(owned) === true) return undefined
+      && column.isTargetCurrent?.(owned) === true) {
+      return undefined
+    }
     if (shown !== undefined && shown.kind !== 'subagent') {
       // The page is still created — the event is never dropped — but it lands
       // in the background and raises the dot instead of the column.
-      ctx.get('betterSidebar')?.openTab({ type: 'subagent', title: t('subagent'), reveal: false })
+      ctx.get('betterSidebar')?.openTab({
+        type: 'subagent',
+        title: t('subagent'),
+        reveal: false,
+      })
       // The dot belongs to the session the work is in, which is the current
       // one (the gate above proved this seat is the mounted session).
       store.markUnread('subagent')
@@ -181,19 +191,28 @@ function activateTasksPage(
     // Only a column the user had COLLAPSED is put back: an expanded one is in
     // use, and closing it under the user would be worse than the takeover.
     && wasCollapsed
-  ctx.get('betterSidebar')?.openTab({ type: 'subagent', title: t('subagent') })
-  if (park) column?.toggleExpanded?.()
+  ctx.get('betterSidebar')?.openTab({
+    type: 'subagent',
+    title: t('subagent'),
+  })
+  if (park)
+    column?.toggleExpanded?.()
   // Ownership is only ever taken for a column this call pulled open on a wide
   // viewport: the park is waiting behind the reader's own expand control, and
   // a column that was already expanded belongs to whoever expanded it.
-  if (!options.background || !onScreen || park || !wasCollapsed) return undefined
-  if (column?.isExpanded?.() !== true) return undefined
+  if (!options.background || !onScreen || park || !wasCollapsed)
+    return undefined
+  if (column?.isExpanded?.() !== true)
+    return undefined
   const target = column.commandTarget?.(null)
   // `active()` reports the pane the column is showing, which may be a floated
   // page, while `toggleExpanded` folds the DOCK: the target must be the dock
   // pane of THIS session showing the very tab this call activated.
-  if (target?.host !== 'dock' || target.sessionId !== sessionId) return undefined
-  return target.tabId === column.active?.()?.id ? target : undefined
+  if (target?.host !== 'dock' || target.sessionId !== sessionId)
+    return undefined
+  return target.tabId === column.active?.()?.id
+    ? target
+    : undefined
 }
 
 export function useHostFeeds(feeds: {
@@ -236,7 +255,8 @@ export function useHostFeeds(feeds: {
    * gate — the host already unregisters the tool and drains the queue.
    */
   useEffect(() => {
-    if (sessionId === undefined) return
+    if (sessionId === undefined)
+      return
     let socket: WebSocket | null = null
     let retry: number | undefined
     let heartbeat: number | undefined
@@ -248,7 +268,8 @@ export function useHostFeeds(feeds: {
       heartbeat = undefined
     }
     const connect = (): void => {
-      if (closed) return
+      if (closed)
+        return
       const url = hostWebSocketUrl('sidebar/ws/agent-opens')
       url.search = new URLSearchParams({ sessionId }).toString()
       socket = new WebSocket(url.toString())
@@ -256,7 +277,8 @@ export function useHostFeeds(feeds: {
         openedAt = Date.now()
         stopHeartbeat()
         heartbeat = window.setInterval(() => {
-          if (socket?.readyState === WebSocket.OPEN) socket.send(HEARTBEAT_FRAME)
+          if (socket?.readyState === WebSocket.OPEN)
+            socket.send(HEARTBEAT_FRAME)
         }, HEARTBEAT_INTERVAL_MS)
       }
       socket.onmessage = (event) => {
@@ -264,25 +286,36 @@ export function useHostFeeds(feeds: {
         // consecutive-failure series even if the socket drops right after.
         failures = 0
         openedAt = undefined
-        if (typeof event.data !== 'string') return
+        if (typeof event.data !== 'string')
+          return
         try {
-          const request = JSON.parse(event.data) as { kind?: unknown; target?: unknown; title?: unknown }
-          if (request === null || typeof request !== 'object') return
-          if (request.kind !== 'file' && request.kind !== 'folder' && request.kind !== 'url') return
-          if (typeof request.target !== 'string' || request.target === '') return
-          if (store.getPrefs().agentOpenTools !== true) return
+          const request = JSON.parse(event.data) as { kind?: unknown, target?: unknown, title?: unknown }
+          if (request === null || typeof request !== 'object')
+            return
+          if (request.kind !== 'file' && request.kind !== 'folder' && request.kind !== 'url')
+            return
+          if (typeof request.target !== 'string' || request.target === '')
+            return
+          if (store.getPrefs().agentOpenTools !== true)
+            return
           const scope = { sessionId }
-          const title = typeof request.title === 'string' && request.title !== '' ? request.title : undefined
+          const title = typeof request.title === 'string' && request.title !== ''
+            ? request.title
+            : undefined
           if (request.kind === 'url') {
             // DSH's own browser tab type (absent from the plugin's registry
             // since 0.20.0); an unregistered kind throws, so the agent-open
             // path degrades to doing nothing rather than breaking the push.
             try {
-              ctx.get('sidebarRight')?.openTab('browser', { params: { url: request.target } })
-            } catch {
+              ctx.get('sidebarRight')?.openTab('browser', {
+                params: { url: request.target },
+              })
+            }
+            catch {
               // Host without a browser tab type: nothing to open into.
             }
-          } else if (request.kind === 'folder') {
+          }
+          else if (request.kind === 'folder') {
             ctx.get('betterSidebar')?.openTab({
               type: 'editor',
               title,
@@ -290,22 +323,27 @@ export function useHostFeeds(feeds: {
               id: `editor:${request.target}`,
               meta: { dir: true },
             }, scope)
-          } else {
+          }
+          else {
             ctx.get('betterSidebar')?.openFile(scope, request.target, title)
           }
-        } catch {
+        }
+        catch {
           // Malformed push: ignore (the next push carries its own request).
         }
       }
       socket.onclose = () => {
-        if (closed) return
+        if (closed)
+          return
         stopHeartbeat()
         // A socket that stayed up past the base delay was a real connection:
         // its drop restarts the series at the base delay instead of inheriting
         // earlier failures, which is what accumulated into a permanent stop.
         const stable = openedAt !== undefined && Date.now() - openedAt >= RECONNECT_BASE_MS
         openedAt = undefined
-        failures = stable ? 1 : failures + 1
+        failures = stable
+          ? 1
+          : failures + 1
         // Never permanently stop: a bounded exponential backoff keeps retrying
         // through a long outage instead of requiring a page reload.
         const delay = Math.min(RECONNECT_BASE_MS * 2 ** (failures - 1), RECONNECT_MAX_MS)
@@ -359,23 +397,32 @@ export function useHostFeeds(feeds: {
    * the title filter (isSideThreadSummary) sees the settled label.
    */
   const listBaselineRef = useRef<SidebarSessionList | undefined>(undefined)
-  const autoOpenPendingRef = useRef<{ baseline: SidebarSessionList; timer: number } | null>(null)
+  const autoOpenPendingRef = useRef<{ baseline: SidebarSessionList, timer: number } | null>(null)
   useEffect(() => {
     const prev = listBaselineRef.current
     listBaselineRef.current = sessionList
-    if (sessionId === undefined || prev === undefined) return
-    if (autoOpenPendingRef.current !== null) return
-    if (!detectNewDirectSubagent(prev, sessionList, sessionId)) return
+    if (sessionId === undefined || prev === undefined)
+      return
+    if (autoOpenPendingRef.current !== null)
+      return
+    if (!detectNewDirectSubagent(prev, sessionList, sessionId))
+      return
     const baseline = prev
     const timer = window.setTimeout(() => {
       autoOpenPendingRef.current = null
-      if (!detectNewDirectSubagent(baseline, ctx.sessions.list.getSnapshot(), sessionId)) return
-      if (!store.isPrefsReady()) return
-      if (!store.getPrefs().autoOpenSubagent) return
-      if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth)) return
-      if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false) return
+      if (!detectNewDirectSubagent(baseline, ctx.sessions.list.getSnapshot(), sessionId))
+        return
+      if (!store.isPrefsReady())
+        return
+      if (!store.getPrefs().autoOpenSubagent)
+        return
+      if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth))
+        return
+      if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false)
+        return
       const target = activateTasksPage(ctx, store, sessionId, { background: true, owned: ownedTarget.current })
-      if (target !== undefined && store.getPrefs().autoCollapseAfterIdle) setAutoCollapseTarget(target)
+      if (target !== undefined && store.getPrefs().autoCollapseAfterIdle)
+        setAutoCollapseTarget(target)
     }, AUTO_OPEN_DEBOUNCE_MS)
     autoOpenPendingRef.current = { baseline, timer }
   }, [sessionList, sessionId, store, ctx])
@@ -383,7 +430,8 @@ export function useHostFeeds(feeds: {
   // A session switch (or unmount) voids any armed auto-open recheck.
   useEffect(() => () => {
     const pending = autoOpenPendingRef.current
-    if (pending !== null) window.clearTimeout(pending.timer)
+    if (pending !== null)
+      window.clearTimeout(pending.timer)
     autoOpenPendingRef.current = null
   }, [sessionId])
 
@@ -424,7 +472,8 @@ export function useHostFeeds(feeds: {
   const jobBaselineRef = useRef<readonly SidebarJobView[] | undefined>(undefined)
   const jobWatchStartRef = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (jobsService === undefined || sessionId === undefined) return
+    if (jobsService === undefined || sessionId === undefined)
+      return
     const release = jobsService.watchRows(sessionId)
     // A session switch voids the previous session's baseline AND its clock.
     jobWatchStartRef.current = Date.now()
@@ -436,19 +485,33 @@ export function useHostFeeds(feeds: {
     }
   }, [jobsService, sessionId])
   useEffect(() => {
-    if (jobsService === undefined || sessionId === undefined) return
+    if (jobsService === undefined || sessionId === undefined)
+      return
     const rows = jobsSnapshot.rows[sessionId] ?? []
     const prev = jobBaselineRef.current
     jobBaselineRef.current = rows
-    if (prev === undefined) return
-    if (!detectNewJob(prev, rows, jobWatchStartRef.current)) return
-    if (!store.isPrefsReady()) return
-    if (!store.getPrefs().autoOpenJobs) return
-    if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth)) return
-    if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false) return
+    if (prev === undefined)
+      return
+    if (!detectNewJob(prev, rows, jobWatchStartRef.current))
+      return
+    if (!store.isPrefsReady())
+      return
+    if (!store.getPrefs().autoOpenJobs)
+      return
+    if (store.getPrefs().mobileNoAutoOpen && isNarrowWidth(window.innerWidth))
+      return
+    if (ctx.get('betterSidebar')?.isTabEnabled('subagent') === false)
+      return
     const target = activateTasksPage(ctx, store, sessionId, { background: true, owned: ownedTarget.current })
-    if (target !== undefined && store.getPrefs().autoCollapseAfterIdle) setAutoCollapseTarget(target)
-  }, [jobsService, jobsSnapshot, sessionId, store, ctx])
+    if (target !== undefined && store.getPrefs().autoCollapseAfterIdle)
+      setAutoCollapseTarget(target)
+  }, [
+    jobsService,
+    jobsSnapshot,
+    sessionId,
+    store,
+    ctx,
+  ])
 
   /**
    * Topology jump-back: clicking a subagent node on the Subagent page calls
@@ -465,7 +528,8 @@ export function useHostFeeds(feeds: {
   const subagentJumpRef = useRef<string | undefined>(undefined)
   useEffect(() => {
     const pending = subagentJumpRef.current
-    if (pending === undefined || sessionId !== pending) return
+    if (pending === undefined || sessionId !== pending)
+      return
     subagentJumpRef.current = undefined
     activateTasksPage(ctx, store, sessionId, { background: false })
   }, [sessionId, store, ctx])
@@ -476,25 +540,36 @@ export function useHostFeeds(feeds: {
   // hosted panel and Tasks chip while owning them; do not read private stores.
   // The host markers reflect the state committed by the dock kit.
   useEffect(() => {
-    if (autoCollapseTarget === undefined || !autoCollapseEnabled || autoCollapseTarget.sessionId !== sessionId) return
+    if (autoCollapseTarget === undefined || !autoCollapseEnabled || autoCollapseTarget.sessionId !== sessionId)
+      return
     const panel = Array.from(document.querySelectorAll('[data-sidebar-right-panel][data-sidebar-right-session]'))
       .find(element => element.getAttribute('data-sidebar-right-session') === sessionId)
-    const tab = panel === undefined ? undefined : Array.from(panel.querySelectorAll('[data-dockkit-tab]'))
-      .find(element => element.getAttribute('data-dockkit-tab') === autoCollapseTarget.tabId)
+    const tab = panel === undefined
+      ? undefined
+      : Array.from(panel.querySelectorAll('[data-dockkit-tab]'))
+          .find(element => element.getAttribute('data-dockkit-tab') === autoCollapseTarget.tabId)
     if (panel === undefined || tab === undefined) {
       setAutoCollapseTarget(undefined)
       return
     }
 
-    const observer = new MutationObserver(records => {
+    const observer = new MutationObserver((records) => {
       // The old value matters: the reader can restore the column before the
       // observer runs. Ignore the initial opening/selection of the Tasks tab.
       if (records.some(record => record.target === panel
         ? record.attributeName === 'data-sidebar-right-panel' || record.oldValue !== null
-        : record.oldValue === 'true')) setAutoCollapseTarget(undefined)
+        : record.oldValue === 'true')) {
+        setAutoCollapseTarget(undefined)
+      }
     })
-    observer.observe(panel, { attributeFilter: ['data-sidebar-right-open', 'data-sidebar-right-panel'], attributeOldValue: true })
-    observer.observe(tab, { attributeFilter: ['aria-selected'], attributeOldValue: true })
+    observer.observe(panel, {
+      attributeFilter: ['data-sidebar-right-open', 'data-sidebar-right-panel'],
+      attributeOldValue: true,
+    })
+    observer.observe(tab, {
+      attributeFilter: ['aria-selected'],
+      attributeOldValue: true,
+    })
     return () => observer.disconnect()
   }, [autoCollapseTarget, autoCollapseEnabled, sessionId])
 
@@ -519,34 +594,52 @@ export function useHostFeeds(feeds: {
       jobsSnapshot.rows[autoCollapseTarget.sessionId],
     )
   useEffect(() => {
-    if (autoCollapseTarget === undefined) return
+    if (autoCollapseTarget === undefined)
+      return
     // The opt-in can be switched off while armed, and a session switch makes
     // the arm stale: either way the plugin stops owning the column at once.
     if (!autoCollapseEnabled || autoCollapseTarget.sessionId !== sessionId) {
       setAutoCollapseTarget(undefined)
       return
     }
-    if (!autoCollapseIdle) return
+    if (!autoCollapseIdle)
+      return
     const timer = window.setTimeout(() => {
       setAutoCollapseTarget(undefined)
-      if (mountedSessionId(ctx) !== autoCollapseTarget.sessionId) return
-      if (!store.getPrefs().autoCollapseAfterIdle) return
+      if (mountedSessionId(ctx) !== autoCollapseTarget.sessionId)
+        return
+      if (!store.getPrefs().autoCollapseAfterIdle)
+        return
       if (!isSessionActivityIdle(
         ctx.sessions.list.getSnapshot(),
         autoCollapseTarget.sessionId,
         jobsService?.state.getSnapshot().rows[autoCollapseTarget.sessionId],
-      )) return
+      )) {
+        return
+      }
       const column = ctx.get('sidebarRight') as unknown as NativeColumnFace | undefined
-      if (column?.isExpanded?.() !== true) return
+      if (column?.isExpanded?.() !== true)
+        return
       // The reader moved the column onto another page (or to another pane):
       // the column is theirs again, so the fold is dropped.
-      if (column.active?.()?.kind !== 'subagent') return
-      if (column.active?.()?.id !== autoCollapseTarget.tabId) return
-      if (column.isTargetCurrent?.(autoCollapseTarget) !== true) return
+      if (column.active?.()?.kind !== 'subagent')
+        return
+      if (column.active?.()?.id !== autoCollapseTarget.tabId)
+        return
+      if (column.isTargetCurrent?.(autoCollapseTarget) !== true)
+        return
       column.toggleExpanded?.()
     }, AUTO_COLLAPSE_IDLE_MS)
     return () => { window.clearTimeout(timer) }
-  }, [autoCollapseTarget, autoCollapseEnabled, autoCollapseIdle, sessionId, jobsService, ctx, store])
+  }, [
+    autoCollapseTarget,
+    autoCollapseEnabled,
+    autoCollapseIdle,
+    sessionId,
+    jobsService,
+    ctx,
+    store,
+  ])
 
   return { subagentJumpRef }
 }

@@ -32,10 +32,10 @@
 
 import type { MarkdownPathImages } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SessionScope } from '../shell/api.ts'
+import { isAbsolutePath } from '../explorer/paths.ts'
 import { hostHttpBase } from '../shell/desktop-env.ts'
 import { hostRouteUrl } from '../shell/host-route-url.ts'
 import { maskCodeRegions } from './markdown-code.ts'
-import { isAbsolutePath } from '../explorer/paths.ts'
 
 /**
  * True for a destination that is a remote URL — an absolute `scheme:` URL
@@ -43,7 +43,7 @@ import { isAbsolutePath } from '../explorer/paths.ts'
  * all match here.
  */
 function isRemoteUrl(dest: string): boolean {
-  return /^[a-z][a-z0-9+.-]*:/i.test(dest) && !/^[A-Za-z]:[\\/]/.test(dest)
+  return /^[a-z][a-z0-9+.-]*:/i.test(dest) && !/^[A-Z]:[\\/]/i.test(dest)
 }
 
 /**
@@ -59,7 +59,9 @@ function isRemoteUrl(dest: string): boolean {
  */
 function imageDataUrl(destination: string): string | undefined {
   const trimmed = destination.trim()
-  return /^data:image\//i.test(trimmed) ? trimmed : undefined
+  return /^data:image\//i.test(trimmed)
+    ? trimmed
+    : undefined
 }
 
 /**
@@ -79,31 +81,41 @@ function imageDataUrl(destination: string): string | undefined {
  */
 export function fileUrlToLocalPath(destination: string): string | undefined {
   const trimmed = destination.trim()
-  if (!/^file:/i.test(trimmed)) return undefined
+  if (!/^file:/i.test(trimmed))
+    return undefined
   let url: URL
   try {
     url = new URL(trimmed)
-  } catch {
+  }
+  catch {
     return undefined
   }
-  if (url.protocol !== 'file:' || url.username !== '' || url.password !== '') return undefined
+  if (url.protocol !== 'file:' || url.username !== '' || url.password !== '')
+    return undefined
   let pathname: string
   try {
     pathname = decodeURIComponent(url.pathname)
-  } catch {
+  }
+  catch {
     return undefined
   }
-  if (pathname === '' || pathname === '/' || pathname.includes('\0')) return undefined
+  if (pathname === '' || pathname === '/' || pathname.includes('\0'))
+    return undefined
   const host = url.hostname
   if (host !== '' && host.toLowerCase() !== 'localhost') {
     // `file://C:/x` names a drive, not a host; anything else is UNC.
-    if (/^[A-Za-z]:$/.test(host)) return normalizeLocalPath(`${host}${pathname}`)
+    if (/^[A-Z]:$/i.test(host))
+      return normalizeLocalPath(`${host}${pathname}`)
     return `//${host}${pathname}`
   }
-  const local = /^\/[A-Za-z]:[\\/]/.test(pathname) ? pathname.slice(1) : pathname
+  const local = /^\/[A-Z]:[\\/]/i.test(pathname)
+    ? pathname.slice(1)
+    : pathname
   // Keep the UNC spelling for the host resolver; everything else is normalized
   // (Windows drive spellings become backslashes, POSIX roots stay POSIX).
-  return local.startsWith('//') ? local : normalizeLocalPath(local)
+  return local.startsWith('//')
+    ? local
+    : normalizeLocalPath(local)
 }
 
 /**
@@ -117,22 +129,33 @@ export function fileUrlToLocalPath(destination: string): string | undefined {
  * workspace root is known, without changing navigation's absolute-path default.
  */
 export function normalizeLocalPath(path: string, preserveRelativeParents = false): string {
-  const drive = /^([A-Za-z]:)[\\/]/.exec(path)?.[1]
+  const drive = /^([A-Z]:)[\\/]/i.exec(path)?.[1]
   const rooted = drive !== undefined || path.startsWith('/') || path.startsWith('\\')
-  const body = drive !== undefined ? path.slice(drive.length) : path
-  const parts = body.split(/[\\/]+/).filter((segment) => segment !== '' && segment !== '.')
+  const body = drive !== undefined
+    ? path.slice(drive.length)
+    : path
+  const parts = body.split(/[\\/]+/).filter(segment => segment !== '' && segment !== '.')
   const out: string[] = []
   for (const part of parts) {
     if (part === '..') {
-      if (out.length > 0 && out[out.length - 1] !== '..') out.pop()
-      else if (preserveRelativeParents && !rooted) out.push(part)
+      if (out.length > 0 && out[out.length - 1] !== '..')
+        out.pop()
+      else if (preserveRelativeParents && !rooted)
+        out.push(part)
       continue
     }
     out.push(part)
   }
-  if (drive !== undefined) return `${drive}\\${out.join('\\')}`
-  const separator = path.startsWith('\\') ? '\\' : '/'
-  const root = path.startsWith('/') ? '/' : path.startsWith('\\') ? '\\\\' : ''
+  if (drive !== undefined)
+    return `${drive}\\${out.join('\\')}`
+  const separator = path.startsWith('\\')
+    ? '\\'
+    : '/'
+  const root = path.startsWith('/')
+    ? '/'
+    : path.startsWith('\\')
+      ? '\\\\'
+      : ''
   return `${root}${out.join(separator)}`
 }
 
@@ -146,8 +169,10 @@ export function normalizeLocalPath(path: string, preserveRelativeParents = false
  * @returns The absolute target, or undefined.
  */
 function absoluteTarget(target: string, cwd: string | undefined): string | undefined {
-  if (isAbsolutePath(target)) return target
-  if (cwd === undefined || cwd === '') return undefined
+  if (isAbsolutePath(target))
+    return target
+  if (cwd === undefined || cwd === '')
+    return undefined
   return normalizeLocalPath(`${cwd.replace(/[\\/]+$/, '')}/${target}`)
 }
 
@@ -161,7 +186,8 @@ function absoluteTarget(target: string, cwd: string | undefined): string | undef
 function decodeDestination(value: string): string | undefined {
   try {
     return decodeURIComponent(value)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -182,13 +208,19 @@ function decodeDestination(value: string): string | undefined {
  */
 export function markdownImageTarget(destination: string, filePath: string): string | undefined {
   const dest = destination.trim()
-  if (dest === '' || dest.startsWith('#') || isRemoteUrl(dest)) return undefined
+  if (dest === '' || dest.startsWith('#') || isRemoteUrl(dest))
+    return undefined
   // The host's file-link grammar refuses queries and scheme-relative forms.
-  if (dest.includes('?') || /^[\\/]{2}/.test(dest)) return undefined
+  if (dest.includes('?') || /^[\\/]{2}/.test(dest))
+    return undefined
   const slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
   // A basename-only document address is workspace-relative, not rooted at `/`.
-  const directory = slash === -1 ? '' : filePath.slice(0, slash + 1)
-  const candidate = isAbsolutePath(dest) ? dest : directory + dest
+  const directory = slash === -1
+    ? ''
+    : filePath.slice(0, slash + 1)
+  const candidate = isAbsolutePath(dest)
+    ? dest
+    : directory + dest
   return normalizeLocalPath(candidate, true)
 }
 
@@ -203,7 +235,8 @@ export function markdownImageTarget(destination: string, filePath: string): stri
  */
 export function markdownMediaUrl(target: string, scope: SessionScope, baseUrl: string): string {
   const params = new URLSearchParams({ sessionId: scope.sessionId, path: target })
-  if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
+  if (scope.cwd !== undefined && scope.cwd !== '')
+    params.set('cwd', scope.cwd)
   return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href
 }
 
@@ -239,32 +272,40 @@ export function createMarkdownPathImages(
   let desktop = false
   try {
     desktop = new URL(baseUrl).protocol === 'dsh-app:'
-  } catch {
+  }
+  catch {
     // Non-absolute/empty base (specs, non-DOM callers): the browser branch is
     // the only one whose URL builder does not need a real scheme.
   }
   return {
     resolve: (destination: string): string | undefined => {
       const dataUrl = imageDataUrl(destination)
-      if (dataUrl !== undefined) return dataUrl
+      if (dataUrl !== undefined)
+        return dataUrl
       // A file: URL is a local path in another spelling; never hand the scheme
       // to the renderer (its vocabulary rejects it and a sandboxed frame cannot
       // load it). The path goes through the same media route as a relative one.
       const filePathFromUrl = fileUrlToLocalPath(destination)
       if (filePathFromUrl !== undefined) {
-        if (!desktop && scope !== undefined) return markdownMediaUrl(filePathFromUrl, scope, baseUrl)
+        if (!desktop && scope !== undefined)
+          return markdownMediaUrl(filePathFromUrl, scope, baseUrl)
         return desktopFileUrl(filePathFromUrl, baseUrl)
       }
       const decoded = decodeDestination(destination)
-      if (decoded === undefined) return undefined
+      if (decoded === undefined)
+        return undefined
       const target = markdownImageTarget(decoded, filePath)
-      if (target === undefined) return undefined
-      if (!desktop && scope !== undefined) return markdownMediaUrl(target, scope, baseUrl)
+      if (target === undefined)
+        return undefined
+      if (!desktop && scope !== undefined)
+        return markdownMediaUrl(target, scope, baseUrl)
       // The host file route requires an ABSOLUTE path (a relative one answers
       // 400 "absolute path required"); a relative tab path is the common case
       // for files opened from chat, so join the workspace root explicitly.
       const absolute = absoluteTarget(target, scope?.cwd)
-      return absolute === undefined ? undefined : desktopFileUrl(absolute, baseUrl)
+      return absolute === undefined
+        ? undefined
+        : desktopFileUrl(absolute, baseUrl)
     },
   }
 }
@@ -273,7 +314,7 @@ export function createMarkdownPathImages(
  * Resolve one raw-HTML media destination to a displayable URL: local
  * (relative or absolute) paths become absolute page-base `/sidebar/file` URLs,
  * while remote URLs, `#`-anchors and empty destinations are returned
- * untouched. Used by the preview's raw-HTML sanitizer (`MarkdownHtml.tsx`),
+ * untouched. Used by the preview's raw-HTML sanitizer (`markdown-html.tsx`),
  * whose `<img src>` renders as plain DOM; markdown-syntax images go through
  * {@link createMarkdownPathImages} instead.
  * @param dest - One `src`/`poster` value from the sanitized HTML.
@@ -289,17 +330,22 @@ export function resolveLocalMediaDest(
   baseUrl: string,
 ): string {
   const trimmed = dest.trim()
-  if (trimmed === '' || trimmed.startsWith('#')) return dest
+  if (trimmed === '' || trimmed.startsWith('#'))
+    return dest
   // Raw HTML may spell a local image as a file: URL. The path is served by the
   // same plugin media route as a relative src (a plain DOM <img> in the GUI
   // frame can load it; a raw file: URL cannot).
   const filePathFromUrl = fileUrlToLocalPath(trimmed)
-  if (filePathFromUrl !== undefined) return markdownMediaUrl(filePathFromUrl, scope, baseUrl)
-  if (isRemoteUrl(trimmed)) return dest
+  if (filePathFromUrl !== undefined)
+    return markdownMediaUrl(filePathFromUrl, scope, baseUrl)
+  if (isRemoteUrl(trimmed))
+    return dest
   const decoded = decodeDestination(trimmed)
-  if (decoded === undefined) return dest
+  if (decoded === undefined)
+    return dest
   const target = markdownImageTarget(decoded, filePath)
-  if (target === undefined) return dest
+  if (target === undefined)
+    return dest
   return markdownMediaUrl(target, scope, baseUrl)
 }
 
@@ -316,28 +362,39 @@ function resolveMediaDest(
   baseUrl: string,
 ): string {
   const trimmed = dest.trim()
-  if (trimmed === '' || trimmed.startsWith('#')) return dest
+  if (trimmed === '' || trimmed.startsWith('#'))
+    return dest
   const filePathFromUrl = fileUrlToLocalPath(trimmed)
   if (filePathFromUrl !== undefined) {
     const params = new URLSearchParams({ sessionId: scope.sessionId, path: filePathFromUrl })
-    if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
+    if (scope.cwd !== undefined && scope.cwd !== '')
+      params.set('cwd', scope.cwd)
     return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href
   }
-  if (isRemoteUrl(trimmed)) return dest
+  if (isRemoteUrl(trimmed))
+    return dest
   const absolute = isAbsolutePath(trimmed)
-  if (!absolute && directory === undefined) return dest
-  const candidate = absolute ? trimmed : `${directory ?? ''}${trimmed}`
+  if (!absolute && directory === undefined)
+    return dest
+  const candidate = absolute
+    ? trimmed
+    : `${directory ?? ''}${trimmed}`
   // Mirrors api.ts fileUrl/mediaUrl for the /sidebar/file media route, made
   // absolute (and prefix-preserving) so the shared MarkdownText http(s)
   // allowlist accepts it.
-  const params = new URLSearchParams({ sessionId: scope.sessionId, path: normalizeLocalPath(candidate, true) })
-  if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
+  const params = new URLSearchParams({
+    sessionId: scope.sessionId,
+    path: normalizeLocalPath(candidate, true),
+  })
+  if (scope.cwd !== undefined && scope.cwd !== '')
+    params.set('cwd', scope.cwd)
   return hostRouteUrl(`sidebar/file?${params.toString()}`, baseUrl).href
 }
 
 /** The directory a workspace root resolves relative destinations against. */
 function workspaceDirectory(cwd: string | undefined): string | undefined {
-  if (cwd === undefined || cwd === '') return undefined
+  if (cwd === undefined || cwd === '')
+    return undefined
   return `${cwd.replace(/[\\/]+$/, '')}/`
 }
 
@@ -350,7 +407,7 @@ function workspaceDirectory(cwd: string | undefined): string | undefined {
 const INLINE_IMAGE_RE = /!\[([^\]]*)\]\(\s*(<[^>\n]*>|[^)\s]+)(\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)/g
 
 /** A reference definition's destination: angle-delimited or bare. */
-const REFERENCE_DEST_RE = /^(\s*\[([^\]]+)\]:\s*)(<[^>]+>|[^\s]+)/gm
+const REFERENCE_DEST_RE = /^(\s*\[([^\]]+)\]:\s*)(<[^>]+>|\S+)/gm
 
 /**
  * Rewrite markdown image destinations that point at local files into
@@ -385,8 +442,10 @@ export function rewriteLocalImageUrls(
   baseUrl: string,
 ): string {
   const slash = Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))
-  const directory = slash === -1 ? '' : filePath.slice(0, slash + 1)
-  return rewriteImageDestinations(text, (dest) => resolveMediaDest(dest, scope, directory, baseUrl))
+  const directory = slash === -1
+    ? ''
+    : filePath.slice(0, slash + 1)
+  return rewriteImageDestinations(text, dest => resolveMediaDest(dest, scope, directory, baseUrl))
 }
 
 /**
@@ -411,7 +470,7 @@ export function rewriteProseLocalImageUrls(
   baseUrl: string,
 ): string {
   const directory = workspaceDirectory(cwd)
-  return rewriteImageDestinations(text, (dest) => resolveMediaDest(dest, scope, directory, baseUrl))
+  return rewriteImageDestinations(text, dest => resolveMediaDest(dest, scope, directory, baseUrl))
 }
 
 /**
@@ -423,7 +482,8 @@ export function rewriteProseLocalImageUrls(
  * `![`, so the masking pass would only be paid for to be undone.
  */
 function rewriteImageDestinations(text: string, resolve: (dest: string) => string): string {
-  if (!text.includes('![')) return text
+  if (!text.includes('!['))
+    return text
   // Fenced blocks (``` ``` ``` AND `~~~`) and inline code spans are masked so
   // image-looking text inside documentation examples is never rewritten; the
   // original text goes back in after the rewrite.
@@ -433,8 +493,12 @@ function rewriteImageDestinations(text: string, resolve: (dest: string) => strin
     // The resolver decides from the bare destination; `<…>` and the title are
     // spelling, not content, so they go back around/after whatever it returns.
     const delimited = rawDest.startsWith('<') && rawDest.endsWith('>')
-    const destination = resolve(delimited ? rawDest.slice(1, -1) : rawDest)
-    return `![${alt}](${delimited ? `<${destination}>` : destination}${title ?? ''})`
+    const destination = resolve(delimited
+      ? rawDest.slice(1, -1)
+      : rawDest)
+    return `![${alt}](${delimited
+      ? `<${destination}>`
+      : destination}${title ?? ''})`
   })
 
   // Collect labels referenced by image syntax (full `![alt][id]` and
@@ -448,16 +512,23 @@ function rewriteImageDestinations(text: string, resolve: (dest: string) => strin
   while ((labelMatch = labelRe.exec(inline)) !== null) {
     const alt = labelMatch[1] ?? ''
     const ref = labelMatch[2]
-    imageLabels.add(ref !== undefined && ref !== '' ? ref.toLowerCase() : alt.toLowerCase())
+    imageLabels.add(ref !== undefined && ref !== ''
+      ? ref.toLowerCase()
+      : alt.toLowerCase())
   }
 
   const refsRewritten = inline.replace(REFERENCE_DEST_RE, (match, head: string, label: string, rawDest: string) => {
-    if (!imageLabels.has(label.toLowerCase())) return match
+    if (!imageLabels.has(label.toLowerCase()))
+      return match
     // `<…>` is what lets a destination carry a space; keep the delimiters the
     // source used so a remote destination the resolver left alone still parses.
     const delimited = rawDest.startsWith('<') && rawDest.endsWith('>')
-    const destination = resolve(delimited ? rawDest.slice(1, -1) : rawDest)
-    return `${head}${delimited ? `<${destination}>` : destination}`
+    const destination = resolve(delimited
+      ? rawDest.slice(1, -1)
+      : rawDest)
+    return `${head}${delimited
+      ? `<${destination}>`
+      : destination}`
   })
 
   return restore(refsRewritten)

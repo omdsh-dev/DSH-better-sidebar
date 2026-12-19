@@ -1,3 +1,6 @@
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement, useRef } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * useScrollLoad — end-sentinel pagination for a scroll box.
  *
@@ -14,10 +17,8 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act } from 'react-dom/test-utils'
-import { createElement, useRef } from 'react'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
 import { useScrollLoad } from '../../src/client/ui/use-scroll-load.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -27,7 +28,7 @@ interface HarnessProps {
   hasMore: boolean
   loading: boolean
   version?: string | number
-  onLoad(): void
+  onLoad: () => void
 }
 
 /** Mount the hook on a real scroll box + sentinel pair. */
@@ -41,13 +42,17 @@ function Harness(props: HarnessProps): ReturnType<typeof createElement> {
     hasMore: props.hasMore,
     loading: props.loading,
     onLoad: props.onLoad,
-    ...(props.version === undefined ? {} : { version: props.version }),
+    ...(props.version === undefined
+      ? {}
+      : { version: props.version }),
   })
   return createElement(
     'div',
-    { ref: scrollRef, 'data-scroll': 'true' },
-    createElement('div', { style: { height: '1000px' } }),
-    createElement('div', { ref: sentinelRef, 'data-sentinel': 'true' }),
+    { 'ref': scrollRef, 'data-scroll': 'true' },
+    createElement('div', {
+      style: { height: '1000px' },
+    }),
+    createElement('div', { 'ref': sentinelRef, 'data-sentinel': 'true' }),
   )
 }
 
@@ -59,7 +64,7 @@ interface FakeObserver {
 }
 
 /** jsdom ships no IntersectionObserver; install a controllable stand-in. */
-function installObserver(): { observers: FakeObserver[]; restore(): void } {
+function installObserver(): { observers: FakeObserver[], restore: () => void } {
   const original = (globalThis as Record<string, unknown>).IntersectionObserver
   const observers: FakeObserver[] = []
   class FakeIntersectionObserver implements FakeObserver {
@@ -71,6 +76,7 @@ function installObserver(): { observers: FakeObserver[]; restore(): void } {
     ) {
       observers.push(this)
     }
+
     observe(target: Element): void { this.targets.push(target) }
     unobserve(): void {}
     disconnect(): void { this.disconnected = true }
@@ -80,7 +86,8 @@ function installObserver(): { observers: FakeObserver[]; restore(): void } {
   return {
     observers,
     restore: () => {
-      if (original === undefined) delete (globalThis as Record<string, unknown>).IntersectionObserver
+      if (original === undefined)
+        delete (globalThis as Record<string, unknown>).IntersectionObserver
       else (globalThis as Record<string, unknown>).IntersectionObserver = original
     },
   }
@@ -90,7 +97,9 @@ function installObserver(): { observers: FakeObserver[]; restore(): void } {
 function intersect(observer: FakeObserver): void {
   act(() => {
     observer.callback(
-      [{ isIntersecting: true } as IntersectionObserverEntry],
+      [
+        { isIntersecting: true } as IntersectionObserverEntry,
+      ],
       observer as unknown as IntersectionObserver,
     )
   })
@@ -112,22 +121,35 @@ describe('useScrollLoad', () => {
   it('observes only while enabled and uses the box root with a 100px margin', () => {
     const io = installObserver()
     const onLoad = vi.fn()
-    const view = renderRoot(createElement(Harness, { enabled: false, hasMore: true, loading: false, onLoad }))
+    const view = renderRoot(createElement(Harness, {
+      enabled: false,
+      hasMore: true,
+      loading: false,
+      onLoad,
+    }))
     try {
       expect(io.observers).toHaveLength(0)
       fireScroll(view)
       expect(onLoad).not.toHaveBeenCalled()
 
-      view.rerender(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: true,
+        hasMore: true,
+        loading: false,
+        onLoad,
+      }))
       expect(io.observers).toHaveLength(1)
       const observer = io.observers[0]!
-      expect(observer.targets).toEqual([view.container.querySelector('[data-sentinel]')])
+      expect(observer.targets).toEqual([
+        view.container.querySelector('[data-sentinel]'),
+      ])
       expect(observer.options?.root).toBe(scrollBox(view))
       expect(observer.options?.rootMargin).toBe('100px')
 
       intersect(observer)
       expect(onLoad).toHaveBeenCalledTimes(1)
-    } finally {
+    }
+    finally {
       view.unmount()
       io.restore()
     }
@@ -136,16 +158,31 @@ describe('useScrollLoad', () => {
   it('disconnects on disable and on unmount', () => {
     const io = installObserver()
     const onLoad = vi.fn()
-    const view = renderRoot(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+    const view = renderRoot(createElement(Harness, {
+      enabled: true,
+      hasMore: true,
+      loading: false,
+      onLoad,
+    }))
     try {
       const first = io.observers[0]!
-      view.rerender(createElement(Harness, { enabled: false, hasMore: true, loading: false, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: false,
+        hasMore: true,
+        loading: false,
+        onLoad,
+      }))
       expect(first.disconnected).toBe(true)
       intersect(first)
       fireScroll(view)
       expect(onLoad).not.toHaveBeenCalled()
 
-      view.rerender(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: true,
+        hasMore: true,
+        loading: false,
+        onLoad,
+      }))
       expect(io.observers).toHaveLength(2)
       const second = io.observers[1]!
       const detachedBox = scrollBox(view)
@@ -153,7 +190,8 @@ describe('useScrollLoad', () => {
       expect(second.disconnected).toBe(true)
       act(() => { detachedBox.dispatchEvent(new Event('scroll')) })
       expect(onLoad).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       io.restore()
     }
   })
@@ -161,14 +199,24 @@ describe('useScrollLoad', () => {
   it('suppresses callbacks while loading and re-arms once it clears', () => {
     const io = installObserver()
     const onLoad = vi.fn()
-    const view = renderRoot(createElement(Harness, { enabled: true, hasMore: true, loading: true, onLoad }))
+    const view = renderRoot(createElement(Harness, {
+      enabled: true,
+      hasMore: true,
+      loading: true,
+      onLoad,
+    }))
     try {
       const whileLoading = io.observers[0]!
       intersect(whileLoading)
       fireScroll(view)
       expect(onLoad).not.toHaveBeenCalled()
 
-      view.rerender(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: true,
+        hasMore: true,
+        loading: false,
+        onLoad,
+      }))
       expect(whileLoading.disconnected).toBe(true)
       expect(io.observers).toHaveLength(2)
       const rearmed = io.observers[1]!
@@ -178,7 +226,8 @@ describe('useScrollLoad', () => {
       // requests, so a second observation is allowed to ask again.
       intersect(rearmed)
       expect(onLoad).toHaveBeenCalledTimes(2)
-    } finally {
+    }
+    finally {
       view.unmount()
       io.restore()
     }
@@ -189,23 +238,40 @@ describe('useScrollLoad', () => {
     const original = (globalThis as Record<string, unknown>).IntersectionObserver
     delete (globalThis as Record<string, unknown>).IntersectionObserver
     const onLoad = vi.fn()
-    const view = renderRoot(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+    const view = renderRoot(createElement(Harness, {
+      enabled: true,
+      hasMore: true,
+      loading: false,
+      onLoad,
+    }))
     try {
       expect(onLoad).not.toHaveBeenCalled()
       fireScroll(view)
       expect(onLoad).toHaveBeenCalledTimes(1)
 
       // The owner's exhausted/error signal removes the listener entirely.
-      view.rerender(createElement(Harness, { enabled: true, hasMore: false, loading: false, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: true,
+        hasMore: false,
+        loading: false,
+        onLoad,
+      }))
       fireScroll(view)
       expect(onLoad).toHaveBeenCalledTimes(1)
 
-      view.rerender(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: true,
+        hasMore: true,
+        loading: false,
+        onLoad,
+      }))
       fireScroll(view)
       expect(onLoad).toHaveBeenCalledTimes(2)
-    } finally {
+    }
+    finally {
       view.unmount()
-      if (original === undefined) delete (globalThis as Record<string, unknown>).IntersectionObserver
+      if (original === undefined)
+        delete (globalThis as Record<string, unknown>).IntersectionObserver
       else (globalThis as Record<string, unknown>).IntersectionObserver = original
     }
   })
@@ -213,17 +279,32 @@ describe('useScrollLoad', () => {
   it('recreates the observer when version changes', () => {
     const io = installObserver()
     const onLoad = vi.fn()
-    const view = renderRoot(createElement(Harness, { enabled: true, hasMore: true, loading: false, version: 0, onLoad }))
+    const view = renderRoot(createElement(Harness, {
+      enabled: true,
+      hasMore: true,
+      loading: false,
+      version: 0,
+      onLoad,
+    }))
     try {
       const first = io.observers[0]!
-      view.rerender(createElement(Harness, { enabled: true, hasMore: true, loading: false, version: 1, onLoad }))
+      view.rerender(createElement(Harness, {
+        enabled: true,
+        hasMore: true,
+        loading: false,
+        version: 1,
+        onLoad,
+      }))
       expect(first.disconnected).toBe(true)
       expect(io.observers).toHaveLength(2)
       const second = io.observers[1]!
-      expect(second.targets).toEqual([view.container.querySelector('[data-sentinel]')])
+      expect(second.targets).toEqual([
+        view.container.querySelector('[data-sentinel]'),
+      ])
       intersect(second)
       expect(onLoad).toHaveBeenCalledTimes(1)
-    } finally {
+    }
+    finally {
       view.unmount()
       io.restore()
     }
@@ -239,14 +320,21 @@ describe('useScrollLoad', () => {
     })
     const io = installObserver()
     const onLoad = vi.fn()
-    const view = renderRoot(createElement(Harness, { enabled: true, hasMore: true, loading: false, onLoad }))
+    const view = renderRoot(createElement(Harness, {
+      enabled: true,
+      hasMore: true,
+      loading: false,
+      onLoad,
+    }))
     try {
       // The sentinel sits within the 100px preload band, so mount itself fills.
       expect(onLoad).toHaveBeenCalledTimes(1)
-    } finally {
+    }
+    finally {
       view.unmount()
       io.restore()
-      if (original === undefined) delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight
+      if (original === undefined)
+        delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight
       else Object.defineProperty(HTMLElement.prototype, 'clientHeight', original)
     }
   })

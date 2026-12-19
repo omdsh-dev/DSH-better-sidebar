@@ -1,7 +1,7 @@
 /**
  * Byte-level guard for the shared syntax color families
  * (src/client/one-dark-palette.ts). The terminal's ANSI 16
- * (TerminalView.tsx) and CodeMirror's highlight rules (cm-themes.ts) both
+ * (terminal-view.tsx) and CodeMirror's highlight rules (cm-themes.ts) both
  * assemble from these constants, so an accidental value edit here silently
  * re-themes every code surface in both views. The expected hexes are the
  * exact pre-single-sourcing literals from the two consumers — changing one

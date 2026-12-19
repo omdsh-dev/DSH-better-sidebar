@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * External file actions (feature `fileActions`): the registry half and the
  * tree half.
@@ -22,15 +26,13 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import css from '../../src/client/explorer/explorer.module.css'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import css from '../../src/client/explorer/explorer.module.css'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest follows the OS locale; pin en-US so menu copy is English.
@@ -52,7 +54,7 @@ vi.mock('../../src/client/shell/api.ts', () => ({
 }))
 
 /** Directories first, then case-insensitive by name — what a host lists. */
-function levelOf(path: string): { entries: { name: string; path: string; isDir: boolean; hidden: boolean; isSymlink: boolean; broken: boolean }[] } {
+function levelOf(path: string): { entries: { name: string, path: string, isDir: boolean, hidden: boolean, isSymlink: boolean, broken: boolean }[] } {
   const entries = path === ROOT
     ? [
         { name: 'sub', path: `${ROOT}/sub`, isDir: true },
@@ -60,7 +62,12 @@ function levelOf(path: string): { entries: { name: string; path: string; isDir: 
       ]
     : []
   return {
-    entries: entries.map(entry => ({ ...entry, hidden: false, isSymlink: false, broken: false })),
+    entries: entries.map(entry => ({
+      ...entry,
+      hidden: false,
+      isSymlink: false,
+      broken: false,
+    })),
   }
 }
 
@@ -103,7 +110,11 @@ function mountTree(): Harness {
       service,
     }))
   })
-  return { container, service, unmount: () => { act(() => { root.unmount() }); container.remove() } }
+  return {
+    container,
+    service,
+    unmount: () => { act(() => { root.unmount() }); container.remove() },
+  }
 }
 
 /** Flush the batch promise chain (the level cache fill + fold preload). */
@@ -118,27 +129,40 @@ async function flush(): Promise<void> {
 
 /** The row rendering `label` (labels are unique in this fixture). */
 function rowByLabel(container: HTMLElement, label: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>(`.${css.explorerRow}`)]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>(`.${css.explorerRow}`),
+  ]
     .find(candidate => candidate.querySelector(`.${css.explorerName}`)?.textContent === label)
-  if (row === undefined) throw new Error(`no row "${label}"`)
+  if (row === undefined)
+    throw new Error(`no row "${label}"`)
   return row
 }
 
 function rightClick(el: Element): void {
   act(() => {
-    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }))
+    el.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 20,
+      clientY: 30,
+    }))
   })
 }
 
 /** Every open menu row's label, in DOM order. */
 function menuLabels(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(item => item.textContent ?? '')
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].map(item => item.textContent ?? '')
 }
 
 function clickMenuitem(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
     .find(el => el.textContent === label)
-  if (item === undefined) throw new Error(`no menu row "${label}" in ${JSON.stringify(menuLabels())}`)
+  if (item === undefined)
+    throw new Error(`no menu row "${label}" in ${JSON.stringify(menuLabels())}`)
   act(() => { item.click() })
 }
 
@@ -167,7 +191,12 @@ describe('fileActions registry', () => {
     service.registerFileAction(action('default'))
     service.registerFileAction(action('default-second'))
     expect(service.getFileActions().map(entry => entry.id)).toEqual(
-      ['early', 'default', 'default-second', 'late'],
+      [
+        'early',
+        'default',
+        'default-second',
+        'late',
+      ],
     )
   })
 
@@ -255,8 +284,16 @@ describe('fileActions in the tree', () => {
 
   it('honours when(), and a throwing when() only hides its own row', async () => {
     harness = mountTree()
-    act(() => { harness.service.registerFileAction(action('sql-only', { when: row => row.path.endsWith('.sql') })) })
-    act(() => { harness.service.registerFileAction(action('boom', { when: () => { throw new Error('nope') } })) })
+    act(() => {
+      harness.service.registerFileAction(action('sql-only', {
+        when: row => row.path.endsWith('.sql'),
+      }))
+    })
+    act(() => {
+      harness.service.registerFileAction(action('boom', {
+        when: () => { throw new Error('nope') },
+      }))
+    })
     await flush()
 
     rightClick(rowByLabel(harness.container, 'notes.md'))
@@ -282,7 +319,14 @@ describe('fileActions in the tree', () => {
 
   it('keeps a glyph-less registration menu-only', async () => {
     harness = mountTree()
-    act(() => { harness.service.registerFileAction({ id: 'textual', label: 'Textual', row: true, run: () => {} }) })
+    act(() => {
+      harness.service.registerFileAction({
+        id: 'textual',
+        label: 'Textual',
+        row: true,
+        run: () => {},
+      })
+    })
     await flush()
 
     expect(rowByLabel(harness.container, 'notes.md').querySelector(`.${css.explorerAction}`)).toBeNull()

@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree "zip and download" over the host's ASYNC archive route.
  *
@@ -27,13 +31,11 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so menu copy is English.
@@ -48,17 +50,25 @@ const { archiveBuild, archiveStatus, SidebarApiError } = vi.hoisted(() => {
       super(message)
     }
   }
-  return { archiveBuild: vi.fn(), archiveStatus: vi.fn(), SidebarApiError }
+  return {
+    archiveBuild: vi.fn(),
+    archiveStatus: vi.fn(),
+    SidebarApiError,
+  }
 })
 
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'sub', path: '/tmp/sub', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-        { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'sub', path: '/tmp/sub', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+          { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
     // every row plain (this spec is about the archive row).
@@ -114,9 +124,12 @@ async function mountTree(): Promise<Harness> {
 }
 
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
@@ -126,23 +139,35 @@ function click(el: Element, init: MouseEventInit = {}): void {
 
 function rightClick(el: Element): void {
   act(() => {
-    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }))
+    el.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 20,
+      clientY: 30,
+    }))
   })
 }
 
 function menuLabels(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(item => item.textContent ?? '')
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].map(item => item.textContent ?? '')
 }
 
 function clickMenuitem(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
     .find(el => el.textContent === label)
-  if (item === undefined) throw new Error(`menuitem not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`menuitem not found: ${label}`)
   act(() => { item.click() })
 }
 
-/** The packing line (a `Notice kind="loading"` live region) — the whole
- *  progress UI now: the host's zip/tar reports no per-entry counts. */
+/**
+ * The packing line (a `Notice kind="loading"` live region) — the whole
+ *  progress UI now: the host's zip/tar reports no per-entry counts.
+ */
 function progressLine(container: HTMLElement): HTMLElement | null {
   return container.querySelector<HTMLElement>('[data-kind="loading"]')
 }
@@ -167,7 +192,7 @@ async function poll(): Promise<void> {
 }
 
 /** A `ready` status row (`bytes` only — no `done`/`total` any more). */
-function readyStatus(bytes = 128): { state: 'ready'; bytes: number } {
+function readyStatus(bytes = 128): { state: 'ready', bytes: number } {
   return { state: 'ready', bytes }
 }
 
@@ -194,13 +219,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('FileTree zip and download', () => {
+describe('fileTree zip and download', () => {
   it('starts a job with a stem, shows the packing line, then downloads the ready archive', async () => {
     // The first status is held open so the packing phase is observable: the
     // poller runs its first tick immediately.
-    let releaseStatus: (status: { state: 'building'; bytes: number }) => void = () => {}
+    let releaseStatus: (status: { state: 'building', bytes: number }) => void = () => {}
     archiveStatus
-      .mockImplementationOnce(async () => await new Promise<{ state: 'building'; bytes: number }>(resolve => { releaseStatus = resolve }))
+      .mockImplementationOnce(async () => await new Promise<{ state: 'building', bytes: number }>((resolve) => { releaseStatus = resolve }))
       .mockResolvedValueOnce(readyStatus())
     harness = await mountTree()
     click(rowByName(harness.container, 'a.ts'), { ctrlKey: true })
@@ -361,8 +386,8 @@ describe('FileTree zip and download', () => {
   })
 
   it('builds once while a job is in flight (double click guard)', async () => {
-    let release: (job: { id: string; name: string; entries: number }) => void = () => {}
-    archiveBuild.mockImplementation(async () => await new Promise<{ id: string; name: string; entries: number }>(resolve => { release = resolve }))
+    let release: (job: { id: string, name: string, entries: number }) => void = () => {}
+    archiveBuild.mockImplementation(async () => await new Promise<{ id: string, name: string, entries: number }>((resolve) => { release = resolve }))
     // Stay in the building state until the test says otherwise.
     archiveStatus.mockResolvedValue({ state: 'building', bytes: 0 })
     harness = await mountTree()
@@ -407,7 +432,7 @@ describe('FileTree zip and download', () => {
     // The swap settles the archive. A build answering only afterwards used to
     // pump its job id back in, restarting the poller in a project that never
     // asked for a zip — and reporting the failure there.
-    let resolveBuild!: (value: { id: string; name: string; entries: number }) => void
+    let resolveBuild!: (value: { id: string, name: string, entries: number }) => void
     archiveBuild.mockImplementationOnce(() => new Promise((resolve) => { resolveBuild = resolve }))
 
     harness = await mountTree()

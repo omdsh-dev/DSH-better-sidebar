@@ -1,3 +1,7 @@
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * Host save route (`POST /sidebar/write`): the guarantees the editor's save
  * depends on.
@@ -23,12 +27,8 @@
  *    re-create it.
  */
 import { describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { apply } from '../../src/index.ts'
 import { encodeText } from '../../src/host/fs/text-encoding.ts'
-import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
+import { apply } from '../../src/index.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeContext {
@@ -56,13 +56,30 @@ interface Mounted {
 function mountApi(workspace: string): Mounted {
   const routes: SidebarWebRoute[] = []
   const ctx: FakeContext = {
-    connection: { admit: () => ({ peer: null }) },
-    webServer: { register: (route) => { routes.push(route); return () => {} }, registerUpgrade: () => () => {} },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-    tools: { register: () => () => {} },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
+    webServer: {
+      register: (route) => { routes.push(route); return () => {} },
+      registerUpgrade: () => () => {},
+    },
+    sessions: {
+      get: () => ({
+        header: { cwd: workspace },
+      }),
+    },
+    tools: {
+      register: () => () => {},
+    },
     effect: (fn) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('connection.authentication')) {
+        callback({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -78,8 +95,8 @@ function mountApi(workspace: string): Mounted {
 interface Invoked {
   ok: boolean
   status: number
-  value?: { ok?: boolean; mtimeMs?: number; kind?: string; content?: string }
-  error?: { code?: string; message?: string }
+  value?: { ok?: boolean, mtimeMs?: number, kind?: string, content?: string }
+  error?: { code?: string, message?: string }
 }
 
 async function invoke(route: SidebarWebRoute, method: string, payload: unknown): Promise<Invoked> {
@@ -88,7 +105,7 @@ async function invoke(route: SidebarWebRoute, method: string, payload: unknown):
     method: 'POST',
     url: `/sidebar/api/${method}`,
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () { yield body },
+    async* [Symbol.asyncIterator]() { yield body },
   } as never
   const out = { status: 200, body: '' }
   const res = {
@@ -96,7 +113,10 @@ async function invoke(route: SidebarWebRoute, method: string, payload: unknown):
     end: (chunk: unknown) => { out.body += String(chunk ?? '') },
   } as never
   await route.handler(req, res)
-  return { ...JSON.parse(out.body) as Invoked, status: out.status }
+  return {
+    ...JSON.parse(out.body) as Invoked,
+    status: out.status,
+  }
 }
 
 /**
@@ -106,17 +126,19 @@ async function invoke(route: SidebarWebRoute, method: string, payload: unknown):
  */
 async function invokeWrite(
   mounted: Mounted,
-  input: { sessionId: string; path: string; content: string; expectedMtimeMs?: number; cwd?: string },
+  input: { sessionId: string, path: string, content: string, expectedMtimeMs?: number, cwd?: string },
 ): Promise<Invoked> {
   const params = new URLSearchParams({ sessionId: input.sessionId, path: input.path })
-  if (input.cwd !== undefined) params.set('cwd', input.cwd)
-  if (input.expectedMtimeMs !== undefined) params.set('expectedMtimeMs', String(input.expectedMtimeMs))
+  if (input.cwd !== undefined)
+    params.set('cwd', input.cwd)
+  if (input.expectedMtimeMs !== undefined)
+    params.set('expectedMtimeMs', String(input.expectedMtimeMs))
   const body = Buffer.from(input.content, 'utf8')
   const req = {
     method: 'POST',
     url: `/sidebar/write?${params.toString()}`,
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () {
+    async* [Symbol.asyncIterator]() {
       for (let offset = 0; offset < body.length; offset += 64 * 1024) {
         yield body.subarray(offset, offset + 64 * 1024)
       }
@@ -128,11 +150,16 @@ async function invokeWrite(
     end: (chunk: unknown) => { out.body += String(chunk ?? '') },
   } as never
   await mounted.write.handler(req, res)
-  return { ...JSON.parse(out.body) as Invoked, status: out.status }
+  return {
+    ...JSON.parse(out.body) as Invoked,
+    status: out.status,
+  }
 }
 
-/** Temp siblings the route may leave behind on failure (dev's per-save name,
- *  landed by 2e22b90 — this PR keeps it as-is). */
+/**
+ * Temp siblings the route may leave behind on failure (dev's per-save name,
+ *  landed by 2e22b90 — this PR keeps it as-is).
+ */
 function tempLeftovers(dir: string): string[] {
   return readdirSync(dir).filter(name => name.includes('.dsh-sidebar-tmp-'))
 }
@@ -161,7 +188,8 @@ describe('/sidebar/write route', () => {
       // temp sibling survived either path.
       expect(['first', 'second', 'third']).toContain(readFileSync(target, 'utf8'))
       expect(tempLeftovers(workspace)).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -180,7 +208,8 @@ describe('/sidebar/write route', () => {
       }
       expect(readFileSync(target, 'utf8')).toBe('v3')
       expect(tempLeftovers(workspace)).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -195,7 +224,10 @@ describe('/sidebar/write route', () => {
       const route = mountApi(workspace)
 
       const read = await invoke(route.api, 'fs.read', { sessionId: 's', path: target })
-      expect(read).toMatchObject({ ok: true, value: { kind: 'text', content: 'disk-v1' } })
+      expect(read).toMatchObject({
+        ok: true,
+        value: { kind: 'text', content: 'disk-v1' },
+      })
       const baseline = read.value?.mtimeMs
       expect(typeof baseline).toBe('number')
 
@@ -204,13 +236,21 @@ describe('/sidebar/write route', () => {
       utimesSync(target, new Date(), new Date(Date.now() + 2_000))
 
       const stale = await invokeWrite(route, {
-        sessionId: 's', path: target, content: 'my-draft', expectedMtimeMs: baseline,
+        sessionId: 's',
+        path: target,
+        content: 'my-draft',
+        expectedMtimeMs: baseline,
       })
-      expect(stale).toMatchObject({ ok: false, status: 409, error: { code: 'fs-conflict' } })
+      expect(stale).toMatchObject({
+        ok: false,
+        status: 409,
+        error: { code: 'fs-conflict' },
+      })
       // The foreign bytes survive: the write was refused, not merged.
       expect(readFileSync(target, 'utf8')).toBe('disk-v2')
       expect(tempLeftovers(workspace)).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -226,19 +266,30 @@ describe('/sidebar/write route', () => {
 
       const read = await invoke(route.api, 'fs.read', { sessionId: 's', path: target })
       const saved = await invokeWrite(route, {
-        sessionId: 's', path: target, content: 'disk-v2', expectedMtimeMs: read.value?.mtimeMs,
+        sessionId: 's',
+        path: target,
+        content: 'disk-v2',
+        expectedMtimeMs: read.value?.mtimeMs,
       })
-      expect(saved).toMatchObject({ ok: true, status: 200, value: { ok: true } })
+      expect(saved).toMatchObject({
+        ok: true,
+        status: 200,
+        value: { ok: true },
+      })
       expect(typeof saved.value?.mtimeMs).toBe('number')
       expect(readFileSync(target, 'utf8')).toBe('disk-v2')
 
       // The reported baseline is the one a follow-up save must present.
       const second = await invokeWrite(route, {
-        sessionId: 's', path: target, content: 'disk-v3', expectedMtimeMs: saved.value?.mtimeMs,
+        sessionId: 's',
+        path: target,
+        content: 'disk-v3',
+        expectedMtimeMs: saved.value?.mtimeMs,
       })
       expect(second).toMatchObject({ ok: true, status: 200 })
       expect(readFileSync(target, 'utf8')).toBe('disk-v3')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -256,7 +307,9 @@ describe('/sidebar/write route', () => {
       // is sized by byte length. (Sizing it by `line.length` builds a body
       // three times larger than intended and lands on the wrong side of the
       // guard — which is how this test first failed.)
-      const line = `${JSON.stringify({ text: '中文内容'.repeat(20) })}\n`
+      const line = `${JSON.stringify({
+        text: '中文内容'.repeat(20),
+      })}\n`
       const content = line.repeat(Math.ceil((4 * 1024 * 1024) / Buffer.byteLength(line, 'utf8')))
       expect(Buffer.byteLength(content, 'utf8')).toBeGreaterThan(4 * 1024 * 1024)
       expect(Buffer.byteLength(content, 'utf8')).toBeLessThan(8 * 1024 * 1024)
@@ -266,7 +319,8 @@ describe('/sidebar/write route', () => {
       expect(result, JSON.stringify(result)).toMatchObject({ ok: true, status: 200 })
       expect(readFileSync(target, 'utf8')).toBe(content)
       expect(tempLeftovers(workspace)).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -295,14 +349,22 @@ describe('/sidebar/write route', () => {
       rmSync(target, { force: true })
 
       const stale = await invokeWrite(route, {
-        sessionId: 's', path: target, content: 'my-draft', expectedMtimeMs: baseline,
+        sessionId: 's',
+        path: target,
+        content: 'my-draft',
+        expectedMtimeMs: baseline,
       })
-      expect(stale).toMatchObject({ ok: false, status: 409, error: { code: 'fs-conflict' } })
+      expect(stale).toMatchObject({
+        ok: false,
+        status: 409,
+        error: { code: 'fs-conflict' },
+      })
       // The deletion stands: nothing was written back, and no temp sibling
       // survived the refusal.
       expect(existsSync(target)).toBe(false)
       expect(tempLeftovers(workspace)).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -318,7 +380,7 @@ describe('/sidebar/write route', () => {
         method: 'POST',
         url: `/sidebar/write?${params.toString()}`,
         headers: { host: '127.0.0.1:3080' },
-        [Symbol.asyncIterator]: async function* () { yield Buffer.from('x') },
+        async* [Symbol.asyncIterator]() { yield Buffer.from('x') },
       } as never
       const out = { status: 200, body: '' }
       const res = {
@@ -326,9 +388,17 @@ describe('/sidebar/write route', () => {
         end: (chunk: unknown) => { out.body += String(chunk ?? '') },
       } as never
       await route.write.handler(req, res)
-      expect({ ...JSON.parse(out.body) as Invoked, status: out.status })
-        .toMatchObject({ ok: false, status: 400, error: { code: 'bad-request' } })
-    } finally {
+      expect({
+        ...JSON.parse(out.body) as Invoked,
+        status: out.status,
+      })
+        .toMatchObject({
+          ok: false,
+          status: 400,
+          error: { code: 'bad-request' },
+        })
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -350,11 +420,19 @@ describe('/sidebar/write route', () => {
       removeTree(nested)
 
       const stale = await invokeWrite(route, {
-        sessionId: 's', path: target, content: 'my-draft', expectedMtimeMs: baseline,
+        sessionId: 's',
+        path: target,
+        content: 'my-draft',
+        expectedMtimeMs: baseline,
       })
-      expect(stale).toMatchObject({ ok: false, status: 409, error: { code: 'fs-conflict' } })
+      expect(stale).toMatchObject({
+        ok: false,
+        status: 409,
+        error: { code: 'fs-conflict' },
+      })
       expect(existsSync(nested)).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -370,7 +448,8 @@ describe('/sidebar/write route', () => {
       const result = await invokeWrite(route, { sessionId: 's', path: target, content: 'overwritten' })
       expect(result).toMatchObject({ ok: true, status: 200 })
       expect(readFileSync(target, 'utf8')).toBe('overwritten')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -398,7 +477,8 @@ describe('/sidebar/write route', () => {
       expect(written).toBe('one\r\ntwo edited\r\nthree\r\n')
       // No bare LF may survive — that is precisely the whole-file diff.
       expect(written.replaceAll('\r\n', '')).not.toContain('\n')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -428,7 +508,8 @@ describe('/sidebar/write route', () => {
       const written = readFileSync(target, 'utf8')
       expect(written).toBe(`${firstLine}\nb edited\n`)
       expect(written).not.toContain('\r')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -450,7 +531,8 @@ describe('/sidebar/write route', () => {
       const written = readFileSync(target, 'utf8')
       expect(written).toBe('one\ntwo edited\n')
       expect(written).not.toContain('\r')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -475,7 +557,8 @@ describe('/sidebar/write route', () => {
       // Redundant with the byte comparison, but keeps the intent readable when
       // that assertion ever gets relaxed.
       expect(readFileSync(target).toString('utf8')).not.toContain('\r\r')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })

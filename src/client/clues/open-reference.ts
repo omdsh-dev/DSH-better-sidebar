@@ -1,3 +1,4 @@
+import type { Clue } from '../../clues/types.ts'
 /**
  * The composer's "open reference" gesture (S9).
  *
@@ -13,14 +14,13 @@
  */
 import type { Context } from '../../shared/context-types.ts'
 import type { BetterSidebarService } from '../service.ts'
-import type { Clue } from '../../clues/types.ts'
-import { resolveWorkspaceIdForSession } from './workspace-id.ts'
-import { openClueDetailWindow } from './windows/Detail.tsx'
-import { openPackManagementWindow } from './windows/Pack.tsx'
-import { openClueCollectionForTarget } from './windows/Collect.tsx'
-import { notifyClue } from './notify.ts'
-import { insertClueReference, insertPackReference } from './insert.ts'
 import { t } from '../locales/index.ts'
+import { insertClueReference, insertPackReference } from './insert.ts'
+import { notifyClue } from './notify.ts'
+import { openClueCollectionForTarget } from './windows/collect.tsx'
+import { openClueDetailWindow } from './windows/detail.tsx'
+import { openPackManagementWindow } from './windows/pack.tsx'
+import { resolveWorkspaceIdForSession } from './workspace-id.ts'
 
 /** One reference activation from the composer (`kind` + stable id). */
 export interface ClueReferenceGesture {
@@ -33,7 +33,8 @@ export interface ClueReferenceGesture {
 function serviceOf(ctx: Context): BetterSidebarService | undefined {
   try {
     return ctx.get('betterSidebar') as BetterSidebarService | undefined
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -47,7 +48,8 @@ async function clueOf(
   try {
     const library = await service.clues.api.clues(workspaceId)
     return library.clues.find(clue => clue.id === clueId)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -60,7 +62,8 @@ async function clueOf(
  */
 export function openClueReference(ctx: Context, gesture: ClueReferenceGesture): boolean {
   const service = serviceOf(ctx)
-  if (service === undefined) return false
+  if (service === undefined)
+    return false
   void (async () => {
     const workspaceId = await resolveWorkspaceIdForSession(ctx, gesture.sessionId)
     if (workspaceId === undefined) {
@@ -82,7 +85,8 @@ export function openClueReference(ctx: Context, gesture: ClueReferenceGesture): 
           typeId: clue.typeId,
           clueId: clue.id,
           title: clue.title,
-          info: clue.info, subtitle: clue.subtitle,
+          info: clue.info,
+          subtitle: clue.subtitle,
         },
         sessionId: gesture.sessionId,
         onInsertClue: (clueId, title) =>
@@ -112,12 +116,13 @@ export function openClueReference(ctx: Context, gesture: ClueReferenceGesture): 
         try {
           const face = ctx.get('workspaces') as { list?: { getSnapshot?: () => unknown } } | undefined
           const snapshot = face?.list?.getSnapshot?.() as
-            | { readonly items?: readonly { readonly workspaceId?: string; readonly path?: string }[] }
+            | { readonly items?: readonly { readonly workspaceId?: string, readonly path?: string }[] }
             | undefined
           return (snapshot?.items ?? [])
             .filter(item => typeof item.workspaceId === 'string' && item.workspaceId !== '')
             .map(item => ({ workspaceId: item.workspaceId!, title: item.path ?? item.workspaceId! }))
-        } catch {
+        }
+        catch {
           return []
         }
       })()
@@ -125,7 +130,11 @@ export function openClueReference(ctx: Context, gesture: ClueReferenceGesture): 
         windows: service.windows,
         workspaceId,
         face: service.clues,
-        workspaces: workspaces.length > 0 ? workspaces : [{ workspaceId, title: workspaceId }],
+        workspaces: workspaces.length > 0
+          ? workspaces
+          : [
+              { workspaceId, title: workspaceId },
+            ],
         pack,
         onInsertClue: (clueId, title) =>
           insertClueReference(ctx, gesture.sessionId, { kind: 'clue', id: clueId, title }),
@@ -142,7 +151,8 @@ export function openClueReference(ctx: Context, gesture: ClueReferenceGesture): 
           })
         },
       })
-    } catch {
+    }
+    catch {
       notifyClue(t('cluePackMissing'))
     }
   })()

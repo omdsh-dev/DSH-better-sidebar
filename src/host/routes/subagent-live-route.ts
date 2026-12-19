@@ -27,8 +27,8 @@ import type {
   SidebarChildLiveView,
   SidebarSubagentsService,
 } from '../../shared/context-types.ts'
-import { SIDE_LABEL_PREFIX } from '../../shared/side-label.ts'
 import { foldProcess } from '../../shared/process-activity.ts'
+import { SIDE_LABEL_PREFIX } from '../../shared/side-label.ts'
 import { requireString, SidebarError } from '../wire.ts'
 
 /** The live-preview routes of the /sidebar JSON API. */
@@ -39,7 +39,7 @@ export interface SidebarSubagentLiveRoutes {
    * @returns `{ live: Record<sessionId, SidebarChildLiveView> }` over the
    *   whole descendant catalog plus the topology root.
    */
-  live(payload: unknown): Promise<{ live: Record<string, SidebarChildLiveView> }>
+  live: (payload: unknown) => Promise<{ live: Record<string, SidebarChildLiveView> }>
 }
 
 /** One session's fold, keyed by the exact log window it was derived from. */
@@ -83,17 +83,23 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
       let descendants
       try {
         descendants = await subagents.listDescendants(rootSessionId)
-      } catch (error) {
+      }
+      catch (error) {
         throw new SidebarError(
           'subagents-unavailable',
-          `subagent catalog read failed: ${error instanceof Error ? error.message : String(error)}`,
+          `subagent catalog read failed: ${error instanceof Error
+            ? error.message
+            : String(error)}`,
           503,
         )
       }
 
       const tree = new Set<string>([rootSessionId])
       for (const entry of descendants) tree.add(entry.id)
-      for (const key of folds.keys()) if (!tree.has(key)) folds.delete(key)
+      for (const key of folds.keys()) {
+        if (!tree.has(key))
+          folds.delete(key)
+      }
 
       const live: Record<string, SidebarChildLiveView> = {}
       /**
@@ -104,11 +110,15 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
        * and the LOG's evidence for the root.
        */
       const foldInto = (sessionId: string, running: boolean | undefined): void => {
-        const view: SidebarChildLiveView = running === undefined ? {} : { running }
+        const view: SidebarChildLiveView = running === undefined
+          ? {}
+          : { running }
         try {
           const events = ctx.sessions.get(sessionId)?.snapshotEvents() ?? []
           const length = events.length
-          const lastSeq = length === 0 ? -1 : events[length - 1]!.seq
+          const lastSeq = length === 0
+            ? -1
+            : events[length - 1]!.seq
           const cached = folds.get(sessionId)
           if (cached !== undefined
             && cached.length === length
@@ -121,10 +131,13 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
           if (fold.current.counts.length > 0 || fold.current.running !== undefined) {
             view.summary = fold.current
           }
-          if (fold.text !== undefined) view.text = fold.text
-          if (fold.lastEventTime !== undefined) view.lastEventTime = fold.lastEventTime
+          if (fold.text !== undefined)
+            view.text = fold.text
+          if (fold.lastEventTime !== undefined)
+            view.lastEventTime = fold.lastEventTime
           folds.set(sessionId, { length, lastSeq, running, view })
-        } catch {
+        }
+        catch {
           // One session's event log is not readable: keep the row (a child's
           // running flag is the catalog's) and skip only its details.
         }
@@ -133,10 +146,12 @@ export function buildSubagentLiveApi(ctx: Context): SidebarSubagentLiveRoutes {
 
       foldInto(rootSessionId, undefined)
       for (const entry of descendants) {
-        if (entry.kind !== 'child') continue
+        if (entry.kind !== 'child')
+          continue
         // Side Chat threads ride the subagent origin but are sidebar tabs,
         // never topology — keep them out of the live map too.
-        if (entry.label?.startsWith(SIDE_LABEL_PREFIX) ?? false) continue
+        if (entry.label?.startsWith(SIDE_LABEL_PREFIX) ?? false)
+          continue
         foldInto(entry.id, entry.activity === 'running')
       }
       return { live }

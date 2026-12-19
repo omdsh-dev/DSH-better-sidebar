@@ -11,8 +11,8 @@
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { messageOf, parentOf, requireAbsolute } from './fs-tree.ts'
 import { SidebarError } from '../wire.ts'
+import { messageOf, parentOf, requireAbsolute } from './fs-tree.ts'
 
 /** The two external open actions the route accepts. */
 export type OpenExternalAction = 'reveal' | 'url'
@@ -60,19 +60,24 @@ export interface LaunchExternalOptions {
 
 /** True when this Linux host is backed by Windows Subsystem for Linux. */
 export function isWslRuntime(): boolean {
-  if (process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP) return true
+  if (process.env.WSL_DISTRO_NAME || process.env.WSL_INTEROP)
+    return true
   try {
     return /microsoft|wsl/i.test(readFileSync('/proc/version', 'utf8'))
-  } catch {
+  }
+  catch {
     return false
   }
 }
 
-/** Run WSL's built-in path translator by absolute path so
- * `appendWindowsPath=false` cannot make the helper disappear from PATH. */
+/**
+ * Run WSL's built-in path translator by absolute path so
+ * `appendWindowsPath=false` cannot make the helper disappear from PATH.
+ */
 function wslPath(mode: '-u' | '-w', value: string): string {
   const translated = execFileSync('/usr/bin/wslpath', [mode, value], { encoding: 'utf8' }).trim()
-  if (translated === '') throw new Error(`wslpath returned no translation for ${value}`)
+  if (translated === '')
+    throw new Error(`wslpath returned no translation for ${value}`)
   return translated
 }
 
@@ -86,11 +91,13 @@ function windowsExecutableOf(path: string): string {
   return wslPath('-u', path)
 }
 
-/** The only escapes Explorer's `/select,` URL parser needs: the escape
+/**
+ * The only escapes Explorer's `/select,` URL parser needs: the escape
  * character itself, the multi-target separator, and the fragment marker.
  * Non-ASCII stays literal on purpose — Explorer decodes only ASCII percent
  * escapes there, so encoding a Chinese path into UTF-8 escapes makes it
- * silently fall back to the default folder. */
+ * silently fall back to the default folder.
+ */
 const EXPLORER_SELECT_ESCAPES: Record<string, string> = { '%': '%25', ',': '%2C', '#': '%23' }
 
 /**
@@ -103,13 +110,17 @@ const EXPLORER_SELECT_ESCAPES: Record<string, string> = { '%': '%25', ',': '%2C'
  */
 export function explorerSelectTarget(windowsPath: string): string {
   const slashed = windowsPath.replace(/\\/gu, '/')
-  const url = slashed.startsWith('//') ? `file:${slashed}` : `file:///${slashed}`
+  const url = slashed.startsWith('//')
+    ? `file:${slashed}`
+    : `file:///${slashed}`
   return url.replace(/[%,#]/gu, char => EXPLORER_SELECT_ESCAPES[char] ?? char)
 }
 
-/** Reveal/select a path in the OS file manager. On plain Linux there is no
+/**
+ * Reveal/select a path in the OS file manager. On plain Linux there is no
  * common select protocol — the containing directory is opened instead.
- * Under WSL the desktop file manager is Windows Explorer. */
+ * Under WSL the desktop file manager is Windows Explorer.
+ */
 export function revealCommand(
   path: string,
   platform: NodeJS.Platform = process.platform,
@@ -117,19 +128,31 @@ export function revealCommand(
 ): ExternalCommand {
   switch (platform) {
     case 'darwin':
-      return { command: 'open', args: ['-R', path] }
+      return {
+        command: 'open',
+        args: ['-R', path],
+      }
     // Two argv elements: the switch and the file URL. Keeping them separate
     // stops Node from quoting the whole `/select,<path>` token when the path
     // contains a space (see explorerSelectTarget).
     case 'win32':
-      return { command: 'explorer.exe', args: ['/select,', explorerSelectTarget(path)] }
+      return {
+        command: 'explorer.exe',
+        args: [
+          '/select,',
+          explorerSelectTarget(path),
+        ],
+      }
     // Termux (the dominant Node runtime reporting platform "android") has no
     // desktop file manager and no xdg-open; `termux-open` hands the path to
     // Android's system open-with chooser. Fall through to the parent dir like
     // Linux: Android has no select protocol either.
     case 'android': {
       const parent = parentOf(path)
-      return { command: 'termux-open', args: [parent ?? path] }
+      return {
+        command: 'termux-open',
+        args: [parent ?? path],
+      }
     }
     default: {
       if (options.wsl) {
@@ -137,11 +160,17 @@ export function revealCommand(
         const windowsExecutable = options.windowsExecutable ?? windowsExecutableOf
         return {
           command: windowsExecutable('C:\\Windows\\explorer.exe'),
-          args: ['/select,', explorerSelectTarget(toWindowsPath(path))],
+          args: [
+            '/select,',
+            explorerSelectTarget(toWindowsPath(path)),
+          ],
         }
       }
       const parent = parentOf(path)
-      return { command: 'xdg-open', args: [parent ?? path] }
+      return {
+        command: 'xdg-open',
+        args: [parent ?? path],
+      }
     }
   }
 }
@@ -156,13 +185,17 @@ export function revealCommand(
  */
 const CMD_METACHARACTERS = /[&%^!|<>"]/
 
-/** C0/C1 control characters count as metacharacters too: `cmd.exe` treats a
+/**
+ * C0/C1 control characters count as metacharacters too: `cmd.exe` treats a
  *  raw CR/LF as a command separator, and `validateExternalUrl` returns the
- *  RAW string (`new URL` strips those characters, so validation passes). */
+ *  RAW string (`new URL` strips those characters, so validation passes).
+ */
 const CMD_CONTROL_CHARACTERS = /\p{Cc}/u
 
-/** Whether `cmd.exe` would reinterpret any part of this URL — i.e. the `start`
- *  branch must be skipped and rundll32 used directly. */
+/**
+ * Whether `cmd.exe` would reinterpret any part of this URL — i.e. the `start`
+ *  branch must be skipped and rundll32 used directly.
+ */
 function cmdUnsafe(url: string): boolean {
   return CMD_METACHARACTERS.test(url) || CMD_CONTROL_CHARACTERS.test(url)
 }
@@ -184,14 +217,22 @@ export function urlCommands(
 ): ExternalCommand[] {
   switch (platform) {
     case 'darwin':
-      return [{ command: 'open', args: [url] }]
+      return [
+        {
+          command: 'open',
+          args: [url],
+        },
+      ]
     case 'win32': {
       const chain: ExternalCommand[] = []
       if (!cmdUnsafe(url)) {
         // `start "" <url>`: the empty argument is the window TITLE. Without it
         // `start` treats the quoted URL as the title and opens a bare console
         // window instead of the registered handler.
-        chain.push({ command: options.cmdExecutable ?? 'cmd.exe', args: ['/d', '/c', 'start', '', url] })
+        chain.push({
+          command: options.cmdExecutable ?? 'cmd.exe',
+          args: ['/d', '/c', 'start', '', url],
+        })
       }
       // url.dll,FileProtocolHandler launches the registered protocol handler
       // through ShellExecute (the route that historically worked for schemes
@@ -205,29 +246,45 @@ export function urlCommands(
     // Termux: `termux-open-url` is the Android intent dispatcher for URLs
     // (termux-open would route through the content chooser first).
     case 'android':
-      return [{ command: 'termux-open-url', args: [url] }]
+      return [
+        {
+          command: 'termux-open-url',
+          args: [url],
+        },
+      ]
     default:
       if (options.wsl) {
         const windowsExecutable = options.windowsExecutable ?? windowsExecutableOf
-        return [{
-          command: windowsExecutable('C:\\Windows\\System32\\rundll32.exe'),
-          args: ['url.dll,FileProtocolHandler', url],
-        }]
+        return [
+          {
+            command: windowsExecutable('C:\\Windows\\System32\\rundll32.exe'),
+            args: ['url.dll,FileProtocolHandler', url],
+          },
+        ]
       }
-      return [{ command: 'xdg-open', args: [url] }]
+      return [
+        {
+          command: 'xdg-open',
+          args: [url],
+        },
+      ]
   }
 }
 
-/** Convert the built-in VSCode-family local-file URL to its Remote-WSL form.
+/**
+ * Convert the built-in VSCode-family local-file URL to its Remote-WSL form.
  * A POSIX path produces `scheme://file//...`; keep one leading slash when it
  * moves behind the `wsl+<distro>` authority. Other custom schemes are left
- * alone and merely dispatched through the Windows protocol handler. */
+ * alone and merely dispatched through the Windows protocol handler.
+ */
 export function wslRemoteEditorUrl(url: string, distroName: string): string {
   const match = /^(vscode(?:-insiders)?|cursor):\/\/file(\/\/.*)$/i.exec(url)
-  if (match === null) return url
+  if (match === null)
+    return url
   const scheme = match[1]
   const remotePath = match[2]
-  if (scheme === undefined || remotePath === undefined) return url
+  if (scheme === undefined || remotePath === undefined)
+    return url
   const distro = distroName.trim()
   if (distro === '') {
     throw new SidebarError('internal', 'WSL_DISTRO_NAME is unavailable; cannot build a Remote-WSL editor URL', 500)
@@ -235,8 +292,10 @@ export function wslRemoteEditorUrl(url: string, distroName: string): string {
   return `${scheme}://vscode-remote/wsl+${distro}${remotePath.slice(1)}`
 }
 
-/** Validate a URL-scheme open target: a parseable custom-scheme URL (never
- * http/https — those would only dump the URL into a browser tab). */
+/**
+ * Validate a URL-scheme open target: a parseable custom-scheme URL (never
+ * http/https — those would only dump the URL into a browser tab).
+ */
 export function validateExternalUrl(raw: string): string {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
     throw new SidebarError('bad-request', 'url must be a custom-scheme URL')
@@ -244,7 +303,8 @@ export function validateExternalUrl(raw: string): string {
   let url: URL
   try {
     url = new URL(raw)
-  } catch {
+  }
+  catch {
     throw new SidebarError('bad-request', 'invalid url')
   }
   if (url.protocol === 'http:' || url.protocol === 'https:') {
@@ -259,11 +319,15 @@ interface LaunchAttemptFailure {
   error: unknown
 }
 
-/** The structured failure of an action whose EVERY opener candidate died:
+/**
+ * The structured failure of an action whose EVERY opener candidate died:
  * `internal` on the wire, with each command and its underlying message named
- * so the UI (and a bug report) can carry the real cause. */
+ * so the UI (and a bug report) can carry the real cause.
+ */
 function launchFailure(action: OpenExternalAction, failures: readonly LaunchAttemptFailure[]): SidebarError {
-  const subject = action === 'url' ? 'url' : 'path'
+  const subject = action === 'url'
+    ? 'url'
+    : 'path'
   const attempts = failures.map(f => `"${f.command}" (${messageOf(f.error)})`).join('; ')
   return new SidebarError('internal', `failed to launch external opener for the ${subject}: ${attempts}`, 500)
 }
@@ -297,19 +361,22 @@ function launchChain(
       let child: ReturnType<typeof spawn>
       try {
         child = spawnExternal(spec.command, spec.args, { detached: true, stdio: 'ignore' })
-      } catch (error) {
+      }
+      catch (error) {
         failures.push({ command: spec.command, error })
         attempt(index + 1)
         return
       }
       let settled = false
       child.once('spawn', () => {
-        if (settled) return
+        if (settled)
+          return
         settled = true
         resolve({ started: true })
       })
       child.once('error', (error) => {
-        if (settled) return
+        if (settled)
+          return
         settled = true
         failures.push({ command: spec.command, error })
         attempt(index + 1)
@@ -339,10 +406,14 @@ export function launchExternal(
   // a non-scheme URL throws here, so nothing is launched for a bad request.
   let chain: ExternalCommand[]
   if (action === 'reveal') {
-    chain = [revealCommand(requireAbsolute(value), platform, commandOptions)]
-  } else {
+    chain = [
+      revealCommand(requireAbsolute(value), platform, commandOptions),
+    ]
+  }
+  else {
     let url = validateExternalUrl(value)
-    if (wsl) url = wslRemoteEditorUrl(url, options.distroName ?? process.env.WSL_DISTRO_NAME ?? '')
+    if (wsl)
+      url = wslRemoteEditorUrl(url, options.distroName ?? process.env.WSL_DISTRO_NAME ?? '')
     chain = urlCommands(url, platform, commandOptions)
   }
 

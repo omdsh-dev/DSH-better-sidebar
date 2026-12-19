@@ -1,5 +1,5 @@
 /*
- * The bottom terminal's shell (src/client/TerminalView.tsx).
+ * The bottom terminal's shell (src/client/terminal-view.tsx).
  *
  * Skin contract (guide §12): every declaration resolves to a `--dsw-*` /
  * `--ds-*` token, and `color` never carries a literal — `tests/theme.spec.ts`

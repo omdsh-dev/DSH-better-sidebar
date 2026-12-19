@@ -73,9 +73,12 @@ export function teamProjectionOf(
   projections: SidebarSessionList['projectionsBySession'],
   rootId: string | undefined,
 ): SidebarTeamProjection | undefined {
-  if (rootId === undefined) return undefined
+  if (rootId === undefined)
+    return undefined
   const team = projections?.[rootId]?.values.agentTeam
-  return team?.enabled === false ? undefined : team
+  return team?.enabled === false
+    ? undefined
+    : team
 }
 
 /**
@@ -98,11 +101,19 @@ export function teamMembersOf(
   live: Readonly<Record<string, SidebarChildLiveView | undefined>>,
   byId: Readonly<Record<string, SidebarSessionSummary | undefined>>,
 ): TeamMemberRow[] {
-  if (team === undefined || rootId === undefined) return []
+  if (team === undefined || rootId === undefined)
+    return []
   const statusOf = (id: string): TeamMemberRow['status'] =>
-    (byId[id]?.running ?? live[id]?.running) === true ? 'running' : 'idle'
+    (byId[id]?.running ?? live[id]?.running) === true
+      ? 'running'
+      : 'idle'
   return [
-    { id: rootId, name: ROOT_AGENT_NAME, role: 'lead', status: statusOf(rootId) },
+    {
+      id: rootId,
+      name: ROOT_AGENT_NAME,
+      role: 'lead',
+      status: statusOf(rootId),
+    },
     ...entries.map(entry => ({
       id: entry.id,
       name: entry.name ?? entry.label ?? entry.id,

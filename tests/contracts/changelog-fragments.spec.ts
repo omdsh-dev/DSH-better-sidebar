@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
@@ -50,8 +50,12 @@ it('collects both languages in filename order and keeps the old history intact',
 it.each([
   ['a.md', note, /duplicates/],
   ['a.md', '## zh\n- 缺少英文', /needs one ## zh/],
-  ['a.md', note + '- Second\n', /one bullet/],
-  ['a.md', note.replace('English', ''), /one bullet/],
+  ['a.md', `${note}- Second\n`, /one bullet/],
+  [
+    'a.md',
+    note.replace('English', ''),
+    /one bullet/,
+  ],
   ['Bad name.md', note, /Invalid changelog fragment/],
 ] as const)('rejects invalid or duplicate fragments in %s', (file, text, error) => {
   const { cwd, dir, zh } = fixture()
@@ -63,7 +67,7 @@ it.each([
 
 it('checks the second history before writing the first', () => {
   const { cwd, en, zh, dir } = fixture()
-  writeFileSync(en, '### Unreleased\n\n' + history)
+  writeFileSync(en, `### Unreleased\n\n${history}`)
   expect(() => run(cwd, '--release')).toThrow(/CHANGELOG_EN/)
   expect(readFileSync(zh, 'utf8')).toBe(history)
   expect(readdirSync(dir)).toEqual(['b.md'])

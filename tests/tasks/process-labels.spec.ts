@@ -1,11 +1,12 @@
+import type { ChatTranslate } from '../../src/client/tasks/process-labels.ts'
+import type { ProcessActivitySummary } from '../../src/shared/process-activity.ts'
 /**
  * The Tasks page's borrowed main-conversation wording: the live activity line
  * and the settled range title, composed exactly the way the host composes
  * them, plus the fallback that keeps a host rename from printing raw keys.
  */
 import { describe, expect, it } from 'vitest'
-import { doneActivityTitle, liveActivityLabel, type ChatTranslate } from '../../src/client/tasks/process-labels.ts'
-import type { ProcessActivitySummary } from '../../src/shared/process-activity.ts'
+import { doneActivityTitle, liveActivityLabel } from '../../src/client/tasks/process-labels.ts'
 
 /** The host's `chat` dictionary for the keys this module reads (zh wording). */
 const HOST: Record<string, string> = {
@@ -30,8 +31,10 @@ const HOST: Record<string, string> = {
 /** The host translator, with `{name}` interpolation like DSH's own. */
 const t: ChatTranslate = (key, params) => {
   const template = HOST[key]
-  if (template === undefined) return undefined
-  if (params === undefined) return template
+  if (template === undefined)
+    return undefined
+  if (params === undefined)
+    return template
   let text = template
   for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value))
   return text
@@ -45,14 +48,20 @@ function summary(over: Partial<ProcessActivitySummary> = {}): ProcessActivitySum
 describe('live activity label', () => {
   it('renders the category wording plus the running detail', () => {
     expect(liveActivityLabel(summary({
-      counts: [{ kind: 'commands', count: 2 }],
+      counts: [
+        { kind: 'commands', count: 2 },
+      ],
       running: 'commands',
       runningDetail: 'npm run build',
     }), t)).toBe('正在运行命令 · npm run build')
   })
 
   it('falls back to the host thinking wording while nothing is dispatched', () => {
-    expect(liveActivityLabel(summary({ counts: [{ kind: 'read', count: 1 }] }), t)).toBe('正在分析请求')
+    expect(liveActivityLabel(summary({
+      counts: [
+        { kind: 'read', count: 1 },
+      ],
+    }), t)).toBe('正在分析请求')
     expect(liveActivityLabel(undefined, t)).toBe('正在分析请求')
   })
 
@@ -75,12 +84,19 @@ describe('live activity label', () => {
 
 describe('settled range title', () => {
   it('prints one category without counts', () => {
-    expect(doneActivityTitle(summary({ counts: [{ kind: 'read', count: 3 }] }), t)).toBe('已读取文件')
+    expect(doneActivityTitle(summary({
+      counts: [
+        { kind: 'read', count: 3 },
+      ],
+    }), t)).toBe('已读取文件')
   })
 
   it('joins two categories and drops the shared prefix from the second', () => {
     expect(doneActivityTitle(summary({
-      counts: [{ kind: 'read', count: 2 }, { kind: 'search', count: 1 }],
+      counts: [
+        { kind: 'read', count: 2 },
+        { kind: 'search', count: 1 },
+      ],
     }), t)).toBe('已读取文件并搜索代码')
   })
 
@@ -114,9 +130,20 @@ describe('settled range title', () => {
   })
 
   it('answers undefined when a category has no host wording', () => {
-    const partial: ChatTranslate = key => (key === 'message.stepProcess.done.read' ? '已读取文件' : undefined)
-    expect(doneActivityTitle(summary({ counts: [{ kind: 'read', count: 1 }, { kind: 'commands', count: 1 }] }), partial))
+    const partial: ChatTranslate = key => (key === 'message.stepProcess.done.read'
+      ? '已读取文件'
+      : undefined)
+    expect(doneActivityTitle(summary({
+      counts: [
+        { kind: 'read', count: 1 },
+        { kind: 'commands', count: 1 },
+      ],
+    }), partial))
       .toBeUndefined()
-    expect(doneActivityTitle(summary({ counts: [{ kind: 'read', count: 1 }] }), partial)).toBe('已读取文件')
+    expect(doneActivityTitle(summary({
+      counts: [
+        { kind: 'read', count: 1 },
+      ],
+    }), partial)).toBe('已读取文件')
   })
 })

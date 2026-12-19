@@ -1,3 +1,9 @@
+import type { TabActionDescriptor } from '../../src/client/service.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * External tab actions (feature `tabActions`): the registry half, and the
  * editor header that draws the buttons — placement, `when` filtering, the
@@ -6,13 +12,11 @@
  */
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
-import { createBetterSidebarService, type TabActionDescriptor } from '../../src/client/service.ts'
-import { createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+
+import { setupReactAct } from '../test-utils.ts'
 
 // The tree dock subscribes to the git-status poll and the editor reads files
 // through these seams; a path-less tab fetches neither, but the module-level
@@ -31,7 +35,6 @@ vi.mock('../../src/client/shell/api.ts', () => ({
   isOutsideWorkspaceMessage: () => false,
 }))
 
-import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
 let sessionSeq = 0
@@ -43,7 +46,12 @@ beforeEach(() => {
 
 /** One external tab action with test-friendly defaults. */
 function action(id: string, overrides: Partial<TabActionDescriptor> = {}): TabActionDescriptor {
-  return { id, label: id.toUpperCase(), run: () => {}, ...overrides }
+  return {
+    id,
+    label: id.toUpperCase(),
+    run: () => {},
+    ...overrides,
+  }
 }
 
 describe('tabActions registry', () => {
@@ -60,7 +68,12 @@ describe('tabActions registry', () => {
     service.registerTabAction(action('default'))
     service.registerTabAction(action('default-second'))
     expect(service.getTabActions().map(entry => entry.id)).toEqual(
-      ['early', 'default', 'default-second', 'late'],
+      [
+        'early',
+        'default',
+        'default-second',
+        'late',
+      ],
     )
   })
 
@@ -98,22 +111,48 @@ function harness(): {
 } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: tab => tab.path, component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    dedupeKey: tab => tab.path,
+    component: () => null,
+  })
   store.setSession(sessionId)
-  service.openTab({ type: 'editor', title: 'Files', meta: { treeOpen: false } })
+  service.openTab({
+    type: 'editor',
+    title: 'Files',
+    meta: { treeOpen: false },
+  })
   // A FILE tab (not the path-less window): split mode turns a path-less
   // window into the standalone explorer, which draws no editor header.
-  const tab = (): SidebarTab => ({ id: 'tab-file', type: 'editor', title: 'a.ts', path: '/tmp/a.ts' })
+  const tab = (): SidebarTab => ({
+    id: 'tab-file',
+    type: 'editor',
+    title: 'a.ts',
+    path: '/tmp/a.ts',
+  })
   const ctx = {
     betterSidebar: service,
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: { [sessionId]: { cwd: '/tmp' } }, current: sessionId }) } },
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({
+          byId: {
+            [sessionId]: { cwd: '/tmp' },
+          },
+          current: sessionId,
+        }),
+      },
+    },
   } as unknown as Context
   return { service, ctx, store, tab }
 }
 
 /** Mount the editor header for the harness' tab; returns the container. */
-function mount(ctx: Context, store: ReturnType<typeof createSidebarStore>, tab: () => SidebarTab): { container: HTMLDivElement; unmount: () => void } {
+function mount(ctx: Context, store: ReturnType<typeof createSidebarStore>, tab: () => SidebarTab): { container: HTMLDivElement, unmount: () => void } {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -129,7 +168,10 @@ function mount(ctx: Context, store: ReturnType<typeof createSidebarStore>, tab: 
       onReferenceFile: () => {},
     }))
   })
-  return { container, unmount: () => { act(() => { root.unmount() }); container.remove() } }
+  return {
+    container,
+    unmount: () => { act(() => { root.unmount() }); container.remove() },
+  }
 }
 
 describe('tabActions in the editor header', () => {
@@ -139,12 +181,19 @@ describe('tabActions in the editor header', () => {
     service.registerTabAction(action('upload', { label: '上传到云端', run }))
     const page = mount(ctx, store, tab)
     try {
-      const button = [...page.container.querySelectorAll('button')]
+      const button = [
+        ...page.container.querySelectorAll('button'),
+      ]
         .find(el => el.textContent === '上传到云端')
       expect(button).toBeDefined()
       act(() => { button!.click() })
       expect(run).toHaveBeenCalledTimes(1)
-      expect(run.mock.calls[0]![0]).toMatchObject({ sessionId, path: '/tmp/a.ts', isDir: false, tabType: 'editor' })
+      expect(run.mock.calls[0]![0]).toMatchObject({
+        sessionId,
+        path: '/tmp/a.ts',
+        isDir: false,
+        tabType: 'editor',
+      })
     }
     finally {
       page.unmount()
@@ -156,7 +205,9 @@ describe('tabActions in the editor header', () => {
     const page = mount(ctx, store, tab)
     try {
       act(() => { service.registerTabAction(action('late', { label: '后到' })) })
-      expect([...page.container.querySelectorAll('button')].some(el => el.textContent === '后到')).toBe(true)
+      expect([
+        ...page.container.querySelectorAll('button'),
+      ].some(el => el.textContent === '后到')).toBe(true)
     }
     finally {
       page.unmount()
@@ -165,13 +216,21 @@ describe('tabActions in the editor header', () => {
 
   it('`when: false` hides the button and a throwing predicate drops only itself', () => {
     const { service, ctx, store, tab } = harness()
-    service.registerTabAction(action('never', { label: 'NEVER', when: () => false }))
-    service.registerTabAction(action('boom', { label: 'BOOM', when: () => { throw new Error('predicate') } }))
+    service.registerTabAction(action('never', {
+      label: 'NEVER',
+      when: () => false,
+    }))
+    service.registerTabAction(action('boom', {
+      label: 'BOOM',
+      when: () => { throw new Error('predicate') },
+    }))
     service.registerTabAction(action('always', { label: 'ALWAYS' }))
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const page = mount(ctx, store, tab)
     try {
-      const labels = [...page.container.querySelectorAll('button')].map(el => el.textContent)
+      const labels = [
+        ...page.container.querySelectorAll('button'),
+      ].map(el => el.textContent)
       expect(labels).not.toContain('NEVER')
       expect(labels).not.toContain('BOOM')
       expect(labels).toContain('ALWAYS')
@@ -190,7 +249,9 @@ describe('tabActions in the editor header', () => {
     service.registerTabAction(action('async', { label: 'ASYNC', run }))
     const page = mount(ctx, store, tab)
     try {
-      const button = [...page.container.querySelectorAll('button')].find(el => el.textContent === 'ASYNC')
+      const button = [
+        ...page.container.querySelectorAll('button'),
+      ].find(el => el.textContent === 'ASYNC')
       act(() => { button!.click() })
       act(() => { button!.click() })
       expect(run).toHaveBeenCalledTimes(1)
@@ -211,7 +272,9 @@ describe('tabActions in the editor header', () => {
     }))
     const page = mount(ctx, store, tab)
     try {
-      const button = [...page.container.querySelectorAll('button')].find(el => el.textContent === 'FAIL')
+      const button = [
+        ...page.container.querySelectorAll('button'),
+      ].find(el => el.textContent === 'FAIL')
       act(() => { button!.click() })
       expect(page.container.textContent).toContain('上传失败：磁盘满了')
     }

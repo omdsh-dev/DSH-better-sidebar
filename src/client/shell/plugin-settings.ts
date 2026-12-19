@@ -1,3 +1,4 @@
+import type { SidebarStore } from './state.ts'
 /**
  * Pending-writes queue for the file tree's open-with config: pin toggles and
  * (outside the settings popup) config edits land in the sidebar prefs as
@@ -12,7 +13,6 @@
  */
 import { api } from './api.ts'
 import { parsePrefs } from './prefs.ts'
-import type { SidebarStore } from './state.ts'
 
 let queue: Promise<void> = Promise.resolve()
 

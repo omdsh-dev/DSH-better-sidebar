@@ -1,3 +1,6 @@
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * 会话头「一键关闭窗口」控件（`src/client/sidebar/close-window.tsx`）。
  *
@@ -15,35 +18,38 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { attachLocale, t } from '../../src/client/locales/index.ts'
+import {
+  CLOSE_WINDOW_ATTR,
+  CLOSE_WINDOW_ENTRY_ID,
+  CloseWindowButton,
+  macosDesktopWindowOpen,
+  registerCloseWindow,
+} from '../../src/client/shell/close-window.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import {
-  CLOSE_WINDOW_ATTR, CLOSE_WINDOW_ENTRY_ID, CloseWindowButton, macosDesktopWindowOpen, registerCloseWindow,
-} from '../../src/client/shell/close-window.tsx'
-import { attachLocale, t } from '../../src/client/locales/index.ts'
-import type { Context } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 
 /** 宿主 locale 服务面：`attachLocale` 只需要一个 snapshot。 */
 function attachZhLocale(): void {
-  attachLocale({ getSnapshot: () => ({ active: 'zh' }) })
+  attachLocale({
+    getSnapshot: () => ({ active: 'zh' }),
+  })
 }
 
 beforeEach(() => { attachZhLocale() })
 
 afterEach(() => {
   attachLocale(undefined)
-  delete document.documentElement.dataset['platform']
+  delete document.documentElement.dataset.platform
   for (const element of document.querySelectorAll('[data-codex-test-root]')) element.remove()
 })
 
 /** 把页面标成桌面窗口（preload 写的就是这个属性，值是 Node 的 process.platform）。 */
 function markDesktop(platform = 'darwin'): void {
-  document.documentElement.dataset['platform'] = platform
+  document.documentElement.dataset.platform = platform
 }
 
 /** 控件本体；`closeWindow` 是本次用例的替身。 */
@@ -54,8 +60,9 @@ function renderButton(closeWindow: () => Promise<void>): { unmount: () => void }
 
 /** 点一次按钮（`act` 里派发 click，让 React 的 busy 状态落地）。 */
 function clickButton(): void {
-  const element = document.querySelector('button[' + CLOSE_WINDOW_ATTR + ']')
-  if (element === null) throw new Error('missing element: close window button')
+  const element = document.querySelector(`button[${CLOSE_WINDOW_ATTR}]`)
+  if (element === null)
+    throw new Error('missing element: close window button')
   act(() => { element.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
 }
 
@@ -89,36 +96,39 @@ describe('macosDesktopWindowOpen', () => {
   })
 })
 
-describe('CloseWindowButton', () => {
+describe('closeWindowButton', () => {
   it('macOS 桌面窗口里渲染一个带中文无障碍名的按钮', () => {
     markDesktop()
     const { unmount } = renderButton(() => Promise.resolve())
     try {
-      const element = document.querySelector('button[' + CLOSE_WINDOW_ATTR + ']')
+      const element = document.querySelector(`button[${CLOSE_WINDOW_ATTR}]`)
       expect(element, '桌面版要有关窗入口').not.toBeNull()
       expect(element?.getAttribute('aria-label')).toBe(t('closeWindow'))
       expect(element?.getAttribute('aria-label')).toBe('关闭窗口')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
-  it('Web 部署下整个控件缺席', () => {
+  it('web 部署下整个控件缺席', () => {
     const { unmount } = renderButton(() => Promise.resolve())
     try {
-      expect(document.querySelector('button[' + CLOSE_WINDOW_ATTR + ']'), 'Web 版不该出按钮').toBeNull()
-    } finally {
+      expect(document.querySelector(`button[${CLOSE_WINDOW_ATTR}]`), 'Web 版不该出按钮').toBeNull()
+    }
+    finally {
       unmount()
     }
   })
 
-  it('Windows / Linux 桌面下整个控件缺席（原生标题栏已有关闭按钮）', () => {
+  it('windows / Linux 桌面下整个控件缺席（原生标题栏已有关闭按钮）', () => {
     for (const platform of ['win32', 'linux']) {
       markDesktop(platform)
       const { unmount } = renderButton(() => Promise.resolve())
       try {
-        expect(document.querySelector('button[' + CLOSE_WINDOW_ATTR + ']'), platform + ' 桌面不该出按钮').toBeNull()
-      } finally {
+        expect(document.querySelector(`button[${CLOSE_WINDOW_ATTR}]`), `${platform} 桌面不该出按钮`).toBeNull()
+      }
+      finally {
         unmount()
       }
     }
@@ -132,7 +142,8 @@ describe('CloseWindowButton', () => {
       clickButton()
       await act(async () => { await Promise.resolve() })
       expect(closeWindow).toHaveBeenCalledTimes(1)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -146,14 +157,16 @@ describe('CloseWindowButton', () => {
       try {
         clickButton()
         await act(async () => { await Promise.resolve() })
-        const element = document.querySelector('button[' + CLOSE_WINDOW_ATTR + ']')
+        const element = document.querySelector(`button[${CLOSE_WINDOW_ATTR}]`)
         expect(error, '失败要留在控制台').toHaveBeenCalledWith('Window close failed', expect.any(Error))
         expect(error).toHaveBeenCalledTimes(1)
         expect((element as HTMLButtonElement | null)?.disabled, '失败后按钮要能再点').toBe(false)
-      } finally {
+      }
+      finally {
         unmount()
       }
-    } finally {
+    }
+    finally {
       error.mockRestore()
     }
   })
@@ -163,16 +176,17 @@ describe('registerCloseWindow', () => {
   /** 注册一次，返回这一轮的 slot 入口（含它的 inject 工厂）。 */
   function register(services: Record<string, unknown>): Record<string, unknown> {
     registerCloseWindow(fakeCtx(services))
-    const entry = registrations.find(candidate => candidate['id'] === CLOSE_WINDOW_ENTRY_ID)
-    if (entry === undefined) throw new Error('no registration for the close-window entry')
+    const entry = registrations.find(candidate => candidate.id === CLOSE_WINDOW_ENTRY_ID)
+    if (entry === undefined)
+      throw new Error('no registration for the close-window entry')
     return entry
   }
 
   it('占用会话头 utilities，排在整排末尾（工作台 10 / 诊断 20 之后）', () => {
     const entry = register({})
-    expect(entry['name']).toBe('conversation.session.header.utilities')
-    expect(entry['order']).toBe(30)
-    expect(entry['registrant']).toBe('dsh-better-sidebar')
+    expect(entry.name).toBe('conversation.session.header.utilities')
+    expect(entry.order).toBe(30)
+    expect(entry.registrant).toBe('dsh-better-sidebar')
   })
 
   it('inject 产出的动作把 closeWindow 绑回 shortcuts 服务本身', async () => {
@@ -183,16 +197,18 @@ describe('registerCloseWindow', () => {
       async closeWindow(): Promise<void> { calls.push(this.revision) },
     }
     const entry = register({ shortcuts })
-    const inject = entry['inject'] as (() => { closeWindow: () => Promise<void> }) | undefined
-    if (inject === undefined) throw new Error('the entry carries no inject factory')
+    const inject = entry.inject as (() => { closeWindow: () => Promise<void> }) | undefined
+    if (inject === undefined)
+      throw new Error('the entry carries no inject factory')
     await inject().closeWindow()
     expect(calls).toEqual([7])
   })
 
   it('shortcuts 服务缺席时给出明确错误，而不是静默什么都不做', async () => {
     const entry = register({})
-    const inject = entry['inject'] as (() => { closeWindow: () => Promise<void> }) | undefined
-    if (inject === undefined) throw new Error('the entry carries no inject factory')
+    const inject = entry.inject as (() => { closeWindow: () => Promise<void> }) | undefined
+    if (inject === undefined)
+      throw new Error('the entry carries no inject factory')
     await expect(inject().closeWindow()).rejects.toThrow('Desktop window close bridge unavailable')
   })
 })

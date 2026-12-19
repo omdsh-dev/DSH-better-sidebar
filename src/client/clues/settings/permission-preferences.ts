@@ -1,9 +1,10 @@
+import type { SidebarSettingsClient } from '../../shell/prefs.ts'
 import { api } from '../../shell/api.ts'
-import { parsePrefs, type SidebarSettingsClient } from '../../shell/prefs.ts'
+import { parsePrefs } from '../../shell/prefs.ts'
 
 export interface CluePermissionPreferences {
-  load(connectionId: string): Promise<readonly string[] | undefined>
-  save(connectionId: string, capabilities: readonly string[]): Promise<void>
+  load: (connectionId: string) => Promise<readonly string[] | undefined>
+  save: (connectionId: string, capabilities: readonly string[]) => Promise<void>
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -29,14 +30,16 @@ export function createCluePermissionPreferences(
     const clueSettings = parsePrefs(view.value).pluginSettings.clues
     const requests = recordOf(clueSettings?.requestedCapabilities)
     const value = requests?.[connectionId]
-    if (!Array.isArray(value)) return undefined
+    if (!Array.isArray(value))
+      return undefined
     return value.filter((entry): entry is string => typeof entry === 'string')
   }
 
   const saveOne = async (connectionId: string, capabilities: readonly string[]): Promise<void> => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const view = await settings.settingsGet()
-      if (view.revision === undefined) throw new Error('the settings document revision is unavailable')
+      if (view.revision === undefined)
+        throw new Error('the settings document revision is unavailable')
       const clueSettings = parsePrefs(view.value).pluginSettings.clues ?? {}
       const requests = recordOf(clueSettings.requestedCapabilities) ?? {}
       try {
@@ -51,8 +54,10 @@ export function createCluePermissionPreferences(
           },
         }, view.revision)
         return
-      } catch (error) {
-        if (!isSettingsConflict(error) || attempt === 1) throw error
+      }
+      catch (error) {
+        if (!isSettingsConflict(error) || attempt === 1)
+          throw error
       }
     }
   }

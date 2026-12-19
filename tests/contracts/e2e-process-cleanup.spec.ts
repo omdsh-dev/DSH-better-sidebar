@@ -15,7 +15,8 @@ function isAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
-  } catch (error) {
+  }
+  catch (error) {
     return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
@@ -23,18 +24,27 @@ function isAlive(pid: number): boolean {
 async function waitFor(predicate: () => boolean, label: string, timeoutMs = 10_000): Promise<void> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    if (predicate()) return
+    if (predicate())
+      return
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   throw new Error(`timed out waiting for ${label}`)
 }
 
 function killPid(pid: number): void {
-  if (!isAlive(pid)) return
+  if (!isAlive(pid))
+    return
   if (isWindows) {
-    spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
-  } else {
-    try { process.kill(pid, 'SIGKILL') } catch { return }
+    spawnSync('taskkill', [
+      '/PID',
+      String(pid),
+      '/T',
+      '/F',
+    ], { stdio: 'ignore' })
+  }
+  else {
+    try { process.kill(pid, 'SIGKILL') }
+    catch { }
   }
 }
 
@@ -55,9 +65,11 @@ const fixtures: Fixture[] = []
 afterEach(() => {
   for (const fixture of fixtures.splice(0).reverse()) {
     for (const file of [fixture.rootPid, fixture.midPid, fixture.leafPid]) {
-      if (!existsSync(file)) continue
+      if (!existsSync(file))
+        continue
       const pid = Number(readFileSync(file, 'utf8').trim())
-      if (Number.isInteger(pid) && pid > 0) killPid(pid)
+      if (Number.isInteger(pid) && pid > 0)
+        killPid(pid)
     }
     rmSync(fixture.base, { recursive: true, force: true })
   }
@@ -78,21 +90,21 @@ function makeFixture(): Fixture {
   mkdirSync(src)
 
   writeFileSync(`${src}/leaf.cjs`, [
-    "const fs = require('node:fs')",
+    'const fs = require(\'node:fs\')',
     'fs.writeFileSync(process.argv[2], String(process.pid))',
     'setInterval(() => {}, 1000)',
   ].join('\n'))
   writeFileSync(`${src}/mid.cjs`, [
-    "const { spawn } = require('node:child_process')",
-    "const { existsSync, writeFileSync } = require('node:fs')",
-    "const { join } = require('node:path')",
+    'const { spawn } = require(\'node:child_process\')',
+    'const { existsSync, writeFileSync } = require(\'node:fs\')',
+    'const { join } = require(\'node:path\')',
     'const [leafPidFile, midPidFile, readyFile] = process.argv.slice(2)',
-    "const child = spawn(process.execPath, [join(__dirname, 'leaf.cjs'), leafPidFile], { stdio: 'ignore', windowsHide: true })",
+    'const child = spawn(process.execPath, [join(__dirname, \'leaf.cjs\'), leafPidFile], { stdio: \'ignore\', windowsHide: true })',
     'writeFileSync(midPidFile, String(process.pid))',
     'const timer = setInterval(() => {',
     '  if (existsSync(leafPidFile)) {',
     '    clearInterval(timer)',
-    "    writeFileSync(readyFile, String(child.pid ?? ''))",
+    '    writeFileSync(readyFile, String(child.pid ?? \'\'))',
     '  }',
     '}, 25)',
     'setInterval(() => {}, 1000)',
@@ -133,7 +145,10 @@ function makeFixture(): Fixture {
   ].join('\n'))
 
   const fixture: Fixture = {
-    base, scratch, probe, src,
+    base,
+    scratch,
+    probe,
+    src,
     harness: `${src}/harness.sh`,
     leafPid: `${probe}/leaf.pid`,
     midPid: `${probe}/mid.pid`,
@@ -159,7 +174,7 @@ function pidFrom(file: string): number {
   return Number(readFileSync(file, 'utf8').trim())
 }
 
-function readProcessIds(fixture: Fixture): { root: number; mid: number; leaf: number } {
+function readProcessIds(fixture: Fixture): { root: number, mid: number, leaf: number } {
   return {
     root: pidFrom(fixture.rootPid),
     mid: pidFrom(fixture.midPid),
@@ -178,7 +193,10 @@ describe('e2e process-tree cleanup', () => {
   })
 
   it.skipIf(!hasBash).each(['e2e-mount.sh', 'e2e-aggregate-mount.sh', 'e2e-context.sh'])('%s parses cleanly', (file) => {
-    const result = spawnSync('bash', ['-n', join(root, 'scripts', file)], { encoding: 'utf8' })
+    const result = spawnSync('bash', [
+      '-n',
+      join(root, 'scripts', file),
+    ], { encoding: 'utf8' })
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
   })
@@ -191,7 +209,9 @@ describe.skipIf(!hasBash)('e2e cleanup terminates the whole process tree', () =>
       cwd: fixture.src,
       encoding: 'utf8',
       timeout: 20_000,
-      env: envFor(fixture, { HARNESS_EXIT: String(code) }),
+      env: envFor(fixture, {
+        HARNESS_EXIT: String(code),
+      }),
       windowsHide: true,
     })
     expect(result.stderr).toBe('')
@@ -212,7 +232,7 @@ describe.skipIf(!hasBash)('e2e cleanup terminates the whole process tree', () =>
       windowsHide: true,
     })
     let stderr = ''
-    child.stderr?.on('data', chunk => { stderr += String(chunk) })
+    child.stderr?.on('data', (chunk) => { stderr += String(chunk) })
     const exited = new Promise<number | null>((resolve) => {
       child.once('exit', code => resolve(code))
     })
@@ -224,8 +244,10 @@ describe.skipIf(!hasBash)('e2e cleanup terminates the whole process tree', () =>
       expect(stderr).toBe('')
       await waitFor(() => [pids.root, pids.mid, pids.leaf].every(pid => !isAlive(pid)), 'the wrapper tree to be gone')
       expect(existsSync(fixture.scratch)).toBe(false)
-    } finally {
-      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    }
+    finally {
+      if (child.exitCode === null && child.signalCode === null)
+        child.kill('SIGKILL')
     }
   })
 })

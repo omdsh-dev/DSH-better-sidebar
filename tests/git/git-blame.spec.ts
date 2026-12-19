@@ -17,8 +17,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { blame, diff, diffHead, parseBlamePorcelain } from '../../src/host/git/git.ts'
 import { gitLineKinds } from '../../src/client/editor/editor-git-gutter.ts'
+import { blame, diff, diffHead, parseBlamePorcelain } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const created: string[] = []
@@ -46,7 +46,14 @@ function repo(files: Record<string, string>): string {
     writeFileSync(join(root, name), content)
     git('add', '--', name)
   }
-  execFileSync('git', ['-C', root, 'commit', '-q', '-m', 'feat: add files'], {
+  execFileSync('git', [
+    '-C',
+    root,
+    'commit',
+    '-q',
+    '-m',
+    'feat: add files',
+  ], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -57,8 +64,10 @@ function repo(files: Record<string, string>): string {
   return root
 }
 
-/** `git blame --porcelain -L 1,3 -- a.txt` captured from a real run: line 1 is
- *  a worktree edit, lines 2 and 3 are one commit (line 3 abbreviated). */
+/**
+ * `git blame --porcelain -L 1,3 -- a.txt` captured from a real run: line 1 is
+ *  a worktree edit, lines 2 and 3 are one commit (line 3 abbreviated).
+ */
 const REAL_PORCELAIN = [
   '0000000000000000000000000000000000000000 1 1 1',
   'author Not Committed Yet',
@@ -109,7 +118,12 @@ describe('git blame --porcelain parsing', () => {
   it('carries the commit metadata forward for the abbreviated repeat', () => {
     // git emits only `<hash> <orig> <final>` for the 2nd+ line of one commit.
     const rows = parseBlamePorcelain(REAL_PORCELAIN)
-    expect(rows[2]).toMatchObject({ line: 3, author: 'Ada', summary: 'feat: add a', date: '2024-01-02T03:04:05+08:00' })
+    expect(rows[2]).toMatchObject({
+      line: 3,
+      author: 'Ada',
+      summary: 'feat: add a',
+      date: '2024-01-02T03:04:05+08:00',
+    })
   })
 
   it('keeps git\u2019s uncommitted placeholder honest (all-zero hash)', () => {
@@ -223,14 +237,23 @@ describe('real git output → gutter line classes (end to end)', () => {
     writeFileSync(join(root, 'a.txt'), 'ONE\nTWO\nthree\n')
 
     const kinds = gitLineKinds(await diffHead(root, join(root, 'a.txt')))
-    expect([...kinds.entries()].sort((left, right) => left[0] - right[0]))
-      .toEqual([[1, 'mod'], [2, 'mod']])
+    expect([
+      ...kinds.entries(),
+    ].sort((left, right) => left[0] - right[0]))
+      .toEqual([
+        [1, 'mod'],
+        [2, 'mod'],
+      ])
   })
 
   it('maps a real deletion onto the line above the gap', async () => {
     const root = repo({ 'a.txt': 'one\ntwo\nthree\nfour\n' })
     writeFileSync(join(root, 'a.txt'), 'one\nthree\nfour\n')
     const kinds = gitLineKinds(await diffHead(root, join(root, 'a.txt')))
-    expect([...kinds.entries()]).toEqual([[1, 'del']])
+    expect([
+      ...kinds.entries(),
+    ]).toEqual([
+      [1, 'del'],
+    ])
   })
 })

@@ -1,3 +1,4 @@
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 /**
  * The host's "new file" mutation (`fs.createFile` route → createWorkspaceFile):
  * the happy path against a real temporary filesystem, the shared
@@ -9,13 +10,12 @@
  * session workspace is accepted like any other directory the host user can
  * write, and an unwritable one surfaces the filesystem's own refusal.
  */
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createWorkspaceFile } from '../../src/host/fs/fs-operations.ts'
 import { apply } from '../../src/index.ts'
-import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 
 let root: string
 
@@ -32,7 +32,8 @@ afterEach(async () => {
 async function codeOf(run: () => Promise<unknown>): Promise<string> {
   try {
     await run()
-  } catch (error) {
+  }
+  catch (error) {
     return (error as { code?: string }).code ?? 'no-code'
   }
   return 'resolved'
@@ -42,7 +43,8 @@ async function codeOf(run: () => Promise<unknown>): Promise<string> {
 async function messageOf(run: () => Promise<unknown>): Promise<string> {
   try {
     await run()
-  } catch (error) {
+  }
+  catch (error) {
     return (error as Error).message
   }
   return 'resolved'
@@ -51,7 +53,11 @@ async function messageOf(run: () => Promise<unknown>): Promise<string> {
 describe('createWorkspaceFile', () => {
   it('creates one EMPTY file inside the named row and returns its absolute path', async () => {
     await mkdir(join(root, 'sub'))
-    const result = await createWorkspaceFile({ cwd: root, path: join(root, 'sub'), name: 'fresh.txt' })
+    const result = await createWorkspaceFile({
+      cwd: root,
+      path: join(root, 'sub'),
+      name: 'fresh.txt',
+    })
     // Lexical: the path comes back exactly as composed (no realpath — on macOS
     // /var would otherwise be reported as /private/var).
     expect(result.path).toBe(join(root, 'sub', 'fresh.txt'))
@@ -66,7 +72,16 @@ describe('createWorkspaceFile', () => {
   })
 
   it('refuses a name that is not a single path segment (empty, dots, separators, traversal)', async () => {
-    for (const name of ['', '.', '..', 'a/b', 'a\\b', '../escape', '..\\escape', 'sub/../../escape']) {
+    for (const name of [
+      '',
+      '.',
+      '..',
+      'a/b',
+      'a\\b',
+      '../escape',
+      '..\\escape',
+      'sub/../../escape',
+    ]) {
       expect(await codeOf(() => createWorkspaceFile({ cwd: root, path: root, name })), name).toBe('bad-request')
     }
     // Nothing was created by any of the refusals.
@@ -74,7 +89,18 @@ describe('createWorkspaceFile', () => {
   })
 
   it('refuses the characters Windows cannot store in a file name', async () => {
-    for (const name of ['a:b', 'a?b', 'a*b', 'a"b', 'a<b', 'a>b', 'a|b', 'a\u0000b', 'a\u001fb', 'lead<ing']) {
+    for (const name of [
+      'a:b',
+      'a?b',
+      'a*b',
+      'a"b',
+      'a<b',
+      'a>b',
+      'a|b',
+      'a\u0000b',
+      'a\u001Fb',
+      'lead<ing',
+    ]) {
       expect(await codeOf(() => createWorkspaceFile({ cwd: root, path: root, name })), JSON.stringify(name)).toBe('bad-request')
     }
     // The message names the offending character, so the strip is actionable.
@@ -83,17 +109,45 @@ describe('createWorkspaceFile', () => {
   })
 
   it('refuses Windows device names, with or without an extension, and accepts near misses', async () => {
-    for (const name of ['CON', 'con', 'Con.txt', 'NUL', 'nul.tar.gz', 'AUX', 'PRN', 'COM1', 'com9.log', 'LPT1', 'lpt9.txt']) {
+    for (const name of [
+      'CON',
+      'con',
+      'Con.txt',
+      'NUL',
+      'nul.tar.gz',
+      'AUX',
+      'PRN',
+      'COM1',
+      'com9.log',
+      'LPT1',
+      'lpt9.txt',
+    ]) {
       expect(await codeOf(() => createWorkspaceFile({ cwd: root, path: root, name })), name).toBe('bad-request')
     }
     expect(await messageOf(() => createWorkspaceFile({ cwd: root, path: root, name: 'CON' }))).toContain('reserved device name')
     // Names that merely START with a device name are ordinary files.
-    for (const name of ['console.txt', 'conx', 'COM10', 'LPT', 'null.md', 'auxiliary']) {
-      await expect(createWorkspaceFile({ cwd: root, path: root, name })).resolves.toEqual({ path: join(root, name) })
+    for (const name of [
+      'console.txt',
+      'conx',
+      'COM10',
+      'LPT',
+      'null.md',
+      'auxiliary',
+    ]) {
+      await expect(createWorkspaceFile({ cwd: root, path: root, name })).resolves.toEqual({
+        path: join(root, name),
+      })
     }
     // `readdir` order is filesystem-defined (Windows returns a different order than
     // ext4/APFS), so compare the sorted name set instead of the raw listing.
-    expect((await readdir(root)).sort()).toEqual(['COM10', 'LPT', 'auxiliary', 'console.txt', 'conx', 'null.md'])
+    expect((await readdir(root)).sort()).toEqual([
+      'COM10',
+      'LPT',
+      'auxiliary',
+      'console.txt',
+      'conx',
+      'null.md',
+    ])
   })
 
   it('refuses an existing destination with the same conflict code as rename and mkdir', async () => {
@@ -111,14 +165,16 @@ describe('createWorkspaceFile', () => {
 
   it('reports an unwritable parent directory as an fs-error carrying the filesystem message', async () => {
     // POSIX only: Windows has no mode bits, and root bypasses them everywhere.
-    if (process.platform === 'win32' || process.getuid?.() === 0) return
+    if (process.platform === 'win32' || process.getuid?.() === 0)
+      return
     const locked = join(root, 'locked')
     await mkdir(locked)
     await chmod(locked, 0o500)
     try {
       expect(await codeOf(() => createWorkspaceFile({ cwd: root, path: locked, name: 'nope.txt' }))).toBe('fs-error')
       expect(await messageOf(() => createWorkspaceFile({ cwd: root, path: locked, name: 'nope.txt' }))).toContain('cannot create "nope.txt"')
-    } finally {
+    }
+    finally {
       await chmod(locked, 0o700)
     }
   })
@@ -129,7 +185,8 @@ describe('createWorkspaceFile', () => {
       const result = await createWorkspaceFile({ cwd: root, path: outside, name: 'allowed.txt' })
       expect(result.path).toBe(join(outside, 'allowed.txt'))
       expect(await readdir(outside)).toEqual(['allowed.txt'])
-    } finally {
+    }
+    finally {
       await rm(outside, { recursive: true, force: true })
     }
   })
@@ -160,13 +217,30 @@ interface FakeContext {
 function mountApi(workspace: string): SidebarWebRoute {
   const routes: SidebarWebRoute[] = []
   const ctx: FakeContext = {
-    connection: { admit: () => ({ peer: null }) },
-    webServer: { register: (route) => { routes.push(route); return () => {} }, registerUpgrade: () => () => {} },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-    tools: { register: () => () => {} },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
+    webServer: {
+      register: (route) => { routes.push(route); return () => {} },
+      registerUpgrade: () => () => {},
+    },
+    sessions: {
+      get: () => ({
+        header: { cwd: workspace },
+      }),
+    },
+    tools: {
+      register: () => () => {},
+    },
     effect: (fn) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('connection.authentication')) {
+        callback({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -180,7 +254,7 @@ interface Invoked {
   ok: boolean
   status: number
   value?: { path?: string }
-  error?: { code?: string; message?: string }
+  error?: { code?: string, message?: string }
 }
 
 async function invoke(route: SidebarWebRoute, method: string, payload: unknown): Promise<Invoked> {
@@ -189,7 +263,7 @@ async function invoke(route: SidebarWebRoute, method: string, payload: unknown):
     method: 'POST',
     url: `/sidebar/api/${method}`,
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () { yield body },
+    async* [Symbol.asyncIterator]() { yield body },
   } as never
   const out = { status: 200, body: '' }
   const res = {
@@ -197,7 +271,10 @@ async function invoke(route: SidebarWebRoute, method: string, payload: unknown):
     end: (chunk: unknown) => { out.body += String(chunk ?? '') },
   } as never
   await route.handler(req, res)
-  return { ...JSON.parse(out.body) as Invoked, status: out.status }
+  return {
+    ...JSON.parse(out.body) as Invoked,
+    status: out.status,
+  }
 }
 
 describe('fs.createFile route', () => {
@@ -210,7 +287,8 @@ describe('fs.createFile route', () => {
       expect(result.status).toBe(200)
       expect(result.value?.path).toBe(join(workspace, 'made.txt'))
       expect(await readFile(join(workspace, 'made.txt'), 'utf8')).toBe('')
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
@@ -234,7 +312,8 @@ describe('fs.createFile route', () => {
       expect(traversal.status).toBe(400)
       expect(traversal.error?.code).toBe('bad-request')
       expect(await readdir(workspace)).toEqual(['taken.txt'])
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })

@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * 空白会话的底部入口（issue #698 / #623）。
  *
@@ -13,14 +15,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { sessionPhase } from '../../src/client/shell/api.ts'
+import { DockFallback } from '../../src/client/shell/dock-fallback.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { DockFallback } from '../../src/client/shell/DockFallback.tsx'
-import { sessionPhase } from '../../src/client/shell/api.ts'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
@@ -38,7 +38,7 @@ function phasePending(): void {
   vi.mocked(sessionPhase).mockImplementation(() => new Promise(() => { /* 挂起 */ }))
 }
 
-function renderDockFallback(): { unmount: () => void; store: ReturnType<typeof createSidebarStore> } {
+function renderDockFallback(): { unmount: () => void, store: ReturnType<typeof createSidebarStore> } {
   const store = createSidebarStore()
   store.setSession('s1')
   const view = renderRoot(createElement(DockFallback, { store }))
@@ -48,7 +48,8 @@ function renderDockFallback(): { unmount: () => void; store: ReturnType<typeof c
 /** 备用入口经 portal 挂在 body 上，因此点击/断言都从 document 出发。 */
 function clickFallbackToggle(): void {
   const element = document.querySelector('[data-dsh-dock-fallback] [data-dsh-bottom-toggle]')
-  if (element === null) throw new Error('missing element: fallback bottom toggle')
+  if (element === null)
+    throw new Error('missing element: fallback bottom toggle')
   act(() => { element.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
 }
 
@@ -56,19 +57,25 @@ function clickFallbackToggle(): void {
  * 周期表账本：`setInterval` 被换成记账的假表，测试因此不用真的等 500ms，
  * 也能直接断言「这条表到底建没建」。`clearInterval` 一起换掉（id 是假的）。
  */
-const intervals = new Map<number, { fn: () => void; ms: number | undefined }>()
+const intervals = new Map<number, { fn: () => void, ms: number | undefined }>()
 let intervalSeq = 0
 
 /** 触发所有指定间隔的周期表回调（在 act 里调）。 */
 function runIntervals(ms: number): void {
-  for (const entry of [...intervals.values()]) {
-    if (entry.ms === ms) entry.fn()
+  for (const entry of [
+    ...intervals.values(),
+  ]) {
+    if (entry.ms === ms)
+      entry.fn()
   }
 }
 
 /** 隐藏/恢复页面：实现分别读 `document.hidden` 与 `document.visibilityState`。 */
 function setPageHidden(hidden: boolean): void {
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  })
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
     get: () => (hidden ? 'hidden' : 'visible'),
@@ -79,7 +86,7 @@ function setPageHidden(hidden: boolean): void {
  * 命中测试桩：每次调用计数并返回给定的「占位栈」。
  * @returns 还原函数（必须在 finally 里调）。
  */
-function stubHitTest(stack: () => Element[]): { hits: () => number; reset: () => void; restore: () => void } {
+function stubHitTest(stack: () => Element[]): { hits: () => number, reset: () => void, restore: () => void } {
   const original = document.elementsFromPoint
   const spy = vi.fn(() => stack())
   Object.defineProperty(document, 'elementsFromPoint', { configurable: true, writable: true, value: spy })
@@ -87,7 +94,8 @@ function stubHitTest(stack: () => Element[]): { hits: () => number; reset: () =>
     hits: () => spy.mock.calls.length,
     reset: () => { spy.mockClear() },
     restore: () => {
-      if (original === undefined) Reflect.deleteProperty(document, 'elementsFromPoint')
+      if (original === undefined)
+        Reflect.deleteProperty(document, 'elementsFromPoint')
       else Object.defineProperty(document, 'elementsFromPoint', { configurable: true, writable: true, value: original })
     },
   }
@@ -98,7 +106,14 @@ function appendAnchor(left: number, top = 10): HTMLButtonElement {
   const anchor = document.createElement('button')
   anchor.setAttribute('data-sidebar-right-expand', 'true')
   anchor.getBoundingClientRect = () => ({
-    x: left, y: top, left, top, width: 28, height: 28, right: left + 28, bottom: top + 28,
+    x: left,
+    y: top,
+    left,
+    top,
+    width: 28,
+    height: 28,
+    right: left + 28,
+    bottom: top + 28,
     toJSON: () => ({}),
   }) as DOMRect
   document.body.append(anchor)
@@ -107,7 +122,7 @@ function appendAnchor(left: number, top = 10): HTMLButtonElement {
 
 /** 等相位（与其它异步 mock）落地。 */
 async function settle(): Promise<void> {
-  await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
 }
 
 describe('dock fallback（空白会话入口）', () => {
@@ -118,9 +133,14 @@ describe('dock fallback（空白会话入口）', () => {
     localStorage.clear()
     intervals.clear()
     vi.stubGlobal('matchMedia', vi.fn((query: string): MediaQueryList => ({
-      matches: false, media: query, onchange: null,
-      addEventListener: () => {}, removeEventListener: () => {},
-      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => true,
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
     })))
     vi.spyOn(globalThis, 'setInterval').mockImplementation(((fn: () => void, ms?: number) => {
       const id = ++intervalSeq
@@ -152,7 +172,8 @@ describe('dock fallback（空白会话入口）', () => {
 
       clickFallbackToggle()
       expect(store.getSnapshot().state?.bottomOpen).toBe(true)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -187,14 +208,15 @@ describe('dock fallback（空白会话入口）', () => {
     const { unmount } = renderDockFallback()
     try {
       // 等相位真的落地（否则断言只是在「还没读到相位」上白过）。
-      await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
       expect(vi.mocked(sessionPhase), '相位必须已经读过一次').toHaveBeenCalled()
       expect(document.querySelector('[data-dsh-dock-fallback]'), '会话头入口在场时备用入口必须让位').toBeNull()
       expect(
         document.querySelectorAll('[data-dsh-bottom-toggle]'),
         '整页仍然只有一个底部入口',
       ).toHaveLength(1)
-    } finally {
+    }
+    finally {
       unmount()
       header.remove()
     }
@@ -206,9 +228,14 @@ describe('dock fallback（空白会话入口）', () => {
   it('reserves the full 44px target on coarse pointers', async () => {
     phaseIs(true)
     vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-      matches: query === '(pointer: coarse)', media: query, onchange: null,
-      addEventListener: () => {}, removeEventListener: () => {},
-      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => true,
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
     }))
     const anchor = appendAnchor(500)
     const { unmount } = renderDockFallback()
@@ -218,7 +245,8 @@ describe('dock fallback（空白会话入口）', () => {
       expect(shell.style.left).toBe('448px')
       expect(shell.style.top).toBe('4px')
       expect(Number.parseFloat(shell.style.left) + 44).toBe(492)
-    } finally {
+    }
+    finally {
       unmount()
       anchor.remove()
     }
@@ -227,7 +255,14 @@ describe('dock fallback（空白会话入口）', () => {
   it('keeps stepping left until the slot is free of host buttons', async () => {
     phaseIs(true)
     const rect = (left: number, top: number) => () => ({
-      x: left, y: top, left, top, width: 28, height: 28, right: left + 28, bottom: top + 28,
+      x: left,
+      y: top,
+      left,
+      top,
+      width: 28,
+      height: 28,
+      right: left + 28,
+      bottom: top + 28,
       toJSON: () => ({}),
     }) as DOMRect
     // 宿主锚点（打开形态）在 500；紧邻左侧 464..492 上已经站着 Fullscreen。
@@ -240,13 +275,14 @@ describe('dock fallback（空白会话入口）', () => {
     document.body.append(anchor, fullscreen)
     const { unmount } = renderDockFallback()
     try {
-      await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
       const shell = document.querySelector<HTMLElement>('[data-dsh-dock-fallback]')
       expect(shell, '空白会话里备用入口应当在').not.toBeNull()
       // 464 被占 → 4px 步长退到第一个整格都不碰 Fullscreen(464..492) 的槽位 432
       // （右缘采样点 432+26=458 ≤ 460）。停在 464 就是压在 Fullscreen 上。
       expect(shell!.style.left, '占位时必须继续左移，不能停在 Fullscreen 上').toBe('432px')
-    } finally {
+    }
+    finally {
       unmount()
       anchor.remove()
       fullscreen.remove()
@@ -267,7 +303,8 @@ describe('dock fallback（空白会话入口）', () => {
       expect(store.getSnapshot().state?.bottomOpen, '本用例从关闭态开始').toBe(false)
       clickFallbackToggle()
       expect(store.getSnapshot().state?.bottomOpen).toBe(true)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -286,7 +323,8 @@ describe('dock fallback（空白会话入口）', () => {
       const shell = document.querySelector<HTMLElement>('[data-dsh-dock-fallback]')
       expect(shell).not.toBeNull()
       expect(Number.parseFloat(shell!.style.left)).toBeGreaterThanOrEqual(88)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -307,7 +345,8 @@ describe('dock fallback（空白会话入口）', () => {
       // blank-session entry would be worse than a leftover overlap.
       expect(shell).not.toBeNull()
       expect(shell!.style.left).toBe('4px')
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -319,7 +358,14 @@ describe('dock fallback（空白会话入口）', () => {
   it('steps past tab chips that are not buttons (hit-test occupancy)', async () => {
     phaseIs(true)
     const rect = (left: number, top: number) => () => ({
-      x: left, y: top, left, top, width: 28, height: 28, right: left + 28, bottom: top + 28,
+      x: left,
+      y: top,
+      left,
+      top,
+      width: 28,
+      height: 28,
+      right: left + 28,
+      bottom: top + 28,
       toJSON: () => ({}),
     }) as DOMRect
     const anchor = document.createElement('button')
@@ -335,16 +381,19 @@ describe('dock fallback（空白会话入口）', () => {
     Object.defineProperty(document, 'elementsFromPoint', {
       configurable: true,
       writable: true,
-      value: (x: number) => (x > 430 ? [chip] : []),
+      value: (x: number) => (x > 430
+        ? [chip]
+        : []),
     })
     const { unmount } = renderDockFallback()
     try {
-      await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
       const shell = document.querySelector<HTMLElement>('[data-dsh-dock-fallback]')
       expect(shell, '空白会话里备用入口应当在').not.toBeNull()
       // 桩的命中测试说 x > 430 都被芯片盖住 → 右缘采样点(left+26) 必须 ≤ 430，即 left ≤ 404。
       expect(shell!.style.left, '被页签占位时必须继续左移').toBe('404px')
-    } finally {
+    }
+    finally {
       unmount()
       anchor.remove()
       chip.remove()
@@ -364,14 +413,28 @@ describe('dock fallback（空白会话入口）', () => {
     hostToggle.setAttribute('data-sidebar-right-toggle', 'true')
     hostToggle.setAttribute('aria-label', 'Collapse right sidebar')
     hostToggle.getBoundingClientRect = () => ({
-      x: 1406, y: 10, left: 1406, top: 10, width: 28, height: 28, right: 1434, bottom: 38,
+      x: 1406,
+      y: 10,
+      left: 1406,
+      top: 10,
+      width: 28,
+      height: 28,
+      right: 1434,
+      bottom: 38,
       toJSON: () => ({}),
     }) as DOMRect
     // 面板本体：左缘 792（实测 1440 宽视口）。入口应贴在 792 - 8 - 28 = 756。
     const panel = document.createElement('div')
     panel.setAttribute('data-sidebar-right-panel', 'true')
     panel.getBoundingClientRect = () => ({
-      x: 792, y: 0, left: 792, top: 0, width: 648, height: 900, right: 1440, bottom: 900,
+      x: 792,
+      y: 0,
+      left: 792,
+      top: 0,
+      width: 648,
+      height: 900,
+      right: 1440,
+      bottom: 900,
       toJSON: () => ({}),
     }) as DOMRect
     document.body.append(hostToggle, panel)
@@ -388,7 +451,8 @@ describe('dock fallback（空白会话入口）', () => {
       expect(store.getSnapshot().state?.bottomOpen).toBe(false)
       clickFallbackToggle()
       expect(store.getSnapshot().state?.bottomOpen).toBe(true)
-    } finally {
+    }
+    finally {
       unmount()
       hostToggle.remove()
       panel.remove()
@@ -404,7 +468,8 @@ describe('dock fallback（空白会话入口）', () => {
         expect(vi.mocked(sessionPhase)).toHaveBeenCalled()
       })
       expect(document.querySelector('[data-dsh-dock-fallback]'), '降级时不渲染备用入口').toBeNull()
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -428,7 +493,8 @@ describe('dock fallback（空白会话入口）', () => {
       const atMount = hit.hits()
       act(() => { runIntervals(500) })
       expect(hit.hits(), '非 blank 会话里重对齐表不该存在，更不该测量').toBe(atMount)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -451,7 +517,8 @@ describe('dock fallback（空白会话入口）', () => {
       const atMount = hit.hits()
       act(() => { runIntervals(500) })
       expect(hit.hits(), '隐藏期间的 tick 不得测量').toBe(atMount)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -479,7 +546,8 @@ describe('dock fallback（空白会话入口）', () => {
       // 周期表还在：再走一个 tick 就再测一次（隐藏时它是空转的，不是被拆掉的）。
       act(() => { runIntervals(500) })
       expect(hit.hits(), '恢复后周期表必须继续跑').toBe(10)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -495,7 +563,14 @@ describe('dock fallback（空白会话入口）', () => {
     const anchor = document.createElement('button')
     anchor.setAttribute('data-sidebar-right-expand', 'true')
     anchor.getBoundingClientRect = () => ({
-      x: 0, y: 0, left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0,
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+      right: 0,
+      bottom: 0,
       toJSON: () => ({}),
     }) as DOMRect
     document.body.append(anchor)
@@ -507,7 +582,8 @@ describe('dock fallback（空白会话入口）', () => {
       expect(shell, '空白会话里备用入口应当在').not.toBeNull()
       expect(shell!.style.top, '零尺寸锚点走右上角兜底').toBe('8px')
       expect(shell!.style.left, '零尺寸锚点走右上角兜底').toBe(`${window.innerWidth - 44}px`)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -533,7 +609,8 @@ describe('dock fallback（空白会话入口）', () => {
       // 锚点在 500、按钮 28px、间距 8px → 起点 464；100 步 × 4px = 400px → 64。
       // 耗尽上限后停在 464 - 400，而不是视口左缘；隐藏唯一入口不是可接受的兜底。
       expect(shell!.style.left, '耗尽上限后停在 464 - 400，而不是视口左缘').toBe('64px')
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -555,7 +632,8 @@ describe('dock fallback（空白会话入口）', () => {
       hit.reset()
       act(() => { window.dispatchEvent(new Event('resize')) })
       expect(hit.hits(), '看不见的入口不该在 resize 上做命中测试走查').toBe(0)
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -575,13 +653,21 @@ describe('dock fallback（空白会话入口）', () => {
       hit.reset()
       // 宿主角落控件跟着窗口挪了位置（开合右栏、侧栏宽度变化都会改变它的 rect）。
       anchor.getBoundingClientRect = () => ({
-        x: 400, y: 10, left: 400, top: 10, width: 28, height: 28, right: 428, bottom: 38,
+        x: 400,
+        y: 10,
+        left: 400,
+        top: 10,
+        width: 28,
+        height: 28,
+        right: 428,
+        bottom: 38,
         toJSON: () => ({}),
       }) as DOMRect
       act(() => { window.dispatchEvent(new Event('resize')) })
       expect(hit.hits(), '渲染中的入口必须跟着 resize 重测').toBe(5)
       expect(shell!.style.left, '跟随新锚点重排').toBe('364px')
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()
@@ -607,7 +693,8 @@ describe('dock fallback（空白会话入口）', () => {
         document.querySelector('[data-dsh-dock-fallback]'),
         '会话头入口走了，下一次 resize 就得把备用入口补上',
       ).not.toBeNull()
-    } finally {
+    }
+    finally {
       unmount()
       hit.restore()
       anchor.remove()

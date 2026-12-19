@@ -1,3 +1,5 @@
+import type { CliResult } from '../../runtime/types.ts'
+import type { ClueErrorCategory } from '../../types.ts'
 /**
  * Map a failed gh run to S1's fixed error categories (S3).
  *
@@ -7,8 +9,7 @@
  * failures, and its output never contains raw stdout/stderr, headers, tokens
  * or account data — only a category and a fixed, user-renderable message.
  */
-import { ClueError, type ClueErrorCategory } from '../../types.ts'
-import type { CliResult } from '../../runtime/types.ts'
+import { ClueError } from '../../types.ts'
 
 /** One GraphQL error entry (structured fields only). */
 export interface GithubGraphqlError {
@@ -21,23 +22,24 @@ const ARCHIVED_PATTERN = /archiv/i
 /** Primary/secondary rate limiting; checked before the generic 403 bucket. */
 const RATE_LIMIT_PATTERN = /rate.?limit|abuse detection/i
 /** Sign-in / expired-token failures. */
-const AUTH_PATTERN = /(?:to get started with github cli|gh auth login|not logged in|bad credentials|authentication|unauthorized|http 401|401 unauthorized)/i
+const AUTH_PATTERN = /to get started with github cli|gh auth login|not logged in|bad credentials|authentication|unauthorized|http 401|401 unauthorized/i
 /** Not-found / invisible-resource failures. */
-const NOT_FOUND_PATTERN = /(?:not found|http 404|could not resolve|does not exist)/i
+const NOT_FOUND_PATTERN = /not found|http 404|could not resolve|does not exist/i
 /** Permission / policy failures. */
-const FORBIDDEN_PATTERN = /(?:forbidden|http 403|not accessible|must have .* rights|insufficient scopes?)/i
+const FORBIDDEN_PATTERN = /forbidden|http 403|not accessible|must have .* rights|insufficient scopes?/i
 /**
  * A CLI that is too old for a required flag/command. S2's version probe
  * normally rejects those before a call, but a misreporting/forked binary must
  * still surface as an incompatible dependency instead of a generic failure.
  */
-const UNKNOWN_FLAG_PATTERN = /(?:unknown (?:flag|option|command)|invalid option|unrecognized (?:flag|option|arguments?))/i
+const UNKNOWN_FLAG_PATTERN = /unknown (?:flag|option|command)|invalid option|unrecognized (?:flag|option|arguments?)/i
 
 /** Parse a JSON payload, returning undefined instead of throwing. */
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -52,13 +54,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * @param payload - a parsed gh response body.
  */
 export function graphqlErrorsOf(payload: unknown): GithubGraphqlError[] {
-  if (!isRecord(payload) || !Array.isArray(payload.errors)) return []
+  if (!isRecord(payload) || !Array.isArray(payload.errors))
+    return []
   const errors: GithubGraphqlError[] = []
   for (const entry of payload.errors) {
-    if (!isRecord(entry)) continue
+    if (!isRecord(entry))
+      continue
     errors.push({
-      ...(typeof entry.type === 'string' ? { type: entry.type } : {}),
-      ...(typeof entry.message === 'string' ? { message: entry.message } : {}),
+      ...(typeof entry.type === 'string'
+        ? { type: entry.type }
+        : {}),
+      ...(typeof entry.message === 'string'
+        ? { message: entry.message }
+        : {}),
     })
   }
   return errors
@@ -66,9 +74,12 @@ export function graphqlErrorsOf(payload: unknown): GithubGraphqlError[] {
 
 /** The REST-style HTTP status of a gh error body (`status` is a string). */
 function httpStatusOf(payload: unknown): number | undefined {
-  if (!isRecord(payload) || typeof payload.status !== 'string') return undefined
+  if (!isRecord(payload) || typeof payload.status !== 'string')
+    return undefined
   const status = Number(payload.status)
-  return Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined
+  return Number.isInteger(status) && status >= 100 && status <= 599
+    ? status
+    : undefined
 }
 
 /** The fixed category/message of one provider failure. */

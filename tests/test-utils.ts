@@ -14,7 +14,8 @@
  * render, SSR renders, module-scoped container state) keep their own mounts.
  */
 import type { ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import type { Root } from 'react-dom/client'
+import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
 
 /**

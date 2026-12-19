@@ -10,7 +10,8 @@ export function mountStyles(): () => void {
   const nodes = new Map<string, HTMLStyleElement>()
   let disposed = false
   const mount: StyleMount = (id, css) => {
-    if (disposed || nodes.has(id) || typeof document === 'undefined') return
+    if (disposed || nodes.has(id) || typeof document === 'undefined')
+      return
     const style = document.createElement('style')
     style.dataset.plugin = id.slice(0, id.lastIndexOf('/'))
     style.dataset.pluginCss = id
@@ -22,7 +23,8 @@ export function mountStyles(): () => void {
   coreStyles.forEach((css, id) => mount(id, css))
   return () => {
     disposed = true
-    if (activeMount === mount) activeMount = undefined
+    if (activeMount === mount)
+      activeMount = undefined
     nodes.forEach(style => style.remove())
     nodes.clear()
   }

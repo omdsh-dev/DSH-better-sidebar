@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { DiffFile, FoldSegment } from '../../src/client/diff/rows.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The git fold expansion path: DiffFiles forwards a resolveFold loader to
@@ -7,14 +12,12 @@
  * loader stay inert markers — the pre-fix behavior for op diffs.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { DiffFiles } from '../../src/client/diff/DiffFiles.tsx'
-import { DiffRows } from '../../src/client/diff/DiffRows.tsx'
-import { buildDiffSegments, diffLines, type DiffFile, type FoldSegment } from '../../src/client/diff/rows.ts'
+import { DiffFiles } from '../../src/client/diff/diff-files.tsx'
+import { DiffRows } from '../../src/client/diff/diff-rows.tsx'
+import { buildDiffSegments, diffLines } from '../../src/client/diff/rows.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // A git-shaped two-hunk patch: the gap between the hunks (old/new lines
@@ -41,7 +44,7 @@ const hiddenRows = Array.from({ length: 10 }, (_, i) => ({
 
 afterEach(() => { document.body.innerHTML = '' })
 
-describe('DiffFiles on-demand fold expansion', () => {
+describe('diffFiles on-demand fold expansion', () => {
   it('renders syntax tokens across inline changes without duplicate React keys', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const container = document.createElement('div')
@@ -52,7 +55,8 @@ describe('DiffFiles on-demand fold expansion', () => {
       expect(container.textContent).toContain('"old"')
       expect(container.textContent).toContain('"new"')
       expect(error.mock.calls.flat().join(' ')).not.toContain('same key')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       error.mockRestore()
     }
@@ -88,7 +92,8 @@ describe('DiffFiles on-demand fold expansion', () => {
       await act(async () => { collapsed!.click() })
       expect(container.textContent).toContain('ctx-5')
       expect(resolveFold).toHaveBeenCalledOnce()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -108,7 +113,8 @@ describe('DiffFiles on-demand fold expansion', () => {
       expect(container.textContent).not.toContain('ctx-5')
       // jsdom's navigator.language is en-US → the en copy.
       expect(container.textContent).toContain('Context unavailable')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -123,7 +129,8 @@ describe('DiffFiles on-demand fold expansion', () => {
       expect(container.querySelector('[data-expandable]')).toBeNull()
       // The quiet marker still shows the hidden line count.
       expect(container.textContent).toContain('10 lines')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -151,7 +158,8 @@ describe('DiffFiles on-demand fold expansion', () => {
       const expanded = container.querySelector<HTMLElement>('[data-expandable="true"]')
       await act(async () => { expanded!.click() })
       expect(container.textContent).not.toContain('j')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -163,14 +171,18 @@ describe('DiffFiles on-demand fold expansion', () => {
  * bounded plain preview (2K folded / 20K expanded) instead of the full text.
  * Normal long lines keep the old full-text rendering.
  */
-describe('DiffRows long-line budget', () => {
-  const mount = (text: string): { container: HTMLElement; root: Root } => {
+describe('diffRows long-line budget', () => {
+  const mount = (text: string): { container: HTMLElement, root: Root } => {
     // A punctuation-heavy minified line: with lang 'js' it also exercises
     // diffBlockEntries' cross-line scan on the over-budget row.
-    const segments = [{
-      kind: 'hunk' as const,
-      rows: [{ kind: 'add' as const, newLine: 1, text }],
-    }]
+    const segments = [
+      {
+        kind: 'hunk' as const,
+        rows: [
+          { kind: 'add' as const, newLine: 1, text },
+        ],
+      },
+    ]
     const container = document.createElement('div')
     document.body.append(container)
     const root: Root = createRoot(container)
@@ -179,7 +191,7 @@ describe('DiffRows long-line budget', () => {
   }
 
   it('bounds an over-budget row while folded, then bounds it again when expanded', () => {
-    const long = '{' + '"k":1,'.repeat(12_000) + '}'
+    const long = `{${'"k":1,'.repeat(12_000)}}`
     const { container, root } = mount(long)
     try {
       const row = container.querySelector<HTMLElement>('[data-folded="true"]')
@@ -195,7 +207,8 @@ describe('DiffRows long-line budget', () => {
       expect(container.textContent!.length).toBeGreaterThan(20_000)
       expect(container.textContent!.length).toBeLessThan(21_000)
       expect(container.textContent).not.toContain(long)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -208,7 +221,8 @@ describe('DiffRows long-line budget', () => {
       expect(container.querySelector('[data-folded="true"]')).not.toBeNull()
       expect(container.textContent).toContain(text)
       expect(container.textContent).not.toContain('…')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }

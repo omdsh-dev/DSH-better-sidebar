@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * In-page CLIENT ENTRY REPLACEMENT ("plugin reload") — the deployment-level
  * guard for the `dsh-better-sidebar:files` orphaned-tab-type bug.
@@ -26,8 +27,8 @@
 import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
 /** Workspace the sidebar renders against (created by this lane's seeding). */
 const WORKSPACE_PATH = process.env.DSH_E2E_WORKSPACE ?? join(tmpdir(), 'dsh-e2e-workspace')
@@ -55,7 +56,9 @@ test.beforeAll(async () => {
   writeFileSync(join(WORKSPACE_PATH, SEEDED_FILE), 'hello from the reload lane\n')
   api = await createHostApi()
   const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(
-    api, 'workspace.create', { path: WORKSPACE_PATH },
+    api,
+    'workspace.create',
+    { path: WORKSPACE_PATH },
   )
   await hostRpc(api, 'session.create', { workspaceId: workspace.value.workspace.workspaceId })
 })
@@ -72,7 +75,8 @@ test('the native tab types survive an in-page client entry replacement', async (
   }
   const consoleErrors: string[] = []
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error')
+      consoleErrors.push(message.text())
   })
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })

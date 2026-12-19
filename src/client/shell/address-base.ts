@@ -34,10 +34,12 @@ import type { Context } from '../../shared/context-types.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
 
 export function addressBaseOf(ctx: Context, sessionId: string | undefined): string | undefined {
-  if (sessionId === undefined) return undefined
+  if (sessionId === undefined)
+    return undefined
   try {
     return ctx.sessions?.list?.getSnapshot?.()?.byId?.[sessionId]?.cwd
-  } catch {
+  }
+  catch {
     // A context without the session list (or with a broken one) keeps the
     // caller's own cwd; the address is no worse than before this helper.
     return undefined
@@ -78,10 +80,15 @@ export function addressBaseOf(ctx: Context, sessionId: string | undefined): stri
  */
 export function resolveAddressPath(base: string | undefined, path: string): string {
   const windows = base !== undefined && base.includes('\\')
-  const resolved = resolveSidebarPath(base, windows ? stripSlashedDrive(path) : path)
-  if (!windows) return resolved
+  const resolved = resolveSidebarPath(base, windows
+    ? stripSlashedDrive(path)
+    : path)
+  if (!windows)
+    return resolved
   const folded = resolved.replace(/[/\\]+/g, '\\')
-  return /^[\\/]{2}/.test(resolved) ? `\\\\${folded.replace(/^\\+/, '')}` : folded
+  return /^[\\/]{2}/.test(resolved)
+    ? `\\\\${folded.replace(/^\\+/, '')}`
+    : folded
 }
 
 /**
@@ -94,5 +101,5 @@ export function resolveAddressPath(base: string | undefined, path: string): stri
  * @returns The path with that separator run removed, or path itself.
  */
 function stripSlashedDrive(path: string): string {
-  return path.replace(/^[\\/]+([A-Za-z]:[\\/])/, '$1')
+  return path.replace(/^[\\/]+([A-Z]:[\\/])/i, '$1')
 }

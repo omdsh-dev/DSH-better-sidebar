@@ -27,19 +27,25 @@
 
 /** The pieces of a `dsh web` launch URL the lanes need. */
 export interface LaunchUrl {
-  /** Scheme + host + port — the base for URL construction (a token URL would
-   *  corrupt path concatenation). */
+  /**
+   * Scheme + host + port — the base for URL construction (a token URL would
+   *  corrupt path concatenation).
+   */
   origin: string
-  /** The URL as printed (token query included) — the correct page.goto
-   *  target; navigating it performs the token→cookie exchange. */
+  /**
+   * The URL as printed (token query included) — the correct page.goto
+   *  target; navigating it performs the token→cookie exchange.
+   */
   pageUrl: string
   /** The one-time launch token. */
   token: string
 }
 
-/** Split a `dsh web` launch URL (`/?token=` — every supported host prints
+/**
+ * Split a `dsh web` launch URL (`/?token=` — every supported host prints
  *  one) into the pieces the lanes address. Throws without a token: a bare
- *  origin is a pre-0.1.2-alpha host this plugin no longer supports. */
+ *  origin is a pre-0.1.2-alpha host this plugin no longer supports.
+ */
 export function parseLaunchUrl(raw: string): LaunchUrl {
   const url = new URL(raw)
   const token = url.searchParams.get('token')
@@ -49,9 +55,11 @@ export function parseLaunchUrl(raw: string): LaunchUrl {
   return { origin: url.origin, pageUrl: raw, token }
 }
 
-/** Page navigation URL with extra query stamps (e.g. desktop-shell URL
+/**
+ * Page navigation URL with extra query stamps (e.g. desktop-shell URL
  *  parameters) merged in — never naively append `?...` to a token URL (a
- *  double `?` breaks both params). The token survives the merge. */
+ *  double `?` breaks both params). The token survives the merge.
+ */
 export function pageUrlWith(raw: string, extra: Record<string, string>): string {
   const url = new URL(raw)
   for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value)
@@ -64,18 +72,22 @@ export interface RpcAttempt {
   path: string
   /** Envelope `method` string — must equal the endpoint the path selects. */
   method: string
-  /** Envelope `payload` — `{ args }` keyed by the controller parameter name
-   *  (the gateway rejects any other payload shape). */
+  /**
+   * Envelope `payload` — `{ args }` keyed by the controller parameter name
+   *  (the gateway rejects any other payload shape).
+   */
   payload: Record<string, unknown>
 }
 
-/** The args key per host method: the 0.1.2-alpha Remote controllers key the
+/**
+ * The args key per host method: the 0.1.2-alpha Remote controllers key the
  *  args object by the TypeScript PARAMETER name, not by the endpoint's own
  *  naming — workspace/create and session/create declare a single `request`
  *  parameter, while session/list's unused parameter is literally named
  *  `_request` (and is NOT omissible: the typert gateway rejects `{}` and
  *  `{request:{}}` alike). Verified against live dsh-v0.1.2-alpha hosts:
- *  every other shape fails with `args fields do not match the descriptor`. */
+ *  every other shape fails with `args fields do not match the descriptor`.
+ */
 const RPC_ARGS_KEY: Record<string, string> = {
   'workspace.create': 'request',
   'session.create': 'request',
@@ -83,15 +95,23 @@ const RPC_ARGS_KEY: Record<string, string> = {
   'session.prompt': 'request',
 }
 
-/** Build one host RPC request (method in dot form, e.g.
+/**
+ * Build one host RPC request (method in dot form, e.g.
  *  `'workspace.create'`). Throws for methods without a known args key: the
  *  wrapper is per-parameter, so an unverified shape must fail loudly at
- *  build time instead of as a confusing gateway error mid-lane. */
+ *  build time instead of as a confusing gateway error mid-lane.
+ */
 export function rpcAttempt(method: string, args: Record<string, unknown>): RpcAttempt {
   const key = RPC_ARGS_KEY[method]
   if (key === undefined) {
     throw new Error(`host-protocol: no args key for ${JSON.stringify(method)} — verify the parameter name on the host and extend RPC_ARGS_KEY`)
   }
   const endpoint = method.split('.').join('/')
-  return { path: `/api/${endpoint}`, method: endpoint, payload: { args: { [key]: args } } }
+  return {
+    path: `/api/${endpoint}`,
+    method: endpoint,
+    payload: {
+      args: { [key]: args },
+    },
+  }
 }

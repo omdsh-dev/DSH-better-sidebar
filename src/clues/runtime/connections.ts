@@ -1,3 +1,16 @@
+import type { JsonValue } from '../types.ts'
+import type {
+  ClueConnectionDefinition,
+  ConnectionAction,
+  ConnectionAdapterContext,
+  ConnectionAuthorizationPrompt,
+  ConnectionAuthorizationState,
+  ConnectionConfigurationState,
+  ConnectionConnectInput,
+  ConnectionInspection,
+  ConnectionStatusProjection,
+  RuntimeErrorInfo,
+} from './types.ts'
 /**
  * The S2 connection runtime.
  *
@@ -33,19 +46,6 @@
  *   settings page.
  */
 import { ClueError, isClueError } from '../types.ts'
-import type { JsonValue } from '../types.ts'
-import type {
-  ClueConnectionDefinition,
-  ConnectionAction,
-  ConnectionAdapterContext,
-  ConnectionAuthorizationPrompt,
-  ConnectionAuthorizationState,
-  ConnectionConfigurationState,
-  ConnectionConnectInput,
-  ConnectionInspection,
-  ConnectionStatusProjection,
-  RuntimeErrorInfo,
-} from './types.ts'
 
 /** Default lifetime of one in-flight authorization attempt (device codes expire sooner). */
 export const DEFAULT_AUTHORIZATION_TTL_MS = 10 * 60 * 1000
@@ -90,15 +90,15 @@ interface ObservationRecord {
 
 /** The connection runtime face consumed by `ClueRuntime` and source adapters. */
 export interface ConnectionsRuntime {
-  register(definition: ClueConnectionDefinition): () => void
-  getDefinition(connectionId: string): ClueConnectionDefinition | undefined
-  getDefinitions(): readonly ClueConnectionDefinition[]
-  status(connectionId?: string, options?: { readonly signal?: AbortSignal }): Promise<readonly ConnectionStatusProjection[]>
-  connect(connectionId: string, options?: ConnectionConnectInput): Promise<ConnectionStatusProjection>
-  poll(connectionId: string, options?: { readonly signal?: AbortSignal }): Promise<ConnectionStatusProjection>
-  cancel(connectionId: string, options?: { readonly signal?: AbortSignal }): Promise<ConnectionStatusProjection>
-  report(connectionId: string, inspection: ConnectionInspection): void
-  dispose(): void
+  register: (definition: ClueConnectionDefinition) => () => void
+  getDefinition: (connectionId: string) => ClueConnectionDefinition | undefined
+  getDefinitions: () => readonly ClueConnectionDefinition[]
+  status: (connectionId?: string, options?: { readonly signal?: AbortSignal }) => Promise<readonly ConnectionStatusProjection[]>
+  connect: (connectionId: string, options?: ConnectionConnectInput) => Promise<ConnectionStatusProjection>
+  poll: (connectionId: string, options?: { readonly signal?: AbortSignal }) => Promise<ConnectionStatusProjection>
+  cancel: (connectionId: string, options?: { readonly signal?: AbortSignal }) => Promise<ConnectionStatusProjection>
+  report: (connectionId: string, inspection: ConnectionInspection) => void
+  dispose: () => void
 }
 
 /** Whether an optional signal has been aborted (opaque to TS narrowing). */
@@ -111,7 +111,8 @@ function isAborted(signal: AbortSignal | undefined): boolean {
  * shared adapter flow (another view may still be waiting for it).
  */
 function waitForConnect<T>(shared: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  if (signal === undefined) return shared
+  if (signal === undefined)
+    return shared
   if (signal.aborted) {
     return Promise.reject(new ClueError('cancelled', 'the connection request was cancelled'))
   }
@@ -121,11 +122,11 @@ function waitForConnect<T>(shared: Promise<T>, signal: AbortSignal | undefined):
     }
     signal.addEventListener('abort', onAbort, { once: true })
     shared.then(
-      value => {
+      (value) => {
         signal.removeEventListener('abort', onAbort)
         resolvePromise(value)
       },
-      error => {
+      (error) => {
         signal.removeEventListener('abort', onAbort)
         rejectPromise(error)
       },
@@ -133,7 +134,12 @@ function waitForConnect<T>(shared: Promise<T>, signal: AbortSignal | undefined):
   })
 }
 
-const CONFIGURATION_STATES: ReadonlySet<string> = new Set(['unknown', 'missing', 'ready', 'not-required'])
+const CONFIGURATION_STATES: ReadonlySet<string> = new Set([
+  'unknown',
+  'missing',
+  'ready',
+  'not-required',
+])
 const AUTHORIZATION_STATES: ReadonlySet<string> = new Set([
   'unknown',
   'not-authorized',
@@ -143,46 +149,71 @@ const AUTHORIZATION_STATES: ReadonlySet<string> = new Set([
   'denied',
   'scope-insufficient',
 ])
-const CREDENTIAL_OWNERS: ReadonlySet<string> = new Set(['host-credentials', 'tool', 'mcp', 'none'])
+const CREDENTIAL_OWNERS: ReadonlySet<string> = new Set([
+  'host-credentials',
+  'tool',
+  'mcp',
+  'none',
+])
 
 function mergeInspection(
   previous: ConnectionInspection | undefined,
   next: ConnectionInspection,
 ): ConnectionInspection {
-  if (previous === undefined) return next
+  if (previous === undefined)
+    return next
   return {
     ...previous,
     ...next,
-    ...(next.account === undefined && previous.account !== undefined ? { account: previous.account } : {}),
-    ...(next.capabilities === undefined && previous.capabilities !== undefined ? { capabilities: previous.capabilities } : {}),
+    ...(next.account === undefined && previous.account !== undefined
+      ? { account: previous.account }
+      : {}),
+    ...(next.capabilities === undefined && previous.capabilities !== undefined
+      ? { capabilities: previous.capabilities }
+      : {}),
     ...(next.detail === undefined && next.authorization !== 'ready' && previous.detail !== undefined
-      ? { detail: previous.detail } : {}),
+      ? { detail: previous.detail }
+      : {}),
   }
 }
 
 /** Normalize one adapter observation; unknown enum values degrade to unknown. */
 function normalizeInspection(value: ConnectionInspection | undefined): ConnectionInspection | undefined {
-  if (value === undefined || value === null || typeof value !== 'object') return undefined
-  const configuration = CONFIGURATION_STATES.has(value.configuration) ? value.configuration : 'unknown'
-  const authorization = AUTHORIZATION_STATES.has(value.authorization) ? value.authorization : 'unknown'
+  if (value === undefined || value === null || typeof value !== 'object')
+    return undefined
+  const configuration = CONFIGURATION_STATES.has(value.configuration)
+    ? value.configuration
+    : 'unknown'
+  const authorization = AUTHORIZATION_STATES.has(value.authorization)
+    ? value.authorization
+    : 'unknown'
   return {
     configuration: configuration as ConnectionConfigurationState,
     authorization: authorization as ConnectionAuthorizationState,
-    ...(typeof value.account === 'string' && value.account !== '' ? { account: value.account } : {}),
-    ...(Array.isArray(value.capabilities)
-      ? { capabilities: value.capabilities.filter((entry): entry is string => typeof entry === 'string') }
+    ...(typeof value.account === 'string' && value.account !== ''
+      ? { account: value.account }
       : {}),
-    ...(typeof value.detail === 'string' && value.detail !== '' ? { detail: value.detail } : {}),
+    ...(Array.isArray(value.capabilities)
+      ? {
+          capabilities: value.capabilities.filter((entry): entry is string => typeof entry === 'string'),
+        }
+      : {}),
+    ...(typeof value.detail === 'string' && value.detail !== ''
+      ? { detail: value.detail }
+      : {}),
   }
 }
 
 /** Sanitized adapter failure (never carries a raw response body or token). */
 function normalizeConnectionError(error: unknown, what: string): RuntimeErrorInfo {
-  if (isClueError(error)) return { category: error.category, message: error.message }
+  if (isClueError(error))
+    return { category: error.category, message: error.message }
   const name = (error as { name?: unknown } | null)?.name
   if (name === 'AbortError' || name === 'TimeoutError') {
     return {
-      category: name === 'TimeoutError' ? 'timeout' : 'cancelled',
+      category: name === 'TimeoutError'
+        ? 'timeout'
+        : 'cancelled',
       message: `the connection ${what} was cancelled`,
     }
   }
@@ -203,16 +234,26 @@ function copyPrompt(
     ? undefined
     : raw.qr as Record<string, unknown>
   return {
-    ...(typeof raw.verificationUrl === 'string' ? { verificationUrl: raw.verificationUrl } : {}),
-    ...(typeof raw.userCode === 'string' ? { userCode: raw.userCode } : {}),
+    ...(typeof raw.verificationUrl === 'string'
+      ? { verificationUrl: raw.verificationUrl }
+      : {}),
+    ...(typeof raw.userCode === 'string'
+      ? { userCode: raw.userCode }
+      : {}),
     expiresAt: typeof raw.expiresAt === 'string' && raw.expiresAt !== ''
       ? raw.expiresAt
       : new Date(fallbackExpiresAt).toISOString(),
     ...(typeof raw.pollAfterMs === 'number' && Number.isFinite(raw.pollAfterMs)
       ? { pollAfterMs: raw.pollAfterMs }
       : {}),
-    ...(typeof raw.instructions === 'string' ? { instructions: raw.instructions } : {}),
-    ...(qr === undefined || typeof qr.uri !== 'string' ? {} : { qr: { uri: qr.uri } }),
+    ...(typeof raw.instructions === 'string'
+      ? { instructions: raw.instructions }
+      : {}),
+    ...(qr === undefined || typeof qr.uri !== 'string'
+      ? {}
+      : {
+          qr: { uri: qr.uri },
+        }),
   }
 }
 
@@ -220,7 +261,8 @@ function copyPrompt(
 function promptExpiry(prompt: ConnectionAuthorizationPrompt | undefined, fallback: number): number {
   if (prompt?.expiresAt !== undefined) {
     const parsed = Date.parse(prompt.expiresAt)
-    if (Number.isFinite(parsed)) return parsed
+    if (Number.isFinite(parsed))
+      return parsed
   }
   return fallback
 }
@@ -230,35 +272,52 @@ function actionFor(
   configuration: ConnectionConfigurationState,
   authorization: ConnectionAuthorizationState,
 ): ConnectionAction {
-  if (configuration === 'missing') return 'configure'
-  if (authorization === 'not-authorized') return 'connect'
-  if (authorization === 'unknown' && configuration === 'ready') return 'connect'
-  if (authorization === 'expired' || authorization === 'denied') return 'reconnect'
-  if (authorization === 'scope-insufficient') return 'grant-scope'
+  if (configuration === 'missing')
+    return 'configure'
+  if (authorization === 'not-authorized')
+    return 'connect'
+  if (authorization === 'unknown' && configuration === 'ready')
+    return 'connect'
+  if (authorization === 'expired' || authorization === 'denied')
+    return 'reconnect'
+  if (authorization === 'scope-insufficient')
+    return 'grant-scope'
   return 'none'
 }
 
 /** Validate selections before either the API or an adapter can start a flow. */
 export function validateConnectionCapabilities(definition: ClueConnectionDefinition | undefined, value: unknown): readonly string[] | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value) || value.length === 0 || value.length > 16
     || Array.from(value).some(item => typeof item !== 'string' || item.trim() === '' || item.length > 100)) {
     throw new ClueError('invalid-request', 'capabilities must contain between 1 and 16 capability names')
   }
-  if (definition === undefined) throw new ClueError('not-found', 'the connection is not registered')
+  if (definition === undefined)
+    throw new ClueError('not-found', 'the connection is not registered')
   const choices = definition.selectableCapabilities
   if (choices === undefined || value.some(item => !choices.includes(item))) {
     throw new ClueError('invalid-request', 'the connection does not support one or more selected permissions')
   }
-  return [...new Set(value as string[])]
+  return [
+    ...new Set(value as string[]),
+  ]
 }
 
 /** Deep-enough copy of a trusted definition. */
 function copyDefinition(definition: ClueConnectionDefinition): ClueConnectionDefinition {
   return {
     ...definition,
-    ...(definition.capabilities === undefined ? {} : { capabilities: [...definition.capabilities] }),
-    ...(definition.selectableCapabilities === undefined ? {} : { selectableCapabilities: [...definition.selectableCapabilities] }),
+    ...(definition.capabilities === undefined
+      ? {}
+      : {
+          capabilities: [...definition.capabilities],
+        }),
+    ...(definition.selectableCapabilities === undefined
+      ? {}
+      : {
+          selectableCapabilities: [...definition.selectableCapabilities],
+        }),
   }
 }
 
@@ -282,9 +341,11 @@ function validateDefinition(definition: ClueConnectionDefinition): void {
   if (definition.selectableCapabilities !== undefined && (
     !Array.isArray(definition.selectableCapabilities) || definition.selectableCapabilities.length > 16
     || definition.selectableCapabilities.some(value => typeof value !== 'string' || value.trim() === '' || !definition.capabilities?.includes(value))
-  )) throw new Error(`[clues] connection "${definition.connectionId}" has invalid selectable capabilities`)
+  )) {
+    throw new Error(`[clues] connection "${definition.connectionId}" has invalid selectable capabilities`)
+  }
   if (typeof definition.inspect !== 'function') {
-    throw new Error(`[clues] connection "${definition.connectionId}" needs an inspect function`)
+    throw new TypeError(`[clues] connection "${definition.connectionId}" needs an inspect function`)
   }
 }
 
@@ -317,10 +378,13 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     definition: ClueConnectionDefinition,
     signal: AbortSignal | undefined,
   ): ConnectionAdapterContext => ({
-    ...(signal === undefined ? {} : { signal }),
+    ...(signal === undefined
+      ? {}
+      : { signal }),
     now: iso,
     async resolveCredential(ref: string): Promise<string | undefined> {
-      if (options.resolveCredential === undefined) return undefined
+      if (options.resolveCredential === undefined)
+        return undefined
       return await options.resolveCredential(ref)
     },
     report(inspection: ConnectionInspection): void {
@@ -337,7 +401,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
 
   const activeSession = (connectionId: string): AuthorizationSession | undefined => {
     const session = sessions.get(connectionId)
-    if (session === undefined) return undefined
+    if (session === undefined)
+      return undefined
     if (session.expiresAt <= now()) {
       sessions.delete(connectionId)
       return undefined
@@ -358,7 +423,9 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
   ): ConnectionStatusProjection => {
     const inspection = observation?.inspection
     const configuration = inspection?.configuration
-      ?? (definition.configuration === 'not-required' ? 'not-required' : 'unknown')
+      ?? (definition.configuration === 'not-required'
+        ? 'not-required'
+        : 'unknown')
     let authorization = inspection?.authorization ?? 'unknown'
     let prompt: ConnectionAuthorizationPrompt | undefined
     if (extras.session !== undefined) {
@@ -366,11 +433,13 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
       if (extras.session.prompt !== undefined) {
         prompt = copyPrompt(extras.session.prompt, extras.session.expiresAt)
       }
-    } else if (extras.authorizing === true) {
+    }
+    else if (extras.authorizing === true) {
       // The adapter has not answered yet: the flow is in progress but there is
       // no human prompt/attempt handle to show.
       authorization = 'authorizing'
-    } else if (
+    }
+    else if (
       extras.expired === true
       && authorization !== 'ready'
       && authorization !== 'denied'
@@ -382,8 +451,14 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     // adapter confirms `ready` they are not available, so do not advertise
     // them as if the user were already authorized.
     const declared = inspection?.capabilities
-      ?? (definition.selectableCapabilities !== undefined ? [] : [...(definition.capabilities ?? [])])
-    const capabilities = authorization === 'ready' ? declared : []
+      ?? (definition.selectableCapabilities !== undefined
+        ? []
+        : [
+            ...(definition.capabilities ?? []),
+          ])
+    const capabilities = authorization === 'ready'
+      ? declared
+      : []
     return {
       connectionId: definition.connectionId,
       name: definition.name,
@@ -392,20 +467,38 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
       authorization,
       credentialOwner: definition.credentialOwner,
       capabilities,
-      ...(inspection?.capabilities === undefined ? {} : { grantedCapabilities: [...inspection.capabilities] }),
-      ...(definition.selectableCapabilities === undefined ? {} : {
-        availableCapabilities: [...(definition.capabilities ?? [])],
-        selectableCapabilities: [...definition.selectableCapabilities],
-      }),
-      ...(inspection?.account === undefined ? {} : { account: inspection.account }),
-      ...(inspection?.detail === undefined ? {} : { detail: inspection.detail }),
+      ...(inspection?.capabilities === undefined
+        ? {}
+        : {
+            grantedCapabilities: [...inspection.capabilities],
+          }),
+      ...(definition.selectableCapabilities === undefined
+        ? {}
+        : {
+            availableCapabilities: [
+              ...(definition.capabilities ?? []),
+            ],
+            selectableCapabilities: [...definition.selectableCapabilities],
+          }),
+      ...(inspection?.account === undefined
+        ? {}
+        : { account: inspection.account }),
+      ...(inspection?.detail === undefined
+        ? {}
+        : { detail: inspection.detail }),
       action: actionFor(configuration, authorization),
-      ...(prompt === undefined ? {} : { prompt }),
+      ...(prompt === undefined
+        ? {}
+        : { prompt }),
       // Only a real observation (inspect / connect / poll / report) carries a
       // checked-at timestamp; projecting an authorizing attempt or a synthesized
       // cancellation must not fake a fresh check.
-      ...(observation?.checkedAt === undefined ? {} : { lastCheckedAt: observation.checkedAt }),
-      ...(extras.error === undefined ? {} : { error: extras.error }),
+      ...(observation?.checkedAt === undefined
+        ? {}
+        : { lastCheckedAt: observation.checkedAt }),
+      ...(extras.error === undefined
+        ? {}
+        : { error: extras.error }),
     }
   }
 
@@ -416,7 +509,9 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
       return project(definition, observations.get(definition.connectionId), { session })
     }
     return project(definition, observations.get(definition.connectionId), {
-      ...(attempts.has(definition.connectionId) ? { authorizing: true } : {}),
+      ...(attempts.has(definition.connectionId)
+        ? { authorizing: true }
+        : {}),
     })
   }
 
@@ -425,7 +520,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     definition: ClueConnectionDefinition,
     signal: AbortSignal | undefined,
   ): Promise<ConnectionStatusProjection> => {
-    if (isAborted(signal)) throw new ClueError('cancelled', 'the connection status request was cancelled')
+    if (isAborted(signal))
+      throw new ClueError('cancelled', 'the connection status request was cancelled')
     const hadSession = sessions.has(definition.connectionId)
     const session = activeSession(definition.connectionId)
     const sessionExpired = hadSession && session === undefined
@@ -442,7 +538,11 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     let observation = observations.get(definition.connectionId)
     let error: RuntimeErrorInfo | undefined
     try {
-      const observed = await definition.inspect({ ...(signal === undefined ? {} : { signal }) }, adapterContext(definition, signal))
+      const observed = await definition.inspect({
+        ...(signal === undefined
+          ? {}
+          : { signal }),
+      }, adapterContext(definition, signal))
       const normalized = normalizeInspection(observed)
       if (normalized !== undefined) {
         observation = {
@@ -451,13 +551,19 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         }
         observations.set(definition.connectionId, observation)
       }
-    } catch (caught) {
-      if (isAborted(signal)) throw new ClueError('cancelled', 'the connection status request was cancelled')
+    }
+    catch (caught) {
+      if (isAborted(signal))
+        throw new ClueError('cancelled', 'the connection status request was cancelled')
       error = normalizeConnectionError(caught, 'status check')
     }
     return project(definition, observation, {
-      ...(error === undefined ? {} : { error }),
-      ...(sessionExpired ? { expired: true } : {}),
+      ...(error === undefined
+        ? {}
+        : { error }),
+      ...(sessionExpired
+        ? { expired: true }
+        : {}),
     })
   }
 
@@ -465,10 +571,15 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     connectionId?: string,
     statusOptions: { readonly signal?: AbortSignal } = {},
   ): Promise<readonly ConnectionStatusProjection[]> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     const targets = connectionId === undefined
-      ? [...definitions.values()]
-      : [requireDefinition(connectionId)]
+      ? [
+          ...definitions.values(),
+        ]
+      : [
+          requireDefinition(connectionId),
+        ]
     const rows: ConnectionStatusProjection[] = []
     for (const definition of targets) rows.push(await statusOne(definition, statusOptions.signal))
     return rows
@@ -478,10 +589,12 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     connectionId: string,
     connectOptions: ConnectionConnectInput = {},
   ): Promise<ConnectionStatusProjection> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     const definition = requireDefinition(connectionId)
     const selected = validateConnectionCapabilities(definition, connectOptions.capabilities)
-    if (isAborted(connectOptions.signal)) throw new ClueError('cancelled', 'the connection request was cancelled')
+    if (isAborted(connectOptions.signal))
+      throw new ClueError('cancelled', 'the connection request was cancelled')
     const existing = activeSession(connectionId)
     if (existing !== undefined) {
       // Repeated clicks share the SAME attempt; they must not start a second
@@ -501,7 +614,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     const controller = new AbortController()
     const callerSignal = connectOptions.signal
     const onCallerAbort = (): void => controller.abort()
-    if (callerSignal !== undefined) callerSignal.addEventListener('abort', onCallerAbort, { once: true })
+    if (callerSignal !== undefined)
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true })
     const attempt: ConnectAttempt = {
       controller,
       promise: Promise.resolve() as unknown as Promise<ConnectionStatusProjection>,
@@ -515,15 +629,23 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         let result
         try {
           result = await connectAdapter(
-            { signal: controller.signal, ...(selected === undefined ? {} : { capabilities: selected }) },
+            {
+              signal: controller.signal,
+              ...(selected === undefined
+                ? {}
+                : { capabilities: selected }),
+            },
             adapterContext(definition, controller.signal),
           )
-        } catch (caught) {
-          if (controller.signal.aborted) throw new ClueError('cancelled', 'the connection request was cancelled')
+        }
+        catch (caught) {
+          if (controller.signal.aborted)
+            throw new ClueError('cancelled', 'the connection request was cancelled')
           const info = normalizeConnectionError(caught, 'authorization start')
           throw new ClueError(info.category, info.message)
         }
-        if (controller.signal.aborted) throw new ClueError('cancelled', 'the connection request was cancelled')
+        if (controller.signal.aborted)
+          throw new ClueError('cancelled', 'the connection request was cancelled')
         if (attempts.get(connectionId) !== attempt) {
           // cancel() removed this attempt while the adapter was still running:
           // never publish a session for it afterwards.
@@ -540,7 +662,9 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         const inspection = observation?.inspection
         const configuration = observed?.configuration
           ?? inspection?.configuration
-          ?? (definition.configuration === 'not-required' ? 'not-required' : 'unknown')
+          ?? (definition.configuration === 'not-required'
+            ? 'not-required'
+            : 'unknown')
         // Configuration comes first: a missing application configuration never
         // leaves the projection in an authorizing state.
         if (definition.configuration === 'required' && configuration === 'missing') {
@@ -550,9 +674,14 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
           ? undefined
           : copyPrompt(result.prompt, now() + defaultTtl)
         const authorizationId = result.authorizationId
-          ?? (prompt === undefined ? undefined : newId())
-        if (authorizationId === undefined) return project(definition, observation)
-        const expiresAt = prompt === undefined ? now() + defaultTtl : promptExpiry(prompt, now() + defaultTtl)
+          ?? (prompt === undefined
+            ? undefined
+            : newId())
+        if (authorizationId === undefined)
+          return project(definition, observation)
+        const expiresAt = prompt === undefined
+          ? now() + defaultTtl
+          : promptExpiry(prompt, now() + defaultTtl)
         if (prompt !== undefined && expiresAt <= now()) {
           // The adapter handed out an already-expired human prompt. Never enter
           // `authorizing` for an attempt the user cannot complete.
@@ -560,8 +689,12 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         }
         const session: AuthorizationSession = {
           authorizationId,
-          ...(result.state === undefined ? {} : { state: result.state }),
-          ...(prompt === undefined ? {} : { prompt }),
+          ...(result.state === undefined
+            ? {}
+            : { state: result.state }),
+          ...(prompt === undefined
+            ? {}
+            : { prompt }),
           expiresAt,
         }
         if (attempts.get(connectionId) !== attempt) {
@@ -569,9 +702,11 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         }
         sessions.set(connectionId, session)
         return project(definition, observation, { session })
-      } finally {
+      }
+      finally {
         callerSignal?.removeEventListener('abort', onCallerAbort)
-        if (attempts.get(connectionId) === attempt) attempts.delete(connectionId)
+        if (attempts.get(connectionId) === attempt)
+          attempts.delete(connectionId)
       }
     }
     attempt.promise = run()
@@ -582,7 +717,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     connectionId: string,
     pollOptions: { readonly signal?: AbortSignal } = {},
   ): Promise<ConnectionStatusProjection> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     const definition = requireDefinition(connectionId)
     const session = sessions.get(connectionId)
     if (session === undefined) {
@@ -597,9 +733,11 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
       // statusOne only inspects; it never starts another authorization flow.
       return await statusOne(definition, pollOptions.signal)
     }
-    if (isAborted(pollOptions.signal)) throw new ClueError('cancelled', 'the authorization poll was cancelled')
+    if (isAborted(pollOptions.signal))
+      throw new ClueError('cancelled', 'the authorization poll was cancelled')
     if (session.expiresAt <= now()) {
-      if (sessions.get(connectionId) === session) sessions.delete(connectionId)
+      if (sessions.get(connectionId) === session)
+        sessions.delete(connectionId)
       // Expiry is a terminal fact of this attempt; the next explicit status
       // request may inspect again, but the poll itself never retries.
       return project(definition, observations.get(connectionId), { expired: true })
@@ -612,20 +750,30 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     try {
       result = await pollAdapter({
         authorizationId: session.authorizationId,
-        ...(session.state === undefined ? {} : { state: session.state }),
-        ...(session.prompt === undefined ? {} : { prompt: session.prompt }),
-        ...(pollOptions.signal === undefined ? {} : { signal: pollOptions.signal }),
+        ...(session.state === undefined
+          ? {}
+          : { state: session.state }),
+        ...(session.prompt === undefined
+          ? {}
+          : { prompt: session.prompt }),
+        ...(pollOptions.signal === undefined
+          ? {}
+          : { signal: pollOptions.signal }),
       }, adapterContext(definition, pollOptions.signal))
-    } catch (caught) {
-      if (isAborted(pollOptions.signal)) throw new ClueError('cancelled', 'the authorization poll was cancelled')
+    }
+    catch (caught) {
+      if (isAborted(pollOptions.signal))
+        throw new ClueError('cancelled', 'the authorization poll was cancelled')
       const info = normalizeConnectionError(caught, 'authorization poll')
       throw new ClueError(info.category, info.message)
     }
-    if (isAborted(pollOptions.signal)) throw new ClueError('cancelled', 'the authorization poll was cancelled')
+    if (isAborted(pollOptions.signal))
+      throw new ClueError('cancelled', 'the authorization poll was cancelled')
     // The attempt may have been cancelled, completed or replaced while the
     // adapter was polling. A stale answer must never write its observation,
     // prompt or completion into the current state.
-    if (sessions.get(connectionId) !== session) return currentProjection(definition)
+    if (sessions.get(connectionId) !== session)
+      return currentProjection(definition)
     const observed = normalizeInspection(result.inspection)
     if (observed !== undefined) {
       observations.set(connectionId, {
@@ -633,16 +781,20 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         checkedAt: iso(),
       })
     }
-    if (result.prompt !== undefined) session.prompt = copyPrompt(result.prompt, session.expiresAt)
+    if (result.prompt !== undefined)
+      session.prompt = copyPrompt(result.prompt, session.expiresAt)
     const authorization = observed?.authorization
     const terminal = result.complete === true
       || authorization === 'ready'
       || authorization === 'denied'
       || authorization === 'expired'
       || authorization === 'scope-insufficient'
-    if (terminal) sessions.delete(connectionId)
+    if (terminal)
+      sessions.delete(connectionId)
     return project(definition, observations.get(connectionId), {
-      ...(terminal ? {} : { session }),
+      ...(terminal
+        ? {}
+        : { session }),
     })
   }
 
@@ -650,7 +802,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     connectionId: string,
     cancelOptions: { readonly signal?: AbortSignal } = {},
   ): Promise<ConnectionStatusProjection> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     const definition = requireDefinition(connectionId)
     const pending = attempts.get(connectionId)
     const initialSession = sessions.get(connectionId)
@@ -671,16 +824,22 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
         try {
           await definition.cancel({
             authorizationId: session.authorizationId,
-            ...(session.state === undefined ? {} : { state: session.state }),
-            ...(cancelOptions.signal === undefined ? {} : { signal: cancelOptions.signal }),
+            ...(session.state === undefined
+              ? {}
+              : { state: session.state }),
+            ...(cancelOptions.signal === undefined
+              ? {}
+              : { signal: cancelOptions.signal }),
           }, adapterContext(definition, cancelOptions.signal))
-        } catch (caught) {
+        }
+        catch (caught) {
           error = normalizeConnectionError(caught, 'authorization cancellation')
         }
       }
       // A concurrent connect may have replaced the attempt while the adapter
       // was cancelling: delete only THIS session, never a newer one.
-      if (sessions.get(connectionId) === session) sessions.delete(connectionId)
+      if (sessions.get(connectionId) === session)
+        sessions.delete(connectionId)
     }
     if (error !== undefined) {
       throw new ClueError(error.category, error.message)
@@ -692,11 +851,14 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     if (observation === undefined) {
       observations.set(connectionId, {
         inspection: {
-          configuration: definition.configuration === 'not-required' ? 'not-required' : 'unknown',
+          configuration: definition.configuration === 'not-required'
+            ? 'not-required'
+            : 'unknown',
           authorization: 'not-authorized',
         },
       })
-    } else if (
+    }
+    else if (
       observation.inspection.authorization === 'unknown'
       || observation.inspection.authorization === 'authorizing'
     ) {
@@ -710,7 +872,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
 
   return {
     register(definition: ClueConnectionDefinition): () => void {
-      if (disposed) throw new Error('[clues] cannot register a connection on a disposed runtime')
+      if (disposed)
+        throw new Error('[clues] cannot register a connection on a disposed runtime')
       validateDefinition(definition)
       if (definitions.has(definition.connectionId)) {
         throw new Error(`[clues] connection "${definition.connectionId}" is already registered`)
@@ -718,7 +881,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
       const stored = copyDefinition(definition)
       definitions.set(stored.connectionId, stored)
       return () => {
-        if (definitions.get(stored.connectionId) !== stored) return
+        if (definitions.get(stored.connectionId) !== stored)
+          return
         definitions.delete(stored.connectionId)
         sessions.delete(stored.connectionId)
         observations.delete(stored.connectionId)
@@ -731,10 +895,14 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     },
     getDefinition(connectionId: string): ClueConnectionDefinition | undefined {
       const definition = definitions.get(connectionId)
-      return definition === undefined ? undefined : copyDefinition(definition)
+      return definition === undefined
+        ? undefined
+        : copyDefinition(definition)
     },
     getDefinitions(): readonly ClueConnectionDefinition[] {
-      return [...definitions.values()].map(copyDefinition)
+      return [
+        ...definitions.values(),
+      ].map(copyDefinition)
     },
     status,
     connect,
@@ -743,7 +911,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
     report(connectionId: string, inspection: ConnectionInspection): void {
       requireDefinition(connectionId)
       const normalized = normalizeInspection(inspection)
-      if (normalized === undefined) return
+      if (normalized === undefined)
+        return
       observations.set(connectionId, {
         inspection: mergeInspection(observations.get(connectionId)?.inspection, normalized),
         checkedAt: iso(),
@@ -768,7 +937,8 @@ export function createConnectionsRuntime(options: ConnectionsRuntimeOptions = {}
       }
     },
     dispose(): void {
-      if (disposed) return
+      if (disposed)
+        return
       disposed = true
       for (const pending of attempts.values()) pending.controller.abort()
       attempts.clear()

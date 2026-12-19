@@ -29,7 +29,9 @@ export function directSubagentCount(
   let count = 0
   for (const summary of Object.values(byId)) {
     if (summary.origin === 'subagent' && summary.parentId === sessionId
-      && !isSideThreadSummary(summary)) count += 1
+      && !isSideThreadSummary(summary)) {
+      count += 1
+    }
   }
   return count
 }

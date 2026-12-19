@@ -35,8 +35,10 @@ export interface UsePollingOptions {
    * flight, ever, so a slow host never sees request storms.
    */
   mode?: 'fixed-interval' | 'self-scheduling'
-  /** Run one task immediately when the poller (re)starts, before the first
-   * scheduled tick. */
+  /**
+   * Run one task immediately when the poller (re)starts, before the first
+   * scheduled tick.
+   */
   immediate?: boolean
 }
 
@@ -46,25 +48,31 @@ export function usePolling(
   { intervalMs, mode = 'fixed-interval', immediate = false }: UsePollingOptions,
 ): void {
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled)
+      return
     const controller = new AbortController()
     if (mode === 'self-scheduling') {
       let disposed = false
       let timer: number | undefined
       const tick = async (): Promise<void> => {
-        if (disposed) return
+        if (disposed)
+          return
         try {
           await task(controller.signal)
-        } catch {
+        }
+        catch {
           // A failed poll keeps the last view; the next tick retries.
         }
-        if (!disposed) timer = window.setTimeout(() => { void tick() }, intervalMs)
+        if (!disposed)
+          timer = window.setTimeout(() => { void tick() }, intervalMs)
       }
-      if (immediate) void tick()
+      if (immediate)
+        void tick()
       else timer = window.setTimeout(() => { void tick() }, intervalMs)
       return () => {
         disposed = true
-        if (timer !== undefined) window.clearTimeout(timer)
+        if (timer !== undefined)
+          window.clearTimeout(timer)
         controller.abort()
       }
     }
@@ -72,12 +80,19 @@ export function usePolling(
       // A failed tick keeps the last view; the next tick retries.
       task(controller.signal).catch(() => {})
     }
-    if (immediate) run()
+    if (immediate)
+      run()
     const timer = window.setInterval(run, intervalMs)
     return () => {
       window.clearInterval(timer)
       controller.abort()
     }
     // Option primitives only: a churned options object must not restart the loop.
-  }, [enabled, task, intervalMs, mode, immediate])
+  }, [
+    enabled,
+    task,
+    intervalMs,
+    mode,
+    immediate,
+  ])
 }

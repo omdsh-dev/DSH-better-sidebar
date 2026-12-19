@@ -1,3 +1,4 @@
+import type { HtmlPart } from '../../src/client/editor/markdown-html.ts'
 /**
  * markdown-html splitter spec: the pure lifting of raw-HTML runs out of the
  * markdown stream (fence-aware), the tag-balance part analysis (unclosed
@@ -9,23 +10,30 @@ import {
   analyzeHtmlSegment,
   analyzeMarkdownHtml,
   collectReferenceDefinitions,
+
   splitHtmlBlocks,
-  type HtmlPart,
 } from '../../src/client/editor/markdown-html.ts'
 
 /** Structural view of parts: html parts as [html <text>], opens/closes by kind. */
 function shape(parts: readonly HtmlPart[]): string[] {
-  return parts.map((part) => part.kind === 'html'
+  return parts.map(part => part.kind === 'html'
     ? `html(${part.html})`
     : part.kind === 'open'
-      ? `open(${part.tag}${part.attrs.trim() !== '' ? ` ${part.attrs.trim()}` : ''})`
+      ? `open(${part.tag}${part.attrs.trim() !== ''
+        ? ` ${part.attrs.trim()}`
+        : ''})`
       : `close(${part.tag})`)
 }
 
 describe('splitHtmlBlocks', () => {
   it('returns one markdown segment for plain markdown (no HTML)', () => {
     const text = '# Title\n\nsome **markdown**\n\n- a\n- b\n'
-    expect(splitHtmlBlocks(text)).toEqual([{ kind: 'markdown', text: text.replace(/\n$/, '') }])
+    expect(splitHtmlBlocks(text)).toEqual([
+      {
+        kind: 'markdown',
+        text: text.replace(/\n$/, ''),
+      },
+    ])
   })
 
   it('lifts a balanced block-tag run out of the markdown stream', () => {
@@ -98,7 +106,9 @@ describe('splitHtmlBlocks', () => {
 
   it('keeps an unterminated fence as markdown (CommonMark recovery)', () => {
     const segments = splitHtmlBlocks('```\n<div>x</div>')
-    expect(segments).toEqual([{ kind: 'markdown', text: '```\n<div>x</div>' }])
+    expect(segments).toEqual([
+      { kind: 'markdown', text: '```\n<div>x</div>' },
+    ])
   })
 
   it('keeps the README details shape as three segments', () => {
@@ -112,7 +122,7 @@ describe('splitHtmlBlocks', () => {
       '',
       '</details>',
     ].join('\n'))
-    expect(segments.map((segment) => segment.kind)).toEqual(['html', 'markdown', 'html'])
+    expect(segments.map(segment => segment.kind)).toEqual(['html', 'markdown', 'html'])
     expect(segments[0]).toEqual({ kind: 'html', text: '<details>\n<summary><b>更新</b></summary>' })
     expect(segments[2]).toEqual({ kind: 'html', text: '</details>' })
   })
@@ -202,7 +212,7 @@ describe('collectReferenceDefinitions + analyzeMarkdownHtml', () => {
       '# Release checklist',
       '',
       '```powershell',
-      "$target = 'appsettings.json'",
+      '$target = \'appsettings.json\'',
       '[System.IO.File]::WriteAllText($target, $raw, (New-Object System.Text.UTF8Encoding($false)))',
       '```',
       '',
@@ -212,7 +222,13 @@ describe('collectReferenceDefinitions + analyzeMarkdownHtml', () => {
   })
 
   it('ignores definition-shaped lines inside tilde fences and unclosed fences', () => {
-    const closed = analyzeMarkdownHtml(['~~~text', '[a]: ./a.png', '~~~', '', '[b]: ./b.png'].join('\n'))
+    const closed = analyzeMarkdownHtml([
+      '~~~text',
+      '[a]: ./a.png',
+      '~~~',
+      '',
+      '[b]: ./b.png',
+    ].join('\n'))
     expect(closed.referenceDefinitions).toBe('[b]: ./b.png')
     expect(analyzeMarkdownHtml(['```text', '[a]: ./a.png'].join('\n')).referenceDefinitions).toBe('')
   })

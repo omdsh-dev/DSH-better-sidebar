@@ -37,8 +37,20 @@ describe('win32 URL opener chain on the real spawn path', () => {
     // The injected names only replace the executables; the SHAPE under test is
     // the production one (an unskipped URL goes to `start` first).
     expect(urlCommands('vscode://file/C:/a.ts', 'win32')).toEqual([
-      { command: 'cmd.exe', args: ['/d', '/c', 'start', '', 'vscode://file/C:/a.ts'] },
-      { command: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', 'vscode://file/C:/a.ts'] },
+      {
+        command: 'cmd.exe',
+        args: [
+          '/d',
+          '/c',
+          'start',
+          '',
+          'vscode://file/C:/a.ts',
+        ],
+      },
+      {
+        command: 'rundll32.exe',
+        args: ['url.dll,FileProtocolHandler', 'vscode://file/C:/a.ts'],
+      },
     ])
   })
 

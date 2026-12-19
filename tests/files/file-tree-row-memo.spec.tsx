@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree row memoization (the tree's performance contract): rows are
  * `React.memo` components fed stable callbacks and per-row booleans, so an
@@ -6,14 +11,11 @@
  * component, so counting its calls counts the rows that re-rendered.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import type { BetterSidebarService } from '../../src/client/service.ts'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so any copy is English.
@@ -24,12 +26,16 @@ beforeAll(() => {
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'sub', path: '/tmp/sub', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-        { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
-        { name: 'c.ts', path: '/tmp/c.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'sub', path: '/tmp/sub', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+          { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
+          { name: 'c.ts', path: '/tmp/c.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
     // every row plain (its arrival must not defeat the memo bail-out either).
@@ -86,15 +92,23 @@ async function mountTree(): Promise<Harness> {
 
 /** One tree row by its displayed name. */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
 function fireDragOver(el: Element): void {
   const event = new Event('dragover', { bubbles: true, cancelable: true })
-  Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], dropEffect: '' } })
+  Object.defineProperty(event, 'dataTransfer', {
+    value: {
+      types: ['Files'],
+      dropEffect: '',
+    },
+  })
   act(() => { el.dispatchEvent(event) })
 }
 
@@ -106,7 +120,7 @@ afterEach(() => {
   folderIcons.length = 0
 })
 
-describe('FileTree row memoization', () => {
+describe('fileTree row memoization', () => {
   it('re-renders only the toggled row on a Ctrl+click selection change', async () => {
     harness = await mountTree()
     fileIcons.length = 0

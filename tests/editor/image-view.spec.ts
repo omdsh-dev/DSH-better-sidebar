@@ -4,12 +4,12 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  OVERSCROLL_RATIO,
-  PIXEL_GRID_MIN_SCALE,
   clamp,
   clampTransform,
   fitTransform,
   formatZoom,
+  OVERSCROLL_RATIO,
+  PIXEL_GRID_MIN_SCALE,
   quantizeZoom,
   zoomAt,
 } from '../../src/client/builtins/image-view.ts'

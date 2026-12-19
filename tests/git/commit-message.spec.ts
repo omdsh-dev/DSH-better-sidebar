@@ -31,7 +31,17 @@ describe('parseModelRoute', () => {
   })
 
   it('rejects anything that cannot form a route (the caller falls back)', () => {
-    for (const value of [undefined, null, '', '   ', 'deepseek', '/model', 'provider/', 42, {}]) {
+    for (const value of [
+      undefined,
+      null,
+      '',
+      '   ',
+      'deepseek',
+      '/model',
+      'provider/',
+      42,
+      {},
+    ]) {
       expect(parseModelRoute(value), String(value)).toBeUndefined()
     }
   })
@@ -79,8 +89,15 @@ describe('buildCommitPrompt', () => {
 
 describe('collectModelRoutes', () => {
   /** One `request/header` event as the session log carries it. */
-  function header(provider: string, model: string): { type: string; data: unknown } {
-    return { type: 'request/header', data: { header: { config: { provider, model } } } }
+  function header(provider: string, model: string): { type: string, data: unknown } {
+    return {
+      type: 'request/header',
+      data: {
+        header: {
+          config: { provider, model },
+        },
+      },
+    }
   }
 
   it('collects the routes a session actually used, newest first and de-duplicated', () => {
@@ -100,7 +117,10 @@ describe('collectModelRoutes', () => {
     const events = [
       header('p1', 'm1'),
       { type: 'request/header', data: {} },
-      { type: 'request/header', data: { header: {} } },
+      {
+        type: 'request/header',
+        data: { header: {} },
+      },
       header('p2', 'm2'),
       header('p3', 'm3'),
     ]
@@ -110,21 +130,46 @@ describe('collectModelRoutes', () => {
 })
 
 describe('lowestReasoningEffortOf', () => {
-  const effort = (id: string): { id: string; name: string } => ({ id, name: id })
+  const effort = (id: string): { id: string, name: string } => ({ id, name: id })
 
   it('picks the cheapest advertised level, whatever the adapter order', () => {
-    expect(lowestReasoningEffortOf([effort('high'), effort('off'), effort('max')])).toBe('off')
-    expect(lowestReasoningEffortOf([effort('high'), effort('low')])).toBe('low')
-    expect(lowestReasoningEffortOf([effort('medium'), effort('minimal')])).toBe('minimal')
+    expect(lowestReasoningEffortOf([
+      effort('high'),
+      effort('off'),
+      effort('max'),
+    ])).toBe('off')
+    expect(lowestReasoningEffortOf([
+      effort('high'),
+      effort('low'),
+    ])).toBe('low')
+    expect(lowestReasoningEffortOf([
+      effort('medium'),
+      effort('minimal'),
+    ])).toBe('minimal')
   })
 
   it('never lets an unknown id outrank a known one, and falls back to the first entry', () => {
-    expect(lowestReasoningEffortOf([effort('turbo'), effort('high')])).toBe('high')
-    expect(lowestReasoningEffortOf([effort('turbo'), effort('brisk')])).toBe('turbo')
+    expect(lowestReasoningEffortOf([
+      effort('turbo'),
+      effort('high'),
+    ])).toBe('high')
+    expect(lowestReasoningEffortOf([
+      effort('turbo'),
+      effort('brisk'),
+    ])).toBe('turbo')
   })
 
   it('reports "no effort" for a model that advertises none', () => {
-    for (const value of [undefined, null, [], 'off', [{}], [{ id: '' }]]) {
+    for (const value of [
+      undefined,
+      null,
+      [],
+      'off',
+      [{}],
+      [
+        { id: '' },
+      ],
+    ]) {
       expect(lowestReasoningEffortOf(value), JSON.stringify(value)).toBeUndefined()
     }
   })
@@ -136,7 +181,14 @@ describe('catalog reads (unknown harness shapes)', () => {
       .toEqual({ provider: 'deepseek', label: 'DeepSeek' })
     // A differently-named registration must not become an empty route.
     expect(providerEntryOf({ id: 'openai' })).toEqual({ provider: 'openai', label: 'openai' })
-    for (const value of [undefined, null, '', 42, {}, { name: 'no route' }]) {
+    for (const value of [
+      undefined,
+      null,
+      '',
+      42,
+      {},
+      { name: 'no route' },
+    ]) {
       expect(providerEntryOf(value), String(value)).toBeUndefined()
     }
   })
@@ -153,7 +205,13 @@ describe('catalog reads (unknown harness shapes)', () => {
   it('reads the harness default selection, or nothing', () => {
     expect(defaultRouteOf({ provider: 'deepseek', model: 'deepseek-chat' }))
       .toEqual({ provider: 'deepseek', model: 'deepseek-chat' })
-    for (const value of [undefined, null, {}, { provider: 'deepseek' }, { model: 'm' }]) {
+    for (const value of [
+      undefined,
+      null,
+      {},
+      { provider: 'deepseek' },
+      { model: 'm' },
+    ]) {
       expect(defaultRouteOf(value), String(value)).toBeUndefined()
     }
   })

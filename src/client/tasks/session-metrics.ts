@@ -51,12 +51,17 @@ export function totalTokens(usage: SidebarTokenUsage): number {
  * @param now - the clock the caller's render is pinned to.
  */
 export function elapsedMs(timing: SidebarSubagentTiming | undefined, now: number): number | undefined {
-  if (timing === undefined) return undefined
-  const active = timing.active === undefined ? 0 : Math.max(0, now - timing.active.since)
+  if (timing === undefined)
+    return undefined
+  const active = timing.active === undefined
+    ? 0
+    : Math.max(0, now - timing.active.since)
   const total = timing.settledMs + active
   // 0 means "no closed turn and no open one" — the projection's init state,
   // which is indistinguishable from "this session never worked". Show nothing.
-  return total > 0 ? total : undefined
+  return total > 0
+    ? total
+    : undefined
 }
 
 /**
@@ -75,20 +80,31 @@ export function sessionMetrics(
   for (const [sessionId, snapshot] of Object.entries(projections ?? {})) {
     const usage = snapshot.values.tokenUsage
     const timing = snapshot.values.subagentTiming
-    if (usage === undefined && timing === undefined) continue
+    if (usage === undefined && timing === undefined)
+      continue
     out[sessionId] = {
-      ...(usage === undefined ? {} : { usage }),
-      ...(timing === undefined ? {} : { timing }),
+      ...(usage === undefined
+        ? {}
+        : { usage }),
+      ...(timing === undefined
+        ? {}
+        : { timing }),
     }
   }
   return out
 }
 
-/** Compact token count the way the main conversation prints usage
- *  (517 / 12.2K / 1.2M — the host's own formatter is not exported). */
+/**
+ * Compact token count the way the main conversation prints usage
+ *  (517 / 12.2K / 1.2M — the host's own formatter is not exported).
+ */
 export function formatTokens(n: number): string {
-  const scaled = (v: number): string => (v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10))
-  if (n < 1_000) return String(n)
-  if (n < 1_000_000) return `${scaled(n / 1_000)}K`
+  const scaled = (v: number): string => (v >= 100
+    ? String(Math.round(v))
+    : String(Math.round(v * 10) / 10))
+  if (n < 1_000)
+    return String(n)
+  if (n < 1_000_000)
+    return `${scaled(n / 1_000)}K`
   return `${scaled(n / 1_000_000)}M`
 }

@@ -1,3 +1,4 @@
+import type { SidebarJobStatus, SidebarJobView, SidebarSessionSummary } from '../../src/shared/context-types.ts'
 /**
  * Pure-helper tests for the Tasks page's background-job presentation:
  * tree-membership, ordering, status mapping, and the auto-open trigger's
@@ -8,12 +9,11 @@ import {
   detectNewJob,
   formatJobDuration,
   isJobLive,
-  orderJobs,
   jobDotState,
   jobStatusLabel,
+  orderJobs,
   treeSessionIds,
 } from '../../src/client/tasks/subagent-jobs.ts'
-import type { SidebarSessionSummary, SidebarJobStatus, SidebarJobView } from '../../src/shared/context-types.ts'
 
 /** The translator stub: renders duration templates like the real locale copy. */
 const templates: Record<string, string> = {
@@ -21,7 +21,7 @@ const templates: Record<string, string> = {
   jobDurationMinutes: '{minutes}分{seconds}秒',
   jobDurationHours: '{hours}小时{minutes}分',
 }
-const t = (key: string, params?: Record<string, string | number>): string => {
+function t(key: string, params?: Record<string, string | number>): string {
   let text = templates[key] ?? key
   if (params !== undefined) {
     for (const [name, value] of Object.entries(params)) text = text.replaceAll(`{${name}}`, String(value))
@@ -34,7 +34,14 @@ function summary(id: string, over: Partial<SidebarSessionSummary> = {}): Sidebar
 }
 
 function job(id: string, over: Partial<SidebarJobView> = {}): SidebarJobView {
-  return { id, kind: 'bash', label: `cmd ${id}`, status: 'running', startedAt: 1_000, ...over }
+  return {
+    id,
+    kind: 'bash',
+    label: `cmd ${id}`,
+    status: 'running',
+    startedAt: 1_000,
+    ...over,
+  }
 }
 
 describe('treeSessionIds', () => {
@@ -66,7 +73,13 @@ describe('orderJobs', () => {
     const row = (id: string, status: SidebarJobStatus, startedAt: number, finishedAt?: number) => ({
       ownerSessionId: 'root',
       ownerTitle: 'root',
-      job: job(id, { status, startedAt, ...(finishedAt !== undefined ? { finishedAt } : {}) }),
+      job: job(id, {
+        status,
+        startedAt,
+        ...(finishedAt !== undefined
+          ? { finishedAt }
+          : {}),
+      }),
     })
     const rows = [
       row('old-settled', 'completed', 1_000, 2_000),
@@ -74,7 +87,12 @@ describe('orderJobs', () => {
       row('new-settled', 'killed', 1_500, 1_800),
       row('live-1', 'stopping', 3_000),
     ]
-    expect(orderJobs(rows).map(r => r.job.id)).toEqual(['live-1', 'live-2', 'old-settled', 'new-settled'])
+    expect(orderJobs(rows).map(r => r.job.id)).toEqual([
+      'live-1',
+      'live-2',
+      'old-settled',
+      'new-settled',
+    ])
   })
 })
 
@@ -121,17 +139,37 @@ describe('detectNewJob', () => {
    */
   it('fires on EVERY job id the previous list lacked, and on nothing else', () => {
     // A new id appears (the first job, then another one alongside it).
-    expect(detectNewJob([], [job('bash-1')])).toBe(true)
-    expect(detectNewJob([job('bash-1')], [job('bash-1'), job('bash-2')])).toBe(true)
+    expect(detectNewJob([], [
+      job('bash-1'),
+    ])).toBe(true)
+    expect(detectNewJob([
+      job('bash-1'),
+    ], [
+      job('bash-1'),
+      job('bash-2'),
+    ])).toBe(true)
     // Settling only mutates status: same ids, no trigger.
     expect(detectNewJob(
-      [job('bash-1')],
-      [job('bash-1', { status: 'completed', finishedAt: 2_000 })],
+      [
+        job('bash-1'),
+      ],
+      [
+        job('bash-1', { status: 'completed', finishedAt: 2_000 }),
+      ],
     )).toBe(false)
     // Identical lists, and lists that only LOST a job (settled and dropped),
     // are not new work.
-    expect(detectNewJob([job('bash-1')], [job('bash-1')])).toBe(false)
-    expect(detectNewJob([job('bash-1'), job('bash-2')], [job('bash-2')])).toBe(false)
+    expect(detectNewJob([
+      job('bash-1'),
+    ], [
+      job('bash-1'),
+    ])).toBe(false)
+    expect(detectNewJob([
+      job('bash-1'),
+      job('bash-2'),
+    ], [
+      job('bash-2'),
+    ])).toBe(false)
     // The first frame of a fresh page is compared against itself by the caller
     // (prev stays undefined until a frame lands) — the helper's quiet case.
     expect(detectNewJob([], [])).toBe(false)
@@ -141,13 +179,25 @@ describe('detectNewJob', () => {
     const watchStart = 10_000
     // The page mounts while a job already runs: its id is new to the id-set
     // diff, but its start time predates the watch.
-    expect(detectNewJob([], [job('bash-1', { startedAt: 500 })], watchStart)).toBe(false)
+    expect(detectNewJob([], [
+      job('bash-1', { startedAt: 500 }),
+    ], watchStart)).toBe(false)
     // Work the agent starts after the watcher opened still triggers.
-    expect(detectNewJob([], [job('bash-1', { startedAt: 10_000 })], watchStart)).toBe(true)
-    expect(detectNewJob([], [job('bash-1', { startedAt: 12_000 })], watchStart)).toBe(true)
+    expect(detectNewJob([], [
+      job('bash-1', { startedAt: 10_000 }),
+    ], watchStart)).toBe(true)
+    expect(detectNewJob([], [
+      job('bash-1', { startedAt: 12_000 }),
+    ], watchStart)).toBe(true)
     // An already-seen id never triggers, however new its stamp.
-    expect(detectNewJob([job('bash-1')], [job('bash-1', { startedAt: 20_000 })], watchStart)).toBe(false)
+    expect(detectNewJob([
+      job('bash-1'),
+    ], [
+      job('bash-1', { startedAt: 20_000 }),
+    ], watchStart)).toBe(false)
     // Omitting the clock keeps the old id-set behaviour.
-    expect(detectNewJob([], [job('bash-1', { startedAt: 0 })])).toBe(true)
+    expect(detectNewJob([], [
+      job('bash-1', { startedAt: 0 }),
+    ])).toBe(true)
   })
 })

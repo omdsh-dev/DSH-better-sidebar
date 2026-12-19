@@ -5,7 +5,7 @@
  * dsh-file-trace plugin ships.
  */
 import { describe, expect, it } from 'vitest'
-import { langOfPath, tokenizeLine, scanLine, hasBlockComment } from '../../src/client/diff/highlight.ts'
+import { hasBlockComment, langOfPath, scanLine, tokenizeLine } from '../../src/client/diff/highlight.ts'
 
 describe('langOfPath: expanded suffixes', () => {
   it('maps the JS/TS module suffixes to their families', () => {

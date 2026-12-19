@@ -34,8 +34,10 @@ const FRAME_RENDER_TIMEOUT_MS = 30_000
 /** Guard against a hostile/broken payload being posted to the frame. */
 const MAX_DIAGRAM_SOURCE_LENGTH = 500_000
 
-/** mermaid rejected this diagram (syntax/unsupported feature). Only this
- * diagram falls back to its source; the frame stays healthy. */
+/**
+ * mermaid rejected this diagram (syntax/unsupported feature). Only this
+ * diagram falls back to its source; the frame stays healthy.
+ */
 export class MermaidDiagramError extends Error {
   constructor(message: string) {
     super(message)
@@ -43,8 +45,10 @@ export class MermaidDiagramError extends Error {
   }
 }
 
-/** The frame itself failed (load/handshake/timeout/protocol). Retry once, then
- * fail fast for the remaining diagrams on the page. */
+/**
+ * The frame itself failed (load/handshake/timeout/protocol). Retry once, then
+ * fail fast for the remaining diagrams on the page.
+ */
 export class MermaidFrameError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options)
@@ -60,9 +64,9 @@ interface PendingRender {
 }
 
 /** A validated answer from the frame. */
-export type FrameMessage =
-  | { kind: 'result'; id: number; svg: string }
-  | { kind: 'error'; id: number; message: string }
+export type FrameMessage
+  = | { kind: 'result', id: number, svg: string }
+    | { kind: 'error', id: number, message: string }
 
 /** The subset of MessageEvent the protocol needs (easy to unit-test). */
 export interface MessageEventLike {
@@ -80,8 +84,10 @@ let messageListenerInstalled = false
 /** Set once the frame failed to load twice: stop paying the timeout per diagram. */
 let frameUnavailable = false
 
-/** Test seam: jsdom cannot run the real frame asset, so specs replace the
- * renderer with a stub. `null` restores the real one. */
+/**
+ * Test seam: jsdom cannot run the real frame asset, so specs replace the
+ * renderer with a stub. `null` restores the real one.
+ */
 let testRenderer: ((code: string, theme: MermaidTheme) => Promise<string>) | null = null
 export function setMermaidFrameRendererForTests(
   renderer: ((code: string, theme: MermaidTheme) => Promise<string>) | null,
@@ -89,8 +95,10 @@ export function setMermaidFrameRendererForTests(
   testRenderer = renderer
 }
 
-/** Test seam for the frame layer itself: replaces the postMessage transport
- * while keeping `renderMermaidDiagram`'s error classification/retry/breaker. */
+/**
+ * Test seam for the frame layer itself: replaces the postMessage transport
+ * while keeping `renderMermaidDiagram`'s error classification/retry/breaker.
+ */
 let testTransport: ((code: string, theme: MermaidTheme) => Promise<string>) | null = null
 export function setMermaidFrameTransportForTests(
   transport: ((code: string, theme: MermaidTheme) => Promise<string>) | null,
@@ -99,8 +107,10 @@ export function setMermaidFrameTransportForTests(
   frameUnavailable = false
 }
 
-/** Restore the real frame and clear the breaker (module state persists across
- * specs in one vitest file). */
+/**
+ * Restore the real frame and clear the breaker (module state persists across
+ * specs in one vitest file).
+ */
 export function resetMermaidFrameForTests(): void {
   testRenderer = null
   testTransport = null
@@ -118,14 +128,21 @@ export function resetMermaidFrameForTests(): void {
  * @returns the validated message, or `null` when it must be ignored.
  */
 export function acceptFrameMessage(event: MessageEventLike, expectedWindow: Window | null): FrameMessage | null {
-  if (expectedWindow === null || event.source !== expectedWindow) return null
-  if (event.origin !== 'null' && event.origin !== '') return null
-  const data = event.data as { type?: unknown; id?: unknown; svg?: unknown; message?: unknown } | null
-  if (data === null || typeof data !== 'object') return null
-  if (data.type !== 'mermaid-result' && data.type !== 'mermaid-error') return null
-  if (typeof data.id !== 'number' || !Number.isInteger(data.id) || data.id <= 0) return null
+  if (expectedWindow === null || event.source !== expectedWindow)
+    return null
+  if (event.origin !== 'null' && event.origin !== '')
+    return null
+  const data = event.data as { type?: unknown, id?: unknown, svg?: unknown, message?: unknown } | null
+  if (data === null || typeof data !== 'object')
+    return null
+  if (data.type !== 'mermaid-result' && data.type !== 'mermaid-error')
+    return null
+  if (typeof data.id !== 'number' || !Number.isInteger(data.id) || data.id <= 0)
+    return null
   if (data.type === 'mermaid-result') {
-    return typeof data.svg === 'string' ? { kind: 'result', id: data.id, svg: data.svg } : null
+    return typeof data.svg === 'string'
+      ? { kind: 'result', id: data.id, svg: data.svg }
+      : null
   }
   return typeof data.message === 'string'
     ? { kind: 'error', id: data.id, message: data.message }
@@ -134,22 +151,28 @@ export function acceptFrameMessage(event: MessageEventLike, expectedWindow: Wind
 
 /** Route the frame's result/error messages to their pending render. */
 function installMessageListener(): void {
-  if (messageListenerInstalled) return
+  if (messageListenerInstalled)
+    return
   messageListenerInstalled = true
   window.addEventListener('message', (event: MessageEvent) => {
     const message = acceptFrameMessage(event, frame?.contentWindow ?? null)
-    if (message === null) return
+    if (message === null)
+      return
     const entry = pending.get(message.id)
-    if (entry === undefined) return
+    if (entry === undefined)
+      return
     pending.delete(message.id)
     window.clearTimeout(entry.timer)
-    if (message.kind === 'result') entry.resolve(message.svg)
+    if (message.kind === 'result')
+      entry.resolve(message.svg)
     else entry.reject(new MermaidDiagramError(message.message))
   })
 }
 
-/** Reject every in-flight render (frame replaced/disposed) instead of leaving
- * them to their timeouts. */
+/**
+ * Reject every in-flight render (frame replaced/disposed) instead of leaving
+ * them to their timeouts.
+ */
 function failPending(error: Error): void {
   for (const [id, entry] of pending) {
     pending.delete(id)
@@ -174,7 +197,8 @@ function disposeFrame(): void {
 
 /** Create the hidden frame and resolve once its protocol posted `ready`. */
 function ensureFrame(): Promise<void> {
-  if (frameReady !== null) return frameReady
+  if (frameReady !== null)
+    return frameReady
   installMessageListener()
   frameReady = new Promise<void>((resolve, reject) => {
     const iframe = document.createElement('iframe')
@@ -186,7 +210,8 @@ function ensureFrame(): Promise<void> {
     iframe.style.cssText = `position:fixed;left:-12000px;top:0;width:${FRAME_WIDTH}px;height:${FRAME_HEIGHT}px;border:0;visibility:hidden;pointer-events:none`
     let settled = false
     const settle = (error?: Error): void => {
-      if (settled) return
+      if (settled)
+        return
       settled = true
       window.removeEventListener('message', onReady)
       window.clearTimeout(timer)
@@ -198,10 +223,13 @@ function ensureFrame(): Promise<void> {
       resolve()
     }
     const onReady = (event: MessageEvent): void => {
-      if (event.source !== iframe.contentWindow) return
-      if (event.origin !== 'null' && event.origin !== '') return
+      if (event.source !== iframe.contentWindow)
+        return
+      if (event.origin !== 'null' && event.origin !== '')
+        return
       const data = event.data as { type?: unknown } | null
-      if (data !== null && typeof data === 'object' && data.type === 'mermaid-frame-ready') settle()
+      if (data !== null && typeof data === 'object' && data.type === 'mermaid-frame-ready')
+        settle()
     }
     const timer = window.setTimeout(() => {
       settle(new MermaidFrameError('mermaid frame did not become ready'))
@@ -219,7 +247,8 @@ function ensureFrame(): Promise<void> {
 async function renderInFrame(code: string, theme: MermaidTheme): Promise<string> {
   await ensureFrame()
   const target = frame?.contentWindow
-  if (target === null || target === undefined) throw new MermaidFrameError('mermaid frame disappeared')
+  if (target === null || target === undefined)
+    throw new MermaidFrameError('mermaid frame disappeared')
   const id = ++requestSeq
   return new Promise<string>((resolve, reject) => {
     const timer = window.setTimeout(() => {
@@ -227,7 +256,12 @@ async function renderInFrame(code: string, theme: MermaidTheme): Promise<string>
       reject(new MermaidFrameError('mermaid frame render timed out'))
     }, FRAME_RENDER_TIMEOUT_MS)
     pending.set(id, { resolve, reject, timer })
-    target.postMessage({ type: 'mermaid-render', id, code, theme }, '*')
+    target.postMessage({
+      type: 'mermaid-render',
+      id,
+      code,
+      theme,
+    }, '*')
   })
 }
 
@@ -243,27 +277,37 @@ async function renderInFrame(code: string, theme: MermaidTheme): Promise<string>
  * @returns the raw SVG markup (sanitized by the caller before injection).
  */
 export async function renderMermaidDiagram(code: string, theme: MermaidTheme): Promise<string> {
-  if (testRenderer !== null) return testRenderer(code, theme)
+  if (testRenderer !== null)
+    return testRenderer(code, theme)
   if (code.length > MAX_DIAGRAM_SOURCE_LENGTH) {
     throw new MermaidDiagramError(`diagram source is too large (${code.length} chars)`)
   }
-  if (frameUnavailable) throw new MermaidFrameError('mermaid rendering frame is unavailable')
+  if (frameUnavailable)
+    throw new MermaidFrameError('mermaid rendering frame is unavailable')
   const renderOnce = async (): Promise<string> => (
-    testTransport !== null ? testTransport(code, theme) : renderInFrame(code, theme)
+    testTransport !== null
+      ? testTransport(code, theme)
+      : renderInFrame(code, theme)
   )
   try {
     return await renderOnce()
-  } catch (firstError) {
+  }
+  catch (firstError) {
     // A bad diagram is not a broken frame: report it and leave the frame alone.
-    if (firstError instanceof MermaidDiagramError) throw firstError
+    if (firstError instanceof MermaidDiagramError)
+      throw firstError
     disposeFrame()
     try {
       return await renderOnce()
-    } catch (secondError) {
-      if (secondError instanceof MermaidDiagramError) throw secondError
+    }
+    catch (secondError) {
+      if (secondError instanceof MermaidDiagramError)
+        throw secondError
       frameUnavailable = true
       throw new MermaidFrameError(
-        `mermaid frame unavailable: ${secondError instanceof Error ? secondError.message : String(secondError)}`,
+        `mermaid frame unavailable: ${secondError instanceof Error
+          ? secondError.message
+          : String(secondError)}`,
         { cause: secondError },
       )
     }

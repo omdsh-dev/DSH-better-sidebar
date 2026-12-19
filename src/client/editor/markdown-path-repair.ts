@@ -20,7 +20,8 @@ export function isWindowsAbsolutePath(path: string): boolean {
  *   or contains more than eight punctuation positions.
  */
 export function markdownPathRepairCandidates(path: string): string[] {
-  if (!isWindowsAbsolutePath(path)) return []
+  if (!isWindowsAbsolutePath(path))
+    return []
 
   const isDrivePath = /^[A-Za-z]:[\\/]/u.test(path)
   const positions: number[] = []
@@ -30,19 +31,23 @@ export function markdownPathRepairCandidates(path: string): string[] {
       || (code >= 58 && code <= 64)
       || (code >= 91 && code <= 96)
       || (code >= 123 && code <= 126)
-    if (!punctuation || path[index] === '/' || path[index] === '\\' || (isDrivePath && index === 1)) continue
+    if (!punctuation || path[index] === '/' || path[index] === '\\' || (isDrivePath && index === 1))
+      continue
     positions.push(index)
-    if (positions.length > MAX_INSERTIONS) return []
+    if (positions.length > MAX_INSERTIONS)
+      return []
   }
 
-  if (positions.length === 0) return []
+  if (positions.length === 0)
+    return []
   const candidates: string[] = []
   for (let mask = 1; mask < 2 ** positions.length; mask += 1) {
     let candidate = ''
     let positionIndex = 0
     for (let index = 0; index < path.length; index += 1) {
       if (positions[positionIndex] === index) {
-        if ((mask & (1 << positionIndex)) !== 0) candidate += '\\'
+        if ((mask & (1 << positionIndex)) !== 0)
+          candidate += '\\'
         positionIndex += 1
       }
       candidate += path[index]

@@ -1,3 +1,5 @@
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
+import type { ProcessActivity } from '../../src/shared/process-activity.ts'
 /**
  * The ported main-agent process fold: category mapping, live-detail
  * extraction, and the range cut (`foldProcess`). These pin the parity claims
@@ -6,36 +8,59 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  PROCESS_DETAIL_MAX_CHARS,
-  PROCESS_TEXT_MAX_CHARS,
   activityOf,
   contentText,
   foldProcess,
   liveToolDetail,
-  type ProcessActivity,
+  PROCESS_DETAIL_MAX_CHARS,
+  PROCESS_TEXT_MAX_CHARS,
+
 } from '../../src/shared/process-activity.ts'
-import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One raw session event. */
-const entry = (type: string, data: Record<string, unknown>, seq = 0, time = 0): SidebarSessionEvent => ({
-  type, seq, time, data,
-})
+function entry(type: string, data: Record<string, unknown>, seq = 0, time = 0): SidebarSessionEvent {
+  return {
+    type,
+    seq,
+    time,
+    data,
+  }
+}
 
 /** A `tool/call` event. */
-const call = (callId: string, name: string, args = '{}', seq = 0, time = 0): SidebarSessionEvent =>
-  entry('tool/call', { callId, name, arguments: args }, seq, time)
+function call(callId: string, name: string, args = '{}', seq = 0, time = 0): SidebarSessionEvent {
+  return entry('tool/call', { callId, name, arguments: args }, seq, time)
+}
 
 /** A `tool/result` event paired by callId (0.1.7's tool-role message shape). */
-const result = (callId: string, seq = 0, time = 0): SidebarSessionEvent =>
-  entry('tool/result', { message: { source: { kind: 'tool', callId }, content: [{ type: 'text', text: 'ok' }] } }, seq, time)
+function result(callId: string, seq = 0, time = 0): SidebarSessionEvent {
+  return entry('tool/result', {
+    message: {
+      source: { kind: 'tool', callId },
+      content: [
+        { type: 'text', text: 'ok' },
+      ],
+    },
+  }, seq, time)
+}
 
 /** An assistant message carrying text and/or announced tool-call blocks. */
-const assistant = (content: unknown[], seq = 0, time = 0): SidebarSessionEvent =>
-  entry('assistant/message', { turn: 1, step: 1, message: { content } }, seq, time)
+function assistant(content: unknown[], seq = 0, time = 0): SidebarSessionEvent {
+  return entry('assistant/message', {
+    turn: 1,
+    step: 1,
+    message: { content },
+  }, seq, time)
+}
 
 /** A user message (a range boundary). */
-const user = (text = 'continue', seq = 0, time = 0): SidebarSessionEvent =>
-  entry('user/message', { content: [{ type: 'text', text }] }, seq, time)
+function user(text = 'continue', seq = 0, time = 0): SidebarSessionEvent {
+  return entry('user/message', {
+    content: [
+      { type: 'text', text },
+    ],
+  }, seq, time)
+}
 
 describe('process activity: the host category map, verbatim', () => {
   const cases: [string, ProcessActivity][] = [
@@ -81,9 +106,14 @@ describe('process activity: live tool detail', () => {
   })
 
   it('joins string arrays and reads the first question', () => {
-    expect(liveToolDetail('grep', JSON.stringify({ queries: ['one', 'two'] }))).toBe('one, two')
+    expect(liveToolDetail('grep', JSON.stringify({
+      queries: ['one', 'two'],
+    }))).toBe('one, two')
     expect(liveToolDetail('ask_user_question', JSON.stringify({
-      questions: [{ question: 'first?' }, { question: 'second?' }],
+      questions: [
+        { question: 'first?' },
+        { question: 'second?' },
+      ],
     }))).toBe('first?')
   })
 
@@ -105,8 +135,14 @@ describe('process activity: live tool detail', () => {
 
 describe('process activity: content text', () => {
   it('joins text blocks and ignores everything else', () => {
-    expect(contentText([{ type: 'text', text: 'hello' }, { type: 'tool-call', id: 'c' }])).toBe('hello')
-    expect(contentText([{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }])).toBe('a\nb')
+    expect(contentText([
+      { type: 'text', text: 'hello' },
+      { type: 'tool-call', id: 'c' },
+    ])).toBe('hello')
+    expect(contentText([
+      { type: 'text', text: 'a' },
+      { type: 'text', text: 'b' },
+    ])).toBe('a\nb')
     expect(contentText(undefined)).toBeUndefined()
     expect(contentText('nope')).toBeUndefined()
   })
@@ -114,7 +150,9 @@ describe('process activity: content text', () => {
 
 describe('process activity: the range fold', () => {
   it('returns an empty summary for an empty log', () => {
-    expect(foldProcess([], { live: true })).toEqual({ current: { counts: [], runningDetail: '' } })
+    expect(foldProcess([], { live: true })).toEqual({
+      current: { counts: [], runningDetail: '' },
+    })
   })
 
   it('counts distinct calls per category and ranks by count', () => {
@@ -124,7 +162,10 @@ describe('process activity: the range fold', () => {
       call('c2', 'read', '{"path":"b"}', 3, 12),
       call('c3', 'bash', '{"command":"ls"}', 4, 13),
     ], { live: true })
-    expect(fold.current.counts).toEqual([{ kind: 'read', count: 2 }, { kind: 'commands', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'read', count: 2 },
+      { kind: 'commands', count: 1 },
+    ])
   })
 
   it('breaks count ties by first appearance', () => {
@@ -132,7 +173,10 @@ describe('process activity: the range fold', () => {
       call('c1', 'bash', '{}', 1, 1),
       call('c2', 'read', '{}', 2, 2),
     ], { live: true })
-    expect(fold.current.counts).toEqual([{ kind: 'commands', count: 1 }, { kind: 'read', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'commands', count: 1 },
+      { kind: 'read', count: 1 },
+    ])
   })
 
   it('reports the newest unsettled call as running, with its detail', () => {
@@ -143,39 +187,66 @@ describe('process activity: the range fold', () => {
     ], { live: true })
     expect(fold.current.running).toBe('search')
     expect(fold.current.runningDetail).toBe('host')
-    expect(fold.current.counts).toEqual([{ kind: 'commands', count: 1 }, { kind: 'search', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'commands', count: 1 },
+      { kind: 'search', count: 1 },
+    ])
   })
 
   it('reports no running tool once the session settled (the host closed group)', () => {
-    const fold = foldProcess([call('c1', 'bash', '{"command":"ls"}', 1, 1)], { live: false })
+    const fold = foldProcess([
+      call('c1', 'bash', '{"command":"ls"}', 1, 1),
+    ], { live: false })
     expect(fold.current.running).toBeUndefined()
     expect(fold.current.runningDetail).toBe('')
-    expect(fold.current.counts).toEqual([{ kind: 'commands', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'commands', count: 1 },
+    ])
   })
 
   it('counts and flags a call the model announced but never dispatched', () => {
     const fold = foldProcess([
       user('go', 1, 5),
-      assistant([{ type: 'tool-call', id: 'c1', name: 'bash', arguments: '{"command":"ls"}' }], 2, 6),
+      assistant([
+        {
+          type: 'tool-call',
+          id: 'c1',
+          name: 'bash',
+          arguments: '{"command":"ls"}',
+        },
+      ], 2, 6),
     ], { live: true })
-    expect(fold.current.counts).toEqual([{ kind: 'commands', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'commands', count: 1 },
+    ])
     expect(fold.current.running).toBe('commands')
     expect(fold.current.preparing).toBe(true)
     // The host shows no detail while preparing (the name only for `tools`).
     expect(fold.current.runningDetail).toBe('')
     expect(foldProcess([
-      assistant([{ type: 'tool-call', id: 'c1', name: 'mystery_tool' }], 2, 6),
+      assistant([
+        { type: 'tool-call', id: 'c1', name: 'mystery_tool' },
+      ], 2, 6),
     ], { live: true }).current.runningDetail).toBe('mystery_tool')
   })
 
   it('does not double count an announced call that was dispatched and settled', () => {
     const fold = foldProcess([
       user('go', 1, 5),
-      assistant([{ type: 'tool-call', id: 'c1', name: 'read', arguments: '{"path":"a"}' }], 2, 6),
+      assistant([
+        {
+          type: 'tool-call',
+          id: 'c1',
+          name: 'read',
+          arguments: '{"path":"a"}',
+        },
+      ], 2, 6),
       call('c1', 'read', '{"path":"a"}', 3, 7),
       result('c1', 4, 8),
     ], { live: true })
-    expect(fold.current.counts).toEqual([{ kind: 'read', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'read', count: 1 },
+    ])
     expect(fold.current.running).toBeUndefined()
   })
 
@@ -184,11 +255,17 @@ describe('process activity: the range fold', () => {
     const fold = foldProcess([
       user('go', 1, 10),
       call('c1', 'read', '{"path":"old"}', 2, 11),
-      assistant([{ type: 'text', text: 'first answer' }], 3, 12),
+      assistant([
+        { type: 'text', text: 'first answer' },
+      ], 3, 12),
       call('c2', 'bash', '{"command":"npm test"}', 4, 13),
-      assistant([{ type: 'text', text: 'second answer' }], 5, 14),
+      assistant([
+        { type: 'text', text: 'second answer' },
+      ], 5, 14),
     ], { live: false })
-    expect(fold.current.counts).toEqual([{ kind: 'commands', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'commands', count: 1 },
+    ])
     expect(fold.text).toBe('second answer')
     expect(fold.lastEventTime).toBe(14)
   })
@@ -200,10 +277,15 @@ describe('process activity: the range fold', () => {
       user('go', 1, 10),
       call('c1', 'read', '{"path":"a"}', 2, 11),
       call('c2', 'bash', '{"command":"npm test"}', 3, 12),
-      assistant([{ type: 'text', text: 'all green' }], 4, 13),
+      assistant([
+        { type: 'text', text: 'all green' },
+      ], 4, 13),
     ], { live: false })
     // Forwards order is read → bash, so the tie ranks read first.
-    expect(fold.current.counts).toEqual([{ kind: 'read', count: 1 }, { kind: 'commands', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'read', count: 1 },
+      { kind: 'commands', count: 1 },
+    ])
     expect(fold.text).toBe('all green')
     // The fallback range is CLOSED: it can never report a running tool.
     expect(fold.current.running).toBeUndefined()
@@ -212,18 +294,28 @@ describe('process activity: the range fold', () => {
   it('never reports the fallback range as running even while the session lives', () => {
     const fold = foldProcess([
       call('c1', 'bash', '{"command":"npm test"}', 1, 1),
-      assistant([{ type: 'text', text: 'done with that' }], 2, 2),
+      assistant([
+        { type: 'text', text: 'done with that' },
+      ], 2, 2),
     ], { live: true })
-    expect(fold.current.counts).toEqual([{ kind: 'commands', count: 1 }])
+    expect(fold.current.counts).toEqual([
+      { kind: 'commands', count: 1 },
+    ])
     expect(fold.current.running).toBeUndefined()
   })
 
   it('gives up after one empty range instead of scanning the whole log', () => {
     const events = [
       call('ancient', 'read', '{"path":"old"}', 1, 1),
-      assistant([{ type: 'text', text: 'first' }], 2, 2),
-      assistant([{ type: 'text', text: 'second' }], 3, 3),
-      assistant([{ type: 'text', text: 'third' }], 4, 4),
+      assistant([
+        { type: 'text', text: 'first' },
+      ], 2, 2),
+      assistant([
+        { type: 'text', text: 'second' },
+      ], 3, 3),
+      assistant([
+        { type: 'text', text: 'third' },
+      ], 4, 4),
     ]
     // Two replies in a row leave TWO empty ranges before the ancient call; the
     // fold stops after the first empty one and reports an empty summary.
@@ -244,7 +336,11 @@ describe('process activity: the range fold', () => {
 
   it('caps the text line without splitting the ellipsis', () => {
     const long = 'x'.repeat(PROCESS_TEXT_MAX_CHARS + 30)
-    const fold = foldProcess([assistant([{ type: 'text', text: long }], 1, 1)], { live: false })
+    const fold = foldProcess([
+      assistant([
+        { type: 'text', text: long },
+      ], 1, 1),
+    ], { live: false })
     expect(Array.from(fold.text ?? '').length).toBe(PROCESS_TEXT_MAX_CHARS)
     expect(fold.text?.endsWith('…')).toBe(true)
   })

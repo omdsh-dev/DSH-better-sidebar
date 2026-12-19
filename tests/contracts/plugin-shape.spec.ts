@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import Loader from '@cordisjs/plugin-loader'
+import { describe, expect, it } from 'vitest'
 import * as sidebar from '../../src/index.ts'
 
 /**
@@ -17,7 +17,12 @@ describe('dsh-better-sidebar plugin export shape', () => {
     const unwrapped = loader.unwrapExports(sidebar) as Record<string, unknown>
     expect(unwrapped).toBe(sidebar)
     expect(unwrapped.name).toBe('dsh-better-sidebar')
-    expect(unwrapped.inject).toEqual(['webServer', 'sessions', 'connection', 'tools'])
+    expect(unwrapped.inject).toEqual([
+      'webServer',
+      'sessions',
+      'connection',
+      'tools',
+    ])
     expect(unwrapped.Config).toBeDefined()
     expect(typeof unwrapped.apply).toBe('function')
   })
@@ -53,7 +58,12 @@ describe('dsh-better-sidebar plugin export shape', () => {
   it('keeps automatic task folding and jobs collapse boolean, default-on, and volatile', async () => {
     const { PrefsSchema, Config } = await import('../../src/host/config.ts')
     const resolve = PrefsSchema as unknown as (input: Record<string, unknown>) => Record<string, unknown>
-    const keys = ['tasksAutoFoldSettled', 'tasksAutoFoldBranches', 'tasksAutoFoldIdle', 'jobsAutoCollapse'] as const
+    const keys = [
+      'tasksAutoFoldSettled',
+      'tasksAutoFoldBranches',
+      'tasksAutoFoldIdle',
+      'jobsAutoCollapse',
+    ] as const
     for (const key of keys) {
       expect(resolve({})[key], key).toBe(true)
       expect(resolve({ [key]: false })[key], key).toBe(false)
@@ -140,6 +150,11 @@ describe('dsh-better-sidebar plugin export shape', () => {
     // stored it.
     const { customCss, ...schemaDefaults } = SIDEBAR_PREFS_DEFAULTS
     void customCss
-    expect(overridden).toEqual({ ...schemaDefaults, openByDefault: false, defaultWidthPercent: 45, changesDiffFloat: true })
+    expect(overridden).toEqual({
+      ...schemaDefaults,
+      openByDefault: false,
+      defaultWidthPercent: 45,
+      changesDiffFloat: true,
+    })
   })
 })

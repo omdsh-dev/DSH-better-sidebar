@@ -57,16 +57,23 @@ const TRAILING_LINE_SPEC = /:([1-9]\d{0,8})(?:-([1-9]\d{0,8}))?(?::([1-9]\d{0,8}
  */
 export function splitTrailingLineSpec(path: string): LineSpec | undefined {
   const match = TRAILING_LINE_SPEC.exec(path)
-  if (match === null) return undefined
+  if (match === null)
+    return undefined
   const head = path.slice(0, match.index)
-  if (head.length < 2) return undefined
+  if (head.length < 2)
+    return undefined
   const line = Number(match[1])
-  const end = match[2] === undefined ? line : Number(match[2])
-  if (end < line) return undefined
+  const end = match[2] === undefined
+    ? line
+    : Number(match[2])
+  if (end < line)
+    return undefined
   return {
     path: head,
     line,
     end,
-    column: match[3] === undefined ? undefined : Number(match[3]),
+    column: match[3] === undefined
+      ? undefined
+      : Number(match[3]),
   }
 }

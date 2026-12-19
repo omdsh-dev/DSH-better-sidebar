@@ -39,9 +39,11 @@
  * loudly (the codec throws), never silently.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { insertDraftReference, type PendingReference } from './conversation-draft.ts'
+import type { PendingReference } from './conversation-draft.ts'
+import type { SelectionLines } from './selection-payload.ts'
 import { t } from '../locales/index.ts'
-import { buildSelectionInsert, headerOf, whereOf, type SelectionLines } from './selection-payload.ts'
+import { insertDraftReference } from './conversation-draft.ts'
+import { buildSelectionInsert, headerOf, whereOf } from './selection-payload.ts'
 
 /** The input-trigger source name the quote chips route by. */
 export const QUOTE_SOURCE = 'betterSidebarQuote'
@@ -105,7 +107,7 @@ export interface QuoteRecord {
  * stays next to its single consumer.
  */
 export interface SidebarInputTriggerService {
-  registerSource(src: SidebarQuoteSource): () => void
+  registerSource: (src: SidebarQuoteSource) => () => void
 }
 
 /** The source face (structural mirror of the host's `InputTriggerSource`). */
@@ -113,20 +115,22 @@ export interface SidebarQuoteSource {
   trigger: '@'
   name: string
   showGroupTitle?: boolean
-  candidates(session: { sessionId: string }, req: object): Promise<readonly unknown[]>
-  onPick(pick: object): unknown
-  openReference?(session: { sessionId: string }, reference: { ref: string; appearance?: string }): boolean
+  candidates: (session: { sessionId: string }, req: object) => Promise<readonly unknown[]>
+  onPick: (pick: object) => unknown
+  openReference?: (session: { sessionId: string }, reference: { ref: string, appearance?: string }) => boolean
   codec?: {
-    clipboardText(ref: string): string
-    serialize(ref: string, signal: AbortSignal): Promise<string>
+    clipboardText: (ref: string) => string
+    serialize: (ref: string, signal: AbortSignal) => Promise<string>
   }
 }
 
 // ── The record store ────────────────────────────────────────────────────────
 
 const records = new Map<string, QuoteRecord>()
-/** Monotonic chip numbering; restored from the store so numbers keep growing
- *  across reloads instead of colliding with chips still in old drafts. */
+/**
+ * Monotonic chip numbering; restored from the store so numbers keep growing
+ *  across reloads instead of colliding with chips still in old drafts.
+ */
 let nextN = 1
 let storeLoaded = false
 
@@ -136,17 +140,24 @@ let storeLoaded = false
  */
 function readStoreIntoMemory(): void {
   try {
-    if (typeof localStorage === 'undefined') return
+    if (typeof localStorage === 'undefined')
+      return
     const raw = localStorage.getItem(QUOTE_STORE_KEY)
-    if (raw === null) return
+    if (raw === null)
+      return
     const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return
+    if (!Array.isArray(parsed))
+      return
     for (const entry of parsed) {
-      if (!isQuoteRecord(entry)) continue
-      if (!records.has(entry.id)) records.set(entry.id, entry)
-      if (entry.n >= nextN) nextN = entry.n + 1
+      if (!isQuoteRecord(entry))
+        continue
+      if (!records.has(entry.id))
+        records.set(entry.id, entry)
+      if (entry.n >= nextN)
+        nextN = entry.n + 1
     }
-  } catch {
+  }
+  catch {
     // A corrupt store reads as empty — the numbering restart is harmless
     // (labels repeat, ids stay unique through the random suffix).
   }
@@ -154,13 +165,15 @@ function readStoreIntoMemory(): void {
 
 /** First-load wrapper (startup and insert paths). */
 function loadStore(): void {
-  if (storeLoaded) return
+  if (storeLoaded)
+    return
   storeLoaded = true
   readStoreIntoMemory()
 }
 
 function isQuoteRecord(value: unknown): value is QuoteRecord {
-  if (typeof value !== 'object' || value === null) return false
+  if (typeof value !== 'object' || value === null)
+    return false
   const record = value as Partial<QuoteRecord>
   return typeof record.id === 'string'
     && typeof record.sessionId === 'string'
@@ -181,19 +194,26 @@ function isQuoteRecord(value: unknown): value is QuoteRecord {
  */
 function saveStore(): boolean {
   try {
-    if (typeof localStorage === 'undefined') return false
-    const all = [...records.values()].sort((a, b) => a.n - b.n)
+    if (typeof localStorage === 'undefined')
+      return false
+    const all = [
+      ...records.values(),
+    ].sort((a, b) => a.n - b.n)
     const over = Math.max(0, all.length - QUOTE_STORE_CAP)
     const kept = all.slice(over)
     // An empty store is no key at all: the first quote (or a rolled-back
     // record) must not leave an `[]` behind for the next read to interpret.
-    if (kept.length === 0) localStorage.removeItem(QUOTE_STORE_KEY)
+    if (kept.length === 0)
+      localStorage.removeItem(QUOTE_STORE_KEY)
     else localStorage.setItem(QUOTE_STORE_KEY, JSON.stringify(kept))
     // Evict from MEMORY only after the write landed: a failed write must not
     // cost this page records it could still resolve.
-    if (over > 0) for (const dropped of all.slice(0, over)) records.delete(dropped.id)
+    if (over > 0) {
+      for (const dropped of all.slice(0, over)) records.delete(dropped.id)
+    }
     return true
-  } catch {
+  }
+  catch {
     // Private mode / quota: report it so the caller falls back instead of
     // minting a chip no other module instance can resolve.
     return false
@@ -233,15 +253,24 @@ function createQuoteSource(ctx: Context): SidebarQuoteSource {
     openReference: (session, reference) => {
       try {
         const record = resolveQuote(reference.ref)
-        if (record === undefined || record.sessionId !== session.sessionId) return false
+        if (record === undefined || record.sessionId !== session.sessionId)
+          return false
         ctx.betterSidebar.openFile(
-          { sessionId: session.sessionId, ...(record.cwd === undefined ? {} : { cwd: record.cwd }) },
+          {
+            sessionId: session.sessionId,
+            ...(record.cwd === undefined
+              ? {}
+              : { cwd: record.cwd }),
+          },
           record.path,
           undefined,
-          record.lines === undefined ? undefined : { line: record.lines.start, lineEnd: record.lines.end },
+          record.lines === undefined
+            ? undefined
+            : { line: record.lines.start, lineEnd: record.lines.end },
         )
         return true
-      } catch (error) {
+      }
+      catch (error) {
         // A dead ctx (dev hot reload) degrades to the host's own gesture.
         console.warn('[dsh-better-sidebar] quote open failed:', error)
         return false
@@ -268,12 +297,16 @@ function createQuoteSource(ctx: Context): SidebarQuoteSource {
 
 /** Whether a quote source is live (ours or the other bundle instance's). */
 let sourceReady = false
-/** The disposer of the source THIS instance registered. `undefined` while the
+/**
+ * The disposer of the source THIS instance registered. `undefined` while the
  *  live source is BORROWED (the other module instance owns it — duplicate
- *  registration is a real error in the host, see `tryRegisterOnce`). */
+ *  registration is a real error in the host, see `tryRegisterOnce`).
+ */
 let registeredDisposer: (() => void) | undefined
-/** Whether the live source is the other instance's (readiness is a borrow,
- *  and every commit re-probes for the moment that owner releases it). */
+/**
+ * Whether the live source is the other instance's (readiness is a borrow,
+ *  and every commit re-probes for the moment that owner releases it).
+ */
 let borrowed = false
 
 /**
@@ -289,10 +322,12 @@ let borrowed = false
  * outcome logs; nothing stays silent.
  */
 function tryRegisterOnce(ctx: Context): boolean {
-  if (sourceReady && registeredDisposer !== undefined) return true
+  if (sourceReady && registeredDisposer !== undefined)
+    return true
   try {
     const triggers = ctx.get('inputTriggers') as SidebarInputTriggerService | undefined
-    if (triggers === undefined) return false
+    if (triggers === undefined)
+      return false
     registeredDisposer = triggers.registerSource(createQuoteSource(ctx))
     sourceReady = true
     borrowed = false
@@ -300,7 +335,8 @@ function tryRegisterOnce(ctx: Context): boolean {
     // exactly like a stale bundle served by the host).
     console.debug('[dsh-better-sidebar] quote chips ready')
     return true
-  } catch (error) {
+  }
+  catch (error) {
     // The host message (ui-input-trigger service) is `slash source
     // "@betterSidebarQuote" is already registered`; match both that wording
     // and a generic "duplicate" so an upstream rewording cannot silently
@@ -335,8 +371,10 @@ export function registerQuoteSource(ctx: Context): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
   const attempt = (): void => {
-    if (disposed) return
-    if (tryRegisterOnce(ctx)) return
+    if (disposed)
+      return
+    if (tryRegisterOnce(ctx))
+      return
     if (++retries > QUOTE_REGISTER_RETRIES) {
       console.info('[dsh-better-sidebar] quote chips unavailable: no input-trigger service')
       return
@@ -346,7 +384,8 @@ export function registerQuoteSource(ctx: Context): () => void {
   attempt()
   return () => {
     disposed = true
-    if (timer !== undefined) clearTimeout(timer)
+    if (timer !== undefined)
+      clearTimeout(timer)
     if (registeredDisposer !== undefined) {
       sourceReady = false
       registeredDisposer()
@@ -368,8 +407,10 @@ export function quoteFallbackInsert(sel: QuoteSelection): string {
   return reducedSelectionText(sel)
 }
 
-/** The legacy 500-unit bound for a STORED quote payload (never the live
- *  popup payload): past it the record and the fallback keep the header line. */
+/**
+ * The legacy 500-unit bound for a STORED quote payload (never the live
+ *  popup payload): past it the record and the fallback keep the header line.
+ */
 const QUOTE_TEXT_LIMIT = 500
 
 /** The reduced payload a quote record/fallback stores for one selection. */
@@ -401,7 +442,8 @@ export function insertQuoteChip(ctx: Context, sessionId: string, sel: QuoteSelec
     // `registeredDisposer === undefined` also covers the BORROWED source: we
     // hold no disposer, so re-probe — the owner may have released the slot,
     // and a readiness flag with no owner is exactly how chips turn dead.
-    if (!sourceReady) console.info('[dsh-better-sidebar] quote source not ready at commit, re-registering')
+    if (!sourceReady)
+      console.info('[dsh-better-sidebar] quote source not ready at commit, re-registering')
     if (!tryRegisterOnce(ctx)) {
       console.info('[dsh-better-sidebar] quote chips unavailable: source not registered')
       return false
@@ -424,9 +466,15 @@ export function insertQuoteChip(ctx: Context, sessionId: string, sel: QuoteSelec
     sessionId,
     n,
     path: sel.path,
-    ...(sel.cwd === undefined ? {} : { cwd: sel.cwd }),
-    ...(sel.lines === undefined ? {} : { lines: sel.lines }),
-    label: t('quoteChip', { where: whereOf(sel.path, sel.lines) }),
+    ...(sel.cwd === undefined
+      ? {}
+      : { cwd: sel.cwd }),
+    ...(sel.lines === undefined
+      ? {}
+      : { lines: sel.lines }),
+    label: t('quoteChip', {
+      where: whereOf(sel.path, sel.lines),
+    }),
     clipboardText,
     text: insertText,
   }

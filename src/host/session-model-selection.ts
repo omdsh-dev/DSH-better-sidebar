@@ -20,8 +20,10 @@ export interface SessionLogEvent {
   data: unknown
 }
 
-/** One model route as the durable log records it (a `model/selection` event
- *  payload, or the `request/header` config the request actually ran with). */
+/**
+ * One model route as the durable log records it (a `model/selection` event
+ *  payload, or the `request/header` config the request actually ran with).
+ */
 export interface SessionModelSelection {
   provider: string
   model: string
@@ -36,8 +38,10 @@ function sameSelection(
   left: SessionModelSelection | undefined,
   right: SessionModelSelection | undefined,
 ): boolean {
-  if (left === right) return true
-  if (left === undefined || right === undefined) return false
+  if (left === right)
+    return true
+  if (left === undefined || right === undefined)
+    return false
   return left.provider === right.provider
     && left.model === right.model
     && left.reasoningEffort === right.reasoningEffort
@@ -46,12 +50,16 @@ function sameSelection(
 /** Narrow one loose record into a model selection (non-empty strings only). */
 function looseSelection(data: Record<string, unknown>): SessionModelSelection | undefined {
   const { provider, model, reasoningEffort } = data
-  if (typeof provider !== 'string' || provider === '') return undefined
-  if (typeof model !== 'string' || model === '') return undefined
+  if (typeof provider !== 'string' || provider === '')
+    return undefined
+  if (typeof model !== 'string' || model === '')
+    return undefined
   return {
     provider,
     model,
-    ...(typeof reasoningEffort === 'string' && reasoningEffort !== '' ? { reasoningEffort } : {}),
+    ...(typeof reasoningEffort === 'string' && reasoningEffort !== ''
+      ? { reasoningEffort }
+      : {}),
   }
 }
 
@@ -76,25 +84,32 @@ export function parentModelSelection(
   for (const event of events) {
     if (event.type === 'model/selection') {
       const selection = looseSelection(dataOf(event))
-      if (selection !== undefined) pending = selection
+      if (selection !== undefined)
+        pending = selection
       continue
     }
-    if (event.type !== 'request/header') continue
-    const header = (dataOf(event).header as {
+    if (event.type !== 'request/header')
+      continue
+    const header = dataOf(event).header as {
       config?: unknown
       adapterDefaults?: { reasoningEffort?: boolean }
-    } | undefined)
+    } | undefined
     const config = header?.config
-    if (config === null || typeof config !== 'object') continue
+    if (config === null || typeof config !== 'object')
+      continue
     const selection = looseSelection(config as Record<string, unknown>)
-    if (selection === undefined) continue
+    if (selection === undefined)
+      continue
     const isDefaultEffort = header?.adapterDefaults?.reasoningEffort === true
     lastUsed = {
       provider: selection.provider,
       model: selection.model,
-      ...(!isDefaultEffort && selection.reasoningEffort !== undefined ? { reasoningEffort: selection.reasoningEffort } : {}),
+      ...(!isDefaultEffort && selection.reasoningEffort !== undefined
+        ? { reasoningEffort: selection.reasoningEffort }
+        : {}),
     }
-    if (sameSelection(pending, lastUsed)) pending = undefined
+    if (sameSelection(pending, lastUsed))
+      pending = undefined
   }
   return pending ?? lastUsed
 }

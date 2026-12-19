@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { OpenInApp, OpenInAppEntry } from '../../src/client/explorer/open-in-app.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The path the file tree hands to the Host's "open in app" family.
  *
@@ -17,14 +22,11 @@
  * the requested one — exactly what a junction looks like from the client.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import type { OpenInApp, OpenInAppEntry } from '../../src/client/explorer/open-in-app.ts'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so menu copy is English.
@@ -39,22 +41,28 @@ const CWD = '/tmp'
 const CANONICAL_CWD = '/real/tmp'
 
 /** Every `fsRealpath` request this spec observed. */
-const realpathCalls: { sessionId: string; path: string }[] = []
+const realpathCalls: { sessionId: string, path: string }[] = []
 
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     // Row paths are RELATIVE — the shape the real explorer carries.
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'a.ts', path: 'a.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'a.ts', path: 'a.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     gitStatus: async () => ({ isRepo: false, entries: [] }),
     fsRealpath: async (scope: { sessionId: string }, path: string) => {
       realpathCalls.push({ sessionId: scope.sessionId, path })
       // Stand in for realpath.native: the canonical spelling of anything under
       // the junctioned workspace differs from the requested spelling.
-      return path.startsWith(CWD + '/') ? CANONICAL_CWD + path.slice(CWD.length) : path
+      return path.startsWith(`${CWD}/`)
+        ? CANONICAL_CWD + path.slice(CWD.length)
+        : path
     },
   },
   downloadUrl: () => '/sidebar/file',
@@ -62,7 +70,12 @@ vi.mock('../../src/client/shell/api.ts', () => ({
 }))
 
 const FILE_APPS: readonly OpenInAppEntry[] = [
-  { id: 'textedit', name: 'TextEdit', icon: null, isDefault: true },
+  {
+    id: 'textedit',
+    name: 'TextEdit',
+    icon: null,
+    isDefault: true,
+  },
 ]
 
 function makeHandle(): { openInApp: OpenInApp, open: ReturnType<typeof vi.fn>, reveal: ReturnType<typeof vi.fn>, fileApps: ReturnType<typeof vi.fn> } {
@@ -109,21 +122,32 @@ async function mountTree(handle: ReturnType<typeof makeHandle>): Promise<void> {
 }
 
 function menuItems(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
 }
 
 function clickMenuitem(label: string): void {
   const item = menuItems().find(el => el.textContent === label)
-  if (item === undefined) throw new Error('menuitem not found: ' + label)
+  if (item === undefined)
+    throw new Error(`menuitem not found: ${label}`)
   act(() => { item.click() })
 }
 
 async function openMenu(): Promise<void> {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === 'a.ts')
-  if (row === undefined) throw new Error('row not found')
+  if (row === undefined)
+    throw new Error('row not found')
   await act(async () => {
-    row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }))
+    row.dispatchEvent(new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 20,
+      clientY: 30,
+    }))
     await Promise.resolve()
     await Promise.resolve()
   })
@@ -142,14 +166,16 @@ describe('the path handed to the Host open-in-app family', () => {
     await mountTree(handle)
     await openMenu()
     // The row says 'a.ts'; the Host must be asked about <cwd>/a.ts.
-    expect(realpathCalls).toEqual([{ sessionId: 's1', path: CWD + '/a.ts' }])
+    expect(realpathCalls).toEqual([
+      { sessionId: 's1', path: `${CWD}/a.ts` },
+    ])
   })
 
   it('lists handlers for the canonical path (a junction spelling is what the Host verifies)', async () => {
     const handle = makeHandle()
     await mountTree(handle)
     await openMenu()
-    expect(handle.fileApps).toHaveBeenCalledWith(CANONICAL_CWD + '/a.ts')
+    expect(handle.fileApps).toHaveBeenCalledWith(`${CANONICAL_CWD}/a.ts`)
   })
 
   it('opens with the canonical path', async () => {
@@ -157,7 +183,7 @@ describe('the path handed to the Host open-in-app family', () => {
     await mountTree(handle)
     await openMenu()
     await act(async () => { clickMenuitem('Open with default app'); await Promise.resolve(); await Promise.resolve() })
-    expect(handle.open).toHaveBeenCalledWith(CANONICAL_CWD + '/a.ts')
+    expect(handle.open).toHaveBeenCalledWith(`${CANONICAL_CWD}/a.ts`)
   })
 
   it('reveals with the canonical path', async () => {
@@ -165,7 +191,7 @@ describe('the path handed to the Host open-in-app family', () => {
     await mountTree(handle)
     await openMenu()
     await act(async () => { clickMenuitem('Reveal in File Manager'); await Promise.resolve(); await Promise.resolve() })
-    expect(handle.reveal).toHaveBeenCalledWith(CANONICAL_CWD + '/a.ts')
+    expect(handle.reveal).toHaveBeenCalledWith(`${CANONICAL_CWD}/a.ts`)
   })
 
   it('keeps reporting the row path (not the canonical one) in the failure strip', async () => {

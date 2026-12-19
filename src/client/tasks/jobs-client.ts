@@ -1,3 +1,5 @@
+import type { Context, SidebarClientJobsService, SidebarJobsSnapshot, SidebarSessionList } from '../../shared/context-types.ts'
+import type { TreeJob } from './subagent-jobs.ts'
 /**
  * The Tasks page's read of the HOST's client jobs service (`ctx.jobs`).
  *
@@ -13,13 +15,6 @@
  * deployment without the service sees `undefined` and renders no jobs surface.
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { SidebarSessionList } from '../../shared/context-types.ts'
-import type {
-  Context,
-  SidebarClientJobsService,
-  SidebarJobsSnapshot,
-} from '../../shared/context-types.ts'
-import { type TreeJob } from './subagent-jobs.ts'
 
 /** The empty snapshot a deployment without the jobs service reads. */
 const EMPTY_JOBS: SidebarJobsSnapshot = { rows: {}, observed: {} }
@@ -49,7 +44,8 @@ export function clientJobs(ctx: Context): SidebarClientJobsService | undefined {
   }
   const state = service.state
   const held = jobsByContext.get(ctx)
-  if (held?.state === state) return held.service
+  if (held?.state === state)
+    return held.service
   jobsByContext.set(ctx, { state, service })
   return service
 }
@@ -60,10 +56,14 @@ export function clientJobs(ctx: Context): SidebarClientJobsService | undefined {
  */
 export function useJobsSnapshot(jobs: SidebarClientJobsService | undefined): SidebarJobsSnapshot {
   const subscribe = useMemo(
-    () => (callback: () => void) => (jobs === undefined ? () => {} : jobs.state.subscribe(callback)),
+    () => (callback: () => void) => (jobs === undefined
+      ? () => {}
+      : jobs.state.subscribe(callback)),
     [jobs],
   )
-  const read = useCallback(() => (jobs === undefined ? EMPTY_JOBS : jobs.state.getSnapshot()), [jobs])
+  const read = useCallback(() => (jobs === undefined
+    ? EMPTY_JOBS
+    : jobs.state.getSnapshot()), [jobs])
   return useSyncExternalStore(subscribe, read)
 }
 
@@ -83,7 +83,8 @@ export function useJobWatchers(
 ): void {
   const key = sessionIds.join(',')
   useEffect(() => {
-    if (jobs === undefined || !active || key === '') return
+    if (jobs === undefined || !active || key === '')
+      return
     const releases = key.split(',').map(sessionId => jobs.watchRows(sessionId))
     return () => {
       for (const release of releases) release()
@@ -103,7 +104,8 @@ export function useJobObservation(
   jobId: string | undefined,
 ): void {
   useEffect(() => {
-    if (jobs === undefined || jobId === undefined) return
+    if (jobs === undefined || jobId === undefined)
+      return
     return jobs.observe(ownerSessionId, jobId)
   }, [jobs, ownerSessionId, jobId])
 }
@@ -129,8 +131,10 @@ export function collectRows(
   const seen = new Set<string>()
   for (const [watched, jobs] of Object.entries(snapshot.rows)) {
     for (const job of jobs) {
-      if (seen.has(job.id)) continue
-      if (job.owner !== undefined && !treeIds.has(job.owner)) continue
+      if (seen.has(job.id))
+        continue
+      if (job.owner !== undefined && !treeIds.has(job.owner))
+        continue
       seen.add(job.id)
       rows.push({
         ownerSessionId: watched,

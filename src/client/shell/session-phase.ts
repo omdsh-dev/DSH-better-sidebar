@@ -1,3 +1,4 @@
+import type { SessionPhase } from './api.ts'
 /**
  * 会话相位的客户端读取（issue #698 / #623）。
  *
@@ -15,7 +16,7 @@
  *   一个开着不管的 blank 会话每秒重渲染一次。只有 `blank` 真的翻转才提交。
  */
 import { useEffect, useRef, useState } from 'react'
-import { sessionPhase, type SessionPhase } from './api.ts'
+import { sessionPhase } from './api.ts'
 
 /** 首次与「刚回到前台」的轮询间隔：用户刚发出第一条消息时入口要尽快退场。 */
 const POLL_MS = 1_000
@@ -49,7 +50,8 @@ export function useSessionPhase(sessionId: string | undefined): SessionPhase | u
     let delay = POLL_MS
     let timer: ReturnType<typeof setTimeout> | undefined
     const clear = (): void => {
-      if (timer === undefined) return
+      if (timer === undefined)
+        return
       clearTimeout(timer)
       timer = undefined
     }
@@ -60,32 +62,39 @@ export function useSessionPhase(sessionId: string | undefined): SessionPhase | u
     /** 只有 `blank` 真的翻转才提交（见 pushedRef 的注释）。 */
     const push = (next: SessionPhase): void => {
       const previous = pushedRef.current
-      if (previous !== undefined && previous.blank === next.blank) return
+      if (previous !== undefined && previous.blank === next.blank)
+        return
       pushedRef.current = next
       setPhase(next)
     }
     const arm = (): void => {
       clear()
       // 隐藏的页面不挂定时器；done 之后（非 blank / 已降级）不再排。
-      if (!alive || done || document.hidden) return
+      if (!alive || done || document.hidden)
+        return
       timer = setTimeout(tick, delay)
     }
     const tick = (): void => {
       clear()
-      if (!alive || done || inFlight || document.hidden) return
+      if (!alive || done || inFlight || document.hidden)
+        return
       inFlight = true
       sessionPhase(sessionId).then((next) => {
         inFlight = false
-        if (!alive) return
+        if (!alive)
+          return
         const unchanged = pushedRef.current !== undefined && pushedRef.current.blank === next.blank
         push(next)
         if (!next.blank) { finish(); return }
-        delay = unchanged ? Math.min(MAX_POLL_MS, Math.round(delay * BACKOFF)) : POLL_MS
+        delay = unchanged
+          ? Math.min(MAX_POLL_MS, Math.round(delay * BACKOFF))
+          : POLL_MS
         arm()
       }).catch(() => {
         // 路由/宿主不支持：按非 blank 降级（不渲染备用入口，入口留在会话头）。
         inFlight = false
-        if (!alive) return
+        if (!alive)
+          return
         push({ blank: false })
         finish()
       })
@@ -93,7 +102,8 @@ export function useSessionPhase(sessionId: string | undefined): SessionPhase | u
     // 回到可见/重新聚焦：立刻补一次并回到快节奏；已经停表就不再唤醒。
     const wake = (): void => {
       if (document.hidden) { clear(); return }
-      if (done) return
+      if (done)
+        return
       delay = POLL_MS
       tick()
     }

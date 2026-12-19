@@ -1,3 +1,18 @@
+import type {
+  ContextDiagnostics,
+  ContextDiagnosticsSnapshot,
+  ContextDiagnosticTarget,
+} from '../../src/client/shell/context-diagnostics.ts'
+import type {
+  Context,
+  SidebarClientJobsService,
+  SidebarJobsSnapshot,
+  SidebarSessionList,
+  SidebarSubagentAddress,
+  SidebarSubagentCatalogEntry,
+} from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Tasks page tests: the projection-backed topology (branch expansion inferred
  * from the child's OWN catalog, the `mode: 'unknown'` row, navigation through
@@ -11,24 +26,9 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { ContextDiagnosticsHost } from '../../src/client/shell/context-diagnostics.tsx'
+import { SubagentView } from '../../src/client/tasks/subagent-view.tsx'
 import { renderRoot } from '../test-utils.ts'
-import { SubagentView } from '../../src/client/tasks/SubagentView.tsx'
-import { ContextDiagnosticsHost } from '../../src/client/shell/ContextDiagnostics.tsx'
-import type {
-  ContextDiagnosticTarget,
-  ContextDiagnostics,
-  ContextDiagnosticsSnapshot,
-} from '../../src/client/shell/context-diagnostics.ts'
-import type {
-  Context,
-  SidebarClientJobsService,
-  SidebarJobsSnapshot,
-  SidebarSessionList,
-  SidebarSubagentAddress,
-  SidebarSubagentCatalogEntry,
-} from '../../src/shared/context-types.ts'
 
 /**
  * Counts JOBS-DRAWER renders. The real hook only attaches FLIP motion (inert
@@ -37,7 +37,9 @@ import type {
  * component whose body maps the rows. "The row list was rebuilt" is therefore
  * observable without a production test seam.
  */
-const { drawerRenders } = vi.hoisted(() => ({ drawerRenders: vi.fn() }))
+const { drawerRenders } = vi.hoisted(() => ({
+  drawerRenders: vi.fn(),
+}))
 
 vi.mock('../../src/client/shell/use-auto-animate.ts', () => ({
   useAutoAnimateRef: () => { drawerRenders() },
@@ -54,9 +56,9 @@ function makeJobsService() {
   const listeners = new Set<() => void>()
   const watches: string[] = []
   const releases: string[] = []
-  const observations: Array<{ sessionId: string | undefined; jobId: string }> = []
+  const observations: Array<{ sessionId: string | undefined, jobId: string }> = []
   const released: string[] = []
-  const kills: Array<{ sessionId: string; jobId: string }> = []
+  const kills: Array<{ sessionId: string, jobId: string }> = []
   const service: SidebarClientJobsService = {
     state: {
       getSnapshot: () => snapshot,
@@ -78,10 +80,21 @@ function makeJobsService() {
     },
   }
   const emit = (next: Partial<SidebarJobsSnapshot>): void => {
-    snapshot = { ...snapshot, ...next }
+    snapshot = {
+      ...snapshot,
+      ...next,
+    }
     for (const listener of [...listeners]) listener()
   }
-  return { service, emit, watches, releases, observations, released, kills }
+  return {
+    service,
+    emit,
+    watches,
+    releases,
+    observations,
+    released,
+    kills,
+  }
 }
 
 type JobsFake = ReturnType<typeof makeJobsService>
@@ -119,9 +132,12 @@ function makeCtx(store: Store, navigation?: NavigationSpy, jobs?: JobsFake): Con
   return {
     sessions: { list: store },
     get: (name: string) => {
-      if (name === 'jobs') return jobs?.service
+      if (name === 'jobs')
+        return jobs?.service
       if (name === 'uiWorkspace' && navigation !== undefined) {
-        return { openSession: (target: SidebarSubagentAddress | string) => { navigation.opened.push(target) } }
+        return {
+          openSession: (target: SidebarSubagentAddress | string) => { navigation.opened.push(target) },
+        }
       }
       return undefined
     },
@@ -132,7 +148,11 @@ function makeCtx(store: Store, navigation?: NavigationSpy, jobs?: JobsFake): Con
 let jobsFake: JobsFake
 
 function jsonResponse(value: unknown): Response {
-  return { ok: true, status: 200, json: async () => value } as unknown as Response
+  return {
+    ok: true,
+    status: 200,
+    json: async () => value,
+  } as unknown as Response
 }
 
 /** One `subagentCatalog` projection row (DSH 0.1.7 shape). */
@@ -141,22 +161,41 @@ function entry(
   mode: SidebarSubagentCatalogEntry['mode'],
   label?: string,
 ): SidebarSubagentCatalogEntry {
-  return { id, createdAt: 1_000, mode, ...(label === undefined ? {} : { label }) }
+  return {
+    id,
+    createdAt: 1_000,
+    mode,
+    ...(label === undefined
+      ? {}
+      : { label }),
+  }
 }
 
 /** One session's loaded projection snapshot. */
 function ready(entries: SidebarSubagentCatalogEntry[]) {
-  return { values: { subagentCatalog: entries }, state: 'ready' as const, error: null }
+  return {
+    values: { subagentCatalog: entries },
+    state: 'ready' as const,
+    error: null,
+  }
 }
 
 function baseSnapshot(): SidebarSessionList {
   return {
     byId: {
       root: { id: 'root', displayTitle: '主会话', running: true },
-      child: { id: 'child', displayTitle: '子代理', origin: 'subagent', parentId: 'root', running: true },
+      child: {
+        id: 'child',
+        displayTitle: '子代理',
+        origin: 'subagent',
+        parentId: 'root',
+        running: true,
+      },
     },
     projectionsBySession: {
-      root: ready([entry('child', 'continuable')]),
+      root: ready([
+        entry('child', 'continuable'),
+      ]),
       child: ready([]),
     },
   }
@@ -166,20 +205,41 @@ beforeEach(() => {
   jobsFake = makeJobsService()
   jobsFake.emit({
     rows: {
-      root: [{ id: 'bash-1', kind: 'bash', label: 'sleep 300', status: 'running', startedAt: 1_000 }],
-      child: [{
-        id: 'bash-2', kind: 'bash', label: 'echo hi', status: 'completed',
-        startedAt: 2_000, finishedAt: 3_000, owner: 'child',
-      }],
+      root: [
+        {
+          id: 'bash-1',
+          kind: 'bash',
+          label: 'sleep 300',
+          status: 'running',
+          startedAt: 1_000,
+        },
+      ],
+      child: [
+        {
+          id: 'bash-2',
+          kind: 'bash',
+          label: 'echo hi',
+          status: 'completed',
+          startedAt: 2_000,
+          finishedAt: 3_000,
+          owner: 'child',
+        },
+      ],
     },
   })
   vi.stubGlobal('fetch', async (url: string | URL | Request) => {
     const method = String(url).split('/').pop()
     if (method === 'subagents.live') {
-      return jsonResponse({ ok: true, value: { live: {} } })
+      return jsonResponse({
+        ok: true,
+        value: { live: {} },
+      })
     }
     if (method === 'workflows.list') {
-      return jsonResponse({ ok: true, value: { runs: [] } })
+      return jsonResponse({
+        ok: true,
+        value: { runs: [] },
+      })
     }
     throw new Error(`unexpected fetch ${String(url)}`)
   })
@@ -237,27 +297,52 @@ async function renderPage(
   jobs: JobsFake = jobsFake,
 ) {
   const rendered = renderRoot(
-    createElement(SubagentView, { sessionId: 'root', active, ctx: makeCtx(store, navigation, jobs) }),
+    createElement(SubagentView, {
+      sessionId: 'root',
+      active,
+      ctx: makeCtx(store, navigation, jobs),
+    }),
   )
   await flushJobs()
   return rendered
 }
 
-describe('SubagentView topology (projectionsBySession)', () => {
-  it("expands a branch inferred from the child's own catalog", async () => {
+describe('subagentView topology (projectionsBySession)', () => {
+  it('expands a branch inferred from the child\'s own catalog', async () => {
     const store = makeStore({
       byId: {
         root: { id: 'root', displayTitle: '主会话' },
-        child: { id: 'child', displayTitle: 'Worker', origin: 'subagent', parentId: 'root' },
-        grand: { id: 'grand', displayTitle: 'Grandchild', origin: 'subagent', parentId: 'child' },
-        great: { id: 'great', displayTitle: 'Great', origin: 'subagent', parentId: 'grand' },
+        child: {
+          id: 'child',
+          displayTitle: 'Worker',
+          origin: 'subagent',
+          parentId: 'root',
+        },
+        grand: {
+          id: 'grand',
+          displayTitle: 'Grandchild',
+          origin: 'subagent',
+          parentId: 'child',
+        },
+        great: {
+          id: 'great',
+          displayTitle: 'Great',
+          origin: 'subagent',
+          parentId: 'grand',
+        },
       },
       projectionsBySession: {
-        root: ready([entry('child', 'continuable', 'Worker')]),
+        root: ready([
+          entry('child', 'continuable', 'Worker'),
+        ]),
         // The child carries a child of its own: 0.1.7 rows have no
         // `hasChildren`, it is the child's own catalog that says so.
-        child: ready([entry('grand', 'one-shot', 'Grandchild')]),
-        grand: ready([entry('great', 'one-shot', 'Great')]),
+        child: ready([
+          entry('grand', 'one-shot', 'Grandchild'),
+        ]),
+        grand: ready([
+          entry('great', 'one-shot', 'Great'),
+        ]),
         great: ready([]),
       },
     })
@@ -274,11 +359,15 @@ describe('SubagentView topology (projectionsBySession)', () => {
 
   it('never claims a mode for an unknown row', async () => {
     const store = makeStore({
-      byId: { root: { id: 'root', displayTitle: '主会话' } },
+      byId: {
+        root: { id: 'root', displayTitle: '主会话' },
+      },
       projectionsBySession: {
         // 0.1.7's third mode: a child the host kept without a readable
         // descriptor. It claims neither mode, so the card states neither.
-        root: ready([entry('opaque', 'unknown', 'Opaque child')]),
+        root: ready([
+          entry('opaque', 'unknown', 'Opaque child'),
+        ]),
         opaque: ready([]),
       },
     })
@@ -299,7 +388,9 @@ describe('SubagentView topology (projectionsBySession)', () => {
     await act(async () => { foldToggle.click() })
     const node = container.querySelector('[data-graph-node="child"]') as HTMLElement
     await act(async () => { node.click() })
-    const jump = [...document.querySelectorAll('[role="dialog"] button')]
+    const jump = [
+      ...document.querySelectorAll('[role="dialog"] button'),
+    ]
       .find(button => button.textContent?.includes('查看转录')) as HTMLButtonElement | undefined
     await act(async () => { jump?.click() })
     expect(navigation.opened).toEqual([
@@ -311,9 +402,15 @@ describe('SubagentView topology (projectionsBySession)', () => {
   it('retries a failed catalog through the 0.1.7 refresh name', async () => {
     const refreshed: string[] = []
     const store = makeStore({
-      byId: { root: { id: 'root', displayTitle: '主会话' } },
+      byId: {
+        root: { id: 'root', displayTitle: '主会话' },
+      },
       projectionsBySession: {
-        root: { values: {}, state: 'error', error: { code: 'boom', message: '目录读取失败' } },
+        root: {
+          values: {},
+          state: 'error',
+          error: { code: 'boom', message: '目录读取失败' },
+        },
       },
     })
     const rendered = renderRoot(createElement(SubagentView, {
@@ -331,7 +428,9 @@ describe('SubagentView topology (projectionsBySession)', () => {
     // The banner names the failed branch count; the per-row message lives in
     // the catalog view the page folds (see `subagent-catalog.ts`).
     expect(rendered.container.textContent).toContain('1 个分支加载失败')
-    const retry = [...rendered.container.querySelectorAll('button')]
+    const retry = [
+      ...rendered.container.querySelectorAll('button'),
+    ]
       .find(button => button.textContent?.includes('重试'))
     expect(retry).toBeDefined()
     await act(async () => { retry?.click() })
@@ -340,7 +439,7 @@ describe('SubagentView topology (projectionsBySession)', () => {
   })
 })
 
-describe('SubagentView background jobs', () => {
+describe('subagentView background jobs', () => {
   it('renders the tree jobs with status, durations, and owner labels', async () => {
     const store = makeStore(baseSnapshot())
     const { container, unmount } = await renderPage(store)
@@ -360,17 +459,26 @@ describe('SubagentView background jobs', () => {
     unmount()
   })
 
-  it("shows a live job's progress line and drops it once the job has settled", async () => {
+  it('shows a live job\'s progress line and drops it once the job has settled', async () => {
     jobsFake.emit({
       rows: {
         root: [
           {
-            id: 'plan-1', kind: 'plan', label: 'migrate the schema', status: 'running',
-            progress: '3/10 done', startedAt: 1_000,
+            id: 'plan-1',
+            kind: 'plan',
+            label: 'migrate the schema',
+            status: 'running',
+            progress: '3/10 done',
+            startedAt: 1_000,
           },
           {
-            id: 'plan-2', kind: 'plan', label: 'tidy the docs', status: 'completed',
-            progress: '10/10 done', startedAt: 2_000, finishedAt: 3_000,
+            id: 'plan-2',
+            kind: 'plan',
+            label: 'tidy the docs',
+            status: 'completed',
+            progress: '10/10 done',
+            startedAt: 2_000,
+            finishedAt: 3_000,
           },
         ],
       },
@@ -378,8 +486,11 @@ describe('SubagentView background jobs', () => {
     const store = makeStore(baseSnapshot())
     const { container, unmount } = await renderPage(store)
     const rowOf = (label: string): string =>
-      [...container.querySelectorAll('button')]
-        .find(button => (button.textContent ?? '').includes(label))?.textContent ?? ''
+      [
+        ...container.querySelectorAll('button'),
+      ]
+        .find(button => (button.textContent ?? '').includes(label))
+        ?.textContent ?? ''
     // The producer's progress line rides the running row's meta text…
     expect(rowOf('migrate the schema')).toContain('3/10 done')
     // …and a settled row never shows a stale one.
@@ -488,7 +599,17 @@ describe('SubagentView background jobs', () => {
     // And returning jobs must work too, with the same hook order.
     await act(async () => {
       jobsFake.emit({
-        rows: { root: [{ id: 'bash-1', kind: 'bash', label: 'sleep 300', status: 'running', startedAt: 1_000 }] },
+        rows: {
+          root: [
+            {
+              id: 'bash-1',
+              kind: 'bash',
+              label: 'sleep 300',
+              status: 'running',
+              startedAt: 1_000,
+            },
+          ],
+        },
       })
     })
     expect(container.textContent).toContain('sleep 300')
@@ -502,11 +623,15 @@ describe('SubagentView background jobs', () => {
     expect(jobsFake.observations).toEqual([])
     const row = container.querySelector('button[aria-label*="sleep 300"]') as HTMLButtonElement
     await act(async () => { row.click() })
-    expect(jobsFake.observations).toEqual([{ sessionId: 'root', jobId: 'bash-1' }])
+    expect(jobsFake.observations).toEqual([
+      { sessionId: 'root', jobId: 'bash-1' },
+    ])
     // The observed frames land in the portalled popover.
     await act(async () => {
       jobsFake.emit({
-        observed: { 'bash-1': { text: 'building…\ndone', gapBefore: false, streaming: true } },
+        observed: {
+          'bash-1': { text: 'building…\ndone', gapBefore: false, streaming: true },
+        },
       })
     })
     expect(document.body.textContent).toContain('building…')
@@ -538,7 +663,11 @@ describe('SubagentView background jobs', () => {
     const rendered = renderRoot(createElement(
       ContextDiagnosticsHost,
       { controller: diagnostics.controller },
-      createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store, undefined, jobsFake) }),
+      createElement(SubagentView, {
+        sessionId: 'root',
+        active: true,
+        ctx: makeCtx(store, undefined, jobsFake),
+      }),
     ))
     const { container } = rendered
     await flushJobs()
@@ -547,7 +676,9 @@ describe('SubagentView background jobs', () => {
     const row = container.querySelector('button[aria-label*="echo hi"]') as HTMLButtonElement
     await act(async () => { row.click() })
     // The observation still rides the roster's WATCHED session for this job.
-    expect(jobsFake.observations).toEqual([{ sessionId: 'child', jobId: 'bash-2' }])
+    expect(jobsFake.observations).toEqual([
+      { sessionId: 'child', jobId: 'bash-2' },
+    ])
 
     const entry = document.querySelector('[data-dsh-ctx-entry="job"]') as HTMLButtonElement
     expect(entry).not.toBeNull()
@@ -555,11 +686,13 @@ describe('SubagentView background jobs', () => {
     // conversation (the row's own roster key IS the owner in this fixture).
     expect(document.querySelectorAll('[data-floating-window] button[aria-label="终止"]')).toHaveLength(0)
     await act(async () => { entry.click() })
-    expect(diagnostics.opens).toEqual([{
-      sessionId: 'child',
-      label: '子代理',
-      address: { parentSessionId: 'root', childSessionId: 'child', mode: 'continuable' },
-    }])
+    expect(diagnostics.opens).toEqual([
+      {
+        sessionId: 'child',
+        label: '子代理',
+        address: { parentSessionId: 'root', childSessionId: 'child', mode: 'continuable' },
+      },
+    ])
 
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
@@ -568,7 +701,9 @@ describe('SubagentView background jobs', () => {
     await act(async () => { rendered.unmount() })
     // One row was open, so ONE observation was ever taken: the watchers ride
     // the page's lifetime, the observation rides the open row's.
-    expect(jobsFake.observations).toEqual([{ sessionId: 'child', jobId: 'bash-2' }])
+    expect(jobsFake.observations).toEqual([
+      { sessionId: 'child', jobId: 'bash-2' },
+    ])
     expect([...jobsFake.releases].sort()).toEqual(['child', 'root'])
   })
 
@@ -581,7 +716,12 @@ describe('SubagentView background jobs', () => {
     await act(async () => {
       jobsFake.emit({
         observed: {
-          'bash-1': { text: 'tail only', gapBefore: true, streaming: false, error: 'writer died' },
+          'bash-1': {
+            text: 'tail only',
+            gapBefore: true,
+            streaming: false,
+            error: 'writer died',
+          },
         },
       })
     })
@@ -604,7 +744,9 @@ describe('SubagentView background jobs', () => {
     const confirm = container.querySelector('button[aria-label="再次点击确认终止"]')
     expect(confirm).not.toBeNull()
     await act(async () => { (confirm as HTMLButtonElement).click() })
-    expect(jobsFake.kills).toEqual([{ sessionId: 'root', jobId: 'bash-1' }])
+    expect(jobsFake.kills).toEqual([
+      { sessionId: 'root', jobId: 'bash-1' },
+    ])
     unmount()
   })
 
@@ -616,9 +758,28 @@ describe('SubagentView background jobs', () => {
       jobsFake.emit({
         rows: {
           root: [
-            { id: 'bash-1', kind: 'bash', label: 'sleep 300', status: 'running', startedAt: 1_000 },
-            { id: 'bash-7', kind: 'bash', label: 'foreign cmd', status: 'running', startedAt: 1_100, owner: 'elsewhere' },
-            { id: 'bash-8', kind: 'bash', label: 'unowned cmd', status: 'running', startedAt: 1_200 },
+            {
+              id: 'bash-1',
+              kind: 'bash',
+              label: 'sleep 300',
+              status: 'running',
+              startedAt: 1_000,
+            },
+            {
+              id: 'bash-7',
+              kind: 'bash',
+              label: 'foreign cmd',
+              status: 'running',
+              startedAt: 1_100,
+              owner: 'elsewhere',
+            },
+            {
+              id: 'bash-8',
+              kind: 'bash',
+              label: 'unowned cmd',
+              status: 'running',
+              startedAt: 1_200,
+            },
           ],
         },
       })
@@ -636,12 +797,24 @@ describe('SubagentView background jobs', () => {
       id: `bash-${index + 10}`,
       kind: 'bash' as const,
       label: `bulk cmd ${index}`,
-      status: index % 2 === 0 ? ('running' as const) : ('completed' as const),
+      status: index % 2 === 0
+        ? ('running' as const)
+        : ('completed' as const),
       startedAt: 1_000 + index,
-      ...(index % 2 === 0 ? {} : { finishedAt: 2_000 + index, detail: 'exit code: 1' }),
+      ...(index % 2 === 0
+        ? {}
+        : { finishedAt: 2_000 + index, detail: 'exit code: 1' }),
     }))
-    const store = makeStore({ byId: { root: { id: 'root', displayTitle: '主会话' } } })
-    await act(async () => { jobsFake.emit({ rows: { root: many } }) })
+    const store = makeStore({
+      byId: {
+        root: { id: 'root', displayTitle: '主会话' },
+      },
+    })
+    await act(async () => {
+      jobsFake.emit({
+        rows: { root: many },
+      })
+    })
     const { container, unmount } = await renderPage(store)
     // One agent: the drawer is open by default (the auto-collapse rule counts
     // AGENTS, not jobs — see the 8-child case in tasks-page.spec.tsx).
@@ -650,7 +823,9 @@ describe('SubagentView background jobs', () => {
     // Clicking a row anywhere in the long list still feeds the single popover.
     const row = container.querySelector('button[aria-label*="bulk cmd 59"]') as HTMLButtonElement
     await act(async () => { row.click() })
-    expect(jobsFake.observations).toEqual([{ sessionId: 'root', jobId: 'bash-69' }])
+    expect(jobsFake.observations).toEqual([
+      { sessionId: 'root', jobId: 'bash-69' },
+    ])
     unmount()
   })
 })

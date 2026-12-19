@@ -1,16 +1,27 @@
-/** Configured selection control: quote pill, translate panel, edit prompt + chips + diff, and agent fallback. */
-// @vitest-environment jsdom
-import '../browser-globals.ts'
+import type { SelectionSettings } from '../../src/shared/selection-settings.ts'
+import type { RenderedRoot } from '../test-utils.ts'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
-import { SelectionActionMenu, setClueSelectionActionStarter, setSelectionMenuSettings } from '../../src/client/clues/SelectionActions.tsx'
-import { selectionSettingsOf, REWRITE_PROMPTS, type SelectionSettings } from '../../src/shared/selection-settings.ts'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
+import { SelectionActionMenu, setClueSelectionActionStarter, setSelectionMenuSettings } from '../../src/client/clues/selection-actions.tsx'
+import { REWRITE_PROMPTS, selectionSettingsOf } from '../../src/shared/selection-settings.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+/** Configured selection control: quote pill, translate panel, edit prompt + chips + diff, and agent fallback. */
+// @vitest-environment jsdom
+import '../browser-globals.ts'
+
 setupReactAct()
 beforeAll(() => { Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true }) })
 let root: RenderedRoot | undefined
-const base = { workspaceId: 'w', sessionId: 's', resource: { clueId: 'c' }, selection: 'Original selection', insert: 'Original selection', left: 100, top: 100 }
+const base = {
+  workspaceId: 'w',
+  sessionId: 's',
+  resource: { clueId: 'c' },
+  selection: 'Original selection',
+  insert: 'Original selection',
+  left: 100,
+  top: 100,
+}
 afterEach(() => {
   root?.unmount(); root = undefined
   setClueSelectionActionStarter(undefined)
@@ -19,11 +30,23 @@ afterEach(() => {
 })
 function mount(settings = selectionSettingsOf({}), props = {}) {
   setSelectionMenuSettings(settings, () => 'ja')
-  root = renderRoot(createElement(SelectionActionMenu, { ...base, ...props }))
+  root = renderRoot(createElement(SelectionActionMenu, {
+    ...base,
+    ...props,
+  }))
 }
-function action(id: string): HTMLButtonElement | null { return document.querySelector<HTMLButtonElement>('[data-clue-selection-action="' + id + '"]') }
-function actions(surface: ParentNode = document): (string | null)[] { return [...surface.querySelectorAll('[data-clue-selection-action]')].map(node => node.getAttribute('data-clue-selection-action')) }
-function configured(patch: Partial<SelectionSettings>): SelectionSettings { return { ...selectionSettingsOf({}), ...patch } }
+function action(id: string): HTMLButtonElement | null { return document.querySelector<HTMLButtonElement>(`[data-clue-selection-action="${id}"]`) }
+function actions(surface: ParentNode = document): (string | null)[] {
+  return [
+    ...surface.querySelectorAll('[data-clue-selection-action]'),
+  ].map(node => node.getAttribute('data-clue-selection-action'))
+}
+function configured(patch: Partial<SelectionSettings>): SelectionSettings {
+  return {
+    ...selectionSettingsOf({}),
+    ...patch,
+  }
+}
 async function flush(): Promise<void> { await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() }) }
 async function click(id: string): Promise<void> {
   await act(async () => { action(id)!.click(); await Promise.resolve() })
@@ -41,15 +64,29 @@ function setInputValue(input: HTMLInputElement, value: string): void {
   })
 }
 function jsonResponse(value: unknown): Response {
-  return new Response(JSON.stringify({ ok: true, value }), { headers: { 'content-type': 'application/json' } })
+  return new Response(JSON.stringify({ ok: true, value }), {
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
 it('shows the quote pill with the four ordered actions and leaves editor focus alone when autoFocus is off', () => {
   const close = vi.fn()
   mount(undefined, { autoFocus: false, onClose: close })
-  expect(actions()).toEqual(['insertMain', 'insertSide', 'translate', 'rewrite'])
-  const labels = [...document.querySelectorAll('[data-clue-selection-action]')].map(node => node.textContent?.trim())
-  expect(labels).toEqual(['Quote', 'Quote in sidebar', 'Translate', 'Edit'])
+  expect(actions()).toEqual([
+    'insertMain',
+    'insertSide',
+    'translate',
+    'rewrite',
+  ])
+  const labels = [
+    ...document.querySelectorAll('[data-clue-selection-action]'),
+  ].map(node => node.textContent?.trim())
+  expect(labels).toEqual([
+    'Quote',
+    'Quote in sidebar',
+    'Translate',
+    'Edit',
+  ])
   const toolbar = document.querySelector('[role="toolbar"]')!
   expect(toolbar.getAttribute('aria-label')).toBe('Selection actions')
   expect(document.querySelector('[data-clue-selection-menu]')?.getAttribute('role')).toBeNull()
@@ -62,20 +99,28 @@ it('shows the quote pill with the four ordered actions and leaves editor focus a
 it('uses the requested zh labels for the pill, edit form, chips and diff actions', async () => {
   Object.defineProperty(navigator, 'language', { value: 'zh-CN', configurable: true })
   try {
-    mount(undefined, { autoFocus: false, applyRewrite: () => true })
-    expect([...document.querySelectorAll('[data-clue-selection-action]')].map(node => node.textContent?.trim()))
+    mount(undefined, {
+      autoFocus: false,
+      applyRewrite: () => true,
+    })
+    expect([
+      ...document.querySelectorAll('[data-clue-selection-action]'),
+    ].map(node => node.textContent?.trim()))
       .toEqual(['引用', '侧栏引用', '翻译', '编辑'])
     await click('rewrite')
     expect(document.querySelector('[data-selection-edit-input]')?.getAttribute('placeholder')).toBe('描述编辑内容...')
     expect(document.querySelector('[data-selection-edit-confirm]')?.textContent).toContain('确认')
-    expect([...document.querySelectorAll('[data-selection-edit-chip]')].map(node => node.textContent?.trim()))
+    expect([
+      ...document.querySelectorAll('[data-selection-edit-chip]'),
+    ].map(node => node.textContent?.trim()))
       .toEqual(['扩写', '去 AI 味', '缩写', '续写'])
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ text: '改写结果' })))
     await clickNode(document.querySelector('[data-selection-edit-chip="expand"]')!)
     await clickNode(document.querySelector('[data-selection-edit-confirm]')!)
     expect(document.querySelector('[data-selection-diff-reject]')?.textContent).toBe('拒绝')
     expect(document.querySelector('[data-selection-diff-accept]')?.textContent).toBe('接受')
-  } finally {
+  }
+  finally {
     Object.defineProperty(navigator, 'language', { value: 'en-US', configurable: true })
   }
 })
@@ -92,9 +137,21 @@ it('opens Edit with the placeholder, disabled Confirm, and quick chips; Escape c
   const confirm = document.querySelector<HTMLButtonElement>('[data-selection-edit-confirm]')!
   expect(confirm.disabled).toBe(true)
   expect(confirm.textContent).toContain('Confirm')
-  const chips = [...document.querySelectorAll('[data-selection-edit-chip]')]
-  expect(chips.map(node => node.getAttribute('data-selection-edit-chip'))).toEqual(['expand', 'humanize', 'shorten', 'continue'])
-  expect(chips.map(node => node.textContent?.trim())).toEqual(['Expand', 'Naturalize', 'Shorten', 'Continue'])
+  const chips = [
+    ...document.querySelectorAll('[data-selection-edit-chip]'),
+  ]
+  expect(chips.map(node => node.getAttribute('data-selection-edit-chip'))).toEqual([
+    'expand',
+    'humanize',
+    'shorten',
+    'continue',
+  ])
+  expect(chips.map(node => node.textContent?.trim())).toEqual([
+    'Expand',
+    'Naturalize',
+    'Shorten',
+    'Continue',
+  ])
   // Selecting a chip enables Confirm; clicking it again deselects and disables.
   await clickNode(chips[0]!)
   expect(chips[0]!.getAttribute('data-active')).toBe('true')
@@ -160,7 +217,7 @@ it('combines a quick chip with typed text and rejects a diff without changing th
 
 it('shows inline busy feedback while rewriting without the centered loading mask', async () => {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const fetch = vi.fn(async () => {
     await gate
     return jsonResponse({ text: 'Rewritten.' })
@@ -184,14 +241,17 @@ it('shows inline busy feedback while rewriting without the centered loading mask
 
 it('shows translation inline loading, result panel with compact Back/Copy buttons, and cancellation on Back', async () => {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
+  const gate = new Promise<void>((resolve) => { release = resolve })
   const fetch = vi.fn(async () => {
     await gate
     return jsonResponse({ text: 'Translated selection.' })
   })
   vi.stubGlobal('fetch', fetch)
   const copy = vi.fn(async () => {})
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: copy }, configurable: true })
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: copy },
+    configurable: true,
+  })
   const close = vi.fn()
   const restoreFocus = vi.fn()
   mount(configured({ translationModel: 'provider/model/with-slash' }), { onClose: close, restoreFocus })
@@ -203,7 +263,12 @@ it('shows translation inline loading, result panel with compact Back/Copy button
   expect(document.querySelector('[data-loading-indicator][data-centered]')).toBeNull()
   const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
   expect(String(url)).toContain('/sidebar/api/selection.translate')
-  expect(JSON.parse(init.body as string)).toEqual({ sessionId: 's', text: base.selection, language: 'ja', model: { provider: 'provider', model: 'model/with-slash' } })
+  expect(JSON.parse(init.body as string)).toEqual({
+    sessionId: 's',
+    text: base.selection,
+    language: 'ja',
+    model: { provider: 'provider', model: 'model/with-slash' },
+  })
   release()
   await flush()
   const panel = document.querySelector('[data-selection-translation-view]') as HTMLElement
@@ -211,7 +276,9 @@ it('shows translation inline loading, result panel with compact Back/Copy button
   expect(panel.style.width).toBe('320px')
   expect(panel.querySelector('[data-selection-translation]')?.textContent).toBe('Translated selection.')
   const footer = panel.querySelector('[data-selection-translation-footer]')!
-  const buttons = [...footer.querySelectorAll('button')]
+  const buttons = [
+    ...footer.querySelectorAll('button'),
+  ]
   expect(buttons.map(node => node.textContent)).toEqual(['Back', 'Copy'])
   expect(buttons.every(node => node.className.includes('sm'))).toBe(true)
   await clickNode(buttons[1]!)
@@ -219,7 +286,12 @@ it('shows translation inline loading, result panel with compact Back/Copy button
   await clickNode(buttons[0]!)
   expect(restoreFocus).toHaveBeenCalled()
   expect(document.querySelector('[data-selection-translation-view]')).toBeNull()
-  expect(actions()).toEqual(['insertMain', 'insertSide', 'translate', 'rewrite'])
+  expect(actions()).toEqual([
+    'insertMain',
+    'insertSide',
+    'translate',
+    'rewrite',
+  ])
   expect(close).not.toHaveBeenCalled()
 })
 
@@ -228,7 +300,9 @@ it('executes the agent fallback on a rendered clue surface, shows the error, and
   setClueSelectionActionStarter(start)
   const close = vi.fn()
   mount(configured({
-    customActions: [{ id: 'custom-test', name: 'Formalize', prompt: 'Use a formal voice.' }],
+    customActions: [
+      { id: 'custom-test', name: 'Formalize', prompt: 'Use a formal voice.' },
+    ],
     rewriteOrder: ['custom-test'],
     autoRun: false,
   }), { onClose: close })
@@ -281,15 +355,25 @@ it('honors global/action switches, ordering and disabled quick chips', async () 
   mount(configured({
     menuOrder: ['rewrite', 'translate'],
     disabled: { insertMain: true, shorten: true },
-    rewriteOrder: ['continue', 'shorten', 'expand', 'humanize'],
+    rewriteOrder: [
+      'continue',
+      'shorten',
+      'expand',
+      'humanize',
+    ],
   }))
   expect(actions()).toEqual(['insertSide', 'rewrite', 'translate'])
   await click('rewrite')
-  expect([...document.querySelectorAll('[data-selection-edit-chip]')].map(node => node.getAttribute('data-selection-edit-chip')))
+  expect([
+    ...document.querySelectorAll('[data-selection-edit-chip]'),
+  ].map(node => node.getAttribute('data-selection-edit-chip')))
     .toEqual(['continue', 'expand', 'humanize'])
 })
 
-it.each([{ comment: true }, { writable: false }])('never offers edit for a protected surface %j', props => {
+it.each([
+  { comment: true },
+  { writable: false },
+])('never offers edit for a protected surface %j', (props) => {
   mount(undefined, props)
   expect(actions()).toEqual(['insertMain', 'insertSide', 'translate'])
 })
@@ -308,6 +392,6 @@ it('anchors above the selection when room exists and below multi-line top select
   root!.unmount(); root = undefined
   mount(undefined, { left: 180, top: 10, bottom: 750 })
   menu = document.querySelector<HTMLElement>('[data-clue-selection-menu]')!
-  expect(parseFloat(menu.style.top)).toBeGreaterThanOrEqual(8)
+  expect(Number.parseFloat(menu.style.top)).toBeGreaterThanOrEqual(8)
   expect(menu.getAttribute('data-selection-placement')).toBe('below')
 })

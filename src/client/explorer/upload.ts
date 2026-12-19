@@ -1,3 +1,5 @@
+import type { CopyKey } from '../locales/index.ts'
+import type { SessionScope } from '../shell/api.ts'
 /**
  * File-upload plumbing for the files window: turn a file picker or a drag-drop
  * into per-file raw-byte uploads through the sidebar's `/sidebar/upload` route.
@@ -14,9 +16,8 @@
  * aborts the in-flight request; the host cleans up its temp file when the
  * request stream dies.
  */
-import { api, SidebarApiError, type SessionScope } from '../shell/api.ts'
+import { api, SidebarApiError } from '../shell/api.ts'
 import { isAbsolutePath } from './paths.ts'
-import type { CopyKey } from '../locales/index.ts'
 
 /** One pending file: the browser File plus the workspace-relative target path. */
 export interface UploadItem {
@@ -35,11 +36,15 @@ export interface UploadResult {
   error?: string
 }
 
-/** Sanitize a relative target: absolute paths, traversal, and empty segments
- *  are rejected (the host enforces the same rules with a 400). */
+/**
+ * Sanitize a relative target: absolute paths, traversal, and empty segments
+ *  are rejected (the host enforces the same rules with a 400).
+ */
 function sanitizeRelativePath(rel: string): string | undefined {
-  if (rel === '' || isAbsolutePath(rel)) return undefined
-  if (rel.split(/[\\/]/).some((s) => s === '' || s === '.' || s === '..')) return undefined
+  if (rel === '' || isAbsolutePath(rel))
+    return undefined
+  if (rel.split(/[\\/]/).some(s => s === '' || s === '.' || s === '..'))
+    return undefined
   return rel
 }
 
@@ -53,20 +58,27 @@ export function uploadItemsFromFiles(files: FileList | readonly File[]): UploadI
   const items: UploadItem[] = []
   for (const file of files) {
     const rel = relativePathOf(file)
-    if (rel !== undefined) items.push({ file, relativePath: rel })
+    if (rel !== undefined)
+      items.push({ file, relativePath: rel })
   }
   return items
 }
 
-/** Read one dropped file-system entry into upload items; directories
- *  recurse, prefixing their name onto every descendant's relative path. */
+/**
+ * Read one dropped file-system entry into upload items; directories
+ *  recurse, prefixing their name onto every descendant's relative path.
+ */
 async function itemsFromEntry(entry: FileSystemEntry, prefix: string): Promise<UploadItem[]> {
   if (entry.isFile) {
     const file = await new Promise<File>((resolve, reject) => {
       ;(entry as FileSystemFileEntry).file(resolve, reject)
     })
     const rel = sanitizeRelativePath(prefix + file.name)
-    return rel === undefined ? [] : [{ file, relativePath: rel }]
+    return rel === undefined
+      ? []
+      : [
+          { file, relativePath: rel },
+        ]
   }
   if (entry.isDirectory) {
     const reader = (entry as FileSystemDirectoryEntry).createReader()
@@ -76,7 +88,8 @@ async function itemsFromEntry(entry: FileSystemEntry, prefix: string): Promise<U
       const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
         reader.readEntries(resolve, reject)
       })
-      if (batch.length === 0) break
+      if (batch.length === 0)
+        break
       entries.push(...batch)
     }
     const nested = await Promise.all(entries.map(child => itemsFromEntry(child, `${prefix}${entry.name}/`)))
@@ -96,12 +109,16 @@ async function itemsFromEntry(entry: FileSystemEntry, prefix: string): Promise<U
  * API is unavailable; an entry that fails to read is skipped, not fatal.
  */
 export async function uploadItemsFromDrop(data: DataTransfer | undefined): Promise<UploadItem[]> {
-  if (data === undefined) return []
+  if (data === undefined)
+    return []
   // Synchronous section: capture every entry handle before returning.
   const entries = [...data.items]
-    .map(item => (item.kind === 'file' ? item.webkitGetAsEntry() : null))
+    .map(item => (item.kind === 'file'
+      ? item.webkitGetAsEntry()
+      : null))
     .filter((entry): entry is FileSystemEntry => entry !== null)
-  if (entries.length === 0) return uploadItemsFromFiles(data.files)
+  if (entries.length === 0)
+    return uploadItemsFromFiles(data.files)
   const nested = await Promise.all(entries.map(entry => itemsFromEntry(entry, '').catch(() => [])))
   return nested.flat()
 }
@@ -121,7 +138,9 @@ export function uploadHintText(
   dir: string,
   t: (key: CopyKey, params?: Record<string, string | number>) => string,
 ): string {
-  return current === '' ? t('uploadingTo', { dir }) : t('uploadProgress', { done, total, name: current })
+  return current === ''
+    ? t('uploadingTo', { dir })
+    : t('uploadProgress', { done, total, name: current })
 }
 
 /**
@@ -140,19 +159,26 @@ export async function uploadToDir(
   const results: UploadResult[] = []
   let done = 0
   for (const item of items) {
-    if (signal?.aborted) break
+    if (signal?.aborted)
+      break
     onProgress?.(done, items.length, item.relativePath)
     try {
       const res = await api.uploadFile(scope, dir, item.relativePath, item.file, signal)
       results.push({ relativePath: item.relativePath, ok: true, path: res.path })
-    } catch (error) {
+    }
+    catch (error) {
       // An aborted in-flight request is a cancel, not a failure: stop quietly.
-      if (error instanceof DOMException && error.name === 'AbortError') break
+      if (error instanceof DOMException && error.name === 'AbortError')
+        break
       results.push({
         relativePath: item.relativePath,
         ok: false,
-        code: error instanceof SidebarApiError ? error.code : undefined,
-        error: error instanceof Error ? error.message : String(error),
+        code: error instanceof SidebarApiError
+          ? error.code
+          : undefined,
+        error: error instanceof Error
+          ? error.message
+          : String(error),
       })
     }
     done++
@@ -166,10 +192,12 @@ export function summarizeResults(
   results: UploadResult[],
   t: (key: CopyKey, params?: Record<string, string | number>) => string,
 ): string {
-  const okCount = results.filter((r) => r.ok).length
-  const failed = results.find((r) => !r.ok)
+  const okCount = results.filter(r => r.ok).length
+  const failed = results.find(r => !r.ok)
   if (failed !== undefined) {
-    const detail = failed.code === 'too-large' ? t('uploadTooLarge') : (failed.error ?? t('uploadFailedUnknown'))
+    const detail = failed.code === 'too-large'
+      ? t('uploadTooLarge')
+      : (failed.error ?? t('uploadFailedUnknown'))
     return t('uploadFailed', { error: detail })
   }
   return t('uploadDone', { count: okCount })

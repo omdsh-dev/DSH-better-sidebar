@@ -43,7 +43,9 @@ export function liveActivityLabel(
   // The host maps its `thinking` fallback onto `prepare.tools` (there is no
   // `prepare.thinking` key).
   const label = preparing
-    ? t(`message.stepProcess.prepare.${activity === 'thinking' ? 'tools' : activity}`)
+    ? t(`message.stepProcess.prepare.${activity === 'thinking'
+        ? 'tools'
+        : activity}`)
     : t(`message.stepProcess.${activity}`)
   if (label === undefined) {
     // No host wording for this category: the detail is the honest fallback.
@@ -51,8 +53,12 @@ export function liveActivityLabel(
       ? undefined
       : summary.runningDetail
   }
-  const detail = preparing ? '' : summary?.runningDetail ?? ''
-  return detail === '' ? label : `${label}${separator(t)}${detail}`
+  const detail = preparing
+    ? ''
+    : summary?.runningDetail ?? ''
+  return detail === ''
+    ? label
+    : `${label}${separator(t)}${detail}`
 }
 
 /**
@@ -69,17 +75,21 @@ export function doneActivityTitle(
   t: ChatTranslate = chatT,
 ): string | undefined {
   const counts = summary?.counts ?? []
-  if (counts.length === 0) return t('message.stepProcess.done.thinking')
+  if (counts.length === 0)
+    return t('message.stepProcess.done.thinking')
   const labels: string[] = []
   for (const { kind } of counts.slice(0, 3)) {
     const label = t(`message.stepProcess.done.${kind}`)
-    if (label === undefined) return undefined
+    if (label === undefined)
+      return undefined
     labels.push(label)
   }
   const first = labels[0]
-  if (first === undefined) return undefined
+  if (first === undefined)
+    return undefined
   const second = labels[1]
-  if (second === undefined) return first
+  if (second === undefined)
+    return first
   // The host lowercases every label after the first for latin languages; a
   // Chinese label is unaffected by that.
   const continuation = (label: string): string => label.charAt(0).toLowerCase() + label.slice(1)
@@ -88,10 +98,17 @@ export function doneActivityTitle(
     const stripped = prefix !== '' && first.startsWith(prefix) && second.startsWith(prefix)
       ? second.slice(prefix.length)
       : second
-    return t('message.stepProcess.joinTwo', { first, second: continuation(stripped) })
-      ?? `${first}${separator(t)}${continuation(stripped)}`
+    return t('message.stepProcess.joinTwo', {
+      first,
+      second: continuation(stripped),
+    })
+    ?? `${first}${separator(t)}${continuation(stripped)}`
   }
-  const joined = [first, ...labels.slice(1).map(continuation)].join(t('message.stepProcess.comma') ?? ', ')
-  if (counts.length > 3) return t('message.stepProcess.more', { title: joined }) ?? joined
+  const joined = [
+    first,
+    ...labels.slice(1).map(continuation),
+  ].join(t('message.stepProcess.comma') ?? ', ')
+  if (counts.length > 3)
+    return t('message.stepProcess.more', { title: joined }) ?? joined
   return joined
 }

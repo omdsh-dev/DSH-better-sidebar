@@ -1,3 +1,10 @@
+import type { ChildProcess } from 'node:child_process'
+import type { EngineProbe } from '../../src/host/fs/search-engines.ts'
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, posix, win32 } from 'node:path'
+import { PassThrough } from 'node:stream'
 /**
  * search-engines: the native-engine probe and runner behind fs.search.
  * The probe is process-cached (verified binaries only); a single runtime
@@ -11,11 +18,6 @@
  * are what the dispatch depends on.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { spawn, type ChildProcess } from 'node:child_process'
-import { PassThrough } from 'node:stream'
-import { join, posix, win32 } from 'node:path'
 import { searchFiles } from '../../src/host/fs/fs-search.ts'
 import {
   bundledRgCandidates,
@@ -32,7 +34,6 @@ import {
   SKIP_DIR_NAMES,
   usableEngines,
 } from '../../src/host/fs/search-engines.ts'
-import type { EngineProbe } from '../../src/host/fs/search-engines.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const fdProbe: EngineProbe = { engine: 'fd', binary: '/fake/fd' }
@@ -47,10 +48,13 @@ describe('engine probe spawn failures (#995)', () => {
     writeFileSync(join(dir, 'needle.txt'), 'found by the plain walk')
     vi.mocked(spawn).mockImplementation(() => { throw new Error('spawn blocked') })
     try {
-      await expect(searchFiles(dir, 'needle')).resolves.toMatchObject({ matches: ['needle.txt'] })
+      await expect(searchFiles(dir, 'needle')).resolves.toMatchObject({
+        matches: ['needle.txt'],
+      })
       expect(spawn).toHaveBeenCalled()
       await expect(probeEngines()).resolves.toEqual([])
-    } finally {
+    }
+    finally {
       vi.mocked(spawn).mockRestore()
       resetEngines()
       removeTree(dir)
@@ -132,7 +136,11 @@ describe('deriveRgMatches', () => {
       ['src/util.ts', 'util/helper.ts', 'web/dist/bundle.js'],
       'util',
       10,
-    )).toEqual({ paths: ['src/util.ts', 'util'], dirs: ['util'], truncated: false })
+    )).toEqual({
+      paths: ['src/util.ts', 'util'],
+      dirs: ['util'],
+      truncated: false,
+    })
   })
 
   // fs-search's contract: dirs is the DIRECTORY SUBSET of matches — the
@@ -291,14 +299,16 @@ describe('engine argv symmetry', () => {
     const fd = fdArgv(10, 'util')
     const fdExcludes: (string | undefined)[] = []
     for (let index = 0; index < fd.length; index += 1) {
-      if (fd[index] === '--exclude') fdExcludes.push(fd[index + 1])
+      if (fd[index] === '--exclude')
+        fdExcludes.push(fd[index + 1])
     }
     expect(fdExcludes).toEqual([...SKIP_DIR_NAMES])
 
     const rg = rgArgv('util')
     const rgIglobs: (string | undefined)[] = []
     for (let index = 0; index < rg.length; index += 1) {
-      if (rg[index] === '--iglob') rgIglobs.push(rg[index + 1])
+      if (rg[index] === '--iglob')
+        rgIglobs.push(rg[index + 1])
     }
     for (const name of SKIP_DIR_NAMES) {
       expect(rgIglobs).toContain(`!**/${name}/**`)
@@ -355,9 +365,12 @@ describe('bundledRgCandidates', () => {
   // the package-manager root that really holds the binary.
   it('derives the POSIX npm global layout from execPath (darwin)', () => {
     const paths = bundledRgCandidates(
-      'darwin', 'arm64',
+      'darwin',
+      'arm64',
       '/opt/homebrew/bin/node',
-      {}, '/Users/me', undefined,
+      {},
+      '/Users/me',
+      undefined,
     )
     expect(paths).toContain(posix.join(
       '/opt/homebrew/lib/node_modules',
@@ -382,9 +395,11 @@ describe('bundledRgCandidates', () => {
   // it lives elsewhere (Homebrew node + this repo's bundled tree).
   it('walks every node_modules level above the CLI entry (argv[1])', () => {
     const paths = bundledRgCandidates(
-      'darwin', 'arm64',
+      'darwin',
+      'arm64',
       '/opt/homebrew/Cellar/node/26.9.0/bin/node',
-      {}, '/Users/me',
+      {},
+      '/Users/me',
       '/Applications/Dsh.app/Contents/Resources/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js',
     )
     expect(paths).toContain(posix.join(
@@ -397,9 +412,11 @@ describe('bundledRgCandidates', () => {
     // a POSIX runner derived nothing from a '\'-separated start path, and a
     // Windows runner derived nothing from the POSIX one above.
     const win = bundledRgCandidates(
-      'win32', 'x64',
+      'win32',
+      'x64',
       'C:\\Program Files\\nodejs\\node.exe',
-      {}, 'C:\\Users\\me',
+      {},
+      'C:\\Users\\me',
       'C:\\Tools\\Dsh\\app\\resources\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js',
     )
     expect(win).toContain(win32.join(
@@ -413,16 +430,24 @@ describe('bundledRgCandidates', () => {
   // C:\lib\node_modules\… path. The probe itself must cover the real shape.
   it('derives the Windows npm global layout from %APPDATA% (win32)', () => {
     const paths = bundledRgCandidates(
-      'win32', 'x64',
+      'win32',
+      'x64',
       'C:\\Program Files\\nodejs\\node.exe',
-      { APPDATA: 'C:\\Users\\me\\AppData\\Roaming' }, 'C:\\Users\\me', undefined,
+      { APPDATA: 'C:\\Users\\me\\AppData\\Roaming' },
+      'C:\\Users\\me',
+      undefined,
     )
     // win32.join renders the win32 separator on EVERY host, so this pins the
     // real backslash shape here on a POSIX runner too — the platform
     // argument decides the dialect, not the machine running the tests.
     expect(paths).toContain(win32.join(
-      'C:\\Users\\me\\AppData\\Roaming', 'npm', 'node_modules',
-      '@vscode', 'ripgrep-win32-x64', 'bin', 'rg.exe',
+      'C:\\Users\\me\\AppData\\Roaming',
+      'npm',
+      'node_modules',
+      '@vscode',
+      'ripgrep-win32-x64',
+      'bin',
+      'rg.exe',
     ))
   })
 
@@ -430,22 +455,34 @@ describe('bundledRgCandidates', () => {
     const darwin = bundledRgCandidates('darwin', 'arm64', '/usr/local/bin/node', {}, '/Users/me', undefined)
     expect(darwin).toContain(posix.join(
       '/Users/me/.dsh/profiles/node_modules',
-      '@vscode', 'ripgrep-darwin-arm64', 'bin', 'rg',
+      '@vscode',
+      'ripgrep-darwin-arm64',
+      'bin',
+      'rg',
     ))
     // Windows: the win32 dialect is selected from the platform argument, so
     // the exact '\'-separated shape IS pinnable from a POSIX host now.
     const win = bundledRgCandidates('win32', 'x64', 'C:\\node.exe', {}, 'C:\\Users\\me', undefined)
     expect(win).toContain(win32.join(
-      'C:\\Users\\me', '.dsh', 'profiles', 'node_modules',
-      '@vscode', 'ripgrep-win32-x64', 'bin', 'rg.exe',
+      'C:\\Users\\me',
+      '.dsh',
+      'profiles',
+      'node_modules',
+      '@vscode',
+      'ripgrep-win32-x64',
+      'bin',
+      'rg.exe',
     ))
   })
 
   it('dedupes identical candidates across derivations', () => {
     const paths = bundledRgCandidates(
-      'darwin', 'arm64',
+      'darwin',
+      'arm64',
       '/usr/local/bin/node',
-      {}, '/Users/me', undefined,
+      {},
+      '/Users/me',
+      undefined,
     )
     // /usr/local/bin/node → /usr/local/lib/node_modules AND the fixed
     // /usr/local/lib/node_modules root — the same file must appear once.
@@ -458,8 +495,14 @@ describe('bundledRgCandidates', () => {
     expect(paths.some(path => path.includes('AppData'))).toBe(false)
     // The fixed profile root survives — in its real win32 shape.
     expect(paths).toContain(win32.join(
-      'C:\\Users\\me', '.dsh', 'profiles', 'node_modules',
-      '@vscode', 'ripgrep-win32-x64', 'bin', 'rg.exe',
+      'C:\\Users\\me',
+      '.dsh',
+      'profiles',
+      'node_modules',
+      '@vscode',
+      'ripgrep-win32-x64',
+      'bin',
+      'rg.exe',
     ))
   })
 })
@@ -472,7 +515,9 @@ describe('probe cache and failure handling', () => {
 
   it('caches the probe result across calls', async () => {
     let calls = 0
-    setEngineHooks({ prober: async () => { calls += 1; return [fdProbe] } })
+    setEngineHooks({
+      prober: async () => { calls += 1; return [fdProbe] },
+    })
     expect(await probeEngines()).toBe(await probeEngines())
     expect(calls).toBe(1)
   })
@@ -480,7 +525,9 @@ describe('probe cache and failure handling', () => {
   // Regression: one bad query used to add fd to the broken set forever, so
   // every later search silently fell back to the slow plain walk.
   it('a single runtime failure leaves the engine usable for the next search', async () => {
-    setEngineHooks({ prober: async () => [fdProbe, rgProbe] })
+    setEngineHooks({
+      prober: async () => [fdProbe, rgProbe],
+    })
     let calls = 0
     setEngineHooks({
       runner: async () => { calls += 1; throw new Error('boom') },
@@ -495,8 +542,12 @@ describe('probe cache and failure handling', () => {
   })
 
   it('repeated consecutive failures still disable the engine', async () => {
-    setEngineHooks({ prober: async () => [fdProbe, rgProbe] })
-    setEngineHooks({ runner: async () => { throw new Error('boom') } })
+    setEngineHooks({
+      prober: async () => [fdProbe, rgProbe],
+    })
+    setEngineHooks({
+      runner: async () => { throw new Error('boom') },
+    })
     // BROKEN_AFTER = 3: a genuinely dead binary must not slow every search,
     // while a single failure (above) must not disable one.
     for (let i = 0; i < 3; i += 1) {
@@ -506,11 +557,14 @@ describe('probe cache and failure handling', () => {
   })
 
   it('a successful run clears the consecutive-failure streak', async () => {
-    setEngineHooks({ prober: async () => [fdProbe] })
+    setEngineHooks({
+      prober: async () => [fdProbe],
+    })
     let fail = true
     setEngineHooks({
       runner: async () => {
-        if (fail) throw new Error('boom')
+        if (fail)
+          throw new Error('boom')
         return { paths: [], dirs: [], truncated: false }
       },
     })
@@ -528,7 +582,9 @@ describe('probe cache and failure handling', () => {
   // so disabling here would strip every other root of the engine over one
   // huge directory. The engine must stay usable after a timeout.
   it('a timed-out run does not disable the engine', async () => {
-    setEngineHooks({ prober: async () => [fdProbe] })
+    setEngineHooks({
+      prober: async () => [fdProbe],
+    })
     setEngineHooks({
       runner: async () => { throw new EngineTimeoutError('search engine timed out') },
     })
@@ -543,14 +599,17 @@ describe('probe cache and failure handling', () => {
   // next one and "fail, fail, timeout, fail" disables a healthy engine,
   // contradicting "only repeated consecutive failures".
   it('a timeout breaks the streak (fail, fail, timeout, fail does not disable)', async () => {
-    setEngineHooks({ prober: async () => [fdProbe, rgProbe] })
+    setEngineHooks({
+      prober: async () => [fdProbe, rgProbe],
+    })
     const outcomes = ['fail', 'fail', 'timeout', 'fail'] as const
     let step = 0
     setEngineHooks({
       runner: async () => {
         const outcome = outcomes[step]
         step += 1
-        if (outcome === 'timeout') throw new EngineTimeoutError('search engine timed out')
+        if (outcome === 'timeout')
+          throw new EngineTimeoutError('search engine timed out')
         throw new Error('boom')
       },
     })
@@ -564,12 +623,15 @@ describe('probe cache and failure handling', () => {
   // request later succeeds. The success clears `failures` — it must also lift
   // `broken`, or usableEngines() keeps filtering out an engine that recovered.
   it('a success after the streak tripped BROKEN_AFTER re-enables the engine', async () => {
-    setEngineHooks({ prober: async () => [fdProbe, rgProbe] })
+    setEngineHooks({
+      prober: async () => [fdProbe, rgProbe],
+    })
     let call = 0
     setEngineHooks({
       runner: async () => {
         call += 1
-        if (call <= 3) throw new Error('boom')
+        if (call <= 3)
+          throw new Error('boom')
         return { paths: [], dirs: [], truncated: false }
       },
     })
@@ -589,8 +651,12 @@ describe('probe cache and failure handling', () => {
   it('retries a disabled engine once the cooldown elapses', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(0)
-    setEngineHooks({ prober: async () => [fdProbe, rgProbe] })
-    setEngineHooks({ runner: async () => { throw new Error('boom') } })
+    setEngineHooks({
+      prober: async () => [fdProbe, rgProbe],
+    })
+    setEngineHooks({
+      runner: async () => { throw new Error('boom') },
+    })
     for (let i = 0; i < 3; i += 1) {
       await runEngine(fdProbe, '/w', 'x', 10).catch(() => {})
     }
@@ -617,7 +683,8 @@ describe('real engines (only when installed)', () => {
   it('matches literals, splits dirs, skips noise when an engine is installed', async () => {
     resetEngines()
     const engines = await probeEngines()
-    if (engines.length === 0) return
+    if (engines.length === 0)
+      return
     const dir = mkdtempSync(join(tmpdir(), 'dsh-sidebar-engine-real-'))
     try {
       mkdirSync(join(dir, 'src', 'util'), { recursive: true })
@@ -662,7 +729,8 @@ describe('real engines (only when installed)', () => {
 
       const literal = await searchFiles(dir, meta.query)
       expect(literal.matches).toEqual([meta.file])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -687,7 +755,7 @@ describe('streamLines settles on close, not exit', () => {
    * registry, so the test chooses WHICH event fires and WHEN. The surface
    * is exactly what streamLines touches (stdout, once, kill).
    */
-  function fakeChild(): { child: ChildProcess; stdout: PassThrough; emit: (event: string, arg?: unknown) => void } {
+  function fakeChild(): { child: ChildProcess, stdout: PassThrough, emit: (event: string, arg?: unknown) => void } {
     const stdout = new PassThrough()
     const listeners = new Map<string, Array<(arg?: unknown) => void>>()
     const child = {
@@ -706,11 +774,13 @@ describe('streamLines settles on close, not exit', () => {
     return { child: child as unknown as ChildProcess, stdout, emit }
   }
 
-  /** Feed lines into the fake stdout and wait until readline consumed them
+  /**
+   * Feed lines into the fake stdout and wait until readline consumed them
    *  all (the stream's `end` fires after the last data chunk) — the state a
-   *  real child is in right before `close` fires. */
+   *  real child is in right before `close` fires.
+   */
   async function feed(stdout: PassThrough, lines: string): Promise<void> {
-    const ended = new Promise<void>(resolve => { stdout.once('end', resolve) })
+    const ended = new Promise<void>((resolve) => { stdout.once('end', resolve) })
     stdout.write(lines)
     stdout.end()
     await ended
@@ -720,7 +790,7 @@ describe('streamLines settles on close, not exit', () => {
   async function stillPending(promise: Promise<unknown>): Promise<boolean> {
     let settled = false
     void promise.then(() => { settled = true }, () => { settled = true })
-    await new Promise<void>(resolve => { setTimeout(resolve, 20) })
+    await new Promise<void>((resolve) => { setTimeout(resolve, 20) })
     return !settled
   }
 
@@ -729,14 +799,14 @@ describe('streamLines settles on close, not exit', () => {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(why)), ms)
       promise.then(
-        value => { clearTimeout(timer); resolve(value) },
-        error => { clearTimeout(timer); reject(error) },
+        (value) => { clearTimeout(timer); resolve(value) },
+        (error) => { clearTimeout(timer); reject(error) },
       )
     })
   }
 
   /** Two queued fake children for runChild's fd pair (main run, then --type d). */
-  function fdPair(): [{ child: ChildProcess; stdout: PassThrough; emit: (e: string, a?: unknown) => void }, { child: ChildProcess; stdout: PassThrough; emit: (e: string, a?: unknown) => void }] {
+  function fdPair(): [{ child: ChildProcess, stdout: PassThrough, emit: (e: string, a?: unknown) => void }, { child: ChildProcess, stdout: PassThrough, emit: (e: string, a?: unknown) => void }] {
     const first = fakeChild()
     const second = fakeChild()
     const queue = [first, second]
@@ -764,7 +834,12 @@ describe('streamLines settles on close, not exit', () => {
     first.emit('close', 0)
     second.emit('close', 0)
     await expect(withTimeout(call, 1_000, 'engine settled on exit instead of close (regression of #883)'))
-      .resolves.toEqual({ paths: ['src/util.ts', 'src'], dirs: ['src'], truncated: false })
+      .resolves
+      .toEqual({
+        paths: ['src/util.ts', 'src'],
+        dirs: ['src'],
+        truncated: false,
+      })
   })
 
   it('a failed fd directory run rejects the whole engine call instead of reporting empty dirs', async () => {

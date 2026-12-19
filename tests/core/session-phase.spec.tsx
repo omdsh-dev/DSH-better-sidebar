@@ -1,3 +1,6 @@
+import type { ReactElement } from 'react'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * 会话相位的 1s 轮询（v0.25 稳态开销治理）。
  *
@@ -9,12 +12,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { useSessionPhase } from '../../src/client/shell/session-phase.ts'
 import { sessionPhase } from '../../src/client/shell/api.ts'
+import { useSessionPhase } from '../../src/client/shell/session-phase.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+import '../browser-globals.ts'
 
 setupReactAct()
 
@@ -29,7 +30,9 @@ function Probe({ sessionId }: { sessionId: string | undefined }): ReactElement {
   const phase = useSessionPhase(sessionId)
   renders += 1
   return createElement('span', {
-    'data-phase': phase === undefined ? 'pending' : String(phase.blank),
+    'data-phase': phase === undefined
+      ? 'pending'
+      : String(phase.blank),
   })
 }
 
@@ -48,7 +51,10 @@ function phaseText(container: HTMLElement): string | null {
 
 /** 隐藏/恢复页面：实现读 `document.hidden`。 */
 function setPageHidden(hidden: boolean): void {
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  })
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
     get: () => (hidden ? 'hidden' : 'visible'),

@@ -55,13 +55,16 @@ export function rootAncestor(
   byId: SidebarSessionList['byId'],
   sessionId: string | undefined,
 ): string | undefined {
-  if (sessionId === undefined) return undefined
+  if (sessionId === undefined)
+    return undefined
   const start = byId[sessionId]
   // A hydrating (or unknown) row degrades to the session itself.
-  if (start === undefined) return sessionId
+  if (start === undefined)
+    return sessionId
   let last: SidebarSessionSummary | undefined
   for (const node of subagentOriginChain(byId, start)) last = node
-  if (last === undefined) return start.id
+  if (last === undefined)
+    return start.id
   // The walk stopped one row past the last chain node: that parent row is
   // the root (still missing from the feed → the session itself). Every
   // yielded node carries a parent id (the generator's walk condition).
@@ -85,11 +88,13 @@ export function countSubagentDescendants(
 ): SubagentDescendantTotals {
   const totals: SubagentDescendantTotals = { count: 0, runningCount: 0 }
   for (const descendant of Object.values(byId)) {
-    if (descendant.origin !== 'subagent' || isSideThreadSummary(descendant)) continue
+    if (descendant.origin !== 'subagent' || isSideThreadSummary(descendant))
+      continue
     for (const node of subagentOriginChain(byId, descendant)) {
       if (node.parentId === sessionId) {
         totals.count += 1
-        if (descendant.running === true) totals.runningCount += 1
+        if (descendant.running === true)
+          totals.runningCount += 1
         break
       }
     }
@@ -112,7 +117,8 @@ export function treeSessionIds(
   // A root with no row in the feed cannot be reached by walking: only real
   // rows anchor tree membership (a parent pointer naming a hydrating root
   // does not pull the orphaned branch into the tree).
-  if (rootId === undefined || byId[rootId] === undefined) return ids
+  if (rootId === undefined || byId[rootId] === undefined)
+    return ids
   for (const summary of Object.values(byId)) {
     // The root row itself belongs to its own tree even though it is not a
     // subagent (it is usually the main agent).

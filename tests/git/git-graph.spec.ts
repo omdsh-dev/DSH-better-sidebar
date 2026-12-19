@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import { gitGraph, gitHistory } from '../../src/host/git/git-graph.ts'
 
 const dirs: string[] = []
@@ -14,7 +14,10 @@ const dirs: string[] = []
 // back — the reader selects a checkout root by platform path identity.
 function temp() { const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'sidebar-graph-'))); dirs.push(dir); return dir }
 function git(dir: string, ...args: string[]) {
-  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' } }).trim()
+  return execFileSync('git', ['-C', dir, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' },
+  }).trim()
 }
 function repo() {
   const dir = temp()
@@ -32,11 +35,19 @@ function commitAs(dir: string, name: string, email: string, message: string) {
 }
 afterEach(() => {
   const root = realpathSync.native(tmpdir())
-  for (const dir of dirs.splice(0)) { if (resolve(dir).startsWith(root + '/') || resolve(dir).startsWith(root + '\\')) rmSync(dir, { recursive: true, force: true }) }
+  for (const dir of dirs.splice(0)) {
+    if (resolve(dir).startsWith(`${root}/`) || resolve(dir).startsWith(`${root}\\`))
+      rmSync(dir, { recursive: true, force: true })
+  }
 })
 function files(dir: string): Record<string, string> {
   const result: Record<string, string> = {}
-  function visit(path: string) { for (const name of readdirSync(path)) { const full = join(path, name); if (statSync(full).isDirectory()) visit(full); else result[full] = readFileSync(full).toString('base64') } }
+  function visit(path: string) {
+    for (const name of readdirSync(path)) {
+      const full = join(path, name); if (statSync(full).isDirectory())
+        visit(full); else result[full] = readFileSync(full).toString('base64')
+    }
+  }
   visit(dir)
   return result
 }
@@ -52,7 +63,7 @@ describe('read-only Git graph', () => {
     const dir = repo()
     const base = commit(dir, 'base')
     git(dir, 'checkout', '-b', 'topic')
-    const topic = commit(dir, 'topic\n\nBody with unicode 日本語 and separators \x1e\x1f')
+    const topic = commit(dir, 'topic\n\nBody with unicode 日本語 and separators \x1E\x1F')
     git(dir, 'checkout', 'main')
     commit(dir, 'main change')
     git(dir, 'merge', '--no-ff', 'topic', '-m', 'merge')
@@ -61,12 +72,15 @@ describe('read-only Git graph', () => {
     const before = files(dir)
     const all = await gitGraph(dir)
     expect(all.entries[0]!.parents).toHaveLength(2)
-    expect(all.entries.find(e => e.hashFull === topic)?.message).toContain('Body with unicode 日本語 and separators \x1e\x1f')
+    expect(all.entries.find(e => e.hashFull === topic)?.message).toContain('Body with unicode 日本語 and separators \x1E\x1F')
     expect(all.entries.find(e => e.hashFull === topic)?.refs).toContain('origin/topic')
     expect(all.entries.at(-1)?.hashFull).toBe(base)
     const page1 = await gitGraph(dir, { count: 2 })
     const page2 = await gitGraph(dir, { count: 2, cursor: page1.nextCursor })
-    expect([...page1.entries, ...page2.entries]).toEqual(all.entries)
+    expect([
+      ...page1.entries,
+      ...page2.entries,
+    ]).toEqual(all.entries)
     expect(page2.hasMore).toBe(false)
     expect(page2.nextCursor).toBeUndefined()
     expect(page2.snapshot).toBe(page1.snapshot)
@@ -107,11 +121,14 @@ describe('read-only Git graph', () => {
   it('truncates tags at their own limit while preserving branch capacity', async () => {
     const dir = repo()
     const head = commit(dir, 'head')
-    const refs = [
+    const refs = `${[
       ...Array.from({ length: 999 }, (_, i) => `create refs/heads/branch-${i} ${head}`),
       ...Array.from({ length: 5001 }, (_, i) => `create refs/tags/release-${String(i).padStart(4, '0')} ${head}`),
-    ].join('\n') + '\n'
-    execFileSync('git', ['-C', dir, 'update-ref', '--stdin'], { input: refs, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } })
+    ].join('\n')}\n`
+    execFileSync('git', ['-C', dir, 'update-ref', '--stdin'], {
+      input: refs,
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
+    })
     const graph = await gitGraph(dir)
     expect(graph.branches).toHaveLength(1000)
     const decorations = graph.entries[0]!.refs
@@ -149,8 +166,11 @@ describe('read-only Git graph', () => {
     git(dir, 'tag', 'history-tag', base)
     await expect(gitHistory(dir, { count: 1, cursor: first.nextCursor })).rejects.toMatchObject({ code: 'graph-stale' })
 
-    const generatedRefs = Array.from({ length: 999 }, (_, i) => `create refs/heads/generated-${String(i).padStart(4, '0')} ${base}`).join('\n') + '\n'
-    execFileSync('git', ['-C', dir, 'update-ref', '--stdin'], { input: generatedRefs, env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } })
+    const generatedRefs = `${Array.from({ length: 999 }, (_, i) => `create refs/heads/generated-${String(i).padStart(4, '0')} ${base}`).join('\n')}\n`
+    execFileSync('git', ['-C', dir, 'update-ref', '--stdin'], {
+      input: generatedRefs,
+      env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
+    })
     expect((await gitGraph(dir, { count: 1 })).branches).toHaveLength(1000)
     git(dir, 'update-ref', 'refs/heads/generated-0999', base)
     await expect(gitGraph(dir)).rejects.toMatchObject({ code: 'graph-limit' })
@@ -229,7 +249,7 @@ describe('read-only Git graph', () => {
   it('fails visibly instead of truncating oversized full messages', async () => {
     const dir = repo()
     const message = join(dir, 'message')
-    writeFileSync(message, 'large message\n\n' + 'x'.repeat(9 * 1024 * 1024))
+    writeFileSync(message, `large message\n\n${'x'.repeat(9 * 1024 * 1024)}`)
     git(dir, 'commit', '--allow-empty', '-F', message)
     await expect(gitGraph(dir)).rejects.toMatchObject({ code: 'git-error' })
   })
@@ -315,17 +335,42 @@ describe('read-only Git graph', () => {
     const dir = repo(); commitAs(dir, 'Li', 'li@example.com', 'one')
     // `Li <>` is deliberately absent: git permits an empty address, so it is a
     // well-formed identity that simply matches nothing here.
-    for (const author of ['', 'Li', '<li@example.com>', 'Li <li@example.com', 'Li <li@example.com>>', `Li <li@example.com>\n--all`, 'a'.repeat(513)]) {
+    for (const author of [
+      '',
+      'Li',
+      '<li@example.com>',
+      'Li <li@example.com',
+      'Li <li@example.com>>',
+      `Li <li@example.com>\n--all`,
+      'a'.repeat(513),
+    ]) {
       await expect(gitGraph(dir, { author })).rejects.toMatchObject({ code: 'bad-request' })
     }
   })
 
   it('rejects option injection, unknown refs and malformed or unbounded cursors', async () => {
     const dir = repo(); commit(dir, 'one')
-    for (const branch of ['--all', 'HEAD', 'main', 'refs/heads/main --all', 'refs/heads/main~1', 'refs/tags/v1', 'refs/heads/main\0']) {
+    for (const branch of [
+      '--all',
+      'HEAD',
+      'main',
+      'refs/heads/main --all',
+      'refs/heads/main~1',
+      'refs/tags/v1',
+      'refs/heads/main\0',
+    ]) {
       await expect(gitGraph(dir, { branch })).rejects.toMatchObject({ code: 'bad-request' })
     }
-    for (const cursor of ['', '!', 'a'.repeat(513), Buffer.from(JSON.stringify({ version: 1, fingerprint: 'a'.repeat(64), offset: 10001 })).toString('base64url')]) {
+    for (const cursor of [
+      '',
+      '!',
+      'a'.repeat(513),
+      Buffer.from(JSON.stringify({
+        version: 1,
+        fingerprint: 'a'.repeat(64),
+        offset: 10001,
+      })).toString('base64url'),
+    ]) {
       await expect(gitGraph(dir, { cursor })).rejects.toMatchObject({ code: 'bad-request' })
     }
     for (const count of [0, -1, NaN, 1.5]) await expect(gitGraph(dir, { count })).rejects.toMatchObject({ code: 'bad-request' })

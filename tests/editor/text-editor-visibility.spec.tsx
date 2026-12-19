@@ -1,3 +1,14 @@
+import type { Root } from 'react-dom/client'
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { EditorView } from '@codemirror/view'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { setupReactAct } from '../test-utils.ts'
 /**
  * The native right sidebar parks mounted tabs. A CodeMirror view opened while
  * its host is hidden must request a fresh measure when the host is revealed;
@@ -5,16 +16,6 @@
  */
 // @vitest-environment jsdom
 import '../browser-globals.ts'
-import { act } from 'react-dom/test-utils'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EditorView } from '@codemirror/view'
-import type { Context } from '../../src/shared/context-types.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
-import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -30,17 +31,22 @@ class FakeResizeObserver {
   constructor(private readonly callback: ResizeObserverCallback) {
     instances.push(this)
   }
+
   observe(target: Element): void {
     this.targets.push(target)
   }
+
   unobserve(target: Element): void {
     const index = this.targets.indexOf(target)
-    if (index >= 0) this.targets.splice(index, 1)
+    if (index >= 0)
+      this.targets.splice(index, 1)
   }
+
   disconnect(): void {
     this.disconnected = true
     this.targets.length = 0
   }
+
   trigger(): void {
     this.callback([], this as unknown as ResizeObserver)
   }
@@ -53,20 +59,26 @@ class FakeIntersectionObserver {
   constructor(private readonly callback: IntersectionObserverCallback) {
     intersectionInstances.push(this)
   }
+
   observe(target: Element): void {
     this.targets.push(target)
   }
+
   unobserve(target: Element): void {
     const index = this.targets.indexOf(target)
-    if (index >= 0) this.targets.splice(index, 1)
+    if (index >= 0)
+      this.targets.splice(index, 1)
   }
+
   disconnect(): void {
     this.disconnected = true
     this.targets.length = 0
   }
+
   takeRecords(): IntersectionObserverEntry[] {
     return []
   }
+
   trigger(isIntersecting: boolean): void {
     const entry = { isIntersecting, target: this.targets[0] } as unknown as IntersectionObserverEntry
     this.callback([entry], this as unknown as IntersectionObserver)
@@ -81,12 +93,12 @@ function props(store: ReturnType<typeof createSidebarStore>): FileViewerProps {
     path: '/workspace/run_viewer/web/src/pages/Trajectory.tsx',
     title: 'Trajectory.tsx',
     viewerId: 'code',
-    content: "/** editor visibility regression */\nexport function Trajectory() {\n  return null\n}\n",
+    content: '/** editor visibility regression */\nexport function Trajectory() {\n  return null\n}\n',
     toolbar: 'host',
   }
 }
 
-describe('TextEditor visibility recovery', () => {
+describe('textEditor visibility recovery', () => {
   let root: Root | undefined
   let container: HTMLDivElement | undefined
 
@@ -106,12 +118,14 @@ describe('TextEditor visibility recovery', () => {
     intersectionInstances.length = 0
     if (OriginalResizeObserver === undefined) {
       Reflect.deleteProperty(globalThis, 'ResizeObserver')
-    } else {
+    }
+    else {
       globalThis.ResizeObserver = OriginalResizeObserver
     }
     if (OriginalIntersectionObserver === undefined) {
       Reflect.deleteProperty(globalThis, 'IntersectionObserver')
-    } else {
+    }
+    else {
       globalThis.IntersectionObserver = OriginalIntersectionObserver
     }
     vi.restoreAllMocks()
@@ -230,7 +244,11 @@ describe('TextEditor visibility recovery', () => {
     })
     const resize = instances.find(candidate => candidate.targets.includes(host))!
     const intersection = intersectionInstances.find(candidate => candidate.targets.includes(host))!
-    act(() => { view.dispatch({ changes: { from: 0, insert: '// unsaved\n' } }) })
+    act(() => {
+      view.dispatch({
+        changes: { from: 0, insert: '// unsaved\n' },
+      })
+    })
 
     render(false)
     readWidth.mockClear()

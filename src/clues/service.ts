@@ -1,3 +1,5 @@
+import type { WorkspaceState } from './store.ts'
+import type { Clue, ClueApiContext, ClueApiHandler, ClueAsset, ClueBinding, ClueBindingTarget, ClueCaller, ClueCandidate, ClueCommentCreateResult, ClueCommentsCreateParams, ClueCommentsListParams, ClueDefaultScopeResult, ClueDiscussionPage, ClueEditDocument, ClueErrorCategory, ClueListResult, ClueLocatorContext, ClueOperationContext, CluePack, CluePin, CluePortableRef, ClueReadResult, ClueResourceInfo, ClueSaveEditInput, ClueSaveEditResult, CluesBindingMutationParams, CluesBindingsResult, CluesDefaultScopeParams, CluesEnsureParams, CluesEnsureResult, CluesImportUnresolvedParams, CluesLibraryResult, CluesListParams, ClueSnapshotContent, ClueSnapshotMeta, ClueSnapshotRecord, ClueSourceCapabilities, ClueSourceDescriptor, ClueSourceFilter, CluesPackCreateParams, CluesPackDeleteParams, CluesPackDeleteResult, CluesPackMemberParams, CluesPackMutationResult, CluesPackRenameParams, CluesPacksResult, CluesPinMutationParams, CluesPinsResult, CluesReadParams, CluesResolveParams, CluesSearchParams, CluesSnapshotReadParams, ClueTypeDescriptor, ClueUnresolved, JsonValue, Locator } from './types.ts'
 /**
  * The clue service: the host-authoritative registry and domain operations of
  * S1 (published as the Cordis service `betterSidebarClues`).
@@ -26,74 +28,14 @@
  */
 import { randomUUID } from 'node:crypto'
 import { inferClueDefaultScope } from './default-scope.ts'
+import { normalizeClueComment, normalizeClueDiscussion } from './discussion.ts'
 import {
   normalizeClueResourceInfo,
   normalizeClueSubtitle,
   sameClueResourceInfo,
 } from './resource-info.ts'
-import { CluesStore, type WorkspaceState } from './store.ts'
-import { normalizeClueComment, normalizeClueDiscussion } from './discussion.ts'
-import type { ClueCommentsListParams, ClueCommentsCreateParams, ClueCommentCreateResult, ClueDiscussionPage } from './types.ts'
-import {
-  BUILTIN_SOURCE_IDS,
-  CLUE_CODEC_SOURCE,
-  PACK_CODEC_SOURCE,
-  RESERVED_SOURCE_IDS,
-  ClueError,
-  isClueError,
-  type Clue,
-  type ClueApiContext,
-  type ClueApiHandler,
-  type ClueAsset,
-  type ClueBinding,
-  type ClueBindingTarget,
-  type ClueCaller,
-  type ClueCandidate,
-  type ClueEditDocument,
-  type ClueErrorCategory,
-  type ClueListResult,
-  type ClueDefaultScopeResult,
-  type CluesDefaultScopeParams,
-  type ClueLocatorContext,
-  type ClueOperationContext,
-  type CluesBindingMutationParams,
-  type CluesBindingsResult,
-  type CluesEnsureParams,
-  type CluesEnsureResult,
-  type CluesImportUnresolvedParams,
-  type CluesLibraryResult,
-  type CluesListParams,
-  type CluesPackCreateParams,
-  type CluesPackDeleteParams,
-  type CluesPackDeleteResult,
-  type CluesPackMemberParams,
-  type CluesPackMutationResult,
-  type CluesPackRenameParams,
-  type CluesPacksResult,
-  type CluesPinMutationParams,
-  type CluesPinsResult,
-  type CluesReadParams,
-  type CluesResolveParams,
-  type CluesSearchParams,
-  type CluesSnapshotReadParams,
-  type CluePack,
-  type CluePin,
-  type CluePortableRef,
-  type ClueReadResult,
-  type ClueResourceInfo,
-  type ClueSaveEditInput,
-  type ClueSaveEditResult,
-  type ClueSnapshotContent,
-  type ClueSnapshotMeta,
-  type ClueSnapshotRecord,
-  type ClueSourceCapabilities,
-  type ClueSourceDescriptor,
-  type ClueSourceFilter,
-  type ClueTypeDescriptor,
-  type ClueUnresolved,
-  type JsonValue,
-  type Locator,
-} from './types.ts'
+import { CluesStore } from './store.ts'
+import { BUILTIN_SOURCE_IDS, CLUE_CODEC_SOURCE, ClueError, isClueError, PACK_CODEC_SOURCE, RESERVED_SOURCE_IDS } from './types.ts'
 
 /** What a source's `resolve` receives (workspace identity lives in the context). */
 export interface ClueResolveInput {
@@ -141,19 +83,19 @@ export interface ClueSourceSaveInput extends ClueSourceReadInput {
  */
 export interface ClueSourceOperations {
   /** Parse a user-supplied text or an existing locator into canonical candidates. */
-  resolve?(input: ClueResolveInput, context: ClueOperationContext): Promise<ClueCandidate | readonly ClueCandidate[] | undefined>
-  list?(input: ClueSourceListInput, context: ClueOperationContext): Promise<ClueListResult>
-  search?(input: ClueSourceSearchInput, context: ClueOperationContext): Promise<ClueListResult>
-  read?(input: ClueSourceReadInput, context: ClueOperationContext): Promise<ClueReadResult>
-  listComments?(input: ClueSourceReadInput & { readonly cursor?: string; readonly limit?: number; readonly parentId?: string }, context: ClueOperationContext): Promise<ClueDiscussionPage>
-  createComment?(input: ClueSourceReadInput & { readonly body: string; readonly replyToId?: string; readonly requestId: string }, context: ClueOperationContext): Promise<ClueCommentCreateResult>
-  loadEdit?(input: ClueSourceReadInput, context: ClueOperationContext): Promise<ClueEditDocument>
-  saveEdit?(input: ClueSourceSaveInput, context: ClueOperationContext): Promise<ClueSaveEditResult>
-  portable?(input: ClueSourceReadInput, context: ClueOperationContext): Promise<CluePortableRef>
+  resolve?: (input: ClueResolveInput, context: ClueOperationContext) => Promise<ClueCandidate | readonly ClueCandidate[] | undefined>
+  list?: (input: ClueSourceListInput, context: ClueOperationContext) => Promise<ClueListResult>
+  search?: (input: ClueSourceSearchInput, context: ClueOperationContext) => Promise<ClueListResult>
+  read?: (input: ClueSourceReadInput, context: ClueOperationContext) => Promise<ClueReadResult>
+  listComments?: (input: ClueSourceReadInput & { readonly cursor?: string, readonly limit?: number, readonly parentId?: string }, context: ClueOperationContext) => Promise<ClueDiscussionPage>
+  createComment?: (input: ClueSourceReadInput & { readonly body: string, readonly replyToId?: string, readonly requestId: string }, context: ClueOperationContext) => Promise<ClueCommentCreateResult>
+  loadEdit?: (input: ClueSourceReadInput, context: ClueOperationContext) => Promise<ClueEditDocument>
+  saveEdit?: (input: ClueSourceSaveInput, context: ClueOperationContext) => Promise<ClueSaveEditResult>
+  portable?: (input: ClueSourceReadInput, context: ClueOperationContext) => Promise<CluePortableRef>
   /** Canonicalize a locator (the source owns resource identity). */
-  normalizeLocator?(locator: Locator, context: ClueLocatorContext): Locator
+  normalizeLocator?: (locator: Locator, context: ClueLocatorContext) => Locator
   /** Stable equality key of one (already normalized) locator. */
-  locatorKey?(locator: Locator): string
+  locatorKey?: (locator: Locator) => string
 }
 
 /** One source registration; the disposer removes exactly this registration. */
@@ -221,28 +163,28 @@ export interface ClueSnapshotInput {
 /** The host clue service face (published as `betterSidebarClues`). */
 export interface CluesService {
   // Registry
-  registerSource(registration: ClueSourceRegistration): () => void
-  getSources(): readonly ClueSourceDescriptor[]
-  getSource(sourceId: string): ClueSourceDescriptor | undefined
-  getTypes(sourceId?: string): readonly ClueTypeDescriptor[]
+  registerSource: (registration: ClueSourceRegistration) => () => void
+  getSources: () => readonly ClueSourceDescriptor[]
+  getSource: (sourceId: string) => ClueSourceDescriptor | undefined
+  getTypes: (sourceId?: string) => readonly ClueTypeDescriptor[]
 
   // Source operations
-  defaultScope(params: CluesDefaultScopeParams, options?: ClueCallOptions): Promise<ClueDefaultScopeResult>
-  resolve(params: CluesResolveParams, options?: ClueCallOptions): Promise<readonly ClueCandidate[]>
-  list(params: CluesListParams, options?: ClueCallOptions): Promise<ClueListResult>
-  search(params: CluesSearchParams, options?: ClueCallOptions): Promise<ClueListResult>
-  read(params: CluesReadParams, options?: ClueCallOptions): Promise<ClueReadResult>
-  commentsList(params: ClueCommentsListParams, options?: ClueCallOptions): Promise<ClueDiscussionPage>
-  commentsCreate(params: ClueCommentsCreateParams, options?: ClueCallOptions): Promise<ClueCommentCreateResult>
-  loadEdit(params: CluesReadParams, options?: ClueCallOptions): Promise<ClueEditDocument>
-  saveEdit(
+  defaultScope: (params: CluesDefaultScopeParams, options?: ClueCallOptions) => Promise<ClueDefaultScopeResult>
+  resolve: (params: CluesResolveParams, options?: ClueCallOptions) => Promise<readonly ClueCandidate[]>
+  list: (params: CluesListParams, options?: ClueCallOptions) => Promise<ClueListResult>
+  search: (params: CluesSearchParams, options?: ClueCallOptions) => Promise<ClueListResult>
+  read: (params: CluesReadParams, options?: ClueCallOptions) => Promise<ClueReadResult>
+  commentsList: (params: ClueCommentsListParams, options?: ClueCallOptions) => Promise<ClueDiscussionPage>
+  commentsCreate: (params: ClueCommentsCreateParams, options?: ClueCallOptions) => Promise<ClueCommentCreateResult>
+  loadEdit: (params: CluesReadParams, options?: ClueCallOptions) => Promise<ClueEditDocument>
+  saveEdit: (
     params: CluesReadParams & { readonly document: ClueSaveEditInput },
     options?: ClueCallOptions,
-  ): Promise<ClueSaveEditResult>
-  portable(params: CluesReadParams, options?: ClueCallOptions): Promise<CluePortableRef>
+  ) => Promise<ClueSaveEditResult>
+  portable: (params: CluesReadParams, options?: ClueCallOptions) => Promise<CluePortableRef>
 
   // Stable references and library
-  ensure(params: CluesEnsureParams, options?: ClueCallOptions): Promise<CluesEnsureResult>
+  ensure: (params: CluesEnsureParams, options?: ClueCallOptions) => Promise<CluesEnsureResult>
   /**
    * Core-only (S7 import): persist a stable reference whose source is not
    * available here. Not registered as an HTTP API method. Dedupes by
@@ -250,45 +192,45 @@ export interface CluesService {
    * clue wins (`created: false`), an existing unresolved row is updated in
    * place so its id stays stable.
    */
-  importUnresolved(
+  importUnresolved: (
     params: CluesImportUnresolvedParams,
     options?: ClueCallOptions,
-  ): Promise<CluesEnsureResult>
-  listClues(workspaceId: string): Promise<CluesLibraryResult>
+  ) => Promise<CluesEnsureResult>
+  listClues: (workspaceId: string) => Promise<CluesLibraryResult>
 
   // Pins
-  listPins(workspaceId: string): Promise<CluesPinsResult>
-  addPin(params: CluesPinMutationParams, options?: ClueCallOptions): Promise<CluesPinsResult>
-  removePin(params: CluesPinMutationParams, options?: ClueCallOptions): Promise<CluesPinsResult>
+  listPins: (workspaceId: string) => Promise<CluesPinsResult>
+  addPin: (params: CluesPinMutationParams, options?: ClueCallOptions) => Promise<CluesPinsResult>
+  removePin: (params: CluesPinMutationParams, options?: ClueCallOptions) => Promise<CluesPinsResult>
 
   // Packs
-  listPacks(workspaceId: string): Promise<CluesPacksResult>
-  createPack(params: CluesPackCreateParams, options?: ClueCallOptions): Promise<CluesPackMutationResult>
-  renamePack(params: CluesPackRenameParams, options?: ClueCallOptions): Promise<CluesPackMutationResult>
-  addPackMember(params: CluesPackMemberParams, options?: ClueCallOptions): Promise<CluesPackMutationResult>
-  removePackMember(params: CluesPackMemberParams, options?: ClueCallOptions): Promise<CluesPackMutationResult>
-  deletePack(params: CluesPackDeleteParams, options?: ClueCallOptions): Promise<CluesPackDeleteResult>
+  listPacks: (workspaceId: string) => Promise<CluesPacksResult>
+  createPack: (params: CluesPackCreateParams, options?: ClueCallOptions) => Promise<CluesPackMutationResult>
+  renamePack: (params: CluesPackRenameParams, options?: ClueCallOptions) => Promise<CluesPackMutationResult>
+  addPackMember: (params: CluesPackMemberParams, options?: ClueCallOptions) => Promise<CluesPackMutationResult>
+  removePackMember: (params: CluesPackMemberParams, options?: ClueCallOptions) => Promise<CluesPackMutationResult>
+  deletePack: (params: CluesPackDeleteParams, options?: ClueCallOptions) => Promise<CluesPackDeleteResult>
 
   // Bindings
-  listBindings(workspaceId: string): Promise<CluesBindingsResult>
-  addBinding(params: CluesBindingMutationParams, options?: ClueCallOptions): Promise<CluesBindingsResult>
-  removeBinding(params: CluesBindingMutationParams, options?: ClueCallOptions): Promise<CluesBindingsResult>
+  listBindings: (workspaceId: string) => Promise<CluesBindingsResult>
+  addBinding: (params: CluesBindingMutationParams, options?: ClueCallOptions) => Promise<CluesBindingsResult>
+  removeBinding: (params: CluesBindingMutationParams, options?: ClueCallOptions) => Promise<CluesBindingsResult>
 
   // Snapshots (content survives source unload; S7 owns import)
-  putSnapshot(workspaceId: string, input: ClueSnapshotInput): Promise<ClueSnapshotMeta>
-  readSnapshot(params: CluesSnapshotReadParams): Promise<ClueSnapshotRecord>
-  listSnapshots(workspaceId: string): Promise<readonly ClueSnapshotMeta[]>
+  putSnapshot: (workspaceId: string, input: ClueSnapshotInput) => Promise<ClueSnapshotMeta>
+  readSnapshot: (params: CluesSnapshotReadParams) => Promise<ClueSnapshotRecord>
+  listSnapshots: (workspaceId: string) => Promise<readonly ClueSnapshotMeta[]>
 
   // API method seam (later specs register here instead of editing index.ts)
-  registerApi(name: string, handler: ClueApiHandler): () => void
-  hasApi(name: string): boolean
-  invokeApi(name: string, payload: unknown, context?: ClueApiContext): Promise<unknown>
+  registerApi: (name: string, handler: ClueApiHandler) => () => void
+  hasApi: (name: string) => boolean
+  invokeApi: (name: string, payload: unknown, context?: ClueApiContext) => Promise<unknown>
 
   /** Release every registration. Persisted data is untouched (HMR-safe). */
-  dispose(): void
+  dispose: () => void
 
   /** Public identity constants clients/other specs need (never duplicated). */
-  readonly codecs: { readonly clues: typeof CLUE_CODEC_SOURCE; readonly packs: typeof PACK_CODEC_SOURCE }
+  readonly codecs: { readonly clues: typeof CLUE_CODEC_SOURCE, readonly packs: typeof PACK_CODEC_SOURCE }
   /** Built-in identity list, mirroring {@link BUILTIN_SOURCE_IDS}. */
   readonly builtinSourceIds: readonly string[]
 }
@@ -326,8 +268,10 @@ function isAbortError(error: unknown): boolean {
 
 /** Stable, order-independent JSON text used as the default locator key. */
 export function stableLocatorKey(value: JsonValue): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(item => stableLocatorKey(item)).join(',')}]`
+  if (value === null || typeof value !== 'object')
+    return JSON.stringify(value)
+  if (Array.isArray(value))
+    return `[${value.map(item => stableLocatorKey(item)).join(',')}]`
   const keys = Object.keys(value).sort()
   return `{${keys.map(key => `${JSON.stringify(key)}:${stableLocatorKey(value[key]!)}`).join(',')}}`
 }
@@ -339,7 +283,8 @@ function requireLocator(value: unknown, what = 'locator'): Locator {
   }
   try {
     JSON.stringify(value)
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', `clue ${what} is not JSON-serializable`)
   }
   return value as Locator
@@ -355,7 +300,8 @@ function requireLocator(value: unknown, what = 'locator'): Locator {
  * keys from an untrusted importer must not be persisted.
  */
 function portableRefOf(value: unknown): CluePortableRef | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new ClueError('invalid-request', 'clue portable reference must be a JSON object')
   }
@@ -363,20 +309,27 @@ function portableRefOf(value: unknown): CluePortableRef | undefined {
   if (typeof raw.portable !== 'boolean') {
     throw new ClueError('invalid-request', 'clue portable reference needs a boolean "portable" field')
   }
-  const locator = raw.locator === undefined ? undefined : requireLocator(raw.locator, 'portable locator')
+  const locator = raw.locator === undefined
+    ? undefined
+    : requireLocator(raw.locator, 'portable locator')
   if (raw.reason !== undefined && typeof raw.reason !== 'string') {
     throw new ClueError('invalid-request', 'clue portable reference "reason" must be a string')
   }
   return {
     portable: raw.portable,
-    ...(locator === undefined ? {} : { locator }),
-    ...(raw.reason === undefined ? {} : { reason: raw.reason as string }),
+    ...(locator === undefined
+      ? {}
+      : { locator }),
+    ...(raw.reason === undefined
+      ? {}
+      : { reason: raw.reason as string }),
   }
 }
 
 /** Validate and clamp one explicit page limit. */
 function pageLimitOf(limit: number | undefined, sourceId: string): number {
-  if (limit === undefined) return DEFAULT_PAGE_LIMIT
+  if (limit === undefined)
+    return DEFAULT_PAGE_LIMIT
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_LIMIT) {
     throw new ClueError('invalid-request', `source "${sourceId}" received an invalid page limit (1..${MAX_PAGE_LIMIT})`)
   }
@@ -393,7 +346,9 @@ function requireWorkspaceId(workspaceId: string): string {
 
 /** Trimmed pack name or a clear failure. */
 function packNameOf(name: string): string {
-  const trimmed = typeof name === 'string' ? name.trim() : ''
+  const trimmed = typeof name === 'string'
+    ? name.trim()
+    : ''
   if (trimmed === '' || trimmed.length > MAX_PACK_NAME) {
     throw new ClueError('invalid-request', `a pack name must be 1..${MAX_PACK_NAME} characters`)
   }
@@ -402,7 +357,9 @@ function packNameOf(name: string): string {
 
 /** Target equality key of a binding. */
 function bindingKey(target: ClueBindingTarget): string {
-  return target.kind === 'clue' ? `clue:${target.clueId}` : `pack:${target.packId}`
+  return target.kind === 'clue'
+    ? `clue:${target.clueId}`
+    : `pack:${target.packId}`
 }
 
 /**
@@ -412,10 +369,14 @@ function bindingKey(target: ClueBindingTarget): string {
  * supplied.
  */
 function isPlainJsonValue(value: unknown, depth = 0): boolean {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value !== 'object' || depth > 16) return false
-  if (Array.isArray(value)) return value.every(item => isPlainJsonValue(item, depth + 1))
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return true
+  if (typeof value === 'number')
+    return Number.isFinite(value)
+  if (typeof value !== 'object' || depth > 16)
+    return false
+  if (Array.isArray(value))
+    return value.every(item => isPlainJsonValue(item, depth + 1))
   return Object.values(value as Record<string, unknown>)
     .every(item => item !== undefined && isPlainJsonValue(item, depth + 1))
 }
@@ -461,7 +422,8 @@ function copySourceFilter(filter: JsonValue, sourceId: string, index: number): C
     const id = typeof record.id === 'string' && record.id.trim() !== ''
       ? record.id
       : fail(`options[${optionIndex}] needs a non-empty id`)
-    if (seen.has(id)) fail(`has duplicate option id "${id}"`)
+    if (seen.has(id))
+      fail(`has duplicate option id "${id}"`)
     seen.add(id)
     const value = record.value
     if (value !== undefined && !isPlainJsonValue(value)) {
@@ -469,13 +431,18 @@ function copySourceFilter(filter: JsonValue, sourceId: string, index: number): C
     }
     return {
       id,
-      ...(value === undefined ? {} : { value: cloneJsonValue(value) }),
+      ...(value === undefined
+        ? {}
+        : {
+            value: cloneJsonValue(value),
+          }),
     }
   })
   const defaultOptionId = raw.defaultOptionId
   if (defaultOptionId !== undefined) {
     const valid = typeof defaultOptionId === 'string' && seen.has(defaultOptionId)
-    if (!valid) fail('defaultOptionId must name one of its options')
+    if (!valid)
+      fail('defaultOptionId must name one of its options')
   }
   return {
     scopeKey,
@@ -506,24 +473,45 @@ function copySourceDescriptor(descriptor: ClueSourceDescriptor): ClueSourceDescr
   return {
     ...descriptor,
     types: [...descriptor.types],
-    capabilities: { ...descriptor.capabilities,
-      ...(descriptor.capabilities.comments === undefined ? {} : { comments: { ...descriptor.capabilities.comments } }),
+    capabilities: {
+      ...descriptor.capabilities,
+      ...(descriptor.capabilities.comments === undefined
+        ? {}
+        : {
+            comments: { ...descriptor.capabilities.comments },
+          }),
     },
-    ...(descriptor.dependencyIds === undefined ? {} : { dependencyIds: [...descriptor.dependencyIds] }),
+    ...(descriptor.dependencyIds === undefined
+      ? {}
+      : {
+          dependencyIds: [...descriptor.dependencyIds],
+        }),
     ...(descriptor.filters === undefined
       ? {}
       : {
           filters: descriptor.filters.map(filter => ({
             scopeKey: filter.scopeKey,
-            ...(filter.appliesTo === undefined ? {} : { appliesTo: filter.appliesTo }),
-            ...(filter.defaultOptionId === undefined ? {} : { defaultOptionId: filter.defaultOptionId }),
+            ...(filter.appliesTo === undefined
+              ? {}
+              : { appliesTo: filter.appliesTo }),
+            ...(filter.defaultOptionId === undefined
+              ? {}
+              : { defaultOptionId: filter.defaultOptionId }),
             options: filter.options.map(option => ({
               id: option.id,
-              ...(option.value === undefined ? {} : { value: cloneJsonValue(option.value) }),
+              ...(option.value === undefined
+                ? {}
+                : {
+                    value: cloneJsonValue(option.value),
+                  }),
             })),
           })),
         }),
-    ...(descriptor.extensions === undefined ? {} : { extensions: { ...descriptor.extensions } }),
+    ...(descriptor.extensions === undefined
+      ? {}
+      : {
+          extensions: { ...descriptor.extensions },
+        }),
   }
 }
 
@@ -533,7 +521,11 @@ function copyTypeDescriptor(type: ClueTypeDescriptor): ClueTypeDescriptor {
     ...type,
     formats: [...type.formats],
     capabilities: { ...type.capabilities },
-    ...(type.extensions === undefined ? {} : { extensions: { ...type.extensions } }),
+    ...(type.extensions === undefined
+      ? {}
+      : {
+          extensions: { ...type.extensions },
+        }),
   }
 }
 
@@ -551,15 +543,19 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
   const types = new Map<string, ClueTypeDescriptor>()
   const apis = new Map<string, RegisteredApi>()
   // Retain outcomes (including uncertain writes) so double submit never replays.
-  const commentWrites = new Map<string, { signature: string; pending: boolean; result: Promise<ClueCommentCreateResult> }>()
+  const commentWrites = new Map<string, { signature: string, pending: boolean, result: Promise<ClueCommentCreateResult> }>()
   let disposed = false
 
   const workspacePathOf = (workspaceId: string): string | undefined => {
-    if (options.resolveWorkspacePath === undefined) return undefined
+    if (options.resolveWorkspacePath === undefined)
+      return undefined
     try {
       const path = options.resolveWorkspacePath(workspaceId)
-      return typeof path === 'string' && path !== '' ? path : undefined
-    } catch {
+      return typeof path === 'string' && path !== ''
+        ? path
+        : undefined
+    }
+    catch {
       // A registry miss is not an access decision: the source simply lacks a
       // workspace directory and reports its own clear failure.
       return undefined
@@ -571,9 +567,15 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     return {
       workspaceId,
       caller: call.caller ?? 'ui',
-      ...(workspacePath === undefined ? {} : { workspacePath }),
-      ...(call.signal === undefined ? {} : { signal: call.signal }),
-      ...(call.sessionId === undefined ? {} : { sessionId: call.sessionId }),
+      ...(workspacePath === undefined
+        ? {}
+        : { workspacePath }),
+      ...(call.signal === undefined
+        ? {}
+        : { signal: call.signal }),
+      ...(call.sessionId === undefined
+        ? {}
+        : { sessionId: call.sessionId }),
     }
   }
 
@@ -589,10 +591,13 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
    * tokens and environment secrets must never reach the wire or the model.
    */
   const normalizeError = (error: unknown, sourceId?: string): ClueError => {
-    if (isClueError(error)) return error
-    if (isAbortError(error)) return new ClueError('cancelled', 'clue operation was cancelled')
+    if (isClueError(error))
+      return error
+    if (isAbortError(error))
+      return new ClueError('cancelled', 'clue operation was cancelled')
     const code = (error as { code?: unknown } | null)?.code
-    if (code === 'ENOENT') return new ClueError('not-found', 'the referenced resource no longer exists')
+    if (code === 'ENOENT')
+      return new ClueError('not-found', 'the referenced resource no longer exists')
     if (code === 'EACCES' || code === 'EPERM') {
       return new ClueError('permission-denied', 'the host user cannot access the referenced resource')
     }
@@ -613,7 +618,9 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
   }
 
   const orderedSources = (): RegisteredSource[] =>
-    [...sources.values()].sort((a, b) =>
+    [
+      ...sources.values(),
+    ].sort((a, b) =>
       (a.descriptor.order - b.descriptor.order) || a.descriptor.sourceId.localeCompare(b.descriptor.sourceId))
 
   /** Run one source operation with abort checks and error normalization. */
@@ -626,7 +633,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     let result: T
     try {
       result = await operation()
-    } catch (error) {
+    }
+    catch (error) {
       throw normalizeError(error, source.descriptor.sourceId)
     }
     throwIfAborted(context.signal)
@@ -639,13 +647,17 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     context: ClueOperationContext,
   ): Locator => {
     const raw = requireLocator(locator)
-    if (source.operations?.normalizeLocator === undefined) return raw
+    if (source.operations?.normalizeLocator === undefined)
+      return raw
     try {
       return requireLocator(source.operations.normalizeLocator(raw, {
         workspaceId: context.workspaceId,
-        ...(context.workspacePath === undefined ? {} : { workspacePath: context.workspacePath }),
+        ...(context.workspacePath === undefined
+          ? {}
+          : { workspacePath: context.workspacePath }),
       }))
-    } catch (error) {
+    }
+    catch (error) {
       throw normalizeError(error, source.descriptor.sourceId)
     }
   }
@@ -654,8 +666,10 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     if (source.operations?.locatorKey !== undefined) {
       try {
         const key = source.operations.locatorKey(locator)
-        if (typeof key === 'string' && key !== '') return key
-      } catch {
+        if (typeof key === 'string' && key !== '')
+          return key
+      }
+      catch {
         // Fall through to the default canonical JSON key: a broken custom key
         // must not make an existing reference unreadable.
       }
@@ -672,7 +686,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
   const storedLocatorKeyOf = (source: RegisteredSource, locator: Locator): string | undefined => {
     try {
       return locatorKeyOf(source, locator)
-    } catch {
+    }
+    catch {
       return undefined
     }
   }
@@ -686,7 +701,13 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
 
   const stateOrEmpty = async (workspaceId: string): Promise<WorkspaceState> => {
     if (!store.available) {
-      return { revision: 0, clues: [], packs: [], pins: [], bindings: [] }
+      return {
+        revision: 0,
+        clues: [],
+        packs: [],
+        pins: [],
+        bindings: [],
+      }
     }
     return store.read(workspaceId)
   }
@@ -714,7 +735,9 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
   const contextFor = (params: CluesReadParams, call: ClueCallOptions): ClueOperationContext =>
     contextOf(requireWorkspaceId(params.workspaceId), {
       ...call,
-      ...(params.sessionId === undefined ? {} : { sessionId: params.sessionId }),
+      ...(params.sessionId === undefined
+        ? {}
+        : { sessionId: params.sessionId }),
     })
 
   /** Refuse an operation the source's declared capabilities do not advertise. */
@@ -742,7 +765,7 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
 
   const normalizeCandidate = (
     candidate: ClueCandidate,
-    fallback: { source: RegisteredSource; typeId?: string },
+    fallback: { source: RegisteredSource, typeId?: string },
     context: ClueOperationContext,
     existing: WorkspaceState | undefined,
   ): ClueCandidate => {
@@ -767,12 +790,20 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       typeId: declared,
       locator,
       title,
-      ...(candidate.subtitle === undefined ? {} : { subtitle: candidate.subtitle }),
+      ...(candidate.subtitle === undefined
+        ? {}
+        : { subtitle: candidate.subtitle }),
       ...(candidate.info === undefined
         ? {}
-        : { info: normalizeClueResourceInfo(candidate.info, 'candidate info') }),
-      ...(candidate.meta === undefined ? {} : { meta: candidate.meta }),
-      ...(clueId === undefined ? {} : { clueId }),
+        : {
+            info: normalizeClueResourceInfo(candidate.info, 'candidate info'),
+          }),
+      ...(candidate.meta === undefined
+        ? {}
+        : { meta: candidate.meta }),
+      ...(clueId === undefined
+        ? {}
+        : { clueId }),
     }
   }
 
@@ -781,7 +812,10 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     ...result,
     items: result.items.map(candidate => candidate.info === undefined
       ? candidate
-      : { ...candidate, info: normalizeClueResourceInfo(candidate.info, 'candidate info') }),
+      : {
+          ...candidate,
+          info: normalizeClueResourceInfo(candidate.info, 'candidate info'),
+        }),
   })
 
   /**
@@ -803,24 +837,33 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     clueId: string | undefined,
     info: ClueResourceInfo,
   ): Promise<void> => {
-    if (!store.available) return
+    if (!store.available)
+      return
     let changed = false
     await requireStore().transact(workspaceId, undefined, (state) => {
       const existing = clueId === undefined
         ? findClueByLocator(state, source, locatorKeyOf(source, locator))
         : state.clues.find(clue => clue.id === clueId)
-      if (existing === undefined) return
-      if (sameClueResourceInfo(info, existing.info)) return
-      const next: Clue = { ...existing, info, updatedAt: now() }
+      if (existing === undefined)
+        return
+      if (sameClueResourceInfo(info, existing.info))
+        return
+      const next: Clue = {
+        ...existing,
+        info,
+        updatedAt: now(),
+      }
       state.clues[state.clues.indexOf(existing)] = next
       changed = true
-    }, { writeIf: () => changed })
+    }, {
+      writeIf: () => changed,
+    })
   }
 
   const resolveRef = async (
     params: CluesReadParams,
     call: ClueCallOptions,
-  ): Promise<{ source: RegisteredSource; typeId: string; locator: Locator; clue?: Clue }> => {
+  ): Promise<{ source: RegisteredSource, typeId: string, locator: Locator, clue?: Clue }> => {
     const workspaceId = requireWorkspaceId(params.workspaceId)
     const context = contextOf(workspaceId, call)
     if (typeof params.clueId === 'string' && params.clueId !== '') {
@@ -840,7 +883,12 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         )
       }
       const source = sourceFor(clue.sourceId)
-      return { source, typeId: clue.typeId, locator: clue.locator, clue }
+      return {
+        source,
+        typeId: clue.typeId,
+        locator: clue.locator,
+        clue,
+      }
     }
     if (params.sourceId === undefined || params.typeId === undefined || params.locator === undefined) {
       throw new ClueError('invalid-request', 'reading or editing requires a clueId or a sourceId + typeId + locator')
@@ -872,17 +920,27 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       ? await inferClueDefaultScope(params.sourceId, context.workspacePath)
       : undefined
     throwIfAborted(call.signal)
-    const scope = params.scope === undefined ? inferred?.scope : params.scope
+    const scope = params.scope === undefined
+      ? inferred?.scope
+      : params.scope
     const input: ClueSourceListInput = {
-      ...(scope === undefined ? {} : { scope }),
-      ...(params.cursor === undefined ? {} : { cursor: params.cursor }),
-      ...(params.limit === undefined ? {} : { limit: params.limit }),
+      ...(scope === undefined
+        ? {}
+        : { scope }),
+      ...(params.cursor === undefined
+        ? {}
+        : { cursor: params.cursor }),
+      ...(params.limit === undefined
+        ? {}
+        : { limit: params.limit }),
     }
     const result = kind === 'list'
       ? await callSource(source, context, async () => source.operations!.list!(input, context))
       : await callSource(source, context, async () => source.operations!.search!({ ...input, query: (params as CluesSearchParams).query }, context))
     const validated = withValidatedCandidateInfo(result)
-    return inferred?.scope === undefined ? validated : { ...validated, effectiveScope: inferred.scope }
+    return inferred?.scope === undefined
+      ? validated
+      : { ...validated, effectiveScope: inferred.scope }
   }
 
   /**
@@ -914,13 +972,17 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     // Filters are client-rendered but host-owned: validate the generic JSON
     // shape here, then deep-copy it below so a registrant cannot mutate what
     // every later catalogue read sees.
-    const declaredFilters = descriptor.filters === undefined ? [] : descriptor.filters
+    const declaredFilters = descriptor.filters === undefined
+      ? []
+      : descriptor.filters
     if (!Array.isArray(declaredFilters)) {
-      throw new Error(`[clues] source "${sourceId}" filters must be an array`)
+      throw new TypeError(`[clues] source "${sourceId}" filters must be an array`)
     }
     const filters = declaredFilters.map((filter, index) =>
       copySourceFilter(filter as unknown as JsonValue, sourceId, index))
-    const declaredTypes = Array.isArray(descriptor.types) ? descriptor.types : []
+    const declaredTypes = Array.isArray(descriptor.types)
+      ? descriptor.types
+      : []
     const seen = new Set<string>()
     for (const type of registration.types) {
       if (type.sourceId !== sourceId) {
@@ -945,18 +1007,24 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       descriptor: copySourceDescriptor({
         ...descriptor,
         types: declaredTypes,
-        ...(descriptor.filters === undefined ? {} : { filters }),
+        ...(descriptor.filters === undefined
+          ? {}
+          : { filters }),
       }),
       types: registeredTypes,
-      ...(registration.operations === undefined ? {} : { operations: registration.operations }),
+      ...(registration.operations === undefined
+        ? {}
+        : { operations: registration.operations }),
     }
     sources.set(sourceId, registered)
     for (const type of registeredTypes) types.set(type.typeId, type)
     return () => {
-      if (sources.get(sourceId) !== registered) return
+      if (sources.get(sourceId) !== registered)
+        return
       sources.delete(sourceId)
       for (const type of registeredTypes) {
-        if (types.get(type.typeId) === type) types.delete(type.typeId)
+        if (types.get(type.typeId) === type)
+          types.delete(type.typeId)
       }
     }
   }
@@ -975,12 +1043,18 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
 
     getSource(sourceId: string): ClueSourceDescriptor | undefined {
       const source = sources.get(sourceId)
-      return source === undefined ? undefined : copySourceDescriptor(source.descriptor)
+      return source === undefined
+        ? undefined
+        : copySourceDescriptor(source.descriptor)
     },
 
     getTypes(sourceId?: string): readonly ClueTypeDescriptor[] {
-      const all = [...types.values()]
-      return (sourceId === undefined ? all : all.filter(type => type.sourceId === sourceId))
+      const all = [
+        ...types.values(),
+      ]
+      return (sourceId === undefined
+        ? all
+        : all.filter(type => type.sourceId === sourceId))
         .map(copyTypeDescriptor)
     },
 
@@ -991,7 +1065,9 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       const explicitSourceId = params.sourceId
       const requested = explicitSourceId === undefined
         ? orderedSources()
-        : [sourceFor(explicitSourceId)]
+        : [
+            sourceFor(explicitSourceId),
+          ]
       for (const source of requested) {
         if (source.descriptor.capabilities.resolve !== true || source.operations?.resolve === undefined) {
           if (explicitSourceId !== undefined) {
@@ -1000,15 +1076,24 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
           continue
         }
         const input: ClueResolveInput = {
-          ...(params.text === undefined ? {} : { text: params.text }),
-          ...(params.locator === undefined ? {} : { locator: params.locator }),
-          ...(params.typeId === undefined ? {} : { typeId: params.typeId }),
-          ...(explicitSourceId === undefined ? {} : { explicit: true }),
+          ...(params.text === undefined
+            ? {}
+            : { text: params.text }),
+          ...(params.locator === undefined
+            ? {}
+            : { locator: params.locator }),
+          ...(params.typeId === undefined
+            ? {}
+            : { typeId: params.typeId }),
+          ...(explicitSourceId === undefined
+            ? {}
+            : { explicit: true }),
         }
         let raw: ClueCandidate | readonly ClueCandidate[] | undefined
         try {
           raw = await callSource(source, context, async () => source.operations!.resolve!(input, context))
-        } catch (error) {
+        }
+        catch (error) {
           // Auto resolution asks the sources in order. A source that does not
           // own the input (a URL is not a local path, a path is not a pulled
           // issue, an unavailable transport) must not stop the later sources
@@ -1024,12 +1109,19 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
           }
           throw error
         }
-        const list = raw === undefined ? [] : Array.isArray(raw) ? raw : [raw]
+        const list = raw === undefined
+          ? []
+          : Array.isArray(raw)
+            ? raw
+            : [raw]
         candidates = list.map(candidate => normalizeCandidate(candidate, {
           source,
-          ...(params.typeId === undefined ? {} : { typeId: params.typeId }),
+          ...(params.typeId === undefined
+            ? {}
+            : { typeId: params.typeId }),
         }, context, undefined))
-        if (candidates.length > 0) break
+        if (candidates.length > 0)
+          break
       }
       // No source owned the input: an empty candidate list is the "not found
       // anywhere" answer of auto resolution (the caller passed no source to
@@ -1041,7 +1133,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       for (const candidate of candidates) {
         const source = sourceFor(candidate.sourceId)
         const key = `${candidate.sourceId}\u0000${locatorKeyOf(source, candidate.locator)}`
-        if (seen.has(key)) continue
+        if (seen.has(key))
+          continue
         seen.add(key)
         normalized.push(normalizeCandidate(candidate, { source }, context, state))
       }
@@ -1076,29 +1169,50 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       const input: ClueSourceReadInput = {
         typeId: ref.typeId,
         locator: ref.locator,
-        ...(params.offset === undefined ? {} : { offset: params.offset }),
+        ...(params.offset === undefined
+          ? {}
+          : { offset: params.offset }),
       }
       const result = await callSource(ref.source, context, async () => ref.source.operations!.read!(input, context))
       let discussion: ClueDiscussionPage | undefined
       if (params.includeDiscussion !== false && (params.includeDiscussion === true || (params.offset ?? 0) === 0)
         && ref.source.descriptor.capabilities.comments?.read === true) {
         try {
-          discussion = await service.commentsList({ ...params, ...(params.commentsCursor === undefined ? {} : { cursor: params.commentsCursor }) }, call)
-        } catch (error) {
+          discussion = await service.commentsList({
+            ...params,
+            ...(params.commentsCursor === undefined
+              ? {}
+              : { cursor: params.commentsCursor }),
+          }, call)
+        }
+        catch (error) {
           throwIfAborted(call.signal)
           discussion = {
-            status: 'unavailable', items: [], fetchedAt: now(), complete: false, coverage: 'document',
-            error: { category: isClueError(error) ? error.category : 'failed', message: 'the resource discussion could not be read' },
+            status: 'unavailable',
+            items: [],
+            fetchedAt: now(),
+            complete: false,
+            coverage: 'document',
+            error: {
+              category: isClueError(error)
+                ? error.category
+                : 'failed',
+              message: 'the resource discussion could not be read',
+            },
           }
         }
       }
       return {
         ...result,
-        ...(discussion === undefined ? {} : { discussion }),
+        ...(discussion === undefined
+          ? {}
+          : { discussion }),
         fetchedAt: result.fetchedAt ?? now(),
         ...(result.info === undefined
           ? {}
-          : { info: normalizeClueResourceInfo(result.info, 'read info') }),
+          : {
+              info: normalizeClueResourceInfo(result.info, 'read info'),
+            }),
       } as ClueReadResult
     },
 
@@ -1117,17 +1231,24 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         }
       }
       const page = await callSource(ref.source, context, () => ref.source.operations!.listComments!({
-        typeId: ref.typeId, locator: ref.locator, limit: params.limit ?? 30,
-        ...(params.cursor === undefined ? {} : { cursor: params.cursor }),
-        ...(params.parentId === undefined ? {} : { parentId: params.parentId }),
+        typeId: ref.typeId,
+        locator: ref.locator,
+        limit: params.limit ?? 30,
+        ...(params.cursor === undefined
+          ? {}
+          : { cursor: params.cursor }),
+        ...(params.parentId === undefined
+          ? {}
+          : { parentId: params.parentId }),
       }, context))
       return normalizeClueDiscussion(page)
     },
 
     async commentsCreate(params: ClueCommentsCreateParams, call: ClueCallOptions = {}): Promise<ClueCommentCreateResult> {
-      if ((call.caller ?? 'ui') !== 'ui') throw new ClueError('permission-denied', 'posting a comment requires an explicit interactive action')
+      if ((call.caller ?? 'ui') !== 'ui')
+        throw new ClueError('permission-denied', 'posting a comment requires an explicit interactive action')
       if (typeof params.body !== 'string' || params.body.trim() === '' || Buffer.byteLength(params.body) > (1 << 20)
-        || typeof params.requestId !== 'string' || !/^[A-Za-z0-9_-]{1,200}$/u.test(params.requestId)
+        || typeof params.requestId !== 'string' || !/^[\w-]{1,200}$/u.test(params.requestId)
         || (params.replyToId !== undefined && (typeof params.replyToId !== 'string' || params.replyToId.trim() === '' || params.replyToId.length > 2048))) {
         throw new ClueError('invalid-request', 'a comment requires a bounded body and submission identity')
       }
@@ -1139,24 +1260,44 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         throw new ClueError('unsupported', 'this source does not support this comment action')
       }
       const key = `${context.workspaceId}\u0000${ref.source.descriptor.sourceId}\u0000${params.requestId}`
-      const signature = JSON.stringify([ref.typeId, locatorKeyOf(ref.source, ref.locator), context.sessionId, params.body, params.replyToId])
+      const signature = JSON.stringify([
+        ref.typeId,
+        locatorKeyOf(ref.source, ref.locator),
+        context.sessionId,
+        params.body,
+        params.replyToId,
+      ])
       const existing = commentWrites.get(key)
       if (existing !== undefined) {
-        if (existing.signature !== signature) throw new ClueError('conflict', 'the submission identity was already used for a different comment')
+        if (existing.signature !== signature)
+          throw new ClueError('conflict', 'the submission identity was already used for a different comment')
         return existing.result
       }
       if (commentWrites.size >= 256) {
         const oldest = [...commentWrites].find(([, value]) => !value.pending)?.[0]
-        if (oldest === undefined) throw new ClueError('rate-limited', 'too many comment submissions are pending')
+        if (oldest === undefined)
+          throw new ClueError('rate-limited', 'too many comment submissions are pending')
         commentWrites.delete(oldest)
       }
-      const entry = { signature, pending: true, result: Promise.resolve().then(async () => {
-        const result = await callSource(ref.source, context, () => ref.source.operations!.createComment!({
-          typeId: ref.typeId, locator: ref.locator, body: params.body, requestId: params.requestId,
-          ...(params.replyToId === undefined ? {} : { replyToId: params.replyToId }),
-        }, context))
-        return { comment: normalizeClueComment(result.comment), savedAt: result.savedAt ?? now() }
-      }).finally(() => { entry.pending = false }) }
+      const entry = {
+        signature,
+        pending: true,
+        result: Promise.resolve().then(async () => {
+          const result = await callSource(ref.source, context, () => ref.source.operations!.createComment!({
+            typeId: ref.typeId,
+            locator: ref.locator,
+            body: params.body,
+            requestId: params.requestId,
+            ...(params.replyToId === undefined
+              ? {}
+              : { replyToId: params.replyToId }),
+          }, context))
+          return {
+            comment: normalizeClueComment(result.comment),
+            savedAt: result.savedAt ?? now(),
+          }
+        }).finally(() => { entry.pending = false }),
+      }
       commentWrites.set(key, entry)
       return entry.result
     },
@@ -1173,7 +1314,10 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       const result = await callSource(ref.source, context, async () => ref.source.operations!.loadEdit!(input, context))
       return result.info === undefined
         ? result
-        : { ...result, info: normalizeClueResourceInfo(result.info, 'edit info') }
+        : {
+            ...result,
+            info: normalizeClueResourceInfo(result.info, 'edit info'),
+          }
     },
 
     async saveEdit(
@@ -1218,7 +1362,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       if (info !== undefined) {
         try {
           await reconcileSavedInfo(context.workspaceId, ref.source, ref.locator, ref.clue?.id, info)
-        } catch {
+        }
+        catch {
           // The SOURCE save already committed. The local display snapshot is
           // best-effort metadata; turning a store failure into a save failure
           // would make the client keep a dirty draft and retry the remote write
@@ -1228,7 +1373,9 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       return {
         ...result,
         savedAt: result.savedAt ?? now(),
-        ...(info === undefined ? {} : { info }),
+        ...(info === undefined
+          ? {}
+          : { info }),
       } as ClueSaveEditResult
     },
 
@@ -1282,8 +1429,12 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
             }
             const next: Clue = {
               ...existing,
-              ...(infoChanged ? { info } : {}),
-              ...(subtitleChanged ? { subtitle } : {}),
+              ...(infoChanged
+                ? { info }
+                : {}),
+              ...(subtitleChanged
+                ? { subtitle }
+                : {}),
               updatedAt: now(),
             }
             state.clues[state.clues.indexOf(existing)] = next
@@ -1297,8 +1448,12 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
             typeId: params.typeId,
             locator,
             title,
-            ...(subtitle === undefined ? {} : { subtitle }),
-            ...(info === undefined ? {} : { info }),
+            ...(subtitle === undefined
+              ? {}
+              : { subtitle }),
+            ...(info === undefined
+              ? {}
+              : { info }),
             updatedAt: now(),
             unresolved: undefined,
           }
@@ -1312,15 +1467,21 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
           typeId: params.typeId,
           locator,
           title,
-          ...(subtitle === undefined ? {} : { subtitle }),
-          ...(info === undefined ? {} : { info }),
+          ...(subtitle === undefined
+            ? {}
+            : { subtitle }),
+          ...(info === undefined
+            ? {}
+            : { info }),
           workspaceId,
           createdAt: timestamp,
           updatedAt: timestamp,
         }
         state.clues.push(clue)
         return { clue, created: true }
-      }, { writeIf: () => changed })
+      }, {
+        writeIf: () => changed,
+      })
       return transaction.result
     },
 
@@ -1330,19 +1491,27 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     ): Promise<CluesEnsureResult> {
       throwIfAborted(call.signal)
       const workspaceId = requireWorkspaceId(params.workspaceId)
-      const sourceId = typeof params.sourceId === 'string' ? params.sourceId.trim() : ''
+      const sourceId = typeof params.sourceId === 'string'
+        ? params.sourceId.trim()
+        : ''
       if (sourceId === '') {
         throw new ClueError('invalid-request', 'an unresolved clue needs a non-empty sourceId')
       }
-      const typeId = typeof params.typeId === 'string' ? params.typeId.trim() : ''
+      const typeId = typeof params.typeId === 'string'
+        ? params.typeId.trim()
+        : ''
       if (typeId === '') {
         throw new ClueError('invalid-request', 'an unresolved clue needs a non-empty typeId')
       }
-      const title = typeof params.title === 'string' ? params.title.trim() : ''
+      const title = typeof params.title === 'string'
+        ? params.title.trim()
+        : ''
       if (title === '') {
         throw new ClueError('invalid-request', 'an unresolved clue needs a non-empty title')
       }
-      const reason = typeof params.reason === 'string' ? params.reason.trim() : ''
+      const reason = typeof params.reason === 'string'
+        ? params.reason.trim()
+        : ''
       if (reason === '') {
         throw new ClueError('invalid-request', 'an unresolved clue needs a non-empty reason')
       }
@@ -1360,26 +1529,31 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         : locatorKeyOf(source, normalizeSourceLocator(source, value, context))
       const importKeys = new Set<string>()
       for (const value of [locator, portable?.locator]) {
-        if (value === undefined || Object.keys(value).length === 0) continue
+        if (value === undefined || Object.keys(value).length === 0)
+          continue
         importKeys.add(keyOf(value))
       }
       /** Keys under which one stored row already names this resource. */
       const storedKeysOf = (clue: Clue): string[] => {
         const keys: string[] = []
         for (const value of [clue.locator, clue.unresolved?.portable?.locator]) {
-          if (value === undefined) continue
+          if (value === undefined)
+            continue
           if (source === undefined) {
             keys.push(stableLocatorKey(value))
             continue
           }
           const key = storedLocatorKeyOf(source, value)
-          if (key !== undefined) keys.push(key)
+          if (key !== undefined)
+            keys.push(key)
         }
         return keys
       }
       const unresolved: ClueUnresolved = {
         reason,
-        ...(portable === undefined ? {} : { portable }),
+        ...(portable === undefined
+          ? {}
+          : { portable }),
       }
       const transaction = await requireStore().transact(workspaceId, undefined, (state) => {
         if (importKeys.size > 0) {
@@ -1387,8 +1561,14 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
             clue.sourceId === sourceId
             && storedKeysOf(clue).some(key => importKeys.has(key)))
           if (existing !== undefined) {
-            if (existing.unresolved === undefined) return { clue: existing, created: false }
-            const next: Clue = { ...existing, title, unresolved, updatedAt: now() }
+            if (existing.unresolved === undefined)
+              return { clue: existing, created: false }
+            const next: Clue = {
+              ...existing,
+              title,
+              unresolved,
+              updatedAt: now(),
+            }
             state.clues[state.clues.indexOf(existing)] = next
             return { clue: next, created: false, updated: true }
           }
@@ -1413,12 +1593,18 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
 
     async listClues(workspaceId: string): Promise<CluesLibraryResult> {
       const state = await requireStore().read(requireWorkspaceId(workspaceId))
-      return { clues: [...state.clues], revision: state.revision }
+      return {
+        clues: [...state.clues],
+        revision: state.revision,
+      }
     },
 
     async listPins(workspaceId: string): Promise<CluesPinsResult> {
       const state = await requireStore().read(requireWorkspaceId(workspaceId))
-      return { pins: [...state.pins], revision: state.revision }
+      return {
+        pins: [...state.pins],
+        revision: state.revision,
+      }
     },
 
     async addPin(params: CluesPinMutationParams, call: ClueCallOptions = {}): Promise<CluesPinsResult> {
@@ -1429,7 +1615,11 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
           throw new ClueError('not-found', `clue "${params.clueId}" does not exist in this workspace`)
         }
         if (!state.pins.some(pin => pin.clueId === params.clueId)) {
-          const pin: CluePin = { workspaceId, clueId: params.clueId, createdAt: now() }
+          const pin: CluePin = {
+            workspaceId,
+            clueId: params.clueId,
+            createdAt: now(),
+          }
           state.pins.push(pin)
         }
         return state.pins
@@ -1449,7 +1639,10 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
 
     async listPacks(workspaceId: string): Promise<CluesPacksResult> {
       const state = await requireStore().read(requireWorkspaceId(workspaceId))
-      return { packs: [...state.packs], revision: state.revision }
+      return {
+        packs: [...state.packs],
+        revision: state.revision,
+      }
     },
 
     async createPack(params: CluesPackCreateParams, call: ClueCallOptions = {}): Promise<CluesPackMutationResult> {
@@ -1460,7 +1653,9 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       if (requested.length > MAX_PACK_MEMBERS) {
         throw new ClueError('invalid-request', `a pack accepts at most ${MAX_PACK_MEMBERS} members`)
       }
-      const members = [...new Set(requested.filter(id => typeof id === 'string' && id !== ''))]
+      const members = [
+        ...new Set(requested.filter(id => typeof id === 'string' && id !== '')),
+      ]
       const transaction = await requireStore().transact(workspaceId, params.expectedRevision, (state) => {
         const known = new Set(state.clues.map(clue => clue.id))
         const missing = members.find(id => !known.has(id))
@@ -1496,7 +1691,12 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         requirePackRevision(pack, params.expectedRevision)
         // CluePack is readonly: replace the row with a new object instead of
         // mutating the committed shape (the store persists the replaced row).
-        const next: CluePack = { ...pack, name, revision: pack.revision + 1, updatedAt: now() }
+        const next: CluePack = {
+          ...pack,
+          name,
+          revision: pack.revision + 1,
+          updatedAt: now(),
+        }
         state.packs[state.packs.indexOf(pack)] = next
         return { pack: next }
       })
@@ -1516,7 +1716,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         if (!state.clues.some(clue => clue.id === params.clueId)) {
           throw new ClueError('not-found', `clue "${params.clueId}" does not exist in this workspace`)
         }
-        if (pack.members.includes(params.clueId)) return { pack }
+        if (pack.members.includes(params.clueId))
+          return { pack }
         const next: CluePack = {
           ...pack,
           members: [...pack.members, params.clueId],
@@ -1539,7 +1740,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       const transaction = await requireStore().transact(workspaceId, undefined, (state) => {
         const pack = requirePack(state, params.packId)
         requirePackRevision(pack, params.expectedRevision)
-        if (!pack.members.includes(params.clueId)) return { pack }
+        if (!pack.members.includes(params.clueId))
+          return { pack }
         const next: CluePack = {
           ...pack,
           members: pack.members.filter(id => id !== params.clueId),
@@ -1577,7 +1779,10 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
 
     async listBindings(workspaceId: string): Promise<CluesBindingsResult> {
       const state = await requireStore().read(requireWorkspaceId(workspaceId))
-      return { bindings: [...state.bindings], revision: state.revision }
+      return {
+        bindings: [...state.bindings],
+        revision: state.revision,
+      }
     },
 
     async addBinding(params: CluesBindingMutationParams, call: ClueCallOptions = {}): Promise<CluesBindingsResult> {
@@ -1596,7 +1801,11 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
           throw new ClueError('not-found', `pack "${target.packId}" does not exist in this workspace`)
         }
         if (!state.bindings.some(binding => bindingKey(binding.target) === key)) {
-          const binding: ClueBinding = { workspaceId, target, createdAt: now() }
+          const binding: ClueBinding = {
+            workspaceId,
+            target,
+            createdAt: now(),
+          }
           state.bindings.push(binding)
         }
         return state.bindings
@@ -1629,15 +1838,23 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         format: input.format,
         fetchedAt: input.fetchedAt ?? timestamp,
         createdAt: timestamp,
-        ...(input.sourceVersion === undefined ? {} : { sourceVersion: input.sourceVersion }),
+        ...(input.sourceVersion === undefined
+          ? {}
+          : { sourceVersion: input.sourceVersion }),
         integrity: input.integrity ?? 'unknown',
       }
       const content: ClueSnapshotContent = {
         format: input.format,
         data: input.data,
-        ...(input.text === undefined ? {} : { text: input.text }),
-        ...(input.assets === undefined ? {} : { assets: input.assets }),
-        ...(input.discussion === undefined ? {} : { discussion: input.discussion }),
+        ...(input.text === undefined
+          ? {}
+          : { text: input.text }),
+        ...(input.assets === undefined
+          ? {}
+          : { assets: input.assets }),
+        ...(input.discussion === undefined
+          ? {}
+          : { discussion: input.discussion }),
       }
       return requireStore().putSnapshot(id, meta, content)
     },
@@ -1659,7 +1876,7 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
         throw new Error('[clues] an API method needs a non-empty name')
       }
       if (typeof handler !== 'function') {
-        throw new Error(`[clues] API method "${name}" needs a handler function`)
+        throw new TypeError(`[clues] API method "${name}" needs a handler function`)
       }
       if (apis.has(name)) {
         throw new Error(`[clues] API method "${name}" is already registered`)
@@ -1667,7 +1884,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       const entry: RegisteredApi = { handler }
       apis.set(name, entry)
       return () => {
-        if (apis.get(name) === entry) apis.delete(name)
+        if (apis.get(name) === entry)
+          apis.delete(name)
       }
     },
 
@@ -1685,7 +1903,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
       }
       try {
         return await entry.handler(payload, context)
-      } catch (error) {
+      }
+      catch (error) {
         // S2+ handlers run CLI/HTTP integrations; their raw stdout/stderr or
         // headers must never reach the wire. Normalization is the boundary,
         // exactly like a source operation (an intentional ClueError keeps its
@@ -1695,7 +1914,8 @@ export function createCluesService(options: CluesServiceOptions = {}): CluesServ
     },
 
     dispose(): void {
-      if (disposed) return
+      if (disposed)
+        return
       disposed = true
       commentWrites.clear()
       sources.clear()

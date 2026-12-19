@@ -1,19 +1,27 @@
+import type { MarkdownFileMentions } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { Root } from 'react-dom/client'
+import type { Context } from '../../src/shared/context-types.ts'
+import { Context as CordisContext } from '@deepseek-ai/cordis'
+import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { Context as CordisContext } from '@deepseek-ai/cordis'
-import { MarkdownText, type MarkdownFileMentions } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../../src/shared/context-types.ts'
-import { isAbsoluteMarkdownPath, markdownMentionsFor, registerChatMarkdownMentions } from '../../src/client/sidechat/chat-mentions.ts'
 import { markdownTextProps } from '../../src/client/editor/markdown-labels.tsx'
 import { attachLocale } from '../../src/client/locales/index.ts'
+import { isAbsoluteMarkdownPath, markdownMentionsFor, registerChatMarkdownMentions } from '../../src/client/sidechat/chat-mentions.ts'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
-const labels = { copyLabel: 'Copy', copiedLabel: 'Copied', codeLabel: 'Code', wrapLabel: 'Wrap', unwrapLabel: 'Unwrap' }
+const labels = {
+  copyLabel: 'Copy',
+  copiedLabel: 'Copied',
+  codeLabel: 'Code',
+  wrapLabel: 'Wrap',
+  unwrapLabel: 'Unwrap',
+}
 const roots: Root[] = []
 const disposers: Array<() => void | Promise<void>> = []
 
@@ -32,16 +40,40 @@ describe('absolute Markdown chat mentions', () => {
     for (const path of ['C:\\notes\\a.md', 'D:/notes/a.MarkDown', '\\\\server\\share\\notes\\a.md']) {
       expect(isAbsoluteMarkdownPath(path, 'C:\\workspace'), path).toBe(true)
     }
-    for (const value of ['notes/a.md', 'a.md', '@notes/a.md', '/notes/a.txt', '/notes/a.md?raw=1', 'https://example.com/a.md', '/notes/a b.md', '/notes/a.md\n', 'C:notes\\a.md', '\\\\server\\share.md', 'C:\\notes\\a.md', '\\\\server\\share\\notes\\a.md', '/notes/we\\ird.md']) {
+    for (const value of [
+      'notes/a.md',
+      'a.md',
+      '@notes/a.md',
+      '/notes/a.txt',
+      '/notes/a.md?raw=1',
+      'https://example.com/a.md',
+      '/notes/a b.md',
+      '/notes/a.md\n',
+      'C:notes\\a.md',
+      '\\\\server\\share.md',
+      'C:\\notes\\a.md',
+      '\\\\server\\share\\notes\\a.md',
+      '/notes/we\\ird.md',
+    ]) {
       expect(isAbsoluteMarkdownPath(value, '/workspace'), value).toBe(false)
     }
   })
 
   it('keeps a stock match and routes a new absolute path through the chat opener', () => {
     const opened: string[] = []
-    const stockMatch = { open: () => { opened.push('stock') }, label: 'Stock file', title: '/stock/a.md' }
-    const stock: MarkdownFileMentions = { resolve: value => value === '/stock/a.md' ? stockMatch : undefined }
-    const mentions = markdownMentionsFor({ openFile: path => { opened.push(path) } }, stock)
+    const stockMatch = {
+      open: () => { opened.push('stock') },
+      label: 'Stock file',
+      title: '/stock/a.md',
+    }
+    const stock: MarkdownFileMentions = {
+      resolve: value => value === '/stock/a.md'
+        ? stockMatch
+        : undefined,
+    }
+    const mentions = markdownMentionsFor({
+      openFile: (path) => { opened.push(path) },
+    }, stock)
     expect(mentions.resolve('/stock/a.md')).toBe(stockMatch)
     mentions.resolve('/stock/a.md')?.open()
     const path = '/Users/x/notes/a.md'
@@ -53,16 +85,29 @@ describe('absolute Markdown chat mentions', () => {
 
   it('attaches the host file gesture to the added match without touching stock matches', () => {
     const opened: string[] = []
-    const stockMatch = { open: () => { opened.push('stock') }, label: 'Stock file', title: '/stock/a.md' }
-    const stock: MarkdownFileMentions = { resolve: value => value === '/stock/a.md' ? stockMatch : undefined }
-    const trigger = (path: string) => ({ tabIndex: 0, onContextMenu: () => { opened.push('menu:' + path) } })
+    const stockMatch = {
+      open: () => { opened.push('stock') },
+      label: 'Stock file',
+      title: '/stock/a.md',
+    }
+    const stock: MarkdownFileMentions = {
+      resolve: value => value === '/stock/a.md'
+        ? stockMatch
+        : undefined,
+    }
+    const trigger = (path: string) => ({
+      tabIndex: 0,
+      onContextMenu: () => { opened.push(`menu:${path}`) },
+    })
     const seen: string[] = []
     const mentions = markdownMentionsFor(
-      { openFile: path => { opened.push(path) } },
+      {
+        openFile: (path) => { opened.push(path) },
+      },
       stock,
       '/workspace',
       () => true,
-      path => { seen.push(path); return trigger(path) },
+      (path) => { seen.push(path); return trigger(path) },
     )
     expect(mentions.resolve('/stock/a.md')).toBe(stockMatch)
     expect(seen).toEqual([])
@@ -74,7 +119,9 @@ describe('absolute Markdown chat mentions', () => {
     expect(opened).toEqual([path])
     // A host gesture refusal must not make the file unclickable.
     const broken = markdownMentionsFor(
-      { openFile: value => { opened.push(value) } },
+      {
+        openFile: (value) => { opened.push(value) },
+      },
       undefined,
       '/workspace',
       () => true,
@@ -87,14 +134,26 @@ describe('absolute Markdown chat mentions', () => {
 
   it('registers after the real Cordis service arrives, forwards the host gesture, and restores on release', async () => {
     const context = new CordisContext()
-    disposers.push(context.provide('sessions', { list: { getSnapshot: () => ({ byId: {} }) } } as never))
+    disposers.push(context.provide('sessions', {
+      list: {
+        getSnapshot: () => ({ byId: {} }),
+      },
+    } as never))
     const disposeMentions = registerChatMarkdownMentions(context as unknown as Context)
     disposers.push(disposeMentions)
     expect(context.get('chatFileMentions')).toBeUndefined()
 
     const opened: string[] = []
-    const stockMatch = { open: () => { opened.push('stock') }, label: 'Stock file', title: '/stock/a.md' }
-    const stock: MarkdownFileMentions = { resolve: value => value === '/stock/a.md' ? stockMatch : undefined }
+    const stockMatch = {
+      open: () => { opened.push('stock') },
+      label: 'Stock file',
+      title: '/stock/a.md',
+    }
+    const stock: MarkdownFileMentions = {
+      resolve: value => value === '/stock/a.md'
+        ? stockMatch
+        : undefined,
+    }
     const gestureSeen: Array<((path: string) => { tabIndex: number }) | undefined> = []
     const originalForClosing = (
       _owner: { openFile: (path: string) => void },
@@ -109,7 +168,9 @@ describe('absolute Markdown chat mentions', () => {
     await new Promise<void>(resolve => setTimeout(resolve, 0))
 
     expect(service.forClosing).not.toBe(originalForClosing)
-    const owner = { openFile: (path: string) => { opened.push(path) } }
+    const owner = {
+      openFile: (path: string) => { opened.push(path) },
+    }
     const trigger = () => ({ tabIndex: 0 })
     const mentions = service.forClosing(owner, 's1', trigger)
     expect(gestureSeen).toEqual([trigger])
@@ -132,7 +193,9 @@ describe('absolute Markdown chat mentions', () => {
     const disposeMentions = registerChatMarkdownMentions(context as unknown as Context)
     disposers.push(disposeMentions)
 
-    const stock: MarkdownFileMentions = { resolve: () => undefined }
+    const stock: MarkdownFileMentions = {
+      resolve: () => undefined,
+    }
     const originalForClosing = (_owner: { openFile: (path: string) => void }, _sessionId: string): MarkdownFileMentions => stock
     const service = { forClosing: originalForClosing }
     disposers.push(context.provide('chatFileMentions', service))
@@ -146,7 +209,9 @@ describe('absolute Markdown chat mentions', () => {
     }
     await disposeMentions()
 
-    const owner = { openFile: (_path: string) => {} }
+    const owner = {
+      openFile: (_path: string) => {},
+    }
     const mentions = service.forClosing(owner, 's1')
     expect(laterWrapperCalls).toBe(1)
     expect(mentions).toBe(stock)
@@ -163,8 +228,10 @@ describe('absolute Markdown chat mentions', () => {
     const tick = String.fromCharCode(96)
     await act(async () => {
       root.render(createElement(MarkdownText, {
-        ...markdownTextProps(tick + path + tick + ' and ' + tick + 'notes/a.md' + tick, labels),
-        fileMentions: markdownMentionsFor({ openFile: value => { opened.push(value) } }, undefined),
+        ...markdownTextProps(`${tick + path + tick} and ${tick}notes/a.md${tick}`, labels),
+        fileMentions: markdownMentionsFor({
+          openFile: (value) => { opened.push(value) },
+        }, undefined),
       }))
     })
     const button = container.querySelector('code button')

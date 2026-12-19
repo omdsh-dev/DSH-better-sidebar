@@ -1,9 +1,10 @@
+import type { ClueDefaultScopeResult, JsonValue } from '../../clues/types.ts'
+import type { BetterSidebarCluesClientFace } from './registry.ts'
 /** Workspace defaults are observations, never persisted user overrides. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BUILTIN_SOURCE_IDS, type ClueDefaultScopeResult, type JsonValue } from '../../clues/types.ts'
+import { BUILTIN_SOURCE_IDS } from '../../clues/types.ts'
 import { cluesApi } from './api.ts'
 import { invalidateClueRequest, peekClueRequest } from './request-cache.ts'
-import type { BetterSidebarCluesClientFace } from './registry.ts'
 
 export function isGithubClueSource(sourceId: string | undefined): boolean {
   return sourceId === BUILTIN_SOURCE_IDS.githubIssues || sourceId === BUILTIN_SOURCE_IDS.githubPulls
@@ -15,7 +16,7 @@ export function useDefaultClueScope(options: {
   sourceId: string | undefined
   explicitScope: JsonValue | undefined
   visible: boolean
-}): { scope: JsonValue | undefined; loading: boolean; failed: boolean; reason?: ClueDefaultScopeResult['reason']; refresh(): void } {
+}): { scope: JsonValue | undefined, loading: boolean, failed: boolean, reason?: ClueDefaultScopeResult['reason'], refresh: () => void } {
   const { face, workspaceId, sourceId, explicitScope, visible } = options
   const [attempt, setAttempt] = useState(0)
   const refresh = useCallback(() => {
@@ -42,7 +43,8 @@ export function useDefaultClueScope(options: {
     result?: ClueDefaultScopeResult
   }>()
   useEffect(() => {
-    if (!visible || sourceId === undefined) return
+    if (!visible || sourceId === undefined)
+      return
     if (!needsRemote) {
       setObservation(current => current?.key === key && !current.loading
         ? current
@@ -53,42 +55,96 @@ export function useDefaultClueScope(options: {
     // With the shared read cache, an invalidated observation re-probes; with
     // an injected face (tests/extensions) the settled answer is authoritative.
     const cacheBacked = face.api === cluesApi
-    if (settledKey.current === key && (!cacheBacked || cached !== undefined)) return
+    if (settledKey.current === key && (!cacheBacked || cached !== undefined))
+      return
     if (cached !== undefined) {
       settledKey.current = key
       setObservation(current => current?.key === key && !current.loading
         ? current
-        : { key, loading: false, failed: false, result: cached })
+        : {
+            key,
+            loading: false,
+            failed: false,
+            result: cached,
+          })
       return
     }
     const controller = new AbortController()
     setObservation({ key, loading: true, failed: false })
-    void face.api.defaultScope(workspaceId, { sourceId }, controller.signal).then(result => {
-      if (controller.signal.aborted) return
+    void face.api.defaultScope(workspaceId, { sourceId }, controller.signal).then((result) => {
+      if (controller.signal.aborted)
+        return
       settledKey.current = key
-      setObservation({ key, loading: false, failed: false, result })
+      setObservation({
+        key,
+        loading: false,
+        failed: false,
+        result,
+      })
     }).catch(() => {
-      if (!controller.signal.aborted) setObservation({ key, loading: false, failed: true })
+      if (!controller.signal.aborted)
+        setObservation({ key, loading: false, failed: true })
     })
     return () => { controller.abort() }
-  }, [face, workspaceId, sourceId, key, visible, needsRemote, cached])
+  }, [
+    face,
+    workspaceId,
+    sourceId,
+    key,
+    visible,
+    needsRemote,
+    cached,
+  ])
 
-  if (explicitScope !== undefined) return { scope: explicitScope, loading: false, failed: false, refresh }
-  if (sourceId === BUILTIN_SOURCE_IDS.feishuDocs) {
-    return { scope: { kind: 'drive-root' }, loading: false, failed: false, refresh }
+  if (explicitScope !== undefined) {
+    return {
+      scope: explicitScope,
+      loading: false,
+      failed: false,
+      refresh,
+    }
   }
-  if (!needsRemote) return { scope: undefined, loading: false, failed: false, refresh }
+  if (sourceId === BUILTIN_SOURCE_IDS.feishuDocs) {
+    return {
+      scope: { kind: 'drive-root' },
+      loading: false,
+      failed: false,
+      refresh,
+    }
+  }
+  if (!needsRemote) {
+    return {
+      scope: undefined,
+      loading: false,
+      failed: false,
+      refresh,
+    }
+  }
   const settled = observation?.key === key
     ? observation
     : cached === undefined
       ? undefined
-      : { key, loading: false, failed: false, result: cached }
-  if (settled === undefined) return { scope: undefined, loading: true, failed: false, refresh }
+      : {
+          key,
+          loading: false,
+          failed: false,
+          result: cached,
+        }
+  if (settled === undefined) {
+    return {
+      scope: undefined,
+      loading: true,
+      failed: false,
+      refresh,
+    }
+  }
   return {
     refresh,
     scope: settled.result?.scope,
     loading: settled.loading,
     failed: settled.failed,
-    ...(settled.result?.reason === undefined ? {} : { reason: settled.result.reason }),
+    ...(settled.result?.reason === undefined
+      ? {}
+      : { reason: settled.result.reason }),
   }
 }

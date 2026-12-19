@@ -1,3 +1,5 @@
+import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
+import type { SidebarStore } from '../shell/state.ts'
 /**
  * Markdown reader text size (issue #1153): one persisted size for the rendered
  * preview and one for the editable CodeMirror surface, each 10–32px with a
@@ -10,8 +12,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { api } from '../shell/api.ts'
 import { parsePrefs } from '../shell/prefs.ts'
-import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
-import type { SidebarStore } from '../shell/state.ts'
 
 /** Minimum markdown font size, px. */
 export const MARKDOWN_FONT_MIN = 10
@@ -20,8 +20,10 @@ export const MARKDOWN_FONT_MAX = 32
 /** Default size for both surfaces (px), matching the pre-existing 13px body. */
 export const MARKDOWN_FONT_DEFAULT = 13
 
-/** The two independent surfaces named by issue #1153. `live` edits in the
- *  CodeMirror surface, so it shares the editable size. */
+/**
+ * The two independent surfaces named by issue #1153. `live` edits in the
+ *  CodeMirror surface, so it shares the editable size.
+ */
 export type MarkdownFontSurface = 'preview' | 'edit'
 
 /** One persisted size pair. */
@@ -38,8 +40,11 @@ const EDIT_KEY = 'editFontPx'
 export function clampMarkdownFont(value: unknown): number {
   const numeric = typeof value === 'number'
     ? value
-    : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
-  if (!Number.isFinite(numeric)) return MARKDOWN_FONT_DEFAULT
+    : typeof value === 'string' && value.trim() !== ''
+      ? Number(value)
+      : Number.NaN
+  if (!Number.isFinite(numeric))
+    return MARKDOWN_FONT_DEFAULT
   return Math.min(MARKDOWN_FONT_MAX, Math.max(MARKDOWN_FONT_MIN, Math.round(numeric)))
 }
 
@@ -57,8 +62,10 @@ export function markdownFontSizeOf(prefs: SidebarPrefs, surface: MarkdownFontSur
   return markdownFontSizesOf(prefs)[surface]
 }
 
-/** The store selector used by both the editor and the host header. Returns a
- *  primitive number so `useSyncExternalStore` sees a stable snapshot. */
+/**
+ * The store selector used by both the editor and the host header. Returns a
+ *  primitive number so `useSyncExternalStore` sees a stable snapshot.
+ */
 export function useMarkdownFontSize(store: SidebarStore, surface: MarkdownFontSurface): number {
   const subscribe = useCallback((listener: () => void) => store.subscribe(listener), [store])
   const snapshot = useCallback(() => markdownFontSizeOf(store.getPrefs(), surface), [store, surface])
@@ -68,21 +75,28 @@ export function useMarkdownFontSize(store: SidebarStore, surface: MarkdownFontSu
 
 let queue: Promise<void> = Promise.resolve()
 
-/** Persist one surface's new size. The store updates optimistically so every
+/**
+ * Persist one surface's new size. The store updates optimistically so every
  *  mounted markdown tab (and the header) follows the click immediately; the
  *  queued write sends the latest pair, and a reply never rolls back a newer
- *  click. Failures are logged and keep the chosen value for this session. */
+ *  click. Failures are logged and keep the chosen value for this session.
+ */
 export function setMarkdownFontSize(store: SidebarStore, surface: MarkdownFontSurface, value: number): void {
   const next = clampMarkdownFont(value)
   const prefs = store.getPrefs()
   const current = markdownFontSizesOf(prefs)
-  if (current[surface] === next) return
+  if (current[surface] === next)
+    return
   const sizes: MarkdownFontSizes = { ...current, [surface]: next }
   const optimistic: SidebarPrefs = {
     ...prefs,
     pluginSettings: {
       ...prefs.pluginSettings,
-      [SETTINGS_ID]: { ...(prefs.pluginSettings[SETTINGS_ID] ?? {}), [PREVIEW_KEY]: sizes.preview, [EDIT_KEY]: sizes.edit },
+      [SETTINGS_ID]: {
+        ...(prefs.pluginSettings[SETTINGS_ID] ?? {}),
+        [PREVIEW_KEY]: sizes.preview,
+        [EDIT_KEY]: sizes.edit,
+      },
     },
   }
   store.setPrefs(optimistic)
@@ -92,7 +106,11 @@ export function setMarkdownFontSize(store: SidebarStore, surface: MarkdownFontSu
     const view = await api.settingsUpdate({
       pluginSettings: {
         ...latest.pluginSettings,
-        [SETTINGS_ID]: { ...(latest.pluginSettings[SETTINGS_ID] ?? {}), [PREVIEW_KEY]: desired.preview, [EDIT_KEY]: desired.edit },
+        [SETTINGS_ID]: {
+          ...(latest.pluginSettings[SETTINGS_ID] ?? {}),
+          [PREVIEW_KEY]: desired.preview,
+          [EDIT_KEY]: desired.edit,
+        },
       },
     })
     const server = parsePrefs(view.value)
@@ -103,7 +121,11 @@ export function setMarkdownFontSize(store: SidebarStore, surface: MarkdownFontSu
       ...server,
       pluginSettings: {
         ...server.pluginSettings,
-        [SETTINGS_ID]: { ...(server.pluginSettings[SETTINGS_ID] ?? {}), [PREVIEW_KEY]: now.preview, [EDIT_KEY]: now.edit },
+        [SETTINGS_ID]: {
+          ...(server.pluginSettings[SETTINGS_ID] ?? {}),
+          [PREVIEW_KEY]: now.preview,
+          [EDIT_KEY]: now.edit,
+        },
       },
     })
   }).catch((error: unknown) => {

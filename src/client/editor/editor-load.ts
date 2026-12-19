@@ -32,35 +32,39 @@ export function isDirectoryReadError(error: unknown): boolean {
     && (error as { code?: unknown }).code === 'fs-directory'
 }
 
-/** One host fs.read result (mirror of the wire; `head` present when binary
- *  or when the file was too large to hand over as a document). */
-export type FsReadOutcome =
-  | { kind: 'text'; content: string; size: number }
-  | { kind: 'binary'; size: number; head: string }
-  | { kind: 'too-large'; size: number; head: string; reason?: EditLimitReason }
+/**
+ * One host fs.read result (mirror of the wire; `head` present when binary
+ *  or when the file was too large to hand over as a document).
+ */
+export type FsReadOutcome
+  = | { kind: 'text', content: string, size: number }
+    | { kind: 'binary', size: number, head: string }
+    | { kind: 'too-large', size: number, head: string, reason?: EditLimitReason }
 
 /** What the editor host should do next. */
-export type EditorLoadAction =
+export type EditorLoadAction
   /** No renderer: show the download UI. */
-  | { kind: 'binary' }
+  = | { kind: 'binary' }
   /** Render `viewer`'s component with the carried payload. */
-  | {
-    kind: 'render'
-    viewer: FileViewerDescriptor
-    content?: string
-    size?: number
-    /** Present when the host refused the document (byte limit or one line
-     *  above the edit buffer's line limit): the viewer must render the
-     *  read-only paged preview rather than an editor. `reason` tells the two
-     *  apart so the viewer can say why. */
-    largeFile?: { size: number; reason?: EditLimitReason }
-    mediaUrl?: string
-    customData?: unknown
-  }
+    | {
+      kind: 'render'
+      viewer: FileViewerDescriptor
+      content?: string
+      size?: number
+      /**
+       * Present when the host refused the document (byte limit or one line
+       *  above the edit buffer's line limit): the viewer must render the
+       *  read-only paged preview rather than an editor. `reason` tells the two
+       *  apart so the viewer can say why.
+       */
+      largeFile?: { size: number, reason?: EditLimitReason }
+      mediaUrl?: string
+      customData?: unknown
+    }
   /** Fetch the file through the host (fsRead strategy). */
-  | { kind: 'fetchFsRead'; viewer: FileViewerDescriptor }
+    | { kind: 'fetchFsRead', viewer: FileViewerDescriptor }
   /** Call the viewer's load() and render with its return value. */
-  | { kind: 'customLoad'; viewer: FileViewerDescriptor }
+    | { kind: 'customLoad', viewer: FileViewerDescriptor }
 
 /** Decode the host's base64 head bytes into the sniffing buffer. */
 export function decodeHead(headBase64: string): Uint8Array {
@@ -80,11 +84,16 @@ export function planFirstMatch(
   viewer: FileViewerDescriptor | undefined,
   mediaUrlOf: () => string,
 ): EditorLoadAction {
-  if (viewer === undefined || viewer.fetchStrategy === 'binary-download') return { kind: 'binary' }
+  if (viewer === undefined || viewer.fetchStrategy === 'binary-download')
+    return { kind: 'binary' }
   switch (viewer.fetchStrategy) {
     case 'mediaUrl':
     case 'none':
-      return { kind: 'render', viewer, mediaUrl: mediaUrlOf() }
+      return {
+        kind: 'render',
+        viewer,
+        mediaUrl: mediaUrlOf(),
+      }
     case 'custom':
       return { kind: 'customLoad', viewer }
     case 'fsRead':
@@ -112,28 +121,43 @@ export function planFsReadOutcome(
   mediaUrlOf: () => string,
 ): EditorLoadAction {
   if (result.kind === 'text') {
-    return { kind: 'render', viewer, content: result.content, size: result.size }
+    return {
+      kind: 'render',
+      viewer,
+      content: result.content,
+      size: result.size,
+    }
   }
   const claimed = rematch(decodeHead(result.head))
   if (claimed !== undefined && claimed.fetchStrategy === 'custom') {
     return { kind: 'customLoad', viewer: claimed }
   }
   if (claimed !== undefined && (claimed.fetchStrategy === 'mediaUrl' || claimed.fetchStrategy === 'none')) {
-    return { kind: 'render', viewer: claimed, mediaUrl: mediaUrlOf() }
+    return {
+      kind: 'render',
+      viewer: claimed,
+      mediaUrl: mediaUrlOf(),
+    }
   }
   if (result.kind === 'too-large') {
     // Nobody claimed it by content: the matched text viewer renders the paged
     // preview. A `custom`/`mediaUrl` viewer can never get here with content it
     // cannot use, so an fsRead viewer is the only remaining sensible owner —
     // and the host only reaches this branch after matching one.
-    if (viewer.fetchStrategy !== 'fsRead') return { kind: 'binary' }
+    if (viewer.fetchStrategy !== 'fsRead')
+      return { kind: 'binary' }
     // `reason` rides through so the viewer's notice can tell "too big" from
     // "one line too long" (#1165); an older host sends none, which reads as
     // the size answer.
     const largeFile = result.reason === undefined
       ? { size: result.size }
       : { size: result.size, reason: result.reason }
-    return { kind: 'render', viewer, size: result.size, largeFile }
+    return {
+      kind: 'render',
+      viewer,
+      size: result.size,
+      largeFile,
+    }
   }
   return { kind: 'binary' }
 }

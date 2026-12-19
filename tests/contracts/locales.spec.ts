@@ -6,8 +6,8 @@
  * interpolation.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { LOCALE_NS, attachLocale, attachLocaleDicts, chatT, en, isZh, localeSignature, relativeTime, t, zh } from '../../src/client/locales/index.ts'
 import { localeDicts } from '../../src/client/chunks/locale.tsx'
+import { attachLocale, attachLocaleDicts, chatT, en, isZh, LOCALE_NS, localeSignature, relativeTime, t, zh } from '../../src/client/locales/index.ts'
 
 /** Minimal structural fake of the DSH LocaleService face the sidebar uses. */
 class FakeLocale {
@@ -15,12 +15,15 @@ class FakeLocale {
   getSnapshot(): { active: string } {
     return { active: this.active }
   }
+
   subscribe(_fn: () => void): () => void {
     return () => {}
   }
+
   register(_ns: string, _locale: string, _dict: Record<string, string>): () => void {
     return () => {}
   }
+
   switchTo(id: string): void {
     this.active = id
   }
@@ -29,7 +32,9 @@ class FakeLocale {
 /** Point the browser-language fallback at a specific language (undefined = none). */
 function stubNavigatorLanguage(lang: string | undefined): void {
   Object.defineProperty(globalThis, 'navigator', {
-    value: lang === undefined ? undefined : { language: lang },
+    value: lang === undefined
+      ? undefined
+      : { language: lang },
     configurable: true,
   })
 }
@@ -139,13 +144,15 @@ class FakeLocaleWithBind {
   private readonly dicts: Record<string, Record<string, string>> = {
     chat: { 'message.stepProcess.done.read': '已读取文件' },
   }
+
   getSnapshot(): { active: string } {
     return { active: this.active }
   }
+
   bind(ns: string): (key: string, params?: Record<string, string | number>) => string {
     // The `this` read that makes a detached call blow up.
     const dict: Record<string, string> = this.dicts[ns] ?? {}
-    return (key) => dict[key] ?? key
+    return key => dict[key] ?? key
   }
 }
 
@@ -163,7 +170,9 @@ describe('locales (host chat namespace bridge)', () => {
   })
 
   it('answers undefined when the attached face has no bind at all', () => {
-    attachLocale({ getSnapshot: () => ({ active: 'en' }) })
+    attachLocale({
+      getSnapshot: () => ({ active: 'en' }),
+    })
     expect(chatT('message.stepProcess.done.read')).toBeUndefined()
     attachLocale(undefined)
     expect(chatT('message.stepProcess.done.read')).toBeUndefined()
@@ -172,7 +181,7 @@ describe('locales (host chat namespace bridge)', () => {
   it('never lets a throwing host seam break a render', () => {
     attachLocale({
       getSnapshot: () => ({ active: 'en' }),
-      bind: () => { throw new TypeError("Cannot read properties of undefined (reading 'bound')") },
+      bind: () => { throw new TypeError('Cannot read properties of undefined (reading \'bound\')') },
     })
     expect(chatT('message.stepProcess.done.read')).toBeUndefined()
   })
@@ -182,7 +191,9 @@ describe('locales (official-language dictionaries)', () => {
   it('follows the host locale into a loaded dictionary and falls back to en for a missing key', () => {
     const locale = new FakeLocale()
     attachLocale(locale)
-    attachLocaleDicts({ ja: { explorer: 'エクスプローラー', timeMinutesAgo: '{n} 分前' } })
+    attachLocaleDicts({
+      ja: { explorer: 'エクスプローラー', timeMinutesAgo: '{n} 分前' },
+    })
 
     locale.switchTo('ja')
     expect(t('explorer')).toBe('エクスプローラー')
@@ -200,7 +211,9 @@ describe('locales (official-language dictionaries)', () => {
     locale.switchTo('ja')
     expect(t('explorer')).toBe('Explorer')
 
-    attachLocaleDicts({ ja: { explorer: 'エクスプローラー' } })
+    attachLocaleDicts({
+      ja: { explorer: 'エクスプローラー' },
+    })
     expect(t('explorer')).toBe('エクスプローラー')
 
     attachLocaleDicts({})

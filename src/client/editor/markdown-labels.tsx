@@ -1,3 +1,4 @@
+import type { MarkdownFileMentions, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * Chrome labels for DSH's shared `MarkdownText` (DSH
  * 0.1.2-alpha contract): the renderer takes a REQUIRED nested `labels` prop
@@ -24,12 +25,12 @@
  * it does in DSH's own chat.
  */
 import type { ComponentProps } from 'react'
-import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { MarkdownFileMentions } from '@deepseek-ai/dsh-client-ui-primitives/client'
 
-/** The code-card chrome the plugin threads through its own props (e.g.
+/**
+ * The code-card chrome the plugin threads through its own props (e.g.
  *  MermaidMarkdownProps.codeLabels — the chunk contract carries the same
- *  fields). */
+ *  fields).
+ */
 export interface MarkdownCopyLabels {
   copyLabel: string
   copiedLabel: string
@@ -65,9 +66,16 @@ const labelsCache = new Map<string, HostMarkdownLabels>()
 function cachedLabels(labels: MarkdownCopyLabels): HostMarkdownLabels {
   // JSON keeps the five fields unambiguously separated: a separator character
   // would collide with label text that contains it.
-  const key = JSON.stringify([labels.copyLabel, labels.copiedLabel, labels.codeLabel, labels.wrapLabel, labels.unwrapLabel])
+  const key = JSON.stringify([
+    labels.copyLabel,
+    labels.copiedLabel,
+    labels.codeLabel,
+    labels.wrapLabel,
+    labels.unwrapLabel,
+  ])
   const cached = labelsCache.get(key)
-  if (cached !== undefined) return cached
+  if (cached !== undefined)
+    return cached
   const built: HostMarkdownLabels = {
     code: {
       copyLabel: labels.copyLabel,
@@ -82,7 +90,8 @@ function cachedLabels(labels: MarkdownCopyLabels): HostMarkdownLabels {
   }
   if (labelsCache.size >= LABELS_CACHE_CAP) {
     const oldest = labelsCache.keys().next()
-    if (oldest.done !== true) labelsCache.delete(oldest.value)
+    if (oldest.done !== true)
+      labelsCache.delete(oldest.value)
   }
   labelsCache.set(key, built)
   return built
@@ -100,13 +109,15 @@ export function markdownLabels(labels: MarkdownCopyLabels): HostMarkdownLabels {
   return cachedLabels(labels)
 }
 
-/** MarkdownText props carrying the nested chrome labels, an optional page-base
+/**
+ * MarkdownText props carrying the nested chrome labels, an optional page-base
  *  image resolver, and — for a surface whose transcript knows which files the
  *  thread produced — the inline-code file-mention vocabulary (`MarkdownText`
  *  links a token only through it; omitting it leaves every token inert code).
  *  The resolver's IDENTITY is a render-cache key inside `MarkdownText`, so
  *  callers memoize it per vocabulary CONTENT instead of rebuilding it on every
- *  render. */
+ *  render.
+ */
 export function markdownTextProps(
   text: string,
   labels: MarkdownCopyLabels,
@@ -117,6 +128,8 @@ export function markdownTextProps(
     text,
     pathImages,
     labels: cachedLabels(labels),
-    ...(fileMentions === undefined ? {} : { fileMentions }),
+    ...(fileMentions === undefined
+      ? {}
+      : { fileMentions }),
   }
 }

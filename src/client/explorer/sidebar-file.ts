@@ -40,12 +40,12 @@ interface NativeTabRegistryProbe {
    * Types that would open `address`, best first (priority band → matched
    * pattern length → registration order).
    */
-  candidates(address: string): readonly { readonly kind?: string }[]
+  candidates: (address: string) => readonly { readonly kind?: string }[]
 }
 
 /** The native controller slice used to hand an address to the type claiming it. */
 interface NativeResourceOpener {
-  openResource(address: string): void
+  openResource: (address: string) => void
 }
 
 /**
@@ -68,10 +68,14 @@ interface NativeResourceOpener {
 export function claimingNativeKind(ctx: Context, address: string): string | undefined {
   try {
     const tabs = ctx.get('sidebarRightTabs') as unknown as NativeTabRegistryProbe | undefined
-    if (tabs === undefined || typeof tabs.candidates !== 'function') return undefined
+    if (tabs === undefined || typeof tabs.candidates !== 'function')
+      return undefined
     const best = tabs.candidates(address)[0]
-    return best !== undefined && best.kind !== undefined && best.kind !== EDITOR_KIND ? best.kind : undefined
-  } catch (error) {
+    return best !== undefined && best.kind !== undefined && best.kind !== EDITOR_KIND
+      ? best.kind
+      : undefined
+  }
+  catch (error) {
     // Probing is best-effort: an incompatible registry keeps the editor path.
     console.error('[dsh-better-sidebar] tab-claim probe failed', error)
     return undefined
@@ -99,18 +103,21 @@ export function claimingNativeKind(ctx: Context, address: string): string | unde
  */
 export function openClaimedNativeFile(ctx: Context, sessionId: string, cwd: string | undefined, path: string): boolean {
   const address = fileAddressFor(sessionId, addressBaseOf(ctx, sessionId) ?? cwd, path)
-  if (claimingNativeKind(ctx, address) === undefined) return false
+  if (claimingNativeKind(ctx, address) === undefined)
+    return false
   let opener: NativeResourceOpener | undefined
   try {
     opener = ctx.get('sidebarRight') as unknown as NativeResourceOpener | undefined
-  } catch {
+  }
+  catch {
     // The controller is probed, not injected: a host that has not provided
     // `sidebarRight` yet (or ever) leaves the file to the editor path below,
     // which the plugin's own surface wrapper can still queue until the host
     // service appears.
     opener = undefined
   }
-  if (opener === undefined || typeof opener.openResource !== 'function') return false
+  if (opener === undefined || typeof opener.openResource !== 'function')
+    return false
   // No `kind` option: the host's own `claim(address)` re-runs the same
   // ranking the probe just read, so the claiming type's tab body renders.
   opener.openResource(address)
@@ -146,21 +153,26 @@ export function openSidebarFile(
   ctx: Context,
   sessionId: string,
   path: string,
-  options: { line?: number; cwd?: string } = {},
+  options: { line?: number, cwd?: string } = {},
 ): void {
   const summary = ctx.sessions.list.getSnapshot().byId[sessionId]
   const absolute = resolveAddressPath(options.cwd ?? summary?.cwd, path)
   // A type that explicitly claims this file owns it: hand the address to the
   // native surface so that type's registered tab body renders instead of this
   // plugin's editor (#695). Every other file falls through to the editor.
-  if (openClaimedNativeFile(ctx, sessionId, summary?.cwd, absolute)) return
+  if (openClaimedNativeFile(ctx, sessionId, summary?.cwd, absolute))
+    return
   const at = Math.max(absolute.lastIndexOf('/'), absolute.lastIndexOf('\\'))
-  const title = at === -1 ? absolute : absolute.slice(at + 1)
+  const title = at === -1
+    ? absolute
+    : absolute.slice(at + 1)
   ctx.get('betterSidebar')?.openTab({
     type: 'editor',
     title,
     path: absolute,
     id: `editor:${absolute}`,
-    ...(options.line === undefined ? {} : { line: options.line }),
+    ...(options.line === undefined
+      ? {}
+      : { line: options.line }),
   })
 }

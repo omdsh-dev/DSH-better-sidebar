@@ -1,3 +1,9 @@
+import type { SpawnOptions } from 'node:child_process'
+import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * The `git.suggest-message` HOST ROUTE's own contract, over the real
  * `/sidebar/api` surface: the provider/model route one suggestion runs on
@@ -21,18 +27,15 @@
  * is real — the same harness as tests/git-remote-actions.spec.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { spawnSync, type SpawnOptions } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { apply } from '../../src/index.ts'
 import { SUGGEST_DIFF_LIMIT, truncateDiff } from '../../src/host/git/commit-message.ts'
-import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
+import { apply } from '../../src/index.ts'
 import { removeTree } from '../temp-tree.ts'
 
-/** Every git process the plugin spawned, in call order (argv without the
+/**
+ * Every git process the plugin spawned, in call order (argv without the
  *  binary). The safety invariant is asserted at the PROCESS BOUNDARY, so it
- *  holds whichever layer issues the call. */
+ *  holds whichever layer issues the call.
+ */
 const gitArgv = vi.hoisted(() => [] as string[][])
 
 // `spawnSync` stays real: it is how the fixtures below build repositories.
@@ -41,7 +44,8 @@ vi.mock('node:child_process', async (importOriginal) => {
   return {
     ...actual,
     spawn: (command: string, args: readonly string[], options: SpawnOptions) => {
-      if (command === 'git') gitArgv.push([...args])
+      if (command === 'git')
+        gitArgv.push([...args])
       return actual.spawn(command, args, options)
     },
   }
@@ -57,11 +61,22 @@ const FIXTURE_IDENTITY = {
 
 /** Run one git command (throws on a non-zero exit). */
 function gitRun(cwd: string, args: string[]): string {
-  const result = spawnSync('git', ['-C', cwd, '--no-pager', '-c', 'color.ui=false', ...args], {
+  const result = spawnSync('git', [
+    '-C',
+    cwd,
+    '--no-pager',
+    '-c',
+    'color.ui=false',
+    ...args,
+  ], {
     encoding: 'utf8',
-    env: { ...process.env, ...FIXTURE_IDENTITY },
+    env: {
+      ...process.env,
+      ...FIXTURE_IDENTITY,
+    },
   })
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args[0] ?? ''} exited with ${String(result.status)}`)
+  if (result.status !== 0)
+    throw new Error(result.stderr || `git ${args[0] ?? ''} exited with ${String(result.status)}`)
   return result.stdout
 }
 
@@ -88,8 +103,15 @@ function makePendingRepo(): string {
 }
 
 /** One `request/header` event as the session log carries it. */
-function headerEvent(provider: string, model: string): { type: string; data: unknown } {
-  return { type: 'request/header', data: { header: { config: { provider, model } } } }
+function headerEvent(provider: string, model: string): { type: string, data: unknown } {
+  return {
+    type: 'request/header',
+    data: {
+      header: {
+        config: { provider, model },
+      },
+    },
+  }
 }
 
 /** One recorded `llm.stream` call: the fields this route must fill. */
@@ -98,7 +120,7 @@ interface StreamCall {
   model?: string
   sessionId?: string
   system?: string
-  messages?: readonly { role?: string; content?: readonly { type?: string; text?: string }[] }[]
+  messages?: readonly { role?: string, content?: readonly { type?: string, text?: string }[] }[]
   maxTokens?: number
   reasoningEffort?: string
   signal?: AbortSignal
@@ -134,7 +156,10 @@ interface Harness {
 /** The default fake answer: one text delta and a clean finish. */
 const DEFAULT_CHUNKS: readonly unknown[] = [
   { type: 'text-delta', index: 0, text: 'feat: add the thing' },
-  { type: 'finish', reason: { kind: 'stop' } },
+  {
+    type: 'finish',
+    reason: { kind: 'stop' },
+  },
 ]
 
 /**
@@ -143,14 +168,17 @@ const DEFAULT_CHUNKS: readonly unknown[] = [
  * has to contain it.
  */
 async function* fakeStream(fail: Error | undefined, chunks: readonly unknown[]): AsyncGenerator<unknown> {
-  if (fail !== undefined) throw fail
+  if (fail !== undefined)
+    throw fail
   for (const chunk of chunks) yield chunk
 }
 
 /** The user half the route put in `messages` (it sends exactly one message). */
 function userTextOf(call: StreamCall | undefined): string {
   const blocks = call?.messages?.[0]?.content ?? []
-  return blocks.map(block => (block.type === 'text' ? block.text ?? '' : '')).join('')
+  return blocks.map(block => (block.type === 'text'
+    ? block.text ?? ''
+    : '')).join('')
 }
 
 /** This plugin's Loader row id (the settings namespace `ownEntryId` discovers). */
@@ -167,7 +195,7 @@ function mount(setup: {
   /** The session log; its newest `request/header` is the conversation's route. */
   events?: readonly unknown[]
   /** The live agent's own options, when the session is attached. */
-  agentOptions?: { provider?: string; model?: string }
+  agentOptions?: { provider?: string, model?: string }
   /** `agentDefaultModel.currentSelection()`. */
   defaultSelection?: unknown
   /** Fake model behaviour. */
@@ -186,42 +214,81 @@ function mount(setup: {
   }
   const services: FakeServices = {
     llm,
-    agents: { get: (_id: string) => (agentOptions === undefined ? undefined : { options: agentOptions }) },
-    agentDefaultModel: { currentSelection: () => setup.defaultSelection },
+    agents: {
+      get: (_id: string) => (agentOptions === undefined
+        ? undefined
+        : { options: agentOptions }),
+    },
+    agentDefaultModel: {
+      currentSelection: () => setup.defaultSelection,
+    },
   }
   // The settings face is filled through `ctx.inject(['settings'], …)`, and it
   // only exists when `ownEntryId` finds this package's row (matched by fiber).
   const fiber = {}
   const settings = {
     configure: () => undefined,
-    describe: () => [{
-      ns: ENTRY_ID,
-      value: { pluginSettings: { git: setup.pinned === undefined ? {} : { commitModel: setup.pinned } } },
-      revision: 1,
-      user: {},
-    }],
+    describe: () => [
+      {
+        ns: ENTRY_ID,
+        value: {
+          pluginSettings: {
+            git: setup.pinned === undefined
+              ? {}
+              : { commitModel: setup.pinned },
+          },
+        },
+        revision: 1,
+        user: {},
+      },
+    ],
     update: () => Promise.resolve(undefined),
   }
   const routes: SidebarWebRoute[] = []
   const ctx = {
     fiber,
     loader: {
-      entries: () => [{ options: { id: ENTRY_ID, name: 'dsh-better-sidebar' }, fiber, disabled: false }],
+      entries: () => [
+        {
+          options: { id: ENTRY_ID, name: 'dsh-better-sidebar' },
+          fiber,
+          disabled: false,
+        },
+      ],
     },
-    logger: { info: () => {}, warn: () => {} },
+    logger: {
+      info: () => {},
+      warn: () => {},
+    },
     profileContext: undefined,
-    connection: { admit: () => ({ peer: null }) },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
     webServer: {
       register: (route: SidebarWebRoute) => { routes.push(route); return () => {} },
       registerUpgrade: (_route: SidebarWebUpgradeRoute) => () => {},
     },
-    sessions: { get: (_id: string) => ({ header: {}, snapshotEvents: () => [...events] }) },
-    tools: { register: () => () => {} },
+    sessions: {
+      get: (_id: string) => ({
+        header: {},
+        snapshotEvents: () => [...events],
+      }),
+    },
+    tools: {
+      register: () => () => {},
+    },
     // The vendored cordis runs registration effects immediately.
     effect: (fn: () => void | (() => void)) => { fn() },
     inject: (deps: readonly string[], cb: (sctx: unknown) => void) => {
-      if (deps.includes('settings')) cb({ settings })
-      if (deps.includes('connection.authentication')) cb({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('settings'))
+        cb({ settings })
+      if (deps.includes('connection.authentication')) {
+        cb({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -229,16 +296,23 @@ function mount(setup: {
   }
   apply(ctx as never)
   const route = routes.find(entry => entry.path === '/sidebar/api')
-  if (route === undefined) throw new Error('the /sidebar/api route was not registered')
+  if (route === undefined)
+    throw new Error('the /sidebar/api route was not registered')
   gitArgv.length = 0
-  return { route, calls, gitArgv, model, services }
+  return {
+    route,
+    calls,
+    gitArgv,
+    model,
+    services,
+  }
 }
 
 interface Invoked<T> {
   ok: boolean
   status: number
   value?: T
-  error?: { code?: string; message: string }
+  error?: { code?: string, message: string }
 }
 
 /** One POST through the mounted route, exactly as the web server would issue it. */
@@ -248,7 +322,7 @@ async function invoke<T = unknown>(route: SidebarWebRoute, method: string, paylo
     method: 'POST',
     url: `/sidebar/api/${method}`,
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () { yield body },
+    async* [Symbol.asyncIterator]() { yield body },
   } as never
   const out = { status: 200, body: '' }
   const res = {
@@ -256,12 +330,17 @@ async function invoke<T = unknown>(route: SidebarWebRoute, method: string, paylo
     end: (chunk: unknown) => { out.body += String(chunk ?? '') },
   } as never
   await route.handler(req, res)
-  return { ...JSON.parse(out.body) as Invoked<T>, status: out.status }
+  return {
+    ...JSON.parse(out.body) as Invoked<T>,
+    status: out.status,
+  }
 }
 
-/** The git subcommand of one recorded argv: the first token that is neither a
+/**
+ * The git subcommand of one recorded argv: the first token that is neither a
  *  global option nor an option value (`runGit` always prefixes
- *  `-C <cwd> --no-pager -c k=v -c k=v`). */
+ *  `-C <cwd> --no-pager -c k=v -c k=v`).
+ */
 function subcommandOf(argv: readonly string[]): string {
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index] ?? ''
@@ -269,17 +348,39 @@ function subcommandOf(argv: readonly string[]): string {
       index += 1
       continue
     }
-    if (token.startsWith('-')) continue
+    if (token.startsWith('-'))
+      continue
     return token
   }
   return ''
 }
 
-/** Subcommands that would change the repository (index, worktree, refs or the
- *  remote). A suggestion may read; it must never write. */
+/**
+ * Subcommands that would change the repository (index, worktree, refs or the
+ *  remote). A suggestion may read; it must never write.
+ */
 const WRITE_SUBCOMMANDS = new Set([
-  'add', 'am', 'apply', 'checkout', 'cherry-pick', 'clean', 'commit', 'fetch', 'merge', 'mv',
-  'pull', 'push', 'rebase', 'reset', 'restore', 'revert', 'rm', 'stash', 'switch', 'tag', 'update-index',
+  'add',
+  'am',
+  'apply',
+  'checkout',
+  'cherry-pick',
+  'clean',
+  'commit',
+  'fetch',
+  'merge',
+  'mv',
+  'pull',
+  'push',
+  'rebase',
+  'reset',
+  'restore',
+  'revert',
+  'rm',
+  'stash',
+  'switch',
+  'tag',
+  'update-index',
 ])
 
 afterEach(() => {
@@ -294,7 +395,9 @@ describe('git.suggest-message: model route fallback chain', () => {
       const harness = mount({
         pinned: 'pinned-prov/model-x',
         agentOptions: { provider: 'conversation-prov', model: 'conversation-model' },
-        events: [headerEvent('log-prov', 'log-model')],
+        events: [
+          headerEvent('log-prov', 'log-model'),
+        ],
         defaultSelection: { provider: 'harness-prov', model: 'harness-model' },
       })
 
@@ -304,7 +407,8 @@ describe('git.suggest-message: model route fallback chain', () => {
       expect(result.value).toMatchObject({ provider: 'pinned-prov', model: 'model-x' })
       expect(harness.calls).toHaveLength(1)
       expect(harness.calls[0]).toMatchObject({ provider: 'pinned-prov', model: 'model-x' })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -321,7 +425,8 @@ describe('git.suggest-message: model route fallback chain', () => {
 
       expect(result.ok).toBe(true)
       expect(result.value).toMatchObject({ provider: 'conversation-prov', model: 'conversation-model' })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -345,7 +450,8 @@ describe('git.suggest-message: model route fallback chain', () => {
 
       expect(result.ok).toBe(true)
       expect(result.value).toMatchObject({ provider: 'newest-prov', model: 'newest-model' })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -356,7 +462,9 @@ describe('git.suggest-message: model route fallback chain', () => {
       // A session that has not sent its first message: attached but route-less,
       // and its log carries no `request/header` at all.
       const harness = mount({
-        events: [{ type: 'user/message', data: {} }],
+        events: [
+          { type: 'user/message', data: {} },
+        ],
         agentOptions: {},
         defaultSelection: { provider: 'harness-prov', model: 'harness-model' },
       })
@@ -365,7 +473,8 @@ describe('git.suggest-message: model route fallback chain', () => {
 
       expect(result.ok).toBe(true)
       expect(result.value).toMatchObject({ provider: 'harness-prov', model: 'harness-model' })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -385,7 +494,8 @@ describe('git.suggest-message: model route fallback chain', () => {
       expect(result.error?.message).toContain('model route')
       // Nothing was generated and, above all, nothing was committed.
       expect(harness.calls).toHaveLength(0)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -399,7 +509,16 @@ describe('git.suggest-message: prompt and generation bounds', () => {
     try {
       const harness = mount({
         agentOptions: { provider: 'conversation-prov', model: 'conversation-model' },
-        model: { info: { reasoning: { efforts: [{ id: 'high' }, { id: 'off' }] } } },
+        model: {
+          info: {
+            reasoning: {
+              efforts: [
+                { id: 'high' },
+                { id: 'off' },
+              ],
+            },
+          },
+        },
       })
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-params', cwd: dir, language: 'en' })
@@ -424,7 +543,8 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       expect(timeout).toHaveBeenCalledWith(30_000)
       expect(call?.signal).toBe(timeout.mock.results[0]?.value)
       expect(call?.signal?.aborted).toBe(false)
-    } finally {
+    }
+    finally {
       vi.restoreAllMocks()
       removeTree(dir)
     }
@@ -437,7 +557,11 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       // by the harness, so the field must be ABSENT, not undefined-valued.
       const harness = mount({
         agentOptions: { provider: 'p', model: 'm' },
-        model: { info: { reasoning: { efforts: [] } } },
+        model: {
+          info: {
+            reasoning: { efforts: [] },
+          },
+        },
       })
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-noreason', cwd: dir, language: 'en' })
@@ -446,7 +570,8 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       const call = harness.calls[0]
       expect(call).toBeDefined()
       expect(Object.hasOwn(call ?? {}, 'reasoningEffort')).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -458,11 +583,18 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       gitRun(dir, ['add', '-A'])
       gitRun(dir, ['commit', '-q', '-m', 'big file'])
       writeFileSync(join(dir, 'big.txt'), `${'y'.repeat(20_000)}\n`)
-      const realDiff = gitRun(dir, ['diff', '--no-ext-diff', '--no-color', '-U3'])
+      const realDiff = gitRun(dir, [
+        'diff',
+        '--no-ext-diff',
+        '--no-color',
+        '-U3',
+      ])
       // The case is only meaningful while the patch really is oversized.
       expect(realDiff.length).toBeGreaterThan(SUGGEST_DIFF_LIMIT)
 
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-big', cwd: dir, language: 'en' })
 
       expect(result.ok).toBe(true)
@@ -472,7 +604,8 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       expect(user).toContain('...(diff truncated)')
       // …and never the whole patch, which is what flooding the model means.
       expect(user).not.toContain(realDiff)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -480,7 +613,9 @@ describe('git.suggest-message: prompt and generation bounds', () => {
   it('stamps the request\'s own session id on the stream call', async () => {
     const dir = makePendingRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-route', cwd: dir, language: 'en' })
 
@@ -490,7 +625,8 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       // the request outright when it is absent (#1278). It is the CONVERSATION
       // the panel belongs to, not the pinned route or the working directory.
       expect(harness.calls[0]?.sessionId).toBe('s-route')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -498,7 +634,9 @@ describe('git.suggest-message: prompt and generation bounds', () => {
   it('asks in the panel\'s language and defaults to English', async () => {
     const dir = makePendingRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
 
       await invoke(harness.route, 'git.suggest-message', { sessionId: 's-zh', cwd: dir, language: 'zh' })
       await invoke(harness.route, 'git.suggest-message', { sessionId: 's-unknown', cwd: dir, language: 'klingon' })
@@ -507,7 +645,8 @@ describe('git.suggest-message: prompt and generation bounds', () => {
       expect(userTextOf(harness.calls[0])).toContain('改动的文件')
       expect(harness.calls[1]?.system).toContain('You are a git commit message assistant')
       expect(userTextOf(harness.calls[1])).toContain('Changed files')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -523,19 +662,22 @@ describe('git.suggest-message: answer shape and error mapping', () => {
         model: {
           chunks: [
             { type: 'text-delta', index: 0, text: '\n  ```\nfeat: add the thing\n```  \n' },
-            { type: 'finish', reason: { kind: 'stop' } },
+            {
+              type: 'finish',
+              reason: { kind: 'stop' },
+            },
           ],
         },
       })
 
-      const result = await invoke<{ message: string; provider: string; model: string }>(
+      const result = await invoke<{ message: string, provider: string, model: string }>(
         harness.route,
         'git.suggest-message',
         { sessionId: 's-shape', cwd: dir, language: 'en' },
       )
 
       expect(result.ok).toBe(true)
-      const value = result.value as { message: string; provider: string; model: string }
+      const value = result.value as { message: string, provider: string, model: string }
       // The shape `src/client/api.ts` declares, and nothing else.
       expect(Object.keys(value).sort()).toEqual(['message', 'model', 'provider'])
       expect(value.provider).toBe('conversation-prov')
@@ -547,7 +689,10 @@ describe('git.suggest-message: answer shape and error mapping', () => {
       // must not arrive with them.
       harness.model.chunks = [
         { type: 'text-delta', index: 0, text: '\n\n   fix: pad the edges   \n\n' },
-        { type: 'finish', reason: { kind: 'stop' } },
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
       ]
       const padded = await invoke<{ message: string }>(harness.route, 'git.suggest-message', {
         sessionId: 's-shape-2',
@@ -557,7 +702,8 @@ describe('git.suggest-message: answer shape and error mapping', () => {
 
       expect(padded.ok).toBe(true)
       expect((padded.value as { message: string }).message).toBe('fix: pad the edges')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -565,13 +711,19 @@ describe('git.suggest-message: answer shape and error mapping', () => {
   it('maps a model failure to an error result distinguishable from "no model route"', async () => {
     const dir = makePendingRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       // No route at all: the answer the panel shows for an unresolvable model.
       harness.services.agents = undefined
       harness.services.agentDefaultModel = undefined
       const noRoute = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-cmp-a', cwd: dir, language: 'en' })
       // The provider itself fails mid-request.
-      harness.services.agents = { get: () => ({ options: { provider: 'p', model: 'm' } }) }
+      harness.services.agents = {
+        get: () => ({
+          options: { provider: 'p', model: 'm' },
+        }),
+      }
       harness.model.fail = new Error('provider exploded')
 
       const failed = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-cmp-b', cwd: dir, language: 'en' })
@@ -586,7 +738,8 @@ describe('git.suggest-message: answer shape and error mapping', () => {
       // the settings, "the provider failed" is not.
       expect(failed.status).not.toBe(noRoute.status)
       expect(failed.error?.code).not.toBe(noRoute.error?.code)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -594,7 +747,9 @@ describe('git.suggest-message: answer shape and error mapping', () => {
   it('reports a stalled model as the 30s timeout answer', async () => {
     const dir = makePendingRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       harness.model.fail = Object.assign(new Error('the operation was aborted'), { name: 'AbortError' })
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-stall', cwd: dir, language: 'en' })
@@ -603,7 +758,8 @@ describe('git.suggest-message: answer shape and error mapping', () => {
       expect(result.status).toBe(504)
       expect(result.error?.code).toBe('git-suggest-error')
       expect(result.error?.message).toContain('30s')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -611,12 +767,17 @@ describe('git.suggest-message: answer shape and error mapping', () => {
   it('reports an empty generation instead of an empty commit message', async () => {
     const dir = makePendingRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       // A reasoning model that spent the whole budget thinking: the finish
       // reason is what tells the user which of the two happened.
       harness.model.chunks = [
         { type: 'reasoning-delta', index: 0, text: 'thinking about it' },
-        { type: 'finish', reason: { kind: 'stop' } },
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
       ]
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-emptygen', cwd: dir, language: 'en' })
@@ -626,7 +787,8 @@ describe('git.suggest-message: answer shape and error mapping', () => {
       expect(result.error?.code).toBe('git-suggest-error')
       expect(result.error?.message).toContain('empty message')
       expect(result.error?.message).toContain('finish=stop')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -634,17 +796,21 @@ describe('git.suggest-message: answer shape and error mapping', () => {
   it('carries the provider\'s own failure text out of an empty generation', async () => {
     const dir = makePendingRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       // A rejected request: the provider answers with a failing finish and no
       // content at all — the shape opencode.ai's gateway returns when the
       // routing header is missing (#1278).
-      harness.model.chunks = [{
-        type: 'finish',
-        reason: {
-          kind: 'error',
-          failure: { code: 'MissingSessionID', message: 'Request is missing x-opencode-session', status: 400 },
+      harness.model.chunks = [
+        {
+          type: 'finish',
+          reason: {
+            kind: 'error',
+            failure: { code: 'MissingSessionID', message: 'Request is missing x-opencode-session', status: 400 },
+          },
         },
-      }]
+      ]
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-failure', cwd: dir, language: 'en' })
 
@@ -655,7 +821,8 @@ describe('git.suggest-message: answer shape and error mapping', () => {
       // stalled reasoning model from a rejected request) and the provider's
       // own text rides along after it.
       expect(result.error?.message).toContain('finish=error: Request is missing x-opencode-session')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -663,7 +830,9 @@ describe('git.suggest-message: answer shape and error mapping', () => {
   it('reports the dedicated empty-changeset code without asking the model', async () => {
     const dir = makeRepo()
     try {
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
 
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-clean', cwd: dir, language: 'en' })
 
@@ -672,7 +841,8 @@ describe('git.suggest-message: answer shape and error mapping', () => {
       expect(result.error?.code).toBe('git-suggest-empty')
       expect(result.error?.message).toContain('no pending changes')
       expect(harness.calls).toHaveLength(0)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -686,7 +856,9 @@ describe('git.suggest-message: repository safety', () => {
       gitRun(dir, ['add', 'a.txt'])
       writeFileSync(join(dir, 'b.txt'), 'base\nUNSTAGED-EDIT\n')
 
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-staged', cwd: dir, language: 'en' })
 
       expect(result.ok).toBe(true)
@@ -695,7 +867,8 @@ describe('git.suggest-message: repository safety', () => {
       expect(user).toContain('Changed files:\na.txt\n\nDiff:\n')
       expect(user).toContain('+STAGED-EDIT')
       expect(user).not.toContain('UNSTAGED-EDIT')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -710,7 +883,9 @@ describe('git.suggest-message: repository safety', () => {
       }
       expect(before.porcelain).toBe(' M a.txt\n')
 
-      const harness = mount({ agentOptions: { provider: 'p', model: 'm' } })
+      const harness = mount({
+        agentOptions: { provider: 'p', model: 'm' },
+      })
       const result = await invoke(harness.route, 'git.suggest-message', { sessionId: 's-safe', cwd: dir, language: 'en' })
 
       expect(result.ok).toBe(true)
@@ -726,7 +901,8 @@ describe('git.suggest-message: repository safety', () => {
       expect(gitRun(dir, ['status', '--porcelain'])).toBe(before.porcelain)
       expect(gitRun(dir, ['rev-parse', 'HEAD'])).toBe(before.head)
       expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe(before.content)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })

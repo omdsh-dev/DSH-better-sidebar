@@ -21,8 +21,8 @@ function registryOf(entries: Array<{
   title: (address: string) => string
   /** Resource globs: a viewer type declares them, a page type omits them. */
   patterns?: readonly string[]
-  guide?: Array<{ id: string; kind: string; providerId: string; title: () => string; description?: () => string; icon?: (props: { size?: number }) => unknown }>
-}>): { registry: Record<string, unknown>; listeners: Set<() => void>; replace: (next: typeof entries) => void } {
+  guide?: Array<{ id: string, kind: string, providerId: string, title: () => string, description?: () => string, icon?: (props: { size?: number }) => unknown }>
+}>): { registry: Record<string, unknown>, listeners: Set<() => void>, replace: (next: typeof entries) => void } {
   let current = entries
   const listeners = new Set<() => void>()
   const registry = {
@@ -41,27 +41,58 @@ function registryOf(entries: Array<{
 }
 
 /** A client context whose `inject` hands the registry straight to the callback. */
-function ctxOf(registry: Record<string, unknown> | undefined): { ctx: unknown; disposed: () => boolean } {
+function ctxOf(registry: Record<string, unknown> | undefined): { ctx: unknown, disposed: () => boolean } {
   let disposed = false
   const ctx = {
     inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => unknown) => {
-      const cleanup = callback({ get: () => registry })
-      return { dispose: () => { disposed = true; if (typeof cleanup === 'function') cleanup() } }
+      const cleanup = callback({
+        get: () => registry,
+      })
+      return {
+        dispose: () => {
+          disposed = true; if (typeof cleanup === 'function')
+            cleanup()
+        },
+      }
     },
   }
-  return { ctx, disposed: () => disposed }
+  return {
+    ctx,
+    disposed: () => disposed,
+  }
 }
 
 describe('createHostTabCatalog', () => {
   it('lists the host types and drops this plugin\'s own registrations', () => {
     const { registry } = registryOf([
-      { id: 'dsh-client-ui-sidebar-terminal', kind: 'terminal', title: () => 'Terminal' },
-      { id: 'dsh-better-sidebar:git', kind: 'git', title: () => 'Git' },
-      { id: 'dsh-better-sidebar:files', kind: 'files', title: () => 'Files' },
-      { id: 'dsh-remote:file', kind: 'dsh-remote:file', title: () => 'Remote file' },
+      {
+        id: 'dsh-client-ui-sidebar-terminal',
+        kind: 'terminal',
+        title: () => 'Terminal',
+      },
+      {
+        id: 'dsh-better-sidebar:git',
+        kind: 'git',
+        title: () => 'Git',
+      },
+      {
+        id: 'dsh-better-sidebar:files',
+        kind: 'files',
+        title: () => 'Files',
+      },
+      {
+        id: 'dsh-remote:file',
+        kind: 'dsh-remote:file',
+        title: () => 'Remote file',
+      },
       // A host VIEWER type: its resource globs make it file-preview inventory,
       // not a page the content grid should offer.
-      { id: 'dsh-client-ui-sidebar-documentpreview', kind: 'text', title: () => 'Text', patterns: ['*.md'] },
+      {
+        id: 'dsh-client-ui-sidebar-documentpreview',
+        kind: 'text',
+        title: () => 'Text',
+        patterns: ['*.md'],
+      },
     ])
     const { ctx } = ctxOf(registry)
     const { catalog, dispose } = createHostTabCatalog(ctx as never)
@@ -76,13 +107,24 @@ describe('createHostTabCatalog', () => {
   })
 
   it('prefers a type\'s guide card copy for the title and icon', () => {
-    const icon = (props: { size?: number }) => createElement('svg', { 'data-icon': 'terminal', width: props.size })
-    const { registry } = registryOf([{
-      id: 'dsh-client-ui-sidebar-terminal',
-      kind: 'terminal',
-      title: () => 'Terminal page',
-      guide: [{ id: 'new-terminal', kind: 'terminal', providerId: 'dsh-client-ui-sidebar-terminal', title: () => 'New terminal', description: () => 'Open a shell', icon }],
-    }])
+    const icon = (props: { size?: number }) => createElement('svg', { 'data-icon': 'terminal', 'width': props.size })
+    const { registry } = registryOf([
+      {
+        id: 'dsh-client-ui-sidebar-terminal',
+        kind: 'terminal',
+        title: () => 'Terminal page',
+        guide: [
+          {
+            id: 'new-terminal',
+            kind: 'terminal',
+            providerId: 'dsh-client-ui-sidebar-terminal',
+            title: () => 'New terminal',
+            description: () => 'Open a shell',
+            icon,
+          },
+        ],
+      },
+    ])
     const { ctx } = ctxOf(registry)
     const { catalog, dispose } = createHostTabCatalog(ctx as never)
     const [entry] = catalog.getSnapshot()
@@ -92,17 +134,21 @@ describe('createHostTabCatalog', () => {
   })
 
   it('titles a type by its kind when its guide card title throws', () => {
-    const { registry } = registryOf([{
-      id: 'host-with-broken-guide',
-      kind: 'broken',
-      title: () => 'Broken page',
-      guide: [{
-        id: 'broken',
+    const { registry } = registryOf([
+      {
+        id: 'host-with-broken-guide',
         kind: 'broken',
-        providerId: 'host-with-broken-guide',
-        title: () => { throw new Error('host bug') },
-      }],
-    }])
+        title: () => 'Broken page',
+        guide: [
+          {
+            id: 'broken',
+            kind: 'broken',
+            providerId: 'host-with-broken-guide',
+            title: () => { throw new Error('host bug') },
+          },
+        ],
+      },
+    ])
     const { catalog, dispose } = createHostTabCatalog(ctxOf(registry).ctx as never)
     // Host copy must never take the settings page down: the kind is the fallback.
     expect(catalog.getSnapshot()[0]?.title()).toBe('broken')
@@ -111,11 +157,13 @@ describe('createHostTabCatalog', () => {
 
   it('titles a page type without a guide card from its own page address', () => {
     const seen: string[] = []
-    const { registry } = registryOf([{
-      id: 'dsh-client-ui-sidebar-plan',
-      kind: 'plan',
-      title: (address: string) => { seen.push(address); return 'Plan' },
-    }])
+    const { registry } = registryOf([
+      {
+        id: 'dsh-client-ui-sidebar-plan',
+        kind: 'plan',
+        title: (address: string) => { seen.push(address); return 'Plan' },
+      },
+    ])
     const { ctx } = ctxOf(registry)
     const { catalog, dispose } = createHostTabCatalog(ctx as never)
     expect(catalog.getSnapshot()[0]?.title()).toBe('Plan')
@@ -125,11 +173,13 @@ describe('createHostTabCatalog', () => {
   })
 
   it('keeps an empty snapshot for a type whose title throws, and for no registry', () => {
-    const { registry } = registryOf([{
-      id: 'broken',
-      kind: 'broken',
-      title: () => { throw new Error('host bug') },
-    }])
+    const { registry } = registryOf([
+      {
+        id: 'broken',
+        kind: 'broken',
+        title: () => { throw new Error('host bug') },
+      },
+    ])
     const first = createHostTabCatalog(ctxOf(registry).ctx as never)
     expect(first.catalog.getSnapshot()[0]?.title()).toBe('broken')
     first.dispose()
@@ -139,7 +189,13 @@ describe('createHostTabCatalog', () => {
   })
 
   it('republishes on registry changes and stops after dispose', () => {
-    const live = registryOf([{ id: 'dsh-client-ui-sidebar-terminal', kind: 'terminal', title: () => 'Terminal' }])
+    const live = registryOf([
+      {
+        id: 'dsh-client-ui-sidebar-terminal',
+        kind: 'terminal',
+        title: () => 'Terminal',
+      },
+    ])
     const { ctx } = ctxOf(live.registry)
     const { catalog, dispose } = createHostTabCatalog(ctx as never)
     const reads: string[][] = []
@@ -147,10 +203,20 @@ describe('createHostTabCatalog', () => {
       reads.push(catalog.getSnapshot().map(entry => entry.kind))
     })
     live.replace([
-      { id: 'dsh-client-ui-sidebar-terminal', kind: 'terminal', title: () => 'Terminal' },
-      { id: 'dsh-client-ui-sidebar-browser', kind: 'browser', title: () => 'Browser' },
+      {
+        id: 'dsh-client-ui-sidebar-terminal',
+        kind: 'terminal',
+        title: () => 'Terminal',
+      },
+      {
+        id: 'dsh-client-ui-sidebar-browser',
+        kind: 'browser',
+        title: () => 'Browser',
+      },
     ])
-    expect(reads).toEqual([['terminal', 'browser']])
+    expect(reads).toEqual([
+      ['terminal', 'browser'],
+    ])
     unsubscribe()
     dispose()
     live.replace([])

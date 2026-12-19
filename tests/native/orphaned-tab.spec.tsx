@@ -1,3 +1,4 @@
+import { renderToString } from 'react-dom/server'
 /**
  * Orphaned-tab tests: a persisted tab whose type is not registered must
  * survive sanitize (title/path kept for recovery) and render the graceful
@@ -5,18 +6,19 @@
  * tab-type set (a contributing plugin not installed / not yet loaded).
  */
 import { describe, expect, it } from 'vitest'
-import { renderToString } from 'react-dom/server'
-import { OrphanedTab } from '../../src/client/shell/OrphanedTab.tsx'
+import { OrphanedTab } from '../../src/client/shell/orphaned-tab.tsx'
 import { sanitizeState } from '../../src/client/shell/state.ts'
 
 /** Collect every tab type in a sanitized tree (leaf/split recursive). */
 function typesOf(node: unknown): string[] {
-  if (node === null || typeof node !== 'object') return []
-  const record = node as { kind?: unknown; tabs?: unknown; children?: unknown }
+  if (node === null || typeof node !== 'object')
+    return []
+  const record = node as { kind?: unknown, tabs?: unknown, children?: unknown }
   if (record.kind === 'leaf' && Array.isArray(record.tabs)) {
     return (record.tabs as Array<{ type: string }>).map(tab => tab.type)
   }
-  if (Array.isArray(record.children)) return record.children.flatMap(typesOf)
+  if (Array.isArray(record.children))
+    return record.children.flatMap(typesOf)
   return []
 }
 
@@ -30,7 +32,12 @@ describe('sanitize keeps unregistered tab types', () => {
         kind: 'leaf',
         id: 'pane:1',
         tabs: [
-          { id: 'tab:1', type: 'my-plugin:db', title: 'Database', path: '/data.sqlite' },
+          {
+            id: 'tab:1',
+            type: 'my-plugin:db',
+            title: 'Database',
+            path: '/data.sqlite',
+          },
           { id: 'tab:2', type: 'explorer', title: 'Explorer' },
         ],
         active: 'tab:1',
@@ -40,7 +47,7 @@ describe('sanitize keeps unregistered tab types', () => {
     expect(clean).toBeDefined()
     expect(typesOf(clean!.bottomSplits)).toContain('my-plugin:db')
     // The kept tab keeps its payload so a later registration can reuse it.
-    const leaf = clean!.bottomSplits as unknown as { kind: 'leaf'; tabs: Array<Record<string, unknown>> }
+    const leaf = clean!.bottomSplits as unknown as { kind: 'leaf', tabs: Array<Record<string, unknown>> }
     const kept = leaf.tabs.find(tab => tab.type === 'my-plugin:db')
     expect(kept).toMatchObject({ title: 'Database', path: '/data.sqlite' })
   })
@@ -53,7 +60,9 @@ describe('sanitize keeps unregistered tab types', () => {
       bottomSplits: {
         kind: 'leaf',
         id: 'pane:1',
-        tabs: [{ id: 'tab:1', type: 'some-plugin:page', title: 'Page' }],
+        tabs: [
+          { id: 'tab:1', type: 'some-plugin:page', title: 'Page' },
+        ],
         active: 'tab:1',
       },
     }
@@ -63,7 +72,7 @@ describe('sanitize keeps unregistered tab types', () => {
   })
 })
 
-describe('OrphanedTab placeholder', () => {
+describe('orphanedTab placeholder', () => {
   const tab = { id: 'tab:1', type: 'my-plugin:db', title: 'Database' }
 
   it('renders the unregistered type and keeps the title', () => {

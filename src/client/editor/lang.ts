@@ -3,53 +3,54 @@
  * mapping. The key derivation is pure and unit-tested; the factories pull in
  * the CodeMirror language packages (bundled into the client).
  */
-import { Language, LanguageSupport, StreamLanguage } from '@codemirror/language'
-import { javascript, jsxLanguage, typescriptLanguage, tsxLanguage } from '@codemirror/lang-javascript'
-import { json } from '@codemirror/lang-json'
-import { jsonlLanguage } from './lang-jsonl.ts'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { python } from '@codemirror/lang-python'
-import { html } from '@codemirror/lang-html'
+import type { Language, LanguageSupport } from '@codemirror/language'
+import { cpp } from '@codemirror/lang-cpp'
 import { css, cssLanguage } from '@codemirror/lang-css'
+import { go } from '@codemirror/lang-go'
+import { html } from '@codemirror/lang-html'
+import { java } from '@codemirror/lang-java'
+import { javascript, jsxLanguage, tsxLanguage, typescriptLanguage } from '@codemirror/lang-javascript'
+import { json } from '@codemirror/lang-json'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { php } from '@codemirror/lang-php'
+import { python } from '@codemirror/lang-python'
+import { rust } from '@codemirror/lang-rust'
+import { sql } from '@codemirror/lang-sql'
+import { vue } from '@codemirror/lang-vue'
 import { xml } from '@codemirror/lang-xml'
 import { yaml } from '@codemirror/lang-yaml'
-import { sql } from '@codemirror/lang-sql'
-import { java } from '@codemirror/lang-java'
-import { cpp } from '@codemirror/lang-cpp'
-import { rust } from '@codemirror/lang-rust'
-import { go } from '@codemirror/lang-go'
-import { php } from '@codemirror/lang-php'
-import { vue } from '@codemirror/lang-vue'
-import { shell } from '@codemirror/legacy-modes/mode/shell'
-import { toml } from '@codemirror/legacy-modes/mode/toml'
-import { nginx } from '@codemirror/legacy-modes/mode/nginx'
-import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile'
-import { properties } from '@codemirror/legacy-modes/mode/properties'
-import { csharp, kotlin, dart, scala, objectiveCpp } from '@codemirror/legacy-modes/mode/clike'
-import { swift } from '@codemirror/legacy-modes/mode/swift'
-import { sCSS, less } from '@codemirror/legacy-modes/mode/css'
-import { sass } from '@codemirror/legacy-modes/mode/sass'
-import { stylus } from '@codemirror/legacy-modes/mode/stylus'
-import { ruby } from '@codemirror/legacy-modes/mode/ruby'
-import { lua } from '@codemirror/legacy-modes/mode/lua'
-import { perl } from '@codemirror/legacy-modes/mode/perl'
-import { r } from '@codemirror/legacy-modes/mode/r'
-import { groovy } from '@codemirror/legacy-modes/mode/groovy'
-import { powerShell } from '@codemirror/legacy-modes/mode/powershell'
-import { diff } from '@codemirror/legacy-modes/mode/diff'
-import { protobuf } from '@codemirror/legacy-modes/mode/protobuf'
-import { cmake } from '@codemirror/legacy-modes/mode/cmake'
-import { pug } from '@codemirror/legacy-modes/mode/pug'
-import { tcl } from '@codemirror/legacy-modes/mode/tcl'
-import { haskell } from '@codemirror/legacy-modes/mode/haskell'
+import { StreamLanguage } from '@codemirror/language'
+import { csharp, dart, kotlin, objectiveCpp, scala } from '@codemirror/legacy-modes/mode/clike'
 import { clojure } from '@codemirror/legacy-modes/mode/clojure'
+import { cmake } from '@codemirror/legacy-modes/mode/cmake'
+import { less, sCSS } from '@codemirror/legacy-modes/mode/css'
+import { diff } from '@codemirror/legacy-modes/mode/diff'
+import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile'
 import { erlang } from '@codemirror/legacy-modes/mode/erlang'
+import { groovy } from '@codemirror/legacy-modes/mode/groovy'
+import { haskell } from '@codemirror/legacy-modes/mode/haskell'
 import { julia } from '@codemirror/legacy-modes/mode/julia'
+import { lua } from '@codemirror/legacy-modes/mode/lua'
+import { nginx } from '@codemirror/legacy-modes/mode/nginx'
 import { pascal } from '@codemirror/legacy-modes/mode/pascal'
+import { perl } from '@codemirror/legacy-modes/mode/perl'
+import { powerShell } from '@codemirror/legacy-modes/mode/powershell'
+import { properties } from '@codemirror/legacy-modes/mode/properties'
+import { protobuf } from '@codemirror/legacy-modes/mode/protobuf'
+import { pug } from '@codemirror/legacy-modes/mode/pug'
+import { r } from '@codemirror/legacy-modes/mode/r'
+import { ruby } from '@codemirror/legacy-modes/mode/ruby'
+import { sass } from '@codemirror/legacy-modes/mode/sass'
+import { shell } from '@codemirror/legacy-modes/mode/shell'
+import { stex } from '@codemirror/legacy-modes/mode/stex'
+import { stylus } from '@codemirror/legacy-modes/mode/stylus'
+import { swift } from '@codemirror/legacy-modes/mode/swift'
+import { tcl } from '@codemirror/legacy-modes/mode/tcl'
+import { toml } from '@codemirror/legacy-modes/mode/toml'
 import { vb } from '@codemirror/legacy-modes/mode/vb'
 import { vhdl } from '@codemirror/legacy-modes/mode/vhdl'
-import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { extOf } from '../explorer/paths.ts'
+import { jsonlLanguage } from './lang-jsonl.ts'
 
 // Re-exported for the established import surface (tests import extOf from
 // this module); the implementation lives in the dependency-free paths.ts so
@@ -174,14 +175,46 @@ const FACTORIES: Record<string, () => Language | LanguageSupport> = {
   vue: () => vue({
     base: html({
       nestedLanguages: [
-        { tag: 'script', attrs: a => (a.lang ?? '').toLowerCase() === 'ts', parser: typescriptLanguage.parser },
-        { tag: 'script', attrs: a => (a.lang ?? '').toLowerCase() === 'tsx', parser: tsxLanguage.parser },
-        { tag: 'script', attrs: a => (a.lang ?? '').toLowerCase() === 'jsx', parser: jsxLanguage.parser },
-        { tag: 'style', attrs: a => (a.lang ?? '').toLowerCase() === 'css', parser: cssLanguage.parser },
-        { tag: 'style', attrs: a => (a.lang ?? '').toLowerCase() === 'scss', parser: VUE_STYLE_PARSERS.scss },
-        { tag: 'style', attrs: a => (a.lang ?? '').toLowerCase() === 'sass', parser: VUE_STYLE_PARSERS.sass },
-        { tag: 'style', attrs: a => (a.lang ?? '').toLowerCase() === 'less', parser: VUE_STYLE_PARSERS.less },
-        { tag: 'style', attrs: a => (a.lang ?? '').toLowerCase() === 'stylus', parser: VUE_STYLE_PARSERS.stylus },
+        {
+          tag: 'script',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'ts',
+          parser: typescriptLanguage.parser,
+        },
+        {
+          tag: 'script',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'tsx',
+          parser: tsxLanguage.parser,
+        },
+        {
+          tag: 'script',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'jsx',
+          parser: jsxLanguage.parser,
+        },
+        {
+          tag: 'style',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'css',
+          parser: cssLanguage.parser,
+        },
+        {
+          tag: 'style',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'scss',
+          parser: VUE_STYLE_PARSERS.scss,
+        },
+        {
+          tag: 'style',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'sass',
+          parser: VUE_STYLE_PARSERS.sass,
+        },
+        {
+          tag: 'style',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'less',
+          parser: VUE_STYLE_PARSERS.less,
+        },
+        {
+          tag: 'style',
+          attrs: a => (a.lang ?? '').toLowerCase() === 'stylus',
+          parser: VUE_STYLE_PARSERS.stylus,
+        },
       ],
     }),
   }),
@@ -221,10 +254,12 @@ export function supportedLanguageKeys(): readonly string[] {
 /** The CodeMirror language support for a path, or null for plain text. */
 export function languageForPath(path: string): Language | LanguageSupport | null {
   const key = languageKeyForExt(extOf(path))
-  if (key === null) return null
+  if (key === null)
+    return null
   try {
     return FACTORIES[key]!()
-  } catch (error) {
+  }
+  catch (error) {
     // A broken factory degrades to plain text, never crashes the editor.
     console.warn(`[dsh-better-sidebar] language factory "${key}" failed:`, error)
     return null

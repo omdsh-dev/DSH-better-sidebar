@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 /**
  * 样式重算车道：一次 DOM 变更到底要多少毫秒？（issue #1365）
  *
@@ -25,8 +26,8 @@
  *
  * 数字以 `PERF_JSON` 单行记录打印，`tee` 日志后 grep 即可。
  */
-import { test, expect, type Page } from '@playwright/test'
-import { dismissOnboarding, gotoPage } from './host'
+import { expect, test } from '@playwright/test'
+import { dismissOnboarding, gotoPage } from './host.ts'
 
 /** 每次测量里的 DOM 变更次数。 */
 const ITERATIONS = 200

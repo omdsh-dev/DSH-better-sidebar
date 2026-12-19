@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * `degraded-sync`: the plugin's only RESIDENT frame loop, measured in a real
  * mounted `dsh web` (#1355).
@@ -25,11 +26,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL } from './host.ts'
 
-/** This file's own workspace: the lanes run serially against one server, so it
- *  never shares a seed path with mount / drag / perf. */
+/**
+ * This file's own workspace: the lanes run serially against one server, so it
+ *  never shares a seed path with mount / drag / perf.
+ */
 const WORKSPACE_PATH = process.env.DSH_E2E_DEGRADED_WORKSPACE ?? join(tmpdir(), 'dsh-e2e-degraded-sync-workspace')
 
 let api: APIRequestContext
@@ -49,7 +52,11 @@ test.afterAll(async () => {
 // File-scope on purpose: `launchOptions` forces a new worker, and Playwright
 // refuses it inside a describe group. Nothing else in this file needs the
 // default (vsync-locked) browser, so the whole file can carry it.
-test.use({ launchOptions: { args: ['--disable-gpu-vsync', '--disable-frame-rate-limit'] } })
+test.use({
+  launchOptions: {
+    args: ['--disable-gpu-vsync', '--disable-frame-rate-limit'],
+  },
+})
 
 const DEGRADED_TRANSFORM_PROBE = `(() => {
   // The plugin's geometry probe decides once, at mount, so the transform has to
@@ -110,17 +117,23 @@ test('measure: the resident viewport sync runs at the frame budget, not at the p
     .poll(
       async () => page.evaluate(() => {
         const layer = document.querySelector<HTMLElement>('[data-dsh-panel-host]')
-        const rect = layer === null ? null : layer.getBoundingClientRect()
+        const rect = layer === null
+          ? null
+          : layer.getBoundingClientRect()
         return JSON.stringify({
           state: layer === null
             ? 'no-layer'
-            : layer.hasAttribute('data-dsh-panel-host-degraded') ? 'degraded' : 'ready',
-          rect: rect === null ? null : {
-            left: Math.round(rect.left),
-            top: Math.round(rect.top),
-            width: Math.round(rect.width),
-            height: Math.round(rect.height),
-          },
+            : layer.hasAttribute('data-dsh-panel-host-degraded')
+              ? 'degraded'
+              : 'ready',
+          rect: rect === null
+            ? null
+            : {
+                left: Math.round(rect.left),
+                top: Math.round(rect.top),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              },
           viewport: [window.innerWidth, window.innerHeight],
         })
       }),
@@ -133,7 +146,7 @@ test('measure: the resident viewport sync runs at the frame budget, not at the p
   await page.waitForTimeout(5_000)
   const elapsed = Date.now() - started
   const { passes, ms } = await page.evaluate(() =>
-    (window as unknown as { __degraded: { counts: { passes: number; ms: number } } }).__degraded.counts)
+    (window as unknown as { __degraded: { counts: { passes: number, ms: number } } }).__degraded.counts)
   const seconds = elapsed / 1000
   const passesPerSecond = Math.round(passes / seconds)
   const layoutMsPerSecond = Math.round(ms / seconds)
@@ -144,7 +157,9 @@ test('measure: the resident viewport sync runs at the frame budget, not at the p
     passes,
     passesPerSecond,
     layoutMs: Math.round(ms * 10) / 10,
-    layoutMsPerPass: passes === 0 ? 0 : Math.round((ms / passes) * 1000) / 1000,
+    layoutMsPerPass: passes === 0
+      ? 0
+      : Math.round((ms / passes) * 1000) / 1000,
     layoutMsPerSecond,
   }
   console.log(`PERF_JSON ${JSON.stringify(record)}`)

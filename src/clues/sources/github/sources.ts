@@ -1,3 +1,22 @@
+import type {
+  ClueResolveInput,
+  ClueSourceListInput,
+  ClueSourceOperations,
+  ClueSourceReadInput,
+  ClueSourceRegistration,
+  ClueSourceSaveInput,
+  ClueSourceSearchInput,
+} from '../../service.ts'
+import type { ClueCandidate, ClueCommentCreateResult, ClueDiscussionPage, ClueEditDocument, ClueListResult, ClueLocatorContext, ClueOperationContext, CluePerson, CluePortableRef, ClueReadResult, ClueResourceCheck, ClueResourceInfo, ClueSaveEditInput, ClueSaveEditResult, ClueSourceDescriptor, ClueTypeDescriptor, JsonObject, Locator } from '../../types.ts'
+import type {
+  GithubGhClient,
+  GithubListItem,
+  GithubListPage,
+  GithubPerson,
+  GithubResourceSnapshot,
+} from './gh.ts'
+import type { GithubKind, GithubListScope, GithubLocator, GithubResource } from './ids.ts'
+import { isoInstantOf } from '../../resource-info.ts'
 /**
  * The two built-in GitHub source registrations (S3).
  *
@@ -19,49 +38,28 @@
  *   install path).
  */
 import {
+
   ClueError,
-  type ClueCandidate,
-  type ClueDiscussionPage,
-  type ClueCommentCreateResult,
-  type ClueEditDocument,
-  type ClueListResult,
-  type ClueLocatorContext,
-  type ClueOperationContext,
-  type CluePerson,
-  type CluePortableRef,
-  type ClueReadResult,
-  type ClueResourceCheck,
-  type ClueResourceInfo,
-  type ClueSaveEditInput,
-  type ClueSaveEditResult,
-  type ClueSourceDescriptor,
-  type ClueTypeDescriptor,
-  type JsonObject,
-  type Locator,
+
 } from '../../types.ts'
-import { isoInstantOf } from '../../resource-info.ts'
-import type {
-  ClueResolveInput,
-  ClueSourceListInput,
-  ClueSourceOperations,
-  ClueSourceReadInput,
-  ClueSourceSaveInput,
-  ClueSourceSearchInput,
-  ClueSourceRegistration,
-} from '../../service.ts'
+import { githubDiscussionAfter, githubDiscussionCursor } from './comments.ts'
 import {
+  GITHUB_CONNECTION_ID,
   GITHUB_DEPENDENCY_ID,
   GITHUB_FORMAT,
-  GITHUB_CONNECTION_ID,
   GITHUB_MAX_EDITABLE_CHARS,
   GITHUB_PLUGIN_ID,
+
   sourceIdOfKind,
   typeIdOfKind,
-  type GithubKind,
-  type GithubListScope,
-  type GithubLocator,
-  type GithubResource,
 } from './ids.ts'
+import {
+  decodeGithubCursor,
+  encodeGithubCursor,
+  pageLimitOf,
+  parseGithubScope,
+} from './scope.ts'
+
 import {
   githubLocatorKey,
   githubLocatorOf,
@@ -71,26 +69,11 @@ import {
   parseGithubText,
   portableGithubLocator,
 } from './url.ts'
-import {
-  decodeGithubCursor,
-  encodeGithubCursor,
-  pageLimitOf,
-  parseGithubScope,
-} from './scope.ts'
-import type {
-  GithubGhClient,
-  GithubListItem,
-  GithubListPage,
-  GithubPerson,
-  GithubResourceSnapshot,
-} from './gh.ts'
-
-import { githubDiscussionAfter, githubDiscussionCursor } from './comments.ts'
 
 /** Public source discussion operations (also usable while the parent contract integrates). */
 export interface GithubCommentOperations {
-  listComments(input: ClueSourceReadInput & { cursor?: string; limit?: number; parentId?: string }, context: ClueOperationContext): Promise<ClueDiscussionPage>
-  createComment(input: ClueSourceReadInput & { body: string; replyToId?: string; requestId: string }, context: ClueOperationContext): Promise<ClueCommentCreateResult>
+  listComments: (input: ClueSourceReadInput & { cursor?: string, limit?: number, parentId?: string }, context: ClueOperationContext) => Promise<ClueDiscussionPage>
+  createComment: (input: ClueSourceReadInput & { body: string, replyToId?: string, requestId: string }, context: ClueOperationContext) => Promise<ClueCommentCreateResult>
 }
 
 /** The seams the source operations consume (the client carries the runtime). */
@@ -108,7 +91,8 @@ const KIND_LABELS: Readonly<Record<GithubKind, string>> = {
 
 /** Throw the fixed cancellation category when the caller aborted. */
 function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted === true) throw new ClueError('cancelled', 'the GitHub operation was cancelled')
+  if (signal?.aborted === true)
+    throw new ClueError('cancelled', 'the GitHub operation was cancelled')
 }
 
 /** Whether a value is a plain JSON object. */
@@ -120,11 +104,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function descriptorOf(kind: GithubKind): ClueSourceDescriptor {
   return {
     sourceId: sourceIdOfKind(kind),
-    name: kind === 'issue' ? 'GitHub Issues' : 'GitHub Pull requests',
+    name: kind === 'issue'
+      ? 'GitHub Issues'
+      : 'GitHub Pull requests',
     icon: 'github',
-    order: kind === 'issue' ? 10 : 11,
+    order: kind === 'issue'
+      ? 10
+      : 11,
     pluginId: GITHUB_PLUGIN_ID,
-    types: [typeIdOfKind(kind)],
+    types: [
+      typeIdOfKind(kind),
+    ],
     transport: 'cli',
     capabilities: {
       resolve: true,
@@ -137,16 +127,18 @@ function descriptorOf(kind: GithubKind): ClueSourceDescriptor {
     },
     dependencyIds: [GITHUB_DEPENDENCY_ID],
     connectionId: GITHUB_CONNECTION_ID,
-    filters: [{
-      scopeKey: 'state',
-      appliesTo: 'both',
-      defaultOptionId: 'open',
-      options: [
-        { id: 'open', value: 'open' },
-        { id: 'closed', value: 'closed' },
-        { id: 'all', value: 'all' },
-      ],
-    }],
+    filters: [
+      {
+        scopeKey: 'state',
+        appliesTo: 'both',
+        defaultOptionId: 'open',
+        options: [
+          { id: 'open', value: 'open' },
+          { id: 'closed', value: 'closed' },
+          { id: 'all', value: 'all' },
+        ],
+      },
+    ],
   }
 }
 
@@ -231,12 +223,15 @@ function resolveCandidate(kind: GithubKind, input: ClueResolveInput): ClueCandid
         throw new ClueError('unsupported', `the reference names type "${input.typeId}", not "${typeIdOfKind(kind)}"`)
       }
       return candidateOf(kind, normalized)
-    } catch (error) {
-      if (!explicit && error instanceof ClueError && error.category === 'invalid-request') return undefined
+    }
+    catch (error) {
+      if (!explicit && error instanceof ClueError && error.category === 'invalid-request')
+        return undefined
       throw error
     }
   }
-  if (typeof input.text !== 'string') return undefined
+  if (typeof input.text !== 'string')
+    return undefined
   const parsed = parseGithubText(input.text)
   if (parsed === undefined) {
     if (explicit) {
@@ -265,7 +260,8 @@ function resolveCandidate(kind: GithubKind, input: ClueResolveInput): ClueCandid
   // The kind-less shorthand may only be resolved by an EXPLICIT source call:
   // auto resolution must not return both an issue and a pull candidate for the
   // same number.
-  if (!explicit) return undefined
+  if (!explicit)
+    return undefined
   if (input.typeId !== undefined && input.typeId !== typeIdOfKind(kind)) {
     throw new ClueError('unsupported', `the reference names type "${input.typeId}", not "${typeIdOfKind(kind)}"`)
   }
@@ -294,25 +290,38 @@ function dataOf(kind: GithubKind, snapshot: GithubResourceSnapshot): JsonObject 
     labels: [...snapshot.labels],
     isArchived: snapshot.isArchived,
   }
-  if (snapshot.stateReason !== undefined) data.stateReason = snapshot.stateReason
-  if (snapshot.author !== undefined) data.author = snapshot.author
-  const imageRepository = kind === 'pull' ? snapshot.headRepository : snapshot.resource.owner + '/' + snapshot.resource.repo
+  if (snapshot.stateReason !== undefined)
+    data.stateReason = snapshot.stateReason
+  if (snapshot.author !== undefined)
+    data.author = snapshot.author
+  const imageRepository = kind === 'pull'
+    ? snapshot.headRepository
+    : `${snapshot.resource.owner}/${snapshot.resource.repo}`
   if (snapshot.imageRef !== undefined && imageRepository !== undefined) {
     data.imageRepository = imageRepository
     data.imageRef = snapshot.imageRef
   }
-  if (snapshot.viewerPermission !== undefined) data.viewerPermission = snapshot.viewerPermission
-  if (snapshot.isDraft !== undefined) data.isDraft = snapshot.isDraft
-  if (snapshot.merged !== undefined) data.merged = snapshot.merged
-  if (snapshot.mergedAt !== undefined) data.mergedAt = snapshot.mergedAt
-  if (snapshot.review !== undefined) data.review = snapshot.review
-  if (snapshot.mergeable !== undefined) data.mergeable = snapshot.mergeable
-  if (snapshot.checks !== undefined) data.checks = snapshot.checks
+  if (snapshot.viewerPermission !== undefined)
+    data.viewerPermission = snapshot.viewerPermission
+  if (snapshot.isDraft !== undefined)
+    data.isDraft = snapshot.isDraft
+  if (snapshot.merged !== undefined)
+    data.merged = snapshot.merged
+  if (snapshot.mergedAt !== undefined)
+    data.mergedAt = snapshot.mergedAt
+  if (snapshot.review !== undefined)
+    data.review = snapshot.review
+  if (snapshot.mergeable !== undefined)
+    data.mergeable = snapshot.mergeable
+  if (snapshot.checks !== undefined)
+    data.checks = snapshot.checks
   if (snapshot.checkRuns !== undefined) {
     data.checkRuns = snapshot.checkRuns.map(check => ({
       name: check.name,
       state: check.state,
-      ...(check.url === undefined ? {} : { url: check.url }),
+      ...(check.url === undefined
+        ? {}
+        : { url: check.url }),
     }))
   }
   return data
@@ -324,30 +333,42 @@ function textOf(snapshot: GithubResourceSnapshot): string {
     `# ${snapshot.title}`,
     '',
     `- state: ${snapshot.state}`,
-    `- author: ${snapshot.author === undefined ? 'unknown' : `@${snapshot.author}`}`,
+    `- author: ${snapshot.author === undefined
+      ? 'unknown'
+      : `@${snapshot.author}`}`,
     `- updated: ${snapshot.updatedAt}`,
     `- url: ${snapshot.url}`,
   ]
-  if (snapshot.labels.length > 0) header.push(`- labels: ${snapshot.labels.join(', ')}`)
-  if (snapshot.isDraft !== undefined) header.push(`- draft: ${snapshot.isDraft}`)
-  if (snapshot.merged !== undefined) header.push(`- merged: ${snapshot.merged}`)
-  if (snapshot.review !== undefined) header.push(`- review: ${snapshot.review}`)
-  if (snapshot.checks !== undefined) header.push(`- checks: ${snapshot.checks}`)
-  if (snapshot.mergeable !== undefined) header.push(`- mergeable: ${snapshot.mergeable}`)
-  if (snapshot.isArchived) header.push('- repository: archived (read-only)')
+  if (snapshot.labels.length > 0)
+    header.push(`- labels: ${snapshot.labels.join(', ')}`)
+  if (snapshot.isDraft !== undefined)
+    header.push(`- draft: ${snapshot.isDraft}`)
+  if (snapshot.merged !== undefined)
+    header.push(`- merged: ${snapshot.merged}`)
+  if (snapshot.review !== undefined)
+    header.push(`- review: ${snapshot.review}`)
+  if (snapshot.checks !== undefined)
+    header.push(`- checks: ${snapshot.checks}`)
+  if (snapshot.mergeable !== undefined)
+    header.push(`- mergeable: ${snapshot.mergeable}`)
+  if (snapshot.isArchived)
+    header.push('- repository: archived (read-only)')
   return `${header.join('\n')}\n\n${snapshot.body}`
 }
 
 /** Why an edit document is read-only, when it is. */
 function readOnlyReasonOf(snapshot: GithubResourceSnapshot): string | undefined {
-  if (snapshot.isArchived) return 'archived'
-  if (snapshot.viewerPermission === 'READ' || snapshot.viewerPermission === 'NONE') return 'permission-denied'
-  if (snapshot.body.length > GITHUB_MAX_EDITABLE_CHARS) return 'size'
+  if (snapshot.isArchived)
+    return 'archived'
+  if (snapshot.viewerPermission === 'READ' || snapshot.viewerPermission === 'NONE')
+    return 'permission-denied'
+  if (snapshot.body.length > GITHUB_MAX_EDITABLE_CHARS)
+    return 'size'
   return undefined
 }
 
 /** Validate the save document's format/data (title/body only). */
-function documentFieldsOf(document: ClueSaveEditInput): { title: string; body: string } {
+function documentFieldsOf(document: ClueSaveEditInput): { title: string, body: string } {
   if (!isRecord(document)) {
     throw new ClueError('invalid-request', 'a GitHub save needs an edit document')
   }
@@ -406,16 +427,23 @@ interface GithubInfoFields {
 function githubPersonOf(person: GithubPerson): CluePerson {
   return {
     handle: person.login,
-    ...(person.name === undefined ? {} : { name: person.name }),
-    ...(person.url === undefined ? {} : { url: person.url }),
+    ...(person.name === undefined
+      ? {}
+      : { name: person.name }),
+    ...(person.url === undefined
+      ? {}
+      : { url: person.url }),
   }
 }
 
 /** The normalized lifecycle state of one GitHub resource. */
 function githubStateOf(kind: GithubKind, fields: GithubInfoFields): 'open' | 'closed' | 'merged' | 'draft' {
-  if (kind === 'pull' && fields.isDraft === true) return 'draft'
-  if (fields.merged === true || fields.state === 'MERGED') return 'merged'
-  if (fields.state === 'CLOSED') return 'closed'
+  if (kind === 'pull' && fields.isDraft === true)
+    return 'draft'
+  if (fields.merged === true || fields.state === 'MERGED')
+    return 'merged'
+  if (fields.state === 'CLOSED')
+    return 'closed'
   return 'open'
 }
 
@@ -436,9 +464,15 @@ function githubInfoOf(
     ? undefined
     : {
         handle: fields.author,
-        ...(fields.authorName === undefined ? {} : { name: fields.authorName }),
-        ...(fields.authorUrl === undefined ? {} : { url: fields.authorUrl }),
-        ...(fields.authorAvatarUrl === undefined ? {} : { avatarUrl: fields.authorAvatarUrl }),
+        ...(fields.authorName === undefined
+          ? {}
+          : { name: fields.authorName }),
+        ...(fields.authorUrl === undefined
+          ? {}
+          : { url: fields.authorUrl }),
+        ...(fields.authorAvatarUrl === undefined
+          ? {}
+          : { avatarUrl: fields.authorAvatarUrl }),
       }
   const assignees = (fields.assignees ?? []).map(githubPersonOf)
   const createdAt = isoInstantOf(fields.createdAt)
@@ -455,37 +489,83 @@ function githubInfoOf(
       || fields.baseRefName !== undefined
       || fields.headRepository !== undefined)
     ? {
-        ...(fields.headRefName === undefined ? {} : { head: fields.headRefName }),
-        ...(fields.baseRefName === undefined ? {} : { base: fields.baseRefName }),
-        ...(fields.headRepository === undefined ? {} : { headRepository: fields.headRepository }),
+        ...(fields.headRefName === undefined
+          ? {}
+          : { head: fields.headRefName }),
+        ...(fields.baseRefName === undefined
+          ? {}
+          : { base: fields.baseRefName }),
+        ...(fields.headRepository === undefined
+          ? {}
+          : { headRepository: fields.headRepository }),
         baseRepository: repository,
       }
     : undefined
   const counts = {
-    ...(fields.commentsCount === undefined ? {} : { comments: fields.commentsCount }),
-    ...(fields.commitsCount === undefined ? {} : { commits: fields.commitsCount }),
-    ...(fields.changedFiles === undefined ? {} : { changedFiles: fields.changedFiles }),
-    ...(fields.additions === undefined ? {} : { additions: fields.additions }),
-    ...(fields.deletions === undefined ? {} : { deletions: fields.deletions }),
+    ...(fields.commentsCount === undefined
+      ? {}
+      : { comments: fields.commentsCount }),
+    ...(fields.commitsCount === undefined
+      ? {}
+      : { commits: fields.commitsCount }),
+    ...(fields.changedFiles === undefined
+      ? {}
+      : { changedFiles: fields.changedFiles }),
+    ...(fields.additions === undefined
+      ? {}
+      : { additions: fields.additions }),
+    ...(fields.deletions === undefined
+      ? {}
+      : { deletions: fields.deletions }),
   }
   return {
     state,
     number: fields.number,
     repository,
-    ...(author === undefined ? {} : { author }),
-    ...(assignees.length === 0 ? {} : { assignees }),
-    ...(fields.labels === undefined ? {} : { labels: [...fields.labels] }),
-    ...(createdAt === undefined ? {} : { createdAt }),
-    ...(updatedAt === undefined ? {} : { updatedAt }),
-    ...(completedAt === undefined ? {} : { completedAt }),
-    ...(branches === undefined ? {} : { branches }),
-    ...(Object.keys(counts).length === 0 ? {} : { counts }),
-    ...(fields.review === undefined ? {} : { review: fields.review }),
-    ...(fields.mergeable === undefined ? {} : { mergeable: fields.mergeable }),
-    ...(fields.checks === undefined ? {} : { checks: fields.checks }),
-    ...(fields.checkRuns === undefined ? {} : { checkRuns: fields.checkRuns }),
-    ...(fields.checkCount === undefined ? {} : { checkCount: fields.checkCount }),
-    ...(fields.mergeStatus === undefined ? {} : { mergeStatus: fields.mergeStatus }),
+    ...(author === undefined
+      ? {}
+      : { author }),
+    ...(assignees.length === 0
+      ? {}
+      : { assignees }),
+    ...(fields.labels === undefined
+      ? {}
+      : {
+          labels: [...fields.labels],
+        }),
+    ...(createdAt === undefined
+      ? {}
+      : { createdAt }),
+    ...(updatedAt === undefined
+      ? {}
+      : { updatedAt }),
+    ...(completedAt === undefined
+      ? {}
+      : { completedAt }),
+    ...(branches === undefined
+      ? {}
+      : { branches }),
+    ...(Object.keys(counts).length === 0
+      ? {}
+      : { counts }),
+    ...(fields.review === undefined
+      ? {}
+      : { review: fields.review }),
+    ...(fields.mergeable === undefined
+      ? {}
+      : { mergeable: fields.mergeable }),
+    ...(fields.checks === undefined
+      ? {}
+      : { checks: fields.checks }),
+    ...(fields.checkRuns === undefined
+      ? {}
+      : { checkRuns: fields.checkRuns }),
+    ...(fields.checkCount === undefined
+      ? {}
+      : { checkCount: fields.checkCount }),
+    ...(fields.mergeStatus === undefined
+      ? {}
+      : { mergeStatus: fields.mergeStatus }),
   }
 }
 
@@ -512,10 +592,14 @@ function pageToResult(
       updatedAt: item.updatedAt,
       url: item.url,
     }
-    if (item.author !== undefined) meta.author = item.author
-    if (item.isDraft !== undefined) meta.isDraft = item.isDraft
-    if (item.merged !== undefined) meta.merged = item.merged
-    if (item.mergedAt !== undefined) meta.mergedAt = item.mergedAt
+    if (item.author !== undefined)
+      meta.author = item.author
+    if (item.isDraft !== undefined)
+      meta.isDraft = item.isDraft
+    if (item.merged !== undefined)
+      meta.merged = item.merged
+    if (item.mergedAt !== undefined)
+      meta.mergedAt = item.mergedAt
     return {
       sourceId: sourceIdOfKind(kind),
       typeId: typeIdOfKind(kind),
@@ -535,15 +619,26 @@ function pageToResult(
   }
   return {
     items,
-    ...(page.nextAfter === undefined ? {} : { nextCursor: encodeGithubCursor({ ...range, after: page.nextAfter }) }),
-    ...(page.total === undefined ? {} : { total: page.total }),
-    ...(page.limited === true ? { limited: true } : {}),
+    ...(page.nextAfter === undefined
+      ? {}
+      : {
+          nextCursor: encodeGithubCursor({ ...range, after: page.nextAfter }),
+        }),
+    ...(page.total === undefined
+      ? {}
+      : { total: page.total }),
+    ...(page.limited === true
+      ? { limited: true }
+      : {}),
   }
 }
 
 /** Parse + validate one list/search scope and page size. */
-function scopeAndLimit(input: ClueSourceListInput): { scope: GithubListScope; limit: number } {
-  return { scope: parseGithubScope(input.scope), limit: pageLimitOf(input.limit) }
+function scopeAndLimit(input: ClueSourceListInput): { scope: GithubListScope, limit: number } {
+  return {
+    scope: parseGithubScope(input.scope),
+    limit: pageLimitOf(input.limit),
+  }
 }
 
 /** Build one source's operations. */
@@ -559,16 +654,28 @@ function operationsOf(kind: GithubKind, deps: GithubSourceDeps): ClueSourceOpera
   ): Promise<ClueListResult> => {
     const { scope, limit } = scopeAndLimit(input)
     const repo = `${scope.repo.owner}/${scope.repo.repo}`
-    const range = { sourceId, kind, repo, state: scope.state, query }
-    const after = input.cursor === undefined ? undefined : decodeGithubCursor(input.cursor, range)
+    const range = {
+      sourceId,
+      kind,
+      repo,
+      state: scope.state,
+      query,
+    }
+    const after = input.cursor === undefined
+      ? undefined
+      : decodeGithubCursor(input.cursor, range)
     throwIfAborted(context.signal)
     const result = await deps.client.listPage({
       kind,
       repo: scope.repo,
       state: scope.state,
       limit,
-      ...(after === undefined ? {} : { after }),
-      ...(query === '' ? {} : { query }),
+      ...(after === undefined
+        ? {}
+        : { after }),
+      ...(query === ''
+        ? {}
+        : { query }),
     }, context.signal)
     throwIfAborted(context.signal)
     return pageToResult(kind, scope, query, result)
@@ -587,10 +694,13 @@ function operationsOf(kind: GithubKind, deps: GithubSourceDeps): ClueSourceOpera
     },
 
     async search(input: ClueSourceSearchInput, context: ClueOperationContext): Promise<ClueListResult> {
-      const query = typeof input.query === 'string' ? input.query.trim() : ''
+      const query = typeof input.query === 'string'
+        ? input.query.trim()
+        : ''
       // An empty query is the first browse page, never a cross-repository
       // search and never a title guess.
-      if (query === '') return page(input, context, '')
+      if (query === '')
+        return page(input, context, '')
       return page(input, context, query)
     },
 
@@ -616,27 +726,56 @@ function operationsOf(kind: GithubKind, deps: GithubSourceDeps): ClueSourceOpera
 
     async listComments(input, context) {
       const resource = requireResource(kind, input.typeId, input.locator)
-      if (input.parentId !== undefined) throw new ClueError('unsupported', 'GitHub discussion replies are quoted comments')
+      if (input.parentId !== undefined)
+        throw new ClueError('unsupported', 'GitHub discussion replies are quoted comments')
       const after = githubDiscussionAfter(resource, input.cursor)
       const limit = pageLimitOf(input.limit)
       throwIfAborted(context.signal)
-      if (deps.client.listComments === undefined) throw new ClueError('unsupported', 'GitHub comments are unavailable')
-      const page = await deps.client.listComments({ resource, limit, ...(after === undefined ? {} : { after }) }, context.signal)
+      if (deps.client.listComments === undefined)
+        throw new ClueError('unsupported', 'GitHub comments are unavailable')
+      const page = await deps.client.listComments({
+        resource,
+        limit,
+        ...(after === undefined
+          ? {}
+          : { after }),
+      }, context.signal)
       throwIfAborted(context.signal)
       const nextCursor = githubDiscussionCursor(resource, page.nextAfter)
-      return { status: 'ok', items: page.items, fetchedAt: now(), coverage: 'document', complete: nextCursor === undefined,
-        ...(nextCursor === undefined ? {} : { nextCursor }), ...(page.total === undefined ? {} : { total: page.total }) }
+      return {
+        status: 'ok',
+        items: page.items,
+        fetchedAt: now(),
+        coverage: 'document',
+        complete: nextCursor === undefined,
+        ...(nextCursor === undefined
+          ? {}
+          : { nextCursor }),
+        ...(page.total === undefined
+          ? {}
+          : { total: page.total }),
+      }
     },
 
     async createComment(input, context) {
       // Explicit draft edits authorize body commits, never a general comment writer.
-      if (context.caller !== 'ui') throw new ClueError('permission-denied', 'comment submission requires an interactive user request')
+      if (context.caller !== 'ui')
+        throw new ClueError('permission-denied', 'comment submission requires an interactive user request')
       const resource = requireResource(kind, input.typeId, input.locator)
       throwIfAborted(context.signal)
-      if (deps.client.createComment === undefined) throw new ClueError('unsupported', 'GitHub comments are unavailable')
-      const comment = await deps.client.createComment({ resource, body: input.body,
-        ...(input.replyToId === undefined ? {} : { replyToId: input.replyToId }) }, context.signal)
-      return { comment, savedAt: now() }
+      if (deps.client.createComment === undefined)
+        throw new ClueError('unsupported', 'GitHub comments are unavailable')
+      const comment = await deps.client.createComment({
+        resource,
+        body: input.body,
+        ...(input.replyToId === undefined
+          ? {}
+          : { replyToId: input.replyToId }),
+      }, context.signal)
+      return {
+        comment,
+        savedAt: now(),
+      }
     },
 
     async loadEdit(input: ClueSourceReadInput, context: ClueOperationContext): Promise<ClueEditDocument> {
@@ -649,7 +788,9 @@ function operationsOf(kind: GithubKind, deps: GithubSourceDeps): ClueSourceOpera
         format: GITHUB_FORMAT,
         data: {
           ...dataOf(kind, snapshot),
-          ...(readOnly === undefined ? {} : { readOnly: true, readOnlyReason: readOnly }),
+          ...(readOnly === undefined
+            ? {}
+            : { readOnly: true, readOnlyReason: readOnly }),
         },
         baseRevision: snapshot.revision,
         info: githubInfoOf(
@@ -680,7 +821,9 @@ function operationsOf(kind: GithubKind, deps: GithubSourceDeps): ClueSourceOpera
       }, context.signal)
       throwIfAborted(context.signal)
       return {
-        ...(outcome.revision === undefined ? {} : { revision: outcome.revision }),
+        ...(outcome.revision === undefined
+          ? {}
+          : { revision: outcome.revision }),
         savedAt: outcome.savedAt,
         ...(outcome.snapshot === undefined
           ? {}
@@ -728,7 +871,9 @@ function operationsOf(kind: GithubKind, deps: GithubSourceDeps): ClueSourceOpera
 export function createGithubSourceRegistrations(deps: GithubSourceDeps): ClueSourceRegistration[] {
   return (['issue', 'pull'] as const).map(kind => ({
     descriptor: descriptorOf(kind),
-    types: [typeDescriptorOf(kind)],
+    types: [
+      typeDescriptorOf(kind),
+    ],
     operations: operationsOf(kind, deps),
   }))
 }

@@ -21,14 +21,14 @@ import { useSyncExternalStore } from 'react'
 /** The slice of `navigator.windowControlsOverlay` this module needs. */
 export interface WindowControlsOverlayLike {
   readonly visible: boolean
-  getTitlebarAreaRect(): {
+  getTitlebarAreaRect: () => {
     readonly x: number
     readonly y: number
     readonly width: number
     readonly height: number
   }
-  addEventListener(type: 'geometrychange', listener: () => void): void
-  removeEventListener(type: 'geometrychange', listener: () => void): void
+  addEventListener: (type: 'geometrychange', listener: () => void) => void
+  removeEventListener: (type: 'geometrychange', listener: () => void) => void
 }
 
 function overlayOf(navigatorLike: Navigator | undefined): WindowControlsOverlayLike | undefined {
@@ -51,13 +51,18 @@ function overlayOf(navigatorLike: Navigator | undefined): WindowControlsOverlayL
  * profiles exactly as they were.
  */
 function computeInset(candidate: WindowControlsOverlayLike | undefined): number {
-  if (candidate === undefined) return 0
+  if (candidate === undefined)
+    return 0
   try {
-    if (candidate.visible !== true) return 0
+    if (candidate.visible !== true)
+      return 0
     const rect = candidate.getTitlebarAreaRect()
     const top = Math.round(rect.y + rect.height)
-    return Number.isFinite(top) && top > 0 ? top : 0
-  } catch {
+    return Number.isFinite(top) && top > 0
+      ? top
+      : 0
+  }
+  catch {
     return 0
   }
 }
@@ -74,7 +79,8 @@ function emit(): void {
 
 function reread(): void {
   const next = computeInset(source)
-  if (next === snapshot) return
+  if (next === snapshot)
+    return
   snapshot = next
   emit()
 }

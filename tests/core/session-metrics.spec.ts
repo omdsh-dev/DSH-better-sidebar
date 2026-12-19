@@ -1,3 +1,4 @@
+import type { SidebarProjectionSnapshot } from '../../src/shared/context-types.ts'
 /**
  * Unit tests for the Tasks page's per-session metrics (token usage + turn
  * timing): the fold from the host's projection snapshot, the two totals the
@@ -6,9 +7,11 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  elapsedMs, inputTokens, sessionMetrics, totalTokens,
+  elapsedMs,
+  inputTokens,
+  sessionMetrics,
+  totalTokens,
 } from '../../src/client/tasks/session-metrics.ts'
-import type { SidebarProjectionSnapshot } from '../../src/shared/context-types.ts'
 
 /** One projection row carrying the metric keys under test. */
 function snapshot(values: SidebarProjectionSnapshot['values'], state: 'idle' | 'ready' = 'ready'): SidebarProjectionSnapshot {
@@ -27,9 +30,14 @@ describe('sessionMetrics', () => {
   it('folds the two metric keys per session and skips sessions without any', () => {
     const metrics = sessionMetrics({
       a: snapshot({ tokenUsage: USAGE }),
-      b: snapshot({ subagentTiming: { settledMs: 1_500 } }),
+      b: snapshot({
+        subagentTiming: { settledMs: 1_500 },
+      }),
       c: snapshot({ subagentCatalog: [] }),
-      d: snapshot({ tokenUsage: USAGE, subagentTiming: { settledMs: 0 } }),
+      d: snapshot({
+        tokenUsage: USAGE,
+        subagentTiming: { settledMs: 0 },
+      }),
     })
     expect(Object.keys(metrics).sort()).toEqual(['a', 'b', 'd'])
     expect(metrics.a?.usage?.outputTokens).toBe(4_000)
@@ -52,7 +60,10 @@ describe('elapsedMs', () => {
   it('counts closed turns plus the open one, measured to the caller’s clock', () => {
     // `active.through` only advances when an event commits, so a running node's
     // elapsed time is measured against the render clock, not `through`.
-    expect(elapsedMs({ settledMs: 1_000, active: { since: 10_000, through: 11_000 } }, 13_500))
+    expect(elapsedMs({
+      settledMs: 1_000,
+      active: { since: 10_000, through: 11_000 },
+    }, 13_500))
       .toBe(4_500)
     expect(elapsedMs({ settledMs: 2_500 }, 99_999)).toBe(2_500)
   })
@@ -62,6 +73,9 @@ describe('elapsedMs', () => {
     expect(elapsedMs(undefined, 1_000)).toBeUndefined()
     expect(elapsedMs({ settledMs: 0 }, 1_000)).toBeUndefined()
     // A clock that moved backwards must not print a negative duration.
-    expect(elapsedMs({ settledMs: 5, active: { since: 10_000, through: 10_000 } }, 9_000)).toBe(5)
+    expect(elapsedMs({
+      settledMs: 5,
+      active: { since: 10_000, through: 10_000 },
+    }, 9_000)).toBe(5)
   })
 })

@@ -1,3 +1,8 @@
+import type { ReactNode } from 'react'
+import type { WindowHostController } from '../../src/client/windows/types.ts'
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement, useState } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The mounted public window host (S6): open/close through the service face,
  * the single host mount, in-surface navigation with page state retention,
@@ -9,14 +14,11 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createElement, useState, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
-import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
-import { createWindowHost } from '../../src/client/windows/host.ts'
-import type { WindowHostController } from '../../src/client/windows/types.ts'
 import { createCluesClientRegistry } from '../../src/client/clues/registry.ts'
+import { createWindowHost } from '../../src/client/windows/host.ts'
+import { WindowHost } from '../../src/client/windows/window-host.tsx'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -24,13 +26,16 @@ const VIEWPORT = { width: 1_000, height: 800 }
 
 /** The portaled window frame by its accessible name. */
 function frame(title: string): HTMLElement {
-  const node = [...document.querySelectorAll<HTMLElement>('[data-floating-window]')]
+  const node = [
+    ...document.querySelectorAll<HTMLElement>('[data-floating-window]'),
+  ]
     .find(candidate => candidate.getAttribute('aria-label') === title)
-  if (node === undefined) throw new Error(`no floating window titled "${title}"`)
+  if (node === undefined)
+    throw new Error(`no floating window titled "${title}"`)
   return node
 }
 
-function boxOf(title: string): { left: number; top: number; width: number; height: number } {
+function boxOf(title: string): { left: number, top: number, width: number, height: number } {
   const style = frame(title).style
   return {
     left: Number.parseFloat(style.left),
@@ -42,7 +47,12 @@ function boxOf(title: string): { left: number; top: number; width: number; heigh
 
 /** Dispatch one pointer event with coordinates (jsdom has no real pointer). */
 function pointer(target: EventTarget, type: string, x: number, y: number): void {
-  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
+  const event = new MouseEvent(type, {
+    bubbles: true,
+    cancelable: true,
+    clientX: x,
+    clientY: y,
+  })
   target.dispatchEvent(event)
 }
 
@@ -51,8 +61,8 @@ function SearchPage(): ReactNode {
   const [query, setQuery] = useState('')
   return createElement('input', {
     'data-search': '',
-    value: query,
-    onChange: (event: { target: { value: string } }) => { setQuery(event.target.value) },
+    'value': query,
+    'onChange': (event: { target: { value: string } }) => { setQuery(event.target.value) },
   })
 }
 
@@ -82,23 +92,33 @@ afterEach(() => {
 function mountHost(viewport = VIEWPORT): WindowHostController {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: viewport.width })
   Object.defineProperty(window, 'innerHeight', { configurable: true, value: viewport.height })
-  host = createWindowHost({ viewport: () => viewport })
+  host = createWindowHost({
+    viewport: () => viewport,
+  })
   const formats = createCluesClientRegistry(() => SIDEBAR_PREFS_DEFAULTS)
   mounted = renderRoot(createElement(WindowHost, { host, formats }))
   return host
 }
 
-describe('WindowHost: open / close / focus', () => {
+describe('windowHost: open / close / focus', () => {
   it('renders an opened window with the requested preset and closes it through the handle', async () => {
     const controller = mountHost()
     let handle!: ReturnType<WindowHostController['open']>
     act(() => {
       handle = controller.open({
-        id: 'doc:1', title: 'Doc', size: 'document', content: createElement('p', null, 'hello'),
+        id: 'doc:1',
+        title: 'Doc',
+        size: 'document',
+        content: createElement('p', null, 'hello'),
       })
     })
     expect(document.querySelectorAll('[data-floating-window]')).toHaveLength(1)
-    expect(boxOf('Doc')).toEqual({ left: 60, top: 80, width: 880, height: 640 })
+    expect(boxOf('Doc')).toEqual({
+      left: 60,
+      top: 80,
+      width: 880,
+      height: 640,
+    })
     expect(frame('Doc').textContent).toContain('hello')
     await act(async () => { await handle.close() })
     expect(document.querySelectorAll('[data-floating-window]')).toHaveLength(0)
@@ -134,7 +154,7 @@ describe('WindowHost: open / close / focus', () => {
         id: 'async-close',
         title: 'Async close',
         content: 'draft',
-        onBeforeClose: () => new Promise<boolean>(resolve => { allowClose = resolve }),
+        onBeforeClose: () => new Promise<boolean>((resolve) => { allowClose = resolve }),
       })
     })
     const external = document.createElement('button')
@@ -179,21 +199,32 @@ describe('WindowHost: open / close / focus', () => {
       pointer(window, 'pointerup', 340, 130)
     })
     expect(boxOf('Gesture')).toEqual({
-      left: placed.left + 40, top: placed.top + 30, width: placed.width, height: placed.height,
+      left: placed.left + 40,
+      top: placed.top + 30,
+      width: placed.width,
+      height: placed.height,
     })
     expect(controller.getSnapshot().windows[0]!.box).toEqual(boxOf('Gesture'))
 
     // Maximize through the control; restore brings the same box back.
     const maximize = frame('Gesture').querySelector('[data-window-maximize]') as HTMLButtonElement
     act(() => { maximize.click() })
-    expect(boxOf('Gesture')).toEqual({ left: 0, top: 0, width: 1_000, height: 800 })
+    expect(boxOf('Gesture')).toEqual({
+      left: 0,
+      top: 0,
+      width: 1_000,
+      height: 800,
+    })
     expect(controller.getSnapshot().windows[0]!.maximized).toBe(true)
     const restore = frame('Gesture').querySelector('[data-window-maximize]') as HTMLButtonElement
     expect(restore.getAttribute('data-window-maximize')).toBe('restore')
     act(() => { restore.click() })
     expect(controller.getSnapshot().windows[0]!.maximized).toBe(false)
     expect(boxOf('Gesture')).toEqual({
-      left: placed.left + 40, top: placed.top + 30, width: placed.width, height: placed.height,
+      left: placed.left + 40,
+      top: placed.top + 30,
+      width: placed.width,
+      height: placed.height,
     })
     void handle
   })
@@ -202,7 +233,10 @@ describe('WindowHost: open / close / focus', () => {
     const controller = mountHost()
     act(() => {
       controller.open({
-        id: 'small-floor', title: 'Small floor', content: 'x', minSize: { width: 280, height: 200 },
+        id: 'small-floor',
+        title: 'Small floor',
+        content: 'x',
+        minSize: { width: 280, height: 200 },
       })
     })
     const corner = frame('Small floor').querySelector('[data-window-resize="both"]') as HTMLElement
@@ -220,9 +254,19 @@ describe('WindowHost: open / close / focus', () => {
     act(() => { controller.open({ id: 'restore', title: 'Restore', content: 'x' }) })
     act(() => { (frame('Restore').querySelector('[data-window-maximize]') as HTMLButtonElement).click() })
     act(() => { controller.setViewport({ width: 500, height: 400 }) })
-    expect(boxOf('Restore')).toEqual({ left: 0, top: 0, width: 500, height: 400 })
+    expect(boxOf('Restore')).toEqual({
+      left: 0,
+      top: 0,
+      width: 500,
+      height: 400,
+    })
     act(() => { (frame('Restore').querySelector('[data-window-maximize]') as HTMLButtonElement).click() })
-    expect(boxOf('Restore')).toEqual({ left: 8, top: 8, width: 484, height: 384 })
+    expect(boxOf('Restore')).toEqual({
+      left: 8,
+      top: 8,
+      width: 484,
+      height: 384,
+    })
     expect(controller.getSnapshot().windows[0]!.maximized).toBe(false)
   })
 
@@ -230,20 +274,31 @@ describe('WindowHost: open / close / focus', () => {
     const controller = mountHost()
     const title = `clue:${'very-long-identity-'.repeat(24)}`
     const actions = Array.from({ length: 8 }, (_, index) => createElement('button', {
-      key: index, type: 'button', 'data-long-action': String(index),
+      'key': index,
+      'type': 'button',
+      'data-long-action': String(index),
     }, `action ${index}`))
     act(() => {
-      controller.open({ id: 'long', title, content: 'body', actions: createElement('div', null, ...actions) })
+      controller.open({
+        id: 'long',
+        title,
+        content: 'body',
+        actions: createElement('div', null, ...actions),
+      })
     })
     const node = frame(title)
-    const titleNode = [...node.querySelectorAll<HTMLElement>('[data-window-handle] span')]
+    const titleNode = [
+      ...node.querySelectorAll<HTMLElement>('[data-window-handle] span'),
+    ]
       .find(candidate => candidate.getAttribute('title') === title)
     expect(titleNode?.textContent).toBe(title)
     expect(node.querySelector('button[aria-label="关闭"]')).not.toBeNull()
     expect(node.querySelector('button[aria-label="最大化"]')).not.toBeNull()
     const toolbar = node.querySelector('[data-window-toolbar]') as HTMLElement
     expect(toolbar.textContent).toContain('action 7')
-    expect([...toolbar.querySelectorAll('[data-long-action]')]).toHaveLength(8)
+    expect([
+      ...toolbar.querySelectorAll('[data-long-action]'),
+    ]).toHaveLength(8)
   })
 
   it('closes only the top window on Escape (the lower one and its draft survive)', async () => {
@@ -266,9 +321,19 @@ describe('WindowHost: open / close / focus', () => {
     host?.dispose()
     const controller = mountHost({ width: 390, height: 844 })
     act(() => {
-      controller.open({ id: 'phone', title: 'Phone', size: 'document', content: 'x' })
+      controller.open({
+        id: 'phone',
+        title: 'Phone',
+        size: 'document',
+        content: 'x',
+      })
     })
-    expect(boxOf('Phone')).toEqual({ left: 8, top: 8, width: 374, height: 828 })
+    expect(boxOf('Phone')).toEqual({
+      left: 8,
+      top: 8,
+      width: 374,
+      height: 828,
+    })
     // Title bar identity/navigation/window controls stay on screen.
     expect(frame('Phone').querySelector('button[aria-label="关闭"]')).not.toBeNull()
     expect(frame('Phone').querySelector('button[aria-label="最大化"]')).not.toBeNull()
@@ -279,7 +344,12 @@ describe('WindowHost: open / close / focus', () => {
     const controller = mountHost()
     act(() => { controller.open({ id: 'clamp', title: 'Clamp', content: 'x' }) })
     act(() => { controller.setViewport({ width: 500, height: 400 }) })
-    expect(boxOf('Clamp')).toEqual({ left: 8, top: 8, width: 484, height: 384 })
+    expect(boxOf('Clamp')).toEqual({
+      left: 8,
+      top: 8,
+      width: 484,
+      height: 384,
+    })
   })
 
   it('uses the near-fullscreen form on a 320px viewport (host path)', () => {
@@ -287,7 +357,12 @@ describe('WindowHost: open / close / focus', () => {
     host?.dispose()
     const controller = mountHost({ width: 320, height: 568 })
     act(() => { controller.open({ id: 'phone', title: 'Phone 320', content: 'x' }) })
-    expect(boxOf('Phone 320')).toEqual({ left: 8, top: 8, width: 304, height: 552 })
+    expect(boxOf('Phone 320')).toEqual({
+      left: 8,
+      top: 8,
+      width: 304,
+      height: 552,
+    })
     expect(frame('Phone 320').querySelector('button[aria-label="关闭"]')).not.toBeNull()
   })
 
@@ -297,21 +372,36 @@ describe('WindowHost: open / close / focus', () => {
     const controller = mountHost({ width: 390, height: 844 })
     act(() => {
       controller.open({
-        id: 'explicit', title: 'Explicit', content: 'x', initialSize: { width: 700, height: 600 },
+        id: 'explicit',
+        title: 'Explicit',
+        content: 'x',
+        initialSize: { width: 700, height: 600 },
       })
     })
-    expect(boxOf('Explicit')).toEqual({ left: 8, top: 122, width: 374, height: 600 })
+    expect(boxOf('Explicit')).toEqual({
+      left: 8,
+      top: 122,
+      width: 374,
+      height: 600,
+    })
   })
 
   it('does not overwrite an injected viewport with the mounted window metrics', () => {
     // The browser viewport is narrow; the injected one is a desktop seam.
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 })
-    host = createWindowHost({ viewport: () => VIEWPORT })
+    host = createWindowHost({
+      viewport: () => VIEWPORT,
+    })
     const formats = createCluesClientRegistry(() => SIDEBAR_PREFS_DEFAULTS)
     mounted = renderRoot(createElement(WindowHost, { host, formats }))
     act(() => { host!.open({ id: 'injected', title: 'Injected', content: 'x' }) })
-    expect(boxOf('Injected')).toEqual({ left: 140, top: 120, width: 720, height: 560 })
+    expect(boxOf('Injected')).toEqual({
+      left: 140,
+      top: 120,
+      width: 720,
+      height: 560,
+    })
   })
 
   it('ignores Escape while an IME composition is active, then closes on a plain Escape', () => {
@@ -319,7 +409,10 @@ describe('WindowHost: open / close / focus', () => {
     let guard = 0
     act(() => {
       controller.open({
-        id: 'ime', title: 'Ime', content: 'x', onBeforeClose: () => { guard += 1; return false },
+        id: 'ime',
+        title: 'Ime',
+        content: 'x',
+        onBeforeClose: () => { guard += 1; return false },
       })
     })
     act(() => {
@@ -337,13 +430,15 @@ describe('WindowHost: open / close / focus', () => {
   })
 })
 
-describe('WindowHost: in-surface navigation', () => {
+describe('windowHost: in-surface navigation', () => {
   it('pushes/pops pages, follows the page title and preserves covered page state', () => {
     const controller = mountHost()
     let handle!: ReturnType<WindowHostController['open']>
     act(() => {
       handle = controller.open({
-        id: 'pack:1', title: 'Pack manager', content: createElement(SearchPage),
+        id: 'pack:1',
+        title: 'Pack manager',
+        content: createElement(SearchPage),
       })
     })
     const input = frame('Pack manager').querySelector('[data-search]') as HTMLInputElement
@@ -359,7 +454,9 @@ describe('WindowHost: in-surface navigation', () => {
     })
     expect(frame('Add members').textContent).toContain('picker')
     expect(frame('Add members').querySelector('[data-window-body]')?.getAttribute('data-window-body-layout')).toBe('fill')
-    const pages = [...frame('Add members').querySelectorAll('[data-window-page]')]
+    const pages = [
+      ...frame('Add members').querySelectorAll('[data-window-page]'),
+    ]
     expect(pages).toHaveLength(2)
     const covered = pages[0] as HTMLElement
     expect(covered.getAttribute('data-window-page')).toBe('hidden')
@@ -383,15 +480,21 @@ describe('WindowHost: in-surface navigation', () => {
     const controller = mountHost()
     act(() => {
       controller.open({
-        id: 'unknown', title: 'Unknown', content: {
-        kind: 'document',
-        sourceId: 'test.docs',
-        typeId: 'test.docs.blocks',
-        format: 'application/x-test-blocks',
-        document: {
+        id: 'unknown',
+        title: 'Unknown',
+        content: {
+          kind: 'document',
+          sourceId: 'test.docs',
+          typeId: 'test.docs.blocks',
           format: 'application/x-test-blocks',
-          data: { blocks: [{ kind: 'heading', text: 'raw, not markdown' }] },
-        },
+          document: {
+            format: 'application/x-test-blocks',
+            data: {
+              blocks: [
+                { kind: 'heading', text: 'raw, not markdown' },
+              ],
+            },
+          },
         },
       })
     })

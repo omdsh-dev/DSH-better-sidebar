@@ -25,8 +25,10 @@
  * chunk.
  */
 
-/** Max armed ranges held at once; the oldest is dropped (a stale arm only
- *  loses a decoration, never the navigation). */
+/**
+ * Max armed ranges held at once; the oldest is dropped (a stale arm only
+ *  loses a decoration, never the navigation).
+ */
 const MAX_ARMED = 32
 
 /** One armed navigation: its identity plus the quoted span's end. */
@@ -57,10 +59,13 @@ export function armLineEnd(path: string, line: number, lineEnd: number | undefin
   const key = keyOf(path, line)
   const nonce = nextNonce++
   armed.delete(key)
-  armed.set(key, lineEnd === undefined ? { nonce } : { nonce, end: lineEnd })
+  armed.set(key, lineEnd === undefined
+    ? { nonce }
+    : { nonce, end: lineEnd })
   while (armed.size > MAX_ARMED) {
     const oldest = armed.keys().next()
-    if (oldest.done === true) break
+    if (oldest.done === true)
+      break
     armed.delete(oldest.value)
   }
   return nonce

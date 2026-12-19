@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process'
 /**
  * Optional native search engines (fd / ripgrep) behind the editor's file-name
  * search (fs.search). The probe runs lazily once per process: each candidate
@@ -22,10 +23,10 @@
  * success recovers it immediately. Hooks are swappable for tests
  * (setEngineHooks).
  */
-import { spawn, type ChildProcess } from 'node:child_process'
-import { createInterface } from 'node:readline'
-import { join, posix, sep, win32 } from 'node:path'
+import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
+import { join, posix, sep, win32 } from 'node:path'
+import { createInterface } from 'node:readline'
 import { debugLog } from './search-debug.ts'
 
 export type Engine = 'fd' | 'rg'
@@ -49,7 +50,9 @@ export interface EngineResult {
 const PROBE_TIMEOUT_MS = 500
 const ENGINE_TIMEOUT_MS = 15_000
 
-const PATH_SEPARATOR = process.platform === 'win32' ? ';' : ':'
+const PATH_SEPARATOR = process.platform === 'win32'
+  ? ';'
+  : ':'
 
 /**
  * Where DeepSeek Harness keeps its own `@vscode/ripgrep` platform package
@@ -85,7 +88,9 @@ export function bundledRgCandidates(
   home: string,
   modulePath: string | undefined = process.argv[1],
 ): string[] {
-  const binName = platform === 'win32' ? 'rg.exe' : 'rg'
+  const binName = platform === 'win32'
+    ? 'rg.exe'
+    : 'rg'
   const platformPkg = `@vscode/ripgrep-${platform}-${arch}`
   // Everything below is derived from the PLATFORM ARGUMENT, so it must use
   // that platform's path dialect — never the host's. A host `sep`/`dirname`
@@ -96,10 +101,13 @@ export function bundledRgCandidates(
   // CI failure this fixes). With the dialect selected here the shape derived
   // from those arguments is the same everywhere: 'darwin' always yields
   // '/'-joined candidates, 'win32' always yields '\'-joined ones.
-  const P = platform === 'win32' ? win32 : posix
+  const P = platform === 'win32'
+    ? win32
+    : posix
   const roots: string[] = []
   const addRoot = (root: string): void => {
-    if (root !== '' && !roots.includes(root)) roots.push(root)
+    if (root !== '' && !roots.includes(root))
+      roots.push(root)
   }
   // Every node_modules directory on the way up from a path inside the DSH
   // install: the CLI entry (argv[1] = …/@deepseek-ai/dsh/lib/bin.js) finds
@@ -107,14 +115,17 @@ export function bundledRgCandidates(
   // bundled tree, a project-local install, a checkout — even when the node
   // executable itself lives elsewhere (Homebrew node + a bundled tree).
   const walkRoots = (start: string): void => {
-    if (start === '') return
+    if (start === '')
+      return
     let current = P.dirname(start)
     while (current !== P.dirname(current)) {
-      if (current.endsWith(`${P.sep}node_modules`)) addRoot(current)
+      if (current.endsWith(`${P.sep}node_modules`))
+        addRoot(current)
       current = P.dirname(current)
     }
   }
-  if (modulePath !== undefined && modulePath !== '') walkRoots(modulePath)
+  if (modulePath !== undefined && modulePath !== '')
+    walkRoots(modulePath)
   walkRoots(execPath)
   // npm global installs. POSIX: <prefix>/lib/node_modules with the executable
   // at <prefix>/bin/node. Windows npm has NO lib/ layer — packages land in
@@ -123,7 +134,8 @@ export function bundledRgCandidates(
     if (env.APPDATA !== undefined && env.APPDATA !== '') {
       addRoot(P.join(env.APPDATA, 'npm', 'node_modules'))
     }
-  } else {
+  }
+  else {
     addRoot(P.join(P.dirname(P.dirname(execPath)), 'lib', 'node_modules'))
     // Homebrew and pnpm global layouts missed by the execPath derivation.
     addRoot('/opt/homebrew/lib/node_modules')
@@ -149,9 +161,11 @@ export function bundledRgCandidates(
   return candidates
 }
 
-/** Candidate binaries for one engine: the harness's bundled rg, then PATH
+/**
+ * Candidate binaries for one engine: the harness's bundled rg, then PATH
  *  entries, then fixed well-known locations. A PATH that misses Homebrew
- *  (seen in launchd-spawned processes) is covered by the fixed paths. */
+ *  (seen in launchd-spawned processes) is covered by the fixed paths.
+ */
 function candidates(engine: Engine): string[] {
   const env = process.env
   const pathNames: Record<Engine, readonly string[]> = {
@@ -165,13 +179,15 @@ function candidates(engine: Engine): string[] {
   for (const name of pathNames[engine]) {
     if (env.PATH !== undefined && env.PATH !== '') {
       for (const dir of env.PATH.split(PATH_SEPARATOR)) {
-        if (dir !== '') out.push(join(dir, name))
+        if (dir !== '')
+          out.push(join(dir, name))
       }
     }
   }
   if (engine === 'fd') {
     out.push('/opt/homebrew/bin/fd', '/usr/local/bin/fd', '/usr/bin/fd', join(homedir(), '.cargo/bin/fd'))
-  } else {
+  }
+  else {
     out.push('/opt/homebrew/bin/rg', '/usr/local/bin/rg', '/usr/bin/rg')
   }
   return out
@@ -181,9 +197,10 @@ function candidates(engine: Engine): string[] {
 function verify(binary: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false
-    let timer: ReturnType<typeof setTimeout> | undefined = undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
     const finish = (ok: boolean): void => {
-      if (settled) return
+      if (settled)
+        return
       settled = true
       clearTimeout(timer)
       resolve(ok)
@@ -191,7 +208,8 @@ function verify(binary: string): Promise<boolean> {
     let child: ChildProcess
     try {
       child = spawn(binary, ['--version'], { stdio: 'ignore' })
-    } catch {
+    }
+    catch {
       finish(false)
       return
     }
@@ -204,20 +222,23 @@ function verify(binary: string): Promise<boolean> {
   })
 }
 
-/** Escape glob metacharacters so a query matches literally inside -g.
+/**
+ * Escape glob metacharacters so a query matches literally inside -g.
  *  Braces are metacharacters too ({a,b} alternation): an unbalanced '{'
  *  makes rg fail to parse the glob (exit 2 → the run fails), and
  *  a balanced one silently matches a DIFFERENT literal ('a{b}' searches
- *  'ab'). Verified against rg 15: '\{' is a valid brace escape. */
+ *  'ab'). Verified against rg 15: '\{' is a valid brace escape.
+ */
 export function escapeGlob(query: string): string {
   // The output is a GLOB string, not a regex: rg globs are gitignore-style,
   // so '[' opens a character class and MUST be escaped there even though
   // escaping it is unnecessary inside this regex's own character class.
-  // eslint-disable-next-line no-useless-escape
-  return query.replace(/[\[\]{}*?\\]/g, '\\$&')
+
+  return query.replace(/[[\]{}*?\\]/g, '\\$&')
 }
 
-/** Directory names that are never useful filename-search results (VCS
+/**
+ * Directory names that are never useful filename-search results (VCS
  *  internals, dependency forests, package-manager stores, build caches,
  *  worktree forests, language environments).
  *  The plain walk in fs-search.ts builds its case-insensitive skip set
@@ -225,7 +246,8 @@ export function escapeGlob(query: string): string {
  *  --no-ignore active an rg/fd run would otherwise re-enter node_modules
  *  and regress the budget-saving behavior of the walk. Excludes are
  *  matched case-insensitively (fd honors --ignore-case; rg uses --iglob),
- *  mirroring the walk's toLowerCase comparison. */
+ *  mirroring the walk's toLowerCase comparison.
+ */
 export const SKIP_DIR_NAMES: readonly string[] = [
   '.git',
   'node_modules',
@@ -257,28 +279,34 @@ export const SKIP_DIR_NAMES: readonly string[] = [
   '.dumi',
 ]
 
-/** A timeout means the tree is too big, not that the binary is broken —
- *  it must not disable the engine for every other search root. */
+/**
+ * A timeout means the tree is too big, not that the binary is broken —
+ *  it must not disable the engine for every other search root.
+ */
 export class EngineTimeoutError extends Error {}
 
-/** Stream a child's stdout line-by-line, capped at `max` lines (the child is
- *  killed past the cap so a huge result set never buffers into memory). */
+/**
+ * Stream a child's stdout line-by-line, capped at `max` lines (the child is
+ *  killed past the cap so a huge result set never buffers into memory).
+ */
 function streamLines(
   child: ChildProcess,
   max: number,
-): Promise<{ lines: string[]; truncated: boolean }> {
+): Promise<{ lines: string[], truncated: boolean }> {
   return new Promise((resolve, reject) => {
     const lines: string[] = []
     let truncated = false
     let closed = false
     const finish = (error: unknown): void => {
-      if (closed) return
+      if (closed)
+        return
       closed = true
       clearTimeout(timer)
       if (error !== undefined) {
         child.kill()
         reject(error)
-      } else {
+      }
+      else {
         resolve({ lines, truncated })
       }
     }
@@ -296,11 +324,13 @@ function streamLines(
     child.once('close', (code) => {
       if (truncated) {
         finish(undefined)
-      } else if (code !== 0 && code !== 1) {
+      }
+      else if (code !== 0 && code !== 1) {
         // rg exits 1 when nothing matched — that is a successful empty run,
         // not an error (fd exits 0 either way).
         finish(new Error(`search engine exited with ${String(code)}`))
-      } else {
+      }
+      else {
         finish(undefined)
       }
     })
@@ -311,7 +341,8 @@ function streamLines(
     }
     const rl = createInterface({ input: stdout })
     rl.on('line', (line) => {
-      if (line === '' || truncated) return
+      if (line === '' || truncated)
+        return
       lines.push(line)
       if (lines.length > max) {
         truncated = true
@@ -321,7 +352,8 @@ function streamLines(
   })
 }
 
-/** Normalize one engine's stdout lines to the walk contract: root-relative,
+/**
+ * Normalize one engine's stdout lines to the walk contract: root-relative,
  *  '/'-separated, no leading './'. fd/rg emit relative paths with the
  *  PLATFORM separator; the walk contract is '/'-separated on every platform.
  *  `separator` defaults to the platform separator — pass '\\' to model
@@ -330,17 +362,24 @@ function streamLines(
  *  lossless there). A trailing '\r' is also stripped: Windows engines emit
  *  CRLF line endings, and while readline usually swallows the CR, a leftover
  *  one must never leak into a path (safe on every platform — a POSIX file
- *  whose name ends in CR is pathological). */
+ *  whose name ends in CR is pathological).
+ */
 export function normalizeEnginePaths(lines: readonly string[], separator: string = sep): string[] {
   const out: string[] = []
   for (const line of lines) {
-    if (line === '') continue
-    const trimmed = line.endsWith('\r') ? line.slice(0, -1) : line
-    if (trimmed === '') continue
+    if (line === '')
+      continue
+    const trimmed = line.endsWith('\r')
+      ? line.slice(0, -1)
+      : line
+    if (trimmed === '')
+      continue
     // A leading '.\' becomes './' after the separator substitution below;
     // the './' prefix strip then covers both POSIX and Windows output.
     const normalized = trimmed.split(separator).join('/')
-    const bare = normalized.startsWith('./') ? normalized.slice(2) : normalized
+    const bare = normalized.startsWith('./')
+      ? normalized.slice(2)
+      : normalized
     // fd prints DIRECTORY hits with a trailing separator ('src/util/') while
     // rg --files reports files only, so the '--type d' run is the one that
     // carries it. The walk contract has no trailing separator ('src/util'),
@@ -349,13 +388,17 @@ export function normalizeEnginePaths(lines: readonly string[], separator: string
     // form is enforced HERE — the single point both engines and both runs
     // pass through. A bare '/' (the root) collapses to '' and is dropped
     // below, which is the same treatment the walk gives it.
-    const clean = bare.endsWith('/') ? bare.replace(/\/+$/, '') : bare
-    if (clean !== '' && clean !== '.') out.push(clean)
+    const clean = bare.endsWith('/')
+      ? bare.replace(/\/+$/, '')
+      : bare
+    if (clean !== '' && clean !== '.')
+      out.push(clean)
   }
   return out
 }
 
-/** The fd argv: the query as a literal substring, every SKIP_DIR_NAMES
+/**
+ * The fd argv: the query as a literal substring, every SKIP_DIR_NAMES
  *  excluded (a bare name excludes the entry at any depth; a worktree-style
  *  `.git` FILE is covered too — verified against real fd), '/' separators
  *  pinned, and --max-results one ABOVE the stream sentinel (cap + 1) so a
@@ -363,18 +406,30 @@ export function normalizeEnginePaths(lines: readonly string[], separator: string
  *  (see runChild). Directory matches are read from a second invocation
  *  (`type: 'd'`, see runChild) because fd cannot label its matches.
  *  `--` ends option parsing BEFORE the query: a `-`-leading pattern must stay
- *  a positional, not become an fd option. */
+ *  a positional, not become an fd option.
+ */
 export function fdArgv(cap: number, query: string, type?: 'd'): string[] {
   return [
-    '--hidden', '--no-ignore',
+    '--hidden',
+    '--no-ignore',
     ...SKIP_DIR_NAMES.flatMap(name => ['--exclude', name]),
-    '--fixed-strings', '--ignore-case',
-    ...(type === undefined ? [] : ['--type', type]),
-    '--path-separator', '/', '--max-results', String(cap + 1), '--', query, '.',
+    '--fixed-strings',
+    '--ignore-case',
+    ...(type === undefined
+      ? []
+      : ['--type', type]),
+    '--path-separator',
+    '/',
+    '--max-results',
+    String(cap + 1),
+    '--',
+    query,
+    '.',
   ]
 }
 
-/** The rg argv: --files listing filtered by a case-insensitive literal-name
+/**
+ * The rg argv: --files listing filtered by a case-insensitive literal-name
  *  glob, '/' separators pinned (rg emits '\' in cmd/PowerShell on Windows,
  *  '/' in Git Bash — rg#501; the flag exists since rg 0.8, a build without
  *  it fails at spawn and is disabled at runtime). Every SKIP_DIR_NAME gets
@@ -383,15 +438,20 @@ export function fdArgv(cap: number, query: string, type?: 'd'): string[] {
  *  worktree has a `.git` FILE (not a directory) at its root, and the
  *  directory-exclusion glob requires a path segment AFTER the word so it
  *  does not cover the pointer file (verified against real rg). fd's
- *  --exclude and the plain walk both skip it without the extra glob. */
+ *  --exclude and the plain walk both skip it without the extra glob.
+ */
 export function rgArgv(query: string): string[] {
   const skipGlobs = SKIP_DIR_NAMES.flatMap(name => [
-    '--iglob', `!**/${name}/**`,
-    '--iglob', `!**/${name}`,
+    '--iglob',
+    `!**/${name}/**`,
+    '--iglob',
+    `!**/${name}`,
   ])
   const escaped = escapeGlob(query)
   return [
-    '--files', '--hidden', '--no-ignore',
+    '--files',
+    '--hidden',
+    '--no-ignore',
     ...skipGlobs,
     // Three query globs. The slash-free form matches BASENAMES only (rg
     // follows gitignore semantics — no '/' in the pattern means basename
@@ -402,15 +462,20 @@ export function rgArgv(query: string): string[] {
     // ('util/helper.ts' — the most common hit), '**' catches everything
     // deeper. Both are needed: '**' alone skips the direct child, '/*'
     // alone skips the nested one (verified against real rg 15).
-    '--iglob', `*${escaped}*`,
-    '--iglob', `**/*${escaped}*/*`,
-    '--iglob', `**/*${escaped}*/**`,
-    '--path-separator', '/',
+    '--iglob',
+    `*${escaped}*`,
+    '--iglob',
+    `**/*${escaped}*/*`,
+    '--iglob',
+    `**/*${escaped}*/**`,
+    '--path-separator',
+    '/',
     '.',
   ]
 }
 
-/** rg reports FILES only (`rg --files` never emits a directory line), while
+/**
+ * rg reports FILES only (`rg --files` never emits a directory line), while
  *  the walk contract matches entry names — files AND directories. Every rg
  *  line is a file path whose glob already guarantees the query appears
  *  somewhere in it, so: a basename hit stays a file match, and a matching
@@ -422,28 +487,39 @@ export function rgArgv(query: string): string[] {
  *  re-derives the directory subset from what it keeps, so `dirs` stays a
  *  subset of `matches`); `truncated` is raised when the derived set exceeded
  *  the budget — the budget, not the engine, cut the result short (runChild
- *  ORs it with the stream's own sentinel). */
+ *  ORs it with the stream's own sentinel).
+ */
 export function deriveRgMatches(
   paths: readonly string[],
   query: string,
   maxMatches: number,
-): { paths: string[]; dirs: string[]; truncated: boolean } {
+): { paths: string[], dirs: string[], truncated: boolean } {
   const needle = query.toLowerCase()
   const files = new Set<string>()
   const dirs = new Set<string>()
   for (const path of paths) {
     const segments = path.split('/')
     const base = segments[segments.length - 1]
-    if (base !== undefined && base.toLowerCase().includes(needle)) files.add(path)
+    if (base !== undefined && base.toLowerCase().includes(needle))
+      files.add(path)
     let prefix = ''
     for (let index = 0; index < segments.length - 1; index += 1) {
       const segment = segments[index]
-      if (segment === undefined) continue
-      prefix = prefix === '' ? segment : `${prefix}/${segment}`
-      if (segment.toLowerCase().includes(needle)) dirs.add(prefix)
+      if (segment === undefined)
+        continue
+      prefix = prefix === ''
+        ? segment
+        : `${prefix}/${segment}`
+      if (segment.toLowerCase().includes(needle))
+        dirs.add(prefix)
     }
   }
-  const derived = [...new Set([...files, ...dirs])].sort()
+  const derived = [
+    ...new Set([
+      ...files,
+      ...dirs,
+    ]),
+  ].sort()
   return {
     paths: derived.slice(0, maxMatches + 1),
     dirs: [...dirs].sort().slice(0, maxMatches + 1),
@@ -451,7 +527,8 @@ export function deriveRgMatches(
   }
 }
 
-/** One child invocation per engine, emitting normalized relative paths.
+/**
+ * One child invocation per engine, emitting normalized relative paths.
  *  fd needs two runs to fill the walk contract: the plain literal match (both
  *  files and directories — the walk's own shape) and a `--type d` run for the
  *  directory subset. rg's query globs admit basename hits AND files under
@@ -465,7 +542,8 @@ export function deriveRgMatches(
  *  the sentinel and never be seen as truncated) — pin its --max-results
  *  one higher (maxMatches + 2) so a full result set trips the same
  *  sentinel and both engines report truncated identically, with the
- *  caller slicing back to maxMatches. */
+ *  caller slicing back to maxMatches.
+ */
 function runChild(
   probe: EngineProbe,
   root: string,
@@ -474,14 +552,23 @@ function runChild(
 ): Promise<EngineResult> {
   const cap = maxMatches + 1
   if (probe.engine === 'rg') {
-    const child = spawner(probe.binary, rgArgv(query), { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })
+    const child = spawner(probe.binary, rgArgv(query), {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
     return streamLines(child, cap).then(({ lines, truncated }) => {
       const derived = deriveRgMatches(normalizeEnginePaths(lines), query, maxMatches)
       return { paths: derived.paths, dirs: derived.dirs, truncated: truncated || derived.truncated }
     })
   }
-  const child = spawner(probe.binary, fdArgv(cap, query), { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })
-  const dirChild = spawner(probe.binary, fdArgv(cap, query, 'd'), { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] })
+  const child = spawner(probe.binary, fdArgv(cap, query), {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  const dirChild = spawner(probe.binary, fdArgv(cap, query, 'd'), {
+    cwd: root,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
   return Promise.all([
     streamLines(child, cap),
     // The directory run's failure is NOT swallowed (#883): a rejected dirs
@@ -511,13 +598,17 @@ let runner = runChild
 export type EngineSpawner = (
   binary: string,
   argv: readonly string[],
-  options: { cwd: string; stdio: ['ignore', 'pipe', 'ignore'] },
+  options: { cwd: string, stdio: ['ignore', 'pipe', 'ignore'] },
 ) => ChildProcess
-/** Child spawn behind runChild — injectable so tests can drive the real
- *  orchestration with scripted children (event order, stream timing). */
+/**
+ * Child spawn behind runChild — injectable so tests can drive the real
+ *  orchestration with scripted children (event order, stream timing).
+ */
 let spawner: EngineSpawner = spawn
-/** Engines disabled after repeated failures → the moment each may be retried;
- *  a success clears the entry outright. */
+/**
+ * Engines disabled after repeated failures → the moment each may be retried;
+ *  a success clears the entry outright.
+ */
 const broken = new Map<Engine, number>()
 /** Streak length that disables an engine (failure policy: see module header). */
 const BROKEN_AFTER = 3
@@ -537,7 +628,9 @@ async function probeOnce(): Promise<readonly EngineProbe[]> {
       }
     }
   }
-  const names = found.length > 0 ? found.map(p => `${p.engine}(${p.binary})`).join(', ') : 'none (plain-walk fallback)'
+  const names = found.length > 0
+    ? found.map(p => `${p.engine}(${p.binary})`).join(', ')
+    : 'none (plain-walk fallback)'
   debugLog(`[dsh-search] engines probed: ${names}`)
   return found
 }
@@ -548,8 +641,10 @@ export function probeEngines(): Promise<readonly EngineProbe[]> {
   return probePromise
 }
 
-/** Run one engine and get capped, normalized matches. Failure policy: see
- *  the module header. */
+/**
+ * Run one engine and get capped, normalized matches. Failure policy: see
+ *  the module header.
+ */
 export async function runEngine(
   probe: EngineProbe,
   root: string,
@@ -563,20 +658,25 @@ export async function runEngine(
     failures.delete(probe.engine)
     broken.delete(probe.engine)
     return result
-  } catch (error) {
+  }
+  catch (error) {
     if (error instanceof EngineTimeoutError) {
       // A timeout breaks the streak like a success: a huge tree is not a dead
       // binary, so its count must not roll into the next search.
       failures.delete(probe.engine)
       debugLog(`[dsh-search] engine ${probe.engine} timed out (tree too large), falling back`)
-    } else {
+    }
+    else {
       const count = (failures.get(probe.engine) ?? 0) + 1
       failures.set(probe.engine, count)
-      const why = error instanceof Error ? error.message : String(error)
+      const why = error instanceof Error
+        ? error.message
+        : String(error)
       if (count >= BROKEN_AFTER) {
         broken.set(probe.engine, Date.now() + BROKEN_RETRY_MS)
         debugLog(`[dsh-search] engine ${probe.engine} failed ${String(count)} times in a row, disabled: ${why}`)
-      } else {
+      }
+      else {
         debugLog(`[dsh-search] engine ${probe.engine} query failed (${String(count)}/${String(BROKEN_AFTER)}), will retry: ${why}`)
       }
     }
@@ -584,15 +684,19 @@ export async function runEngine(
   }
 }
 
-/** The engines a caller may actually try (verified, and not inside a disable
- *  cooldown). */
+/**
+ * The engines a caller may actually try (verified, and not inside a disable
+ *  cooldown).
+ */
 export async function usableEngines(): Promise<readonly EngineProbe[]> {
   const probes = await probeEngines()
   const now = Date.now()
   return probes.filter((probe) => {
     const retryAt = broken.get(probe.engine)
-    if (retryAt === undefined) return true
-    if (now < retryAt) return false
+    if (retryAt === undefined)
+      return true
+    if (now < retryAt)
+      return false
     // Probation: one attempt. A failure re-arms the cooldown, a success lifts
     // the mark entirely (runEngine).
     broken.delete(probe.engine)
@@ -601,10 +705,13 @@ export async function usableEngines(): Promise<readonly EngineProbe[]> {
 }
 
 /** Test seam: replace the probe / child-runner / spawn implementations. */
-export function setEngineHooks(next: { prober?: typeof prober; runner?: typeof runner; spawner?: typeof spawner }): void {
-  if (next.prober !== undefined) prober = next.prober
-  if (next.runner !== undefined) runner = next.runner
-  if (next.spawner !== undefined) spawner = next.spawner
+export function setEngineHooks(next: { prober?: typeof prober, runner?: typeof runner, spawner?: typeof spawner }): void {
+  if (next.prober !== undefined)
+    prober = next.prober
+  if (next.runner !== undefined)
+    runner = next.runner
+  if (next.spawner !== undefined)
+    spawner = next.spawner
 }
 
 /** Reset probe cache, failure state and hooks (test isolation). */

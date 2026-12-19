@@ -1,3 +1,8 @@
+import type { EditorToolbarControls, EditorToolbarState, FileViewerProps } from '../../src/client/service.ts'
+import { EditorState } from '@codemirror/state'
+import { keymap } from '@codemirror/view'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Find-in-file spec (Cmd/Ctrl+F): the editor wires CodeMirror's search
  * extension into EVERY TextEditor view — the extension list is shared by the
@@ -17,18 +22,13 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { EditorState } from '@codemirror/state'
-import { keymap } from '@codemirror/view'
-import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
 import { cmSearchExtensions } from '../../src/client/editor/cm-search.ts'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { attachLocale } from '../../src/client/locales/index.ts'
 import { api } from '../../src/client/shell/api.ts'
-import type { EditorToolbarControls, EditorToolbarState, FileViewerProps } from '../../src/client/service.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+import '../browser-globals.ts'
 
 setupReactAct()
 
@@ -67,9 +67,12 @@ afterEach(() => {
 })
 
 /** Mount the real editor for a plain-text file (the code viewer). */
-function mountEditor(): { container: HTMLDivElement; unmount: () => void } {
+function mountEditor(): { container: HTMLDivElement, unmount: () => void } {
   const props: FileViewerProps = {
-    ctx: { locale, get: () => undefined } as unknown as FileViewerProps['ctx'],
+    ctx: {
+      locale,
+      get: () => undefined,
+    } as unknown as FileViewerProps['ctx'],
     store: createSidebarStore(),
     scope: { sessionId: 's1', cwd: '/p' },
     path: '/p/hello.txt',
@@ -83,14 +86,20 @@ function mountEditor(): { container: HTMLDivElement; unmount: () => void } {
 /** Dispatch one keydown on `target` (jsdom is non-mac, so Mod = Ctrl). */
 function press(target: Element, key: string, init: KeyboardEventInit = {}): void {
   act(() => {
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }))
+    target.dispatchEvent(new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    }))
   })
 }
 
 /** The editor's content DOM (CodeMirror's keydown listener target). */
 function contentOf(container: HTMLElement): Element {
   const content = container.querySelector('.cm-content')
-  if (content === null) throw new Error('the mounted editor has no .cm-content')
+  if (content === null)
+    throw new Error('the mounted editor has no .cm-content')
   return content
 }
 
@@ -101,7 +110,10 @@ function searchField(container: HTMLElement): HTMLInputElement | null {
 
 describe('editor find-in-file (Cmd/Ctrl+F)', () => {
   it('carries the search extension and the upstream search keymap', () => {
-    const state = EditorState.create({ doc: 'alpha', extensions: cmSearchExtensions() })
+    const state = EditorState.create({
+      doc: 'alpha',
+      extensions: cmSearchExtensions(),
+    })
     const keys = state.facet(keymap).flatMap(bindings => bindings.map(binding => binding.key))
     // Open, next/previous, go-to-line, close — the upstream searchKeymap.
     expect(keys).toContain('Mod-f')
@@ -143,7 +155,10 @@ describe('editor find-in-file (Cmd/Ctrl+F)', () => {
     let controls: EditorToolbarControls | null = null
     const reported: EditorToolbarState[] = []
     const props: FileViewerProps = {
-      ctx: { locale, get: () => undefined } as unknown as FileViewerProps['ctx'],
+      ctx: {
+        locale,
+        get: () => undefined,
+      } as unknown as FileViewerProps['ctx'],
       store: createSidebarStore(),
       scope: { sessionId: 's1', cwd: '/p' },
       path: '/p/readme.md',
@@ -164,7 +179,8 @@ describe('editor find-in-file (Cmd/Ctrl+F)', () => {
       act(() => { controls!.search!() })
       expect(searchField(container), 'the command opens the search panel').not.toBeNull()
       expect(reported[reported.length - 1]?.mode, 'markdown preview → edit hop').toBe('edit')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

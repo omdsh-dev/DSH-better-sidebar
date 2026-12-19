@@ -1,3 +1,6 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The built-in text editor's find/replace TOOLBAR affordance: the header's
  * magnifier button opens CodeMirror's search panel — the same panel the
@@ -10,13 +13,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { attachLocale } from '../../src/client/locales/index.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -26,6 +26,7 @@ class FakeLocale {
   getSnapshot(): { active: string } {
     return { active: this.active }
   }
+
   subscribe(_fn: () => void): () => void {
     return () => {}
   }
@@ -51,7 +52,8 @@ function click(element: HTMLElement): void {
 /** The toolbar's search button (locale-dependent aria-label). */
 function searchButton(container: HTMLDivElement): HTMLButtonElement {
   const button = container.querySelector('button[aria-label="Find"], button[aria-label="查找"]')
-  if (button === null) throw new Error('search button not found')
+  if (button === null)
+    throw new Error('search button not found')
   return button as HTMLButtonElement
 }
 
@@ -64,14 +66,17 @@ function searchPanel(container: HTMLDivElement): HTMLElement | null {
 function modeButton(container: HTMLDivElement, label: string): HTMLButtonElement {
   const button = Array.from(container.querySelectorAll('button'))
     .find(candidate => candidate.textContent === label)
-  if (button === undefined) throw new Error(`mode button "${label}" not found`)
+  if (button === undefined)
+    throw new Error(`mode button "${label}" not found`)
   return button
 }
 
 /** The shared mode tabs expose their selected state to assistive technology. */
 function activeMode(container: HTMLDivElement): string {
   const edit = modeButton(container, 'Edit')
-  return edit.getAttribute('aria-selected') === 'true' ? 'edit' : 'preview'
+  return edit.getAttribute('aria-selected') === 'true'
+    ? 'edit'
+    : 'preview'
 }
 
 afterEach(() => {
@@ -79,7 +84,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('TextEditor find/replace toolbar button', () => {
+describe('textEditor find/replace toolbar button', () => {
   it('opens the search panel, replace row included, from the toolbar button', () => {
     attachLocale(new FakeLocale())
     const mounted = renderRoot(createElement(TextEditor, viewerProps()))
@@ -95,7 +100,8 @@ describe('TextEditor find/replace toolbar button', () => {
       // renders the second field; a read-only one would not).
       expect(panel!.querySelector('input[name="replace"]')).not.toBeNull()
       expect(activeMode(mounted.container)).toBe('edit')
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })

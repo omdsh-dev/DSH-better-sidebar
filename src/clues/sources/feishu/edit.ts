@@ -111,12 +111,16 @@ export function decodeXmlEntities(text: string): string {
           case 'lt': return '<'
           case 'gt': return '>'
           case 'quot': return '"'
-          case 'apos': return "'"
+          case 'apos': return '\''
           default: return match
         }
       }
-      const code = Number.parseInt(hex ?? decimal ?? '', hex === undefined ? 10 : 16)
-      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match
+      const code = Number.parseInt(hex ?? decimal ?? '', hex === undefined
+        ? 10
+        : 16)
+      return Number.isFinite(code) && code >= 0 && code <= 0x10FFFF
+        ? String.fromCodePoint(code)
+        : match
     },
   )
 }
@@ -149,14 +153,16 @@ function tagEndOf(xml: string, start: number): number {
   for (let index = start; index < xml.length; index += 1) {
     const char = xml[index]!
     if (quote !== '') {
-      if (char === quote) quote = ''
+      if (char === quote)
+        quote = ''
       continue
     }
-    if (char === '"' || char === "'") {
+    if (char === '"' || char === '\'') {
       quote = char
       continue
     }
-    if (char === '>') return index
+    if (char === '>')
+      return index
   }
   return -1
 }
@@ -168,23 +174,40 @@ function startTagOf(xml: string, start: number): {
   readonly selfClosing: boolean
   readonly end: number
 } | undefined {
-  if (xml[start] !== '<') return undefined
+  if (xml[start] !== '<')
+    return undefined
   const end = tagEndOf(xml, start)
-  if (end < 0) return undefined
+  if (end < 0)
+    return undefined
   const raw = xml.slice(start + 1, end)
-  const match = /^\s*([A-Za-z][A-Za-z0-9:_-]*)/.exec(raw)
-  if (match === null) return undefined
+  const match = /^\s*([A-Z][\w:-]*)/i.exec(raw)
+  if (match === null)
+    return undefined
   const selfClosing = /\/\s*$/.test(raw)
-  const attrs = raw.slice(match[0].length, selfClosing ? raw.lastIndexOf('/') : raw.length).trim()
-  return { tag: match[1]!, attrs, selfClosing, end: end + 1 }
+  const attrs = raw.slice(match[0].length, selfClosing
+    ? raw.lastIndexOf('/')
+    : raw.length).trim()
+  return {
+    tag: match[1]!,
+    attrs,
+    selfClosing,
+    end: end + 1,
+  }
 }
 
 /** Read one complete element (start tag + matching close tag) at `start`. */
 function elementAt(xml: string, start: number): ParsedElement | undefined {
   const open = startTagOf(xml, start)
-  if (open === undefined) return undefined
+  if (open === undefined)
+    return undefined
   if (open.selfClosing) {
-    return { tag: open.tag, attrs: open.attrs, inner: '', selfClosing: true, end: open.end }
+    return {
+      tag: open.tag,
+      attrs: open.attrs,
+      inner: '',
+      selfClosing: true,
+      end: open.end,
+    }
   }
   const tag = open.tag
   const lowerTag = tag.toLowerCase()
@@ -192,37 +215,45 @@ function elementAt(xml: string, start: number): ParsedElement | undefined {
   let index = open.end
   while (index < xml.length) {
     const next = xml.indexOf('<', index)
-    if (next < 0) return undefined
+    if (next < 0)
+      return undefined
     if (xml.startsWith('<!--', next)) {
       const close = xml.indexOf('-->', next + 4)
-      if (close < 0) return undefined
+      if (close < 0)
+        return undefined
       index = close + 3
       continue
     }
     if (xml.startsWith('<![CDATA[', next)) {
       const close = xml.indexOf(']]>', next + 9)
-      if (close < 0) return undefined
+      if (close < 0)
+        return undefined
       index = close + 3
       continue
     }
     if (xml.startsWith('<?', next)) {
       const close = xml.indexOf('?>', next + 2)
-      if (close < 0) return undefined
+      if (close < 0)
+        return undefined
       index = close + 2
       continue
     }
     if (xml.startsWith('<!', next)) {
       const close = xml.indexOf('>', next + 2)
-      if (close < 0) return undefined
+      if (close < 0)
+        return undefined
       index = close + 1
       continue
     }
     if (xml.startsWith('</', next)) {
       const close = tagEndOf(xml, next)
-      if (close < 0) return undefined
-      const closeTag = /^<\/\s*([A-Za-z][A-Za-z0-9:_-]*)/.exec(xml.slice(next, close + 1))
-      if (closeTag === null) return undefined
-      if (closeTag[1]!.toLowerCase() === lowerTag) depth -= 1
+      if (close < 0)
+        return undefined
+      const closeTag = /^<\/\s*([A-Z][\w:-]*)/i.exec(xml.slice(next, close + 1))
+      if (closeTag === null)
+        return undefined
+      if (closeTag[1]!.toLowerCase() === lowerTag)
+        depth -= 1
       if (depth === 0) {
         return {
           tag,
@@ -236,8 +267,10 @@ function elementAt(xml: string, start: number): ParsedElement | undefined {
       continue
     }
     const child = startTagOf(xml, next)
-    if (child === undefined) return undefined
-    if (child.tag.toLowerCase() === lowerTag && !child.selfClosing) depth += 1
+    if (child === undefined)
+      return undefined
+    if (child.tag.toLowerCase() === lowerTag && !child.selfClosing)
+      depth += 1
     index = child.end
   }
   return undefined
@@ -266,7 +299,8 @@ function attributesOf(attrs: string): XmlAttribute[] {
   let index = 0
   while (index < attrs.length) {
     while (index < attrs.length && /\s/.test(attrs[index]!)) index += 1
-    if (index >= attrs.length) break
+    if (index >= attrs.length)
+      break
     const start = index
     while (index < attrs.length && !/[\s=]/.test(attrs[index]!)) index += 1
     const name = attrs.slice(start, index)
@@ -283,13 +317,15 @@ function attributesOf(attrs: string): XmlAttribute[] {
     while (index < attrs.length && /\s/.test(attrs[index]!)) index += 1
     const quote = attrs[index]
     let value: string
-    if (quote === '"' || quote === "'") {
+    if (quote === '"' || quote === '\'') {
       index += 1
       const valueStart = index
       while (index < attrs.length && attrs[index] !== quote) index += 1
       value = attrs.slice(valueStart, index)
-      if (attrs[index] === quote) index += 1
-    } else {
+      if (attrs[index] === quote)
+        index += 1
+    }
+    else {
       const valueStart = index
       while (index < attrs.length && !/\s/.test(attrs[index]!)) index += 1
       value = attrs.slice(valueStart, index)
@@ -308,17 +344,21 @@ function attributeOf(attrs: string, name: string): string | undefined {
 /** Remove only the real `id` token; quoted values keep their original spacing. */
 function withoutId(attrs: string): string {
   const token = attributesOf(attrs).find(candidate => candidate.name.toLowerCase() === 'id')
-  if (token === undefined) return attrs.trim()
+  if (token === undefined)
+    return attrs.trim()
   const before = attrs.slice(0, token.start).trimEnd()
   const after = attrs.slice(token.end).trimStart()
-  return `${before}${before === '' || after === '' ? '' : ' '}${after}`.trim()
+  return `${before}${before === '' || after === ''
+    ? ''
+    : ' '}${after}`.trim()
 }
 
 /** A safe http(s) origin carried by a resource block (`url` / `href` / `src`). */
 function resourceUrlOf(attrs: string): string | undefined {
   for (const name of ['url', 'href', 'src']) {
     const value = attributeOf(attrs, name)
-    if (value !== undefined && /^https?:\/\//i.test(value)) return value
+    if (value !== undefined && /^https?:\/\//i.test(value))
+      return value
   }
   return undefined
 }
@@ -329,15 +369,18 @@ function directChildren(xml: string): ParsedElement[] {
   let index = 0
   while (index < xml.length) {
     const next = xml.indexOf('<', index)
-    if (next < 0) break
+    if (next < 0)
+      break
     if (xml.startsWith('<!--', next)) {
       const close = xml.indexOf('-->', next + 4)
-      if (close < 0) break
+      if (close < 0)
+        break
       index = close + 3
       continue
     }
     const element = elementAt(xml, next)
-    if (element === undefined) break
+    if (element === undefined)
+      break
     children.push(element)
     index = element.end
   }
@@ -352,7 +395,7 @@ function directChildren(xml: string): ParsedElement[] {
  * with a dash.
  */
 export function isSafeBlockId(id: string): boolean {
-  return /^[A-Za-z0-9_][A-Za-z0-9:_-]{0,199}$/.test(id)
+  return /^\w[\w:-]{0,199}$/.test(id)
 }
 
 /**
@@ -364,7 +407,9 @@ export function isSafeBlockId(id: string): boolean {
  */
 function codeTextOf(inner: string): string {
   const code = /<code(?:\s[^>]*)?>([\s\S]*?)<\/code>/i.exec(inner)
-  return textContentOf(code === null ? inner : code[1]!)
+  return textContentOf(code === null
+    ? inner
+    : code[1]!)
 }
 
 /**
@@ -385,10 +430,12 @@ export function parseDocEditXml(content: string): ParsedDocEdit {
   while (index < content.length) {
     const next = content.indexOf('<', index)
     if (next < 0) {
-      if (content.slice(index).trim() !== '') complete = false
+      if (content.slice(index).trim() !== '')
+        complete = false
       break
     }
-    if (content.slice(index, next).trim() !== '') complete = false
+    if (content.slice(index, next).trim() !== '')
+      complete = false
     if (content.startsWith('<!--', next)) {
       const close = content.indexOf('-->', next + 4)
       if (close < 0) {
@@ -417,7 +464,8 @@ export function parseDocEditXml(content: string): ParsedDocEdit {
     if (tag === 'ul' || tag === 'ol') {
       // One list item is one Docx block; the group is not itself targetable.
       for (const child of directChildren(element.inner)) {
-        if (child.tag.toLowerCase() !== 'li') continue
+        if (child.tag.toLowerCase() !== 'li')
+          continue
         const childId = attributeOf(child.attrs, 'id')
         const childOrder = order
         order += 1
@@ -438,7 +486,8 @@ export function parseDocEditXml(content: string): ParsedDocEdit {
             reason: 'this list item has no block id, so it cannot be targeted safely',
             order: childOrder,
           })
-        } else {
+        }
+        else {
           blocks.push(block)
         }
       }
@@ -456,7 +505,8 @@ export function parseDocEditXml(content: string): ParsedDocEdit {
           kind: 'plain',
           order: elementOrder,
         })
-      } else {
+      }
+      else {
         readOnlyBlocks.push({
           tag: 'pre',
           attrs: withoutId(element.attrs),
@@ -478,7 +528,8 @@ export function parseDocEditXml(content: string): ParsedDocEdit {
           kind: 'xml',
           order: elementOrder,
         })
-      } else {
+      }
+      else {
         readOnlyBlocks.push({
           tag,
           attrs: withoutId(element.attrs),
@@ -497,12 +548,16 @@ export function parseDocEditXml(content: string): ParsedDocEdit {
       text: plainTextOf(element.inner),
       reason: `a ${tag} container stays read-only; rebuilding it is not a lossless text-block edit`,
       order: elementOrder,
-      ...(url === undefined ? {} : { url }),
+      ...(url === undefined
+        ? {}
+        : { url }),
     })
   }
   return {
     title,
-    ...(titleBlockId === undefined ? {} : { titleBlockId }),
+    ...(titleBlockId === undefined
+      ? {}
+      : { titleBlockId }),
     titleAttrs,
     blocks,
     readOnlyBlocks,
@@ -527,18 +582,22 @@ export function topLevelSpans(content: string): TopLevelSpan[] | undefined {
   while (index < content.length) {
     const next = content.indexOf('<', index)
     if (next < 0) {
-      if (content.slice(index).trim() !== '') return undefined
+      if (content.slice(index).trim() !== '')
+        return undefined
       break
     }
-    if (content.slice(index, next).trim() !== '') return undefined
+    if (content.slice(index, next).trim() !== '')
+      return undefined
     if (content.startsWith('<!--', next)) {
       const close = content.indexOf('-->', next + 4)
-      if (close < 0) return undefined
+      if (close < 0)
+        return undefined
       index = close + 3
       continue
     }
     const element = elementAt(content, next)
-    if (element === undefined) return undefined
+    if (element === undefined)
+      return undefined
     spans.push({ start: next, end: element.end })
     index = element.end
   }
@@ -553,7 +612,9 @@ export function isEditableBlockTag(tag: string): boolean {
 
 /** Serialize `<tag attrs>inner</tag>` (attrs already stripped of `id`). */
 function outerXml(tag: string, attrs: string, inner: string): string {
-  const suffix = attrs === '' ? '' : ` ${attrs}`
+  const suffix = attrs === ''
+    ? ''
+    : ` ${attrs}`
   return `<${tag}${suffix}>${inner}</${tag}>`
 }
 
@@ -568,7 +629,8 @@ function hasValidEntities(text: string): boolean {
   let index = 0
   while ((index = text.indexOf('&', index)) >= 0) {
     const match = /^&(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/.exec(text.slice(index))
-    if (match === null) return false
+    if (match === null)
+      return false
     index += match[0].length
   }
   return true
@@ -628,25 +690,32 @@ function isValidInlineAttributes(attrs: string): boolean {
   let index = 0
   while (index < attrs.length) {
     while (index < attrs.length && /\s/.test(attrs[index]!)) index += 1
-    if (index >= attrs.length) return true
+    if (index >= attrs.length)
+      return true
     const nameStart = index
     while (index < attrs.length && !/[\s=]/.test(attrs[index]!)) index += 1
     const name = attrs.slice(nameStart, index)
-    if (!/^[A-Za-z_:][A-Za-z0-9:._-]*$/.test(name)) return false
+    if (!/^[A-Z_:][\w:.-]*$/i.test(name))
+      return false
     while (index < attrs.length && /\s/.test(attrs[index]!)) index += 1
-    if (attrs[index] !== '=') return false
+    if (attrs[index] !== '=')
+      return false
     index += 1
     while (index < attrs.length && /\s/.test(attrs[index]!)) index += 1
     const quote = attrs[index]
-    if (quote !== '"' && quote !== "'") return false
+    if (quote !== '"' && quote !== '\'')
+      return false
     index += 1
     const valueStart = index
     while (index < attrs.length && attrs[index] !== quote) {
-      if (attrs[index] === '<') return false
+      if (attrs[index] === '<')
+        return false
       index += 1
     }
-    if (attrs[index] !== quote) return false
-    if (!hasValidEntities(attrs.slice(valueStart, index))) return false
+    if (attrs[index] !== quote)
+      return false
+    if (!hasValidEntities(attrs.slice(valueStart, index)))
+      return false
     index += 1
   }
   return true
@@ -665,7 +734,8 @@ function isValidInlineAttributes(attrs: string): boolean {
  * A `<` that cannot start a tag (e.g. `a < b`) is text and is escaped.
  */
 function tokenizeInlineXml(text: string): string {
-  if (text.includes('\u0000')) throw invalidInlineMarkup()
+  if (text.includes('\u0000'))
+    throw invalidInlineMarkup()
   let xml = ''
   const open: string[] = []
   let index = 0
@@ -677,7 +747,7 @@ function tokenizeInlineXml(text: string): string {
     }
     xml += escapeTextPreservingEntities(text.slice(index, next))
     const following = text[next + 1]
-    if (following === undefined || !/[A-Za-z/!?]/.test(following)) {
+    if (following === undefined || !/[A-Z/!?]/i.test(following)) {
       // `a < b`, a trailing `<`, `1 < 2`: plain text, not a tag opener.
       xml += '&lt;'
       index = next + 1
@@ -685,17 +755,21 @@ function tokenizeInlineXml(text: string): string {
     }
     if (text.startsWith('<!--', next)) {
       const close = text.indexOf('-->', next + 4)
-      if (close < 0) throw invalidInlineMarkup()
+      if (close < 0)
+        throw invalidInlineMarkup()
       xml += text.slice(next, close + 3)
       index = close + 3
       continue
     }
     if (text.startsWith('</', next)) {
       const close = text.indexOf('>', next + 2)
-      if (close < 0) throw invalidInlineMarkup()
+      if (close < 0)
+        throw invalidInlineMarkup()
       const name = text.slice(next + 2, close).trim().toLowerCase()
-      if (!INLINE_TAGS.has(name) || VOID_INLINE_TAGS.has(name)) throw invalidInlineMarkup()
-      if (open.pop() !== name) throw invalidInlineMarkup()
+      if (!INLINE_TAGS.has(name) || VOID_INLINE_TAGS.has(name))
+        throw invalidInlineMarkup()
+      if (open.pop() !== name)
+        throw invalidInlineMarkup()
       xml += text.slice(next, close + 1)
       index = close + 1
       continue
@@ -705,20 +779,28 @@ function tokenizeInlineXml(text: string): string {
       throw invalidInlineMarkup()
     }
     const end = tagEndOf(text, next)
-    if (end < 0) throw invalidInlineMarkup()
+    if (end < 0)
+      throw invalidInlineMarkup()
     const raw = text.slice(next + 1, end)
-    const nameMatch = /^([A-Za-z][A-Za-z0-9:_-]*)/.exec(raw)
-    if (nameMatch === null) throw invalidInlineMarkup()
+    const nameMatch = /^([A-Z][\w:-]*)/i.exec(raw)
+    if (nameMatch === null)
+      throw invalidInlineMarkup()
     const name = nameMatch[1]!.toLowerCase()
-    if (!INLINE_TAGS.has(name)) throw invalidInlineMarkup()
+    if (!INLINE_TAGS.has(name))
+      throw invalidInlineMarkup()
     const selfClosing = /\/\s*$/.test(raw)
-    const attrs = raw.slice(nameMatch[0].length, selfClosing ? raw.lastIndexOf('/') : raw.length)
-    if (!isValidInlineAttributes(attrs)) throw invalidInlineMarkup()
-    if (!selfClosing && !VOID_INLINE_TAGS.has(name)) open.push(name)
+    const attrs = raw.slice(nameMatch[0].length, selfClosing
+      ? raw.lastIndexOf('/')
+      : raw.length)
+    if (!isValidInlineAttributes(attrs))
+      throw invalidInlineMarkup()
+    if (!selfClosing && !VOID_INLINE_TAGS.has(name))
+      open.push(name)
     xml += text.slice(next, end + 1)
     index = end + 1
   }
-  if (open.length > 0) throw invalidInlineMarkup()
+  if (open.length > 0)
+    throw invalidInlineMarkup()
   return xml
 }
 
@@ -731,7 +813,8 @@ function tokenizeInlineXml(text: string): string {
  * the save before issuing any write.
  */
 export function normalizeDocBlockInner(block: FeishuDocEditBlock, text: string): string {
-  if (block.kind === 'plain') return escapeXmlText(text)
+  if (block.kind === 'plain')
+    return escapeXmlText(text)
   return tokenizeInlineXml(text)
 }
 

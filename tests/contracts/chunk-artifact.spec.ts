@@ -9,13 +9,13 @@
  * instead of crashing on ENOENT.
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import * as React from 'react'
+import { describe, expect, it } from 'vitest'
+import { CHUNK_EXTERNALS } from '../../src/client/shell/chunk-loader.ts'
+import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
 // Browser globals first: chunk bodies probe `self`/`document` at evaluation
 // (CodeMirror's UA probe).
 import '../browser-globals.ts'
-import { CHUNK_EXTERNALS } from '../../src/client/shell/chunk-loader.ts'
-import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
 
 const g = globalThis as Record<string, unknown>
 
@@ -40,8 +40,10 @@ describe.skipIf(!chunksBuilt)('built chunk artifacts', () => {
     // mermaid's core hooks window.addEventListener('load') at module scope
     // (its startOnLoad wiring); the Node global lacks the API, so stub it
     // exactly like browser-globals.ts does for its window stub.
-    if (typeof g.addEventListener !== 'function') g.addEventListener = () => {}
-    if (typeof g.removeEventListener !== 'function') g.removeEventListener = () => {}
+    if (typeof g.addEventListener !== 'function')
+      g.addEventListener = () => {}
+    if (typeof g.removeEventListener !== 'function')
+      g.removeEventListener = () => {}
     for (const name of CHUNKS) {
       const code = readFileSync(`lib/client-${name}.js`, 'utf8')
       expect(() => new Function(code)(), name).not.toThrow()
@@ -65,7 +67,8 @@ describe.skipIf(!chunksBuilt)('built chunk artifacts', () => {
     for (const name of CHUNKS) {
       const factory = registry[name] as (require: (spec: string) => unknown, collectStyle: (id: string, css: string) => void) => Record<string, unknown>
       expect(() => factory((spec) => {
-        if (!table.has(spec)) throw new Error(`require("${spec}") missed the module table`)
+        if (!table.has(spec))
+          throw new Error(`require("${spec}") missed the module table`)
         return table.get(spec)
       }, () => {}), name).not.toThrow()
     }
@@ -82,7 +85,7 @@ describe.skipIf(!chunksBuilt)('built chunk artifacts', () => {
   it('the terminal chunk carries xterm and the core bundles carry none of it', () => {
     // #774's whole build requirement: several hundred KB of emulator must not
     // reach startup. The core bundle is what the plugin ships to every page
-    // load, so a static import of src/client/TerminalView.tsx (or of the
+    // load, so a static import of src/client/terminal-view.tsx (or of the
     // xterm stylesheet) from a core module would show up here.
     const chunk = readFileSync('lib/client-terminal.js', 'utf8')
     expect(chunk).toContain(XTERM_MARKER)

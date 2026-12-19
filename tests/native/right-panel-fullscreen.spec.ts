@@ -22,16 +22,17 @@ const PANEL_ATTR = 'data-sidebar-right-panel'
 /** Let the MutationObserver callback run (it is a microtask, not a frame). */
 const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0) })
 
-const mountPanel = (mode: string, sessionId?: string): HTMLDivElement => {
+function mountPanel(mode: string, sessionId?: string): HTMLDivElement {
   const element = document.createElement('div')
   element.setAttribute(PANEL_ATTR, mode)
-  if (sessionId !== undefined) element.dataset.sidebarRightSession = sessionId
+  if (sessionId !== undefined)
+    element.dataset.sidebarRightSession = sessionId
   document.body.append(element)
   return element
 }
 
 const disposers: (() => void)[] = []
-const install = (getOwnerSessionId?: () => string | undefined): (() => void) => {
+function install(getOwnerSessionId?: () => string | undefined): (() => void) {
   const dispose = installRightPanelFullscreenFlag(getOwnerSessionId)
   disposers.push(dispose)
   return dispose
@@ -67,7 +68,7 @@ describe('right-panel fullscreen mirror', () => {
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
   })
 
-  it.each([undefined, ''])('includes a fullscreen panel with session marker %s', marker => {
+  it.each([undefined, ''])('includes a fullscreen panel with session marker %s', (marker) => {
     mountPanel('fullscreen', marker)
     expect(syncRightPanelFullscreen('B')).toBe(true)
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)

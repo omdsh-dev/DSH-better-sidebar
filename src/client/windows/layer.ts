@@ -40,8 +40,10 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
   // close (and draft-guard) a window. `isLikelyImeKey` is the conservative,
   // pure predicate documented in ime-guard.ts — the right trade here: a false
   // positive only skips one key, a false negative discards the reader's window.
-  if (isLikelyImeKey(event)) return
-  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (isLikelyImeKey(event))
+    return
+  if (event.key !== 'Escape' || event.defaultPrevented)
+    return
   // The top window owns Escape. Its close path runs the same draft guard as
   // the close button, so a dirty window is never discarded silently.
   const top = stack[stack.length - 1]
@@ -49,11 +51,13 @@ function onDocumentKeyDown(event: KeyboardEvent): void {
 }
 
 function syncKeyDown(): void {
-  if (typeof document === 'undefined') return
+  if (typeof document === 'undefined')
+    return
   if (stack.length > 0 && !keyDownInstalled) {
     document.addEventListener('keydown', onDocumentKeyDown)
     keyDownInstalled = true
-  } else if (stack.length === 0 && keyDownInstalled) {
+  }
+  else if (stack.length === 0 && keyDownInstalled) {
     document.removeEventListener('keydown', onDocumentKeyDown)
     keyDownInstalled = false
   }
@@ -66,11 +70,11 @@ function indexOf(entry: LayerEntry): number {
 /** A mounted window's handle on the layer (raise/dispose/z lookup). */
 export interface WindowLayerRegistration {
   /** Move this window to the top of the shared z-order. */
-  raise(): void
+  raise: () => void
   /** Remove this window from the layer (called on unmount). */
-  dispose(): void
+  dispose: () => void
   /** The current z-index slot, bottom = {@link WINDOW_LAYER_BASE_Z}. */
-  zIndex(): number
+  zIndex: () => number
 }
 
 /** Register one mounted floating window. The returned registration owns its entry. */
@@ -78,14 +82,15 @@ export function registerWindowLayer(options: {
   /** Stable identity for imperative `raiseWindowLayer` calls (window host ids). */
   key?: string
   /** How Escape closes THIS window (must run its own draft guard). */
-  close(): void
+  close: () => void
 }): WindowLayerRegistration {
   const entry: LayerEntry = { key: options.key, close: options.close }
   // A stale registration with the same identity (a hot-reloaded host) must
   // never keep a second entry alive.
   if (entry.key !== undefined) {
     const stale = stack.findIndex(candidate => candidate.key === entry.key)
-    if (stale !== -1) stack.splice(stale, 1)
+    if (stale !== -1)
+      stack.splice(stale, 1)
   }
   stack.push(entry)
   syncKeyDown()
@@ -93,21 +98,25 @@ export function registerWindowLayer(options: {
   return {
     raise(): void {
       const at = indexOf(entry)
-      if (at === -1 || at === stack.length - 1) return
+      if (at === -1 || at === stack.length - 1)
+        return
       stack.splice(at, 1)
       stack.push(entry)
       notify()
     },
     dispose(): void {
       const at = indexOf(entry)
-      if (at === -1) return
+      if (at === -1)
+        return
       stack.splice(at, 1)
       syncKeyDown()
       notify()
     },
     zIndex(): number {
       const at = indexOf(entry)
-      return WINDOW_LAYER_BASE_Z + (at === -1 ? 0 : at)
+      return WINDOW_LAYER_BASE_Z + (at === -1
+        ? 0
+        : at)
     },
   }
 }
@@ -121,10 +130,13 @@ export function subscribeWindowLayer(listener: () => void): () => void {
 /** Raise one keyed window (the public handle's `focus()`); false when unknown. */
 export function raiseWindowLayer(key: string): boolean {
   const at = stack.findIndex(entry => entry.key === key)
-  if (at === -1) return false
-  if (at === stack.length - 1) return true
+  if (at === -1)
+    return false
+  if (at === stack.length - 1)
+    return true
   const [entry] = stack.splice(at, 1)
-  if (entry !== undefined) stack.push(entry)
+  if (entry !== undefined)
+    stack.push(entry)
   notify()
   return true
 }
@@ -137,8 +149,8 @@ export function raiseWindowLayer(key: string): boolean {
 export function useWindowLayer(options: {
   enabled?: boolean
   key?: string
-  close(): void
-}): { zIndex: number; raise(): void } {
+  close: () => void
+}): { zIndex: number, raise: () => void } {
   const { key, close, enabled = true } = options
   const closeRef = useRef(close)
   closeRef.current = close
@@ -150,9 +162,12 @@ export function useWindowLayer(options: {
   // setState from the effect is guaranteed to commit.
   const [zIndex, setZIndex] = useState(WINDOW_LAYER_BASE_Z)
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled)
+      return
     const registration = registerWindowLayer({
-      ...(key === undefined ? {} : { key }),
+      ...(key === undefined
+        ? {}
+        : { key }),
       close: () => { closeRef.current() },
     })
     registrationRef.current = registration
@@ -162,7 +177,8 @@ export function useWindowLayer(options: {
     })
     return () => {
       unsubscribe()
-      if (registrationRef.current === registration) registrationRef.current = null
+      if (registrationRef.current === registration)
+        registrationRef.current = null
       registration.dispose()
     }
   }, [key, enabled])

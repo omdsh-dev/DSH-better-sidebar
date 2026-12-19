@@ -5,7 +5,7 @@
  * in inspectable DOM. Two layers, both pure and unit-tested:
  *
  * 1. Path layer: files whose NAME marks them as secrets (.env, *secret*,
- *    *credential*, *token*, *api-key*, private keys, …) are masked whole —
+ *    credential*, *token*, *api-key*, private keys, …) are masked whole —
  *    every non-empty line becomes [REDACTED].
  * 2. Content layer: for ordinary files, secret-SHAPED lines and tokens are
  *    masked in place (api_key/access_token/password assignments, sk-/AKIA/
@@ -38,10 +38,26 @@ export interface RedactionOutcome {
  * (api-tokens.md) and is deliberately absent.
  */
 const SENSITIVE_PATH_RES: readonly RegExp[] = [
-  '.env', 'secret', 'secrets', 'credential', 'credentials', 'token', 'api-key', 'apikey',
-  'password', 'passwords', 'passwd', 'private_key', 'privatekey', 'id_rsa', 'id_ed25519',
-  '.pem', '.key', '.p12', '.pfx',
-].map((pattern) => new RegExp(`${escapeRe(pattern)}(?![a-z0-9])`, 'i'))
+  '.env',
+  'secret',
+  'secrets',
+  'credential',
+  'credentials',
+  'token',
+  'api-key',
+  'apikey',
+  'password',
+  'passwords',
+  'passwd',
+  'private_key',
+  'privatekey',
+  'id_rsa',
+  'id_ed25519',
+  '.pem',
+  '.key',
+  '.p12',
+  '.pfx',
+].map(pattern => new RegExp(`${escapeRe(pattern)}(?![a-z0-9])`, 'i'))
 
 /** Escape literal text for embedding into a RegExp. */
 function escapeRe(text: string): string {
@@ -53,7 +69,7 @@ function escapeRe(text: string): string {
  * matched against the full path so .env in any directory counts).
  */
 export function isSensitivePath(path: string): boolean {
-  return SENSITIVE_PATH_RES.some((re) => re.test(path))
+  return SENSITIVE_PATH_RES.some(re => re.test(path))
 }
 
 /**
@@ -61,7 +77,7 @@ export function isSensitivePath(path: string): boolean {
  * The key name survives; the value is masked so the user still sees WHICH
  * field was secret.
  */
-const ASSIGNMENT_RE = /^(\s*["']?[A-Za-z0-9_.-]*["']?\s*[:=]\s*)(\S.*)$/
+const ASSIGNMENT_RE = /^(\s*["']?[\w.-]*["']?\s*[:=]\s*)(\S.*)$/
 
 /**
  * Field names whose assigned value is a secret. Stored in NORMALIZED form
@@ -72,30 +88,42 @@ const ASSIGNMENT_RE = /^(\s*["']?[A-Za-z0-9_.-]*["']?\s*[:=]\s*)(\S.*)$/
  * Bearer-scheme headers stay covered by BEARER_RE below.
  */
 const SECRET_FIELDS = new Set([
-  'apikey', 'secret', 'secretkey',
-  'apitoken', 'accesstoken', 'refreshtoken', 'idtoken',
-  'password', 'passwd', 'pwd',
-  'clientsecret', 'privatekey',
-  'accesskey', 'accesskeyid', 'secretaccesskey',
+  'apikey',
+  'secret',
+  'secretkey',
+  'apitoken',
+  'accesstoken',
+  'refreshtoken',
+  'idtoken',
+  'password',
+  'passwd',
+  'pwd',
+  'clientsecret',
+  'privatekey',
+  'accesskey',
+  'accesskeyid',
+  'secretaccesskey',
   'authorization',
 ])
 
 /** Bearer-scheme token in free text (covers HTTP headers in logs/configs). */
-const BEARER_RE = /(\bBearer\s+)[A-Za-z0-9\-_.+/]{16,}/gi
+const BEARER_RE = /(\bBearer\s+)[\w\-.+/]{16,}/gi
 
 /** Well-known credential token prefixes (OpenAI/AWS/GitHub/Slack/Google). */
 const TOKEN_RES: readonly RegExp[] = [
-  /\bsk-[A-Za-z0-9_-]{12,}/g,
+  /\bsk-[\w-]{12,}/g,
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bghp_[A-Za-z0-9]{20,}\b/g,
   /\bgho_[A-Za-z0-9]{20,}\b/g,
   /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
-  /\bya29\.[A-Za-z0-9_-]{20,}\b/g,
+  /\bya29\.[\w-]{20,}\b/g,
 ]
 
 /** Mask an entire non-empty line, keeping whitespace shape. */
 function maskLine(line: string): string {
-  return line.trim().length === 0 ? line : REDACTED
+  return line.trim().length === 0
+    ? line
+    : REDACTED
 }
 
 /** Normalize a field name for SECRET_FIELDS lookup. */
@@ -107,8 +135,10 @@ function normalizeField(raw: string): string {
 function redactAssignment(line: string): string | undefined {
   const match = ASSIGNMENT_RE.exec(line)
   const prefix = match?.[1]
-  if (prefix === undefined || match?.[2] === undefined) return undefined
-  if (!SECRET_FIELDS.has(normalizeField(prefix))) return undefined
+  if (prefix === undefined || match?.[2] === undefined)
+    return undefined
+  if (!SECRET_FIELDS.has(normalizeField(prefix)))
+    return undefined
   return prefix + REDACTED
 }
 
@@ -125,9 +155,11 @@ export function redactContentText(text: string): string {
   return text
     .split('\n')
     .map((line) => {
-      if (isPemPrivateKeyHeader(line)) return REDACTED
+      if (isPemPrivateKeyHeader(line))
+        return REDACTED
       const assignment = redactAssignment(line)
-      if (assignment !== undefined) return assignment
+      if (assignment !== undefined)
+        return assignment
       let masked = line.replace(BEARER_RE, (_m, prefix) => prefix + REDACTED)
       for (const re of TOKEN_RES) masked = masked.replace(re, () => REDACTED)
       return masked
@@ -141,7 +173,10 @@ export function redactContentText(text: string): string {
  */
 export function redactText(path: string, text: string): RedactionOutcome {
   if (isSensitivePath(path)) {
-    return { text: text.split('\n').map(maskLine).join('\n'), hit: text.trim().length > 0 }
+    return {
+      text: text.split('\n').map(maskLine).join('\n'),
+      hit: text.trim().length > 0,
+    }
   }
   const masked = redactContentText(text)
   return { text: masked, hit: masked !== text }

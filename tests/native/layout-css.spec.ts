@@ -19,7 +19,7 @@ describe('layout.css conversation column', () => {
   it('targets the AppFrame center column through the shell-written tag', () => {
     // The bottom-push rule anchors on the [data-dsh-center-col] tag the
     // Sidebar shell's locator writes onto the measured column node (see
-    // Sidebar.tsx locate) — not on a `:has()` selector, whose cache
+    // sidebar.tsx locate) — not on a `:has()` selector, whose cache
     // invalidates on every #root subtree mutation (the streaming chat).
     expect(css).toContain('[data-dsh-center-col]')
     expect(css).not.toContain(':has(')

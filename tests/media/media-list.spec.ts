@@ -1,3 +1,4 @@
+import type { Context, SidebarSessionEvent } from '../../src/shared/context-types.ts'
 /**
  * `media.list` reads the session log the host has: the live session first, the
  * persisted artifact otherwise. These cases pin the fold contract at the API
@@ -5,16 +6,25 @@
  */
 import { describe, expect, it } from 'vitest'
 import { buildMediaApi } from '../../src/host/media/media-routes.ts'
-import type { Context, SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One image attachment reference as the log carries it. */
 function imageRef(id: string, name = 'shot.png'): Record<string, unknown> {
-  return { attachmentId: id, mediaType: 'image/png', bytes: 12, width: 4, height: 3, name }
+  return {
+    attachmentId: id,
+    mediaType: 'image/png',
+    bytes: 12,
+    width: 4,
+    height: 3,
+    name,
+  }
 }
 
 /** One `{ type: 'image' }` block. */
 function imageBlock(id: string, name?: string): Record<string, unknown> {
-  return { type: 'image', attachment: imageRef(id, name) }
+  return {
+    type: 'image',
+    attachment: imageRef(id, name),
+  }
 }
 
 /** One log event. */
@@ -37,10 +47,14 @@ function contextWith(options: {
     sessions: {
       get: (id: string) => (options.events === undefined || options.sessionId !== id
         ? undefined
-        : { header: {}, snapshotEvents: () => options.events }),
+        : {
+            header: {},
+            snapshotEvents: () => options.events,
+          }),
     },
     get: (key: string) => {
-      if (key !== 'sessionPersistence' || options.persisted === undefined) return undefined
+      if (key !== 'sessionPersistence' || options.persisted === undefined)
+        return undefined
       return {
         open: async () => ({
           header: {},
@@ -57,9 +71,24 @@ describe('media.list', () => {
     const ctx = contextWith({
       sessionId: 's1',
       events: [
-        event(1, 'user/message', { content: [imageBlock('sha256:aa')], source: { kind: 'user' } }),
-        event(2, 'tool/result', { message: { content: [imageBlock('sha256:bb')] } }),
-        event(3, 'deliverables/presented', { files: [{ path: '/workspace/report.pdf' }] }),
+        event(1, 'user/message', {
+          content: [
+            imageBlock('sha256:aa'),
+          ],
+          source: { kind: 'user' },
+        }),
+        event(2, 'tool/result', {
+          message: {
+            content: [
+              imageBlock('sha256:bb'),
+            ],
+          },
+        }),
+        event(3, 'deliverables/presented', {
+          files: [
+            { path: '/workspace/report.pdf' },
+          ],
+        }),
       ],
     })
     const api = buildMediaApi(ctx)
@@ -70,7 +99,13 @@ describe('media.list', () => {
 
   it('falls back to the persisted log for a detached session', async () => {
     const ctx = contextWith({
-      persisted: [event(7, 'user/message', { content: [imageBlock('sha256:zz')] })],
+      persisted: [
+        event(7, 'user/message', {
+          content: [
+            imageBlock('sha256:zz'),
+          ],
+        }),
+      ],
     })
     const api = buildMediaApi(ctx)
     const value = await api['media.list']({ sessionId: 'detached' })
@@ -84,7 +119,13 @@ describe('media.list', () => {
   })
 
   it('reuses the folded catalogue until the live session appends', async () => {
-    let events: readonly SidebarSessionEvent[] = [event(1, 'user/message', { content: [imageBlock('sha256:aa')] })]
+    let events: readonly SidebarSessionEvent[] = [
+      event(1, 'user/message', {
+        content: [
+          imageBlock('sha256:aa'),
+        ],
+      }),
+    ]
     let seq = 1
     let reads = 0
     const session = {
@@ -96,7 +137,11 @@ describe('media.list', () => {
       },
     }
     const ctx = {
-      sessions: { get: (id: string) => (id === 's1' ? session : undefined) },
+      sessions: {
+        get: (id: string) => (id === 's1'
+          ? session
+          : undefined),
+      },
       get: () => undefined,
     } as unknown as Context
     const api = buildMediaApi(ctx)
@@ -105,7 +150,16 @@ describe('media.list', () => {
     await api['media.list']({ sessionId: 's1' })
     expect(reads).toBe(1)
 
-    events = [...events, event(2, 'tool/result', { message: { content: [imageBlock('sha256:bb')] } })]
+    events = [
+      ...events,
+      event(2, 'tool/result', {
+        message: {
+          content: [
+            imageBlock('sha256:bb'),
+          ],
+        },
+      }),
+    ]
     seq = 2
     await api['media.list']({ sessionId: 's1' })
     expect(reads).toBe(2)

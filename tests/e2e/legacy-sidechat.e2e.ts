@@ -16,10 +16,10 @@
  *    (covered in `tests/sidechat/guide-sidechat.spec.tsx`).
  */
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { test, expect } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host.ts'
 
 const WORKSPACE_PATH = join(tmpdir(), 'dsh-legacy-sidechat-workspace')
 
@@ -27,8 +27,9 @@ test.skip(process.env.LEGACY_SIDECHAT !== '1', 'needs a host with the legacy off
 
 test('clicking Side Chat with the legacy tab-only plugin opens the upgrade guide, not a doomed fork', async ({ page }) => {
   const pluginErrors: string[] = []
-  page.on('console', message => {
-    if (message.type() === 'error' && message.text().includes('[dsh-better-sidebar]')) pluginErrors.push(message.text())
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('[dsh-better-sidebar]'))
+      pluginErrors.push(message.text())
   })
   mkdirSync(WORKSPACE_PATH, { recursive: true })
   const api = await createHostApi()
@@ -52,7 +53,8 @@ test('clicking Side Chat with the legacy tab-only plugin opens the upgrade guide
     await expect(page.locator('[data-better-sidechat-fork-notice]')).toHaveCount(0)
     await expect(page.locator('[data-sidechat][data-sidebar-chat]')).toHaveCount(0)
     expect(pluginErrors, 'the legacy path must not attempt a sidechat fork').toEqual([])
-  } finally {
+  }
+  finally {
     await api.dispose()
   }
 })

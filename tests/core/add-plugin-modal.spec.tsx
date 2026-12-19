@@ -1,3 +1,9 @@
+import type { PluginEntry } from '../../src/client/shell/plugins-shared.ts'
+import * as primitives from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { act } from 'react-dom/test-utils'
 /**
  * "Add plugin" modal tests: the body component (PluginListBody) renders the
  * GitHub topic BUTTON + the recommended plugin catalog of the matching kind
@@ -13,33 +19,32 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { renderToString } from 'react-dom/server'
-import { createRoot } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { type PluginEntry } from '../../src/client/shell/plugins-shared.ts'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { AddPluginModal, PluginListBody } from '../../src/client/shell/add-plugin-modal.tsx'
 import { builtinTabPlugins } from '../../src/client/shell/plugins-tabs.ts'
 import { builtinViewerPlugins } from '../../src/client/shell/plugins-viewers.ts'
-import { AddPluginModal, PluginListBody } from '../../src/client/shell/AddPluginModal.tsx'
-import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const officeEntry = builtinViewerPlugins[0] as PluginEntry
 const sentinelEntry = builtinTabPlugins.find(entry => entry.id === '@dsh-external/dsh-sentinel') as PluginEntry
 
-/** Resolve an i18n-friendly string-or-function value (mirror of textOf).
+/**
+ * Resolve an i18n-friendly string-or-function value (mirror of textOf).
  *  Catalog names went through the same union as descriptions, so they
- *  render through t() in the active (test: en) locale. */
+ *  render through t() in the active (test: en) locale.
+ */
 function textOf(value: string | (() => string)): string {
-  return typeof value === 'function' ? value() : value
+  return typeof value === 'function'
+    ? value()
+    : value
 }
 
-describe('PluginListBody (render)', () => {
+describe('pluginListBody (render)', () => {
   it('viewer kind renders the topic button and the office catalog entry', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
@@ -67,7 +72,7 @@ describe('PluginListBody (render)', () => {
   })
 })
 
-describe('AddPluginModal wiring', () => {
+describe('addPluginModal wiring', () => {
   it('mounts the body through the Modal for each kind (client render)', () => {
     // The Modal primitive renders a portal into document.body — the server
     // renderer refuses portals, so mount it client-side (createRoot + act
@@ -79,12 +84,17 @@ describe('AddPluginModal wiring', () => {
       document.body.append(container)
       const root = createRoot(container)
       act(() => {
-        root.render(createElement(AddPluginModal, { service, onClose: () => {}, kind }))
+        root.render(createElement(AddPluginModal, {
+          service,
+          onClose: () => {},
+          kind,
+        }))
       })
       const html = document.body.innerHTML
       if (kind === 'viewer') {
         expect(html).toContain(textOf(officeEntry.name))
-      } else {
+      }
+      else {
         expect(html).toContain(textOf(sentinelEntry.name))
       }
       act(() => { root.unmount() })
@@ -96,7 +106,7 @@ describe('AddPluginModal wiring', () => {
 
 /** Mount PluginListBody and click its copy button (the first one). */
 function mountBody(service: ReturnType<typeof createBetterSidebarService>, kind: 'tab' | 'viewer' = 'viewer'):
-  { clickCopy: () => void; buttonLabel: () => string | null; unmount: () => void } {
+{ clickCopy: () => void, buttonLabel: () => string | null, unmount: () => void } {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -119,7 +129,7 @@ function mountBody(service: ReturnType<typeof createBetterSidebarService>, kind:
   }
 }
 
-describe('PluginListBody copy click (interactive)', () => {
+describe('pluginListBody copy click (interactive)', () => {
   it('clicking Copy writes the install script to the clipboard and flashes "Copied"', async () => {
     vi.spyOn(primitives, 'writeClipboard').mockResolvedValue(true)
     const store = createSidebarStore()
@@ -184,20 +194,23 @@ describe('PluginListBody copy click (interactive)', () => {
       // jump button. The expected count is catalog-driven so adding or
       // removing recommended plugins keeps the test honest instead of
       // pinning a hardcoded total.
-      const jumpButtons = [...container.querySelectorAll('button[aria-label^="Open:"]')]
+      const jumpButtons = [
+        ...container.querySelectorAll('button[aria-label^="Open:"]'),
+      ]
       expect(jumpButtons).toHaveLength(builtinViewerPlugins.length * 2)
       for (const button of jumpButtons) {
         act(() => { (button as HTMLButtonElement).click() })
       }
       expect(opened).toEqual(
-        builtinViewerPlugins.flatMap((entry) => [
+        builtinViewerPlugins.flatMap(entry => [
           [entry.url, '_blank', 'noopener'],
           [entry.url, '_blank', 'noopener'],
         ]),
       )
       act(() => { root.unmount() })
       container.remove()
-    } finally {
+    }
+    finally {
       window.open = original
     }
   })

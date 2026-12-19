@@ -1,3 +1,4 @@
+import type { Context } from '../../src/shared/context-types.ts'
 /**
  * path-in-chat spec — the explorer's row-menu "add to conversation" action.
  *
@@ -10,15 +11,16 @@
  * the documented no-op when the conversation service is missing.
  */
 import { describe, expect, it } from 'vitest'
-import type { Context } from '../../src/shared/context-types.ts'
 import { appendPathToConversation } from '../../src/client/sidechat/path-in-chat.ts'
 
-/** What one fake composer saw: the drafts assigned (chipless path) and the
- *  span events emitted (chipped path). */
+/**
+ * What one fake composer saw: the drafts assigned (chipless path) and the
+ *  span events emitted (chipped path).
+ */
 interface FakeComposer {
   ctx: Context
   drafts: string[]
-  emitted: { text: string; span: { draftRev: number; start: number; end: number } }[]
+  emitted: { text: string, span: { draftRev: number, start: number, end: number } }[]
   read: () => string
 }
 
@@ -31,7 +33,11 @@ function fakeComposer(initial = '', chipped = false): FakeComposer {
     draft: text,
     draftRev,
     phase: 'idle',
-    occurrences: chipped ? [{ offset: 0, length: text.length, source: 'file' }] : [],
+    occurrences: chipped
+      ? [
+          { offset: 0, length: text.length, source: 'file' },
+        ]
+      : [],
   })
   const input = {
     state: { getSnapshot: snapshot },
@@ -50,12 +56,25 @@ function fakeComposer(initial = '', chipped = false): FakeComposer {
     },
   }
   const ctx = {
-    sessions: { scope: (): unknown => scope },
+    sessions: {
+      scope: (): unknown => scope,
+    },
     get: (name: string): unknown => (
-      name === 'conversation' ? { input: { for: (): unknown => input } } : undefined
+      name === 'conversation'
+        ? {
+            input: {
+              for: (): unknown => input,
+            },
+          }
+        : undefined
     ),
   } as unknown as Context
-  return { ctx, drafts, emitted, read: () => text }
+  return {
+    ctx,
+    drafts,
+    emitted,
+    read: () => text,
+  }
 }
 
 describe('appendPathToConversation', () => {
@@ -91,7 +110,11 @@ describe('appendPathToConversation', () => {
 
   it('degrades to a no-op when the conversation service is unavailable', () => {
     const ctx = {
-      sessions: { scope: (): unknown => ({ emit: (): void => undefined }) },
+      sessions: {
+        scope: (): unknown => ({
+          emit: (): void => undefined,
+        }),
+      },
       get: (): undefined => undefined,
     } as unknown as Context
     expect(appendPathToConversation(ctx, 's1', '/w/a.ts')).toBe(false)

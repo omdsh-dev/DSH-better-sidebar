@@ -1,15 +1,18 @@
+import type { TimelineAnnotation, TimelineReport, TimelineTask, TimelineTree, TimelineView } from '../../src/client/timeline/model.ts'
 /**
  * Timeline model, weighted progress (`measureAll`), priority inheritance,
  * control request overlap/pending logic, report cadence helpers, unified graph
  * model, and narrow-panel layout tests.
  */
 import { describe, expect, it } from 'vitest'
+import { buildChronicleModel } from '../../src/client/timeline/chronicle-model.ts'
+import { buildTimelineGraphModel, foldNodeId, planNodeId, timelineEdges } from '../../src/client/timeline/graph-model.ts'
 import {
-  CONTROL_WAIT_MS,
   annotationStatusMeta,
   buildReportHierarchy,
   buildStageSegments,
   computeActiveWorkMs,
+  CONTROL_WAIT_MS,
   controlTargetsOverlap,
   correlateReportsForTask,
   correlateTasksForReport,
@@ -30,19 +33,13 @@ import {
   reportEffectiveWindow,
   reportPeriods,
   savedPeriod,
+
   unwrapDegenerateRollup,
   validateCheckpointPreview,
-  type TimelineAnnotation,
-  type TimelineReport,
-  type TimelineTask,
-  type TimelineTree,
-  type TimelineView,
 } from '../../src/client/timeline/model.ts'
-import { buildChronicleModel } from '../../src/client/timeline/chronicle-model.ts'
 import { parseTimelineFoldLevel } from '../../src/shared/prefs-shared.ts'
-import { buildTimelineGraphModel, foldNodeId, planNodeId, timelineEdges } from '../../src/client/timeline/graph-model.ts'
 
-function task(overrides: Partial<TimelineTask> & { id: string; title: string }): TimelineTask {
+function task(overrides: Partial<TimelineTask> & { id: string, title: string }): TimelineTask {
   return {
     parent: null,
     description: '',
@@ -64,8 +61,22 @@ function task(overrides: Partial<TimelineTask> & { id: string; title: string }):
 describe('measureAll & progress semantics', () => {
   it('weights sibling tasks by timeShare and caps incomplete plans at 0.9999', () => {
     const tasks: TimelineTask[] = [
-      task({ id: 'a', title: 'Task A', status: 'done', done: [1, 1], timeShare: 3, remaining: 0 }),
-      task({ id: 'b', title: 'Task B', status: 'active', done: [1, 2], timeShare: 1, remaining: 60_000 }),
+      task({
+        id: 'a',
+        title: 'Task A',
+        status: 'done',
+        done: [1, 1],
+        timeShare: 3,
+        remaining: 0,
+      }),
+      task({
+        id: 'b',
+        title: 'Task B',
+        status: 'active',
+        done: [1, 2],
+        timeShare: 1,
+        remaining: 60_000,
+      }),
     ]
     const measures = measureAll(tasks, true)
     const root = measures.get(null)!
@@ -81,8 +92,20 @@ describe('measureAll & progress semantics', () => {
 
   it('caps incomplete fraction at 0.9999 and formats below 100%', () => {
     const tasks: TimelineTask[] = [
-      task({ id: 'a', title: 'Big', status: 'done', done: [1, 1], timeShare: 100000 }),
-      task({ id: 'b', title: 'Tiny', status: 'active', done: [999, 1000], timeShare: 1 }),
+      task({
+        id: 'a',
+        title: 'Big',
+        status: 'done',
+        done: [1, 1],
+        timeShare: 100000,
+      }),
+      task({
+        id: 'b',
+        title: 'Tiny',
+        status: 'active',
+        done: [999, 1000],
+        timeShare: 1,
+      }),
     ]
     const root = measureAll(tasks).get(null)!
     expect(root.progress).toBeLessThanOrEqual(0.9999)
@@ -94,12 +117,42 @@ describe('measureAll & progress semantics', () => {
   it('computes serial sum vs parallel max remaining and excludes retired tasks', () => {
     const tasks: TimelineTask[] = [
       task({ id: 'g-serial', title: 'Serial', mode: 'serial' }),
-      task({ id: 's1', title: 'S1', parent: 'g-serial', status: 'active', remaining: 10_000 }),
-      task({ id: 's2', title: 'S2', parent: 'g-serial', status: 'pending', remaining: 25_000 }),
+      task({
+        id: 's1',
+        title: 'S1',
+        parent: 'g-serial',
+        status: 'active',
+        remaining: 10_000,
+      }),
+      task({
+        id: 's2',
+        title: 'S2',
+        parent: 'g-serial',
+        status: 'pending',
+        remaining: 25_000,
+      }),
       task({ id: 'g-par', title: 'Parallel', mode: 'parallel' }),
-      task({ id: 'p1', title: 'P1', parent: 'g-par', status: 'active', remaining: 10_000 }),
-      task({ id: 'p2', title: 'P2', parent: 'g-par', status: 'pending', remaining: 40_000 }),
-      task({ id: 'ret', title: 'Retired', parent: 'g-par', status: 'retired', remaining: 999_999 }),
+      task({
+        id: 'p1',
+        title: 'P1',
+        parent: 'g-par',
+        status: 'active',
+        remaining: 10_000,
+      }),
+      task({
+        id: 'p2',
+        title: 'P2',
+        parent: 'g-par',
+        status: 'pending',
+        remaining: 40_000,
+      }),
+      task({
+        id: 'ret',
+        title: 'Retired',
+        parent: 'g-par',
+        status: 'retired',
+        remaining: 999_999,
+      }),
     ]
     const measures = measureAll(tasks)
     expect(measures.get('g-serial')?.remaining).toBe(35_000)
@@ -113,8 +166,18 @@ describe('priorities & controls', () => {
   it('inherits parent priority unless overridden on child', () => {
     const tasks: TimelineTask[] = [
       task({ id: 'root', title: 'Root', priority: 'P1' }),
-      task({ id: 'c1', title: 'Child 1', parent: 'root', priority: null }),
-      task({ id: 'c2', title: 'Child 2', parent: 'root', priority: 'P0' }),
+      task({
+        id: 'c1',
+        title: 'Child 1',
+        parent: 'root',
+        priority: null,
+      }),
+      task({
+        id: 'c2',
+        title: 'Child 2',
+        parent: 'root',
+        priority: 'P0',
+      }),
     ]
     const map = prioritiesOf(tasks)
     expect(map.get('root')).toBe('P1')
@@ -156,27 +219,44 @@ describe('priorities & controls', () => {
 describe('periods, parsing, and checkpoint validation', () => {
   it('parses host projection and formats cadence durations', () => {
     const parsed = parseTimelineView({
-      trees: [{ id: 't1', title: 'Plan 1', description: '', tasks: [], createdAt: 1000 }],
+      trees: [
+        {
+          id: 't1',
+          title: 'Plan 1',
+          description: '',
+          tasks: [],
+          createdAt: 1000,
+        },
+      ],
       annotations: [],
       activeTreeId: 't1',
-      reports: [{
-        id: 'r1',
-        level: 1,
-        start: 0,
-        end: 3_600_000,
-        policy: '[900000,4,4]',
-        children: [],
-        source: 'model',
-        toolCount: 5,
-        covered: 5,
-        contextSeq: 10,
-        summary: { progress: ['Done step'], uncertainties: [], userActions: [] },
-      }],
+      reports: [
+        {
+          id: 'r1',
+          level: 1,
+          start: 0,
+          end: 3_600_000,
+          policy: '[900000,4,4]',
+          children: [],
+          source: 'model',
+          toolCount: 5,
+          covered: 5,
+          contextSeq: 10,
+          summary: {
+            progress: ['Done step'],
+            uncertainties: [],
+            userActions: [],
+          },
+        },
+      ],
       error: null,
     })
     expect(parsed).not.toBeNull()
     expect(savedPeriod(parsed!.reports[0]!)).toBe(3_600_000)
-    expect(reportPeriods({ intervalMs: 900_000, rollupFactors: [4, 4] })).toEqual([900_000, 3_600_000, 14_400_000])
+    expect(reportPeriods({
+      intervalMs: 900_000,
+      rollupFactors: [4, 4],
+    })).toEqual([900_000, 3_600_000, 14_400_000])
     expect(formatPeriod(900_000)).toBe('15m')
     expect(formatDuration(125_000)).toBe('2m 5s')
     expect(formatDuration(195 * 3_600_000 + 7 * 60_000)).toBe('8d 3h')
@@ -196,10 +276,39 @@ describe('periods, parsing, and checkpoint validation', () => {
       description: '',
       createdAt: 0,
       tasks: [
-        task({ id: 'a', title: 'A', status: 'done', done: [1, 1], timeShare: 1, updatedAt: 300_000 }),
-        task({ id: 'p', title: 'Parallel', mode: 'parallel', timeShare: 3, updatedAt: 600_000 }),
-        task({ id: 'p1', title: 'P1', parent: 'p', status: 'active', done: [1, 2], timeShare: 2, updatedAt: 600_000 }),
-        task({ id: 'p2', title: 'P2', parent: 'p', status: 'pending', done: [0, 1], timeShare: 2, updatedAt: 600_000 }),
+        task({
+          id: 'a',
+          title: 'A',
+          status: 'done',
+          done: [1, 1],
+          timeShare: 1,
+          updatedAt: 300_000,
+        }),
+        task({
+          id: 'p',
+          title: 'Parallel',
+          mode: 'parallel',
+          timeShare: 3,
+          updatedAt: 600_000,
+        }),
+        task({
+          id: 'p1',
+          title: 'P1',
+          parent: 'p',
+          status: 'active',
+          done: [1, 2],
+          timeShare: 2,
+          updatedAt: 600_000,
+        }),
+        task({
+          id: 'p2',
+          title: 'P2',
+          parent: 'p',
+          status: 'pending',
+          done: [0, 1],
+          timeShare: 2,
+          updatedAt: 600_000,
+        }),
       ],
     }
     const measures = measureAll(tree.tasks)
@@ -227,7 +336,14 @@ describe('periods, parsing, and checkpoint validation', () => {
       format: 'dsh-timeline-tree',
       version: 1,
       title: 'Imported',
-      tasks: [{ id: 'a', title: 'Step 1', status: 'done', done: [1, 1] }],
+      tasks: [
+        {
+          id: 'a',
+          title: 'Step 1',
+          status: 'done',
+          done: [1, 1],
+        },
+      ],
     }))
     expect(preview).toEqual({ title: 'Imported', taskCount: 1, progress: 1 })
   })
@@ -247,7 +363,11 @@ describe('temporal correlation and hierarchical rollups', () => {
         toolCount: 4,
         covered: 4,
         contextSeq: 5,
-        summary: { progress: ['Early step'], uncertainties: [], userActions: [] },
+        summary: {
+          progress: ['Early step'],
+          uncertainties: [],
+          userActions: [],
+        },
       },
       {
         id: 'r1-rollup',
@@ -260,7 +380,11 @@ describe('temporal correlation and hierarchical rollups', () => {
         toolCount: 8,
         covered: 8,
         contextSeq: 10,
-        summary: { progress: ['Hour rollup'], uncertainties: [], userActions: [] },
+        summary: {
+          progress: ['Hour rollup'],
+          uncertainties: [],
+          userActions: [],
+        },
       },
       {
         id: 'r0-new',
@@ -273,7 +397,11 @@ describe('temporal correlation and hierarchical rollups', () => {
         toolCount: 2,
         covered: 2,
         contextSeq: 12,
-        summary: { progress: ['Latest step'], uncertainties: [], userActions: [] },
+        summary: {
+          progress: ['Latest step'],
+          uncertainties: [],
+          userActions: [],
+        },
       },
     ]
 
@@ -283,22 +411,30 @@ describe('temporal correlation and hierarchical rollups', () => {
       status: 'active',
       done: [1, 2],
       updatedAt: 4500,
-      history: [{
-        parent: null,
-        title: 'First task',
-        description: '',
-        status: 'active',
-        progress: 0.5,
-        previousProgress: 0,
-        done: [1, 2],
-        weight: 1,
-        note: 'Midway',
-        details: '',
-        priority: null,
-        at: 1500,
-      }],
+      history: [
+        {
+          parent: null,
+          title: 'First task',
+          description: '',
+          status: 'active',
+          progress: 0.5,
+          previousProgress: 0,
+          done: [1, 2],
+          weight: 1,
+          note: 'Midway',
+          details: '',
+          priority: null,
+          at: 1500,
+        },
+      ],
     })
-    const tree: TimelineTree = { id: 'tree-1', title: 'Plan', description: '', createdAt: 1000, tasks: [t1] }
+    const tree: TimelineTree = {
+      id: 'tree-1',
+      title: 'Plan',
+      description: '',
+      createdAt: 1000,
+      tasks: [t1],
+    }
 
     const windowEvents = correlateTasksForReport([tree], reports[0]!)
     expect(windowEvents).toHaveLength(1)
@@ -322,9 +458,24 @@ describe('unified flow graph model & contiguous folding', () => {
       description: '',
       createdAt: 0,
       tasks: [
-        task({ id: 'd1', title: 'Done 1', status: 'done', done: [1, 1] }),
-        task({ id: 'a1', title: 'Active 1', status: 'active', done: [1, 2] }),
-        task({ id: 'd2', title: 'Done 2', status: 'done', done: [1, 1] }),
+        task({
+          id: 'd1',
+          title: 'Done 1',
+          status: 'done',
+          done: [1, 1],
+        }),
+        task({
+          id: 'a1',
+          title: 'Active 1',
+          status: 'active',
+          done: [1, 2],
+        }),
+        task({
+          id: 'd2',
+          title: 'Done 2',
+          status: 'done',
+          done: [1, 1],
+        }),
       ],
     }
     const measures = measureAll(tree.tasks, true)
@@ -381,8 +532,18 @@ describe('unified flow graph model & contiguous folding', () => {
       createdAt: 0,
       tasks: [
         task({ id: 'root-dup', title: 'Demo Plan' }),
-        task({ id: 's1', title: 'Phase 1', parent: 'root-dup', status: 'active' }),
-        task({ id: 's2', title: 'Phase 2', parent: 'root-dup', status: 'pending' }),
+        task({
+          id: 's1',
+          title: 'Phase 1',
+          parent: 'root-dup',
+          status: 'active',
+        }),
+        task({
+          id: 's2',
+          title: 'Phase 2',
+          parent: 'root-dup',
+          status: 'pending',
+        }),
       ],
     }
     const nodes = buildTimelineGraphModel({
@@ -411,12 +572,42 @@ describe('unified flow graph model & contiguous folding', () => {
       createdAt: 0,
       tasks: [
         task({ id: 'stage-done', title: 'Completed Stage' }),
-        task({ id: 'sd-1', title: 'SD 1', parent: 'stage-done', status: 'done', done: [1, 1] }),
-        task({ id: 'sd-2', title: 'SD 2', parent: 'stage-done', status: 'done', done: [1, 1] }),
+        task({
+          id: 'sd-1',
+          title: 'SD 1',
+          parent: 'stage-done',
+          status: 'done',
+          done: [1, 1],
+        }),
+        task({
+          id: 'sd-2',
+          title: 'SD 2',
+          parent: 'stage-done',
+          status: 'done',
+          done: [1, 1],
+        }),
         task({ id: 'stage-active', title: 'Active Stage' }),
-        task({ id: 'sa-1', title: 'SA 1', parent: 'stage-active', status: 'done', done: [1, 1] }),
-        task({ id: 'sa-2', title: 'SA 2', parent: 'stage-active', status: 'done', done: [1, 1] }),
-        task({ id: 'sa-3', title: 'SA 3', parent: 'stage-active', status: 'active', done: [1, 2] }),
+        task({
+          id: 'sa-1',
+          title: 'SA 1',
+          parent: 'stage-active',
+          status: 'done',
+          done: [1, 1],
+        }),
+        task({
+          id: 'sa-2',
+          title: 'SA 2',
+          parent: 'stage-active',
+          status: 'done',
+          done: [1, 1],
+        }),
+        task({
+          id: 'sa-3',
+          title: 'SA 3',
+          parent: 'stage-active',
+          status: 'active',
+          done: [1, 2],
+        }),
       ],
     }
     const base = {
@@ -447,7 +638,13 @@ describe('unified flow graph model & contiguous folding', () => {
     const noneNodes = buildTimelineGraphModel({ ...base, foldLevel: 'none' })
     expect(noneNodes.some(n => n.kind === 'fold')).toBe(false)
     expect(noneNodes.filter(n => n.kind === 'task').map(n => n.id)).toEqual([
-      'stage-done', 'sd-1', 'sd-2', 'stage-active', 'sa-1', 'sa-2', 'sa-3',
+      'stage-done',
+      'sd-1',
+      'sd-2',
+      'stage-active',
+      'sa-1',
+      'sa-2',
+      'sa-3',
     ])
   })
 
@@ -461,7 +658,15 @@ describe('unified flow graph model & contiguous folding', () => {
       createdAt: day0,
       tasks: [
         task({ id: 'g1', title: 'Done Stage', timeShare: 1 }),
-        task({ id: 'd1', title: 'D1', parent: 'g1', status: 'done', done: [1, 1], createdAt: day0, updatedAt: day0 + 30_000 }),
+        task({
+          id: 'd1',
+          title: 'D1',
+          parent: 'g1',
+          status: 'done',
+          done: [1, 1],
+          createdAt: day0,
+          updatedAt: day0 + 30_000,
+        }),
         task({ id: 'g2', title: 'Active Stage', timeShare: 3 }),
         task({
           id: 'a1',
@@ -471,20 +676,22 @@ describe('unified flow graph model & contiguous folding', () => {
           done: [1, 2],
           createdAt: day0,
           updatedAt: day7 + 58_000,
-          history: [{
-            parent: 'g2',
-            title: 'A1',
-            description: '',
-            status: 'active',
-            progress: 0.5,
-            previousProgress: 0,
-            done: [1, 2],
-            weight: 3,
-            note: 'Progressed on day 7',
-            details: '',
-            priority: null,
-            at: day7 + 58_000,
-          }],
+          history: [
+            {
+              parent: 'g2',
+              title: 'A1',
+              description: '',
+              status: 'active',
+              progress: 0.5,
+              previousProgress: 0,
+              done: [1, 2],
+              weight: 3,
+              note: 'Progressed on day 7',
+              details: '',
+              priority: null,
+              at: day7 + 58_000,
+            },
+          ],
         }),
       ],
     }
@@ -501,8 +708,14 @@ describe('unified flow graph model & contiguous folding', () => {
       covered: 8,
       contextSeq: 12,
       workMs: 58_000,
-      ranges: [[day7 + 2_000, day7 + 60_000]],
-      summary: { progress: ['Same summary'], uncertainties: [], userActions: ['Check output'] },
+      ranges: [
+        [day7 + 2_000, day7 + 60_000],
+      ],
+      summary: {
+        progress: ['Same summary'],
+        uncertainties: [],
+        userActions: ['Check output'],
+      },
     }
     const r1h: TimelineReport = {
       ...r15,

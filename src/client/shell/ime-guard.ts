@@ -54,8 +54,10 @@
 
 /** Live composition context, tracked by the guard's composition listeners. */
 let guardComposing = false
-/** Grace window (ms) after compositionend that still counts as composition,
- *  covering legacy engines' closing 229 keydown with isComposing === false. */
+/**
+ * Grace window (ms) after compositionend that still counts as composition,
+ *  covering legacy engines' closing 229 keydown with isComposing === false.
+ */
 const GUARD_COMPOSITION_END_GRACE_MS = 50
 let guardComposingUntil = 0
 
@@ -63,26 +65,34 @@ function imeCompositionLive(): boolean {
   return guardComposing || Date.now() < guardComposingUntil
 }
 
-/** The key-event shape both predicates accept. `isComposing` is optional:
+/**
+ * The key-event shape both predicates accept. `isComposing` is optional:
  *  React's synthetic KeyboardEvent type does not declare it (the DOM event
- *  always carries it). */
-type ImeKeyEvent = { isComposing?: boolean; keyCode: number }
+ *  always carries it).
+ */
+interface ImeKeyEvent { isComposing?: boolean, keyCode: number }
 
-/** The CAPTURE guard's decision: is this keyboard event part of an IME
+/**
+ * The CAPTURE guard's decision: is this keyboard event part of an IME
  *  composition? NOT a pure function of its argument — it consults the
  *  guard's module-level composition state (above) to scope the legacy 229
  *  signal. Never reuse it as a generic "is IME" helper: see the module doc
- *  for why non-intercepting callers want `isLikelyImeKey` instead. */
+ *  for why non-intercepting callers want `isLikelyImeKey` instead.
+ */
 export function isImeComposition(event: ImeKeyEvent): boolean {
-  if (event.isComposing === true) return true
-  if (event.keyCode !== 229) return false
+  if (event.isComposing === true)
+    return true
+  if (event.keyCode !== 229)
+    return false
   return imeCompositionLive()
 }
 
-/** The CONSERVATIVE decision, for non-intercepting callers where misreading a
+/**
+ * The CONSERVATIVE decision, for non-intercepting callers where misreading a
  *  composition key costs more than ignoring an ordinary one: a bare 229 counts
  *  even outside a composition window. Pure — reads no module state, so it
- *  answers the same before, during and after a composition. */
+ *  answers the same before, during and after a composition.
+ */
 export function isLikelyImeKey(event: ImeKeyEvent): boolean {
   return event.isComposing === true || event.keyCode === 229
 }
@@ -93,7 +103,8 @@ export function isLikelyImeKey(event: ImeKeyEvent): boolean {
  */
 export function registerImeGuard(): () => void {
   const onKey = (event: KeyboardEvent): void => {
-    if (isImeComposition(event)) event.stopPropagation()
+    if (isImeComposition(event))
+      event.stopPropagation()
   }
   const onCompositionStart = (): void => {
     guardComposing = true

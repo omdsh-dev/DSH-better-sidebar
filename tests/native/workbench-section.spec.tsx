@@ -1,3 +1,7 @@
+import type { WorkbenchSectionProps } from '../../src/client/ui/workbench-section.tsx'
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * WorkbenchSection — the reusable VSCode-style disclosure bar.
  *
@@ -13,10 +17,8 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act } from 'react-dom/test-utils'
-import { createElement } from 'react'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
-import { WorkbenchSection, type WorkbenchSectionProps } from '../../src/client/ui/WorkbenchSection.tsx'
+import { WorkbenchSection } from '../../src/client/ui/workbench-section.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -31,10 +33,13 @@ function mount(overrides: Partial<WorkbenchSectionProps> = {}) {
     title: 'Clue sources',
     open: true,
     onOpenChange,
-    children: createElement('input', { 'data-draft': 'true', defaultValue: '' }),
+    children: createElement('input', { 'data-draft': 'true', 'defaultValue': '' }),
     ...overrides,
   }
-  return { view: renderRoot(createElement(WorkbenchSection, props)), onOpenChange }
+  return {
+    view: renderRoot(createElement(WorkbenchSection, props)),
+    onOpenChange,
+  }
 }
 
 function toggleOf(view: RenderedRoot): HTMLButtonElement {
@@ -52,7 +57,7 @@ describe('header structure and ARIA', () => {
       headingId: 'clue-sources-heading',
       icon: createElement('span', { 'data-icon': 'source' }, 'I'),
       count: 12,
-      actions: createElement('button', { type: 'button', 'data-action': 'refresh' }, 'Refresh'),
+      actions: createElement('button', { 'type': 'button', 'data-action': 'refresh' }, 'Refresh'),
     })
     try {
       const root = view.container.querySelector<HTMLElement>('[data-workbench-section]')!
@@ -73,7 +78,8 @@ describe('header structure and ARIA', () => {
       expect(toggle.getAttribute('aria-controls')).toBe(body.id)
       expect(body.hidden).toBe(false)
       expect(body.querySelector('[data-draft]')).not.toBeNull()
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -89,13 +95,14 @@ describe('header structure and ARIA', () => {
       expect(toggle.tabIndex).toBe(0)
       act(() => { toggle.focus() })
       expect(document.activeElement).toBe(toggle)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
 
   it('keeps header actions outside the disclosure button and never collapses on their click', () => {
-    const action = createElement('button', { type: 'button', 'data-action': 'more' }, 'More')
+    const action = createElement('button', { 'type': 'button', 'data-action': 'more' }, 'More')
     const { view, onOpenChange } = mount({ actions: action })
     try {
       const toggle = toggleOf(view)
@@ -106,7 +113,8 @@ describe('header structure and ARIA', () => {
       act(() => { actionButton.click() })
       expect(onOpenChange).not.toHaveBeenCalled()
       expect(bodyOf(view).hidden).toBe(false)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -124,7 +132,7 @@ describe('controlled open state', () => {
         title: 'Clue sources',
         open: false,
         onOpenChange,
-        children: createElement('input', { 'data-draft': 'true', defaultValue: '' }),
+        children: createElement('input', { 'data-draft': 'true', 'defaultValue': '' }),
       }))
       expect(toggleOf(view).getAttribute('aria-expanded')).toBe('false')
       expect(view.container.querySelector('[data-workbench-section]')!.getAttribute('data-open')).toBe('false')
@@ -132,7 +140,8 @@ describe('controlled open state', () => {
 
       act(() => { toggleOf(view).click() })
       expect(onOpenChange).toHaveBeenLastCalledWith(true)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -147,7 +156,7 @@ describe('controlled open state', () => {
         title: 'Clue sources',
         open: false,
         onOpenChange: () => {},
-        children: createElement('input', { 'data-draft': 'true', defaultValue: '' }),
+        children: createElement('input', { 'data-draft': 'true', 'defaultValue': '' }),
       }))
       const collapsedInput = view.container.querySelector<HTMLInputElement>('[data-draft]')!
       expect(collapsedInput).toBe(input)
@@ -159,12 +168,13 @@ describe('controlled open state', () => {
         title: 'Clue sources',
         open: true,
         onOpenChange: () => {},
-        children: createElement('input', { 'data-draft': 'true', defaultValue: '' }),
+        children: createElement('input', { 'data-draft': 'true', 'defaultValue': '' }),
       }))
       expect(view.container.querySelector('[data-draft]')).toBe(input)
       expect(input.value).toBe('owner/repo')
       expect(bodyOf(view).hidden).toBe(false)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -180,9 +190,9 @@ describe('nested and compact variants', () => {
       // The body is still mounted (a compact section is a layout cap, not a
       // different mounting rule).
       expect(bodyOf(view).hidden).toBe(false)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
 })
-

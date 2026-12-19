@@ -1,3 +1,5 @@
+import type { JsonValue } from '../../types.ts'
+import type { GithubKind, GithubListScope, GithubStateFilter } from './ids.ts'
 /**
  * Explicit single-repository browse/search ranges and opaque cursors (S3).
  *
@@ -11,14 +13,12 @@
  * the old cursor is refused instead of continuing into another range, which is
  * what keeps a late page from a previous query out of the new result.
  */
-import { ClueError, type JsonValue } from '../../types.ts'
+import { ClueError } from '../../types.ts'
 import {
   GITHUB_DEFAULT_PAGE_LIMIT,
   GITHUB_LIST_STATES,
   GITHUB_MAX_PAGE_LIMIT,
-  type GithubKind,
-  type GithubListScope,
-  type GithubStateFilter,
+
 } from './ids.ts'
 import { parseGithubRepoRef } from './url.ts'
 
@@ -71,7 +71,9 @@ export function parseGithubScope(scope: JsonValue | undefined): GithubListScope 
     if (repo === undefined) {
       throw new ClueError('invalid-request', 'a GitHub scope must name one repository (owner/repo or a repository URL)')
     }
-    const rawState = scope.state === undefined ? 'open' : scope.state
+    const rawState = scope.state === undefined
+      ? 'open'
+      : scope.state
     if (!isStateFilter(rawState)) {
       throw new ClueError('invalid-request', 'a GitHub scope state must be "open", "closed" or "all"')
     }
@@ -93,7 +95,8 @@ export function parseGithubScope(scope: JsonValue | undefined): GithubListScope 
  * @param limit - requested page size.
  */
 export function pageLimitOf(limit: number | undefined): number {
-  if (limit === undefined) return GITHUB_DEFAULT_PAGE_LIMIT
+  if (limit === undefined)
+    return GITHUB_DEFAULT_PAGE_LIMIT
   if (!Number.isInteger(limit) || limit < 1) {
     throw new ClueError('invalid-request', 'a GitHub page limit must be a positive integer')
   }
@@ -134,7 +137,8 @@ export function decodeGithubCursor(cursor: string, expected: GithubCursorRange):
   let parsed: unknown
   try {
     parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', 'a GitHub pagination cursor is empty or unreadable')
   }
   if (

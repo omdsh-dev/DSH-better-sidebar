@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * Explorer breadcrumb folding in the real tree (VSCode "compact folders").
  *
@@ -15,13 +19,11 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 import { MAX_COMPACT_DEPTH } from '../../src/client/explorer/file-tree-compact.ts'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the copy is English.
@@ -49,7 +51,13 @@ vi.mock('../../src/client/shell/api.ts', () => ({
 
 /** A directory row; `compact` is the host's singleton mark. */
 function dir(path: string, compact = false): {
-  name: string; path: string; isDir: boolean; hidden: boolean; isSymlink: boolean; broken: boolean; compact?: boolean
+  name: string
+  path: string
+  isDir: boolean
+  hidden: boolean
+  isSymlink: boolean
+  broken: boolean
+  compact?: boolean
 } {
   const name = path.slice(path.lastIndexOf('/') + 1)
   return {
@@ -59,16 +67,30 @@ function dir(path: string, compact = false): {
     hidden: name.startsWith('.'),
     isSymlink: false,
     broken: false,
-    ...(compact ? { compact: true } : {}),
+    ...(compact
+      ? { compact: true }
+      : {}),
   }
 }
 
 /** A file row. */
 function file(path: string): {
-  name: string; path: string; isDir: boolean; hidden: boolean; isSymlink: boolean; broken: boolean
+  name: string
+  path: string
+  isDir: boolean
+  hidden: boolean
+  isSymlink: boolean
+  broken: boolean
 } {
   const name = path.slice(path.lastIndexOf('/') + 1)
-  return { name, path, isDir: false, hidden: name.startsWith('.'), isSymlink: false, broken: false }
+  return {
+    name,
+    path,
+    isDir: false,
+    hidden: name.startsWith('.'),
+    isSymlink: false,
+    broken: false,
+  }
 }
 
 /**
@@ -76,17 +98,44 @@ function file(path: string): {
  * chain is a singleton, so `a` folds all the way to `a/b/c`.
  */
 function levelOf(path: string): {
-  path: string; entries: unknown[]; truncated: boolean
+  path: string
+  entries: unknown[]
+  truncated: boolean
 } {
   switch (path) {
     case '/tmp':
-      return { path, entries: [dir('/tmp/a', true), file('/tmp/readme.md')], truncated: false }
+      return {
+        path,
+        entries: [
+          dir('/tmp/a', true),
+          file('/tmp/readme.md'),
+        ],
+        truncated: false,
+      }
     case '/tmp/a':
-      return { path, entries: [dir('/tmp/a/b', true)], truncated: false }
+      return {
+        path,
+        entries: [
+          dir('/tmp/a/b', true),
+        ],
+        truncated: false,
+      }
     case '/tmp/a/b':
-      return { path, entries: [dir('/tmp/a/b/c', true)], truncated: false }
+      return {
+        path,
+        entries: [
+          dir('/tmp/a/b/c', true),
+        ],
+        truncated: false,
+      }
     default:
-      return { path, entries: [file(`${path}/leaf.txt`)], truncated: false }
+      return {
+        path,
+        entries: [
+          file(`${path}/leaf.txt`),
+        ],
+        truncated: false,
+      }
   }
 }
 
@@ -124,7 +173,9 @@ function mountTree(expanded: string[] = [], exclude?: readonly string[]): Harnes
       onToggle: (path: string) => { toggled.push(path) },
       onOpenFile: () => {},
       onReferenceFile: () => {},
-      ...(patterns === undefined ? {} : { exclude: patterns }),
+      ...(patterns === undefined
+        ? {}
+        : { exclude: patterns }),
       refreshTick: 0,
       onUploadRequest: () => {},
       busy: false,
@@ -153,44 +204,61 @@ async function flush(): Promise<void> {
 
 /** The directory rows' rendered labels, in document order. */
 function rowLabels(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  return [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .map(row => row.textContent ?? '')
 }
 
 /** The row whose label is exactly `label`. */
 function rowByLabel(container: HTMLElement, label: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(candidate => (candidate.textContent ?? '').startsWith(label))
-  if (row === undefined) throw new Error(`no row "${label}" in ${JSON.stringify(rowLabels(container))}`)
+  if (row === undefined)
+    throw new Error(`no row "${label}" in ${JSON.stringify(rowLabels(container))}`)
   return row
 }
 
 /** One row by its rendered label (a folded row's label is the whole chain). */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .find(element => element.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`no row "${name}" in ${JSON.stringify(rowLabels(container))}`)
+  if (row === undefined)
+    throw new Error(`no row "${name}" in ${JSON.stringify(rowLabels(container))}`)
   return row
 }
 
 /** Right-click one row (the row menu addresses what the row's label names). */
 function openMenu(container: HTMLElement, name: string): void {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 30,
+  })
   act(() => { rowByName(container, name).dispatchEvent(event) })
 }
 
 /** Click one row-menu entry by its (English, locale-pinned) label. */
 function clickMenuitem(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
     .find(element => element.textContent === label)
-  if (item === undefined) throw new Error(`menuitem "${label}" not found`)
+  if (item === undefined)
+    throw new Error(`menuitem "${label}" not found`)
   act(() => { item.click() })
 }
 
 /** Set a controlled input's value the React way (native setter + input). */
 function setNativeValue(element: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-  if (setter === undefined) throw new Error('no native value setter')
+  if (setter === undefined)
+    throw new Error('no native value setter')
   setter.call(element, value)
   element.dispatchEvent(new Event('input', { bubbles: true }))
 }
@@ -220,17 +288,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('FileTree breadcrumb folding', () => {
+describe('fileTree breadcrumb folding', () => {
   it('collapses the entire visible parent chain from a nested directory menu', async () => {
     fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => path === '/tmp/a/b/c'
-        ? { path, entries: [dir('/tmp/a/b/c/nested'), file('/tmp/a/b/c/leaf.txt')], truncated: false }
+        ? {
+            path,
+            entries: [
+              dir('/tmp/a/b/c/nested'),
+              file('/tmp/a/b/c/leaf.txt'),
+            ],
+            truncated: false,
+          }
         : levelOf(path)),
     }))
     harness = mountTree(['/tmp/a', '/tmp/a/b', '/tmp/a/b/c'])
     await flush()
     openMenu(harness.container, 'nested')
-    const collapse = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const collapse = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ]
       .find(element => element.textContent === 'Collapse to parent')
     expect(collapse?.querySelector('svg[data-icon="dsw-icon-chevron-up-outline-regular"]')).not.toBeNull()
     expect(collapse?.querySelector('svg')?.getAttribute('width')).toBe('14')
@@ -244,16 +321,34 @@ describe('FileTree breadcrumb folding', () => {
 
   it('collapses only the immediate ordinary parent without changing siblings or descendants', async () => {
     const levels = {
-      '/tmp': [dir('/tmp/a'), dir('/tmp/sibling')],
-      '/tmp/a': [dir('/tmp/a/b'), file('/tmp/a/a.txt')],
-      '/tmp/a/b': [dir('/tmp/a/b/c'), file('/tmp/a/b/b.txt')],
-      '/tmp/a/b/c': [file('/tmp/a/b/c/leaf.txt')],
-      '/tmp/sibling': [file('/tmp/sibling/other.txt')],
+      '/tmp': [
+        dir('/tmp/a'),
+        dir('/tmp/sibling'),
+      ],
+      '/tmp/a': [
+        dir('/tmp/a/b'),
+        file('/tmp/a/a.txt'),
+      ],
+      '/tmp/a/b': [
+        dir('/tmp/a/b/c'),
+        file('/tmp/a/b/b.txt'),
+      ],
+      '/tmp/a/b/c': [
+        file('/tmp/a/b/c/leaf.txt'),
+      ],
+      '/tmp/sibling': [
+        file('/tmp/sibling/other.txt'),
+      ],
     } as Record<string, unknown[]>
     fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({ path, entries: levels[path] ?? [], truncated: false })),
     }))
-    const expanded = ['/tmp/a', '/tmp/a/b', '/tmp/a/b/c', '/tmp/sibling']
+    const expanded = [
+      '/tmp/a',
+      '/tmp/a/b',
+      '/tmp/a/b/c',
+      '/tmp/sibling',
+    ]
     harness = mountTree(expanded)
     await flush()
     openMenu(harness.container, 'c')
@@ -271,8 +366,11 @@ describe('FileTree breadcrumb folding', () => {
     await flush()
     for (const name of ['tmp', 'a/b/c', 'readme.md']) {
       openMenu(harness.container, name)
-      expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent))
-        .not.toContain('Collapse to parent')
+      expect([
+        ...document.querySelectorAll('[role="menuitem"]'),
+      ].map(item => item.textContent))
+        .not
+        .toContain('Collapse to parent')
     }
   })
 
@@ -287,7 +385,12 @@ describe('FileTree breadcrumb folding', () => {
     expect(labels.filter(label => /^a\/?b?\/?c?/.test(label))).toHaveLength(1)
     // The collapsed links' levels were loaded ahead of any expansion: without
     // them the label would grow a segment per click.
-    expect(requestedPaths().sort()).toEqual(['/tmp', '/tmp/a', '/tmp/a/b', '/tmp/a/b/c'].sort())
+    expect(requestedPaths().sort()).toEqual([
+      '/tmp',
+      '/tmp/a',
+      '/tmp/a/b',
+      '/tmp/a/b/c',
+    ].sort())
     // The sibling file is untouched by the fold.
     expect(harness.container.textContent).toContain('readme.md')
   })
@@ -302,13 +405,21 @@ describe('FileTree breadcrumb folding', () => {
     const linkAt = (index: number): string => index === 0
       ? '/tmp'
       : `/tmp/${Array.from({ length: index }, (_, step) => `l${step + 1}`).join('/')}`
-    const depthOf = (path: string): number => path === '/tmp' ? 0 : path.split('/').length - 2
+    const depthOf = (path: string): number => path === '/tmp'
+      ? 0
+      : path.split('/').length - 2
     fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map((path) => {
         const depth = depthOf(path)
         return {
           path,
-          entries: depth < DEPTH ? [dir(linkAt(depth + 1), true)] : [file(`${path}/leaf.txt`)],
+          entries: depth < DEPTH
+            ? [
+                dir(linkAt(depth + 1), true),
+              ]
+            : [
+                file(`${path}/leaf.txt`),
+              ],
           truncated: false,
         }
       }),

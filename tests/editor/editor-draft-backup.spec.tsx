@@ -1,3 +1,8 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import { undo } from '@codemirror/commands'
+import { EditorView } from '@codemirror/view'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Durable draft backups (src/client/editor-draft-backup.ts).
  *
@@ -14,18 +19,6 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { undo } from '@codemirror/commands'
-import { EditorView } from '@codemirror/view'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { SidebarApiError } from '../../src/client/shell/api.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
-import { createBetterSidebarService } from '../../src/client/service.ts'
-import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
-import { registerNativeSurface } from '../../src/client/native/index.ts'
 import {
   DRAFT_BACKUP_CHARS,
   DRAFT_BACKUP_LIMIT,
@@ -36,6 +29,13 @@ import {
   registerDraftSource,
   scheduleDraftBackup,
 } from '../../src/client/editor/editor-draft-backup.ts'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
+import { registerNativeSurface } from '../../src/client/native/index.ts'
+import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { SidebarApiError } from '../../src/client/shell/api.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -78,7 +78,8 @@ function viewerProps(overrides: Partial<FileViewerProps> = {}): FileViewerProps 
 /** The save button of the viewer's own toolbar (no host hoisting here). */
 function saveButton(container: HTMLDivElement): HTMLButtonElement {
   const button = container.querySelector('button[aria-label="Save"], button[aria-label="保存"]')
-  if (button === null) throw new Error('save button not found')
+  if (button === null)
+    throw new Error('save button not found')
   return button as HTMLButtonElement
 }
 
@@ -89,20 +90,28 @@ function click(element: HTMLElement): void {
 /** The editor's live CodeMirror view (the real document, draft included). */
 function viewOf(container: HTMLElement): EditorView {
   const host = container.querySelector('.cm-editor')
-  const view = host === null ? null : EditorView.findFromDOM(host as HTMLElement)
-  if (view === null) throw new Error('the mounted editor has no CodeMirror view')
+  const view = host === null
+    ? null
+    : EditorView.findFromDOM(host as HTMLElement)
+  if (view === null)
+    throw new Error('the mounted editor has no CodeMirror view')
   return view
 }
 
 /** Type through CodeMirror's own doc-change path (a keystroke). */
 function typeText(container: HTMLElement, text: string): void {
-  act(() => { viewOf(container).dispatch({ changes: { from: 0, insert: text } }) })
+  act(() => {
+    viewOf(container).dispatch({
+      changes: { from: 0, insert: text },
+    })
+  })
 }
 
 function reloadButton(container: HTMLElement): HTMLButtonElement {
   const button = Array.from(container.querySelectorAll('button'))
     .find(candidate => candidate.textContent === 'Reload from disk')
-  if (button === undefined) throw new Error('the conflict banner has no reload button')
+  if (button === undefined)
+    throw new Error('the conflict banner has no reload button')
   return button as HTMLButtonElement
 }
 
@@ -137,7 +146,8 @@ function storedKeys(): string[] {
   const keys: string[] = []
   for (let index = 0; index < localStorage.length; index += 1) {
     const key = localStorage.key(index)
-    if (key !== null && key.startsWith('dsh-better-sidebar:draft:')) keys.push(key)
+    if (key !== null && key.startsWith('dsh-better-sidebar:draft:'))
+      keys.push(key)
   }
   return keys
 }
@@ -157,7 +167,8 @@ describe('editor-draft-backup store', () => {
       // The flush reads the LIVE document, so the throttled write carries the
       // latest text, not the text at schedule time.
       expect(readDraftBackup('s1', '/p/a.ts', 'disk')).toBe('second edit')
-    } finally {
+    }
+    finally {
       release()
     }
   })
@@ -166,12 +177,12 @@ describe('editor-draft-backup store', () => {
     vi.useFakeTimers()
     const total = DRAFT_BACKUP_LIMIT + 1
     for (let index = 0; index < total; index += 1) {
-      seedDraft('s' + index, '/p/a.ts', 'draft ' + index)
+      seedDraft(`s${index}`, '/p/a.ts', `draft ${index}`)
       vi.advanceTimersByTime(1)
     }
     expect(storedKeys()).toHaveLength(DRAFT_BACKUP_LIMIT)
     expect(readDraftBackup('s0', '/p/a.ts', 'disk'), 'the oldest draft was evicted').toBeNull()
-    expect(readDraftBackup('s' + (total - 1), '/p/a.ts', 'disk'), 'the newest draft was kept').toBe('draft ' + (total - 1))
+    expect(readDraftBackup(`s${total - 1}`, '/p/a.ts', 'disk'), 'the newest draft was kept').toBe(`draft ${total - 1}`)
   })
 
   it('skips a draft larger than the per-entry budget instead of evicting the whole store', () => {
@@ -209,7 +220,7 @@ describe('editor-draft-backup store', () => {
   })
 })
 
-describe('TextEditor draft restore', () => {
+describe('textEditor draft restore', () => {
   it('offers a stored draft back and saves it as the document', async () => {
     seedDraft('s1', '/p/a.ts', 'const restored = 2\n')
     const confirmSpy = vi.fn().mockReturnValue(true)
@@ -224,7 +235,8 @@ describe('TextEditor draft restore', () => {
       expect(fsWrite.mock.calls[0]![2]).toBe('const restored = 2\n')
       // Saving ends the draft: a later open must not offer it back.
       expect(readDraftBackup('s1', '/p/a.ts', 'const a = 1\n')).toBeNull()
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -240,7 +252,8 @@ describe('TextEditor draft restore', () => {
       await act(async () => { await Promise.resolve() })
       expect(fsWrite.mock.calls[0]![2]).toBe('const a = 1\n')
       expect(readDraftBackup('s1', '/p/a.ts', 'const a = 1\n')).toBeNull()
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -258,7 +271,8 @@ describe('TextEditor draft restore', () => {
     try {
       expect(confirmSpy).not.toHaveBeenCalled()
       expect(storedKeys()).toHaveLength(0)
-    } finally {
+    }
+    finally {
       reopened.unmount()
     }
   })
@@ -269,13 +283,14 @@ describe('TextEditor draft restore', () => {
     const mounted = renderRoot(createElement(TextEditor, viewerProps()))
     try {
       expect(confirmSpy).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
 })
 
-describe('TextEditor draft restore: the mtime the draft was typed against', () => {
+describe('textEditor draft restore: the mtime the draft was typed against', () => {
   /** The newer revision a reopen loads: another writer moved the file on. */
   const newer = { content: 'rewritten elsewhere\n', mtimeMs: 2000 }
   const refusedByHost = new SidebarApiError('fs-conflict', 'changed on disk')
@@ -293,7 +308,8 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
       expect(fsWrite).toHaveBeenCalledTimes(1)
       expect(fsWrite.mock.calls[0]![2]).toBe('draft base\n')
       expect(fsWrite.mock.calls[0]![3]).toBe(1000)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -301,11 +317,18 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
   it('takes the conflict path when the host refuses it: the draft stays, and the banner does not resolve in place', async () => {
     // The host's own rule: only the file's current mtime passes.
     fsWrite.mockImplementation((_scope: unknown, _path: unknown, _text: unknown, expected: unknown) => (
-      expected === newer.mtimeMs ? Promise.resolve({ ok: true, mtimeMs: 3000 }) : Promise.reject(refusedByHost)
+      expected === newer.mtimeMs
+        ? Promise.resolve({ ok: true, mtimeMs: 3000 })
+        : Promise.reject(refusedByHost)
     ))
     // The disk equals what this mount loaded, which is exactly what must not
     // read as "only the mtime moved": the draft was typed on other bytes.
-    fsRead.mockResolvedValue({ kind: 'text', content: newer.content, size: newer.content.length, mtimeMs: newer.mtimeMs })
+    fsRead.mockResolvedValue({
+      kind: 'text',
+      content: newer.content,
+      size: newer.content.length,
+      mtimeMs: newer.mtimeMs,
+    })
     leaveDraftAt1000()
     const onReload = vi.fn()
     const mounted = renderRoot(createElement(TextEditor, viewerProps({ ...newer, onReload })))
@@ -321,7 +344,8 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
       click(saveButton(mounted.container))
       await settle()
       expect(fsWrite.mock.calls[1]![3], 'the probe did not move the baseline').toBe(1000)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -337,7 +361,8 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
       await settle()
       expect(fsWrite.mock.calls[0]![2]).toBe('more draft base\n')
       expect(fsWrite.mock.calls[0]![3]).toBe(1000)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -350,7 +375,8 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
       await settle()
       expect(fsWrite.mock.calls[0]![2]).toBe('older entry\n')
       expect(fsWrite.mock.calls[0]![3]).toBe(newer.mtimeMs)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -364,7 +390,12 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
       click(saveButton(mounted.container))
       await settle()
       expect(fsWrite.mock.calls[0]![3]).toBe(1000)
-      fsRead.mockResolvedValue({ kind: 'text', content: 'base\n', size: 5, mtimeMs: 3000 })
+      fsRead.mockResolvedValue({
+        kind: 'text',
+        content: 'base\n',
+        size: 5,
+        mtimeMs: 3000,
+      })
       click(reloadButton(mounted.container))
       await settle()
       expect(onReload).not.toHaveBeenCalled()
@@ -372,7 +403,8 @@ describe('TextEditor draft restore: the mtime the draft was typed against', () =
       click(saveButton(mounted.container))
       await settle()
       expect(fsWrite.mock.calls[1]![3]).toBe(3000)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -384,10 +416,16 @@ describe('native tab close', () => {
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Files', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      component: () => null,
+    })
     const records = createNativeTabRecords()
     let closeHandler: (() => void) | undefined
-    const tabsRegistry = { register: () => () => {} }
+    const tabsRegistry = {
+      register: () => () => {},
+    }
     const closeHost = {
       registerCloseHandler: (_kind: string, handler: () => void) => {
         closeHandler = handler
@@ -396,8 +434,17 @@ describe('native tab close', () => {
     }
     const ctx = {
       inject: (_deps: readonly string[], callback: (injected: { get: (name: string) => unknown }) => (() => void) | void) => {
-        const teardown = callback({ get: (name: string) => (name === 'sidebarRight' ? closeHost : tabsRegistry) })
-        return { dispose: () => { if (typeof teardown === 'function') teardown() } }
+        const teardown = callback({
+          get: (name: string) => (name === 'sidebarRight'
+            ? closeHost
+            : tabsRegistry),
+        })
+        return {
+          dispose: () => {
+            if (typeof teardown === 'function')
+              teardown()
+          },
+        }
       },
       get: () => tabsRegistry,
       slots: {
@@ -405,7 +452,12 @@ describe('native tab close', () => {
         register: () => () => {},
       },
     }
-    const dispose = registerNativeSurface({ ctx: ctx as never, store, service, records })
+    const dispose = registerNativeSurface({
+      ctx: ctx as never,
+      store,
+      service,
+      records,
+    })
     const release = registerDraftSource('s1', '/work/a.ts', () => 'typed just now')
     try {
       expect(closeHandler, 'the editor kind registered a close handler').toBeTypeOf('function')
@@ -414,7 +466,8 @@ describe('native tab close', () => {
       expect(readDraftBackup('s1', '/work/a.ts', 'disk')).toBeNull()
       closeHandler?.()
       expect(readDraftBackup('s1', '/work/a.ts', 'disk')).toBe('typed just now')
-    } finally {
+    }
+    finally {
       release()
       dispose()
     }

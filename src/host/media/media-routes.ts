@@ -8,10 +8,12 @@
  * single route handler.
  */
 import type { Context, SidebarSessionEvent } from '../../shared/context-types.ts'
-import { foldSessionMedia, type MediaListValue, type SessionMediaItem } from '../../shared/session-media.ts'
+import type { MediaListValue, SessionMediaItem } from '../../shared/session-media.ts'
+import type { MediaCaches } from './media-cache.ts'
+import { foldSessionMedia } from '../../shared/session-media.ts'
 import { readPersistedSessionOf } from '../session-store.ts'
 import { requireString } from '../wire.ts'
-import { createMediaCaches, type MediaCaches } from './media-cache.ts'
+import { createMediaCaches } from './media-cache.ts'
 
 /** Newest events one fold reads; a pathological log is trimmed rather than refused. */
 const MAX_EVENTS = 200_000
@@ -32,7 +34,8 @@ interface FoldedCatalogue {
  */
 async function sessionEvents(ctx: Context, sessionId: string): Promise<readonly SidebarSessionEvent[]> {
   const live = ctx.sessions.get(sessionId)
-  if (live !== undefined) return live.snapshotEvents()
+  if (live !== undefined)
+    return live.snapshotEvents()
   return (await readPersistedSessionOf(ctx, sessionId))?.events ?? []
 }
 
@@ -55,9 +58,12 @@ async function catalogueOf(
 ): Promise<readonly SessionMediaItem[]> {
   const seq = ctx.sessions.get(sessionId)?.seq
   const cached = caches.catalogue.get(sessionId) as FoldedCatalogue | undefined
-  if (cached !== undefined && cached.seq === seq) return cached.rows
+  if (cached !== undefined && cached.seq === seq)
+    return cached.rows
   const events = await sessionEvents(ctx, sessionId)
-  const recent = events.length > MAX_EVENTS ? events.slice(events.length - MAX_EVENTS) : events
+  const recent = events.length > MAX_EVENTS
+    ? events.slice(events.length - MAX_EVENTS)
+    : events
   const rows = foldSessionMedia(recent)
   caches.catalogue.set(sessionId, { seq, rows })
   return rows
@@ -79,7 +85,9 @@ export function buildMediaApi(
     'media.list': async (payload) => {
       const sessionId = requireString(payload, 'sessionId')
       const rows = await catalogueOf(ctx, caches, sessionId)
-      return { rows: [...rows] }
+      return {
+        rows: [...rows],
+      }
     },
   }
 }

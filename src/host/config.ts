@@ -14,10 +14,11 @@
  * @module dsh-better-sidebar/config
  */
 
+import type { SidebarPrefs } from '../shared/prefs-shared.ts'
 import z from '@deepseek-ai/schemastery'
 import {
   EXPLORER_EXCLUDE_DEFAULTS,
-  type SidebarPrefs,
+
 } from '../shared/prefs-shared.ts'
 
 export {
@@ -31,12 +32,14 @@ export {
 export interface SidebarConfig {
   /** Explorer row bound of one level. */
   listLimit?: number
-  /** Budget of ONE side-thread creation, milliseconds.
+  /**
+   * Budget of ONE side-thread creation, milliseconds.
    *
    *  Creating a thread seeds it with the parent's whole log, so a large parent
    *  makes this expensive and the old hard-coded 15 s aborted a legitimate
    *  creation ("thread creation failed: The operation was aborted due to
-   *  timeout"). A deployment raises it when its histories are large. */
+   *  timeout"). A deployment raises it when its histories are large.
+   */
   createTimeoutMs?: number
 }
 
@@ -101,7 +104,10 @@ export const PrefsSchema: z<SidebarPrefs> = z.object({
   autoOpenSubagent: z.boolean().default(true),
   autoOpenJobs: z.boolean().default(true),
   autoCollapseAfterIdle: z.boolean().default(false),
-  tasksViewMode: z.union([z.const('graph'), z.const('tree')]).default('graph'),
+  tasksViewMode: z.union([
+    z.const('graph'),
+    z.const('tree'),
+  ]).default('graph'),
   tasksAutoFoldSettled: z.boolean().default(true),
   tasksAutoFoldBranches: z.boolean().default(true),
   tasksAutoFoldIdle: z.boolean().default(true),
@@ -137,7 +143,10 @@ export const PrefsSchema: z<SidebarPrefs> = z.object({
   guideRows: z.number().step(1).min(1).default(6),
   guideOrder: z.array(z.string()).default([]),
   guideHidden: z.dict(z.boolean()).default({}),
-  guideAlign: z.union([z.const('center'), z.const('top')]).default('center'),
+  guideAlign: z.union([
+    z.const('center'),
+    z.const('top'),
+  ]).default('center'),
   guideTakeover: z.boolean().default(true),
 })
 
@@ -164,7 +173,10 @@ export const PrefsSchema: z<SidebarPrefs> = z.object({
 // be collected — calling it for its side effect leaves every field non-volatile
 // and the settings service then reports "no volatile fields" for the row.
 const volatilePrefs = Object.fromEntries(
-  Object.entries(PrefsSchema.dict ?? {}).map(([key, field]) => [key, field.volatile()]),
+  Object.entries(PrefsSchema.dict ?? {}).map(([key, field]) => [
+    key,
+    field.volatile(),
+  ]),
 )
 
 /**

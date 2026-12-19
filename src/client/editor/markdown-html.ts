@@ -19,8 +19,8 @@
  * way GitHub's linear HTML output nests.
  */
 
-import { CLOSE_FENCE_RE, OPEN_FENCE_RE, fenceInfo } from './mermaid-blocks.ts'
 import { maskCodeRegions } from './markdown-code.ts'
+import { CLOSE_FENCE_RE, fenceInfo, OPEN_FENCE_RE } from './mermaid-blocks.ts'
 
 /** A run of raw HTML lines lifted out of the markdown stream. */
 export interface HtmlSegment {
@@ -44,10 +44,12 @@ export interface AnalyzedMarkdownHtml {
   hasBlockHtml: boolean
   /** True when the source contains any tag-like text (block OR inline). */
   hasInlineHtml: boolean
-  /** Every reference definition found in the markdown runs (`[label]: dest`
+  /**
+   * Every reference definition found in the markdown runs (`[label]: dest`
    *  lines), joined — appended to each markdown run so `[text][id]` keeps
    *  resolving across the lifted HTML runs (first-match wins makes the
-   *  appended copy inert inside runs that already define it). */
+   *  appended copy inert inside runs that already define it).
+   */
   referenceDefinitions: string
 }
 
@@ -58,30 +60,98 @@ export interface AnalyzedMarkdownHtml {
  * the idiomatic first child of a `<details>` run in GitHub-flavored READMEs.
  */
 export const HTML_BLOCK_TAGS: ReadonlySet<string> = new Set([
-  'address', 'article', 'aside', 'base', 'basefont', 'blockquote', 'body',
-  'caption', 'center', 'col', 'colgroup', 'dd', 'details', 'dialog', 'dir',
-  'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
-  'frame', 'frameset', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header',
-  'hr', 'html', 'legend', 'li', 'link', 'main', 'menu', 'menuitem', 'nav',
-  'noframes', 'ol', 'optgroup', 'option', 'p', 'param', 'picture', 'pre',
-  'section', 'source', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th',
-  'thead', 'title', 'tr', 'track', 'ul', 'video',
+  'address',
+  'article',
+  'aside',
+  'base',
+  'basefont',
+  'blockquote',
+  'body',
+  'caption',
+  'center',
+  'col',
+  'colgroup',
+  'dd',
+  'details',
+  'dialog',
+  'dir',
+  'div',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'frame',
+  'frameset',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'header',
+  'hr',
+  'html',
+  'legend',
+  'li',
+  'link',
+  'main',
+  'menu',
+  'menuitem',
+  'nav',
+  'noframes',
+  'ol',
+  'optgroup',
+  'option',
+  'p',
+  'param',
+  'picture',
+  'pre',
+  'section',
+  'source',
+  'summary',
+  'table',
+  'tbody',
+  'td',
+  'tfoot',
+  'th',
+  'thead',
+  'title',
+  'tr',
+  'track',
+  'ul',
+  'video',
 ])
 
 /** HTML void elements — never pushed on the balance stack. */
 const VOID_TAGS: ReadonlySet<string> = new Set([
-  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
-  'param', 'source', 'track', 'wbr',
+  'area',
+  'base',
+  'br',
+  'col',
+  'embed',
+  'hr',
+  'img',
+  'input',
+  'link',
+  'meta',
+  'param',
+  'source',
+  'track',
+  'wbr',
 ])
 
 /** A block-tag line start: indent + `<` or `</` + tag name + space/`/`/`>`. */
-const HTML_BLOCK_START_RE = /^ {0,3}<\/?([a-zA-Z][a-zA-Z0-9-]*)[\s/>]/
+const HTML_BLOCK_START_RE = /^ {0,3}<\/?([a-z][a-z0-9-]*)[\s/>]/i
 
 /** A comment-open line start (CommonMark type 2). */
 const COMMENT_START_RE = /^ {0,3}<!--/
 
 /** Tag-like text anywhere — the cheap gate for the inline pass. */
-const TAGLIKE_RE = /<\/?[a-zA-Z][a-zA-Z0-9-]*[\s/>]/
+const TAGLIKE_RE = /<\/?[a-z][a-z0-9-]*[\s/>]/i
 
 /** One HTML tag token (open/close/void) in a lifted HTML run. */
 interface HtmlToken {
@@ -100,7 +170,7 @@ interface CommentRange {
 }
 
 /** A full tag match including its `>` (token regex; quotes guard `>` inside attrs). */
-const TAG_TOKEN_RE = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
+const TAG_TOKEN_RE = /<(\/?)([a-z][a-z0-9-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/gi
 const COMMENT_RE = /<!--[\s\S]*?-->/g
 
 /**
@@ -114,18 +184,24 @@ function tokenizeHtml(source: string): HtmlToken[] {
     comments.push({ start: match.index, end: match.index + match[0].length })
   }
   const inComment = (index: number): boolean =>
-    comments.some((range) => index >= range.start && index < range.end)
+    comments.some(range => index >= range.start && index < range.end)
   const tokens: HtmlToken[] = []
   for (const match of source.matchAll(TAG_TOKEN_RE)) {
-    if (inComment(match.index)) continue
+    if (inComment(match.index))
+      continue
     const closing = match[1] === '/'
     const tag = match[2]!.toLowerCase()
     let attrs = match[3] ?? ''
     // Self-closing syntax (`<div/>`) behaves as void regardless of the name.
     const selfClosing = /\/\s*$/.test(attrs)
-    if (selfClosing) attrs = attrs.replace(/\/\s*$/, '')
+    if (selfClosing)
+      attrs = attrs.replace(/\/\s*$/, '')
     tokens.push({
-      kind: closing ? 'close' : selfClosing || VOID_TAGS.has(tag) ? 'void' : 'open',
+      kind: closing
+        ? 'close'
+        : selfClosing || VOID_TAGS.has(tag)
+          ? 'void'
+          : 'open',
       tag,
       attrs,
       start: match.index,
@@ -136,10 +212,10 @@ function tokenizeHtml(source: string): HtmlToken[] {
 }
 
 /** One structural piece of a lifted HTML run, in document order. */
-export type HtmlPart =
-  | { kind: 'html'; html: string }
-  | { kind: 'open'; tag: string; attrs: string }
-  | { kind: 'close'; tag: string }
+export type HtmlPart
+  = | { kind: 'html', html: string }
+    | { kind: 'open', tag: string, attrs: string }
+    | { kind: 'close', tag: string }
 
 /** The run's structure relative to the surrounding document nesting. */
 export interface HtmlSegmentShape {
@@ -161,7 +237,8 @@ export function analyzeHtmlSegment(source: string): HtmlSegmentShape {
 
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!
-    if (token.kind === 'void') continue
+    if (token.kind === 'void')
+      continue
     if (token.kind === 'open') {
       stack.push({ token })
       continue
@@ -179,23 +256,39 @@ export function analyzeHtmlSegment(source: string): HtmlSegmentShape {
   }
 
   // Structural tokens in source order: unmatched closes + surviving opens.
-  const structural: Array<{ token: HtmlToken; kind: 'open' | 'close' }> = []
+  const structural: Array<{ token: HtmlToken, kind: 'open' | 'close' }> = []
   for (const token of unmatchedCloses) structural.push({ token, kind: 'close' })
   for (const entry of stack) structural.push({ token: entry.token, kind: 'open' })
   structural.sort((a, b) => a.token.start - b.token.start)
 
-  if (structural.length === 0) return { parts: [{ kind: 'html', html: source }] }
+  if (structural.length === 0) {
+    return {
+      parts: [
+        { kind: 'html', html: source },
+      ],
+    }
+  }
 
   const parts: HtmlPart[] = []
   let cursor = 0
   for (const { token, kind } of structural) {
-    if (token.start > cursor) parts.push({ kind: 'html', html: source.slice(cursor, token.start) })
+    if (token.start > cursor) {
+      parts.push({
+        kind: 'html',
+        html: source.slice(cursor, token.start),
+      })
+    }
     parts.push(kind === 'open'
       ? { kind: 'open', tag: token.tag, attrs: token.attrs }
       : { kind: 'close', tag: token.tag })
     cursor = token.end
   }
-  if (cursor < source.length) parts.push({ kind: 'html', html: source.slice(cursor) })
+  if (cursor < source.length) {
+    parts.push({
+      kind: 'html',
+      html: source.slice(cursor),
+    })
+  }
   return { parts }
 }
 
@@ -206,13 +299,14 @@ export function analyzeHtmlSegment(source: string): HtmlSegmentShape {
  * semantics the preview needs); everything else stays byte-identical.
  */
 export function splitHtmlBlocks(text: string): MdHtmlSegment[] {
-  if (text === '') return []
+  if (text === '')
+    return []
   const lines = text.split('\n')
   const segments: MdHtmlSegment[] = []
   let markdown: string[] = []
   let html: string[] = []
   /** Fence state: the char + length of the currently open fence, if any. */
-  let openFence: { char: string; length: number } | null = null
+  let openFence: { char: string, length: number } | null = null
   /** Comment state: an HTML comment run ends at the line containing `-->`. */
   let inComment = false
   /** True while accumulating a blank-line-terminated HTML run. */
@@ -221,13 +315,21 @@ export function splitHtmlBlocks(text: string): MdHtmlSegment[] {
   const flushMarkdown = (): void => {
     // Separator blank lines around HTML runs carry no markdown semantics.
     while (markdown.length > 0 && isBlank(markdown[markdown.length - 1] ?? '')) markdown.pop()
-    if (markdown.length === 0) return
-    segments.push({ kind: 'markdown', text: markdown.join('\n') })
+    if (markdown.length === 0)
+      return
+    segments.push({
+      kind: 'markdown',
+      text: markdown.join('\n'),
+    })
     markdown = []
   }
   const flushHtml = (): void => {
-    if (html.length === 0) return
-    segments.push({ kind: 'html', text: html.join('\n') })
+    if (html.length === 0)
+      return
+    segments.push({
+      kind: 'html',
+      text: html.join('\n'),
+    })
     html = []
     inHtmlRun = false
     inComment = false
@@ -254,7 +356,10 @@ export function splitHtmlBlocks(text: string): MdHtmlSegment[] {
       const rest = line.slice(fenceMatch.index + fenceMatch[0].length)
       const info = fenceInfo(rest, fence)
       if (info !== null) {
-        openFence = { char: fence.charAt(0), length: fence.length }
+        openFence = {
+          char: fence.charAt(0),
+          length: fence.length,
+        }
         markdown.push(line)
         continue
       }
@@ -265,7 +370,8 @@ export function splitHtmlBlocks(text: string): MdHtmlSegment[] {
 
     if (inComment) {
       html.push(line)
-      if (line.includes('-->')) flushHtml()
+      if (line.includes('-->'))
+        flushHtml()
       continue
     }
     if (inHtmlRun) {
@@ -281,7 +387,8 @@ export function splitHtmlBlocks(text: string): MdHtmlSegment[] {
       flushMarkdown()
       html.push(line)
       inComment = true
-      if (line.includes('-->')) flushHtml()
+      if (line.includes('-->'))
+        flushHtml()
       continue
     }
     const htmlMatch = HTML_BLOCK_START_RE.exec(line)
@@ -294,7 +401,8 @@ export function splitHtmlBlocks(text: string): MdHtmlSegment[] {
     }
     // Blank lines only survive inside a markdown run (paragraph separators);
     // at a run boundary they are separators and are dropped.
-    if (isBlank(line) && markdown.length === 0) continue
+    if (isBlank(line) && markdown.length === 0)
+      continue
     markdown.push(line)
   }
   flushMarkdown()
@@ -317,10 +425,12 @@ const REFERENCE_DEF_RE = /^ {0,3}\[((?:[^\][]|\[[^\]]*\])*)\]:\s*(?:<([^<>]*)>|(
 export function collectReferenceDefinitions(segments: readonly MdHtmlSegment[]): string {
   const defs: string[] = []
   for (const segment of segments) {
-    if (segment.kind !== 'markdown') continue
+    if (segment.kind !== 'markdown')
+      continue
     const { masked, restore } = maskCodeRegions(segment.text)
     for (const line of masked.split('\n')) {
-      if (REFERENCE_DEF_RE.test(line)) defs.push(restore(line))
+      if (REFERENCE_DEF_RE.test(line))
+        defs.push(restore(line))
     }
   }
   return defs.join('\n')
@@ -336,7 +446,7 @@ export function analyzeMarkdownHtml(text: string): AnalyzedMarkdownHtml {
   const segments = splitHtmlBlocks(text)
   return {
     segments,
-    hasBlockHtml: segments.some((segment) => segment.kind === 'html'),
+    hasBlockHtml: segments.some(segment => segment.kind === 'html'),
     hasInlineHtml: TAGLIKE_RE.test(text),
     referenceDefinitions: collectReferenceDefinitions(segments),
   }

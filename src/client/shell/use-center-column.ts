@@ -1,5 +1,5 @@
 /**
- * Center-column tracking (extracted from Sidebar.tsx, behavior identical):
+ * Center-column tracking (extracted from sidebar.tsx, behavior identical):
  * the bottom workbench spans ONLY the app shell's center column ("squeezes
  * the agent output area") — it starts at the app sidebar's right edge and
  * ends at the details column's left edge. Measured directly from the
@@ -24,8 +24,10 @@ import { resolveCenterColumn } from './center-column.ts'
 export function useCenterColumn(
   /** The bottom panel element: measureCenter writes its edges directly. */
   bottomRef: { readonly current: HTMLDivElement | null },
-  /** Opening the bottom panel measures immediately without tearing down or
-   *  recreating the observers; a closed panel skips layout measurements. */
+  /**
+   * Opening the bottom panel measures immediately without tearing down or
+   *  recreating the observers; a closed panel skips layout measurements.
+   */
   bottomOpen: boolean | undefined,
 ) {
   const centerRectRef = useRef({ left: 0, right: 0 })
@@ -40,9 +42,11 @@ export function useCenterColumn(
   const bottomOpenRef = useRef(Boolean(bottomOpen))
   bottomOpenRef.current = Boolean(bottomOpen)
   const measureCenter = useCallback((): void => {
-    if (draggingRef.current) return
+    if (draggingRef.current)
+      return
     const col = centerColRef.current
-    if (col === null) return
+    if (col === null)
+      return
     if (!col.isConnected) {
       // The observed column was detached (HMR re-render swapped the node
       // in place): its rect is stale garbage. Drop the ref — the locate
@@ -63,30 +67,34 @@ export function useCenterColumn(
       bottom.style.setProperty('left', `${rect.left}px`)
       bottom.style.setProperty('right', `${window.innerWidth - rect.right}px`)
     }
-    setCenterMeasured(prev => (prev ? prev : true))
+    setCenterMeasured(prev => (prev || true))
   }, [bottomRef])
   // Opening the bottom panel measures immediately without tearing down or
   // recreating the ResizeObserver and MutationObservers.
   useEffect(() => {
-    if (bottomOpen) measureCenter()
+    if (bottomOpen)
+      measureCenter()
   }, [bottomOpen, measureCenter])
   useEffect(() => {
     let disposed = false
     let observer: ResizeObserver | undefined
     let settleTimer: number | undefined
     const clearSettle = (): void => {
-      if (settleTimer === undefined) return
+      if (settleTimer === undefined)
+        return
       window.clearTimeout(settleTimer)
       settleTimer = undefined
     }
     const onCenterResize = (): void => {
-      if (!bottomOpenRef.current) return
+      if (!bottomOpenRef.current)
+        return
       const col = centerColRef.current
       if (col !== null && col.closest('[data-animating]') !== null) {
         clearSettle()
         settleTimer = window.setTimeout(() => {
           settleTimer = undefined
-          if (!disposed && bottomOpenRef.current) measureCenter()
+          if (!disposed && bottomOpenRef.current)
+            measureCenter()
         }, 300)
         return
       }
@@ -104,7 +112,8 @@ export function useCenterColumn(
     // strand the panel at the zero-size fallback forever (observed: a 1px
     // sliver at the viewport's left edge).
     const locate = (): void => {
-      if (disposed) return
+      if (disposed)
+        return
       // Hot path (#403): streaming output mutates #root at token cadence.
       // Reuse a still-connected center column and only query after boot/HMR
       // detached the cached node.
@@ -145,7 +154,8 @@ export function useCenterColumn(
         observer?.disconnect()
         observer = new ResizeObserver(onCenterResize)
         observer.observe(col)
-        if (bottomOpenRef.current) measureCenter()
+        if (bottomOpenRef.current)
+          measureCenter()
       }
     }
     // Last-resort safety net (issue #248): the slow re-locate runs ONLY while
@@ -162,12 +172,14 @@ export function useCenterColumn(
     // Timeout under this tsconfig.
     let retry: number | undefined
     const stopRetry = (): void => {
-      if (retry === undefined) return
+      if (retry === undefined)
+        return
       window.clearInterval(retry)
       retry = undefined
     }
     const startRetry = (): void => {
-      if (retry !== undefined) return
+      if (retry !== undefined)
+        return
       retry = window.setInterval(locate, 1500)
     }
     locate()
@@ -175,14 +187,16 @@ export function useCenterColumn(
     // cadence (streaming turns), and locate() itself must stay cheap.
     let locateFrame: number | null = null
     const scheduleLocate = (): void => {
-      if (locateFrame !== null) return
+      if (locateFrame !== null)
+        return
       // Mid-drag every frame writes --dsh-sidebar-* on <html>'s style
       // attribute, which is the mutation this watcher observes — relocating
       // per drag frame is pointless (the center column node cannot change
       // while the pointer is captured) and adds locator work to every
       // frame's budget (#315). The slow safety net still covers any node
       // swap that somehow lands mid-drag.
-      if (draggingRef.current) return
+      if (draggingRef.current)
+        return
       locateFrame = requestAnimationFrame(() => {
         locateFrame = null
         locate()
@@ -190,7 +204,8 @@ export function useCenterColumn(
     }
     const watcher = new MutationObserver(scheduleLocate)
     const root = document.getElementById('root')
-    if (root !== null) watcher.observe(root, { childList: true, subtree: true })
+    if (root !== null)
+      watcher.observe(root, { childList: true, subtree: true })
     // The layout push writes --dsh-sidebar-* on <html>. A HMR re-activation
     // clears those variables on teardown and re-writes them on setup — and
     // that is also the moment the shell may have re-created the center
@@ -200,11 +215,15 @@ export function useCenterColumn(
     // rewrite re-locates and re-measures, so the bottom panel recovers
     // instead of staying hidden on a stale {0,0} center rect.
     const htmlStyleWatcher = new MutationObserver(scheduleLocate)
-    htmlStyleWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    htmlStyleWatcher.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['style'],
+    })
     return () => {
       disposed = true
       clearSettle()
-      if (locateFrame !== null) cancelAnimationFrame(locateFrame)
+      if (locateFrame !== null)
+        cancelAnimationFrame(locateFrame)
       stopRetry()
       observer?.disconnect()
       watcher.disconnect()
@@ -214,5 +233,11 @@ export function useCenterColumn(
     }
   }, [measureCenter])
 
-  return { centerColRef, centerRectRef, centerMeasured, measureCenter, draggingRef }
+  return {
+    centerColRef,
+    centerRectRef,
+    centerMeasured,
+    measureCenter,
+    draggingRef,
+  }
 }

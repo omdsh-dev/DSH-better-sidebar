@@ -20,7 +20,13 @@
  */
 
 /** The settings groups, in navigation order (approved S8 spec §2). */
-export const CLUE_SETTINGS_GROUPS = ['general', 'tabs', 'viewers', 'sources', 'appearance'] as const
+export const CLUE_SETTINGS_GROUPS = [
+  'general',
+  'tabs',
+  'viewers',
+  'sources',
+  'appearance',
+] as const
 
 /** One settings group id. */
 export type ClueSettingsGroup = (typeof CLUE_SETTINGS_GROUPS)[number]
@@ -48,7 +54,8 @@ export function openClueSettings(target: ClueSettingsTarget): void {
   for (const listener of [...listeners]) {
     try {
       listener(target)
-    } catch {
+    }
+    catch {
       // A broken consumer must not stop the other subscribers or the link.
     }
   }

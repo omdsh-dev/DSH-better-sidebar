@@ -1,5 +1,7 @@
+import type { WindowControlsOverlayLike } from '../../src/client/shell/viewport-inset.ts'
+import { createElement } from 'react'
 /**
- * The anchored popover (AnchoredPopover.tsx): the card opens below its anchor
+ * The anchored popover (anchored-popover.tsx): the card opens below its anchor
  * but never inside the shell's native window-control band (issue #805's
  * mechanism; the Tasks detail window is the same bug one component over).
  *
@@ -8,13 +10,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { AnchoredPopover } from '../../src/client/shell/AnchoredPopover.tsx'
+import { AnchoredPopover } from '../../src/client/shell/anchored-popover.tsx'
 import {
   setViewportInsetSourceForTests,
-  type WindowControlsOverlayLike,
+
 } from '../../src/client/shell/viewport-inset.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -37,8 +38,15 @@ function anchorAt(bottom: number): HTMLElement {
   const anchor = document.createElement('button')
   document.body.append(anchor)
   anchor.getBoundingClientRect = () => ({
-    left: 100, top: bottom - 20, right: 200, bottom, width: 100, height: 20,
-    x: 100, y: bottom - 20, toJSON: () => ({}),
+    left: 100,
+    top: bottom - 20,
+    right: 200,
+    bottom,
+    width: 100,
+    height: 20,
+    x: 100,
+    y: bottom - 20,
+    toJSON: () => ({}),
   }) as DOMRect
   return anchor
 }
@@ -54,11 +62,12 @@ function render(anchor: HTMLElement) {
 /** The card's inline top (jsdom has no layout). */
 function cardTop(): number {
   const card = document.querySelector('[role="dialog"]')
-  if (card === null) throw new Error('no popover rendered')
+  if (card === null)
+    throw new Error('no popover rendered')
   return Number.parseFloat((card as HTMLElement).style.top)
 }
 
-describe('AnchoredPopover and the native window-control band', () => {
+describe('anchoredPopover and the native window-control band', () => {
   it('lifts the card below the band when the anchor sits inside it', () => {
     setViewportInsetSourceForTests(overlayBand(44))
     const { unmount } = render(anchorAt(20))

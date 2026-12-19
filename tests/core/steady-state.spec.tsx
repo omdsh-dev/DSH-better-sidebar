@@ -1,3 +1,5 @@
+import type { Root } from 'react-dom/client'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
 /**
  * 稳态开销门禁（跨模块，v0.25「0.24 之后就会卡」那一类回归的看守）。
  *
@@ -22,21 +24,21 @@
 // @vitest-environment jsdom
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot } from 'react-dom/client'
 import { act } from 'react-dom/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { Sidebar } from '../../src/client/shell/sidebar.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
-import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
-import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
-import { createBetterSidebarService } from '../../src/client/service.ts'
-
 // ── 账本：定时器 ────────────────────────────────────────────────────────────
 /** 活着的表：id → 延迟与回调。id 是假的，因此用例不用等 500ms，也不会漏表。 */
-const intervals = new Map<number, { delay: number; run: () => void }>()
+const intervals = new Map<number, { delay: number, run: () => void }>()
 let intervalSeq = 0
 
 /** 活着的表按延迟归类（`live500=1` 这类断言直接读它）。 */
@@ -48,7 +50,11 @@ function liveByDelay(): Record<number, number> {
 
 /** 触发所有活着的表（在 act 里调）。 */
 function runLiveIntervals(times: number): void {
-  for (let i = 0; i < times; i++) for (const entry of [...intervals.values()]) entry.run()
+  for (let i = 0; i < times; i++) {
+    for (const entry of [
+      ...intervals.values(),
+    ]) entry.run()
+  }
 }
 
 // ── 账本：强制布局与请求 ────────────────────────────────────────────────────
@@ -64,7 +70,14 @@ function appendHostCorner(): void {
   expand.setAttribute('data-sidebar-right-expand', 'true')
   // jsdom 没有布局：控件自己给 rect，`measure()` 的让位走查才会真的走起来。
   expand.getBoundingClientRect = (): DOMRect => ({
-    x: 2000, y: 10, left: 2000, top: 10, width: 28, height: 28, right: 2028, bottom: 38,
+    x: 2000,
+    y: 10,
+    left: 2000,
+    top: 10,
+    width: 28,
+    height: 28,
+    right: 2028,
+    bottom: 38,
     toJSON: () => ({}),
   }) as DOMRect
   document.body.append(expand)
@@ -73,7 +86,10 @@ function appendHostCorner(): void {
 
 /** 页面可见性：jsdom 里 `hidden` 与 `visibilityState` 必须一起覆写。 */
 function setPageHidden(hidden: boolean): void {
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  })
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
     get: () => (hidden ? 'hidden' : 'visible'),
@@ -96,21 +112,39 @@ function mountShell(): MountedShell {
   store.setSession(sessionId)
   const localeSnapshot = { active: 'en' }
   // cwd 在场：会话根解析因此不需要向宿主问一次才有答案。
-  const sessionsSnapshot = { byId: { [sessionId]: { cwd: '/tmp' } } }
-  const mounted = { getSnapshot: () => sessionId, subscribe: () => () => {} }
+  const sessionsSnapshot = {
+    byId: {
+      [sessionId]: { cwd: '/tmp' },
+    },
+  }
+  const mounted = {
+    getSnapshot: () => sessionId,
+    subscribe: () => () => {},
+  }
   const ctx = {
-    locale: { subscribe: () => () => {}, getSnapshot: () => localeSnapshot },
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => sessionsSnapshot } },
+    locale: {
+      subscribe: () => () => {},
+      getSnapshot: () => localeSnapshot,
+    },
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => sessionsSnapshot,
+      },
+    },
     betterSidebar: service,
     get: (name: string) => name === 'betterSidebar'
       ? service
-      : name === 'sidebarRight' ? { mounted } : undefined,
+      : name === 'sidebarRight'
+        ? { mounted }
+        : undefined,
   }
   const root: Root = createRoot(container)
   act(() => { root.render(createElement(Sidebar, { ctx: ctx as never, store })) })
   let unmounted = false
   const unmount = (): void => {
-    if (unmounted) return
+    if (unmounted)
+      return
     unmounted = true
     act(() => { root.unmount() })
     container.remove()
@@ -146,12 +180,22 @@ function installLedgers(): void {
   vi.stubGlobal('fetch', ((input: unknown) => {
     const url = String(typeof input === 'string'
       ? input
-      : input instanceof URL ? input.href : (input as { url?: string })?.url ?? input)
+      : input instanceof URL
+        ? input.href
+        : (input as { url?: string })?.url ?? input)
     requests.push(url)
     const value = url.includes('session.phase')
       ? { blank: false } // 会话有内容：兜底入口整条不渲染
-      : { sessionId: 's', cwd: '/tmp', root: '/tmp', parent: null }
-    return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, value }) })
+      : {
+          sessionId: 's',
+          cwd: '/tmp',
+          root: '/tmp',
+          parent: null,
+        }
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({ ok: true, value }),
+    })
   }) as never)
 }
 
@@ -220,7 +264,7 @@ describe('steady state: the shell holds no work for things nobody can see', () =
  * 客户端每一个 `setInterval(` 站点都必须在这里登记，并写明「它什么时候停」。
  * 新增周期任务而不更新本清单 → 红；登记了门控词却从代码里删掉门控 → 也红。
  */
-const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
+const TIMER_LEDGER: Array<{ file: string, gate: string, why: string }> = [
   {
     file: 'shell/use-session-root.ts',
     gate: 'visible',
@@ -237,7 +281,7 @@ const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
     why: '中心列定位兜底：仅在「一列都没有」时 armed，命中即停（观察者仍是恢复路径）',
   },
   {
-    file: 'shell/DockFallback.tsx',
+    file: 'shell/dock-fallback.tsx',
     gate: 'document.hidden',
     why: '空白会话兜底入口的重对齐：只在入口真的渲染时建表',
   },
@@ -247,7 +291,7 @@ const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
     why: 'git 状态：30s 基线 + 退档，仅有可见的 poll:true 消费者时持有表',
   },
   {
-    file: 'tasks/JobsDrawer.tsx',
+    file: 'tasks/jobs-drawer.tsx',
     gate: 'visible',
     why: '任务耗时文本：抽成自持 state 的 memo 组件，仅在抽屉可见时走秒',
   },
@@ -263,15 +307,19 @@ const TIMER_LEDGER: Array<{ file: string; gate: string; why: string }> = [
   },
 ]
 
-/** `src/client` 下的 .ts/.tsx（默认跳过惰性 chunk 目录：轮询面不在那里；跳过
- * `*.generated.ts`：构建产出的资产（如内联的 mermaid UMD）不是手写源码）。 */
+/**
+ * `src/client` 下的 .ts/.tsx（默认跳过惰性 chunk 目录：轮询面不在那里；跳过
+ * `*.generated.ts`：构建产出的资产（如内联的 mermaid UMD）不是手写源码）。
+ */
 function clientSources(dir: string, out: string[] = [], includeChunks = false): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
     if (entry.isDirectory()) {
-      if (entry.name === 'chunks' && !includeChunks) continue
+      if (entry.name === 'chunks' && !includeChunks)
+        continue
       clientSources(path, out, includeChunks)
-    } else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.generated.ts')) {
+    }
+    else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith('.generated.ts')) {
       out.push(path)
     }
   }
@@ -286,7 +334,7 @@ describe('steady state: the recurring-timer inventory is explicit', () => {
     const sites = clientSources(root)
       .filter(path => readFileSync(path, 'utf8').includes('setInterval('))
       // 清单里的键一律用 POSIX 分隔的包内相对路径：`slice(root.length)` 在
-      // Windows 上会留下前导反斜杠（`\JobsDrawer.tsx`）而两边永不相等。
+      // Windows 上会留下前导反斜杠（`\jobs-drawer.tsx`）而两边永不相等。
       .map(path => relative(root, path).split(sep).join('/'))
       .sort()
     expect(
@@ -325,19 +373,64 @@ const FRAME_SITE_LEDGER: Array<{
   kind: 'one-shot' | 'bounded' | 'resident'
   why: string
 }> = [
-  { file: 'shell/Sidebar.tsx', sites: 2, kind: 'one-shot', why: 'visualViewport 尺寸合帧 + 拖拽高度合帧，都是一帧内只跑一次的合帧器' },
-  { file: 'editor/TextEditor.tsx', sites: 7, kind: 'one-shot', why: '滚动位置还原标志、行跳转后的二次 measure 与按钮触发的定位：每次导航各跑一次' },
-  { file: 'tasks/TasksGraph.tsx', sites: 2, kind: 'bounded', why: 'fit glide：progress < 1 才续帧，跑满即停' },
-  { file: 'tasks/tasks-layout-tween.ts', sites: 2, kind: 'bounded', why: '任务卡布局 tween：同上，进度到 1 即停' },
-  { file: 'shell/breakpoints.ts', sites: 1, kind: 'one-shot', why: 'resize 合帧：frame === null 时才登记，回调里清空' },
-  { file: 'shell/frame-batcher.ts', sites: 1, kind: 'one-shot', why: '指针合帧器：每串事件一帧，flushNow / dispose 取消' },
-  { file: 'index.tsx', sites: 2, kind: 'one-shot', why: '宿主几何探针：宿主还没渲染时下一帧再看（有界重试），判定一次就结束；探针之后常驻的降级同步循环走 createFrameLoop' },
-  { file: 'shell/use-center-column.ts', sites: 1, kind: 'one-shot', why: 'MutationObserver 合帧：locateFrame 非空即跳过' },
-  { file: 'ui/use-scroll-load.ts', sites: 1, kind: 'one-shot', why: '布局后补一次可见性复查，卸载时取消' },
+  {
+    file: 'shell/sidebar.tsx',
+    sites: 2,
+    kind: 'one-shot',
+    why: 'visualViewport 尺寸合帧 + 拖拽高度合帧，都是一帧内只跑一次的合帧器',
+  },
+  {
+    file: 'editor/text-editor.tsx',
+    sites: 7,
+    kind: 'one-shot',
+    why: '滚动位置还原标志、行跳转后的二次 measure 与按钮触发的定位：每次导航各跑一次',
+  },
+  {
+    file: 'tasks/tasks-graph.tsx',
+    sites: 2,
+    kind: 'bounded',
+    why: 'fit glide：progress < 1 才续帧，跑满即停',
+  },
+  {
+    file: 'tasks/tasks-layout-tween.ts',
+    sites: 2,
+    kind: 'bounded',
+    why: '任务卡布局 tween：同上，进度到 1 即停',
+  },
+  {
+    file: 'shell/breakpoints.ts',
+    sites: 1,
+    kind: 'one-shot',
+    why: 'resize 合帧：frame === null 时才登记，回调里清空',
+  },
+  {
+    file: 'shell/frame-batcher.ts',
+    sites: 1,
+    kind: 'one-shot',
+    why: '指针合帧器：每串事件一帧，flushNow / dispose 取消',
+  },
+  {
+    file: 'index.tsx',
+    sites: 2,
+    kind: 'one-shot',
+    why: '宿主几何探针：宿主还没渲染时下一帧再看（有界重试），判定一次就结束；探针之后常驻的降级同步循环走 createFrameLoop',
+  },
+  {
+    file: 'shell/use-center-column.ts',
+    sites: 1,
+    kind: 'one-shot',
+    why: 'MutationObserver 合帧：locateFrame 非空即跳过',
+  },
+  {
+    file: 'ui/use-scroll-load.ts',
+    sites: 1,
+    kind: 'one-shot',
+    why: '布局后补一次可见性复查，卸载时取消',
+  },
 ]
 
 /** 常驻循环的归属：这里的自调度循环必须经 `createFrameLoop`，不得裸写 rAF。 */
-const RESIDENT_LOOP_LEDGER: Array<{ file: string; why: string }> = [
+const RESIDENT_LOOP_LEDGER: Array<{ file: string, why: string }> = [
   {
     file: 'index.tsx',
     why: '宿主角落降级同步：每趟都读布局（getBoundingClientRect + 祖先 zoom 计算样式走查），跑在 createFrameLoop 的 60/s 预算里',
@@ -352,9 +445,11 @@ describe('steady state: every frame request is classified', () => {
   const sites = (): Record<string, number> => {
     const found: Record<string, number> = {}
     for (const path of clientSources(root, [], true)) {
-      if (posix(path).endsWith(guard)) continue
+      if (posix(path).endsWith(guard))
+        continue
       const count = readFileSync(path, 'utf8').split('requestAnimationFrame(').length - 1
-      if (count > 0) found[posix(path)] = count
+      if (count > 0)
+        found[posix(path)] = count
     }
     return found
   }

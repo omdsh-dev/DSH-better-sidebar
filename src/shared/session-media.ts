@@ -60,11 +60,63 @@ export interface SessionMediaItem {
   turn?: number
 }
 
-/** Extension → kind. Deliberately small: only what a session plausibly carries. */const VIDEO_EXTS = new Set(['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mkv', 'avi', 'wmv', 'flv', 'mpeg', 'mpg'])
-const AUDIO_EXTS = new Set(['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus', 'wma', 'aiff', 'aif'])
-const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'avif', 'svg', 'ico', 'tif', 'tiff', 'heic', 'heif'])
+/** Extension → kind. Deliberately small: only what a session plausibly carries. */const VIDEO_EXTS = new Set([
+  'mp4',
+  'm4v',
+  'webm',
+  'ogv',
+  'mov',
+  'mkv',
+  'avi',
+  'wmv',
+  'flv',
+  'mpeg',
+  'mpg',
+])
+const AUDIO_EXTS = new Set([
+  'mp3',
+  'm4a',
+  'aac',
+  'wav',
+  'flac',
+  'ogg',
+  'oga',
+  'opus',
+  'wma',
+  'aiff',
+  'aif',
+])
+const IMAGE_EXTS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'bmp',
+  'avif',
+  'svg',
+  'ico',
+  'tif',
+  'tiff',
+  'heic',
+  'heif',
+])
 const DOCUMENT_EXTS = new Set([
-  'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'md', 'markdown', 'csv', 'json', 'html', 'htm', 'rtf',
+  'pdf',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'txt',
+  'md',
+  'markdown',
+  'csv',
+  'json',
+  'html',
+  'htm',
+  'rtf',
 ])
 
 /** Lowercase extension of a name or path, without its dot. */
@@ -84,16 +136,24 @@ export function mediaKindOf(mediaType: string | undefined, nameOrPath: string | 
   // An image block's media type is authoritative: DSH only admits raster types
   // there, so nothing else can be behind it.
   if (mediaType !== undefined && mediaType !== '') {
-    if (mediaType.startsWith('image/')) return 'image'
-    if (mediaType.startsWith('video/')) return 'video'
-    if (mediaType.startsWith('audio/')) return 'audio'
-    if (mediaType === 'application/pdf') return 'document'
+    if (mediaType.startsWith('image/'))
+      return 'image'
+    if (mediaType.startsWith('video/'))
+      return 'video'
+    if (mediaType.startsWith('audio/'))
+      return 'audio'
+    if (mediaType === 'application/pdf')
+      return 'document'
   }
   const ext = extOf(nameOrPath ?? '')
-  if (VIDEO_EXTS.has(ext)) return 'video'
-  if (AUDIO_EXTS.has(ext)) return 'audio'
-  if (IMAGE_EXTS.has(ext)) return 'image'
-  if (DOCUMENT_EXTS.has(ext)) return 'document'
+  if (VIDEO_EXTS.has(ext))
+    return 'video'
+  if (AUDIO_EXTS.has(ext))
+    return 'audio'
+  if (IMAGE_EXTS.has(ext))
+    return 'image'
+  if (DOCUMENT_EXTS.has(ext))
+    return 'document'
   return 'other'
 }
 
@@ -130,7 +190,10 @@ export class SessionMediaIndex {
     if (item.seq < existing.firstSeq) {
       // An EARLIER sighting (a surface replay can deliver events out of
       // order): its identity metadata wins, but keep anything it lacks.
-      const merged: SessionMediaItem = { ...existing.item, ...item }
+      const merged: SessionMediaItem = {
+        ...existing.item,
+        ...item,
+      }
       existing.item = merged
       existing.firstSeq = item.seq
       return
@@ -146,7 +209,9 @@ export class SessionMediaIndex {
 
   /** Every row seen so far, newest first (the viewer's default order). */
   drain(): SessionMediaItem[] {
-    return [...this.rows.values()]
+    return [
+      ...this.rows.values(),
+    ]
       .map(row => row.item)
       .sort((left, right) => right.seq - left.seq)
   }
@@ -166,31 +231,52 @@ interface ContentCarrier {
 function addBlocks(
   index: SessionMediaIndex,
   content: unknown,
-  meta: { seq: number; time: number; turn?: number; source: SessionMediaSource },
+  meta: { seq: number, time: number, turn?: number, source: SessionMediaSource },
 ): void {
-  if (!Array.isArray(content)) return
+  if (!Array.isArray(content))
+    return
   for (const block of content) {
-    if (block === null || typeof block !== 'object') continue
-    const value = block as { type?: unknown; attachment?: unknown }
-    if (value.type !== 'image' && value.type !== 'file') continue
+    if (block === null || typeof block !== 'object')
+      continue
+    const value = block as { type?: unknown, attachment?: unknown }
+    if (value.type !== 'image' && value.type !== 'file')
+      continue
     const ref = value.attachment as SessionMediaAttachmentRef | null | undefined
-    if (ref === null || typeof ref !== 'object') continue
-    if (typeof ref.attachmentId !== 'string' || ref.attachmentId === '') continue
-    const name = typeof ref.name === 'string' && ref.name !== '' ? ref.name : undefined
-    const mediaType = typeof ref.mediaType === 'string' && ref.mediaType !== '' ? ref.mediaType : undefined
+    if (ref === null || typeof ref !== 'object')
+      continue
+    if (typeof ref.attachmentId !== 'string' || ref.attachmentId === '')
+      continue
+    const name = typeof ref.name === 'string' && ref.name !== ''
+      ? ref.name
+      : undefined
+    const mediaType = typeof ref.mediaType === 'string' && ref.mediaType !== ''
+      ? ref.mediaType
+      : undefined
     index.add({
       id: ref.attachmentId,
       kind: mediaKindOf(mediaType, name),
       source: meta.source,
       block: value.type,
-      ...(mediaType === undefined ? {} : { mediaType }),
-      ...(name === undefined ? {} : { name }),
-      ...(typeof ref.bytes === 'number' && Number.isFinite(ref.bytes) ? { bytes: ref.bytes } : {}),
-      ...(typeof ref.width === 'number' && Number.isFinite(ref.width) ? { width: ref.width } : {}),
-      ...(typeof ref.height === 'number' && Number.isFinite(ref.height) ? { height: ref.height } : {}),
+      ...(mediaType === undefined
+        ? {}
+        : { mediaType }),
+      ...(name === undefined
+        ? {}
+        : { name }),
+      ...(typeof ref.bytes === 'number' && Number.isFinite(ref.bytes)
+        ? { bytes: ref.bytes }
+        : {}),
+      ...(typeof ref.width === 'number' && Number.isFinite(ref.width)
+        ? { width: ref.width }
+        : {}),
+      ...(typeof ref.height === 'number' && Number.isFinite(ref.height)
+        ? { height: ref.height }
+        : {}),
       seq: meta.seq,
       time: meta.time,
-      ...(meta.turn === undefined ? {} : { turn: meta.turn }),
+      ...(meta.turn === undefined
+        ? {}
+        : { turn: meta.turn }),
     })
   }
 }
@@ -204,7 +290,9 @@ const USER_SOURCE_KINDS = new Set(['user', 'inject', 'retry'])
  * @returns the coarse origin the viewer groups by.
  */
 function sourceOfMessage(kind: unknown): SessionMediaSource {
-  return typeof kind === 'string' && USER_SOURCE_KINDS.has(kind) ? 'user' : 'tool'
+  return typeof kind === 'string' && USER_SOURCE_KINDS.has(kind)
+    ? 'user'
+    : 'tool'
 }
 
 /**
@@ -229,13 +317,18 @@ export function foldSessionMedia(events: readonly SidebarSessionEvent[]): Sessio
   const index = new SessionMediaIndex()
   for (const event of events) {
     const data = event.data as Record<string, unknown> | undefined
-    if (data === undefined) continue
+    if (data === undefined)
+      continue
     const seq = event.seq
     const time = event.time
     switch (event.type) {
       case 'user/message': {
         const source = (data.source ?? {}) as { kind?: unknown }
-        addBlocks(index, data.content, { seq, time, source: sourceOfMessage(source.kind) })
+        addBlocks(index, data.content, {
+          seq,
+          time,
+          source: sourceOfMessage(source.kind),
+        })
         break
       }
       case 'tool/result': {
@@ -244,15 +337,19 @@ export function foldSessionMedia(events: readonly SidebarSessionEvent[]): Sessio
           seq,
           time,
           source: 'tool',
-          ...(typeof data.turn === 'number' ? { turn: data.turn } : {}),
+          ...(typeof data.turn === 'number'
+            ? { turn: data.turn }
+            : {}),
         })
         break
       }
       case 'agent/inbox/spliced': {
         const inserted = data.inserted
-        if (!Array.isArray(inserted)) break
+        if (!Array.isArray(inserted))
+          break
         for (const message of inserted) {
-          if (message === null || typeof message !== 'object') continue
+          if (message === null || typeof message !== 'object')
+            continue
           const carrier = message as ContentCarrier & { source?: { kind?: unknown } }
           addBlocks(index, carrier.content, {
             seq,
@@ -268,28 +365,38 @@ export function foldSessionMedia(events: readonly SidebarSessionEvent[]): Sessio
           seq,
           time,
           source: 'tool',
-          ...(typeof data.turn === 'number' ? { turn: data.turn } : {}),
+          ...(typeof data.turn === 'number'
+            ? { turn: data.turn }
+            : {}),
         })
         break
       }
       case 'deliverables/presented': {
         const files = data.files
-        if (!Array.isArray(files)) break
+        if (!Array.isArray(files))
+          break
         for (const file of files) {
-          if (file === null || typeof file !== 'object') continue
+          if (file === null || typeof file !== 'object')
+            continue
           const { path } = file as { path?: unknown }
-          if (typeof path !== 'string' || path === '') continue
-          if (!isMediaCandidate(path)) continue
+          if (typeof path !== 'string' || path === '')
+            continue
+          if (!isMediaCandidate(path))
+            continue
           const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
           index.add({
             id: path,
             kind: mediaKindOf(undefined, path),
             source: 'presented',
-            ...(name === '' ? {} : { name }),
+            ...(name === ''
+              ? {}
+              : { name }),
             path,
             seq,
             time,
-            ...(typeof data.turn === 'number' ? { turn: data.turn } : {}),
+            ...(typeof data.turn === 'number'
+              ? { turn: data.turn }
+              : {}),
           })
         }
         break

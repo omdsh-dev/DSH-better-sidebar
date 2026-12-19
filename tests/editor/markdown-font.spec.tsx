@@ -1,3 +1,16 @@
+import type { Root } from 'react-dom/client'
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clampMarkdownFont, setMarkdownFontSize } from '../../src/client/editor/markdown-font.ts'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
+import { parsePrefs } from '../../src/client/shell/prefs.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { setupReactAct } from '../test-utils.ts'
 /**
  * Markdown font-size stepper (issue #1153).
  *
@@ -14,17 +27,6 @@
  */
 // @vitest-environment jsdom
 import '../browser-globals.ts'
-import { act } from 'react-dom/test-utils'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/shared/context-types.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { clampMarkdownFont, setMarkdownFontSize } from '../../src/client/editor/markdown-font.ts'
-import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
-import { parsePrefs } from '../../src/client/shell/prefs.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
-import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -42,19 +44,29 @@ vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
-    api: { ...actual.api, settingsUpdate: (...args: [Record<string, unknown>, number?]) => settingsUpdate(...args) },
+    api: {
+      ...actual.api,
+      settingsUpdate: (...args: [Record<string, unknown>, number?]) => settingsUpdate(...args),
+    },
   }
 })
 
-const view = (container: HTMLElement): { root: HTMLElement; steppers: HTMLElement[]; tabs: HTMLButtonElement[] } => ({
-  root: container.firstElementChild as HTMLElement,
-  steppers: [...container.querySelectorAll<HTMLElement>('[data-md-font-stepper]')],
-  tabs: [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')],
-})
+function view(container: HTMLElement): { root: HTMLElement, steppers: HTMLElement[], tabs: HTMLButtonElement[] } {
+  return {
+    root: container.firstElementChild as HTMLElement,
+    steppers: [
+      ...container.querySelectorAll<HTMLElement>('[data-md-font-stepper]'),
+    ],
+    tabs: [
+      ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    ],
+  }
+}
 
 const valueOf = (stepper: HTMLElement): string => stepper.querySelector('[data-md-font-value]')?.textContent ?? ''
-const buttonOf = (stepper: HTMLElement, action: 'decrease' | 'increase'): HTMLButtonElement =>
-  stepper.querySelector<HTMLButtonElement>(`[data-md-font-action="${action}"]`)!
+function buttonOf(stepper: HTMLElement, action: 'decrease' | 'increase'): HTMLButtonElement {
+  return stepper.querySelector<HTMLButtonElement>(`[data-md-font-action="${action}"]`)!
+}
 
 describe('markdown font stepper', () => {
   const roots: Root[] = []
@@ -110,7 +122,9 @@ describe('markdown font stepper', () => {
     expect(root.style.getPropertyValue('--md-edit-font-size')).toBe('13px')
     // The control sits in the header before the mode toggle.
     const header = container.querySelector('[class*="editorHeader"]')!
-    const buttons = [...header.querySelectorAll('button')]
+    const buttons = [
+      ...header.querySelectorAll('button'),
+    ]
     const decreaseIndex = buttons.indexOf(buttonOf(steppers[0]!, 'decrease'))
     const firstTabIndex = buttons.indexOf(tabs[0]!)
     expect(decreaseIndex).toBeGreaterThanOrEqual(0)
@@ -183,7 +197,10 @@ describe('markdown font stepper', () => {
     // A malformed persisted pair falls back per surface and clamps the other.
     store.setPrefs({
       ...store.getPrefs(),
-      pluginSettings: { ...store.getPrefs().pluginSettings, markdown: { previewFontPx: 999, editFontPx: 'garbage' } },
+      pluginSettings: {
+        ...store.getPrefs().pluginSettings,
+        markdown: { previewFontPx: 999, editFontPx: 'garbage' },
+      },
     })
     const previewTab = view(container).tabs.find(tab => tab.id.endsWith(':preview'))!
     act(() => { previewTab.click() })
@@ -210,7 +227,9 @@ describe('markdown font stepper', () => {
     store.setPrefs({
       ...store.getPrefs(),
       pluginSettings: {
-        editor: { openWith: ['demo'] },
+        editor: {
+          openWith: ['demo'],
+        },
         markdown: { previewFontPx: 13, editFontPx: 13, extra: 'kept' },
       },
     })
@@ -242,7 +261,9 @@ describe('markdown font stepper', () => {
     const store = createSidebarStore()
     store.setPrefs({
       ...store.getPrefs(),
-      pluginSettings: { markdown: { previewFontPx: 22, editFontPx: 24 } },
+      pluginSettings: {
+        markdown: { previewFontPx: 22, editFontPx: 24 },
+      },
     })
     const code = mount(store, {
       viewerId: 'code',

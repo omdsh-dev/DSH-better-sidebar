@@ -1,3 +1,4 @@
+import type { SessionScope } from '../shell/api.ts'
 /**
  * Byte-offset paging over one text file, shared by every over-limit preview
  * (the generic read-only text reader and the JSONL record list).
@@ -27,7 +28,7 @@
  * append for as long as it is asked to.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, type SessionScope } from '../shell/api.ts'
+import { api } from '../shell/api.ts'
 
 /** Everything one read produced, in the shape the preview renders from. */
 interface PagerState {
@@ -165,7 +166,13 @@ export function useTextPager(
   useEffect(() => {
     reset()
     setReloadSeq(sequence => sequence + 1)
-  }, [reset, path, scope.sessionId, scope.cwd, revision])
+  }, [
+    reset,
+    path,
+    scope.sessionId,
+    scope.cwd,
+    revision,
+  ])
 
   /**
    * Read the page at the current `nextOffset` and append it.
@@ -174,15 +181,18 @@ export function useTextPager(
    *  superseded generation, or when another append is already in flight).
    */
   const appendOnce = useCallback((): Promise<boolean> => {
-    if (inFlight.current) return Promise.resolve(false)
-    if (!canAppend()) return Promise.resolve(false)
+    if (inFlight.current)
+      return Promise.resolve(false)
+    if (!canAppend())
+      return Promise.resolve(false)
     const generation = generationRef.current
     const offset = nextOffsetRef.current
     inFlight.current = true
     setLoading(true)
     setError(null)
     return api.fsReadPage(scope, path, offset).then((result) => {
-      if (generation !== generationRef.current) return false
+      if (generation !== generationRef.current)
+        return false
       inFlight.current = false
       // Written BEFORE the state update: the next iteration of `loadAll` runs
       // off these, and `setState` has not rendered yet at that point.
@@ -197,7 +207,9 @@ export function useTextPager(
           pages: [...previous.pages, result.text],
           lineStarts: [
             ...previous.lineStarts,
-            previous.pages.length === 0 ? 1 : previousStart + previousLines,
+            previous.pages.length === 0
+              ? 1
+              : previousStart + previousLines,
           ],
           lineCounts: [...previous.lineCounts, lines],
           nextOffset: result.nextOffset,
@@ -210,20 +222,25 @@ export function useTextPager(
       return canAppend()
     }).catch((reason: unknown) => {
       inFlight.current = false
-      if (generation !== generationRef.current) return false
+      if (generation !== generationRef.current)
+        return false
       setLoading(false)
-      setError(reason instanceof Error ? reason.message : String(reason))
+      setError(reason instanceof Error
+        ? reason.message
+        : String(reason))
       return false
     })
   }, [scope, path])
 
   const loadMore = useCallback((): void => {
-    if (!canAppend()) return
+    if (!canAppend())
+      return
     void appendOnce()
   }, [appendOnce])
 
   const loadAll = useCallback((): void => {
-    if (loadingAllRef.current) return
+    if (loadingAllRef.current)
+      return
     loadingAllRef.current = true
     setLoadingAll(true)
     void (async () => {
@@ -233,13 +250,16 @@ export function useTextPager(
         for (;;) {
           // Both guards read REFS, which `appendOnce` writes synchronously with
           // the response — the rendered state lags an `await` behind.
-          if (!canAppend()) break
+          if (!canAppend())
+            break
           // Sequential by construction, not by style: the next request's
           // offset IS this response's `nextOffset`.
           const advanced = await appendOnce()
-          if (!advanced) break
+          if (!advanced)
+            break
         }
-      } finally {
+      }
+      finally {
         loadingAllRef.current = false
         setLoadingAll(false)
       }
@@ -256,13 +276,23 @@ export function useTextPager(
   // looks like from here, so a file/revision change re-seeds automatically.
   useEffect(() => {
     void reloadSeq
-    if (!enabled || path === '') return
-    if (state.pages.length > 0 || state.atEnd) return
-    if (inFlight.current || !canAppend()) return
+    if (!enabled || path === '')
+      return
+    if (state.pages.length > 0 || state.atEnd)
+      return
+    if (inFlight.current || !canAppend())
+      return
     void appendOnce()
     // The guards are the two `state` FIELDS, not `state`: the effect must fire
     // on "nothing loaded yet", not on every append.
-  }, [enabled, path, reloadSeq, state.pages.length, state.atEnd, appendOnce])
+  }, [
+    enabled,
+    path,
+    reloadSeq,
+    state.pages.length,
+    state.atEnd,
+    appendOnce,
+  ])
 
   return useMemo<TextPager>(() => ({
     loading,
@@ -279,7 +309,16 @@ export function useTextPager(
     loadAll,
     reload,
     encoding: state.encoding,
-  }), [loading, loadingAll, error, state, maxLines, loadMore, loadAll, reload])
+  }), [
+    loading,
+    loadingAll,
+    error,
+    state,
+    maxLines,
+    loadMore,
+    loadAll,
+    reload,
+  ])
 }
 
 /**
@@ -288,8 +327,10 @@ export function useTextPager(
  * no rows rather than one empty one.
  */
 export function splitLines(text: string): string[] {
-  if (text === '') return []
+  if (text === '')
+    return []
   const lines = text.split('\n')
-  if (lines.length > 1 && lines[lines.length - 1] === '') lines.pop()
+  if (lines.length > 1 && lines[lines.length - 1] === '')
+    lines.pop()
   return lines
 }

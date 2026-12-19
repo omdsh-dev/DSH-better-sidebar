@@ -10,15 +10,15 @@
  */
 
 /** Token classes mapped 1:1 to panel CSS color classes. */
-export type TokenType =
-  | 'plain'
-  | 'comment'
-  | 'string'
-  | 'keyword'
-  | 'number'
-  | 'type'
-  | 'function'
-  | 'macro'
+export type TokenType
+  = | 'plain'
+    | 'comment'
+    | 'string'
+    | 'keyword'
+    | 'number'
+    | 'type'
+    | 'function'
+    | 'macro'
 
 /** One token span: a run of one line sharing one token class. */
 export interface CodeToken {
@@ -27,7 +27,15 @@ export interface CodeToken {
 }
 
 /** Token classes that imply their own color; `plain` inherits the row color. */
-const COLORED: ReadonlySet<TokenType> = new Set(['comment', 'string', 'keyword', 'number', 'type', 'function', 'macro'])
+const COLORED: ReadonlySet<TokenType> = new Set([
+  'comment',
+  'string',
+  'keyword',
+  'number',
+  'type',
+  'function',
+  'macro',
+])
 
 /** Per-language scanner configuration. */
 interface LangConfig {
@@ -49,35 +57,41 @@ interface LangConfig {
 }
 
 const LETTER = /[A-Za-z_$]/u
-const WORD = /[A-Za-z0-9_$]/u
+const WORD = /[\w$]/u
 /** One-character whitespace test (see the scan loop: it must never slice). */
 const WHITESPACE = /^\s/u
 const ANYWORD = { wordStart: LETTER, wordBody: WORD }
 
 const kw = (words: string): ReadonlySet<string> => new Set(words.split(/\s+/))
 
-const C_FAMILY = (words: string): LangConfig => ({
-  lineComments: ['//'],
-  blockComment: ['/*', '*/'],
-  strings: ['"', "'", '`'],
-  keywords: kw(words),
-  constants: kw('true false null NULL nullptr TRUE FALSE'),
-  macro: true,
-  ...ANYWORD,
-})
+function C_FAMILY(words: string): LangConfig {
+  return {
+    lineComments: ['//'],
+    blockComment: ['/*', '*/'],
+    strings: ['"', '\'', '`'],
+    keywords: kw(words),
+    constants: kw('true false null NULL nullptr TRUE FALSE'),
+    macro: true,
+    ...ANYWORD,
+  }
+}
 
-const HASH_FAMILY = (words: string, constants = ''): LangConfig => ({
-  lineComments: ['#'],
-  strings: ['"', "'"],
-  keywords: kw(words),
-  constants: kw(constants.length > 0 ? constants : 'True False None true false null'),
-  macro: false,
-  ...ANYWORD,
-})
+function HASH_FAMILY(words: string, constants = ''): LangConfig {
+  return {
+    lineComments: ['#'],
+    strings: ['"', '\''],
+    keywords: kw(words),
+    constants: kw(constants.length > 0
+      ? constants
+      : 'True False None true false null'),
+    macro: false,
+    ...ANYWORD,
+  }
+}
 
 const CONFIG_LANG: LangConfig = {
   lineComments: ['#'],
-  strings: ['"', "'"],
+  strings: ['"', '\''],
   keywords: new Set(),
   constants: new Set(),
   macro: false,
@@ -88,7 +102,7 @@ const CONFIG_LANG: LangConfig = {
 /** SQL: '--' line comments plus '#', quoting with single quotes. */
 const SQL_LANG: LangConfig = {
   lineComments: ['--', '#'],
-  strings: ["'"],
+  strings: ['\''],
   keywords: kw(`select from where insert into values update set delete create table drop alter add column
     primary key foreign references index view join inner left right outer on as order by group having
     limit offset distinct union all and or not in exists between like is null asc desc count sum avg
@@ -114,7 +128,7 @@ const CMD_LANG: LangConfig = {
 const PS_LANG: LangConfig = {
   lineComments: ['#'],
   blockComment: ['<#', '#>'],
-  strings: ['"', "'"],
+  strings: ['"', '\''],
   keywords: kw(`function param begin process end if elseif else foreach for while do until switch
     try catch finally throw return break continue filter in workflow class enum interface
     dynamicparam data checkpoint systemlanguage default expand`),
@@ -152,7 +166,7 @@ const TS_WORDS = `abstract any as asserts async await boolean break case catch c
 const CSS_LANG: LangConfig = {
   lineComments: [],
   blockComment: ['/*', '*/'],
-  strings: ['"', "'"],
+  strings: ['"', '\''],
   keywords: kw(`media import charset keyframes font-face supports page namespace layer scope container
     property value at-rule when and not only from to important
     background background-color background-image background-position background-size
@@ -185,7 +199,7 @@ const CSS_LANG: LangConfig = {
 const MARKUP_LANG: LangConfig = {
   lineComments: [],
   blockComment: ['<!--', '-->'],
-  strings: ['"', "'"],
+  strings: ['"', '\''],
   keywords: kw(`html head body title meta link script style template slot
     div span p a img ul ol li table thead tbody tr th td form input button label select
     option textarea header footer main nav section article aside figure figcaption
@@ -311,9 +325,12 @@ const LANGS: Readonly<Record<string, LangConfig>> = {
 export function langOfPath(path: string): string | undefined {
   const base = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
   const dot = base.lastIndexOf('.')
-  if (dot <= 0) return undefined
+  if (dot <= 0)
+    return undefined
   const ext = base.slice(dot + 1).toLowerCase()
-  return Object.hasOwn(LANGS, ext) ? ext : undefined
+  return Object.hasOwn(LANGS, ext)
+    ? ext
+    : undefined
 }
 
 /** One line's scan output: its tokens plus whether a block comment stays open. */
@@ -324,40 +341,56 @@ export interface ScanResult {
 
 /** Scan one line, entering from (and reporting) block-comment state. */
 export function scanLine(line: string, lang: string | undefined, inBlock = false): ScanResult {
-  if (line.length === 0) return { tokens: [], inBlock }
-  const cfg = lang !== undefined ? LANGS[lang] : undefined
+  if (line.length === 0)
+    return { tokens: [], inBlock }
+  const cfg = lang !== undefined
+    ? LANGS[lang]
+    : undefined
   if (cfg === undefined || (cfg.lineComments.length === 0 && cfg.keywords.size === 0)) {
-    return { tokens: [{ text: line, type: 'plain' }], inBlock: false }
+    return {
+      tokens: [
+        { text: line, type: 'plain' },
+      ],
+      inBlock: false,
+    }
   }
   // A language without block delimiters never carries block state forward.
   let inComment = inBlock && cfg.blockComment !== undefined
   const tokens: CodeToken[] = []
   const push = (text: string, type: TokenType): void => {
-    if (text.length === 0) return
+    if (text.length === 0)
+      return
     const last = tokens[tokens.length - 1]
-    if (last !== undefined && last.type === type) tokens[tokens.length - 1] = { text: last.text + text, type }
+    if (last !== undefined && last.type === type)
+      tokens[tokens.length - 1] = { text: last.text + text, type }
     else tokens.push({ text, type })
   }
   let i = 0
   const atLineComment = (): string | undefined => {
     for (const lead of cfg.lineComments) {
-      if (line.startsWith(lead, i)) return lead
+      if (line.startsWith(lead, i))
+        return lead
     }
     return undefined
   }
-  const atBlockOpen = (): string | undefined => cfg.blockComment !== undefined && line.startsWith(cfg.blockComment[0], i) ? cfg.blockComment[0] : undefined
+  const atBlockOpen = (): string | undefined => cfg.blockComment !== undefined && line.startsWith(cfg.blockComment[0], i)
+    ? cfg.blockComment[0]
+    : undefined
   const readString = (): void => {
     const quote = line[i]!
     i += 1
     while (i < line.length && line[i] !== quote) {
-      if (line[i] === '\\') i += 1
+      if (line[i] === '\\')
+        i += 1
       i += 1
     }
     i = Math.min(i + 1, line.length)
   }
   while (i < line.length) {
     if (inComment) {
-      const closeIdx = cfg.blockComment !== undefined ? line.indexOf(cfg.blockComment[1], i) : -1
+      const closeIdx = cfg.blockComment !== undefined
+        ? line.indexOf(cfg.blockComment[1], i)
+        : -1
       if (closeIdx === -1) {
         push(line.slice(i), 'comment')
         return { tokens, inBlock: true }
@@ -385,7 +418,9 @@ export function scanLine(line: string, lang: string | undefined, inBlock = false
     const blockOpen = atBlockOpen()
     if (blockOpen !== undefined && cfg.blockComment !== undefined) {
       const close = line.indexOf(cfg.blockComment[1], i + blockOpen.length)
-      const end = close === -1 ? line.length : close + cfg.blockComment[1].length
+      const end = close === -1
+        ? line.length
+        : close + cfg.blockComment[1].length
       push(line.slice(i, end), 'comment')
       i = end
       inComment = close === -1
@@ -397,9 +432,11 @@ export function scanLine(line: string, lang: string | undefined, inBlock = false
       push(line.slice(start, i), 'string')
       continue
     }
-    if (/[0-9]/u.test(ch)) {
-      const m = /^(?:0[xXbo][0-9a-fA-F_]+|[0-9][0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)/u.exec(line.slice(i))
-      const len = m !== null ? m[0].length : 1
+    if (/\d/u.test(ch)) {
+      const m = /^(?:0[xXbo][0-9a-fA-F_]+|\d[0-9_]*(?:\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?)/u.exec(line.slice(i))
+      const len = m !== null
+        ? m[0].length
+        : 1
       push(line.slice(i, i + len), 'number')
       i += len
       continue
@@ -415,10 +452,14 @@ export function scanLine(line: string, lang: string | undefined, inBlock = false
       }
       let k = j
       while (k < line.length && (line[k] === ' ' || line[k] === '\t')) k += 1
-      if (cfg.constants.has(word)) push(word, 'keyword')
-      else if (cfg.keywords.has(word)) push(word, 'keyword')
-      else if (line[k] === '(') push(word, 'function')
-      else if (/^[A-Z]/u.test(word) && word.length > 1) push(word, 'type')
+      if (cfg.constants.has(word))
+        push(word, 'keyword')
+      else if (cfg.keywords.has(word))
+        push(word, 'keyword')
+      else if (line[k] === '(')
+        push(word, 'function')
+      else if (/^[A-Z]/u.test(word) && word.length > 1)
+        push(word, 'type')
       else push(word, 'plain')
       i = j
       continue

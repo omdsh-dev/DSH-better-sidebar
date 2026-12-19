@@ -13,12 +13,12 @@
  * Host marks `restart-required` needs an application restart.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { OFFICIAL_SIDECHAT_PLUGIN_ID } from './SidechatOfficial.tsx'
+import { OFFICIAL_SIDECHAT_PLUGIN_ID } from './sidechat-official.tsx'
 
 /** One Remote result, structurally (the plugin never imports the Remote package). */
-type RemoteResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: { readonly code?: string; readonly message?: string } }
+type RemoteResult<T>
+  = | { readonly ok: true, readonly value: T }
+    | { readonly ok: false, readonly error: { readonly code?: string, readonly message?: string } }
 
 /** One installed bundle row, structurally (only the fields read here). */
 interface BundleInfo {
@@ -32,7 +32,7 @@ interface BundleInfo {
    * registry's `latest` tag instead, which on this alpha line is an OLDER
    * release than the Host the plugin just started on.
    */
-  readonly installTarget?: { readonly spec: string; readonly version: string }
+  readonly installTarget?: { readonly spec: string, readonly version: string }
 }
 
 /** One plugin-manager change result, structurally. */
@@ -49,12 +49,12 @@ interface PluginManagerRemote {
    * object is optional ("expected 1 argument(s), got 0"), so callers must pass
    * an empty object.
    */
-  listBundles(options?: { readonly names?: readonly string[] }): Promise<RemoteResult<readonly BundleInfo[]>>
-  installBundle(spec: string, options?: {
+  listBundles: (options?: { readonly names?: readonly string[] }) => Promise<RemoteResult<readonly BundleInfo[]>>
+  installBundle: (spec: string, options?: {
     enabled?: boolean
-    expected?: { readonly name: string; readonly version: string }
-  }): Promise<RemoteResult<ChangeResult>>
-  setBundleEnabled(name: string, enabled: boolean): Promise<RemoteResult<ChangeResult>>
+    expected?: { readonly name: string, readonly version: string }
+  }) => Promise<RemoteResult<ChangeResult>>
+  setBundleEnabled: (name: string, enabled: boolean) => Promise<RemoteResult<ChangeResult>>
 }
 
 /** The injected client module system's release facts (structural slice). */
@@ -67,10 +67,12 @@ interface HostModules {
 }
 
 /** Exact semver only: a tag or range cannot name the release matching the Host. */
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Z.-]+)?(?:\+[0-9A-Z.-]+)?$/i
 
 function exactVersion(value: unknown): string | undefined {
-  return typeof value === 'string' && EXACT_VERSION.test(value) ? value : undefined
+  return typeof value === 'string' && EXACT_VERSION.test(value)
+    ? value
+    : undefined
 }
 
 /**
@@ -86,9 +88,11 @@ function hostVersionOf(ctx: Context): string | undefined {
     const read = ctx.get as unknown as (key: string) => unknown
     const modules = read.call(ctx, 'modules') as HostModules | undefined
     const version = exactVersion(modules?.manifest?.release?.version)
-    if (version !== undefined) return version
+    if (version !== undefined)
+      return version
     /* v8 ignore next 3 -- a registry that throws on `get` still has the boot global */
-  } catch {
+  }
+  catch {
     // Fall through to the boot global.
   }
   const boot = (globalThis as { __DSH_BOOT__?: { release?: { version?: unknown } } }).__DSH_BOOT__
@@ -110,24 +114,26 @@ function hostVersionOf(ctx: Context): string | undefined {
 function sidechatSpecs(hostVersion: string, target: BundleInfo['installTarget']): readonly string[] {
   const specs: string[] = []
   const add = (spec: string | undefined): void => {
-    if (spec !== undefined && spec !== '' && !specs.includes(spec)) specs.push(spec)
+    if (spec !== undefined && spec !== '' && !specs.includes(spec))
+      specs.push(spec)
   }
-  if (target !== undefined && target.version === hostVersion) add(target.spec)
+  if (target !== undefined && target.version === hostVersion)
+    add(target.spec)
   add(`${OFFICIAL_SIDECHAT_PLUGIN_ID}@${hostVersion}`)
   add(`${OFFICIAL_SIDECHAT_PLUGIN_ID}@next`)
   return specs
 }
 
 /** The outcome the hub renders. */
-export type OfficialSidechatEnsure =
+export type OfficialSidechatEnsure
   /** Installed and enabled: the hub can offer side conversations now. */
-  | { readonly kind: 'ready' }
+  = | { readonly kind: 'ready' }
   /** Installed/enabled in the profile: a page reload loads the client entry. */
-  | { readonly kind: 'reload-required' }
+    | { readonly kind: 'reload-required' }
   /** Changed in the profile: only an application restart activates it. */
-  | { readonly kind: 'restart-required' }
+    | { readonly kind: 'restart-required' }
   /** Nothing changed; the message names the step that failed. */
-  | { readonly kind: 'failed'; readonly message: string }
+    | { readonly kind: 'failed', readonly message: string }
 
 /** Read the plugin-manager Remote namespace, or undefined when the panel is absent. */
 function pluginManagerOf(ctx: Context): PluginManagerRemote | undefined {
@@ -138,7 +144,8 @@ function pluginManagerOf(ctx: Context): PluginManagerRemote | undefined {
     // nested-property inject gate.
     return read.call(ctx, 'remote.pluginManager') as PluginManagerRemote | undefined
     /* v8 ignore next 3 -- a registry that throws on `get` has no plugin manager */
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -154,36 +161,51 @@ function pluginManagerOf(ctx: Context): PluginManagerRemote | undefined {
  */
 export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSidechatEnsure> {
   const manager = pluginManagerOf(ctx)
-  if (manager === undefined) return { kind: 'failed', message: 'plugin-manager-unavailable' }
+  if (manager === undefined)
+    return { kind: 'failed', message: 'plugin-manager-unavailable' }
   let bundles: readonly BundleInfo[]
   try {
     const listed = await manager.listBundles({})
-    if (!listed.ok) return { kind: 'failed', message: listed.error.code ?? 'list-failed' }
+    if (!listed.ok)
+      return { kind: 'failed', message: listed.error.code ?? 'list-failed' }
     bundles = listed.value
-  } catch (error) {
-    return { kind: 'failed', message: error instanceof Error ? error.message : String(error) }
+  }
+  catch (error) {
+    return {
+      kind: 'failed',
+      message: error instanceof Error
+        ? error.message
+        : String(error),
+    }
   }
   const listedBundle = bundles.find(bundle => bundle.name === OFFICIAL_SIDECHAT_PLUGIN_ID)
-  const installed = listedBundle?.installed === true ? listedBundle : undefined
+  const installed = listedBundle?.installed === true
+    ? listedBundle
+    : undefined
   const hostVersion = hostVersionOf(ctx)
   const installedMismatch = hostVersion !== undefined
     && installed?.version !== undefined
     && installed.version !== hostVersion
   try {
-    if (installedMismatch) return { kind: 'failed', message: 'incompatible-installed-version' }
-    if (installed !== undefined && installed.enabled) return { kind: 'ready' }
+    if (installedMismatch)
+      return { kind: 'failed', message: 'incompatible-installed-version' }
+    if (installed !== undefined && installed.enabled)
+      return { kind: 'ready' }
     const target = listedBundle?.installTarget
     if (installed !== undefined) {
       const enabled = await manager.setBundleEnabled(OFFICIAL_SIDECHAT_PLUGIN_ID, true)
-      if (!enabled.ok) return { kind: 'failed', message: enabled.error.code ?? 'enable-failed' }
-      if (enabled.value.application === 'restart-required') return { kind: 'restart-required' }
+      if (!enabled.ok)
+        return { kind: 'failed', message: enabled.error.code ?? 'enable-failed' }
+      if (enabled.value.application === 'restart-required')
+        return { kind: 'restart-required' }
       if (enabled.value.application === 'failed' || enabled.value.application === 'cancelled') {
         return { kind: 'failed', message: enabled.value.error?.code ?? enabled.value.application }
       }
       return { kind: 'reload-required' }
     }
     const expectedVersion = hostVersion ?? exactVersion(target?.version)
-    if (expectedVersion === undefined) return { kind: 'failed', message: 'host-version-unavailable' }
+    if (expectedVersion === undefined)
+      return { kind: 'failed', message: 'host-version-unavailable' }
     const specs = sidechatSpecs(expectedVersion, target)
     let lastError = 'install-failed'
     for (const spec of specs) {
@@ -192,7 +214,8 @@ export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSide
         expected: { name: OFFICIAL_SIDECHAT_PLUGIN_ID, version: expectedVersion },
       })
       if (!result.ok) { lastError = result.error.code ?? 'install-failed'; continue }
-      if (result.value.application === 'restart-required') return { kind: 'restart-required' }
+      if (result.value.application === 'restart-required')
+        return { kind: 'restart-required' }
       if (result.value.application === 'failed' || result.value.application === 'cancelled') {
         lastError = result.value.error?.code ?? result.value.application
         continue
@@ -200,7 +223,13 @@ export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSide
       return { kind: 'reload-required' }
     }
     return { kind: 'failed', message: lastError }
-  } catch (error) {
-    return { kind: 'failed', message: error instanceof Error ? error.message : String(error) }
+  }
+  catch (error) {
+    return {
+      kind: 'failed',
+      message: error instanceof Error
+        ? error.message
+        : String(error),
+    }
   }
 }

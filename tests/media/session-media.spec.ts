@@ -1,3 +1,5 @@
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
+import type { SessionMediaItem } from '../../src/shared/session-media.ts'
 /**
  * Session media catalogue contract: the fold that turns a conversation's
  * durable event log into the media the viewer lists.
@@ -16,19 +18,34 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  foldSessionMedia, isAttachmentItem, isMediaCandidate, leafOf, mediaKindOf,
-  SessionMediaIndex, type SessionMediaItem,
+  foldSessionMedia,
+  isAttachmentItem,
+  isMediaCandidate,
+  leafOf,
+  mediaKindOf,
+  SessionMediaIndex,
 } from '../../src/shared/session-media.ts'
-import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 /** One image attachment reference, as the log carries it. */
 function ref(id: string, name = 'shot.png', mediaType = 'image/png') {
-  return { attachmentId: id, mediaType, bytes: 12, width: 4, height: 3, ...(name === '' ? {} : { name }) }
+  return {
+    attachmentId: id,
+    mediaType,
+    bytes: 12,
+    width: 4,
+    height: 3,
+    ...(name === ''
+      ? {}
+      : { name }),
+  }
 }
 
 /** One `{ type: 'image' }` block. */
 function imageBlock(id: string, name?: string) {
-  return { type: 'image', attachment: ref(id, name) }
+  return {
+    type: 'image',
+    attachment: ref(id, name),
+  }
 }
 
 /** One log event. */
@@ -63,10 +80,21 @@ describe('mediaKindOf', () => {
 describe('foldSessionMedia', () => {
   it('reads a user message\'s image block and records where it came from', () => {
     const items = foldSessionMedia([
-      event(3, 'user/message', { content: [imageBlock('sha256:aa')], source: { kind: 'user' } }),
+      event(3, 'user/message', {
+        content: [
+          imageBlock('sha256:aa'),
+        ],
+        source: { kind: 'user' },
+      }),
     ])
     expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ id: 'sha256:aa', kind: 'image', source: 'user', block: 'image', seq: 3 })
+    expect(items[0]).toMatchObject({
+      id: 'sha256:aa',
+      kind: 'image',
+      source: 'user',
+      block: 'image',
+      seq: 3,
+    })
     expect(isAttachmentItem(items[0]!)).toBe(true)
   })
 
@@ -74,7 +102,12 @@ describe('foldSessionMedia', () => {
     const items = foldSessionMedia([
       event(9, 'tool/result', {
         turn: 2,
-        message: { content: [{ type: 'text', text: 'ok' }, imageBlock('sha256:bb')] },
+        message: {
+          content: [
+            { type: 'text', text: 'ok' },
+            imageBlock('sha256:bb'),
+          ],
+        },
       }),
     ])
     expect(items).toHaveLength(1)
@@ -85,8 +118,23 @@ describe('foldSessionMedia', () => {
     // The host records a tool's image twice: once as the tool result and once
     // as the PTC splice that fed it back to the model. One picture, one row.
     const items = foldSessionMedia([
-      event(4, 'tool/result', { message: { content: [imageBlock('sha256:cc')] } }),
-      event(5, 'agent/inbox/spliced', { inserted: [{ content: [imageBlock('sha256:cc')], source: { kind: 'ptc-mode' } }] }),
+      event(4, 'tool/result', {
+        message: {
+          content: [
+            imageBlock('sha256:cc'),
+          ],
+        },
+      }),
+      event(5, 'agent/inbox/spliced', {
+        inserted: [
+          {
+            content: [
+              imageBlock('sha256:cc'),
+            ],
+            source: { kind: 'ptc-mode' },
+          },
+        ],
+      }),
     ])
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({ id: 'sha256:cc', seq: 4, source: 'tool' })
@@ -96,26 +144,63 @@ describe('foldSessionMedia', () => {
     // A replay can arrive before the event it replays (surface order is not
     // seq order); the row must still point at the lowest seq.
     const items = foldSessionMedia([
-      event(8, 'agent/inbox/spliced', { inserted: [{ content: [imageBlock('sha256:dd')], source: { kind: 'user' } }] }),
-      event(2, 'user/message', { content: [imageBlock('sha256:dd')], source: { kind: 'user' } }),
+      event(8, 'agent/inbox/spliced', {
+        inserted: [
+          {
+            content: [
+              imageBlock('sha256:dd'),
+            ],
+            source: { kind: 'user' },
+          },
+        ],
+      }),
+      event(2, 'user/message', {
+        content: [
+          imageBlock('sha256:dd'),
+        ],
+        source: { kind: 'user' },
+      }),
     ])
     expect(items[0]).toMatchObject({ id: 'sha256:dd', seq: 2 })
   })
 
   it('fills fields a later sighting knows and the first one lacked', () => {
-    const bare = { type: 'image', attachment: { attachmentId: 'sha256:ee' } }
+    const bare = {
+      type: 'image',
+      attachment: { attachmentId: 'sha256:ee' },
+    }
     const full = imageBlock('sha256:ee')
     const items = foldSessionMedia([
-      event(1, 'user/message', { content: [bare], source: { kind: 'user' } }),
-      event(2, 'tool/result', { message: { content: [full] } }),
+      event(1, 'user/message', {
+        content: [bare],
+        source: { kind: 'user' },
+      }),
+      event(2, 'tool/result', {
+        message: {
+          content: [full],
+        },
+      }),
     ])
     expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ id: 'sha256:ee', mediaType: 'image/png', bytes: 12, width: 4, height: 3, name: 'shot.png' })
+    expect(items[0]).toMatchObject({
+      id: 'sha256:ee',
+      mediaType: 'image/png',
+      bytes: 12,
+      width: 4,
+      height: 3,
+      name: 'shot.png',
+    })
   })
 
   it('lists a delivered workspace file by PATH, with its own source', () => {
     const items = foldSessionMedia([
-      event(12, 'deliverables/presented', { turn: 3, callId: 'c1', files: [{ path: 'D:\\out\\clip.mp4', description: 'x' }] }),
+      event(12, 'deliverables/presented', {
+        turn: 3,
+        callId: 'c1',
+        files: [
+          { path: 'D:\\out\\clip.mp4', description: 'x' },
+        ],
+      }),
     ])
     expect(items).toHaveLength(1)
     expect(items[0]).toMatchObject({
@@ -131,15 +216,28 @@ describe('foldSessionMedia', () => {
 
   it('skips a delivered file that is not media at all', () => {
     const items = foldSessionMedia([
-      event(1, 'deliverables/presented', { files: [{ path: '/w/index.ts' }, { path: '/w/shot.png' }] }),
+      event(1, 'deliverables/presented', {
+        files: [
+          { path: '/w/index.ts' },
+          { path: '/w/shot.png' },
+        ],
+      }),
     ])
     expect(items.map(item => item.id)).toEqual(['/w/shot.png'])
   })
 
   it('keeps a delivered file that reappears later as ONE row', () => {
     const items = foldSessionMedia([
-      event(1, 'deliverables/presented', { files: [{ path: '/w/a.png' }] }),
-      event(30, 'deliverables/presented', { files: [{ path: '/w/a.png' }] }),
+      event(1, 'deliverables/presented', {
+        files: [
+          { path: '/w/a.png' },
+        ],
+      }),
+      event(30, 'deliverables/presented', {
+        files: [
+          { path: '/w/a.png' },
+        ],
+      }),
     ])
     expect(items).toHaveLength(1)
     expect(items[0]?.seq).toBe(1)
@@ -147,9 +245,24 @@ describe('foldSessionMedia', () => {
 
   it('returns the catalogue newest-first', () => {
     const items = foldSessionMedia([
-      event(1, 'user/message', { content: [imageBlock('sha256:01')], source: { kind: 'user' } }),
-      event(7, 'user/message', { content: [imageBlock('sha256:02')], source: { kind: 'user' } }),
-      event(4, 'user/message', { content: [imageBlock('sha256:03')], source: { kind: 'user' } }),
+      event(1, 'user/message', {
+        content: [
+          imageBlock('sha256:01'),
+        ],
+        source: { kind: 'user' },
+      }),
+      event(7, 'user/message', {
+        content: [
+          imageBlock('sha256:02'),
+        ],
+        source: { kind: 'user' },
+      }),
+      event(4, 'user/message', {
+        content: [
+          imageBlock('sha256:03'),
+        ],
+        source: { kind: 'user' },
+      }),
     ])
     expect(items.map(item => item.id)).toEqual(['sha256:02', 'sha256:03', 'sha256:01'])
   })
@@ -158,26 +271,50 @@ describe('foldSessionMedia', () => {
     // The log is untrusted JSON: a broken block must cost that one row, not
     // the whole page.
     const items = foldSessionMedia([
-      event(1, 'user/message', { content: [null, 'x', { type: 'image' }, { type: 'image', attachment: {} }] }),
+      event(1, 'user/message', {
+        content: [
+          null,
+          'x',
+          { type: 'image' },
+          { type: 'image', attachment: {} },
+        ],
+      }),
       event(2, 'tool/result', {}),
       event(3, 'agent/inbox/spliced', { inserted: 'nope' }),
-      event(4, 'deliverables/presented', { files: [null, { path: 12 }] }),
+      event(4, 'deliverables/presented', {
+        files: [
+          null,
+          { path: 12 },
+        ],
+      }),
     ])
     expect(items).toEqual([])
   })
 
   it('reads an assistant message\'s image block too (an imported log can carry one)', () => {
     const items = foldSessionMedia([
-      event(5, 'assistant/message', { message: { content: [imageBlock('sha256:ff')] } }),
+      event(5, 'assistant/message', {
+        message: {
+          content: [
+            imageBlock('sha256:ff'),
+          ],
+        },
+      }),
     ])
     expect(items[0]).toMatchObject({ id: 'sha256:ff', source: 'tool' })
   })
 })
 
-describe('SessionMediaIndex', () => {
+describe('sessionMediaIndex', () => {
   it('merges rows by id and never loses the earliest seq', () => {
     const index = new SessionMediaIndex()
-    const base: SessionMediaItem = { id: 'x', kind: 'image', source: 'user', seq: 5, time: 1 }
+    const base: SessionMediaItem = {
+      id: 'x',
+      kind: 'image',
+      source: 'user',
+      seq: 5,
+      time: 1,
+    }
     index.add(base)
     index.add({ ...base, seq: 9, name: 'later.png' })
     index.add({ ...base, seq: 1, name: 'earlier.png' })
@@ -198,7 +335,13 @@ describe('labels', () => {
     // `mediaLabelOf` was folded into the two call sites that needed it (the
     // card and the preview title), so the behaviour is pinned through the
     // pieces they use: the log's `name` wins, the path's leaf is the fallback.
-    const base: SessionMediaItem = { id: 'sha256:aa', kind: 'image', source: 'user', seq: 1, time: 1 }
+    const base: SessionMediaItem = {
+      id: 'sha256:aa',
+      kind: 'image',
+      source: 'user',
+      seq: 1,
+      time: 1,
+    }
     expect({ ...base, name: 'n.png' }.name).toBe('n.png')
     expect(leafOf('C:\\a\\b\\c.mp4')).toBe('c.mp4')
     // A bare content address has no separator at all: the leaf IS the id.

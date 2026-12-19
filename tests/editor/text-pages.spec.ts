@@ -1,3 +1,9 @@
+import type { TextPager } from '../../src/client/editor/text-pages.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useTextPager } from '../../src/client/editor/text-pages.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 /**
  * The append-only pager behind the over-limit preview.
  *
@@ -11,11 +17,6 @@
  */
 // @vitest-environment jsdom
 import '../browser-globals.ts'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { useTextPager, type TextPager } from '../../src/client/editor/text-pages.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -59,7 +60,8 @@ function stubPages(pages: FakePage[], failAtRequest?: number): number[] {
       throw new Error('page fetch failed')
     }
     const index = boundaries.indexOf(offset)
-    if (index === -1) throw new Error(`test setup: unexpected offset ${offset}`)
+    if (index === -1)
+      throw new Error(`test setup: unexpected offset ${offset}`)
     const page = pages[index]!
     return {
       kind: 'text' as const,
@@ -86,7 +88,7 @@ interface Harness {
 /** Render the hook and expose its commands. */
 function mountPager(maxLines?: number): Harness {
   const seen: { value: TextPager | null } = { value: null }
-  function Probe(props: { enabled: boolean; revision: number }): ReturnType<typeof createElement> {
+  function Probe(props: { enabled: boolean, revision: number }): ReturnType<typeof createElement> {
     seen.value = useTextPager(SCOPE, PATH, props.enabled, props.revision, maxLines)
     // A ref write proves the probe really rendered (a stale `seen` from an
     // earlier mount would otherwise read as a passing assertion).
@@ -96,7 +98,8 @@ function mountPager(maxLines?: number): Harness {
   const rendered = { current: false }
   const root = renderRoot(createElement(Probe, { enabled: true, revision: 0 }))
   const pager = (): TextPager => {
-    if (!rendered.current || seen.value === null) throw new Error('the probe never rendered')
+    if (!rendered.current || seen.value === null)
+      throw new Error('the probe never rendered')
     return seen.value
   }
   return {
@@ -252,7 +255,9 @@ describe('useTextPager', () => {
     // early. `a\n\nb\n` is three rows (the blank one included — it renders as
     // an empty row in the log view) and NOT four: the trailing newline only
     // terminates the last line.
-    stubPages([{ text: 'a\n\nb\n', nextOffset: 5, eof: true }])
+    stubPages([
+      { text: 'a\n\nb\n', nextOffset: 5, eof: true },
+    ])
     const harness = mountPager()
     await settle()
     expect(harness.pager().totalLines).toBe(3)

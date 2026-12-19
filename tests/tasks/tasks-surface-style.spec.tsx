@@ -11,17 +11,19 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { GRAPH_GAP_X, GRAPH_GAP_Y } from '../../src/client/tasks/tasks-graph-layout.ts'
 
-const readSheet = (path: string): string =>
-  readFileSync(resolve(path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+function readSheet(path: string): string {
+  return readFileSync(resolve(path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+}
 
 function block(styles: string, selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const match = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(styles)
-  if (match === null) throw new Error(`missing CSS block: ${selector}`)
+  if (match === null)
+    throw new Error(`missing CSS block: ${selector}`)
   return match[1] ?? ''
 }
 
-describe('Tasks graph and tree surface style', () => {
+describe('tasks graph and tree surface style', () => {
   it('keeps both views on the single low-key host palette', () => {
     const graph = readSheet('src/client/tasks/graph-canvas.module.css')
     const card = readSheet('src/client/tasks/task-card.module.css')

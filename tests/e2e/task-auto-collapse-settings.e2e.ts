@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test'
-import { dismissOnboarding, gotoPage } from './host'
+import { expect, test } from '@playwright/test'
+import { dismissOnboarding, gotoPage } from './host.ts'
 
 test('task sidebar auto-collapse can be enabled and persists', async ({ page }, testInfo) => {
   await gotoPage(page)
@@ -31,7 +31,9 @@ test('task sidebar auto-collapse can be enabled and persists', async ({ page }, 
   const saved = await openTaskSettings()
   await expect(saved).toHaveAttribute('aria-checked', 'true')
   await saved.scrollIntoViewIfNeeded()
-  await page.getByRole('dialog').filter({ has: saved }).last()
-    .screenshot({ path: testInfo.outputPath('task-auto-collapse-settings.png'), animations: 'disabled' })
+  await page.getByRole('dialog').filter({ has: saved }).last().screenshot({
+    path: testInfo.outputPath('task-auto-collapse-settings.png'),
+    animations: 'disabled',
+  })
   await setCollapse(saved, false)
 })

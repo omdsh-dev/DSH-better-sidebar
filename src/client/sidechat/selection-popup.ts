@@ -1,3 +1,4 @@
+import type { MutableRefObject, RefObject } from 'react'
 /**
  * The floating "add selection to conversation" popup shared by the text
  * viewers (markdown preview + the catch-all code viewer): a viewport-anchored
@@ -27,7 +28,7 @@
  * click commits (the hook's capture-phase listener runs first and must not
  * hide for it).
  */
-import { useEffect, useRef, useState, type MutableRefObject, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isLikelyImeKey } from '../shell/ime-guard.ts'
 
 /**
@@ -46,13 +47,13 @@ export interface SelectionPopup<T = string> {
 
 export interface SelectionPopupOptions<T = string> {
   /** Commit the payload into the composer draft (button click). */
-  onCommit(insert: T): void
+  onCommit: (insert: T) => void
   /**
    * The DOM surface that must stay on screen for the popup to live: the
    * markdown preview container in preview mode, the CodeMirror host
    * otherwise. Called lazily (refs are null until the content loads).
    */
-  getSurface(): HTMLElement | null
+  getSurface: () => HTMLElement | null
 }
 
 export interface SelectionPopupControls<T = string> {
@@ -67,11 +68,11 @@ export interface SelectionPopupControls<T = string> {
    */
   popupRef: MutableRefObject<HTMLElement | null>
   /** Anchor the popup outside a selection's [top, bottom] band (viewport-clamped). */
-  show(insert: T, left: number, top: number, selection?: string, bottom?: number): void
+  show: (insert: T, left: number, top: number, selection?: string, bottom?: number) => void
   /** Hide the popup (idempotent). */
-  hide(): void
+  hide: () => void
   /** The button's click: commit the stored payload, then hide. */
-  commit(): void
+  commit: () => void
 }
 
 export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>): SelectionPopupControls<T> {
@@ -96,7 +97,9 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
     insert: T,
     left: number,
     top: number,
-    selection = typeof insert === 'string' ? insert : '',
+    selection = typeof insert === 'string'
+      ? insert
+      : '',
     bottom = top,
   ): void => {
     const next: SelectionPopup<T> = {
@@ -117,7 +120,8 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
 
   const commit = (): void => {
     const current = popupRef.current
-    if (current === null) return
+    if (current === null)
+      return
     onCommitRef.current(current.insert)
     hide()
   }
@@ -126,11 +130,14 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
   // live popup ref so it no-ops while no popup is open.
   useEffect(() => {
     const onMouseDown = (event: MouseEvent): void => {
-      if (popupRef.current === null) return
+      if (popupRef.current === null)
+        return
       const button = buttonRef.current
-      if (button !== null && (button === event.target || button.contains(event.target as Node))) return
+      if (button !== null && (button === event.target || button.contains(event.target as Node)))
+        return
       const surface = popupSurfaceRef.current
-      if (surface !== null && (surface === event.target || surface.contains(event.target as Node))) return
+      if (surface !== null && (surface === event.target || surface.contains(event.target as Node)))
+        return
       hide()
     }
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -140,10 +147,12 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
       }
     }
     const onVisibilityChange = (): void => {
-      if (document.hidden && popupRef.current !== null) hide()
+      if (document.hidden && popupRef.current !== null)
+        hide()
     }
     const onWindowBlur = (): void => {
-      if (popupRef.current !== null) hide()
+      if (popupRef.current !== null)
+        hide()
     }
     document.addEventListener('mousedown', onMouseDown, true)
     document.addEventListener('keydown', onKeyDown, true)
@@ -166,20 +175,31 @@ export function useSelectionPopup<T = string>(options: SelectionPopupOptions<T>)
   // re-run this; an anchor move while open keeps the same surface.
   const popupOpen = popup !== null
   useEffect(() => {
-    if (!popupOpen) return
+    if (!popupOpen)
+      return
     observerRef.current?.disconnect()
     observerRef.current = null
-    if (typeof IntersectionObserver === 'undefined') return
+    if (typeof IntersectionObserver === 'undefined')
+      return
     const surface = getSurfaceRef.current()
-    if (surface === null) return
+    if (surface === null)
+      return
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) hide()
+        if (!entry.isIntersecting)
+          hide()
       }
     }, { threshold: 0 })
     observerRef.current = observer
     observer.observe(surface)
   }, [popupOpen])
 
-  return { popup, buttonRef, popupRef: popupSurfaceRef, show, hide, commit }
+  return {
+    popup,
+    buttonRef,
+    popupRef: popupSurfaceRef,
+    show,
+    hide,
+    commit,
+  }
 }

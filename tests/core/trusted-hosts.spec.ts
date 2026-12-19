@@ -1,4 +1,6 @@
-/** The sidebar must use native Connection admission, never a reconstructed trust list.
+import type { SidebarHttpRequest, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
+/**
+ * The sidebar must use native Connection admission, never a reconstructed trust list.
  *
  * DSH 0.2.3 deleted `requestRejection`: `admit` is the only admission call and it
  * verifies credentials through the NESTED `connection.authentication` service,
@@ -8,15 +10,18 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { apply } from '../../src/index.ts'
-import type { SidebarHttpRequest, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
 
-/** Mount the plugin with a 0.2.3 host: bare `admit` on the plugin context that
+/**
+ * Mount the plugin with a 0.2.3 host: bare `admit` on the plugin context that
  *  rejects the nested read, plus the injected provider connection the plugin's
- *  child fiber declares. */
+ *  child fiber declares.
+ */
 function mount(initialRejection: 401 | 403 | undefined = undefined, activateProvider = true) {
   let rejection = initialRejection
   const providerAdmit = vi.fn((_request: SidebarHttpRequest) =>
-    rejection === undefined ? { peer: {} } : { rejection })
+    rejection === undefined
+      ? { peer: {} }
+      : { rejection })
   const providerConnection = { admit: providerAdmit }
   const connection = {
     admit: () => { throw new Error('cannot get property "connection.authentication" without inject') },
@@ -24,7 +29,7 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
   const routes: SidebarWebRoute[] = []
   const upgrades: SidebarWebUpgradeRoute[] = []
   const effects: Array<() => void> = []
-  const injections: Array<{ deps: readonly string[]; activate: (ctx: unknown) => void }> = []
+  const injections: Array<{ deps: readonly string[], activate: (ctx: unknown) => void }> = []
   apply({
     connection,
     webServer: {
@@ -34,11 +39,16 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
       // with the real bound port.
       port: 3080,
     },
-    sessions: { get: () => undefined },
-    tools: { register: () => () => {} },
+    sessions: {
+      get: () => undefined,
+    },
+    tools: {
+      register: () => () => {},
+    },
     effect: (fn: () => void | (() => void)) => {
       const cleanup = fn()
-      if (typeof cleanup === 'function') effects.push(cleanup)
+      if (typeof cleanup === 'function')
+        effects.push(cleanup)
     },
     inject: (deps: readonly string[], callback: (ctx: unknown) => void) => {
       injections.push({ deps, activate: callback })
@@ -49,7 +59,8 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
   } as never)
   if (activateProvider) {
     for (const injection of injections) {
-      if (injection.deps.includes('connection.authentication')) injection.activate({ connection: providerConnection })
+      if (injection.deps.includes('connection.authentication'))
+        injection.activate({ connection: providerConnection })
     }
   }
   return {
@@ -69,12 +80,15 @@ function request(url: string, headers: SidebarHttpRequest['headers'] = { host: '
     method: 'POST',
     url,
     headers,
-    [Symbol.asyncIterator]: async function* () {
+    async* [Symbol.asyncIterator]() {
       reads += 1
       yield JSON.stringify({ sessionId: 'test-session' })
     },
   }
-  return { req, reads: () => reads }
+  return {
+    req,
+    reads: () => reads,
+  }
 }
 
 function response() {
@@ -102,7 +116,8 @@ describe('native Connection admission', () => {
       expect(out.status).toBe(200)
       expect(mounted.providerAdmit).toHaveBeenCalledExactlyOnceWith(req)
       expect(mounted.providerAdmit.mock.contexts[0]).toBe(mounted.providerConnection)
-    } finally {
+    }
+    finally {
       mounted.cleanup()
     }
   })
@@ -112,19 +127,29 @@ describe('native Connection admission', () => {
     try {
       expect(mounted.routes.map(route => route.path)).toEqual([
         // S7 share surface (four exact POST routes, fenced per request).
-        '/sidebar/clues/share/export-preview', '/sidebar/clues/share/export',
-        '/sidebar/clues/share/import-preview', '/sidebar/clues/share/import',
+        '/sidebar/clues/share/export-preview',
+        '/sidebar/clues/share/export',
+        '/sidebar/clues/share/import-preview',
+        '/sidebar/clues/share/import',
         // Two approved exact loopback POST exceptions (not a generic API bypass).
-        '/sidebar/agent/clues/read', '/sidebar/agent/clues/commit',
-        '/sidebar/api', '/sidebar/upload', '/sidebar/write', '/sidebar/bundle',
-        '/sidebar/archive', '/sidebar/file', '/sidebar/html',
+        '/sidebar/agent/clues/read',
+        '/sidebar/agent/clues/commit',
+        '/sidebar/api',
+        '/sidebar/upload',
+        '/sidebar/write',
+        '/sidebar/bundle',
+        '/sidebar/archive',
+        '/sidebar/file',
+        '/sidebar/html',
       ])
       expect(mounted.upgrades.map(route => route.path)).toEqual([
-        '/sidebar/ws/agent-opens', '/sidebar/ws/fs-watch',
+        '/sidebar/ws/agent-opens',
+        '/sidebar/ws/fs-watch',
       ])
       const agentPaths = ['/sidebar/agent/clues/read', '/sidebar/agent/clues/commit']
       for (const route of mounted.routes) {
-        if (agentPaths.includes(route.path)) continue
+        if (agentPaths.includes(route.path))
+          continue
         const input = request(route.path)
         const { res, out } = response()
         await route.handler(input.req, res)
@@ -143,7 +168,9 @@ describe('native Connection admission', () => {
       }
       for (const route of mounted.upgrades) {
         const input = request(route.path)
-        const socket = { destroy: vi.fn() }
+        const socket = {
+          destroy: vi.fn(),
+        }
         await route.handler(input.req, socket, new Uint8Array())
         expect(socket.destroy, route.path).toHaveBeenCalledOnce()
         expect(input.reads(), route.path).toBe(0)
@@ -151,7 +178,8 @@ describe('native Connection admission', () => {
       }
       // One admission check per FENCED HTTP route and per WebSocket upgrade.
       expect(mounted.providerAdmit).toHaveBeenCalledTimes(mounted.routes.length + mounted.upgrades.length - agentPaths.length)
-    } finally {
+    }
+    finally {
       mounted.cleanup()
     }
   })
@@ -162,13 +190,15 @@ describe('native Connection admission', () => {
       const input = request('/sidebar/api/session.cwd')
       const { res, out } = response()
       await expect(mounted.routes.find(route => route.path === '/sidebar/api')!.handler(input.req, res))
-        .rejects.toThrow(TypeError)
+        .rejects
+        .toThrow(TypeError)
       expect(out.status).toBe(0)
       expect(input.reads()).toBe(0)
       // The bare context `admit` throws when it reads the uninjected service;
       // reaching it would surface that error instead of the fence's TypeError.
       expect(() => (mounted.connection.admit as () => unknown)()).toThrow(/without inject/)
-    } finally {
+    }
+    finally {
       mounted.cleanup()
     }
   })
@@ -177,14 +207,19 @@ describe('native Connection admission', () => {
     const mounted = mount()
     try {
       const route = mounted.routes.find(candidate => candidate.path === '/sidebar/api')!
-      for (const [verdict, expected] of [[undefined, 200], [401, 403], [403, 403]] as const) {
+      for (const [verdict, expected] of [
+        [undefined, 200],
+        [401, 403],
+        [403, 403],
+      ] as const) {
         mounted.setRejection(verdict)
         const { res, out } = response()
         await route.handler(request('/sidebar/api/session.cwd').req, res)
         expect(out.status).toBe(expected)
       }
       expect(mounted.providerAdmit).toHaveBeenCalledTimes(3)
-    } finally {
+    }
+    finally {
       mounted.cleanup()
     }
   })
@@ -196,8 +231,11 @@ describe('native Connection admission', () => {
         { host: '127.0.0.1:3080', origin: 'dsh-app://app' },
         { host: '127.0.0.1:3080', origin: 'http://127.0.0.1' },
         {
-          host: '127.0.0.1:3080', 'sec-fetch-site': 'cross-site',
-          'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image', referer: 'http://127.0.0.1:3080/',
+          'host': '127.0.0.1:3080',
+          'sec-fetch-site': 'cross-site',
+          'sec-fetch-mode': 'no-cors',
+          'sec-fetch-dest': 'image',
+          'referer': 'http://127.0.0.1:3080/',
         },
       ]) {
         const { req } = request('/sidebar/file', headers)
@@ -208,7 +246,8 @@ describe('native Connection admission', () => {
         expect(mounted.providerAdmit).toHaveBeenLastCalledWith(req)
         expect(req.headers).toBe(headers)
       }
-    } finally {
+    }
+    finally {
       mounted.cleanup()
     }
   })
@@ -218,14 +257,20 @@ describe('native Connection admission', () => {
     try {
       const route = mounted.routes.find(route => route.path === '/sidebar/api')!
       const { req } = request('/sidebar/api/session.cwd')
-      for (const [rejection, expected] of [[undefined, 200], [401, 403], [403, 403], [undefined, 200]] as const) {
+      for (const [rejection, expected] of [
+        [undefined, 200],
+        [401, 403],
+        [403, 403],
+        [undefined, 200],
+      ] as const) {
         mounted.setRejection(rejection)
         const { res, out } = response()
         await route.handler(req, res)
         expect(out.status).toBe(expected)
       }
       expect(mounted.providerAdmit).toHaveBeenCalledTimes(4)
-    } finally {
+    }
+    finally {
       mounted.cleanup()
     }
   })

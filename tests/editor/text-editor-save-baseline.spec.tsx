@@ -1,3 +1,7 @@
+import type { EditorToolbarControls, EditorToolbarState, FileViewerProps } from '../../src/client/service.ts'
+import { EditorView } from '@codemirror/view'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The text editor's save baseline (#1059). `mtimeRef` is the optimistic-
  * concurrency baseline the editor sends as `expectedMtimeMs`; the host refuses
@@ -27,13 +31,9 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { EditorView } from '@codemirror/view'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { EditorToolbarControls, EditorToolbarState, FileViewerProps } from '../../src/client/service.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -44,14 +44,22 @@ vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
-    api: { ...actual.api, fsWrite: (...args: unknown[]) => fsWrite(...args) },
+    api: {
+      ...actual.api,
+      fsWrite: (...args: unknown[]) => fsWrite(...args),
+    },
   }
 })
 
-const { clearDraftBackup } = vi.hoisted(() => ({ clearDraftBackup: vi.fn() }))
+const { clearDraftBackup } = vi.hoisted(() => ({
+  clearDraftBackup: vi.fn(),
+}))
 vi.mock('../../src/client/editor/editor-draft-backup.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/editor/editor-draft-backup.ts')>()
-  return { ...actual, clearDraftBackup: (...args: unknown[]) => clearDraftBackup(...args) }
+  return {
+    ...actual,
+    clearDraftBackup: (...args: unknown[]) => clearDraftBackup(...args),
+  }
 })
 
 const CONTENT = 'const a = 1\n'
@@ -105,20 +113,24 @@ function mountEditor(overrides: Partial<FileViewerProps> = {}): Harness {
   const root = renderRoot(element())
   const view = (): EditorView => {
     const host = root.container.querySelector('.cm-editor')
-    if (host === null) throw new Error('the mounted editor has no .cm-editor')
+    if (host === null)
+      throw new Error('the mounted editor has no .cm-editor')
     const live = EditorView.findFromDOM(host as HTMLElement)
-    if (live === null) throw new Error('the mounted editor has no CodeMirror view')
+    if (live === null)
+      throw new Error('the mounted editor has no CodeMirror view')
     return live
   }
   return {
     container: root.container,
     rerender: (next: Partial<FileViewerProps>) => { root.rerender(element(next)) },
     state: () => {
-      if (toolbar === undefined) throw new Error('the editor reported no toolbar state')
+      if (toolbar === undefined)
+        throw new Error('the editor reported no toolbar state')
       return toolbar
     },
     controls: () => {
-      if (controls === null) throw new Error('the editor registered no toolbar controls')
+      if (controls === null)
+        throw new Error('the editor registered no toolbar controls')
       return controls
     },
     view,
@@ -128,7 +140,11 @@ function mountEditor(overrides: Partial<FileViewerProps> = {}): Harness {
 
 /** Apply the CodeMirror transaction a keystroke would (same doc-change path). */
 function type(view: EditorView, insert: string): void {
-  act(() => { view.dispatch({ changes: { from: 0, insert } }) })
+  act(() => {
+    view.dispatch({
+      changes: { from: 0, insert },
+    })
+  })
 }
 
 beforeEach(() => {
@@ -141,7 +157,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('TextEditor save baseline (#1059)', () => {
+describe('textEditor save baseline (#1059)', () => {
   it('follows a fresh load of unchanged text, not just a content change', async () => {
     const editor = mountEditor()
     try {
@@ -157,7 +173,8 @@ describe('TextEditor save baseline (#1059)', () => {
       expect(fsWrite).toHaveBeenCalledTimes(1)
       // (scope, path, content, expectedMtimeMs) — the fresh load's mtime.
       expect(fsWrite.mock.calls[0]![3]).toBe(200)
-    } finally {
+    }
+    finally {
       editor.unmount()
     }
   })
@@ -179,14 +196,15 @@ describe('TextEditor save baseline (#1059)', () => {
       expect(fsWrite).toHaveBeenCalledTimes(1)
       expect(fsWrite.mock.calls[0]![2]).toBe(NEXT_CONTENT)
       expect(fsWrite.mock.calls[0]![3]).toBe(400)
-    } finally {
+    }
+    finally {
       editor.unmount()
     }
   })
 
   it('keeps typing done while the write is in flight unsaved', async () => {
-    let finish: ((value: { ok: true; mtimeMs: number }) => void) | undefined
-    fsWrite.mockImplementation(() => new Promise<{ ok: true; mtimeMs: number }>((resolve) => { finish = resolve }))
+    let finish: ((value: { ok: true, mtimeMs: number }) => void) | undefined
+    fsWrite.mockImplementation(() => new Promise<{ ok: true, mtimeMs: number }>((resolve) => { finish = resolve }))
     const editor = mountEditor()
     try {
       // Mount may decline a leftover draft backup (jsdom's confirm is a no-op);
@@ -209,16 +227,17 @@ describe('TextEditor save baseline (#1059)', () => {
       fsWrite.mockResolvedValue({ ok: true, mtimeMs: 1000 })
       await act(async () => { editor.controls().save() })
       await act(async () => { await Promise.resolve() })
-      expect(fsWrite.mock.calls[1]![2]).toBe('// typed during save\n// first\n' + CONTENT)
+      expect(fsWrite.mock.calls[1]![2]).toBe(`// typed during save\n// first\n${CONTENT}`)
       expect(fsWrite.mock.calls[1]![3]).toBe(999)
-    } finally {
+    }
+    finally {
       editor.unmount()
     }
   })
 
   it('lets an in-flight save from the previous file expire without touching the new file', async () => {
-    let finish: ((value: { ok: true; mtimeMs: number }) => void) | undefined
-    fsWrite.mockImplementation(() => new Promise<{ ok: true; mtimeMs: number }>((resolve) => { finish = resolve }))
+    let finish: ((value: { ok: true, mtimeMs: number }) => void) | undefined
+    fsWrite.mockImplementation(() => new Promise<{ ok: true, mtimeMs: number }>((resolve) => { finish = resolve }))
     const editor = mountEditor()
     try {
       clearDraftBackup.mockClear()
@@ -247,17 +266,21 @@ describe('TextEditor save baseline (#1059)', () => {
       await act(async () => { await Promise.resolve() })
       expect(fsWrite).toHaveBeenCalledTimes(2)
       expect(fsWrite.mock.calls[1]![2]).toBe(NEXT_CONTENT)
-    } finally {
+    }
+    finally {
       editor.unmount()
     }
   })
 
   it('does not publish the old file text as the new file draft when a save expires', async () => {
-    let finish: ((value: { ok: true; mtimeMs: number }) => void) | undefined
-    fsWrite.mockImplementation(() => new Promise<{ ok: true; mtimeMs: number }>((resolve) => { finish = resolve }))
+    let finish: ((value: { ok: true, mtimeMs: number }) => void) | undefined
+    fsWrite.mockImplementation(() => new Promise<{ ok: true, mtimeMs: number }>((resolve) => { finish = resolve }))
     const editor = mountEditor({
-      viewerId: 'markdown', path: '/p/a.md', title: 'a.md',
-      content: A_CONTENT, mtimeMs: 100,
+      viewerId: 'markdown',
+      path: '/p/a.md',
+      title: 'a.md',
+      content: A_CONTENT,
+      mtimeMs: 100,
     })
     try {
       clearDraftBackup.mockClear()
@@ -291,7 +314,8 @@ describe('TextEditor save baseline (#1059)', () => {
       await act(async () => { await Promise.resolve() })
       expect(fsWrite).toHaveBeenCalledTimes(2)
       expect(fsWrite.mock.calls[1]![2]).toBe(B_CONTENT)
-    } finally {
+    }
+    finally {
       editor.unmount()
     }
   })

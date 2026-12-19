@@ -130,7 +130,7 @@ tests/core/steady-state.spec.tsx 与 perf lane 守护这些约束。
 | Lint | pnpm lint |
 | 全量单测 | pnpm test |
 | 单文件 / 单用例 | pnpm exec vitest run tests/<name>.spec.ts |
-| 改了哪些文件就测哪些（5s 级） | pnpm test:fast src/client/changes/GitGraphSection.tsx |
+| 改了哪些文件就测哪些（5s 级） | pnpm test:fast src/client/changes/git-graph-section.tsx |
 | 挂载冒烟单跑一条 e2e（~16s） | pnpm test:mount:one git-graph |
 | Windows 串行单测 | pnpm test:windows |
 | 构建 | pnpm build |

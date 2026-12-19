@@ -1,3 +1,7 @@
+import type { ClueRuntime, ConnectionInspection } from '../../runtime/types.ts'
+import type { JsonValue } from '../../types.ts'
+import type { FeishuConnectionCapability } from './format.ts'
+import type { LarkRequest, LarkSuccess } from './lark.ts'
 /**
  * Feishu authorization observations shared by the two sources (S4).
  *
@@ -25,20 +29,18 @@
  * the source exactly like the old token-only projection did.
  */
 import { ClueError } from '../../types.ts'
-import type { JsonValue } from '../../types.ts'
-import type { ClueRuntime, ConnectionInspection } from '../../runtime/types.ts'
 import {
   FEISHU_CONFIGURATION_DETAIL,
   FEISHU_CONNECTION_CAPABILITIES,
   FEISHU_CONNECTION_ID,
+
   isRecord,
-  type FeishuConnectionCapability,
 } from './format.ts'
 import {
+
   larkScopeDetail,
+
   runLark,
-  type LarkRequest,
-  type LarkSuccess,
 } from './lark.ts'
 
 /**
@@ -55,8 +57,11 @@ type ScopeGroup = readonly string[]
 const CAPABILITY_SCOPE_GROUPS: Readonly<Record<FeishuConnectionCapability, readonly ScopeGroup[]>> = {
   'docs.read': [
     [
-      'docx:document:readonly', 'docx:document', 'docs:document.content:read',
-      'docs:doc:readonly', 'docs:doc',
+      'docx:document:readonly',
+      'docx:document',
+      'docs:document.content:read',
+      'docs:doc:readonly',
+      'docs:doc',
     ],
     ['drive:drive:readonly', 'drive:drive'],
     ['drive:drive.metadata:readonly'],
@@ -64,25 +69,58 @@ const CAPABILITY_SCOPE_GROUPS: Readonly<Record<FeishuConnectionCapability, reado
     // space scope before it will read them.
     ['space:document:retrieve'],
   ],
-  'docs.search': [['search:docs:read', 'drive:drive.search:readonly']],
-  'docs.edit': [[
-    'docx:document', 'docs:doc', 'docx:document:write', 'docs:document.content:write',
-  ]],
-  'wiki.read': [[
-    'wiki:node:retrieve', 'wiki:node:read', 'wiki:space:retrieve', 'wiki:space:read', 'wiki:wiki',
-  ]],
-  'tasks.read': [['task:task:read', 'task:task:readonly', 'task:task']],
-  'tasks.edit': [['task:task:write', 'task:task:writeonly', 'task:task']],
-  'docs.comments.read': [['docs:document.comment:read']],
-  'docs.comments.write': [['docs:document.comment:create', 'docs:document.comment:write_only']],
-  'tasks.comments.read': [['task:comment:read', 'task:comment:write']],
-  'tasks.comments.write': [['task:comment:write', 'task:comment:writeonly']],
-  'people.read': [['contact:contact.base:readonly']],
+  'docs.search': [
+    ['search:docs:read', 'drive:drive.search:readonly'],
+  ],
+  'docs.edit': [
+    [
+      'docx:document',
+      'docs:doc',
+      'docx:document:write',
+      'docs:document.content:write',
+    ],
+  ],
+  'wiki.read': [
+    [
+      'wiki:node:retrieve',
+      'wiki:node:read',
+      'wiki:space:retrieve',
+      'wiki:space:read',
+      'wiki:wiki',
+    ],
+  ],
+  'tasks.read': [
+    ['task:task:read', 'task:task:readonly', 'task:task'],
+  ],
+  'tasks.edit': [
+    ['task:task:write', 'task:task:writeonly', 'task:task'],
+  ],
+  'docs.comments.read': [
+    ['docs:document.comment:read'],
+  ],
+  'docs.comments.write': [
+    ['docs:document.comment:create', 'docs:document.comment:write_only'],
+  ],
+  'tasks.comments.read': [
+    ['task:comment:read', 'task:comment:write'],
+  ],
+  'tasks.comments.write': [
+    ['task:comment:write', 'task:comment:writeonly'],
+  ],
+  'people.read': [
+    ['contact:contact.base:readonly'],
+  ],
 }
 
 /** Exact least-privilege scopes requested for an explicit capability choice. */
 const REQUEST_SCOPES: Readonly<Record<FeishuConnectionCapability, readonly string[]>> = {
-  'docs.read': ['docx:document:readonly', 'docs:document.content:read', 'drive:drive:readonly', 'drive:drive.metadata:readonly', 'space:document:retrieve'],
+  'docs.read': [
+    'docx:document:readonly',
+    'docs:document.content:read',
+    'drive:drive:readonly',
+    'drive:drive.metadata:readonly',
+    'space:document:retrieve',
+  ],
   'docs.search': ['search:docs:read'],
   'docs.edit': ['docx:document', 'docs:document.content:read', 'drive:drive:readonly'],
   'wiki.read': ['wiki:node:retrieve', 'wiki:space:retrieve'],
@@ -101,16 +139,20 @@ export function scopesForCapabilities(capabilities: readonly string[] = ['docs.r
     || capabilities.some(capability => !FEISHU_CONNECTION_CAPABILITIES.includes(capability as FeishuConnectionCapability))) {
     throw new ClueError('invalid-request', 'select at least one supported Feishu permission')
   }
-  return [...new Set(capabilities.flatMap(capability => REQUEST_SCOPES[capability as FeishuConnectionCapability]))]
+  return [
+    ...new Set(capabilities.flatMap(capability => REQUEST_SCOPES[capability as FeishuConnectionCapability])),
+  ]
 }
 
 /** Whether one granted scope satisfies a required documented scope (wildcards included). */
 function scopeMatches(granted: string, required: string): boolean {
-  if (granted === required) return true
+  if (granted === required)
+    return true
   // A domain-wide wildcard (`task:task:*`, `docs:*`) grants everything below it.
   if (granted.endsWith(':*')) {
     const prefix = granted.slice(0, -1)
-    if (required === prefix || required.startsWith(prefix)) return true
+    if (required === prefix || required.startsWith(prefix))
+      return true
   }
   return false
 }
@@ -123,9 +165,11 @@ function scopeListOf(value: unknown): string[] | undefined {
   if (Array.isArray(value)) {
     const scopes: string[] = []
     for (const entry of value) {
-      if (typeof entry !== 'string') continue
+      if (typeof entry !== 'string')
+        continue
       const trimmed = entry.trim()
-      if (trimmed !== '') scopes.push(trimmed)
+      if (trimmed !== '')
+        scopes.push(trimmed)
     }
     return scopes
   }
@@ -144,7 +188,8 @@ function scopeListOf(value: unknown): string[] | undefined {
  * @param record - `identities.user`, `data` or another status object.
  */
 export function grantedScopesOf(record: Record<string, JsonValue> | undefined): readonly string[] | undefined {
-  if (record === undefined) return undefined
+  if (record === undefined)
+    return undefined
   return scopeListOf(record.scope) ?? scopeListOf(record.scopes)
 }
 
@@ -168,7 +213,8 @@ export function missingConfigurationInspection(): ConnectionInspection {
 function publish(runtime: ClueRuntime, inspection: ConnectionInspection): void {
   try {
     runtime.connections.report(FEISHU_CONNECTION_ID, inspection)
-  } catch {
+  }
+  catch {
     // Reporting is an observation side effect; a connection that was not
     // registered yet (or a fake runtime) must not turn a real read failure
     // into a different exception.
@@ -193,11 +239,12 @@ export function reportAuthorizationFailure(runtime: ClueRuntime, error: ClueErro
       authorization: 'unknown',
       detail: error.meta?.consoleUrl === undefined
         ? 'The Feishu account cannot access this resource.'
-        : `The Feishu account cannot access this resource. Developer console: ${error.meta.consoleUrl}`
+        : `The Feishu account cannot access this resource. Developer console: ${error.meta.consoleUrl}`,
     })
     return
   }
-  if (error.category !== 'auth-required') return
+  if (error.category !== 'auth-required')
+    return
   const meta = error.meta ?? {}
   const subtype = (meta.subtype ?? '').toLowerCase()
   const reason = (meta.reason ?? '').toLowerCase()
@@ -228,7 +275,9 @@ export function reportAuthorizationFailure(runtime: ClueRuntime, error: ClueErro
   publish(runtime, {
     configuration: 'ready',
     authorization,
-    ...(detail === undefined ? {} : { detail }),
+    ...(detail === undefined
+      ? {}
+      : { detail }),
   })
 }
 
@@ -245,8 +294,10 @@ export async function runFeishuCommand(
 ): Promise<LarkSuccess> {
   try {
     return await runLark({ runtime, ...request })
-  } catch (error) {
-    if (error instanceof ClueError) reportAuthorizationFailure(runtime, error)
+  }
+  catch (error) {
+    if (error instanceof ClueError)
+      reportAuthorizationFailure(runtime, error)
     throw error
   }
 }

@@ -7,16 +7,11 @@
  * `done` on parent group tasks so re-import never fails validation).
  */
 import type { Context } from '../../shared/context-types.ts'
+import type { TimelineAnnotation, TimelineAnnotationTarget, TimelinePriority, TimelineReportSummary, TimelineStatus, TimelineTask, TimelineTree } from './model.ts'
 import { t } from '../locales/index.ts'
 import {
   CHECKPOINT_BYTES,
-  type TimelineAnnotation,
-  type TimelineAnnotationTarget,
-  type TimelinePriority,
-  type TimelineReportSummary,
-  type TimelineStatus,
-  type TimelineTask,
-  type TimelineTree,
+
 } from './model.ts'
 
 export const TIMELINE_CHANNEL = '/timeline'
@@ -29,24 +24,24 @@ interface RpcResult {
 }
 
 interface ConnectionFace {
-  rpc: { call(channel: string, method: string, payload: unknown, signal?: AbortSignal): Promise<RpcResult> }
+  rpc: { call: (channel: string, method: string, payload: unknown, signal?: AbortSignal) => Promise<RpcResult> }
 }
 
 interface PromptSession {
-  getSnapshot?(): { removed?: boolean; openState?: string; running?: boolean }
-  prompt?(
-    parts: { type: 'text'; text: string }[],
+  getSnapshot?: () => { removed?: boolean, openState?: string, running?: boolean }
+  prompt?: (
+    parts: { type: 'text', text: string }[],
     mode: 'steer' | 'queue',
     signal?: AbortSignal,
-  ): Promise<{ ok: boolean; error?: { message?: string } }>
+  ) => Promise<{ ok: boolean, error?: { message?: string } }>
 }
 
 interface UsingSessions {
-  using?<T>(
+  using?: <T>(
     target: string,
-    options: { source: string; signal?: AbortSignal },
+    options: { source: string, signal?: AbortSignal },
     operation: (reference: { ready: Promise<{ session: PromptSession }> }) => Promise<T>,
-  ): Promise<T>
+  ) => Promise<T>
 }
 
 export class TimelineEditError extends Error {
@@ -61,7 +56,8 @@ export function newAnnotationId(): string {
   const bytes = new Uint8Array(8)
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     crypto.getRandomValues(bytes)
-  } else {
+  }
+  else {
     for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256)
   }
   return `note-${Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')}`
@@ -75,11 +71,12 @@ export function newRequestId(): string {
   const bytes = new Uint8Array(16)
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     crypto.getRandomValues(bytes)
-  } else {
+  }
+  else {
     for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256)
   }
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  bytes[6] = (bytes[6]! & 0x0F) | 0x40
+  bytes[8] = (bytes[8]! & 0x3F) | 0x80
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
@@ -90,30 +87,43 @@ function connectionOf(ctx: Context): ConnectionFace | undefined {
 
 async function edit<T>(ctx: Context, payload: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const connection = connectionOf(ctx)
-  if (connection === undefined) throw new TimelineEditError('not connected')
+  if (connection === undefined)
+    throw new TimelineEditError('not connected')
   let result: RpcResult
   try {
     result = await connection.rpc.call(TIMELINE_CHANNEL, TIMELINE_EDIT, payload, signal)
-  } catch (error) {
-    throw new TimelineEditError(error instanceof Error ? error.message : String(error))
   }
-  if (!result.ok) throw new TimelineEditError(result.error?.message ?? 'edit failed')
+  catch (error) {
+    throw new TimelineEditError(error instanceof Error
+      ? error.message
+      : String(error))
+  }
+  if (!result.ok)
+    throw new TimelineEditError(result.error?.message ?? 'edit failed')
   return result.value as T
 }
 
 async function notify(ctx: Context, sessionId: string, text: string, signal?: AbortSignal): Promise<boolean> {
   const sessions = ctx.sessions as unknown as UsingSessions
-  if (sessions?.using === undefined) return false
+  if (sessions?.using === undefined)
+    return false
   try {
     return await sessions.using(sessionId, { source: 'timelineTaskAction', signal }, async ({ ready }) => {
       const { session } = await ready
       const snap = session.getSnapshot?.()
-      if (snap?.removed || (snap?.openState !== undefined && snap.openState !== 'open')) return false
-      if (session.prompt === undefined) return false
-      const result = await session.prompt([{ type: 'text', text }], snap?.running === true ? 'steer' : 'queue', signal)
+      if (snap?.removed || (snap?.openState !== undefined && snap.openState !== 'open'))
+        return false
+      if (session.prompt === undefined)
+        return false
+      const result = await session.prompt([
+        { type: 'text', text },
+      ], snap?.running === true
+        ? 'steer'
+        : 'queue', signal)
       return result.ok
     })
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -146,14 +156,19 @@ function messageContext(
   fallbackTree?: TimelineTree,
   fallbackTaskTitle?: string,
 ): string {
-  const data = (typeof rawContext === 'object' && rawContext !== null ? rawContext : {}) as EditContextPreview
+  const data = (typeof rawContext === 'object' && rawContext !== null
+    ? rawContext
+    : {}) as EditContextPreview
   const target = annotation.target
   const lines: string[] = []
   if (target.kind === 'report') {
-    const period = data.start && data.end ? `${data.start} – ${data.end} (${target.report})` : target.report
+    const period = data.start && data.end
+      ? `${data.start} – ${data.end} (${target.report})`
+      : target.report
     lines.push(`${t('timelineRollup')}: ${period}`)
     if (data.summary !== undefined) {
-      if (data.summary.progress.length > 0) lines.push(`${t('timelineProgress')}: ${data.summary.progress.join(' ')}`)
+      if (data.summary.progress.length > 0)
+        lines.push(`${t('timelineProgress')}: ${data.summary.progress.join(' ')}`)
       if (data.summary.uncertainties.length > 0) {
         lines.push(`${t('timelineUncertainties')}: ${data.summary.uncertainties.join(' ')}`)
       }
@@ -161,17 +176,26 @@ function messageContext(
         lines.push(`${t('timelineUserActions')}: ${data.summary.userActions.join(' ')}`)
       }
     }
-  } else {
+  }
+  else {
     if (target.kind === 'task') {
       const taskLabel = data.taskTitle || fallbackTaskTitle
-      const taskText = taskLabel ? `${taskLabel} (${target.task})` : target.task
-      lines.push(`${t('timelineTaskTarget')}: ${taskText}${data.status ? ` · ${statusCopy(data.status)}` : ''}`)
+      const taskText = taskLabel
+        ? `${taskLabel} (${target.task})`
+        : target.task
+      lines.push(`${t('timelineTaskTarget')}: ${taskText}${data.status
+        ? ` · ${statusCopy(data.status)}`
+        : ''}`)
     }
     const treeTitle = data.treeTitle || fallbackTree?.title
-    lines.push(`${t('timelinePlanTarget')}: ${treeTitle ? `${treeTitle} (${target.tree})` : target.tree}`)
+    lines.push(`${t('timelinePlanTarget')}: ${treeTitle
+      ? `${treeTitle} (${target.tree})`
+      : target.tree}`)
     const note = data.note || data.description
     if (note) {
-      lines.push(`${note.length > 200 ? `${note.slice(0, 200)}…` : note}`)
+      lines.push(`${note.length > 200
+        ? `${note.slice(0, 200)}…`
+        : note}`)
     }
   }
   lines.push(`${t('timelineDiscussionRef')}: ${annotation.id}`)
@@ -192,17 +216,19 @@ export async function saveAnnotation(
   sessionId: string,
   input: SaveAnnotationInput,
   signal?: AbortSignal,
-): Promise<{ annotation: TimelineAnnotation; notified: boolean }> {
+): Promise<{ annotation: TimelineAnnotation, notified: boolean }> {
   const id = input.id ?? newAnnotationId()
-  const result = await edit<{ action: string; annotation: TimelineAnnotation; context?: unknown }>(ctx, {
+  const result = await edit<{ action: string, annotation: TimelineAnnotation, context?: unknown }>(ctx, {
     action: 'annotate',
     sessionId,
     target: input.target,
     id,
     text: input.text.trim(),
   }, signal)
-  if (result.action !== 'annotate') throw new TimelineEditError('Invalid Timeline annotation response')
-  if (result.annotation.reply !== null) return { annotation: result.annotation, notified: true }
+  if (result.action !== 'annotate')
+    throw new TimelineEditError('Invalid Timeline annotation response')
+  if (result.annotation.reply !== null)
+    return { annotation: result.annotation, notified: true }
   const notified = await notify(ctx, sessionId, [
     `${t('timelineTitle')} · ${t('timelineAnnotations')}`,
     messageContext(result.annotation, result.context, input.tree, input.taskTitle),
@@ -224,19 +250,30 @@ export async function requestControl(
   sessionId: string,
   input: ControlRequestInput,
   signal?: AbortSignal,
-): Promise<{ annotation: TimelineAnnotation; notified: boolean }> {
+): Promise<{ annotation: TimelineAnnotation, notified: boolean }> {
   const id = newAnnotationId()
-  const text = t(input.action === 'resume' ? 'timelineResumeRequest' : 'timelinePauseRequest')
+  const text = t(input.action === 'resume'
+    ? 'timelineResumeRequest'
+    : 'timelinePauseRequest')
   const target: TimelineAnnotationTarget = input.task === undefined
     ? { kind: 'tree', tree: input.tree.id }
     : { kind: 'task', tree: input.tree.id, task: input.task.id }
-  const result = await edit<{ action: string; annotation: TimelineAnnotation; dispatch: boolean; context?: unknown }>(
+  const result = await edit<{ action: string, annotation: TimelineAnnotation, dispatch: boolean, context?: unknown }>(
     ctx,
-    { action: 'control', sessionId, target, id, intent: input.action, text },
+    {
+      action: 'control',
+      sessionId,
+      target,
+      id,
+      intent: input.action,
+      text,
+    },
     signal,
   )
-  if (result.action !== 'control') throw new TimelineEditError('Invalid Timeline control response')
-  if (!result.dispatch) return { annotation: result.annotation, notified: true }
+  if (result.action !== 'control')
+    throw new TimelineEditError('Invalid Timeline control response')
+  if (!result.dispatch)
+    return { annotation: result.annotation, notified: true }
   const notified = await notify(ctx, sessionId, [
     `${t('timelineTitle')} · ${t('timelineTaskControls')}`,
     messageContext(result.annotation, result.context, input.tree as TimelineTree, input.task?.title),
@@ -249,7 +286,8 @@ export async function requestControl(
       id: result.annotation.id,
       delivery: notified ? 'accepted' : 'unknown',
     }, signal)
-  } catch {
+  }
+  catch {
     // Delivery tracking is bookkeeping; the saved control request stands.
   }
   return { annotation: result.annotation, notified }
@@ -271,7 +309,8 @@ export async function setPriority(
     task,
     priority,
   }, signal)
-  if (result.action !== 'priority') throw new TimelineEditError('Invalid Timeline priority response')
+  if (result.action !== 'priority')
+    throw new TimelineEditError('Invalid Timeline priority response')
 }
 
 /** Remove one task tree and its tree/task discussions from the session. */
@@ -280,13 +319,14 @@ export async function removeTree(
   sessionId: string,
   tree: string,
   signal?: AbortSignal,
-): Promise<{ removed: boolean; notified: boolean; draft: boolean }> {
-  const result = await edit<{ action: string; removed: boolean; notified: boolean; draft?: boolean }>(ctx, {
+): Promise<{ removed: boolean, notified: boolean, draft: boolean }> {
+  const result = await edit<{ action: string, removed: boolean, notified: boolean, draft?: boolean }>(ctx, {
     action: 'remove',
     sessionId,
     tree,
   }, signal)
-  if (result.action !== 'remove') throw new TimelineEditError('Invalid Timeline removal response')
+  if (result.action !== 'remove')
+    throw new TimelineEditError('Invalid Timeline removal response')
   return { removed: result.removed, notified: result.notified, draft: result.draft === true }
 }
 
@@ -303,11 +343,11 @@ export async function importTree(
   sessionId: string,
   input: ImportTreeInput,
   signal?: AbortSignal,
-): Promise<{ tree: string; reused: boolean; notified: boolean }> {
+): Promise<{ tree: string, reused: boolean, notified: boolean }> {
   if (new TextEncoder().encode(input.content).byteLength > CHECKPOINT_BYTES) {
     throw new TimelineEditError('Timeline checkpoint exceeds 2 MiB')
   }
-  const result = await edit<{ action: string; tree: string; reused: boolean; notified: boolean }>(ctx, {
+  const result = await edit<{ action: string, tree: string, reused: boolean, notified: boolean }>(ctx, {
     action: 'import',
     sessionId,
     id: input.id,
@@ -315,7 +355,8 @@ export async function importTree(
     copy: input.copy === true,
     continue: input.continue === true,
   }, signal)
-  if (result.action !== 'import') throw new TimelineEditError('Invalid Timeline import response')
+  if (result.action !== 'import')
+    throw new TimelineEditError('Invalid Timeline import response')
   return { tree: result.tree, reused: result.reused, notified: result.notified }
 }
 
@@ -342,31 +383,59 @@ export function buildCheckpointJson(
   const discussions = annotations
     .filter(note => note.control === undefined && note.target.kind !== 'report' && note.target.tree === tree.id)
     .map(note => ({
-      ...(note.target.kind === 'task' ? { task: note.target.task } : {}),
+      ...(note.target.kind === 'task'
+        ? { task: note.target.task }
+        : {}),
       text: note.text,
       createdAt: note.createdAt,
-      ...(note.reply === null ? {} : { reply: note.reply }),
+      ...(note.reply === null
+        ? {}
+        : { reply: note.reply }),
     }))
   return {
     format: 'dsh-timeline-tree',
     version: 1,
     title: tree.title,
-    ...(tree.description ? { description: tree.description } : {}),
-    ...(elapsedMs > 0 ? { elapsedMs } : {}),
+    ...(tree.description
+      ? { description: tree.description }
+      : {}),
+    ...(elapsedMs > 0
+      ? { elapsedMs }
+      : {}),
     tasks: tree.tasks.map(task => ({
       id: task.id,
       title: task.title,
-      ...(task.parent === null ? {} : { parent: task.parent }),
-      ...(task.description ? { description: task.description } : {}),
-      ...(parents.has(task.id) || task.status === 'pending' ? {} : { status: task.status }),
-      ...(parents.has(task.id) || (task.done[0] === 0 && task.done[1] === 1) ? {} : { done: task.done }),
-      ...(task.timeShare === 1 ? {} : { weight: task.timeShare }),
-      ...(task.note ? { note: task.note } : {}),
-      ...(task.details ? { details: task.details } : {}),
-      ...(task.priority === null ? {} : { priority: task.priority }),
-      ...(task.history.length === 0 ? {} : { history: task.history }),
+      ...(task.parent === null
+        ? {}
+        : { parent: task.parent }),
+      ...(task.description
+        ? { description: task.description }
+        : {}),
+      ...(parents.has(task.id) || task.status === 'pending'
+        ? {}
+        : { status: task.status }),
+      ...(parents.has(task.id) || (task.done[0] === 0 && task.done[1] === 1)
+        ? {}
+        : { done: task.done }),
+      ...(task.timeShare === 1
+        ? {}
+        : { weight: task.timeShare }),
+      ...(task.note
+        ? { note: task.note }
+        : {}),
+      ...(task.details
+        ? { details: task.details }
+        : {}),
+      ...(task.priority === null
+        ? {}
+        : { priority: task.priority }),
+      ...(task.history.length === 0
+        ? {}
+        : { history: task.history }),
     })),
-    ...(discussions.length > 0 ? { discussions } : {}),
+    ...(discussions.length > 0
+      ? { discussions }
+      : {}),
     metadata: {
       plugin: '@deepseek-ai/dsh-timeline',
       exportedAt: new Date(now).toISOString(),
@@ -379,7 +448,9 @@ export function buildCheckpointJson(
 }
 
 function safeFileName(title: string): string {
-  const flat = [...title].map(char => (char.charCodeAt(0) < 32 ? '-' : char)).join('')
+  const flat = [...title].map(char => (char.charCodeAt(0) < 32
+    ? '-'
+    : char)).join('')
   return flat.replace(/[<>:"/\\|?*]/g, '-').slice(0, 80) || 'timeline'
 }
 
@@ -399,7 +470,8 @@ export function exportTree(
     anchor.href = url
     anchor.download = `${safeFileName(tree.title)}.timeline.json`
     anchor.click()
-  } finally {
+  }
+  finally {
     URL.revokeObjectURL(url)
   }
 }

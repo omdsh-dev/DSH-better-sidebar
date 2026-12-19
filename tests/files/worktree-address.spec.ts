@@ -1,3 +1,8 @@
+import type { Context } from '../../src/shared/context-types.ts'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * The worktree family of path bugs: #947 (a chat link into a worktree doubled
  * its path into an ENOENT) and #950 (the same relative path resolving to two
@@ -16,17 +21,12 @@
  * so no worktree-rooted code downstream can re-base it.
  */
 import { describe, expect, it } from 'vitest'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { addressBaseOf, resolveAddressPath } from '../../src/client/shell/address-base.ts'
+import { resolveSidebarPath } from '../../src/client/explorer/paths.ts'
+import { openClaimedNativeFile, openSidebarFile } from '../../src/client/explorer/sidebar-file.ts'
 import { fileParamsOf } from '../../src/client/native/index.ts'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
-import { resolveSidebarPath } from '../../src/client/explorer/paths.ts'
+import { addressBaseOf, resolveAddressPath } from '../../src/client/shell/address-base.ts'
 import { fileAddressFor, parseFileAddress } from '../../src/client/shell/resource-address.ts'
-import { openClaimedNativeFile, openSidebarFile } from '../../src/client/explorer/sidebar-file.ts'
-import type { Context } from '../../src/shared/context-types.ts'
 
 const IDENTITY = {
   GIT_AUTHOR_NAME: 'worktree-address-test',
@@ -36,11 +36,21 @@ const IDENTITY = {
 }
 
 function git(cwd: string, args: string[]): string {
-  const result = spawnSync('git', ['-c', 'core.hooksPath=', '-C', cwd, ...args], {
+  const result = spawnSync('git', [
+    '-c',
+    'core.hooksPath=',
+    '-C',
+    cwd,
+    ...args,
+  ], {
     encoding: 'utf8',
-    env: { ...process.env, ...IDENTITY },
+    env: {
+      ...process.env,
+      ...IDENTITY,
+    },
   })
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(' ')} failed`)
+  if (result.status !== 0)
+    throw new Error(result.stderr || `git ${args.join(' ')} failed`)
   return result.stdout
 }
 
@@ -70,11 +80,22 @@ function makeFixture(): Fixture {
   git(repoRaw, ['add', '-A'])
   git(repoRaw, ['commit', '-q', '-m', 'base'])
   mkdirSync(join(repoRaw, 'frontend', '.worktrees'), { recursive: true })
-  git(repoRaw, ['worktree', 'add', '-q', '-b', 'agent', worktreeRaw])
+  git(repoRaw, [
+    'worktree',
+    'add',
+    '-q',
+    '-b',
+    'agent',
+    worktreeRaw,
+  ])
   writeFileSync(join(worktreeRaw, 'src', 'a.ts'), 'worktree checkout\n')
   const repo = realpathSync.native(repoRaw)
   const worktree = realpathSync.native(worktreeRaw)
-  return { repo, worktree, cleanup: () => rmSync(root, { recursive: true, force: true }) }
+  return {
+    repo,
+    worktree,
+    cleanup: () => rmSync(root, { recursive: true, force: true }),
+  }
 }
 
 interface Harness {
@@ -93,16 +114,41 @@ interface Harness {
 function makeCtx(cwd: string, claiming = false): Harness {
   const opened: Record<string, unknown>[] = []
   const resources: string[] = []
-  const byId = { s1: { cwd } }
+  const byId = {
+    s1: { cwd },
+  }
   const ctx = {
     // `subscribe` is what `createNativeSurface` keeps for its session pulse.
-    sessions: { list: { getSnapshot: () => ({ byId }), subscribe: () => () => {} } },
+    sessions: {
+      list: {
+        getSnapshot: () => ({ byId }),
+        subscribe: () => () => {},
+      },
+    },
     get: (name: string) => {
       if (name === 'sidebarRightTabs') {
-        return claiming ? { candidates: () => [{ kind: 'drawio' }] } : { candidates: () => [{ kind: 'editor' }] }
+        return claiming
+          ? {
+              candidates: () => [
+                { kind: 'drawio' },
+              ],
+            }
+          : {
+              candidates: () => [
+                { kind: 'editor' },
+              ],
+            }
       }
-      if (name === 'sidebarRight') return { openResource: (address: string) => void resources.push(address) }
-      if (name === 'betterSidebar') return { openTab: (seed: Record<string, unknown>) => void opened.push(seed) }
+      if (name === 'sidebarRight') {
+        return {
+          openResource: (address: string) => void resources.push(address),
+        }
+      }
+      if (name === 'betterSidebar') {
+        return {
+          openTab: (seed: Record<string, unknown>) => void opened.push(seed),
+        }
+      }
       return undefined
     },
   }
@@ -115,7 +161,13 @@ function makeCtx(cwd: string, claiming = false): Harness {
  */
 function infoOf(address: string): Parameters<typeof fileParamsOf>[0] {
   return {
-    tab: { id: 'tab1', kind: 'editor', title: 'a.ts', contentId: address, navigation: { params: {} } },
+    tab: {
+      id: 'tab1',
+      kind: 'editor',
+      title: 'a.ts',
+      contentId: address,
+      navigation: { params: {} },
+    },
   } as unknown as Parameters<typeof fileParamsOf>[0]
 }
 
@@ -149,7 +201,8 @@ describe('address base (worktree sessions)', () => {
       // What the plugin used to do with the bare relative path: join it onto
       // the worktree root again and miss.
       expect(existsSync(join(fixture.worktree, 'frontend', '.worktrees', 'wt', 'src', 'a.ts'))).toBe(false)
-    } finally {
+    }
+    finally {
       fixture.cleanup()
     }
   })
@@ -241,7 +294,8 @@ describe('address base (worktree sessions)', () => {
       const surface = createNativeSurface(harness.ctx, {} as never)
       expect(surface.fileAddress('s1', fixture.worktree, absolute)).toBe(expected)
       expect(surface.fileAddress('s1', undefined, absolute)).toBe(expected)
-    } finally {
+    }
+    finally {
       fixture.cleanup()
     }
   })
@@ -259,7 +313,8 @@ describe('address base (worktree sessions)', () => {
       const fallback = makeCtx(fixture.repo)
       openSidebarFile(fallback.ctx, 's1', 'src/a.ts')
       expect(fallback.opened[0]!.path).toBe(join(fixture.repo, 'src', 'a.ts'))
-    } finally {
+    }
+    finally {
       fixture.cleanup()
     }
   })

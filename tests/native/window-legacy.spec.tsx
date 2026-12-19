@@ -1,3 +1,7 @@
+import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Existing floating-window callers under the unified layer (S6): the task
  * window and the background-job output window keep their content, sizing and
@@ -7,16 +11,13 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
-import { TaskWindow } from '../../src/client/tasks/TaskWindow.tsx'
-import { JobOutputWindow } from '../../src/client/tasks/JobsDrawer.tsx'
-import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
-import { createWindowHost } from '../../src/client/windows/host.ts'
 import { createCluesClientRegistry } from '../../src/client/clues/registry.ts'
+import { JobOutputWindow } from '../../src/client/tasks/jobs-drawer.tsx'
+import { TaskWindow } from '../../src/client/tasks/task-window.tsx'
+import { createWindowHost } from '../../src/client/windows/host.ts'
+import { WindowHost } from '../../src/client/windows/window-host.tsx'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
-import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -39,7 +40,9 @@ function taskView(): SidebarTeamTaskView {
 }
 
 function frames(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[data-floating-window]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[data-floating-window]'),
+  ]
 }
 
 const roots: RenderedRoot[] = []
@@ -64,7 +67,13 @@ function mountTask(onClose: () => void): RenderedRoot {
 function mountJob(onClose: () => void): RenderedRoot {
   const root = renderRoot(createElement(JobOutputWindow, {
     jobs: undefined,
-    job: { id: 'bash-1', kind: 'bash', label: 'bash-1', status: 'running', startedAt: 1 },
+    job: {
+      id: 'bash-1',
+      kind: 'bash',
+      label: 'bash-1',
+      status: 'running',
+      startedAt: 1,
+    },
     ownerSessionId: 'root-1',
     observed: undefined,
     onClose,
@@ -96,7 +105,9 @@ describe('legacy windows share the unified layer', () => {
   })
 
   it('shares the z-order and Escape stack with a public window-host window', async () => {
-    const controller = createWindowHost({ viewport: () => ({ width: 1_000, height: 800 }) })
+    const controller = createWindowHost({
+      viewport: () => ({ width: 1_000, height: 800 }),
+    })
     const hostRoot = renderRoot(createElement(WindowHost, {
       host: controller,
       formats: createCluesClientRegistry(() => SIDEBAR_PREFS_DEFAULTS),
@@ -108,7 +119,12 @@ describe('legacy windows share the unified layer', () => {
     const taskRoot = mountTask(taskClosed)
     const jobRoot = mountJob(jobClosed)
     act(() => {
-      controller.open({ id: 'clue:1', title: 'Host clue', content: 'x', onClose: hostClosed })
+      controller.open({
+        id: 'clue:1',
+        title: 'Host clue',
+        content: 'x',
+        onClose: hostClosed,
+      })
     })
     expect(frames()).toHaveLength(3)
     const hostFrame = frames().find(node => node.getAttribute('aria-label') === 'Host clue')!

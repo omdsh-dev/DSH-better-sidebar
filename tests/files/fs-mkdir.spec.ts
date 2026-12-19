@@ -7,7 +7,7 @@
  * as composed (no realpath) and that a parent outside the session workspace is
  * accepted like any other directory the host user can write.
  */
-import { mkdtemp, mkdir, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -27,7 +27,8 @@ afterEach(async () => {
 async function codeOf(run: () => Promise<unknown>): Promise<string> {
   try {
     await run()
-  } catch (error) {
+  }
+  catch (error) {
     return (error as { code?: string }).code ?? 'no-code'
   }
   return 'resolved'
@@ -36,7 +37,11 @@ async function codeOf(run: () => Promise<unknown>): Promise<string> {
 describe('mkdirWorkspaceEntry', () => {
   it('creates one directory inside the named row and returns its absolute path', async () => {
     await mkdir(join(root, 'sub'))
-    const result = await mkdirWorkspaceEntry({ cwd: root, path: join(root, 'sub'), name: 'fresh' })
+    const result = await mkdirWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'sub'),
+      name: 'fresh',
+    })
     // Lexical: the path comes back exactly as composed (no realpath — on macOS
     // /var would otherwise be reported as /private/var).
     expect(result.path).toBe(join(root, 'sub', 'fresh'))
@@ -68,7 +73,8 @@ describe('mkdirWorkspaceEntry', () => {
       const result = await mkdirWorkspaceEntry({ cwd: root, path: outside, name: 'allowed' })
       expect(result.path).toBe(join(outside, 'allowed'))
       expect(await readdir(outside)).toEqual(['allowed', 'marker.txt'])
-    } finally {
+    }
+    finally {
       await rm(outside, { recursive: true, force: true })
     }
   })
@@ -78,10 +84,15 @@ describe('mkdirWorkspaceEntry', () => {
     try {
       await symlink(outside, join(root, 'escape'))
       // The link is followed like any directory (no realpath guard).
-      const result = await mkdirWorkspaceEntry({ cwd: root, path: join(root, 'escape'), name: 'inside-link' })
+      const result = await mkdirWorkspaceEntry({
+        cwd: root,
+        path: join(root, 'escape'),
+        name: 'inside-link',
+      })
       expect(result.path).toBe(join(root, 'escape', 'inside-link'))
       expect(await readdir(outside)).toEqual(['inside-link'])
-    } finally {
+    }
+    finally {
       await rm(outside, { recursive: true, force: true })
     }
   })

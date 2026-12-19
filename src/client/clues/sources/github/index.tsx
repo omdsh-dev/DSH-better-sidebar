@@ -1,3 +1,5 @@
+import type { ClueFormatRenderer } from '../../../../clues/types.ts'
+import type { BetterSidebarCluesClientFace } from '../../registry.ts'
 /**
  * S3 client install surface: `registerGithubSourceClient(face)`.
  *
@@ -13,13 +15,11 @@
  * never sees half of the GitHub client installed.
  */
 import { createElement } from 'react'
-import type { ClueFormatRenderer } from '../../../../clues/types.ts'
 import {
   GITHUB_FORMAT,
   GITHUB_SOURCE_IDS,
 } from '../../../../clues/sources/github/ids.ts'
-import type { BetterSidebarCluesClientFace } from '../../registry.ts'
-import { githubMarkdownRenderer } from './Editor.tsx'
+import { githubMarkdownRenderer } from './editor.tsx'
 import { GithubIssueIcon, GithubPullRequestIcon } from './icons.tsx'
 
 /**
@@ -45,13 +45,15 @@ export function registerGithubSourceClient(face: BetterSidebarCluesClientFace): 
       GITHUB_FORMAT,
       githubMarkdownRenderer as ClueFormatRenderer,
     ))
-  } catch (error) {
+  }
+  catch (error) {
     disposeAll()
     throw error
   }
   let disposed = false
   return () => {
-    if (disposed) return
+    if (disposed)
+      return
     disposed = true
     disposeAll()
   }

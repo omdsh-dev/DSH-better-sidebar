@@ -35,7 +35,8 @@ export function clearClueNotice(): void {
  * @param message - already-localized text; never a raw error payload.
  */
 export function notifyClue(message: string): void {
-  if (message.trim() === '') return
+  if (message.trim() === '')
+    return
   if (host === undefined || text === undefined || !host.isConnected) {
     clearClueNotice()
     host = document.createElement('div')
@@ -62,6 +63,7 @@ export function notifyClue(message: string): void {
     document.body.appendChild(host)
   }
   text.textContent = message
-  if (timer !== undefined) window.clearTimeout(timer)
+  if (timer !== undefined)
+    window.clearTimeout(timer)
   timer = window.setTimeout(() => { clearClueNotice() }, NOTICE_TTL_MS)
 }

@@ -8,9 +8,9 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const source = readFileSync('src/client/shell/Sidebar.tsx', 'utf8')
+const source = readFileSync('src/client/shell/sidebar.tsx', 'utf8')
 
-describe('Sidebar layout-push integration', () => {
+describe('sidebar layout-push integration', () => {
   it('routes every push through the shared bottom-height cap', () => {
     expect(source.match(/bottomPushHeight\(\{/g)).toHaveLength(2)
     expect(source).not.toContain('Math.min(state.bottomHeight, window.innerHeight)')

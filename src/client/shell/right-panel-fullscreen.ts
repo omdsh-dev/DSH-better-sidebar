@@ -36,16 +36,21 @@ export const FULLSCREEN_BODY_ATTR = 'data-dsh-sidebar-fullscreen'
  * @returns 当前是否全屏。
  */
 export function syncRightPanelFullscreen(ownerSessionId?: string): boolean {
-  const body = typeof document === 'undefined' ? null : document.body
-  if (body === null) return false
-  const fullscreen = Array.from(document.querySelectorAll(FULLSCREEN_SELECTOR)).some(panel => {
+  const body = typeof document === 'undefined'
+    ? null
+    : document.body
+  if (body === null)
+    return false
+  const fullscreen = Array.from(document.querySelectorAll(FULLSCREEN_SELECTOR)).some((panel) => {
     const sessionId = panel.getAttribute(HOST_SESSION_ATTR)
     return ownerSessionId === undefined || !sessionId || sessionId === ownerSessionId
   })
   // 只有答案**变了**才动 DOM：这个标签每写一次都是一次 body 属性变更，而 body
   // 的属性变更会让 `.bottomPanel` 那一族后代失效 —— 正是本模块要省掉的开销。
-  if (fullscreen === body.hasAttribute(FULLSCREEN_BODY_ATTR)) return fullscreen
-  if (fullscreen) body.setAttribute(FULLSCREEN_BODY_ATTR, '')
+  if (fullscreen === body.hasAttribute(FULLSCREEN_BODY_ATTR))
+    return fullscreen
+  if (fullscreen)
+    body.setAttribute(FULLSCREEN_BODY_ATTR, '')
   else body.removeAttribute(FULLSCREEN_BODY_ATTR)
   return fullscreen
 }
@@ -55,14 +60,18 @@ export function syncRightPanelFullscreen(ownerSessionId?: string): boolean {
  * @returns 拆掉观察者并抹掉自己写的标签（侧栏卸载 / 插件停用时调用）。
  */
 export function installRightPanelFullscreenFlag(getOwnerSessionId?: () => string | undefined): () => void {
-  const doc = typeof document === 'undefined' ? undefined : document
-  if (doc === undefined) return () => {}
+  const doc = typeof document === 'undefined'
+    ? undefined
+    : document
+  if (doc === undefined)
+    return () => {}
   const clear = (): void => { doc.body?.removeAttribute(FULLSCREEN_BODY_ATTR) }
   const sync = (): void => { syncRightPanelFullscreen(getOwnerSessionId?.()) }
   sync()
   // 没有 MutationObserver 的环境（老引擎、部分测试运行时）退化成「装一次」：
   // 标签仍是权威值，只是不会跟着宿主翻。
-  if (typeof MutationObserver === 'undefined') return clear
+  if (typeof MutationObserver === 'undefined')
+    return clear
   const watcher = new MutationObserver(sync)
   watcher.observe(doc.documentElement, {
     attributes: true,

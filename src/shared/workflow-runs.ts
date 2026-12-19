@@ -92,16 +92,22 @@ export function foldWorkflowRuns(
   const runs: RunFold[] = []
   const byRunId = new Map<string, RunFold>()
   for (const event of events) {
-    if (!event.type.startsWith(EVENT_PREFIX)) continue
+    if (!event.type.startsWith(EVENT_PREFIX))
+      continue
     const data = event.data
     switch (event.type) {
       case 'tool-workflow/run-start': {
-        const runId = typeof data.runId === 'string' ? data.runId : undefined
-        if (runId === undefined || byRunId.has(runId)) break
+        const runId = typeof data.runId === 'string'
+          ? data.runId
+          : undefined
+        if (runId === undefined || byRunId.has(runId))
+          break
         const fold: RunFold = {
           view: {
             runId,
-            name: typeof data.name === 'string' && data.name !== '' ? data.name : runId,
+            name: typeof data.name === 'string' && data.name !== ''
+              ? data.name
+              : runId,
             originSessionId,
             status: 'running',
             phases: [],
@@ -117,18 +123,27 @@ export function foldWorkflowRuns(
       case 'tool-workflow/agent-start': {
         const fold = runOf(data, byRunId)
         const seq = seqOf(data)
-        if (fold === undefined || seq === undefined || fold.memberBySeq.has(seq)) break
+        if (fold === undefined || seq === undefined || fold.memberBySeq.has(seq))
+          break
         const member: WorkflowRunMemberView = {
           seq,
-          label: typeof data.label === 'string' && data.label !== '' ? data.label : `#${seq}`,
-          ...(typeof data.phase === 'string' ? { phase: data.phase } : {}),
-          childId: typeof data.childId === 'string' ? data.childId : '',
+          label: typeof data.label === 'string' && data.label !== ''
+            ? data.label
+            : `#${seq}`,
+          ...(typeof data.phase === 'string'
+            ? { phase: data.phase }
+            : {}),
+          childId: typeof data.childId === 'string'
+            ? data.childId
+            : '',
         }
         fold.memberBySeq.set(seq, member)
         // Phase groups in first-seen order; unphased members share one group.
         let phase = fold.view.phases.find(candidate => candidate.title === member.phase)
         if (phase === undefined) {
-          phase = member.phase === undefined ? { members: [] } : { title: member.phase, members: [] }
+          phase = member.phase === undefined
+            ? { members: [] }
+            : { title: member.phase, members: [] }
           fold.view.phases.push(phase)
         }
         phase.members.push(member)
@@ -138,7 +153,8 @@ export function foldWorkflowRuns(
         const fold = runOf(data, byRunId)
         const seq = seqOf(data)
         const member = fold?.memberBySeq.get(seq ?? -1)
-        if (member === undefined) break
+        if (member === undefined)
+          break
         const outcome = data.outcome
         if (outcome === 'completed' || outcome === 'failed' || outcome === 'cancelled') {
           member.outcome = outcome
@@ -147,12 +163,16 @@ export function foldWorkflowRuns(
       }
       case 'tool-workflow/run-end': {
         const fold = runOf(data, byRunId)
-        if (fold === undefined) break
+        if (fold === undefined)
+          break
         const stopReason = data.stopReason
         if (stopReason === 'completed' || stopReason === 'cancelled' || stopReason === 'error') {
           fold.view.stopReason = stopReason
-          fold.view.status = stopReason === 'error' ? 'failed' : stopReason
-        } else {
+          fold.view.status = stopReason === 'error'
+            ? 'failed'
+            : stopReason
+        }
+        else {
           fold.view.status = 'failed'
         }
         fold.view.finishedAt = event.time
@@ -171,11 +191,15 @@ function runOf(
   byRunId: ReadonlyMap<string, RunFold>,
 ): RunFold | undefined {
   const runId = data.runId
-  return typeof runId === 'string' ? byRunId.get(runId) : undefined
+  return typeof runId === 'string'
+    ? byRunId.get(runId)
+    : undefined
 }
 
 /** The member sequence number of one agent-start/agent-end row. */
 function seqOf(data: Record<string, unknown>): number | undefined {
   const seq = data.seq
-  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0 ? seq : undefined
+  return typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0
+    ? seq
+    : undefined
 }

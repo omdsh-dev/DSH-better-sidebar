@@ -1,3 +1,4 @@
+import type { CustomEditor, OpenWithTarget } from '../../src/client/explorer/open-with.ts'
 /**
  * The file tree "open with" pure logic: config parsing (tolerant), target
  * resolution (built-ins + custom, SSH filtering), URL building (local file
@@ -5,15 +6,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+
   isValidCustomEditor,
   newCustomEditorId,
   normalizeUrlPath,
   openWithSshActive,
+
   openWithUrl,
   parseOpenWithConfig,
   resolveOpenWithTargets,
-  type CustomEditor,
-  type OpenWithTarget,
 } from '../../src/client/explorer/open-with.ts'
 
 describe('parseOpenWithConfig', () => {
@@ -27,14 +28,35 @@ describe('parseOpenWithConfig', () => {
     const config = parseOpenWithConfig({
       sshHost: 'dev',
       customEditors: [
-        { id: 'a', name: 'Windsurf', urlTemplate: 'windsurf://file/{path}', isVscodeFamily: false },
-        { id: 'b', name: '', urlTemplate: 'b://file/{path}', isVscodeFamily: true },
-        { id: 'c', name: 'Trae', urlTemplate: 'trae://file/{path}', isVscodeFamily: true },
+        {
+          id: 'a',
+          name: 'Windsurf',
+          urlTemplate: 'windsurf://file/{path}',
+          isVscodeFamily: false,
+        },
+        {
+          id: 'b',
+          name: '',
+          urlTemplate: 'b://file/{path}',
+          isVscodeFamily: true,
+        },
+        {
+          id: 'c',
+          name: 'Trae',
+          urlTemplate: 'trae://file/{path}',
+          isVscodeFamily: true,
+        },
         'junk',
         null,
         42,
       ],
-      pinned: ['vscode', 'custom:a', 42, '', 'custom:c'],
+      pinned: [
+        'vscode',
+        'custom:a',
+        42,
+        '',
+        'custom:c',
+      ],
     })
     expect(config.sshHost).toBe('dev')
     expect(config.customEditors.map(editor => editor.id)).toEqual(['a', 'b', 'c'])
@@ -43,12 +65,30 @@ describe('parseOpenWithConfig', () => {
 })
 
 describe('resolveOpenWithTargets', () => {
-  const localCustom: CustomEditor = { id: 'e1', name: 'Windsurf', urlTemplate: 'windsurf://file/{path}', isVscodeFamily: false }
-  const familyCustom: CustomEditor = { id: 'e2', name: 'Zed-like fork', urlTemplate: 'x-zed://file/{path}', isVscodeFamily: true }
+  const localCustom: CustomEditor = {
+    id: 'e1',
+    name: 'Windsurf',
+    urlTemplate: 'windsurf://file/{path}',
+    isVscodeFamily: false,
+  }
+  const familyCustom: CustomEditor = {
+    id: 'e2',
+    name: 'Zed-like fork',
+    urlTemplate: 'x-zed://file/{path}',
+    isVscodeFamily: true,
+  }
 
   it('lists built-ins first, then custom editors (local mode)', () => {
-    const targets = resolveOpenWithTargets(parseOpenWithConfig({ customEditors: [localCustom] }))
-    expect(targets.map(target => target.id)).toEqual(['explorer', 'vscode', 'cursor', 'zed', 'custom:e1'])
+    const targets = resolveOpenWithTargets(parseOpenWithConfig({
+      customEditors: [localCustom],
+    }))
+    expect(targets.map(target => target.id)).toEqual([
+      'explorer',
+      'vscode',
+      'cursor',
+      'zed',
+      'custom:e1',
+    ])
     expect(targets[0]?.kind).toBe('reveal')
     expect(targets[1]?.urlTemplate).toBe('vscode://file/{path}')
   })
@@ -56,27 +96,53 @@ describe('resolveOpenWithTargets', () => {
   it('excludes incomplete custom-editor rows from the menu (they stay in the blob)', () => {
     const targets = resolveOpenWithTargets(parseOpenWithConfig({
       customEditors: [
-        { id: 'e1', name: 'Windsurf', urlTemplate: 'windsurf://file/{path}', isVscodeFamily: false },
-        { id: 'e2', name: '', urlTemplate: 'incomplete://file/{path}', isVscodeFamily: true },
+        {
+          id: 'e1',
+          name: 'Windsurf',
+          urlTemplate: 'windsurf://file/{path}',
+          isVscodeFamily: false,
+        },
+        {
+          id: 'e2',
+          name: '',
+          urlTemplate: 'incomplete://file/{path}',
+          isVscodeFamily: true,
+        },
       ],
     }))
-    expect(targets.map(target => target.id)).toEqual(['explorer', 'vscode', 'cursor', 'zed', 'custom:e1'])
+    expect(targets.map(target => target.id)).toEqual([
+      'explorer',
+      'vscode',
+      'cursor',
+      'zed',
+      'custom:e1',
+    ])
   })
 
   it('drops the local-only URL openers in SSH mode but KEEPS reveal (file manager)', () => {
-    const config = parseOpenWithConfig({ sshHost: 'dev', customEditors: [localCustom, familyCustom] })
+    const config = parseOpenWithConfig({
+      sshHost: 'dev',
+      customEditors: [localCustom, familyCustom],
+    })
     const targets = resolveOpenWithTargets(config)
     // Zed and the non-VSCode custom editor cannot reach a remote path. The
     // `explorer` target stays: reveal runs on the host machine (the one that
     // owns the workspace) and is the only reveal left when the DSH host's own
     // open-in-app capability is unavailable.
-    expect(targets.map(target => target.id)).toEqual(['explorer', 'vscode', 'cursor', 'custom:e2'])
+    expect(targets.map(target => target.id)).toEqual([
+      'explorer',
+      'vscode',
+      'cursor',
+      'custom:e2',
+    ])
     expect(targets[0]?.kind).toBe('reveal')
     expect(targets.filter(target => target.kind === 'reveal')).toHaveLength(1)
   })
 
   it('prunes unknown pinned ids only when resolving (the parse keeps them)', () => {
-    const config = parseOpenWithConfig({ pinned: ['ghost'] })
+    const config = parseOpenWithConfig({
+      pinned: ['ghost'],
+    })
     expect(config.pinned).toEqual(['ghost'])
     expect(resolveOpenWithTargets(config).map(target => target.id)).toContain('vscode')
   })
@@ -86,7 +152,8 @@ describe('openWithUrl', () => {
   const targets = resolveOpenWithTargets(parseOpenWithConfig({}))
   const byId = (id: string): OpenWithTarget => {
     const target = targets.find(item => item.id === id)
-    if (target === undefined) throw new Error(`no target ${id}`)
+    if (target === undefined)
+      throw new Error(`no target ${id}`)
     return target
   }
 
@@ -111,9 +178,23 @@ describe('openWithUrl', () => {
 
   it('returns undefined for reveal targets and malformed templates', () => {
     expect(openWithUrl(byId('explorer'), '/x', parseOpenWithConfig({}))).toBeUndefined()
-    const noScheme: OpenWithTarget = { id: 'x', name: '', kind: 'url', urlTemplate: 'not-a-url {path}', isVscodeFamily: false, localOnly: false }
+    const noScheme: OpenWithTarget = {
+      id: 'x',
+      name: '',
+      kind: 'url',
+      urlTemplate: 'not-a-url {path}',
+      isVscodeFamily: false,
+      localOnly: false,
+    }
     expect(openWithUrl(noScheme, '/x', parseOpenWithConfig({}))).toBeUndefined()
-    const noSlash: OpenWithTarget = { id: 'y', name: '', kind: 'url', urlTemplate: 'a:file/{path}', isVscodeFamily: false, localOnly: false }
+    const noSlash: OpenWithTarget = {
+      id: 'y',
+      name: '',
+      kind: 'url',
+      urlTemplate: 'a:file/{path}',
+      isVscodeFamily: false,
+      localOnly: false,
+    }
     expect(openWithUrl(noSlash, '/x', parseOpenWithConfig({}))).toBeUndefined()
   })
 
@@ -121,7 +202,12 @@ describe('openWithUrl', () => {
     const config = parseOpenWithConfig({
       sshHost: 'dev',
       customEditors: [
-        { id: 'e', name: 'Fork', urlTemplate: 'myfork://file/{path}', isVscodeFamily: true },
+        {
+          id: 'e',
+          name: 'Fork',
+          urlTemplate: 'myfork://file/{path}',
+          isVscodeFamily: true,
+        },
       ],
     })
     const targets = resolveOpenWithTargets(config)

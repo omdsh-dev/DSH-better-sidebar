@@ -1,3 +1,4 @@
+import type { ProbeGate } from '../../src/host/fs/fs-tree.ts'
 /**
  * The request-wide probe budget behind `fs.trees`.
  *
@@ -14,12 +15,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { createProbeGate, listDirectory, type ProbeGate } from '../../src/host/fs/fs-tree.ts'
+import { createProbeGate, listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
 
-/** A gate that only COUNTS acquisitions: it bounds nothing of its own, so the
- *  count it reports is exactly the probes the caller routed through it. */
-function countingGate(): { gate: ProbeGate; calls: () => number } {
+/**
+ * A gate that only COUNTS acquisitions: it bounds nothing of its own, so the
+ *  count it reports is exactly the probes the caller routed through it.
+ */
+function countingGate(): { gate: ProbeGate, calls: () => number } {
   const state = { calls: 0 }
   return {
     gate: {
@@ -73,7 +76,7 @@ describe('createProbeGate', () => {
     const gate = createProbeGate(0)
     const settled = await Promise.race([
       gate.run(async () => 'ok'),
-      new Promise<string>(resolve => { setTimeout(() => { resolve('timed out') }, 100) }),
+      new Promise<string>((resolve) => { setTimeout(() => { resolve('timed out') }, 100) }),
     ])
     expect(settled).toBe('ok')
   })
@@ -105,7 +108,8 @@ describe('listDirectory probe budget', () => {
       const cached = await listDirectory(dir, 1000, undefined, counted.gate)
       expect(counted.calls()).toBe(spent)
       expect(cached).toBe(listing)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -132,7 +136,8 @@ describe('listDirectory probe budget', () => {
       for (const listing of listings) {
         expect(listing.entries.filter(entry => entry.compact === true)).toHaveLength(3)
       }
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -164,7 +169,8 @@ describe('listDirectory probe budget', () => {
       expect(folded.map(entry => entry.name)).toEqual(
         listing.entries.slice(0, 32).map(entry => entry.name),
       )
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -187,7 +193,8 @@ describe('listDirectory probe budget', () => {
       expect(listing.entries).toHaveLength(3)
       expect(counted.calls()).toBe(0)
       expect(listing.entries.every(entry => entry.compact === undefined)).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })

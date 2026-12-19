@@ -1,3 +1,4 @@
+import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
 /**
  * Per-session sidebar state: the bottom workbench's split-pane tree, open
  * tabs, and the explorer expansion set. One state instance per conversation
@@ -9,7 +10,7 @@
  * divides the space row- or column-wise with fractional sizes. All tree
  * operations are pure functions over the node, unit-tested in tests/state.spec.ts.
  */
-import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../shared/prefs-shared.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../shared/prefs-shared.ts'
 
 /**
  * Tab type identifier. Builtins register their ids (editor / git / terminal
@@ -20,28 +21,34 @@ import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from '../../shared/prefs-sh
 export type TabType = string
 
 /** What a diff tab shows: a worktree/index change of one path, or one commit's full patch. */
-export type SidebarDiffRef =
-  | { kind: 'worktree'; path: string; staged: boolean; untracked?: boolean; worktree?: string; repoRoot?: string }
-  | { kind: 'commit'; hash: string; hashFull: string; subject: string; worktree?: string; repoRoot?: string }
+export type SidebarDiffRef
+  = | { kind: 'worktree', path: string, staged: boolean, untracked?: boolean, worktree?: string, repoRoot?: string }
+    | { kind: 'commit', hash: string, hashFull: string, subject: string, worktree?: string, repoRoot?: string }
 
-/** One open tab. `path` carries the file (editor) or is absent (git/terminal);
+/**
+ * One open tab. `path` carries the file (editor) or is absent (git/terminal);
  *  `diff` carries the change a diff tab shows; `meta` (v0.12.0+) carries
- *  plugin-owned JSON-serializable state, preserved across reloads. */
+ *  plugin-owned JSON-serializable state, preserved across reloads.
+ */
 export interface SidebarTab {
   id: string
   type: TabType
   title: string
   path?: string
-  /** The 1-based line a file reference named (`a/b.c#L131`, `a/b.c:131`).
+  /**
+   * The 1-based line a file reference named (`a/b.c#L131`, `a/b.c:131`).
    *  Transient by design: `sanitizePersistedTab` copies a whitelist of known
    *  fields, and this one is deliberately left out — a link's landing line is
    *  a one-shot navigation target, and a reload that yanked the reader back
    *  to a line they scrolled away from days ago would be worse than starting
-   *  at the top. Same spirit as `revealed`. */
+   *  at the top. Same spirit as `revealed`.
+   */
   line?: number
   diff?: SidebarDiffRef
-  /** Plugin-owned state (v0.12.0+): MUST be JSON-serializable — it is
-   *  persisted with the layout and restored verbatim on reload. */
+  /**
+   * Plugin-owned state (v0.12.0+): MUST be JSON-serializable — it is
+   *  persisted with the layout and restored verbatim on reload.
+   */
   meta?: unknown
 }
 
@@ -95,12 +102,16 @@ export interface SidebarState {
   bottomSplits: SplitNode
 }
 
-/** Bottom panel geometry contract (the upper bound is the viewport, enforced
- *  by {@link setBottomHeight}). */
+/**
+ * Bottom panel geometry contract (the upper bound is the viewport, enforced
+ *  by {@link setBottomHeight}).
+ */
 export const BOTTOM_MIN = 120
 export const BOTTOM_DEFAULT = 220
-/** The conversation column keeps at least this much height when the bottom
- *  workbench claims space (see {@link setBottomHeight}). */
+/**
+ * The conversation column keeps at least this much height when the bottom
+ *  workbench claims space (see {@link setBottomHeight}).
+ */
 export const CONVERSATION_MIN = 280
 
 let nextIdCounter = 0
@@ -110,9 +121,11 @@ function uid(prefix: string): string {
   return `${prefix}:${nextIdCounter}`
 }
 
-/** Mint a fresh uid-based tab id. The `'editor:' + path` convention only
+/**
+ * Mint a fresh uid-based tab id. The `'editor:' + path` convention only
  *  covers openSidebarFile opens (per-path dedupe); opens that must not
- *  dedupe (the tree's "open to the side") mint through here. */
+ *  dedupe (the tree's "open to the side") mint through here.
+ */
 export function mintTabId(): string {
   return uid('tab')
 }
@@ -129,17 +142,21 @@ export function mintTabId(): string {
 function maxCounterId(parsed: unknown): number {
   let max = 0
   const consider = (id: unknown): void => {
-    if (typeof id !== 'string') return
+    if (typeof id !== 'string')
+      return
     const match = /^(?:pane|tab|split):(\d+)$/.exec(id)
-    if (match !== null) max = Math.max(max, Number(match[1]))
+    if (match !== null)
+      max = Math.max(max, Number(match[1]))
   }
   const walk = (node: unknown): void => {
-    if (node === null || typeof node !== 'object') return
+    if (node === null || typeof node !== 'object')
+      return
     const record = node as Record<string, unknown>
     consider(record.id)
     if (Array.isArray(record.tabs)) {
       for (const tab of record.tabs) {
-        if (tab !== null && typeof tab === 'object') consider((tab as Record<string, unknown>).id)
+        if (tab !== null && typeof tab === 'object')
+          consider((tab as Record<string, unknown>).id)
       }
     }
     if (Array.isArray(record.children)) {
@@ -157,7 +174,12 @@ function maxCounterId(parsed: unknown): number {
  * first expansion.)
  */
 export function makeDefaultState(): SidebarState {
-  const bottomLeaf: SidebarLeaf = { kind: 'leaf', id: uid('pane'), tabs: [], active: null }
+  const bottomLeaf: SidebarLeaf = {
+    kind: 'leaf',
+    id: uid('pane'),
+    tabs: [],
+    active: null,
+  }
   return {
     activePane: bottomLeaf.id,
     nextBrowser: 1,
@@ -174,7 +196,10 @@ export function makeDefaultState(): SidebarState {
 export function mapLeaf(node: SplitNode, paneId: string, visit: (leaf: SidebarLeaf) => void): SplitNode {
   if (node.kind === 'leaf') {
     if (node.id === paneId) {
-      const copy: SidebarLeaf = { ...node, tabs: [...node.tabs] }
+      const copy: SidebarLeaf = {
+        ...node,
+        tabs: [...node.tabs],
+      }
       visit(copy)
       return copy
     }
@@ -190,25 +215,30 @@ export function mapLeaf(node: SplitNode, paneId: string, visit: (leaf: SidebarLe
 
 /** The first leaf of the tree (fallback pane when activePane is gone). */
 export function firstLeaf(node: SplitNode): SidebarLeaf {
-  if (node.kind === 'leaf') return node
+  if (node.kind === 'leaf')
+    return node
   return firstLeaf(node.children[0]!)
 }
 
 /** Find the leaf containing a tab id, if any. */
 export function leafWithTab(node: SplitNode, tabId: string): SidebarLeaf | undefined {
   if (node.kind === 'leaf') {
-    return node.tabs.some(tab => tab.id === tabId) ? node : undefined
+    return node.tabs.some(tab => tab.id === tabId)
+      ? node
+      : undefined
   }
   for (const child of node.children) {
     const found = leafWithTab(child, tabId)
-    if (found !== undefined) return found
+    if (found !== undefined)
+      return found
   }
   return undefined
 }
 
 /** All leaves of the tree, depth-first. */
 export function allLeaves(node: SplitNode): SidebarLeaf[] {
-  if (node.kind === 'leaf') return [node]
+  if (node.kind === 'leaf')
+    return [node]
   return node.children.flatMap(allLeaves)
 }
 
@@ -219,7 +249,12 @@ export function tabOpenIn(state: SidebarState, tabId: string): boolean {
 
 /** Replace a leaf with a split of it plus a fresh empty leaf. */
 export function splitLeafAt(node: SplitNode, paneId: string, dir: 'row' | 'col'): SplitNode {
-  const fresh: SidebarLeaf = { kind: 'leaf', id: uid('pane'), tabs: [], active: null }
+  const fresh: SidebarLeaf = {
+    kind: 'leaf',
+    id: uid('pane'),
+    tabs: [],
+    active: null,
+  }
   return mapLeaf(node, paneId, (leaf) => {
     const target: SidebarLeaf = { ...leaf }
     const split: SidebarSplit = {
@@ -246,8 +281,13 @@ export function insertLeafAt(
   dir: 'row' | 'col',
   tab: SidebarTab,
   front: boolean,
-): { node: SplitNode; leafId: string } {
-  const fresh: SidebarLeaf = { kind: 'leaf', id: uid('pane'), tabs: [tab], active: tab.id }
+): { node: SplitNode, leafId: string } {
+  const fresh: SidebarLeaf = {
+    kind: 'leaf',
+    id: uid('pane'),
+    tabs: [tab],
+    active: tab.id,
+  }
   const leafId = fresh.id
   const next = mapLeaf(node, paneId, (leaf) => {
     const target: SidebarLeaf = { ...leaf }
@@ -256,7 +296,9 @@ export function insertLeafAt(
       id: uid('split'),
       dir,
       sizes: [0.5, 0.5],
-      children: front ? [fresh, target] : [target, fresh],
+      children: front
+        ? [fresh, target]
+        : [target, fresh],
     }
     Object.assign(leaf, split)
   })
@@ -284,16 +326,20 @@ export function moveTabToEdge(
   }
   const node = state.bottomSplits
   const source = leafWithTab(node, tabId)
-  if (source === undefined) return state
+  if (source === undefined)
+    return state
   const tab = source.tabs.find(candidate => candidate.id === tabId)!
   if (zone === 'center') {
     let emptied = false
     let splits = mapLeaf(node, source.id, (leaf) => {
       leaf.tabs = leaf.tabs.filter(candidate => candidate.id !== tabId)
-      if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
-      if (leaf.tabs.length === 0) emptied = true
+      if (leaf.active === tabId)
+        leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
+      if (leaf.tabs.length === 0)
+        emptied = true
     })
-    if (emptied) splits = removeLeafAt(splits, source.id)
+    if (emptied)
+      splits = removeLeafAt(splits, source.id)
     splits = mapLeaf(splits, toPane, (leaf) => {
       leaf.tabs = [...leaf.tabs, tab]
       leaf.active = tab.id
@@ -305,15 +351,20 @@ export function moveTabToEdge(
   // the tab empties the source leaf and removeLeafAt deletes it from the
   // tree, so insertLeafAt targets an id that no longer exists and the
   // dragged tab is silently discarded.
-  const dir = zone === 'left' || zone === 'right' ? 'row' : 'col'
+  const dir = zone === 'left' || zone === 'right'
+    ? 'row'
+    : 'col'
   const inserted = insertLeafAt(node, toPane, dir, tab, zone === 'left' || zone === 'up')
   let emptied = false
   let splits = mapLeaf(inserted.node, source.id, (leaf) => {
     leaf.tabs = leaf.tabs.filter(candidate => candidate.id !== tabId)
-    if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
-    if (leaf.tabs.length === 0) emptied = true
+    if (leaf.active === tabId)
+      leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
+    if (leaf.tabs.length === 0)
+      emptied = true
   })
-  if (emptied) splits = removeLeafAt(splits, source.id)
+  if (emptied)
+    splits = removeLeafAt(splits, source.id)
   return { ...state, bottomSplits: splits, activePane: inserted.leafId }
 }
 
@@ -322,7 +373,11 @@ export function moveTabToEdge(
  * child; removing the last leaf yields an empty leaf.
  */
 export function removeLeafAt(node: SplitNode, paneId: string): SplitNode {
-  if (node.kind === 'leaf') return node.id === paneId ? { ...node, tabs: [], active: null } : node
+  if (node.kind === 'leaf') {
+    return node.id === paneId
+      ? { ...node, tabs: [], active: null }
+      : node
+  }
   const children = node.children.filter(child => !(child.kind === 'leaf' && child.id === paneId))
   if (children.length === node.children.length) {
     return {
@@ -331,8 +386,13 @@ export function removeLeafAt(node: SplitNode, paneId: string): SplitNode {
       children: node.children.map(child => removeLeafAt(child, paneId)),
     }
   }
-  if (children.length === 1) return children[0]!
-  return { ...node, sizes: [...node.sizes], children }
+  if (children.length === 1)
+    return children[0]!
+  return {
+    ...node,
+    sizes: [...node.sizes],
+    children,
+  }
 }
 
 /** Close a tab; an emptied leaf is removed (unless it is the only pane). */
@@ -341,10 +401,17 @@ export function closeTab(state: SidebarState, paneId: string, tabId: string): Si
   let emptied = false
   const splits = mapLeaf(state[key], paneId, (leaf) => {
     leaf.tabs = leaf.tabs.filter(tab => tab.id !== tabId)
-    if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
-    if (leaf.tabs.length === 0) emptied = true
+    if (leaf.active === tabId)
+      leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
+    if (leaf.tabs.length === 0)
+      emptied = true
   })
-  return { ...state, [key]: emptied ? removeLeafAt(splits, paneId) : splits }
+  return {
+    ...state,
+    [key]: emptied
+      ? removeLeafAt(splits, paneId)
+      : splits,
+  }
 }
 
 /** Activate a tab in its pane (the pane's own tree). */
@@ -354,7 +421,8 @@ export function activateTab(state: SidebarState, paneId: string, tabId: string):
     ...state,
     activePane: paneId,
     [key]: mapLeaf(state[key], paneId, (leaf) => {
-      if (leaf.tabs.some(tab => tab.id === tabId)) leaf.active = tabId
+      if (leaf.tabs.some(tab => tab.id === tabId))
+        leaf.active = tabId
     }),
   }
 }
@@ -365,13 +433,22 @@ export function activateTab(state: SidebarState, paneId: string, tabId: string):
  * repeat activation does not churn the store (and therefore localStorage).
  */
 export function markUnread(state: SidebarState, type: TabType): SidebarState {
-  return state.unread.includes(type) ? state : { ...state, unread: [...state.unread, type] }
+  return state.unread.includes(type)
+    ? state
+    : {
+        ...state,
+        unread: [...state.unread, type],
+      }
 }
 
 /** Clear one tab type's unread mark (the reader just looked at its page). */
 export function clearUnread(state: SidebarState, type: TabType): SidebarState {
-  if (!state.unread.includes(type)) return state
-  return { ...state, unread: state.unread.filter(entry => entry !== type) }
+  if (!state.unread.includes(type))
+    return state
+  return {
+    ...state,
+    unread: state.unread.filter(entry => entry !== type),
+  }
 }
 
 /** Whether one tab type is currently marked unread. */
@@ -379,7 +456,8 @@ export function isUnread(state: SidebarState | undefined, type: TabType): boolea
   return state !== undefined && state.unread.includes(type)
 }
 
-/** Update the display fields of one open tab (title / path / meta) without
+/**
+ * Update the display fields of one open tab (title / path / meta) without
  *  re-opening it. The browser tab persists its current URL and hostname
  *  title through this reducer so a reload restores the visited page. A
  *  missing tab id is a no-op. The tab may live in either tree or a free
@@ -389,20 +467,27 @@ export function isUnread(state: SidebarState | undefined, type: TabType): boolea
  *  with it. `line` belongs to the navigation that delivered the file, not to
  *  the tab — an in-place switch or a rename that kept it would send the next
  *  file to the previous file's line (and force a markdown file into the
- *  editor, which is how the reader gets stuck). */
+ *  editor, which is how the reader gets stuck).
+ */
 export function patchTab(
   state: SidebarState,
   tabId: string,
-  patch: { title?: string; path?: string; meta?: unknown },
+  patch: { title?: string, path?: string, meta?: unknown },
 ): SidebarState {
   let changed = false
   const apply = (tab: SidebarTab): SidebarTab => {
     changed = true
     return {
       ...tab,
-      ...(patch.title !== undefined ? { title: patch.title } : {}),
-      ...(patch.path !== undefined ? { path: patch.path } : {}),
-      ...(patch.meta !== undefined ? { meta: patch.meta } : {}),
+      ...(patch.title !== undefined
+        ? { title: patch.title }
+        : {}),
+      ...(patch.path !== undefined
+        ? { path: patch.path }
+        : {}),
+      ...(patch.meta !== undefined
+        ? { meta: patch.meta }
+        : {}),
       // Cleared (not merely left alone) so the reader's next file does not
       // inherit this one's line. Compared against the current value to keep
       // the object identity when nothing moved.
@@ -413,14 +498,22 @@ export function patchTab(
   }
   const walk = (node: SplitNode): SplitNode => {
     if (node.kind === 'leaf') {
-      const tabs = node.tabs.map(tab => (tab.id === tabId ? apply(tab) : tab))
-      return tabs === node.tabs ? node : { ...node, tabs }
+      const tabs = node.tabs.map(tab => (tab.id === tabId
+        ? apply(tab)
+        : tab))
+      return tabs === node.tabs
+        ? node
+        : { ...node, tabs }
     }
     const children = node.children.map(walk)
-    return children === node.children ? node : { ...node, children }
+    return children === node.children
+      ? node
+      : { ...node, children }
   }
   const bottomSplits = walk(state.bottomSplits)
-  return changed ? { ...state, bottomSplits } : state
+  return changed
+    ? { ...state, bottomSplits }
+    : state
 }
 
 /**
@@ -437,7 +530,8 @@ export function openTabInBottomPane(state: SidebarState, tab: SidebarTab): Sideb
   // Id-based safety net: if a tab with the same id exists, focus it.
   for (const leaf of allLeaves(state.bottomSplits)) {
     const existing = leaf.tabs.find(candidate => candidate.id === tab.id)
-    if (existing !== undefined) return activateTab(state, leaf.id, existing.id)
+    if (existing !== undefined)
+      return activateTab(state, leaf.id, existing.id)
   }
   return {
     ...state,
@@ -457,12 +551,17 @@ export function openTabInBottomPane(state: SidebarState, tab: SidebarTab): Sideb
 export function moveTab(state: SidebarState, fromPane: string, tabId: string, toPane: string, index = -1): SidebarState {
   if (fromPane === toPane) {
     const source = leafWithTab(state.bottomSplits, tabId)
-    if (source?.id !== fromPane) return state
+    if (source?.id !== fromPane)
+      return state
     const sourceIndex = source.tabs.findIndex(tab => tab.id === tabId)
     const tabs = source.tabs.filter(tab => tab.id !== tabId)
-    const insertAt = index < 0 || index > source.tabs.length ? tabs.length : sourceIndex < index ? index - 1 : index
+    const insertAt = index < 0 || index > source.tabs.length
+      ? tabs.length
+      : sourceIndex < index
+        ? index - 1
+        : index
     tabs.splice(insertAt, 0, source.tabs[sourceIndex]!)
-    const splits = mapLeaf(state.bottomSplits, fromPane, leaf => {
+    const splits = mapLeaf(state.bottomSplits, fromPane, (leaf) => {
       leaf.tabs = tabs
       leaf.active = tabId
     })
@@ -475,21 +574,33 @@ export function moveTab(state: SidebarState, fromPane: string, tabId: string, to
     let emptied = false
     const source = mapLeaf(state[fromKey], fromPane, (leaf) => {
       const found = leaf.tabs.find(tab => tab.id === tabId)
-      if (found === undefined) return
+      if (found === undefined)
+        return
       moved = found
       leaf.tabs = leaf.tabs.filter(tab => tab.id !== tabId)
-      if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
-      if (leaf.tabs.length === 0) emptied = true
+      if (leaf.active === tabId)
+        leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
+      if (leaf.tabs.length === 0)
+        emptied = true
     })
-    if (moved === undefined) return state
+    if (moved === undefined)
+      return state
     const target = mapLeaf(state[toKey], toPane, (leaf) => {
-      const insertAt = index >= 0 && index <= leaf.tabs.length ? index : leaf.tabs.length
-      leaf.tabs = [...leaf.tabs.slice(0, insertAt), moved!, ...leaf.tabs.slice(insertAt)]
+      const insertAt = index >= 0 && index <= leaf.tabs.length
+        ? index
+        : leaf.tabs.length
+      leaf.tabs = [
+        ...leaf.tabs.slice(0, insertAt),
+        moved!,
+        ...leaf.tabs.slice(insertAt),
+      ]
       leaf.active = moved!.id
     })
     return {
       ...state,
-      [fromKey]: emptied ? removeLeafAt(source, fromPane) : source,
+      [fromKey]: emptied
+        ? removeLeafAt(source, fromPane)
+        : source,
       [toKey]: target,
       activePane: toPane,
     }
@@ -498,17 +609,28 @@ export function moveTab(state: SidebarState, fromPane: string, tabId: string, to
   let emptied = false
   let splits = mapLeaf(state[fromKey], fromPane, (leaf) => {
     const found = leaf.tabs.find(tab => tab.id === tabId)
-    if (found === undefined) return
+    if (found === undefined)
+      return
     moved = found
     leaf.tabs = leaf.tabs.filter(tab => tab.id !== tabId)
-    if (leaf.active === tabId) leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
-    if (leaf.tabs.length === 0) emptied = true
+    if (leaf.active === tabId)
+      leaf.active = leaf.tabs[leaf.tabs.length - 1]?.id ?? null
+    if (leaf.tabs.length === 0)
+      emptied = true
   })
-  if (moved === undefined) return state
-  if (emptied) splits = removeLeafAt(splits, fromPane)
+  if (moved === undefined)
+    return state
+  if (emptied)
+    splits = removeLeafAt(splits, fromPane)
   splits = mapLeaf(splits, toPane, (leaf) => {
-    const insertAt = index >= 0 && index <= leaf.tabs.length ? index : leaf.tabs.length
-    leaf.tabs = [...leaf.tabs.slice(0, insertAt), moved!, ...leaf.tabs.slice(insertAt)]
+    const insertAt = index >= 0 && index <= leaf.tabs.length
+      ? index
+      : leaf.tabs.length
+    leaf.tabs = [
+      ...leaf.tabs.slice(0, insertAt),
+      moved!,
+      ...leaf.tabs.slice(insertAt),
+    ]
     leaf.active = moved!.id
   })
   return { ...state, [fromKey]: splits, activePane: toPane }
@@ -518,7 +640,10 @@ export function moveTab(state: SidebarState, fromPane: string, tabId: string, to
 export function splitPane(state: SidebarState, dir: 'row' | 'col'): SidebarState {
   const paneId = state.activePane ?? firstLeaf(state.bottomSplits).id
   const key = 'bottomSplits'
-  return { ...state, [key]: splitLeafAt(state[key], paneId, dir) }
+  return {
+    ...state,
+    [key]: splitLeafAt(state[key], paneId, dir),
+  }
 }
 
 /**
@@ -537,7 +662,8 @@ export function splitPane(state: SidebarState, dir: 'row' | 'col'): SidebarState
  */
 export function openDiffTab(state: SidebarState, sourcePaneId: string, tab: SidebarTab): SidebarState {
   const existingLeaf = leafWithTab(state.bottomSplits, tab.id)
-  if (existingLeaf !== undefined) return activateTab(state, existingLeaf.id, tab.id)
+  if (existingLeaf !== undefined)
+    return activateTab(state, existingLeaf.id, tab.id)
   const diffLeaf = allLeaves(state.bottomSplits).find(leaf => leaf.tabs.some(candidate => candidate.type === 'diff'))
   if (diffLeaf !== undefined) {
     return {
@@ -564,14 +690,21 @@ export function toggleBottomPanel(state: SidebarState): SidebarState {
   return { ...state, bottomOpen: !state.bottomOpen }
 }
 
-/** Set the bottom workbench height (clamped to the contract range). The
+/**
+ * Set the bottom workbench height (clamped to the contract range). The
  * upper bound leaves the conversation column at least {@link CONVERSATION_MIN}
  * tall — without the cap the workbench could swallow the whole viewport and
- * squeeze the conversation to zero height. */
+ * squeeze the conversation to zero height.
+ */
 export function setBottomHeight(state: SidebarState, height: number): SidebarState {
-  const viewport = typeof window !== 'undefined' ? window.innerHeight : Infinity
+  const viewport = typeof window !== 'undefined'
+    ? window.innerHeight
+    : Infinity
   const max = Math.max(BOTTOM_MIN, viewport - CONVERSATION_MIN)
-  return { ...state, bottomHeight: Math.min(max, Math.max(BOTTOM_MIN, Math.round(height))) }
+  return {
+    ...state,
+    bottomHeight: Math.min(max, Math.max(BOTTOM_MIN, Math.round(height))),
+  }
 }
 
 /** Toggle a directory in the explorer expansion set. */
@@ -594,14 +727,23 @@ export function ancestorDirs(cwd: string | undefined, files: readonly string[]):
   const found = new Set<string>()
   const rootParts = (cwd ?? '').split(/[\\/]+/).filter(part => part !== '')
   for (const file of files) {
-    if (typeof file !== 'string' || file === '') continue
+    if (typeof file !== 'string' || file === '')
+      continue
     const parts = file.split(/[\\/]+/).filter(part => part !== '' && part !== '.')
-    const separator = file.includes('\\') ? '\\' : '/'
+    const separator = file.includes('\\')
+      ? '\\'
+      : '/'
     // Keep the original leading separator(s) when rebuilding ancestor dirs:
     // FileTree matches expansion against ABSOLUTE paths, so dropping the
     // root (POSIX `/w/src` → `w/src`) or a UNC prefix (`\\server\share`)
     // would leave every ancestor collapsed and the row unreachable.
-    const prefix = file.startsWith('/') ? '/' : file.startsWith('\\\\') ? '\\\\' : file.startsWith('\\') ? '\\' : ''
+    const prefix = file.startsWith('/')
+      ? '/'
+      : file.startsWith('\\\\')
+        ? '\\\\'
+        : file.startsWith('\\')
+          ? '\\'
+          : ''
     for (let i = rootParts.length; i < parts.length - 1; i++) {
       found.add(prefix + parts.slice(0, i + 1).join(separator))
     }
@@ -621,15 +763,21 @@ export function ancestorDirs(cwd: string | undefined, files: readonly string[]):
  */
 export function revealPaths(state: SidebarState, cwd: string | undefined, files: readonly string[]): SidebarState {
   const revealed = files.filter(file => typeof file === 'string' && file !== '')
-  if (revealed.length === 0) return state
+  if (revealed.length === 0)
+    return state
   const expanded = new Set(state.expanded)
   for (const dir of ancestorDirs(cwd, revealed)) expanded.add(dir)
-  return { ...state, expanded: [...expanded], revealed: [...revealed] }
+  return {
+    ...state,
+    expanded: [...expanded],
+    revealed: [...revealed],
+  }
 }
 
 /** Adjust one split divider: `i` is the left/top child index, delta in fractions. */
 export function resizeSplit(node: SplitNode, splitId: string, index: number, delta: number): SplitNode {
-  if (node.kind === 'leaf') return node
+  if (node.kind === 'leaf')
+    return node
   if (node.id === splitId) {
     const sizes = [...node.sizes]
     const left = Math.min(0.92, Math.max(0.08, sizes[index]! + delta))
@@ -645,11 +793,16 @@ export function resizeSplit(node: SplitNode, splitId: string, index: number, del
   }
 }
 
-/** State-level {@link resizeSplit} route: the divider may live in either
- *  tree (split ids are globally unique). */
+/**
+ * State-level {@link resizeSplit} route: the divider may live in either
+ *  tree (split ids are globally unique).
+ */
 export function resizeSplitIn(state: SidebarState, splitId: string, index: number, delta: number): SidebarState {
   const key = 'bottomSplits'
-  return { ...state, [key]: resizeSplit(state[key], splitId, index, delta) }
+  return {
+    ...state,
+    [key]: resizeSplit(state[key], splitId, index, delta),
+  }
 }
 
 // ── The per-session store ──────────────────────────────────────────────────
@@ -689,7 +842,8 @@ const RESET_PARAM = 'dsh-sidebar-reset'
 function resetRequested(): boolean {
   try {
     return new URLSearchParams(window.location.search).has(RESET_PARAM)
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -699,7 +853,8 @@ function loadState(sessionId: string): SidebarState {
   if (reset) {
     try {
       localStorage.removeItem(`${STORAGE_PREFIX}:${sessionId}`)
-    } catch {
+    }
+    catch {
       // Storage unavailable: the default layout below is still the escape.
     }
   }
@@ -712,9 +867,11 @@ function loadState(sessionId: string): SidebarState {
         // sanitize re-ids any duplicates the pre-seeding counter left behind.
         nextIdCounter = maxCounterId(parsed)
         const sanitized = sanitizeState(parsed)
-        if (sanitized !== undefined) return sanitized
+        if (sanitized !== undefined)
+          return sanitized
       }
-    } catch {
+    }
+    catch {
       // Corrupt or unavailable storage: fall through to the default.
     }
   }
@@ -730,7 +887,8 @@ function loadState(sessionId: string): SidebarState {
  * @returns a clean state, or undefined to fall back to the default.
  */
 export function sanitizeState(parsed: unknown): SidebarState | undefined {
-  if (parsed === null || typeof parsed !== 'object') return undefined
+  if (parsed === null || typeof parsed !== 'object')
+    return undefined
   const record = parsed as Record<string, unknown>
   // A missing or malformed counter defaults to 1 rather than rejecting the
   // whole layout: these counters only name NEW tabs, so restarting one at 1
@@ -739,8 +897,10 @@ export function sanitizeState(parsed: unknown): SidebarState | undefined {
   const nextBrowser = typeof record.nextBrowser === 'number' && Number.isInteger(record.nextBrowser) && record.nextBrowser >= 1
     ? record.nextBrowser
     : 1
-  if (typeof record.activePane !== 'string' && record.activePane !== null) return undefined
-  if (!Array.isArray(record.expanded) || record.expanded.some(item => typeof item !== 'string')) return undefined
+  if (typeof record.activePane !== 'string' && record.activePane !== null)
+    return undefined
+  if (!Array.isArray(record.expanded) || record.expanded.some(item => typeof item !== 'string'))
+    return undefined
   // Unread marks arrived in a later build: like the workbench fields below, a
   // missing or malformed value on an OLDER persisted state defaults to "none
   // unread" rather than rejecting the whole layout.
@@ -760,14 +920,21 @@ export function sanitizeState(parsed: unknown): SidebarState | undefined {
   // build must never squeeze the conversation to zero). The cap is
   // setBottomHeight's own contract, or a restored height would snap on the
   // first drag.
-  const maxHeight = typeof window !== 'undefined' ? window.innerHeight : Infinity
+  const maxHeight = typeof window !== 'undefined'
+    ? window.innerHeight
+    : Infinity
   const bottomCap = Math.max(BOTTOM_MIN, maxHeight - CONVERSATION_MIN)
   const rawHeight = typeof record.bottomHeight === 'number' && Number.isFinite(record.bottomHeight)
     ? record.bottomHeight
     : BOTTOM_DEFAULT
   const bottomHeight = Math.min(bottomCap, Math.max(BOTTOM_MIN, Math.round(rawHeight)))
   const bottomSplits = pruneEmptyPanes(sanitizeNode(record.bottomSplits, seen, reid)
-    ?? { kind: 'leaf' as const, id: uid('pane'), tabs: [], active: null })
+    ?? {
+      kind: 'leaf' as const,
+      id: uid('pane'),
+      tabs: [],
+      active: null,
+    })
   const requestedActivePane = typeof record.activePane === 'string'
     ? (reid.get(record.activePane) ?? record.activePane)
     : null
@@ -785,7 +952,7 @@ export function sanitizeState(parsed: unknown): SidebarState | undefined {
     revealed: [],
     // Restored, unlike `revealed`: an unread page is still unread after a
     // reload, and this list is what draws its dot.
-    unread: unread,
+    unread,
     bottomOpen,
     bottomHeight,
     bottomSplits,
@@ -795,9 +962,12 @@ export function sanitizeState(parsed: unknown): SidebarState | undefined {
 /** Collapse persisted split panes left empty after ephemeral diff tabs are dropped. */
 function pruneEmptyPanes(node: SplitNode): SplitNode {
   const leaves = allLeaves(node)
-  if (!leaves.some(leaf => leaf.tabs.length > 0)) return node
+  if (!leaves.some(leaf => leaf.tabs.length > 0))
+    return node
   return leaves.reduce(
-    (tree, leaf) => leaf.tabs.length === 0 ? removeLeafAt(tree, leaf.id) : tree,
+    (tree, leaf) => leaf.tabs.length === 0
+      ? removeLeafAt(tree, leaf.id)
+      : tree,
     node,
   )
 }
@@ -815,7 +985,9 @@ function uniqueNodeId(id: string, seen: Set<string>, reid: Map<string, string>):
     seen.add(id)
     return id
   }
-  const prefix = /^split:\d+$/.test(id) ? 'split' : 'pane'
+  const prefix = /^split:\d+$/.test(id)
+    ? 'split'
+    : 'pane'
   const fresh = uid(prefix)
   seen.add(fresh)
   reid.set(id, fresh)
@@ -829,14 +1001,18 @@ function uniqueNodeId(id: string, seen: Set<string>, reid: Map<string, string>):
  * comes from a split-tree leaf; a malformed FLOAT tab only drops the window).
  */
 function sanitizePersistedTab(tab: unknown): SidebarTab | 'diff' | undefined {
-  if (tab === null || typeof tab !== 'object') return undefined
+  if (tab === null || typeof tab !== 'object')
+    return undefined
   const candidate = tab as Record<string, unknown>
-  if (typeof candidate.id !== 'string' || typeof candidate.title !== 'string') return undefined
-  if (candidate.type === 'diff') return 'diff'
+  if (typeof candidate.id !== 'string' || typeof candidate.title !== 'string')
+    return undefined
+  if (candidate.type === 'diff')
+    return 'diff'
   // Tab types are an open set (external plugins register their own); accept
   // any string type here — an unregistered type renders an <OrphanedTab/> at
   // view time and recovers if its plugin loads later.
-  if (typeof candidate.type !== 'string') return undefined
+  if (typeof candidate.type !== 'string')
+    return undefined
   // The standalone explorer tab type merged INTO the editor (the single
   // files window): a persisted explorer tab reopens as an editor home tab —
   // no path, tree panel open (an existing meta object survives).
@@ -844,7 +1020,12 @@ function sanitizePersistedTab(tab: unknown): SidebarTab | 'diff' | undefined {
     const meta = candidate.meta !== null && typeof candidate.meta === 'object' && !Array.isArray(candidate.meta)
       ? candidate.meta as Record<string, unknown>
       : undefined
-    return { id: candidate.id, type: 'editor', title: 'Files', meta: { treeOpen: true, ...meta } }
+    return {
+      id: candidate.id,
+      type: 'editor',
+      title: 'Files',
+      meta: { treeOpen: true, ...meta },
+    }
   }
   // `meta` is plugin-owned JSON-serializable state (v0.12.0+): the persisted
   // value already went through JSON.parse, so it is inherently serializable —
@@ -853,8 +1034,12 @@ function sanitizePersistedTab(tab: unknown): SidebarTab | 'diff' | undefined {
     id: candidate.id,
     type: candidate.type,
     title: candidate.title,
-    ...(typeof candidate.path === 'string' ? { path: candidate.path } : {}),
-    ...(candidate.meta !== undefined ? { meta: candidate.meta } : {}),
+    ...(typeof candidate.path === 'string'
+      ? { path: candidate.path }
+      : {}),
+    ...(candidate.meta !== undefined
+      ? { meta: candidate.meta }
+      : {}),
   }
   // A persisted `pin` (the removed pinned-terminal marker) is simply not
   // copied into the rebuilt tab: only known fields survive, so a stale
@@ -864,44 +1049,67 @@ function sanitizePersistedTab(tab: unknown): SidebarTab | 'diff' | undefined {
 
 /** Validate one split-tree node (leaf or split) and rebuild it cleanly. */
 function sanitizeNode(node: unknown, seen: Set<string>, reid: Map<string, string>): SplitNode | undefined {
-  if (node === null || typeof node !== 'object') return undefined
+  if (node === null || typeof node !== 'object')
+    return undefined
   const record = node as Record<string, unknown>
   if (record.kind === 'leaf') {
-    if (typeof record.id !== 'string' || !Array.isArray(record.tabs)) return undefined
+    if (typeof record.id !== 'string' || !Array.isArray(record.tabs))
+      return undefined
     const tabs: SidebarTab[] = []
     let droppedDiff = false
     for (const tab of record.tabs) {
       const clean = sanitizePersistedTab(tab)
-      if (clean === undefined) return undefined
+      if (clean === undefined)
+        return undefined
       if (clean === 'diff') {
         droppedDiff = true
         continue
       }
       tabs.push(clean)
     }
-    const active = typeof record.active === 'string' ? record.active : null
+    const active = typeof record.active === 'string'
+      ? record.active
+      : null
     // An active pointer into a dropped diff tab is expected after the drop;
     // any other missing active is structural corruption → reset the state.
-    if (active !== null && !tabs.some(tab => tab.id === active) && !droppedDiff) return undefined
-    return { kind: 'leaf', id: uniqueNodeId(record.id, seen, reid), tabs, active: active !== null && tabs.some(tab => tab.id === active) ? active : null }
+    if (active !== null && !tabs.some(tab => tab.id === active) && !droppedDiff)
+      return undefined
+    return {
+      kind: 'leaf',
+      id: uniqueNodeId(record.id, seen, reid),
+      tabs,
+      active: active !== null && tabs.some(tab => tab.id === active)
+        ? active
+        : null,
+    }
   }
   if (record.kind === 'split') {
-    if (typeof record.id !== 'string' || (record.dir !== 'row' && record.dir !== 'col')) return undefined
-    if (!Array.isArray(record.children) || !Array.isArray(record.sizes)) return undefined
+    if (typeof record.id !== 'string' || (record.dir !== 'row' && record.dir !== 'col'))
+      return undefined
+    if (!Array.isArray(record.children) || !Array.isArray(record.sizes))
+      return undefined
     const children: SplitNode[] = []
     for (const child of record.children) {
       const clean = sanitizeNode(child, seen, reid)
-      if (clean === undefined) return undefined
+      if (clean === undefined)
+        return undefined
       children.push(clean)
     }
-    if (children.length < 2) return undefined
+    if (children.length < 2)
+      return undefined
     if (
       record.sizes.length !== children.length
       || record.sizes.some(size => typeof size !== 'number' || !Number.isFinite(size) || size <= 0)
     ) {
       return undefined
     }
-    return { kind: 'split', id: uniqueNodeId(record.id, seen, reid), dir: record.dir, sizes: record.sizes as number[], children }
+    return {
+      kind: 'split',
+      id: uniqueNodeId(record.id, seen, reid),
+      dir: record.dir,
+      sizes: record.sizes as number[],
+      children,
+    }
   }
   return undefined
 }
@@ -925,9 +1133,12 @@ export class SidebarStore {
     state: undefined,
     prefs: { ...SIDEBAR_PREFS_DEFAULTS },
   }
+
   private readonly listeners = new Set<() => void>()
-  /** Per-session persist debounce timers (v0.12.0+: one per session, so a
-   *  targeted open never cancels another session's pending write). */
+  /**
+   * Per-session persist debounce timers (v0.12.0+: one per session, so a
+   *  targeted open never cancels another session's pending write).
+   */
   private readonly persistTimers = new Map<string, number>()
   /**
    * The `getSessionStates()` answer, rebuilt on the next read after a write.
@@ -1001,10 +1212,12 @@ export class SidebarStore {
 
   /** Select a session (or none); loads its persisted state. */
   setSession(sessionId: string | undefined): void {
-    if (this.snapshot.sessionId === sessionId) return
+    if (this.snapshot.sessionId === sessionId)
+      return
     if (sessionId === undefined) {
       this.snapshot = { sessionId: undefined, state: undefined, prefs: this.prefs }
-    } else {
+    }
+    else {
       const cached = this.bySession.get(sessionId)
       const state = cached ?? loadState(sessionId)
       if (cached !== undefined) {
@@ -1037,7 +1250,8 @@ export class SidebarStore {
    */
   markUnread(type: TabType): boolean {
     const state = this.snapshot.state
-    if (state === undefined || state.unread.includes(type)) return false
+    if (state === undefined || state.unread.includes(type))
+      return false
     this.reduce(current => markUnread(current, type))
     return true
   }
@@ -1061,14 +1275,17 @@ export class SidebarStore {
   clearUnread(type: TabType, sessionId?: string): boolean {
     const state = this.snapshot.state
     const target = sessionId ?? this.snapshot.sessionId
-    if (target === undefined) return false
+    if (target === undefined)
+      return false
     if (target === this.snapshot.sessionId) {
-      if (state === undefined || !state.unread.includes(type)) return false
+      if (state === undefined || !state.unread.includes(type))
+        return false
       this.reduce(current => clearUnread(current, type))
       return true
     }
     const stored = this.bySession.get(target)
-    if (stored === undefined || !stored.unread.includes(type)) return false
+    if (stored === undefined || !stored.unread.includes(type))
+      return false
     this.putSession(target, clearUnread(stored, type))
     return true
   }
@@ -1081,7 +1298,8 @@ export class SidebarStore {
   update(mutator: (draft: SidebarState) => void): void {
     const sessionId = this.snapshot.sessionId
     const state = this.snapshot.state
-    if (sessionId === undefined || state === undefined) return
+    if (sessionId === undefined || state === undefined)
+      return
     const draft = structuredClone(state)
     mutator(draft)
     this.snapshot = { sessionId, state: draft, prefs: this.prefs }
@@ -1101,7 +1319,9 @@ export class SidebarStore {
    */
   tabOpen(sessionId: string, tabId: string): boolean {
     const state = this.bySession.get(sessionId)
-      ?? (this.snapshot.sessionId === sessionId ? this.snapshot.state : undefined)
+      ?? (this.snapshot.sessionId === sessionId
+        ? this.snapshot.state
+        : undefined)
     return state !== undefined && tabOpenIn(state, tabId)
   }
 
@@ -1130,7 +1350,8 @@ export class SidebarStore {
    * ({@link SESSION_STATE_CAP}) until it is loaded again.
    */
   getSessionStates(): ReadonlyMap<string, SidebarState> {
-    if (this.sessionStatesCache === undefined) this.sessionStatesCache = new Map(this.bySession)
+    if (this.sessionStatesCache === undefined)
+      this.sessionStatesCache = new Map(this.bySession)
     return this.sessionStatesCache
   }
 
@@ -1138,13 +1359,15 @@ export class SidebarStore {
   reduce(reducer: (state: SidebarState) => SidebarState): void {
     const sessionId = this.snapshot.sessionId
     const state = this.snapshot.state
-    if (sessionId === undefined || state === undefined) return
+    if (sessionId === undefined || state === undefined)
+      return
     const next = reducer(state)
     // A reducer returning the SAME reference means "no change": skip the
     // persist + notify entirely — strict no-op paths (unknown tab ids,
     // patchTab on a missing tab) must not churn the state or rewrite
     // localStorage.
-    if (next === state) return
+    if (next === state)
+      return
     this.snapshot = { sessionId, state: next, prefs: this.prefs }
     this.putSession(sessionId, next)
     this.schedulePersist(sessionId, next)
@@ -1177,11 +1400,13 @@ export class SidebarStore {
     // Same-reference result = no change: keep the counter restore (it may
     // have been seeded down) but skip the write.
     nextIdCounter = Math.max(nextIdCounter, counterBefore)
-    if (next === state && cached !== undefined) return
+    if (next === state && cached !== undefined)
+      return
     // (A freshly loaded target is recorded even when the reducer changed
     // nothing, exactly like the old `bySession.set` on the load path.)
     this.putSession(sessionId, next)
-    if (next === state) return
+    if (next === state)
+      return
     this.schedulePersist(sessionId, next)
   }
 
@@ -1205,10 +1430,15 @@ export class SidebarStore {
    * not lost: it lives in localStorage, so the next `setSession` reloads it.
    */
   private evictSessions(): void {
-    if (this.bySession.size <= SESSION_STATE_CAP) return
-    for (const id of [...this.bySession.keys()]) {
-      if (this.bySession.size <= SESSION_STATE_CAP) return
-      if (id === this.snapshot.sessionId) continue
+    if (this.bySession.size <= SESSION_STATE_CAP)
+      return
+    for (const id of [
+      ...this.bySession.keys(),
+    ]) {
+      if (this.bySession.size <= SESSION_STATE_CAP)
+        return
+      if (id === this.snapshot.sessionId)
+        continue
       this.flushPersist(id)
       this.bySession.delete(id)
     }
@@ -1222,17 +1452,20 @@ export class SidebarStore {
    */
   private flushPersist(sessionId: string): void {
     const timer = this.persistTimers.get(sessionId)
-    if (timer === undefined) return
+    if (timer === undefined)
+      return
     window.clearTimeout(timer)
     this.persistTimers.delete(sessionId)
     const state = this.bySession.get(sessionId)
-    if (state !== undefined) this.writePersisted(sessionId, state)
+    if (state !== undefined)
+      this.writePersisted(sessionId, state)
   }
 
   private writePersisted(sessionId: string, state: SidebarState): void {
     try {
       localStorage.setItem(`${STORAGE_PREFIX}:${sessionId}`, JSON.stringify(state))
-    } catch {
+    }
+    catch {
       // Storage full or unavailable: layout memory is best-effort.
     }
   }
@@ -1244,7 +1477,8 @@ export class SidebarStore {
     // a shared timer would drop the earlier write and the reload would
     // lose that session's layout).
     const existing = this.persistTimers.get(sessionId)
-    if (existing !== undefined) window.clearTimeout(existing)
+    if (existing !== undefined)
+      window.clearTimeout(existing)
     const timer = window.setTimeout(() => {
       this.persistTimers.delete(sessionId)
       this.writePersisted(sessionId, state)
@@ -1273,7 +1507,8 @@ export class SidebarStore {
     for (const listener of [...this.listeners]) {
       try {
         listener()
-      } catch (error) {
+      }
+      catch (error) {
         console.error('[dsh-better-sidebar] store listener error:', error)
       }
     }

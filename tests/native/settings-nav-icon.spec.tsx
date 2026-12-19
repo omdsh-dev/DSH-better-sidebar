@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 /**
  * The settings-nav glyph the plugin contributes through
  * `settings.section.icon`.
@@ -11,9 +12,8 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { renderRoot } from '../test-utils.ts'
 import { IconSideCardNav } from '../../src/client/shell/icons.tsx'
+import { renderRoot } from '../test-utils.ts'
 
 describe('settings navigation icon', () => {
   it.each([16, 24])('honours the requested square edge (%i px)', (size) => {
@@ -24,7 +24,8 @@ describe('settings navigation icon', () => {
       expect(svg!.getAttribute('width')).toBe(String(size))
       expect(svg!.getAttribute('height')).toBe(String(size))
       expect(svg!.getAttribute('viewBox')).toBe('0 0 24 24')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -36,11 +37,13 @@ describe('settings navigation icon', () => {
       expect(svg.getAttribute('fill')).toBe('none')
       for (const element of svg.querySelectorAll('path, rect, circle, line, polygon')) {
         const stroke = element.getAttribute('stroke')
-        if (stroke !== null) expect(stroke).toBe('currentColor')
+        if (stroke !== null)
+          expect(stroke).toBe('currentColor')
         expect(element.getAttribute('fill')).toBeNull()
         expect(element.getAttribute('style')).toBeNull()
       }
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

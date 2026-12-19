@@ -1,3 +1,4 @@
+import type { SessionScope } from '../../src/client/shell/api.ts'
 /**
  * Reverse-proxy base paths (issue #753).
  *
@@ -15,25 +16,28 @@
  * REAL call sites produce under a prefix.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import '../browser-globals.ts'
-import { channelRoutePrefix, hostNavigationUrl, hostRouteUrl, hostWebSocketUrl } from '../../src/client/shell/host-route-url.ts'
-import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaUrl, type SessionScope } from '../../src/client/shell/api.ts'
 import { createBetterSidebarService } from '../../src/client/service.ts'
+import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaUrl } from '../../src/client/shell/api.ts'
+import { channelRoutePrefix, hostNavigationUrl, hostRouteUrl, hostWebSocketUrl } from '../../src/client/shell/host-route-url.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
+import '../browser-globals.ts'
 
 /** A code-server-style prefix: a directory path, behind https. */
 const PROXY = 'https://host.example.test/dataops/proxy/3080/'
 const scope: SessionScope = { sessionId: 's1', cwd: '/ws' }
 
-/** Run `body` with the page served under `base` — the one input the resolver
- *  reads when the shell injected no transport. */
+/**
+ * Run `body` with the page served under `base` — the one input the resolver
+ *  reads when the shell injected no transport.
+ */
 async function withPageBase(base: string, body: () => void | Promise<void>): Promise<void> {
   const document = globalThis.document as { baseURI?: string }
   const previous = document.baseURI
   Object.defineProperty(document, 'baseURI', { value: base, configurable: true, writable: true })
   try {
     await body()
-  } finally {
+  }
+  finally {
     Object.defineProperty(document, 'baseURI', { value: previous, configurable: true, writable: true })
   }
 }
@@ -111,7 +115,8 @@ describe('hostRouteUrl / hostWebSocketUrl', () => {
     try {
       expect(hostRouteUrl('sidebar/api/fs.tree', undefined).href)
         .toBe('http://127.0.0.1:4199/sidebar/api/fs.tree')
-    } finally {
+    }
+    finally {
       Object.defineProperty(document, 'baseURI', { value: previous, configurable: true, writable: true })
     }
   })
@@ -141,7 +146,11 @@ describe('the real call sites resolve through the page prefix', () => {
     const urls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       urls.push(url)
-      return { ok: true, status: 200, json: async () => ({ ok: true, value: {} }) } as unknown as Response
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, value: {} }),
+      } as unknown as Response
     }))
     await withPageBase(PROXY, async () => {
       const { api } = await import('../../src/client/shell/api.ts')

@@ -1,3 +1,5 @@
+import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { SelectionRewriteHandler, SelectionRewriteRoute } from '../../src/host/routes/selection-rewrite.ts'
 /**
  * The selection-rewrite handler's contract: boundary validation, the
  * direct one-message generation over the selected text, exact result text,
@@ -6,11 +8,9 @@
  * fake; no host, agent, session log, draft, or filesystem is involved.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import {
   createSelectionRewriteHandler,
-  type SelectionRewriteHandler,
-  type SelectionRewriteRoute,
+
 } from '../../src/host/routes/selection-rewrite.ts'
 import { SidebarError } from '../../src/host/wire.ts'
 
@@ -19,7 +19,10 @@ const ROUTE: SelectionRewriteRoute = { provider: 'test-provider', model: 'test-m
 const DEFAULT_CHUNKS: readonly StreamChunk[] = [
   { type: 'text-delta', index: 0, text: 'Rewritten ' },
   { type: 'text-delta', index: 0, text: 'passage.' },
-  { type: 'finish', reason: { kind: 'stop' } },
+  {
+    type: 'finish',
+    reason: { kind: 'stop' },
+  },
 ]
 
 function streamOf(chunks: readonly StreamChunk[]): AsyncIterable<StreamChunk> {
@@ -72,9 +75,12 @@ function payload(overrides: Record<string, unknown> = {}): unknown {
 
 function userTextOf(options: GenerateOptions | undefined): string {
   const message = options?.messages[0]
-  if (message === undefined) return ''
+  if (message === undefined)
+    return ''
   return message.content
-    .map(block => (block.type === 'text' ? block.text : ''))
+    .map(block => (block.type === 'text'
+      ? block.text
+      : ''))
     .join('')
 }
 
@@ -115,7 +121,10 @@ describe('createSelectionRewriteHandler', () => {
     const fenced = '  ```ts\nconst x = 1\n```  \n'
     const h = harness(async () => ROUTE, () => streamOf([
       { type: 'text-delta', index: 0, text: fenced },
-      { type: 'finish', reason: { kind: 'stop' } },
+      {
+        type: 'finish',
+        reason: { kind: 'stop' },
+      },
     ]))
     const result = await h.handle(payload({ text: fenced }))
     expect(result.text).toBe(fenced)
@@ -126,7 +135,9 @@ describe('createSelectionRewriteHandler', () => {
     const h = harness(async () => {
       throw new Error('the resolver must not run for a pinned route')
     })
-    const result = await h.handle(payload({ model: { provider: ' openrouter ', model: ' vendor/model ' } }))
+    const result = await h.handle(payload({
+      model: { provider: ' openrouter ', model: ' vendor/model ' },
+    }))
     expect(result).toMatchObject({ provider: 'openrouter', model: 'vendor/model' })
     expect(h.sessionIds).toEqual([])
     expect(h.calls[0]?.provider).toBe('openrouter')
@@ -137,23 +148,92 @@ describe('createSelectionRewriteHandler', () => {
     const invalid: readonly [string, unknown][] = [
       ['non-object payload', null],
       ['array payload', []],
-      ['missing sessionId', payload({ sessionId: undefined })],
-      ['empty sessionId', payload({ sessionId: '' })],
-      ['missing text', payload({ text: undefined })],
-      ['empty text', payload({ text: '' })],
-      ['whitespace text', payload({ text: ' \n\t ' })],
-      ['text over 32768 characters', payload({ text: 'x'.repeat(32_769) })],
-      ['missing instruction', payload({ instruction: undefined })],
-      ['empty instruction', payload({ instruction: '' })],
-      ['whitespace instruction', payload({ instruction: '   ' })],
-      ['instruction over 8192 characters', payload({ instruction: 'x'.repeat(8_193) })],
-      ['non-object model', payload({ model: 'test-provider/test-model' })],
-      ['null model', payload({ model: null })],
-      ['array model', payload({ model: [] })],
-      ['empty model provider', payload({ model: { provider: '', model: 'm' } })],
-      ['empty model id', payload({ model: { provider: 'p', model: ' ' } })],
-      ['model provider over 200 characters', payload({ model: { provider: 'x'.repeat(201), model: 'm' } })],
-      ['model id over 200 characters', payload({ model: { provider: 'p', model: 'x'.repeat(201) } })],
+      [
+        'missing sessionId',
+        payload({ sessionId: undefined }),
+      ],
+      [
+        'empty sessionId',
+        payload({ sessionId: '' }),
+      ],
+      [
+        'missing text',
+        payload({ text: undefined }),
+      ],
+      [
+        'empty text',
+        payload({ text: '' }),
+      ],
+      [
+        'whitespace text',
+        payload({ text: ' \n\t ' }),
+      ],
+      [
+        'text over 32768 characters',
+        payload({
+          text: 'x'.repeat(32_769),
+        }),
+      ],
+      [
+        'missing instruction',
+        payload({ instruction: undefined }),
+      ],
+      [
+        'empty instruction',
+        payload({ instruction: '' }),
+      ],
+      [
+        'whitespace instruction',
+        payload({ instruction: '   ' }),
+      ],
+      [
+        'instruction over 8192 characters',
+        payload({
+          instruction: 'x'.repeat(8_193),
+        }),
+      ],
+      [
+        'non-object model',
+        payload({ model: 'test-provider/test-model' }),
+      ],
+      [
+        'null model',
+        payload({ model: null }),
+      ],
+      [
+        'array model',
+        payload({ model: [] }),
+      ],
+      [
+        'empty model provider',
+        payload({
+          model: { provider: '', model: 'm' },
+        }),
+      ],
+      [
+        'empty model id',
+        payload({
+          model: { provider: 'p', model: ' ' },
+        }),
+      ],
+      [
+        'model provider over 200 characters',
+        payload({
+          model: {
+            provider: 'x'.repeat(201),
+            model: 'm',
+          },
+        }),
+      ],
+      [
+        'model id over 200 characters',
+        payload({
+          model: {
+            provider: 'p',
+            model: 'x'.repeat(201),
+          },
+        }),
+      ],
     ]
 
     for (const [name, value] of invalid) {
@@ -184,17 +264,53 @@ describe('createSelectionRewriteHandler', () => {
 
   it('never reports a partial rewrite as success for a non-stop finish', async () => {
     const partial: StreamChunk = { type: 'text-delta', index: 0, text: 'partial rewrite' }
-    const cases: readonly { chunks: readonly StreamChunk[]; message: RegExp }[] = [
+    const cases: readonly { chunks: readonly StreamChunk[], message: RegExp }[] = [
       {
-        chunks: [partial, { type: 'finish', reason: { kind: 'error', failure: { message: 'provider exploded', code: 'E_PROVIDER' } } }],
+        chunks: [
+          partial,
+          {
+            type: 'finish',
+            reason: {
+              kind: 'error',
+              failure: { message: 'provider exploded', code: 'E_PROVIDER' },
+            },
+          },
+        ],
         message: /provider exploded/,
       },
       {
-        chunks: [partial, { type: 'finish', reason: { kind: 'aborted', failure: { message: 'upstream abort', code: 'E_ABORTED' } } }],
+        chunks: [
+          partial,
+          {
+            type: 'finish',
+            reason: {
+              kind: 'aborted',
+              failure: { message: 'upstream abort', code: 'E_ABORTED' },
+            },
+          },
+        ],
         message: /aborted/i,
       },
-      { chunks: [partial, { type: 'finish', reason: { kind: 'max-tokens' } }], message: /truncat|output limit/i },
-      { chunks: [partial, { type: 'finish', reason: { kind: 'tool-calls' } }], message: /did not finish cleanly/i },
+      {
+        chunks: [
+          partial,
+          {
+            type: 'finish',
+            reason: { kind: 'max-tokens' },
+          },
+        ],
+        message: /truncat|output limit/i,
+      },
+      {
+        chunks: [
+          partial,
+          {
+            type: 'finish',
+            reason: { kind: 'tool-calls' },
+          },
+        ],
+        message: /did not finish cleanly/i,
+      },
     ]
     for (const { chunks, message } of cases) {
       const h = harness(async () => ROUTE, () => streamOf(chunks))
@@ -207,14 +323,25 @@ describe('createSelectionRewriteHandler', () => {
 
   it('rejects empty and whitespace-only output', async () => {
     const cases: readonly (readonly StreamChunk[])[] = [
-      [{ type: 'finish', reason: { kind: 'stop' } }],
+      [
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
+      ],
       [
         { type: 'text-delta', index: 0, text: ' \n\t ' },
-        { type: 'finish', reason: { kind: 'stop' } },
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
       ],
       [
         { type: 'reasoning-delta', index: 0, text: 'thinking, not a rewrite' },
-        { type: 'finish', reason: { kind: 'stop' } },
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
       ],
     ]
     for (const chunks of cases) {
@@ -229,7 +356,9 @@ describe('createSelectionRewriteHandler', () => {
 
   it('maps a thrown stream failure to selection-error', async () => {
     const h = harness(async () => ROUTE, () => ({
-      [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(new Error('socket closed')) }),
+      [Symbol.asyncIterator]: () => ({
+        next: () => Promise.reject(new Error('socket closed')),
+      }),
     }))
     const error: unknown = await h.handle(payload()).catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(SidebarError)
@@ -243,7 +372,8 @@ describe('createSelectionRewriteHandler', () => {
     const startedPromise = new Promise<void>((resolve) => { started = resolve })
     const h = harness(async () => ROUTE, (options) => {
       const signal = options.signal
-      if (signal === undefined) throw new Error('the handler did not pass an abort signal')
+      if (signal === undefined)
+        throw new Error('the handler did not pass an abort signal')
       observed = signal
       return (async function* () {
         yield { type: 'text-delta', index: 0, text: 'partial rewrite' } satisfies StreamChunk
@@ -279,7 +409,8 @@ describe('createSelectionRewriteHandler', () => {
       const startedPromise = new Promise<void>((resolve) => { started = resolve })
       const h = harness(async () => ROUTE, (options) => {
         const signal = options.signal
-        if (signal === undefined) throw new Error('the handler did not pass an abort signal')
+        if (signal === undefined)
+          throw new Error('the handler did not pass an abort signal')
         observed = signal
         return (async function* () {
           yield { type: 'text-delta', index: 0, text: 'partial rewrite' } satisfies StreamChunk
@@ -294,7 +425,8 @@ describe('createSelectionRewriteHandler', () => {
       timeoutController.abort(new DOMException('selection rewrite timed out', 'TimeoutError'))
       await expectation
       expect(observed?.aborted).toBe(true)
-    } finally {
+    }
+    finally {
       timeout.mockRestore()
     }
   })

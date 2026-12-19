@@ -22,7 +22,7 @@
  * tree (CI has none), so ADDING a host token is a deliberate edit here — the
  * same policy `tests/sidechat-pill-typography.spec.tsx` documents.
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -441,8 +441,10 @@ function stylesheets(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...stylesheets(path))
-    else if (entry.name.endsWith('.css')) found.push(path)
+    if (entry.isDirectory())
+      found.push(...stylesheets(path))
+    else if (entry.name.endsWith('.css'))
+      found.push(path)
   }
   return found.sort()
 }
@@ -478,21 +480,32 @@ function varCalls(value: string): VarReference[] {
     let index = 0
     while (true) {
       const start = segment.indexOf('var(', index)
-      if (start === -1) return
+      if (start === -1)
+        return
       let depth = 1
       let cursor = start + 4
       let comma = -1
       while (cursor < segment.length && depth > 0) {
         const char = segment[cursor]
-        if (char === '(') depth += 1
-        else if (char === ')') depth -= 1
-        else if (char === ',' && depth === 1 && comma === -1) comma = cursor
+        if (char === '(')
+          depth += 1
+        else if (char === ')')
+          depth -= 1
+        else if (char === ',' && depth === 1 && comma === -1)
+          comma = cursor
         cursor += 1
       }
       const inner = segment.slice(start + 4, cursor - 1)
-      const first = comma === -1 ? inner : inner.slice(0, comma - (start + 4))
-      calls.push({ name: first.trim(), guarded: comma !== -1, nested })
-      if (comma !== -1) walk(inner.slice(comma - (start + 4) + 1), true)
+      const first = comma === -1
+        ? inner
+        : inner.slice(0, comma - (start + 4))
+      calls.push({
+        name: first.trim(),
+        guarded: comma !== -1,
+        nested,
+      })
+      if (comma !== -1)
+        walk(inner.slice(comma - (start + 4) + 1), true)
       index = cursor
     }
   }
@@ -504,8 +517,9 @@ function varCalls(value: string): VarReference[] {
 function ownTokens(sheets: readonly string[]): Set<string> {
   const names = new Set<string>()
   for (const sheet of sheets) {
-    for (const match of withoutComments(readFileSync(sheet, 'utf8')).matchAll(/(--dsw-[A-Za-z0-9_-]+)\s*:/g)) {
-      if (match[1] !== undefined) names.add(match[1])
+    for (const match of withoutComments(readFileSync(sheet, 'utf8')).matchAll(/(--dsw-[\w-]+)\s*:/g)) {
+      if (match[1] !== undefined)
+        names.add(match[1])
     }
   }
   return names
@@ -542,10 +556,12 @@ describe('host theme tokens (stylesheets)', () => {
   const own = ownTokens(sheets)
 
   /** Every `--dsw-*` reference in the plugin's sheets, in file order. */
-  const references: Array<{ file: string; line: number; reference: VarReference }> = []
+  const references: Array<{ file: string, line: number, reference: VarReference }> = []
   for (const sheet of sheets) {
     // Repo-relative in failure output: the absolute tmp path is noise.
-    const file = sheet.startsWith(process.cwd()) ? sheet.slice(process.cwd().length + 1) : sheet
+    const file = sheet.startsWith(process.cwd())
+      ? sheet.slice(process.cwd().length + 1)
+      : sheet
     const lines = withoutComments(readFileSync(sheet, 'utf8')).split('\n')
     lines.forEach((line, index) => {
       for (const reference of varCalls(line)) {
@@ -567,9 +583,12 @@ describe('host theme tokens (stylesheets)', () => {
   const unresolvedRefs = (): Unresolved[] => {
     const unresolved: Unresolved[] = []
     for (const { file, line, reference } of references) {
-      if (reference.guarded || reference.nested) continue
-      if (!/^--dsw-[A-Za-z0-9_-]+$/.test(reference.name)) continue
-      if (host.has(reference.name) || own.has(reference.name)) continue
+      if (reference.guarded || reference.nested)
+        continue
+      if (!/^--dsw-[\w-]+$/.test(reference.name))
+        continue
+      if (host.has(reference.name) || own.has(reference.name))
+        continue
       unresolved.push({ file, line, name: reference.name })
     }
     return unresolved

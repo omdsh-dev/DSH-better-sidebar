@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * Real-host check for TASK078 (issues #863 / #1390 / #1153): a markdown file
  * opened through the plugin's Files window exposes the third "Live" mode and
@@ -8,8 +9,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc } from './host.ts'
 
 const DOCUMENT = [
   '# 实时渲染演示',
@@ -53,7 +54,10 @@ test.afterAll(async () => {
 test('markdown Live renders tables/task boxes and the header hosts the font stepper', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(String(error)))
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      errors.push(message.text())
+  })
 
   await gotoPage(page)
   await dismissOnboarding(page)
@@ -65,7 +69,9 @@ test('markdown Live renders tables/task boxes and the header hosts the font step
 
   const row = pane.locator('[role="button"][title$="live-demo.md"]:visible')
   await expect(row, 'the seeded markdown file appears in the Files tree').toHaveCount(1, { timeout: 30_000 })
-  await row.click({ position: { x: 8, y: 8 } })
+  await row.click({
+    position: { x: 8, y: 8 },
+  })
   const surface = page.locator('[data-sidebar-surface="editor"]:visible').last()
   await expect(surface.locator('[role="tab"]').first(), 'the markdown editor tab opens in Preview').toBeVisible({ timeout: 30_000 })
 
@@ -78,9 +84,12 @@ test('markdown Live renders tables/task boxes and the header hosts the font step
     const path = root.querySelector('input[type="text"]')
     const control = root.querySelector('[data-md-font-stepper]')
     const tabs = root.querySelector('[role="tablist"]')
-    if (path === null || control === null || tabs === null) return 'missing'
+    if (path === null || control === null || tabs === null)
+      return 'missing'
     return (path.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-      && (control.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? 'ordered' : 'wrong'
+      && (control.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      ? 'ordered'
+      : 'wrong'
   })
   expect(order, 'path input -> font stepper -> mode strip').toBe('ordered')
   await expect(stepper.locator('[data-md-font-value]')).toHaveText('13px')

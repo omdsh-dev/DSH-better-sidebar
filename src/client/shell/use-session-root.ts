@@ -1,3 +1,4 @@
+import type { Context } from '../../shared/context-types.ts'
 /**
  * The root the explorer and the git panel should use for one session.
  *
@@ -31,13 +32,12 @@
  * and never removed for the life of the page.
  *
  * Shared by both client surfaces: the plugin's own sidebar shell
- * (`Sidebar.tsx`) and the native DSH right-sidebar tab body
+ * (`sidebar.tsx`) and the native DSH right-sidebar tab body
  * (`native/tab-adapter.tsx`). They used to disagree — the native body read the
  * frozen list summary directly, so a host-side worktree change never reached
  * the file list drawn in the host's own right Sidebar.
  */
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
-import type { Context } from '../../shared/context-types.ts'
 import { api } from './api.ts'
 
 /** How often the host is re-asked while the document is visible. */
@@ -65,10 +65,16 @@ let listening = false
 /** The slot of one session, created on first use. */
 function slotOf(sessionId: string): Slot {
   const existing = slots.get(sessionId)
-  if (existing !== undefined) return existing
+  if (existing !== undefined)
+    return existing
   const slot: Slot = {
-    sessionId, cwd: undefined, version: 0, visible: 0,
-    timer: undefined, generation: 0, listeners: new Set(),
+    sessionId,
+    cwd: undefined,
+    version: 0,
+    visible: 0,
+    timer: undefined,
+    generation: 0,
+    listeners: new Set(),
   }
   slots.set(sessionId, slot)
   attachListeners()
@@ -85,12 +91,15 @@ function notify(slot: Slot): void {
  * nothing: the answer would only drive panels nobody can see.
  */
 function fetchSlot(slot: Slot): void {
-  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+    return
   const generation = ++slot.generation
   api.sessionCwd({ sessionId: slot.sessionId })
     .then((result) => {
-      if (generation !== slot.generation) return
-      if (slot.cwd === result.cwd) return
+      if (generation !== slot.generation)
+        return
+      if (slot.cwd === result.cwd)
+        return
       slot.cwd = result.cwd
       notify(slot)
     })
@@ -98,12 +107,14 @@ function fetchSlot(slot: Slot): void {
 }
 
 function startTimer(slot: Slot): void {
-  if (slot.timer !== undefined) return
+  if (slot.timer !== undefined)
+    return
   slot.timer = window.setInterval(() => { fetchSlot(slot) }, SESSION_ROOT_POLL_MS)
 }
 
 function stopTimer(slot: Slot): void {
-  if (slot.timer === undefined) return
+  if (slot.timer === undefined)
+    return
   window.clearInterval(slot.timer)
   slot.timer = undefined
 }
@@ -111,7 +122,8 @@ function stopTimer(slot: Slot): void {
 /** Re-read every session that has at least one visible subscriber. */
 function refreshVisible(): void {
   for (const slot of slots.values()) {
-    if (slot.visible > 0) fetchSlot(slot)
+    if (slot.visible > 0)
+      fetchSlot(slot)
   }
 }
 
@@ -121,7 +133,8 @@ function refreshVisible(): void {
  * the page (a body that remounts on every session switch added another).
  */
 function attachListeners(): void {
-  if (listening) return
+  if (listening)
+    return
   listening = true
   window.addEventListener('focus', refreshVisible)
   window.addEventListener('dsh-sidebar:refresh-files', refreshVisible)
@@ -133,7 +146,8 @@ function attachListeners(): void {
       return
     }
     for (const slot of slots.values()) {
-      if (slot.visible === 0) continue
+      if (slot.visible === 0)
+        continue
       startTimer(slot)
       fetchSlot(slot)
     }
@@ -143,7 +157,8 @@ function attachListeners(): void {
 /** One more visible subscriber: the first one owns the timer and re-reads now. */
 function retain(slot: Slot): void {
   slot.visible += 1
-  if (slot.visible > 1) return
+  if (slot.visible > 1)
+    return
   startTimer(slot)
   fetchSlot(slot)
 }
@@ -151,7 +166,8 @@ function retain(slot: Slot): void {
 /** One fewer visible subscriber: the last one takes the timer with it. */
 function release(slot: Slot): void {
   slot.visible = Math.max(0, slot.visible - 1)
-  if (slot.visible === 0) stopTimer(slot)
+  if (slot.visible === 0)
+    stopTimer(slot)
 }
 
 /** What the caller hands the hook. */
@@ -179,18 +195,24 @@ export function useSessionRoot(
   const { visible = true } = options
   const summaryCwd = useSyncExternalStore(
     useMemo(() => (listener: () => void) => ctx.sessions.list.subscribe(listener), [ctx]),
-    () => sessionId === undefined ? undefined : ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd,
+    () => sessionId === undefined
+      ? undefined
+      : ctx.sessions.list.getSnapshot().byId[sessionId]?.cwd,
   )
-  const slot = sessionId === undefined ? undefined : slotOf(sessionId)
+  const slot = sessionId === undefined
+    ? undefined
+    : slotOf(sessionId)
   const subscribe = useCallback((listener: () => void) => {
-    if (slot === undefined) return () => {}
+    if (slot === undefined)
+      return () => {}
     slot.listeners.add(listener)
     return () => { slot.listeners.delete(listener) }
   }, [slot])
   useSyncExternalStore(subscribe, () => slot?.version ?? 0, () => slot?.version ?? 0)
 
   useEffect(() => {
-    if (slot === undefined || !visible) return undefined
+    if (slot === undefined || !visible)
+      return undefined
     retain(slot)
     return () => { release(slot) }
   }, [slot, visible])

@@ -1,3 +1,6 @@
+import type { Context } from '../../shared/context-types.ts'
+import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
+import type { TabDescriptor } from '../service.ts'
 /**
  * The built-in tab descriptors: the plugin registers its own pages
  * (editor / git — the unified changes tab / subagent / sidechat / terminal-bottom /
@@ -19,24 +22,25 @@
  * own. See docs/plans/2026-10-05-bottom-terminal-tab.md.
  */
 import { IconCodeOutlineRegular, IconPanelLeftOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import {
-  changesTabIcon, filesTabIcon, sidechatTabIcon, tasksTabIcon, terminalTabIcon,
-} from './tab-icons.tsx'
-import { t } from '../locales/index.ts'
+import { ChangesTab, opCountOf } from '../changes/changes-tab.tsx'
+import { CommitModelSettings } from '../changes/commit-model-settings.tsx'
+import { DiffTab } from '../changes/diff-tab.tsx'
+import { EditorHost } from '../editor/editor-host.tsx'
+import { OpenWithSettings } from '../explorer/open-with-settings.tsx'
 import { openSidebarFile } from '../explorer/sidebar-file.ts'
-import { EditorHost } from '../editor/EditorHost.tsx'
-import { OpenWithSettings } from '../explorer/OpenWithSettings.tsx'
-import { CommitModelSettings } from '../changes/CommitModelSettings.tsx'
-import { ChangesTab, opCountOf } from '../changes/ChangesTab.tsx'
-import { DiffTab } from '../changes/DiffTab.tsx'
-import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
-import { SubagentView } from '../tasks/SubagentView.tsx'
-import { LazyTerminalBottom } from '../terminal/TerminalLazy.tsx'
-import { INSTANCE_FIELD, closeBottomTerminal, webTerminals } from '../terminal/terminal-client.ts'
+import { t } from '../locales/index.ts'
 import { SIDECHAT_NATIVE_KIND } from '../native/tab-kinds.ts'
-import { SideChatHome } from '../sidechat/SideChatHome.tsx'
-import type { Context } from '../../shared/context-types.ts'
-import type { TabDescriptor } from '../service.ts'
+import { SideChatHome } from '../sidechat/side-chat-home.tsx'
+import { SubagentView } from '../tasks/subagent-view.tsx'
+import { closeBottomTerminal, INSTANCE_FIELD, webTerminals } from '../terminal/terminal-client.ts'
+import { LazyTerminalBottom } from '../terminal/terminal-lazy.tsx'
+import {
+  changesTabIcon,
+  filesTabIcon,
+  sidechatTabIcon,
+  tasksTabIcon,
+  terminalTabIcon,
+} from './tab-icons.tsx'
 
 /**
  * A fresh, collision-resistant id for a tab minted at open time.
@@ -55,7 +59,8 @@ function freshId(): string {
   const random = new Uint32Array(2)
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     crypto.getRandomValues(random)
-  } else {
+  }
+  else {
     // No Web Crypto at all: two draws still stagger ids minted together.
     random[0] = Math.floor(Math.random() * 0x1_0000_0000)
     random[1] = Math.floor(Math.random() * 0x1_0000_0000)
@@ -76,7 +81,7 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       icon: filesTabIcon,
       order: 10,
       hidden: false,
-      dedupeKey: (tab) => tab.path,
+      dedupeKey: tab => tab.path,
       // Declarative settings: the file-open behavior picker (in-place switch
       // vs per-path windows) renders as an iconed select row under the
       // editor card's gear in the Side card settings page; the exclude-pattern
@@ -85,40 +90,45 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       // those rows — the settings seam renders rows first, custom panel after.
       // The workspace-fence switch is GONE: there is no containment to toggle.
       settings: {
-        toggles: [{
-          key: 'editorExplorer',
-          type: 'select',
-          title: () => t('editorExplorer'),
-          desc: () => t('editorExplorerDesc'),
-          options: [
-            {
-              value: true,
-              icon: (size: number) => <IconPanelLeftOutlineRegular size={size} />,
-              title: () => t('editorExplorerMerged'),
-              desc: () => t('editorExplorerMergedDesc'),
-            },
-            {
-              value: false,
-              icon: (size: number) => <IconCodeOutlineRegular size={size} />,
-              title: () => t('editorExplorerSplit'),
-              desc: () => t('editorExplorerSplitDesc'),
-            },
-          ],
-        }, {
-          key: 'explorerExclude',
-          type: 'patterns',
-          title: () => t('explorerExclude'),
-          desc: () => t('explorerExcludeDesc'),
-          patternsPlaceholder: t('explorerExcludePlaceholder'),
-        }],
+        toggles: [
+          {
+            key: 'editorExplorer',
+            type: 'select',
+            title: () => t('editorExplorer'),
+            desc: () => t('editorExplorerDesc'),
+            options: [
+              {
+                value: true,
+                icon: (size: number) => <IconPanelLeftOutlineRegular size={size} />,
+                title: () => t('editorExplorerMerged'),
+                desc: () => t('editorExplorerMergedDesc'),
+              },
+              {
+                value: false,
+                icon: (size: number) => <IconCodeOutlineRegular size={size} />,
+                title: () => t('editorExplorerSplit'),
+                desc: () => t('editorExplorerSplitDesc'),
+              },
+            ],
+          },
+          {
+            key: 'explorerExclude',
+            type: 'patterns',
+            title: () => t('explorerExclude'),
+            desc: () => t('explorerExcludeDesc'),
+            patternsPlaceholder: t('explorerExcludePlaceholder'),
+          },
+        ],
         // Plugin-owned rows (values live in `pluginSettings['editor']`): the
         // plugin's own open-with targets are shown only when the host reports
         // no local application, unless the user asks for both side by side.
-        pluginToggles: [{
-          key: 'openWithPluginTargets',
-          title: () => t('settingsOpenWithPluginTitle'),
-          desc: () => t('settingsOpenWithPluginDesc'),
-        }],
+        pluginToggles: [
+          {
+            key: 'openWithPluginTargets',
+            title: () => t('settingsOpenWithPluginTitle'),
+            desc: () => t('settingsOpenWithPluginDesc'),
+          },
+        ],
         render: ({ pluginSettings, updatePluginSetting }) => (
           <OpenWithSettings pluginSettings={pluginSettings} updatePluginSetting={updatePluginSetting} />
         ),
@@ -159,7 +169,9 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       },
       badge: (_ctx, scope) => {
         const count = opCountOf(scope.sessionId)
-        return count === undefined || count === 0 ? null : count
+        return count === undefined || count === 0
+          ? null
+          : count
       },
       component: ({ ctx, store, scope, tab, visible, onOpenDiff }) => (
         <ChangesTab
@@ -183,52 +195,62 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       // Declarative settings: auto-open, default view, task folding, and the
       // jobs drawer switches share the existing Tasks card's settings gear.
       settings: {
-        toggles: [{
-          key: 'autoOpenSubagent',
-          title: () => t('settingsSubagentTitle'),
-          desc: () => t('settingsSubagentDesc'),
-        }, {
-          key: 'autoOpenJobs',
-          title: () => t('settingsJobsTitle'),
-          desc: () => t('settingsJobsDesc'),
-        }, {
-          key: 'tasksViewMode',
-          type: 'select',
-          title: () => t('settingsViewModeTitle'),
-          desc: () => t('settingsViewModeDesc'),
-          options: [
-            {
-              value: 'graph',
-              title: () => t('settingsViewModeGraph'),
-              desc: () => t('settingsViewModeGraphDesc'),
-            },
-            {
-              value: 'tree',
-              title: () => t('settingsViewModeTree'),
-              desc: () => t('settingsViewModeTreeDesc'),
-            },
-          ],
-        }, {
-          key: 'tasksAutoFoldSettled',
-          title: () => t('settingsTasksAutoFoldSettledTitle'),
-          desc: () => t('settingsTasksAutoFoldSettledDesc'),
-        }, {
-          key: 'tasksAutoFoldBranches',
-          title: () => t('settingsTasksAutoFoldBranchesTitle'),
-          desc: () => t('settingsTasksAutoFoldBranchesDesc'),
-        }, {
-          key: 'tasksAutoFoldIdle',
-          title: () => t('settingsTasksAutoFoldIdleTitle'),
-          desc: () => t('settingsTasksAutoFoldIdleDesc'),
-        }, {
-          key: 'jobsAutoCollapse',
-          title: () => t('settingsJobsAutoCollapseTitle'),
-          desc: () => t('settingsJobsAutoCollapseDesc'),
-        }],
+        toggles: [
+          {
+            key: 'autoOpenSubagent',
+            title: () => t('settingsSubagentTitle'),
+            desc: () => t('settingsSubagentDesc'),
+          },
+          {
+            key: 'autoOpenJobs',
+            title: () => t('settingsJobsTitle'),
+            desc: () => t('settingsJobsDesc'),
+          },
+          {
+            key: 'tasksViewMode',
+            type: 'select',
+            title: () => t('settingsViewModeTitle'),
+            desc: () => t('settingsViewModeDesc'),
+            options: [
+              {
+                value: 'graph',
+                title: () => t('settingsViewModeGraph'),
+                desc: () => t('settingsViewModeGraphDesc'),
+              },
+              {
+                value: 'tree',
+                title: () => t('settingsViewModeTree'),
+                desc: () => t('settingsViewModeTreeDesc'),
+              },
+            ],
+          },
+          {
+            key: 'tasksAutoFoldSettled',
+            title: () => t('settingsTasksAutoFoldSettledTitle'),
+            desc: () => t('settingsTasksAutoFoldSettledDesc'),
+          },
+          {
+            key: 'tasksAutoFoldBranches',
+            title: () => t('settingsTasksAutoFoldBranchesTitle'),
+            desc: () => t('settingsTasksAutoFoldBranchesDesc'),
+          },
+          {
+            key: 'tasksAutoFoldIdle',
+            title: () => t('settingsTasksAutoFoldIdleTitle'),
+            desc: () => t('settingsTasksAutoFoldIdleDesc'),
+          },
+          {
+            key: 'jobsAutoCollapse',
+            title: () => t('settingsJobsAutoCollapseTitle'),
+            desc: () => t('settingsJobsAutoCollapseDesc'),
+          },
+        ],
       },
       component: ({ ctx, store, scope, visible, onSubagentJump }) => (
         <SubagentView
-          {...(AgentCardBadges === undefined ? {} : { AgentCardBadges })}
+          {...(AgentCardBadges === undefined
+            ? {}
+            : { AgentCardBadges })}
           sessionId={scope.sessionId}
           ctx={ctx}
           store={store}
@@ -282,13 +304,15 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
           id: `terminal-bottom:${freshId()}`,
           type: 'terminal-bottom',
           title: t('terminal'),
-          meta: { [INSTANCE_FIELD]: freshId() },
+          meta: {
+            [INSTANCE_FIELD]: freshId(),
+          },
         },
       }),
       // The service is probed, never injected (it is absent on deployments
       // without the host terminal controller): a missing service shows a
       // disabled menu row instead of a terminal that cannot start.
-      available: (ctx) => webTerminals(ctx) !== undefined,
+      available: ctx => webTerminals(ctx) !== undefined,
       // The bottom terminal never declares a title override: the tab strip
       // reads the descriptor's own title.
       component: LazyTerminalBottom,
@@ -305,7 +329,8 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
         // in a session that does not exist, no-op, and leave the shell running
         // — invisibly holding a per-session terminal slot for the page's life.
         const sessionId: string | undefined = scope?.sessionId
-        if (sessionId === undefined || sessionId === '') return
+        if (sessionId === undefined || sessionId === '')
+          return
         closeBottomTerminal(ctx, tab, sessionId)
       },
     },
@@ -315,9 +340,10 @@ export function builtinTabs(ctx: Context, AgentCardBadges?: AgentCardBadgeCompon
       icon: changesTabIcon,
       order: -1,
       hidden: true,
-      dedupeKey: (tab) => tab.id,
+      dedupeKey: tab => tab.id,
       component: ({ scope, tab }) => (
-        tab.diff === undefined ? null
+        tab.diff === undefined
+          ? null
           : <DiffTab scope={scope} diff={tab.diff} />
       ),
     },

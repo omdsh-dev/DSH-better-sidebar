@@ -1,12 +1,14 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { DiffFiles } from '../../src/client/diff/DiffFiles.tsx'
+import { DiffFiles } from '../../src/client/diff/diff-files.tsx'
 import { parseUnifiedDiff } from '../../src/client/diff/rows.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const diff = [
@@ -32,14 +34,16 @@ const diff = [
 
 afterEach(() => { document.body.innerHTML = '' })
 
-describe('DiffFiles file folding', () => {
+describe('diffFiles file folding', () => {
   it('expands source by default while tests and docs stay collapsed', () => {
     const container = document.createElement('div')
     document.body.append(container)
     const root: Root = createRoot(container)
     try {
       act(() => { root.render(createElement(DiffFiles, { diff })) })
-      const headers = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+      const headers = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'),
+      ]
       expect(headers).toHaveLength(3)
       expect(headers.map(header => header.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false'])
       expect(container.textContent).toContain('new-a')
@@ -53,7 +57,8 @@ describe('DiffFiles file folding', () => {
       act(() => { headers[0]!.click() })
       expect(headers[0]!.getAttribute('aria-expanded')).toBe('false')
       expect(container.textContent).not.toContain('new-a')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -77,16 +82,30 @@ describe('DiffFiles file folding', () => {
     document.body.append(container)
     const root: Root = createRoot(container)
     try {
-      act(() => { root.render(createElement(DiffFiles, { diff: parts.join('\n') })) })
-      const headers = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+      act(() => {
+        root.render(createElement(DiffFiles, {
+          diff: parts.join('\n'),
+        }))
+      })
+      const headers = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'),
+      ]
       expect(headers).toHaveLength(6)
       expect(headers.map(header => header.getAttribute('aria-expanded')))
-        .toEqual(['true', 'true', 'true', 'false', 'false', 'false'])
+        .toEqual([
+          'true',
+          'true',
+          'true',
+          'false',
+          'false',
+          'false',
+        ])
       // Only the three budgeted files mount their rows (600 each; the pairs
       // render as `mod`, so count every change class and not just `add`).
       expect(container.querySelectorAll('[data-kind="add"], [data-kind="del"], [data-kind="mod"], [data-kind="context"]'))
         .toHaveLength(1800)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -101,10 +120,13 @@ describe('DiffFiles file folding', () => {
     const root: Root = createRoot(container)
     try {
       act(() => { root.render(createElement(DiffFiles, { diff: 'not a unified diff', parsed })) })
-      const headers = [...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]
+      const headers = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[aria-expanded]'),
+      ]
       expect(headers).toHaveLength(3)
       expect(container.textContent).toContain('new-a')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }

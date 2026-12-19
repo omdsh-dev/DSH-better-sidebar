@@ -1,3 +1,19 @@
+import type { ReactNode } from 'react'
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService, SidebarSurface, TabComponentProps } from '../../src/client/service.ts'
+import type { SidebarStore, SidebarTab } from '../../src/client/shell/state.ts'
+import type {
+  Context,
+  SidebarClientJobsService,
+  SidebarJobsSnapshot,
+  SidebarJobView,
+  SidebarSessionList,
+} from '../../src/shared/context-types.ts'
+import { createElement, useEffect, useRef } from 'react'
+
+import { createRoot } from 'react-dom/client'
+
+import { act } from 'react-dom/test-utils'
 /**
  * Auto-activation regressions for issue #162: background activity (a new
  * subagent, a new background job) activates the Tasks page in DSH's NATIVE
@@ -28,29 +44,17 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useEffect, useRef, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-
-import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
-
-import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
-import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 import { t } from '../../src/client/locales/index.ts'
 import {
+
   createBetterSidebarService,
-  type BetterSidebarService,
-  type SidebarSurface,
-  type TabComponentProps,
+
 } from '../../src/client/service.ts'
-import type {
-  Context,
-  SidebarClientJobsService,
-  SidebarJobsSnapshot,
-  SidebarJobView,
-  SidebarSessionList,
-} from '../../src/shared/context-types.ts'
+import { Sidebar } from '../../src/client/shell/sidebar.tsx'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
+import { setupReactAct } from '../test-utils.ts'
+
+setupReactAct()
 
 class FakeWebSocket {
   onmessage: ((event: { data: unknown }) => void) | null = null
@@ -86,8 +90,10 @@ interface NativeOpen {
   revealIfOpened: boolean
 }
 
-/** The native right Sidebar, replaced by a recording stand-in: the shell's
- *  opens must reach THIS surface, not the plugin's own layout. */
+/**
+ * The native right Sidebar, replaced by a recording stand-in: the shell's
+ *  opens must reach THIS surface, not the plugin's own layout.
+ */
 interface NativeSurfaceSpy {
   surface: SidebarSurface
   opens: NativeOpen[]
@@ -102,7 +108,7 @@ function makeNativeSurfaceSpy(onOpen?: () => void): NativeSurfaceSpy {
   return {
     opens,
     surface: {
-      openTab: input => {
+      openTab: (input) => {
         opens.push({ ...input })
         onOpen?.()
       },
@@ -127,7 +133,8 @@ function makeMountedStore(initial: string | undefined) {
       return () => { listeners.delete(listener) }
     },
     set(next: string | undefined): void {
-      if (next === snapshot) return
+      if (next === snapshot)
+        return
       snapshot = next
       for (const listener of [...listeners]) listener()
     },
@@ -136,8 +143,10 @@ function makeMountedStore(initial: string | undefined) {
 
 type MountedStore = ReturnType<typeof makeMountedStore>
 
-/** The host's own binding for the column it would fold (`commandTarget`): the
- *  session, the pane host, and the tab that is active in it. */
+/**
+ * The host's own binding for the column it would fold (`commandTarget`): the
+ *  session, the pane host, and the tab that is active in it.
+ */
 interface ColumnTarget {
   sessionId: string
   host: 'dock' | 'float'
@@ -145,17 +154,19 @@ interface ColumnTarget {
   navigationRevision: number
 }
 
-/** `ctx.sidebarRight`, replaced by a stand-in column: `isExpanded` reports the
+/**
+ * `ctx.sidebarRight`, replaced by a stand-in column: `isExpanded` reports the
  *  current state, `toggleExpanded` flips it and counts the calls, `active`
  *  reports the page the reader is looking at, `mounted` is the seat
  *  observation the shell binds its per-session state to, and `commandTarget` /
  *  `isTargetCurrent` are the host's own binding pair (what the opt-in
- *  auto-collapse hands back). */
+ *  auto-collapse hands back).
+ */
 interface NativeColumnSpy {
   face: {
     isExpanded: () => boolean
     toggleExpanded: () => void
-    active: () => { id?: string; kind: string } | undefined
+    active: () => { id?: string, kind: string } | undefined
     commandTarget: (element?: Element | null) => ColumnTarget | undefined
     isTargetCurrent: (target: ColumnTarget) => boolean
     mounted: MountedStore
@@ -200,17 +211,19 @@ function makeNativeColumnSpy(
       spy.toggles += 1
       spy.expanded = !spy.expanded
     },
-    active: () => (spy.activeKind === undefined ? undefined : { id: tabId, kind: spy.activeKind }),
+    active: () => (spy.activeKind === undefined
+      ? undefined
+      : { id: tabId, kind: spy.activeKind }),
     // The host resolves the binding for the SEAT it is drawing: an absent seat
     // (or a host without the face) yields no target at all.
     commandTarget: () => (spy.activeKind === undefined
       ? undefined
       : {
-        sessionId: spy.mounted.getSnapshot() ?? '',
-        host: spy.floating ? 'float' : 'dock',
-        tabId,
-        navigationRevision: spy.navigationRevision,
-      }),
+          sessionId: spy.mounted.getSnapshot() ?? '',
+          host: spy.floating ? 'float' : 'dock',
+          tabId,
+          navigationRevision: spy.navigationRevision,
+        }),
     // A floated page left the dock: the captured binding no longer describes
     // the pane `toggleExpanded` would fold.
     isTargetCurrent: target => !spy.floating && target.sessionId === spy.mounted.getSnapshot()
@@ -220,12 +233,15 @@ function makeNativeColumnSpy(
   return spy
 }
 
-/** Stands in for the Tasks page: its node click is the jump gesture that arms
- *  the shell's jump-back (fired once, like a real click). */
+/**
+ * Stands in for the Tasks page: its node click is the jump gesture that arms
+ *  the shell's jump-back (fired once, like a real click).
+ */
 function JumpHarness({ onSubagentJump }: TabComponentProps): ReactNode {
   const fired = useRef(false)
   useEffect(() => {
-    if (fired.current) return
+    if (fired.current)
+      return
     fired.current = true
     onSubagentJump?.('child')
   }, [onSubagentJump])
@@ -256,7 +272,7 @@ interface JobsFeed {
   service: SidebarClientJobsService
   watched: string[]
   released: string[]
-  publish(sessionId: string, jobs: readonly SidebarJobView[]): void
+  publish: (sessionId: string, jobs: readonly SidebarJobView[]) => void
 }
 
 function makeJobsFeed(): JobsFeed {
@@ -281,7 +297,17 @@ function makeJobsFeed(): JobsFeed {
       kill: async () => {},
     },
     publish(sessionId, jobs) {
-      snapshot = { rows: { ...snapshot.rows, ...(jobs.length === 0 ? {} : { [sessionId]: [...jobs] }) }, observed: {} }
+      snapshot = {
+        rows: {
+          ...snapshot.rows,
+          ...(jobs.length === 0
+            ? {}
+            : {
+                [sessionId]: [...jobs],
+              }),
+        },
+        observed: {},
+      }
       if (jobs.length === 0) {
         const { [sessionId]: _dropped, ...rest } = snapshot.rows
         snapshot = { rows: rest, observed: {} }
@@ -306,8 +332,10 @@ function mountSidebar(
     columnExpanded?: boolean
     activeKind?: string
     prefs?: Record<string, unknown>
-    /** Keep the store on its seed defaults: the boot settings read is still in
-     *  flight, so no real document (and no user choice) has been applied yet. */
+    /**
+     * Keep the store on its seed defaults: the boot settings read is still in
+     *  flight, so no real document (and no user choice) has been applied yet.
+     */
     prefsReady?: boolean
     /** Wrap `ctx.get('jobs')` in a fresh Proxy per call, mirroring real Cordis service proxies. */
     proxyJobsService?: boolean
@@ -362,7 +390,10 @@ function mountSidebar(
   service.registerTab({ id: 'subagent', title: 'Subagent', component: JumpHarness })
   const localeSnapshot = { active: 'en' }
   const ctx = {
-    locale: { subscribe: () => () => {}, getSnapshot: () => localeSnapshot },
+    locale: {
+      subscribe: () => () => {},
+      getSnapshot: () => localeSnapshot,
+    },
     sessions: { list: feed },
     betterSidebar: service,
     get: (name: string) => name === 'betterSidebar'
@@ -370,7 +401,9 @@ function mountSidebar(
       : name === 'sidebarRight'
         ? column.face
         : name === 'jobs'
-          ? (options.proxyJobsService === true ? new Proxy(jobs.service, {}) : jobs.service)
+          ? (options.proxyJobsService === true
+              ? new Proxy(jobs.service, {})
+              : jobs.service)
           : undefined,
   } as unknown as Context
   const container = document.createElement('div')
@@ -440,13 +473,15 @@ function flushSubagentDebounce(): void {
 async function publishJob(sidebar: MountedSidebar, id = 'bash-1'): Promise<void> {
   await flushFeeds()
   act(() => {
-    sidebar.jobs.publish(sessionIdOf(sidebar), [{
-      id,
-      kind: 'bash',
-      label: 'sleep 30',
-      status: 'running',
-      startedAt: Date.now() + 1,
-    }])
+    sidebar.jobs.publish(sessionIdOf(sidebar), [
+      {
+        id,
+        kind: 'bash',
+        label: 'sleep 30',
+        status: 'running',
+        startedAt: Date.now() + 1,
+      },
+    ])
   })
   await flushFeeds()
 }
@@ -488,12 +523,16 @@ function switchToChild(sidebar: MountedSidebar): void {
 
 /** The Tasks page landed in the native right Sidebar (the default open). */
 function expectNativeTasksOpen(sidebar: MountedSidebar, sessionId: string): void {
-  expect(sidebar.surface.opens).toEqual([{
-    sessionId,
-    kind: 'subagent',
-    params: expect.objectContaining({ title: expect.any(String) }),
-    revealIfOpened: true,
-  }])
+  expect(sidebar.surface.opens).toEqual([
+    {
+      sessionId,
+      kind: 'subagent',
+      params: expect.objectContaining({
+        title: expect.any(String),
+      }),
+      revealIfOpened: true,
+    },
+  ])
 }
 
 /**
@@ -504,13 +543,16 @@ function expectNativeTasksOpen(sidebar: MountedSidebar, sessionId: string): void
  * itself and pins that side.
  */
 function unreadDots(sidebar: MountedSidebar): Element[] {
-  return [...sidebar.container.querySelectorAll(`[aria-label="${t('tabUnread')}"]`)]
+  return [
+    ...sidebar.container.querySelectorAll(`[aria-label="${t('tabUnread')}"]`),
+  ]
 }
 
 /** The workbench tab holding one type, or undefined when it is not open there. */
 function workbenchTab(sidebar: MountedSidebar, type: string): SidebarTab | undefined {
   return allLeaves(sidebar.store.getSnapshot().state!.bottomSplits)
-    .flatMap(leaf => leaf.tabs).find(tab => tab.type === type)
+    .flatMap(leaf => leaf.tabs)
+    .find(tab => tab.type === type)
 }
 
 /** The plugin's own bottom workbench kept its own state and gained no tab. */
@@ -536,7 +578,7 @@ afterEach(() => {
   setViewport(1024)
 })
 
-describe('Sidebar background-activity auto-activation (#162)', () => {
+describe('sidebar background-activity auto-activation (#162)', () => {
   it.each([
     { source: 'subagent', width: 390 },
     { source: 'job', width: 390 },
@@ -546,16 +588,22 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
     // The NARROW rows disarm the mobile adaptation on purpose: this lane pins
     // the activate-and-park promise, while the suppression the mobile switch
     // adds on narrow viewports has its own test below.
-    const sidebar = mountSidebar(width, false, { prefs: { mobileNoAutoOpen: false } })
+    const sidebar = mountSidebar(width, false, {
+      prefs: { mobileNoAutoOpen: false },
+    })
     await publishActivity(sidebar, source)
     expectNativeTasksOpen(sidebar, sidebar.sessionId)
     expectWorkbenchUntouched(sidebar)
     // Parking is the narrow-viewport half of the same promise.
-    expect(sidebar.column.toggles).toBe(width < 768 ? 1 : 0)
+    expect(sidebar.column.toggles).toBe(width < 768
+      ? 1
+      : 0)
   })
 
   it.each(['subagent', 'job'] as const)('%s activation leaves a narrow fullscreen column to the park', async (source) => {
-    const sidebar = mountSidebar(390, false, { prefs: { mobileNoAutoOpen: false } })
+    const sidebar = mountSidebar(390, false, {
+      prefs: { mobileNoAutoOpen: false },
+    })
     await publishActivity(sidebar, source)
     expect(sidebar.column.toggles).toBe(1)
   })
@@ -584,12 +632,16 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
       // the focus op (`revealIfOpened: false` is exactly the host's "place it,
       // do not focus it"): that pair is what the takeover gate used to buy by
       // returning early, at the price of losing the page.
-      expect(sidebar.surface.opens).toEqual([{
-        sessionId: sidebar.sessionId,
-        kind: 'subagent',
-        params: expect.objectContaining({ title: expect.any(String) }),
-        revealIfOpened: false,
-      }])
+      expect(sidebar.surface.opens).toEqual([
+        {
+          sessionId: sidebar.sessionId,
+          kind: 'subagent',
+          params: expect.objectContaining({
+            title: expect.any(String),
+          }),
+          revealIfOpened: false,
+        },
+      ])
       // No park either: the column stays as the reader left it.
       expect(sidebar.column.toggles).toBe(0)
       // …and the page is announced instead of silently created. (The two
@@ -720,13 +772,15 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
     // The conversation is already running work when the sidebar mounts: the
     // first frame only ARMS the baseline (and the watch clock filters a job
     // whose start stamp predates it), so it is never "new work".
-    sidebar.jobs.publish(sidebar.sessionId, [{
-      id: 'bash-0',
-      kind: 'bash',
-      label: 'already running',
-      status: 'running',
-      startedAt: Date.now() - 5_000,
-    }])
+    sidebar.jobs.publish(sidebar.sessionId, [
+      {
+        id: 'bash-0',
+        kind: 'bash',
+        label: 'already running',
+        status: 'running',
+        startedAt: Date.now() - 5_000,
+      },
+    ])
     await flushFeeds()
     expect(sidebar.surface.opens).toEqual([])
     // A second, genuinely new job id is what surfaces the Tasks page.
@@ -738,7 +792,13 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
         status: 'running',
         startedAt: Date.now() - 5_000,
       },
-      { id: 'bash-1', kind: 'bash', label: 'sleep 30', status: 'running', startedAt: Date.now() + 1 },
+      {
+        id: 'bash-1',
+        kind: 'bash',
+        label: 'sleep 30',
+        status: 'running',
+        startedAt: Date.now() + 1,
+      },
     ])
     await flushFeeds()
     expectNativeTasksOpen(sidebar, sidebar.sessionId)
@@ -747,7 +807,13 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
   it('a session switch re-arms the job baseline instead of firing on the new session\'s jobs', async () => {
     const sidebar = mountSidebar(1024)
     sidebar.jobs.publish('child', [
-      { id: 'bash-9', kind: 'bash', label: 'child work', status: 'running', startedAt: Date.now() + 1 },
+      {
+        id: 'bash-9',
+        kind: 'bash',
+        label: 'child work',
+        status: 'running',
+        startedAt: Date.now() + 1,
+      },
     ])
     switchToChild(sidebar)
     await flushFeeds()
@@ -757,7 +823,9 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
   })
 
   it('reads the viewport when the debounced activation fires, not when it arms', () => {
-    const sidebar = mountSidebar(1024, false, { prefs: { mobileNoAutoOpen: false } })
+    const sidebar = mountSidebar(1024, false, {
+      prefs: { mobileNoAutoOpen: false },
+    })
     publishSubagent(sidebar)
     setViewport(390)
     flushSubagentDebounce()
@@ -777,7 +845,10 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
     // Turning the switch off restores the old narrow behaviour: activate, then
     // park the fullscreen column (the existing narrow promise).
     const jobs = mountSidebar(390)
-    jobs.store.setPrefs({ ...jobs.store.getPrefs(), mobileNoAutoOpen: false })
+    jobs.store.setPrefs({
+      ...jobs.store.getPrefs(),
+      mobileNoAutoOpen: false,
+    })
     await publishActivity(jobs, 'job')
     expectNativeTasksOpen(jobs, jobs.sessionId)
     expect(jobs.column.toggles).toBe(1)
@@ -849,7 +920,10 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
 
     // The switch is still what decides — the readiness gate is not a permanent
     // block: turning the jobs switch on surfaces the NEXT new job.
-    sidebar.store.setPrefs({ ...sidebar.store.getPrefs(), autoOpenJobs: true })
+    sidebar.store.setPrefs({
+      ...sidebar.store.getPrefs(),
+      autoOpenJobs: true,
+    })
     await publishJob(sidebar, 'bash-enabled')
     expectNativeTasksOpen(sidebar, sidebar.sessionId)
   })
@@ -859,12 +933,16 @@ describe('Sidebar background-activity auto-activation (#162)', () => {
 async function settleActivity(sidebar: MountedSidebar, source: ActivitySource): Promise<void> {
   if (source === 'job') {
     act(() => { sidebar.jobs.publish(sessionIdOf(sidebar), []) })
-  } else {
+  }
+  else {
     const before = sidebar.feed.getSnapshot()
     act(() => {
       sidebar.feed.set({
         ...before,
-        byId: { ...before.byId, child: { ...before.byId.child!, running: false } },
+        byId: {
+          ...before.byId,
+          child: { ...before.byId.child!, running: false },
+        },
       })
     })
   }
@@ -879,8 +957,10 @@ async function settleActivity(sidebar: MountedSidebar, source: ActivitySource): 
  * a float, or a session they left are all theirs, not the plugin's.
  */
 describe('opt-in auto-collapse after background activity settles', () => {
-  it.each(['job', 'subagent'] as const)('returns its auto-opened column after %s settles', async source => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+  it.each(['job', 'subagent'] as const)('returns its auto-opened column after %s settles', async (source) => {
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, source)
     expect(sidebar.column.expanded).toBe(true)
     act(() => { vi.advanceTimersByTime(5000) })
@@ -922,7 +1002,10 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('does not own a column the user had already expanded', async () => {
-    const sidebar = mountSidebar(1280, false, { columnExpanded: true, prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      columnExpanded: true,
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     act(() => { vi.advanceTimersByTime(5000) })
@@ -931,7 +1014,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('does not arm a narrow-screen park', async () => {
-    const sidebar = mountSidebar(600, false, { prefs: { autoCollapseAfterIdle: true, mobileNoAutoOpen: false } })
+    const sidebar = mountSidebar(600, false, {
+      prefs: { autoCollapseAfterIdle: true, mobileNoAutoOpen: false },
+    })
     await publishActivity(sidebar, 'job')
     expect(sidebar.column.expanded).toBe(false)
     await settleActivity(sidebar, 'job')
@@ -940,7 +1025,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('hands ownership to a reader who switches native tabs', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     sidebar.column.activeKind = 'editor'
@@ -950,14 +1037,19 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('keeps the idle deadline through unrelated session and job pushes', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     for (let tick = 0; tick < 2; tick += 1) {
       act(() => { vi.advanceTimersByTime(1000) })
       act(() => {
         const before = sidebar.feed.getSnapshot()
-        sidebar.feed.set({ ...before, byId: { ...before.byId } })
+        sidebar.feed.set({
+          ...before,
+          byId: { ...before.byId },
+        })
         sidebar.jobs.publish('unrelated-session', [])
       })
       await flushFeeds()
@@ -968,7 +1060,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('leaves the dock expanded after its Tasks page is floated', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     // active() still names the floating Tasks page; the captured dock target
@@ -980,7 +1074,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('never reopens a column the reader closed during grace', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     sidebar.column.expanded = false
@@ -990,7 +1086,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('keeps the same Tasks column open if the reader closes and reopens it during grace', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     sidebar.column.expanded = false
@@ -1004,7 +1102,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('keeps the column open if the reader switches away and back to Tasks during grace', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     const taskTab = sidebar.nativePanel.querySelector('[data-dockkit-tab]')!
@@ -1019,7 +1119,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('restarts the full grace period when another job arrives', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     act(() => { vi.advanceTimersByTime(2000) })
@@ -1034,7 +1136,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('waits for both jobs and subagents on their separate feeds', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await publishActivity(sidebar, 'subagent')
     await settleActivity(sidebar, 'job')
@@ -1046,18 +1150,32 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('cancels ownership when the opt-in is switched off', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
-    act(() => { sidebar.store.setPrefs({ ...sidebar.store.getPrefs(), autoCollapseAfterIdle: false }) })
+    act(() => {
+      sidebar.store.setPrefs({
+        ...sidebar.store.getPrefs(),
+        autoCollapseAfterIdle: false,
+      })
+    })
     await flushFeeds()
-    act(() => { sidebar.store.setPrefs({ ...sidebar.store.getPrefs(), autoCollapseAfterIdle: true }) })
+    act(() => {
+      sidebar.store.setPrefs({
+        ...sidebar.store.getPrefs(),
+        autoCollapseAfterIdle: true,
+      })
+    })
     act(() => { vi.advanceTimersByTime(5000) })
     expect(sidebar.column.expanded).toBe(true)
   })
 
   it('disarms on session switch even if the reader returns during grace', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     act(() => { sidebar.column.mounted.set('other') })
@@ -1070,7 +1188,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('schedules a subagent that settled before the opening debounce fired', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     publishSubagent(sidebar)
     await settleActivity(sidebar, 'subagent')
     flushSubagentDebounce()
@@ -1080,7 +1200,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   })
 
   it('cleans up the grace timer on unmount', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     await publishActivity(sidebar, 'job')
     await settleActivity(sidebar, 'job')
     sidebar.unmount()
@@ -1093,7 +1215,9 @@ describe('opt-in auto-collapse after background activity settles', () => {
   // feature must degrade to "never arms" — not throw, and above all not collapse
   // a column whose ownership it could not prove.
   it('stays inert when the host exposes no dock target', async () => {
-    const sidebar = mountSidebar(1280, false, { prefs: { autoCollapseAfterIdle: true } })
+    const sidebar = mountSidebar(1280, false, {
+      prefs: { autoCollapseAfterIdle: true },
+    })
     const face = sidebar.column.face as { commandTarget?: () => undefined }
     face.commandTarget = () => undefined
     await publishActivity(sidebar, 'job')
@@ -1111,7 +1235,10 @@ describe('opt-in auto-collapse after background activity settles', () => {
     const sidebar = mountSidebar(1280)
     await publishActivity(sidebar, 'job')
     act(() => {
-      sidebar.store.setPrefs({ ...sidebar.store.getPrefs(), autoCollapseAfterIdle: true })
+      sidebar.store.setPrefs({
+        ...sidebar.store.getPrefs(),
+        autoCollapseAfterIdle: true,
+      })
     })
     await flushFeeds()
     await settleActivity(sidebar, 'job')

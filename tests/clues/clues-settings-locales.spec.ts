@@ -1,3 +1,4 @@
+import type { CopyKey } from '../../src/client/locales/index.ts'
 /**
  * S8 copy parity: the grouped settings/source/install/authorization copy must
  * exist in EVERY shipped dictionary (zh + en + the 6 lazy-chunk languages).
@@ -9,53 +10,109 @@
  * a missing placeholder would silently render a value-less sentence.
  */
 import { describe, expect, it } from 'vitest'
-import { en, zh, type CopyKey } from '../../src/client/locales/index.ts'
 import { localeDicts } from '../../src/client/chunks/locale.tsx'
+import { en, zh } from '../../src/client/locales/index.ts'
 
 /** Every S8-introduced key (settings groups + sources + states + config). */
 const S8_KEYS = [
-  'settingsGroupTabs', 'settingsGroupSources', 'settingsGroupAppearance',
+  'settingsGroupTabs',
+  'settingsGroupSources',
+  'settingsGroupAppearance',
   'clueSettingsGroupsAria',
-  'clueSourcesIntro', 'clueSourcesEnableAll', 'clueSourcesDisableAll',
-  'clueSourcesMentionAll', 'clueSourcesMentionNone', 'clueSourcesBatchScope',
-  'clueSourceToggleAria', 'clueSourceMentionAria', 'clueSourceConfigureAria',
-  'clueConfigure', 'cluePacksName', 'cluePacksMentionAria', 'cluePacksDesc',
-  'clueSourcesEmpty', 'clueSourcesLoadFailed', 'clueSourcesUnavailable',
-  'clueAddSource', 'clueAddSourceDesc',
-  'clueSourceCatalogGithubName', 'clueSourceCatalogGithubDesc',
+  'clueSourcesIntro',
+  'clueSourcesEnableAll',
+  'clueSourcesDisableAll',
+  'clueSourcesMentionAll',
+  'clueSourcesMentionNone',
+  'clueSourcesBatchScope',
+  'clueSourceToggleAria',
+  'clueSourceMentionAria',
+  'clueSourceConfigureAria',
+  'clueConfigure',
+  'cluePacksName',
+  'cluePacksMentionAria',
+  'cluePacksDesc',
+  'clueSourcesEmpty',
+  'clueSourcesLoadFailed',
+  'clueSourcesUnavailable',
+  'clueAddSource',
+  'clueAddSourceDesc',
+  'clueSourceCatalogGithubName',
+  'clueSourceCatalogGithubDesc',
   'clueSourceCatalogGithubCategory',
-  'clueSourceCatalogFeishuName', 'clueSourceCatalogFeishuDesc',
+  'clueSourceCatalogFeishuName',
+  'clueSourceCatalogFeishuDesc',
   'clueSourceCatalogFeishuCategory',
-  'clueStateUnchecked', 'clueStateMissing', 'clueStateIncompatible',
-  'clueStateInstalling', 'clueStateNotConfigured', 'clueStateNotAuthorized',
-  'clueStateAuthorizing', 'clueStateAuthExpired', 'clueStateRequestFailed',
+  'clueStateUnchecked',
+  'clueStateMissing',
+  'clueStateIncompatible',
+  'clueStateInstalling',
+  'clueStateNotConfigured',
+  'clueStateNotAuthorized',
+  'clueStateAuthorizing',
+  'clueStateAuthExpired',
+  'clueStateRequestFailed',
   'clueStateReady',
-  'clueConfigTitle', 'clueDependencyHeading', 'clueDependencyActualPath',
-  'clueDependencyVersion', 'clueDependencyCompat', 'clueDependencyRequirement',
-  'clueDependencyManualPath', 'clueDependencyPathPlaceholder',
-  'clueDependencyPathInvalid', 'clueDependencyClearPath',
-  'clueDependencyRecheck', 'clueDependencyApplyPath', 'clueDependencyInstall',
-  'clueDependencyNotInstalled', 'clueDependencyPlanTitle',
-  'clueDependencyPlanTarget', 'clueDependencyPlanConfirm',
-  'clueDependencyPlanPlatform', 'clueDependencyPlanDistribution',
-  'clueDistributionArchive', 'clueDistributionNpm', 'clueDistributionNone',
-  'clueDependencyPlanSystemInstall', 'clueDependencyPlanSystemInstallNone',
+  'clueConfigTitle',
+  'clueDependencyHeading',
+  'clueDependencyActualPath',
+  'clueDependencyVersion',
+  'clueDependencyCompat',
+  'clueDependencyRequirement',
+  'clueDependencyManualPath',
+  'clueDependencyPathPlaceholder',
+  'clueDependencyPathInvalid',
+  'clueDependencyClearPath',
+  'clueDependencyRecheck',
+  'clueDependencyApplyPath',
+  'clueDependencyInstall',
+  'clueDependencyNotInstalled',
+  'clueDependencyPlanTitle',
+  'clueDependencyPlanTarget',
+  'clueDependencyPlanConfirm',
+  'clueDependencyPlanPlatform',
+  'clueDependencyPlanDistribution',
+  'clueDistributionArchive',
+  'clueDistributionNpm',
+  'clueDistributionNone',
+  'clueDependencyPlanSystemInstall',
+  'clueDependencyPlanSystemInstallNone',
   'clueDependencyPlanSystemInstallCompatible',
   'clueDependencyPlanSystemInstallIncompatible',
   'clueDependencyPlanExpires',
-  'clueDependencyInstallCancel', 'clueDependencyInstallUnavailable',
-  'clueDependencyManualInstall', 'clueDependencyInstallFailed',
+  'clueDependencyInstallCancel',
+  'clueDependencyInstallUnavailable',
+  'clueDependencyManualInstall',
+  'clueDependencyInstallFailed',
   'clueDependencyInstallCancelled',
-  'clueStageQueued', 'clueStageDownloading', 'clueStageVerifying',
-  'clueStageExtracting', 'clueStageProbing',
-  'clueActionDownloadArchive', 'clueActionVerifySha256', 'clueActionExtractArchive',
-  'clueActionInstallNpmLocal', 'clueActionProbeVersion', 'clueActionReplaceManagedCopy',
-  'clueConnectionHeading', 'clueConnectionConfiguration', 'clueConnectionAuthorization',
-  'clueConnectionAccount', 'clueConnectionAuthorize', 'clueConnectionReconnect',
-  'clueConnectionGrantScope', 'clueConnectionCancel', 'clueConnectionCheck',
-  'clueConnectionUrl', 'clueConnectionCode', 'clueConnectionQrPayload',
-  'clueConnectionExpires', 'clueConnectionDenied', 'clueConnectionScope',
-  'clueConnectionQrAria', 'clueConnectionLastKnown',
+  'clueStageQueued',
+  'clueStageDownloading',
+  'clueStageVerifying',
+  'clueStageExtracting',
+  'clueStageProbing',
+  'clueActionDownloadArchive',
+  'clueActionVerifySha256',
+  'clueActionExtractArchive',
+  'clueActionInstallNpmLocal',
+  'clueActionProbeVersion',
+  'clueActionReplaceManagedCopy',
+  'clueConnectionHeading',
+  'clueConnectionConfiguration',
+  'clueConnectionAuthorization',
+  'clueConnectionAccount',
+  'clueConnectionAuthorize',
+  'clueConnectionReconnect',
+  'clueConnectionGrantScope',
+  'clueConnectionCancel',
+  'clueConnectionCheck',
+  'clueConnectionUrl',
+  'clueConnectionCode',
+  'clueConnectionQrPayload',
+  'clueConnectionExpires',
+  'clueConnectionDenied',
+  'clueConnectionScope',
+  'clueConnectionQrAria',
+  'clueConnectionLastKnown',
 ] as const satisfies readonly CopyKey[]
 
 /** Placeholder names each interpolated S8 key must keep. */
@@ -76,7 +133,7 @@ function dictionaries(): Record<string, Record<string, string>> {
   return { zh, en, ...localeDicts }
 }
 
-describe('S8 copy across every shipped locale', () => {
+describe('s8 copy across every shipped locale', () => {
   it('carries every S8 key in zh, en and all 6 lazy dictionaries', () => {
     const dictionariesByLang = dictionaries()
     expect(Object.keys(dictionariesByLang)).toHaveLength(8)
@@ -101,7 +158,12 @@ describe('S8 copy across every shipped locale', () => {
   it('keeps the English and Chinese copy distinct where it should branch (no silent key fallback)', () => {
     // A few keys are exercised by the DOM specs in English; zh must actually
     // translate them rather than repeating the key name.
-    for (const key of ['settingsGroupSources', 'clueStateReady', 'clueDependencyRecheck', 'clueSourceCatalogFeishuName'] as const) {
+    for (const key of [
+      'settingsGroupSources',
+      'clueStateReady',
+      'clueDependencyRecheck',
+      'clueSourceCatalogFeishuName',
+    ] as const) {
       expect(zh[key]).not.toBe(en[key])
       expect(en[key]).not.toBe(key)
     }

@@ -1,3 +1,4 @@
+import type { SidebarTab } from '../../src/client/shell/state.ts'
 /**
  * Bottom-panel tab chip parity with the official sidebar tab (#1432).
  *
@@ -12,12 +13,11 @@
  */
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
-import { setupReactAct, renderRoot } from '../test-utils.ts'
-import { TabBar } from '../../src/client/shell/TabBar.tsx'
-import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TabBar } from '../../src/client/shell/tab-bar.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -25,7 +25,7 @@ const css = readFileSync('src/client/shell/workbench.module.css', 'utf8').replac
 
 function block(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const match = new RegExp('(?:^|\\n)' + escaped + ' \\{([^}]*)\\}').exec(css)
+  const match = new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`).exec(css)
   expect(match, `missing rule: ${selector}`).not.toBeNull()
   return match![1]!
 }
@@ -60,7 +60,13 @@ describe('bottom-panel tab style matches the official sidebar chip', () => {
 
   it('clears browser chrome on the trigger and fades the title like the host', () => {
     const trigger = block('.tabTrigger')
-    for (const declaration of ['border: 0', 'background: transparent', 'padding: 0', 'margin: 0', 'font: inherit']) {
+    for (const declaration of [
+      'border: 0',
+      'background: transparent',
+      'padding: 0',
+      'margin: 0',
+      'font: inherit',
+    ]) {
       expect(trigger).toContain(declaration)
     }
     expect(trigger).toContain('flex: 1 1 auto')
@@ -153,9 +159,11 @@ describe('bottom-panel tab motion', () => {
       view.rerender(render('t3'))
       expect(scrollIntoView).toHaveBeenCalledTimes(1)
       expect(scrollIntoView.mock.calls[0]?.[0]).toMatchObject({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
-    } finally {
+    }
+    finally {
       view.unmount()
-      if (previous === undefined) delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
+      if (previous === undefined)
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView
       else HTMLElement.prototype.scrollIntoView = previous
     }
   })
@@ -176,9 +184,14 @@ describe('bottom-panel tab motion', () => {
       onDropTab: () => {},
     }))
     try {
-      const chips = [...view.container.querySelectorAll<HTMLElement>('[class*="tabList"] > [class*="tab"]')]
+      const chips = [
+        ...view.container.querySelectorAll<HTMLElement>('[class*="tabList"] > [class*="tab"]'),
+      ]
       expect(chips).toHaveLength(2)
-      const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
+      const dataTransfer = {
+        setData: vi.fn(),
+        effectAllowed: '',
+      }
       const start = new Event('dragstart', { bubbles: true, cancelable: true })
       Object.defineProperty(start, 'dataTransfer', { value: dataTransfer })
       act(() => { chips[0]!.dispatchEvent(start) })
@@ -186,7 +199,8 @@ describe('bottom-panel tab motion', () => {
       expect(chips[1]!.className).not.toMatch(/tabDragging/)
       act(() => { chips[0]!.dispatchEvent(new Event('dragend', { bubbles: true })) })
       expect(chips[0]!.className).not.toMatch(/tabDragging/)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })

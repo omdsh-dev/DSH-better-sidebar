@@ -1,8 +1,9 @@
+import type { ReactElement } from 'react'
+import { createElement } from 'react'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement } from 'react'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
 import { useCenterColumn } from '../../src/client/shell/use-center-column.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -45,7 +46,13 @@ function buildCenterFixture(): {
   } as DOMRect)
 
   const bottom = document.createElement('div')
-  return { root, col, bottom, bottomRef: { current: bottom }, rectSpy }
+  return {
+    root,
+    col,
+    bottom,
+    bottomRef: { current: bottom },
+    rectSpy,
+  }
 }
 
 function Probe(props: {
@@ -64,7 +71,8 @@ describe('useCenterColumn animation and closed-panel guards', () => {
     vi.restoreAllMocks()
     if (originalResizeObserver === undefined) {
       Reflect.deleteProperty(globalThis, 'ResizeObserver')
-    } else {
+    }
+    else {
       globalThis.ResizeObserver = originalResizeObserver
     }
     for (const root of document.body.querySelectorAll('div#root')) root.remove()
@@ -86,12 +94,15 @@ describe('useCenterColumn animation and closed-panel guards', () => {
         this.record = record
         instances.push(record)
       }
+
       observe(): void {
         this.record.observeCalls += 1
       }
+
       unobserve(): void {
         // noop
       }
+
       disconnect(): void {
         this.record.disconnectCalls += 1
       }
@@ -108,7 +119,8 @@ describe('useCenterColumn animation and closed-panel guards', () => {
     try {
       expect(instances).toHaveLength(1)
       const [observer] = instances
-      if (observer === undefined) throw new Error('expected ResizeObserver instance')
+      if (observer === undefined)
+        throw new Error('expected ResizeObserver instance')
       expect(observer.observeCalls).toBe(1)
       expect(rectSpy).not.toHaveBeenCalled()
 
@@ -121,7 +133,8 @@ describe('useCenterColumn animation and closed-panel guards', () => {
       expect(observer.disconnectCalls).toBe(0)
       expect(rectSpy).toHaveBeenCalledTimes(1)
       expect(bottom.style.getPropertyValue('left')).toBe('80px')
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -135,7 +148,8 @@ describe('useCenterColumn animation and closed-panel guards', () => {
     try {
       expect(rectSpy).toHaveBeenCalledTimes(1)
       const [observer] = instances
-      if (observer === undefined) throw new Error('expected ResizeObserver instance')
+      if (observer === undefined)
+        throw new Error('expected ResizeObserver instance')
 
       root.setAttribute('data-animating', '')
       observer.trigger()
@@ -150,7 +164,8 @@ describe('useCenterColumn animation and closed-panel guards', () => {
       root.removeAttribute('data-animating')
       observer.trigger()
       expect(rectSpy).toHaveBeenCalledTimes(3)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })

@@ -6,7 +6,7 @@
 ## A. 现行平台约束
 
 - **HTTP/WS 准入**：均由宿主 Connection 的 `admit(req)` 裁决 Host/Origin 与浏览器认证，读返回对象上的 `rejection` 字段。`admit` 委托给嵌套服务 `connection.authentication`，须在 `ctx.inject(['connection.authentication'])` 子 fiber 内执行；服务缺席即抛错，不自建信任表。
-- **只读文件预览的让出边界**：插件把 `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx` 让给宿主 `ui-sidebar-documentpreview`（`src/client/native/index.ts` 的 `editor.canOpen` 认领前拒绝，返回 `false` 交回内置 `text` 的 `fallback` 档）；自己保留 `md/markdown/mdx`、`html/htm`（沙箱预览 + 开关）与 `code` catch-all（可编辑 CodeMirror + 保存）。**拒绝清单不得宽于宿主渲染器**，由 `tests/native/native-surface.spec.ts` 双向钉住。未知二进制（`.zip`/`.wasm`）仍由 `code` 认领并在 `EditorHost.tsx` 走 `load.status === 'binary'` 下载面板。
+- **只读文件预览的让出边界**：插件把 `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx` 让给宿主 `ui-sidebar-documentpreview`（`src/client/native/index.ts` 的 `editor.canOpen` 认领前拒绝，返回 `false` 交回内置 `text` 的 `fallback` 档）；自己保留 `md/markdown/mdx`、`html/htm`（沙箱预览 + 开关）与 `code` catch-all（可编辑 CodeMirror + 保存）。**拒绝清单不得宽于宿主渲染器**，由 `tests/native/native-surface.spec.ts` 双向钉住。未知二进制（`.zip`/`.wasm`）仍由 `code` 认领并在 `editor-host.tsx` 走 `load.status === 'binary'` 下载面板。
 - **宿主 `browser` kind 在 web profile 不挂载**，e2e 显式断言它缺席。
 - **外链接管只认领声明了 `urlTarget` 的链接**，其余放行给宿主；目标类型不可用时回退 `window.open(url, '_blank', 'noopener,noreferrer')`。
 - **`files` kind 由插件接管**：宿主自带 watch 覆盖不到它，插件自持 `src/host/fs/fs-watch.ts`（每连接一组 `fs.watch`，150ms 去抖，上限 64 句柄）+ `src/client/explorer/use-dir-watch.ts`（`/sidebar/ws/fs-watch` 按展开目录订阅，折叠即退订）。
@@ -23,7 +23,7 @@
 
 1. **一次性 token 鉴权**：就绪行 `dsh web: http://127.0.0.1:<port>/?token=<43字符>`（导航换签名 cookie，干净 URL 401）。`e2e-mount.sh` 的 URL grep 必须延伸到空白（`[^ ]*`）；e2e 统一走 `tests/e2e/host.ts`（`parseLaunchUrl` 与 `gotoPage()`，先换 cookie 再带 query 导航）。插件 `/sidebar/*` 路由同源 fetch 不受影响。
 2. **Remote gateway 斜杠 RPC（唯一方言）**：`POST /api/workspace/create`，payload 为 `{args: {...}}`，args 按控制器 TS 参数名包装（`workspace/create`、`session/create` → `{args:{request:{...}}}`；`session/list` 必须带 `_request`）。由 `tests/e2e/host-protocol.ts` 的 `rpcAttempt` 封装。
-3. **`MarkdownText` labels 嵌套契约**：必填 `labels: { code: { copyLabel, copiedLabel, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes }`（漏传回退硬编码中文）。所有渲染点统一走 `src/client/editor/markdown-labels.tsx` 的 `markdownTextProps()`。新 code card 对无高亮语言（含 mermaid）不把 info string 放进 DOM，`src/client/editor/MermaidMarkdown.tsx` 按围栏正文匹配。
+3. **`MarkdownText` labels 嵌套契约**：必填 `labels: { code: { copyLabel, copiedLabel, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes }`（漏传回退硬编码中文）。所有渲染点统一走 `src/client/editor/markdown-labels.tsx` 的 `markdownTextProps()`。新 code card 对无高亮语言（含 mermaid）不把 info string 放进 DOM，`src/client/editor/mermaid-markdown.tsx` 按围栏正文匹配。
 4. **侧边对话（sidechat）**：*自建转录路线（`sidechat-core` / `sidechat.events`）已于 0.2.3-alpha.4（v0.34.0-alpha.4）退役*。现行实现完全走官方远程侧边对话插件 `remote.sidechat.fork` 与公开 slots，打开 `dsh-resource://sidechat/session/<child>`；兼容性必须同时确认 `sidechat` tab 类型与 `remote.sidechat.fork`（旧版 0.2.x 只有 tab 类型），缺少 Remote 时判定过旧并展示升级引导，未安装官方插件时展示安装页。
 5. **`dsh-subagent` 的 `SUBAGENT_DESCRIPTOR_VERSION` 仍是 3**：测试断言跟随常量，不硬编码字面量。
 6. **`@deepseek-ai/dsh-client-runtime` 已消亡**：继任 seed 为 `dsh-client-store`，仓库中不得残留活引用。

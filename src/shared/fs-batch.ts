@@ -9,6 +9,8 @@
  */
 export const FS_TREES_MAX_PATHS = 64
 
-/** Host directory listing lifetime. A reconnect may have missed invalidations
- * during the outage, so its catch-up read must outlive a pre-reconnect entry. */
+/**
+ * Host directory listing lifetime. A reconnect may have missed invalidations
+ * during the outage, so its catch-up read must outlive a pre-reconnect entry.
+ */
 export const DIRECTORY_CACHE_TTL_MS = 1_500

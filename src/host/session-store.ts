@@ -14,7 +14,7 @@ import type { Context, SidebarSessionEvent, SidebarSessionPersistenceService } f
 /** One persisted session as this plugin reads it. */
 export interface PersistedSession {
   /** Immutable stored header (cwd / agentPreset live here). */
-  readonly header: { cwd?: string; agentPreset?: string } & Record<string, unknown>
+  readonly header: { cwd?: string, agentPreset?: string } & Record<string, unknown>
   /** The full stored event log. */
   readonly events: readonly SidebarSessionEvent[]
   /** Exact fork-inherited prefix length (0 when the header is not seeded). */
@@ -39,7 +39,8 @@ export async function readPersistedSession(
       events,
       inheritedEventCount: handle.inheritedEventCount ?? 0,
     }
-  } finally {
+  }
+  finally {
     await handle.close()
   }
 }
@@ -56,10 +57,12 @@ export async function readPersistedSessionOf(
   sessionId: string,
 ): Promise<PersistedSession | undefined> {
   const persistence = ctx.get('sessionPersistence')
-  if (persistence === undefined) return undefined
+  if (persistence === undefined)
+    return undefined
   try {
     return await readPersistedSession(persistence, sessionId)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }

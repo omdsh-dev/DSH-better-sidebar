@@ -1,30 +1,37 @@
+import type { BootDecision, SidebarSettingsClient } from '../../src/client/shell/prefs.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   awaitBootDecision,
+
   loadBootDecision,
   loadExternalDisable,
   loadPrefs,
-  type BootDecision,
-  type SidebarSettingsClient,
+
 } from '../../src/client/shell/prefs.ts'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
 /** A fake settings wire face whose settingsGet resolves to one raw value. */
-const wire = (value: unknown): SidebarSettingsClient => ({
-  settingsGet: async () => ({ value, revision: 1 }),
-  settingsUpdate: async () => ({ value, revision: 2 }),
-})
+function wire(value: unknown): SidebarSettingsClient {
+  return {
+    settingsGet: async () => ({ value, revision: 1 }),
+    settingsUpdate: async () => ({ value, revision: 2 }),
+  }
+}
 
 /** A fake wire carrying an explicit externalDisable flag. */
-const wireWithDisable = (externalDisable: boolean): SidebarSettingsClient => ({
-  settingsGet: async () => ({ value: {}, revision: 1, externalDisable }),
-  settingsUpdate: async () => ({ value: {}, revision: 2 }),
-})
+function wireWithDisable(externalDisable: boolean): SidebarSettingsClient {
+  return {
+    settingsGet: async () => ({ value: {}, revision: 1, externalDisable }),
+    settingsUpdate: async () => ({ value: {}, revision: 2 }),
+  }
+}
 
-const rejecting = (): SidebarSettingsClient => ({
-  settingsGet: async () => { throw new Error('route rejected') },
-  settingsUpdate: async () => { throw new Error('route rejected') },
-})
+function rejecting(): SidebarSettingsClient {
+  return {
+    settingsGet: async () => { throw new Error('route rejected') },
+    settingsUpdate: async () => { throw new Error('route rejected') },
+  }
+}
 
 describe('side card preferences', () => {
   it('falls back to the defaults when the settings route rejects', async () => {
@@ -153,7 +160,12 @@ describe('side card preferences', () => {
   })
 
   it('defaults automatic task folding and jobs collapse to on and preserves explicit booleans', async () => {
-    for (const key of ['tasksAutoFoldSettled', 'tasksAutoFoldBranches', 'tasksAutoFoldIdle', 'jobsAutoCollapse'] as const) {
+    for (const key of [
+      'tasksAutoFoldSettled',
+      'tasksAutoFoldBranches',
+      'tasksAutoFoldIdle',
+      'jobsAutoCollapse',
+    ] as const) {
       expect(SIDEBAR_PREFS_DEFAULTS[key], key).toBe(true)
       for (const malformed of [undefined, null, 'false', 0, [], {}]) {
         expect((await loadPrefs(wire({ [key]: malformed })))[key], key).toBe(true)
@@ -180,9 +192,19 @@ describe('side card preferences', () => {
     // Absent or malformed → the stock list.
     expect((await loadPrefs(wire({}))).explorerExclude).toEqual(['.DS_Store', 'Thumbs.db'])
     expect((await loadPrefs(wire({ explorerExclude: 'node_modules' }))).explorerExclude).toEqual(['.DS_Store', 'Thumbs.db'])
-    expect((await loadPrefs(wire({ explorerExclude: { a: 1 } }))).explorerExclude).toEqual(['.DS_Store', 'Thumbs.db'])
+    expect((await loadPrefs(wire({
+      explorerExclude: { a: 1 },
+    }))).explorerExclude).toEqual(['.DS_Store', 'Thumbs.db'])
     // Non-string entries drop out; blanks drop out; entries trim.
-    expect((await loadPrefs(wire({ explorerExclude: ['node_modules', 42, '  *.log  ', '', null] }))).explorerExclude)
+    expect((await loadPrefs(wire({
+      explorerExclude: [
+        'node_modules',
+        42,
+        '  *.log  ',
+        '',
+        null,
+      ],
+    }))).explorerExclude)
       .toEqual(['node_modules', '*.log'])
     // An explicit empty array means "exclude nothing" and survives verbatim.
     expect((await loadPrefs(wire({ explorerExclude: [] }))).explorerExclude).toEqual([])
@@ -214,7 +236,7 @@ describe('side card preferences', () => {
     expect((await loadPrefs(wire({ customCss: 'html { }' }))).customCss).toBe('html { }')
   })
 
-  it('IGNORES the retired title-bar keys: a stored document that still carries them parses', async () => {
+  it('iGNORES the retired title-bar keys: a stored document that still carries them parses', async () => {
     // The whole title-bar strip mechanism (and its four preference keys) was
     // removed. A settings document written by an older version still carries
     // them — the host schema is OPEN, so they resolve through it untouched
@@ -240,7 +262,9 @@ describe('side card preferences', () => {
   it('validates the per-tab / per-viewer enable maps (absent keys mean enabled)', async () => {
     // A non-object map falls back to {} (everything enabled).
     expect((await loadPrefs(wire({ tabsEnabled: 'nope' }))).tabsEnabled).toEqual({})
-    expect((await loadPrefs(wire({ viewersEnabled: [1, 2] }))).viewersEnabled).toEqual({})
+    expect((await loadPrefs(wire({
+      viewersEnabled: [1, 2],
+    }))).viewersEnabled).toEqual({})
     // Non-boolean entries are dropped; boolean entries survive verbatim.
     const parsed = await loadPrefs(wire({
       tabsEnabled: { git: false, explorer: true, bad: 'yes' },
@@ -260,12 +284,16 @@ describe('side card preferences', () => {
     expect((await loadPrefs(wire({ guideRows: 42 }))).guideRows).toBe(42)
 
     // The order keeps first-seen order, trims, drops blanks/non-strings and dedupes.
-    expect((await loadPrefs(wire({ guideOrder: [' b ', 'a', 'b', '', 3] }))).guideOrder)
+    expect((await loadPrefs(wire({
+      guideOrder: [' b ', 'a', 'b', '', 3],
+    }))).guideOrder)
       .toEqual(['b', 'a'])
     expect((await loadPrefs(wire({ guideOrder: 'a' }))).guideOrder).toEqual([])
 
     // Visibility is an open boolean map; absent means visible.
-    expect((await loadPrefs(wire({ guideHidden: { a: true, b: false, c: 'yes' } }))).guideHidden)
+    expect((await loadPrefs(wire({
+      guideHidden: { a: true, b: false, c: 'yes' },
+    }))).guideHidden)
       .toEqual({ a: true, b: false })
     expect((await loadPrefs(wire({ guideHidden: [] }))).guideHidden).toEqual({})
 
@@ -279,7 +307,6 @@ describe('side card preferences', () => {
     expect((await loadPrefs(wire({ guideTakeover: 'no' }))).guideTakeover).toBe(true)
     expect((await loadPrefs(wire({ guideTakeover: false }))).guideTakeover).toBe(false)
   })
-
 })
 
 describe('external disable (aionui-panel provider choice)', () => {
@@ -301,7 +328,13 @@ describe('boot decision (one fetch for prefs + external disable)', () => {
   it('answers both decisions from a single settingsGet call', async () => {
     let calls = 0
     const counting = (): SidebarSettingsClient => ({
-      settingsGet: async () => { calls += 1; return { value: { autoOpenSubagent: false, editorExplorer: true }, revision: 1, externalDisable: true } },
+      settingsGet: async () => {
+        calls += 1; return {
+          value: { autoOpenSubagent: false, editorExplorer: true },
+          revision: 1,
+          externalDisable: true,
+        }
+      },
       settingsUpdate: async () => ({ value: {}, revision: 2 }),
     })
     const decision = await loadBootDecision(counting())
@@ -323,7 +356,7 @@ describe('boot decision (one fetch for prefs + external disable)', () => {
 })
 
 /** A promise plus its resolver, for a settings read that answers late. */
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+function deferred<T>(): { promise: Promise<T>, resolve: (value: T) => void } {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((settle) => { resolve = settle })
   return { promise, resolve }
@@ -334,7 +367,7 @@ describe('boot decision timeout (slow settings route)', () => {
 
   it('adopts a prefs answer that lands after the first-paint budget', async () => {
     vi.useFakeTimers()
-    const view = deferred<{ value?: unknown; revision?: number; externalDisable?: boolean }>()
+    const view = deferred<{ value?: unknown, revision?: number, externalDisable?: boolean }>()
     const slow: SidebarSettingsClient = {
       settingsGet: () => view.promise,
       settingsUpdate: async () => ({ value: {}, revision: 2 }),
@@ -350,7 +383,10 @@ describe('boot decision timeout (slow settings route)', () => {
     // continuation is the only way a disabled third-party tab type (or the
     // external-disable flag) reaches the store on a slow boot (#1159).
     view.resolve({
-      value: { tabsEnabled: { 'dsh-mnemon:memory': false }, customCss: 'html { }' },
+      value: {
+        tabsEnabled: { 'dsh-mnemon:memory': false },
+        customCss: 'html { }',
+      },
       revision: 1,
       externalDisable: true,
     })

@@ -1,3 +1,8 @@
+import type { TextEncoding } from '../../src/host/fs/text-encoding.ts'
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * `fs.readPage`: the byte-window reader behind the over-limit preview.
  *
@@ -16,13 +21,9 @@
  *   spellings into one mojibake document.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { encodeText } from '../../src/host/fs/text-encoding.ts'
 import { apply } from '../../src/index.ts'
-import { encodeText, type TextEncoding } from '../../src/host/fs/text-encoding.ts'
 import { PAGE_BYTES } from '../../src/shared/editor-limits.ts'
-import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeContext {
@@ -56,13 +57,30 @@ function workspaceWith(name: string, contents: Buffer | string): string {
 function mountApi(workspace: string): SidebarWebRoute {
   const routes: SidebarWebRoute[] = []
   const ctx: FakeContext = {
-    connection: { admit: () => ({ peer: null }) },
-    webServer: { register: (route) => { routes.push(route); return () => {} }, registerUpgrade: () => () => {} },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-    tools: { register: () => () => {} },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
+    webServer: {
+      register: (route) => { routes.push(route); return () => {} },
+      registerUpgrade: () => () => {},
+    },
+    sessions: {
+      get: () => ({
+        header: { cwd: workspace },
+      }),
+    },
+    tools: {
+      register: () => () => {},
+    },
     effect: (fn) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('connection.authentication')) {
+        callback({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -86,13 +104,13 @@ async function readPage(
   route: SidebarWebRoute,
   path: string,
   offset: number,
-): Promise<{ ok: boolean; status: number; value?: PageValue; error?: { code?: string; message?: string } }> {
+): Promise<{ ok: boolean, status: number, value?: PageValue, error?: { code?: string, message?: string } }> {
   const body = Buffer.from(JSON.stringify({ sessionId: 's', path, offset }))
   const req = {
     method: 'POST',
     url: '/sidebar/api/fs.readPage',
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () { yield body },
+    async* [Symbol.asyncIterator]() { yield body },
   } as never
   const out = { status: 200, body: '' }
   const res = {
@@ -100,11 +118,14 @@ async function readPage(
     end: (chunk: unknown) => { out.body += String(chunk ?? '') },
   } as never
   await route.handler(req, res)
-  return { ...JSON.parse(out.body) as { ok: boolean; value?: PageValue; error?: { code?: string } }, status: out.status }
+  return {
+    ...JSON.parse(out.body) as { ok: boolean, value?: PageValue, error?: { code?: string } },
+    status: out.status,
+  }
 }
 
 /** Walk every page of a file and concatenate what the client would render. */
-async function readWhole(route: SidebarWebRoute, path: string): Promise<{ text: string; pages: number; eof: boolean }> {
+async function readWhole(route: SidebarWebRoute, path: string): Promise<{ text: string, pages: number, eof: boolean }> {
   let offset = 0
   let text = ''
   let pages = 0
@@ -117,7 +138,8 @@ async function readWhole(route: SidebarWebRoute, path: string): Promise<{ text: 
     // assertion turns that into a failure instead of a hung suite.
     expect(page.value!.nextOffset!, `page ${pages} did not advance`).toBeGreaterThan(offset)
     offset = page.value!.nextOffset!
-    if (page.value!.eof === true) return { text, pages, eof: true }
+    if (page.value!.eof === true)
+      return { text, pages, eof: true }
     expect(pages).toBeLessThan(1000)
   }
 }
@@ -127,7 +149,12 @@ describe('fs.readPage', () => {
     const workspace = workspaceWith('small', 'one\ntwo\nthree\n')
     const route = mountApi(workspace)
     const page = await readPage(route, join(workspace, 'f.txt'), 0)
-    expect(page.value).toMatchObject({ kind: 'text', text: 'one\ntwo\nthree\n', offset: 0, eof: true })
+    expect(page.value).toMatchObject({
+      kind: 'text',
+      text: 'one\ntwo\nthree\n',
+      offset: 0,
+      eof: true,
+    })
     expect(page.value!.nextOffset).toBe(14)
     expect(page.value!.size).toBe(14)
   })
@@ -178,12 +205,15 @@ describe('fs.readPage', () => {
   it('treats a missing offset as 0 and clamps garbage to 0', async () => {
     const workspace = workspaceWith('defaults', 'abc\n')
     const route = mountApi(workspace)
-    const body = Buffer.from(JSON.stringify({ sessionId: 's', path: join(workspace, 'f.txt') }))
+    const body = Buffer.from(JSON.stringify({
+      sessionId: 's',
+      path: join(workspace, 'f.txt'),
+    }))
     const req = {
       method: 'POST',
       url: '/sidebar/api/fs.readPage',
       headers: { host: '127.0.0.1:3080' },
-      [Symbol.asyncIterator]: async function* () { yield body },
+      async* [Symbol.asyncIterator]() { yield body },
     } as never
     const out = { status: 200, body: '' }
     const res = {
@@ -191,7 +221,7 @@ describe('fs.readPage', () => {
       end: (chunk: unknown) => { out.body += String(chunk ?? '') },
     } as never
     await route.handler(req, res)
-    const parsed = JSON.parse(out.body) as { ok: boolean; value?: PageValue }
+    const parsed = JSON.parse(out.body) as { ok: boolean, value?: PageValue }
     expect(parsed.value).toMatchObject({ text: 'abc\n', offset: 0 })
   })
 
@@ -204,7 +234,10 @@ describe('fs.readPage', () => {
     // line-aligned, so no character is ever split across the boundary.
     const asciiBlock = 'plain ascii filler line\n'.repeat(PAGE_BYTES / 22 + 200)
     const gbkPart = '中文内容第二段\n'.repeat(200)
-    const content = Buffer.concat([Buffer.from(asciiBlock, 'utf8'), encodeText(gbkPart, 'gbk')])
+    const content = Buffer.concat([
+      Buffer.from(asciiBlock, 'utf8'),
+      encodeText(gbkPart, 'gbk'),
+    ])
     expect(Buffer.byteLength(asciiBlock, 'utf8')).toBeGreaterThan(PAGE_BYTES)
     const workspace = workspaceWith('gbk', content)
     const route = mountApi(workspace)
@@ -216,7 +249,12 @@ describe('fs.readPage', () => {
   })
 
   it.each<TextEncoding>([
-    'utf16le', 'utf16le-bom', 'utf16be', 'utf16be-bom', 'utf32le-bom', 'utf32be-bom',
+    'utf16le',
+    'utf16le-bom',
+    'utf16be',
+    'utf16be-bom',
+    'utf32le-bom',
+    'utf32be-bom',
   ])('reassembles %s from the first page without warming the encoding cache', async (encoding) => {
     // #1303: the first response itself must end on a complete encoded newline.
     // An extra read of offset 0 before walking the file would warm the cache
@@ -264,6 +302,9 @@ describe('fs.readPage', () => {
     // `fs-directory` is what lets the client turn the open into a folder
     // window instead of rendering an error (the generic fs-error path is kept
     // for unreadable paths).
-    expect(onDir).toMatchObject({ ok: false, error: { code: 'fs-directory' } })
+    expect(onDir).toMatchObject({
+      ok: false,
+      error: { code: 'fs-directory' },
+    })
   })
 })

@@ -59,9 +59,9 @@ export interface ClueActionRefreshDeps<Resource> {
 /** One live watcher. */
 export interface ClueActionRefreshWatcher<Resource> {
   /** Follow one action; duplicate or over-capacity calls are no-ops. */
-  track(request: ClueActionRefreshRequest<Resource>, result: ClueActionRefreshResult): void
+  track: (request: ClueActionRefreshRequest<Resource>, result: ClueActionRefreshResult) => void
   /** Stop observing and make every late route result inert. */
-  dispose(): void
+  dispose: () => void
 }
 
 /** Pending actions are capped; active entries are never evicted. */
@@ -99,15 +99,19 @@ export function createClueActionRefreshWatcher<Resource>(
 
   function currentRunning(sessionId: string): boolean | undefined {
     const summary = deps.sessions.list.getSnapshot().byId[sessionId]
-    return summary === undefined ? undefined : summary.running === true
+    return summary === undefined
+      ? undefined
+      : summary.running === true
   }
 
   function syncSubscription(): void {
-    if (disposed) return
+    if (disposed)
+      return
     if (pending.size > 0 && unsubscribe === undefined) {
       try {
         unsubscribe = deps.sessions.list.subscribe(onListChange)
-      } catch {
+      }
+      catch {
         // A partially composed host without a session list still gets the
         // initial draft check; only turn-end observation degrades.
         unsubscribe = undefined
@@ -117,7 +121,8 @@ export function createClueActionRefreshWatcher<Resource>(
     if (pending.size === 0 && unsubscribe !== undefined) {
       const stop = unsubscribe
       unsubscribe = undefined
-      try { stop() } catch { /* an owner's disposer failure must not leak our state */ }
+      try { stop() }
+      catch { /* an owner's disposer failure must not leak our state */ }
     }
   }
 
@@ -136,17 +141,21 @@ export function createClueActionRefreshWatcher<Resource>(
     drafts: readonly ClueActionDraftStatus[],
     targets: readonly Pending<Resource>[],
   ): void {
-    if (disposed) return
+    if (disposed)
+      return
     const statuses = new Map<string, string>()
     if (Array.isArray(drafts)) {
       for (const draft of drafts) {
-        if (draft === null || typeof draft !== 'object') continue
-        if (typeof draft.draftId !== 'string' || typeof draft.status !== 'string') continue
+        if (draft === null || typeof draft !== 'object')
+          continue
+        if (typeof draft.draftId !== 'string' || typeof draft.status !== 'string')
+          continue
         statuses.set(draft.draftId, draft.status)
       }
     }
     for (const entry of targets) {
-      if (disposed || pending.get(entry.key) !== entry) continue
+      if (disposed || pending.get(entry.key) !== entry)
+        continue
       // Local-file entries never enter the ledger path; this guard keeps the
       // remote branch's types honest without a second pending map.
       if (entry.draftId === undefined) {
@@ -162,10 +171,12 @@ export function createClueActionRefreshWatcher<Resource>(
         // Remove before invalidating so a reentrant list event cannot call the
         // invalidator twice for the same action.
         remove(entry.key)
-        try { deps.invalidate(entry.workspaceId, entry.resource) } catch { /* best effort */ }
+        try { deps.invalidate(entry.workspaceId, entry.resource) }
+        catch { /* best effort */ }
         continue
       }
-      if (status === 'prepared' || status === 'committing') continue
+      if (status === 'prepared' || status === 'committing')
+        continue
       // An unrecognized status is not a committed write; stop rather than
       // query forever, and leave the explicit Refresh path in charge.
       remove(entry.key)
@@ -174,32 +185,46 @@ export function createClueActionRefreshWatcher<Resource>(
   }
 
   function pump(): void {
-    if (disposed || inFlight !== undefined || checkWanted.size === 0) return
+    if (disposed || inFlight !== undefined || checkWanted.size === 0)
+      return
     const keys = [...checkWanted]
     checkWanted.clear()
     const targets: Pending<Resource>[] = []
     for (const key of keys) {
       const entry = pending.get(key)
-      if (entry !== undefined) targets.push(entry)
+      if (entry !== undefined)
+        targets.push(entry)
     }
-    if (targets.length === 0) return
+    if (targets.length === 0)
+      return
     inFlight = Promise.resolve()
       .then(() => deps.readDrafts())
       .then(
-        drafts => { if (!disposed) apply(drafts, targets) },
-        () => { if (!disposed) stopAll() },
+        (drafts) => {
+          if (!disposed)
+            apply(drafts, targets)
+        },
+        () => {
+          if (!disposed)
+            stopAll()
+        },
       )
-      .catch(() => { if (!disposed) stopAll() })
+      .catch(() => {
+        if (!disposed)
+          stopAll()
+      })
       .finally(() => {
         inFlight = undefined
         // A turn-end observed while the shared ledger read was in flight is
         // preserved in `checkWanted` and gets exactly one follow-up query.
-        if (!disposed && checkWanted.size > 0) schedulePump()
+        if (!disposed && checkWanted.size > 0)
+          schedulePump()
       })
   }
 
   function schedulePump(): void {
-    if (disposed || pumpScheduled) return
+    if (disposed || pumpScheduled)
+      return
     pumpScheduled = true
     queueMicrotask(() => {
       pumpScheduled = false
@@ -208,13 +233,15 @@ export function createClueActionRefreshWatcher<Resource>(
   }
 
   function requestCheck(key: string): void {
-    if (disposed || !pending.has(key)) return
+    if (disposed || !pending.has(key))
+      return
     checkWanted.add(key)
     schedulePump()
   }
 
   function onListChange(): void {
-    if (disposed || pending.size === 0) return
+    if (disposed || pending.size === 0)
+      return
     const list = deps.sessions.list.getSnapshot()
     let removed = false
     for (const entry of pending.values()) {
@@ -230,31 +257,42 @@ export function createClueActionRefreshWatcher<Resource>(
           // Remove before invalidating so a reentrant list event cannot call
           // the invalidator twice for the same local action.
           remove(entry.key)
-          try { deps.invalidate(entry.workspaceId, entry.resource) } catch { /* best effort */ }
+          try { deps.invalidate(entry.workspaceId, entry.resource) }
+          catch { /* best effort */ }
           removed = true
-        } else requestCheck(entry.key)
+        }
+        else {
+          requestCheck(entry.key)
+        }
       }
       entry.lastRunning = false
     }
-    if (removed) syncSubscription()
+    if (removed)
+      syncSubscription()
   }
 
   function track(
     request: ClueActionRefreshRequest<Resource>,
     result: ClueActionRefreshResult,
   ): void {
-    if (disposed) return
+    if (disposed)
+      return
     const delivered = typeof result.deliveryId === 'string' && result.deliveryId !== ''
       ? result.deliveryId
-      : request.target === 'main' ? request.sessionId : undefined
-    if (delivered === undefined || delivered === '') return
+      : request.target === 'main'
+        ? request.sessionId
+        : undefined
+    if (delivered === undefined || delivered === '')
+      return
     if (result.localFile === true) {
       // No draft ledger exists for a direct local edit. Identify the action by
       // its target session and resource so a duplicate receipt is a no-op; the
       // same bounded map still owns the entry.
       const key = `${request.workspaceId}\u0000${delivered}\u0000local\u0000${JSON.stringify(request.resource)}`
-      if (pending.has(key)) return
-      if (pending.size >= MAX_PENDING) return
+      if (pending.has(key))
+        return
+      if (pending.size >= MAX_PENDING)
+        return
       pending.set(key, {
         key,
         localFile: true,
@@ -269,10 +307,13 @@ export function createClueActionRefreshWatcher<Resource>(
       return
     }
     const draftId = result.draft?.draftId
-    if (typeof draftId !== 'string' || draftId === '') return
+    if (typeof draftId !== 'string' || draftId === '')
+      return
     const key = `${delivered}\u0000${draftId}`
-    if (pending.has(key)) return
-    if (pending.size >= MAX_PENDING) return
+    if (pending.has(key))
+      return
+    if (pending.size >= MAX_PENDING)
+      return
     pending.set(key, {
       key,
       draftId,
@@ -288,13 +329,15 @@ export function createClueActionRefreshWatcher<Resource>(
   }
 
   function dispose(): void {
-    if (disposed) return
+    if (disposed)
+      return
     disposed = true
     pending.clear()
     checkWanted.clear()
     const stop = unsubscribe
     unsubscribe = undefined
-    try { stop?.() } catch { /* teardown is best effort; state is already inert */ }
+    try { stop?.() }
+    catch { /* teardown is best effort; state is already inert */ }
   }
 
   return { track, dispose }

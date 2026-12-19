@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * fs-tree exclude filtering: the explorerExclude pref compiles into a probe
  * that listDirectory and the singleton-fold probe share. Matched entries
@@ -5,9 +8,6 @@
  * row or an overflow slot, and never block a breadcrumb fold.
  */
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { compileExcludePatterns } from '../../src/host/fs/exclude-patterns.ts'
 import { listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
@@ -48,7 +48,8 @@ describe('fs-tree exclude filtering', () => {
       // The same bare name vanishes wherever it appears.
       const chain = await listDirectory(join(dir, 'chain'), 1000, exclude)
       expect(chain.entries.map(entry => entry.name)).toEqual(['inner'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -65,7 +66,8 @@ describe('fs-tree exclude filtering', () => {
       // The same tail shape elsewhere is NOT excluded (no anchor match).
       const src = await listDirectory(join(dir, 'src'), 1000, exclude)
       expect(src.entries.map(entry => entry.name)).toEqual(['out'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -80,7 +82,8 @@ describe('fs-tree exclude filtering', () => {
       expect((await listDirectory(dir, 1000, exclude)).entries.map(entry => entry.name)).toEqual(['nested'])
       const nested = await listDirectory(join(dir, 'nested'), 1000, exclude)
       expect(nested.entries.map(entry => entry.name)).toEqual(['keep.txt'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -98,7 +101,8 @@ describe('fs-tree exclude filtering', () => {
       const unfiltered = await listDirectory(dir)
       expect(unfiltered.entries.find(entry => entry.name === 'chain')?.compact).toBeUndefined()
       expect(unfiltered.entries.find(entry => entry.name === 'terminal')?.compact).toBeUndefined()
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -115,7 +119,8 @@ describe('fs-tree exclude filtering', () => {
       expect(result.entries.map(entry => entry.name)).toEqual(['a.txt', 'b.txt'])
       // Same level without the probe: the cap trips.
       expect((await listDirectory(dir, 2)).truncated).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -126,7 +131,8 @@ describe('fs-tree exclude filtering', () => {
       const names = (await listDirectory(dir)).entries.map(entry => entry.name)
       expect(names).toContain('.DS_Store')
       expect(names).toContain('node_modules')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -149,7 +155,8 @@ describe('fs-tree exclude filtering', () => {
       expect(await listDirectory(dir, 1000, compileExcludePatterns(['node_modules'], dir))).toBe(filtered)
       // And the unfiltered level stays reachable under its own key.
       expect(await listDirectory(dir, 1000)).toBe(unfiltered)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })

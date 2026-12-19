@@ -1,3 +1,4 @@
+import type { ClueErrorCategory } from '../types.ts'
 /**
  * Fixed, credential-free reasons used by the cluepack boundary.
  *
@@ -8,7 +9,7 @@
  * of from the raw error. The importer uses the same catalogue when it persists
  * an unresolved row, which keeps a later re-export safe too.
  */
-import { isClueError, type ClueErrorCategory } from '../types.ts'
+import { isClueError } from '../types.ts'
 
 /** Fixed, context-neutral wording of one failing clue category. */
 export const SAFE_FAILURE_REASONS: Record<ClueErrorCategory, string> = {
@@ -18,13 +19,13 @@ export const SAFE_FAILURE_REASONS: Record<ClueErrorCategory, string> = {
   'auth-required': 'the operation requires authorization',
   'permission-denied': 'the operation was denied access',
   'not-found': 'the resource was not found',
-  unsupported: 'the content is not supported',
+  'unsupported': 'the content is not supported',
   'rate-limited': 'the operation was rate limited',
-  conflict: 'the source reported a conflict',
-  cancelled: 'the operation was cancelled',
-  timeout: 'the operation timed out',
+  'conflict': 'the source reported a conflict',
+  'cancelled': 'the operation was cancelled',
+  'timeout': 'the operation timed out',
   'invalid-request': 'the request was rejected',
-  failed: 'the operation failed',
+  'failed': 'the operation failed',
 }
 
 /** Fixed reason for a stored unresolved row whose original reason is untrusted. */
@@ -98,7 +99,9 @@ export function isSafeReasonText(reason: string | undefined): reason is string {
 
 /** Return one known-safe stored reason, or the fixed fallback. */
 export function safeStoredReason(reason: string | undefined, fallback: string): string {
-  return isSafeReasonText(reason) ? reason : fallback
+  return isSafeReasonText(reason)
+    ? reason
+    : fallback
 }
 
 /**
@@ -108,7 +111,7 @@ export function safeStoredReason(reason: string | undefined, fallback: string): 
  * even when it looks benign, because a source or a filesystem wrapper may have
  * embedded a secret or a sender-local path in it.
  */
-export function safeFailureOf(error: unknown): { category: ClueErrorCategory; reason: string } {
+export function safeFailureOf(error: unknown): { category: ClueErrorCategory, reason: string } {
   if (isClueError(error)) {
     return { category: error.category, reason: SAFE_FAILURE_REASONS[error.category] }
   }

@@ -1,3 +1,5 @@
+import type { CluesService } from './service.ts'
+import type { ClueApiHandler, ClueBindingTarget, ClueResourceInfo, ClueSaveEditInput, CluesBindingMutationParams, CluesPackCreateParams, CluesPackDeleteParams, CluesPackMemberParams, CluesPackRenameParams, CluesPinMutationParams, CluesReadParams, JsonValue, Locator } from './types.ts'
 /**
  * `/sidebar/api/clues.*`: the S1 wire methods over the clue service.
  *
@@ -13,22 +15,10 @@
  * forwarded to every operation.
  */
 import {
+
   ClueError,
-  type ClueApiHandler,
-  type ClueBindingTarget,
-  type ClueResourceInfo,
-  type ClueSaveEditInput,
-  type JsonValue,
-  type CluesBindingMutationParams,
-  type CluesPackCreateParams,
-  type CluesPackDeleteParams,
-  type CluesPackMemberParams,
-  type CluesPackRenameParams,
-  type CluesPinMutationParams,
-  type CluesReadParams,
-  type Locator,
+
 } from './types.ts'
-import type { CluesService } from './service.ts'
 
 /** Every API method name this module registers (single source for tests). */
 export const CLUES_API_METHODS = [
@@ -74,7 +64,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** The payload object or a typed failure. */
 function requireRecord(payload: unknown): Payload {
-  if (!isRecord(payload)) throw new ClueError('invalid-request', 'the clue request payload must be a JSON object')
+  if (!isRecord(payload))
+    throw new ClueError('invalid-request', 'the clue request payload must be a JSON object')
   return payload
 }
 
@@ -90,15 +81,18 @@ function requireString(payload: Payload, key: string): string {
 /** One optional string field (absent or a string; never a number). */
 function optionalString(payload: Payload, key: string): string | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
-  if (typeof value !== 'string') throw new ClueError('invalid-request', `"${key}" must be a string`)
+  if (value === undefined)
+    return undefined
+  if (typeof value !== 'string')
+    throw new ClueError('invalid-request', `"${key}" must be a string`)
   return value
 }
 
 /** One optional non-negative integer field. */
 function optionalInteger(payload: Payload, key: string): number | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
     throw new ClueError('invalid-request', `"${key}" must be a non-negative integer`)
   }
@@ -108,15 +102,18 @@ function optionalInteger(payload: Payload, key: string): number | undefined {
 /** One optional JSON object field (a locator / source data). */
 function optionalObject(payload: Payload, key: string): Record<string, unknown> | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
-  if (!isRecord(value)) throw new ClueError('invalid-request', `"${key}" must be a JSON object`)
+  if (value === undefined)
+    return undefined
+  if (!isRecord(value))
+    throw new ClueError('invalid-request', `"${key}" must be a JSON object`)
   return value
 }
 
 /** One optional string-array field. */
 function optionalStringArray(payload: Payload, key: string): string[] | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) {
     throw new ClueError('invalid-request', `"${key}" must be an array of strings`)
   }
@@ -136,30 +133,54 @@ function readParamsOf(payload: Payload): CluesReadParams {
   const offset = optionalInteger(payload, 'offset')
   const sessionId = optionalString(payload, 'sessionId')
   const includeDiscussion = payload.includeDiscussion
-  if (includeDiscussion !== undefined && typeof includeDiscussion !== 'boolean') throw new ClueError('invalid-request', 'includeDiscussion must be boolean')
+  if (includeDiscussion !== undefined && typeof includeDiscussion !== 'boolean')
+    throw new ClueError('invalid-request', 'includeDiscussion must be boolean')
   const commentsCursor = optionalString(payload, 'commentsCursor')
   return {
-    ...(includeDiscussion === undefined ? {} : { includeDiscussion }),
-    ...(commentsCursor === undefined ? {} : { commentsCursor }),
+    ...(includeDiscussion === undefined
+      ? {}
+      : { includeDiscussion }),
+    ...(commentsCursor === undefined
+      ? {}
+      : { commentsCursor }),
     workspaceId,
-    ...(clueId === undefined ? {} : { clueId }),
-    ...(sourceId === undefined ? {} : { sourceId }),
-    ...(typeId === undefined ? {} : { typeId }),
-    ...(locator === undefined ? {} : { locator: locator as Locator }),
-    ...(offset === undefined ? {} : { offset }),
-    ...(sessionId === undefined ? {} : { sessionId }),
+    ...(clueId === undefined
+      ? {}
+      : { clueId }),
+    ...(sourceId === undefined
+      ? {}
+      : { sourceId }),
+    ...(typeId === undefined
+      ? {}
+      : { typeId }),
+    ...(locator === undefined
+      ? {}
+      : { locator: locator as Locator }),
+    ...(offset === undefined
+      ? {}
+      : { offset }),
+    ...(sessionId === undefined
+      ? {}
+      : { sessionId }),
   }
 }
 
 /** Validate one binding target. */
 function bindingTargetOf(payload: Payload): ClueBindingTarget {
   const target = optionalObject(payload, 'target')
-  if (target === undefined) throw new ClueError('invalid-request', '"target" must be a clue or a pack binding')
+  if (target === undefined)
+    throw new ClueError('invalid-request', '"target" must be a clue or a pack binding')
   if (target.kind === 'clue') {
-    return { kind: 'clue', clueId: requireString(target, 'clueId') }
+    return {
+      kind: 'clue',
+      clueId: requireString(target, 'clueId'),
+    }
   }
   if (target.kind === 'pack') {
-    return { kind: 'pack', packId: requireString(target, 'packId') }
+    return {
+      kind: 'pack',
+      packId: requireString(target, 'packId'),
+    }
   }
   throw new ClueError('invalid-request', 'a binding target must be { kind: "clue" } or { kind: "pack" }')
 }
@@ -167,16 +188,20 @@ function bindingTargetOf(payload: Payload): ClueBindingTarget {
 /** Validate one edit document. */
 function saveDocumentOf(payload: Payload): ClueSaveEditInput {
   const document = optionalObject(payload, 'document')
-  if (document === undefined) throw new ClueError('invalid-request', '"document" must carry the edit format and data')
+  if (document === undefined)
+    throw new ClueError('invalid-request', '"document" must carry the edit format and data')
   if (typeof document.format !== 'string' || document.format.trim() === '') {
     throw new ClueError('invalid-request', '"document.format" must be a non-empty string')
   }
-  if (!('data' in document)) throw new ClueError('invalid-request', '"document.data" is required')
+  if (!('data' in document))
+    throw new ClueError('invalid-request', '"document.data" is required')
   const baseRevision = optionalString(document, 'baseRevision')
   return {
     format: document.format,
     data: document.data as ClueSaveEditInput['data'],
-    ...(baseRevision === undefined ? {} : { baseRevision }),
+    ...(baseRevision === undefined
+      ? {}
+      : { baseRevision }),
   }
 }
 
@@ -186,7 +211,9 @@ function pinParamsOf(payload: Payload): CluesPinMutationParams {
   return {
     workspaceId: requireString(payload, 'workspaceId'),
     clueId: requireString(payload, 'clueId'),
-    ...(expectedRevision === undefined ? {} : { expectedRevision }),
+    ...(expectedRevision === undefined
+      ? {}
+      : { expectedRevision }),
   }
 }
 
@@ -197,7 +224,9 @@ function packMemberParamsOf(payload: Payload): CluesPackMemberParams {
     workspaceId: requireString(payload, 'workspaceId'),
     packId: requireString(payload, 'packId'),
     clueId: requireString(payload, 'clueId'),
-    ...(expectedRevision === undefined ? {} : { expectedRevision }),
+    ...(expectedRevision === undefined
+      ? {}
+      : { expectedRevision }),
   }
 }
 
@@ -207,7 +236,9 @@ function bindingParamsOf(payload: Payload): CluesBindingMutationParams {
   return {
     workspaceId: requireString(payload, 'workspaceId'),
     target: bindingTargetOf(payload),
-    ...(expectedRevision === undefined ? {} : { expectedRevision }),
+    ...(expectedRevision === undefined
+      ? {}
+      : { expectedRevision }),
   }
 }
 
@@ -219,10 +250,14 @@ function bindingParamsOf(payload: Payload): CluesBindingMutationParams {
  */
 export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, ClueApiHandler> {
   /** The call context every handler shares: interactive UI, forwarded abort. */
-  const call = (context: { signal?: AbortSignal; sessionId?: string }) => ({
+  const call = (context: { signal?: AbortSignal, sessionId?: string }) => ({
     caller: 'ui' as const,
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
-    ...(context.sessionId === undefined ? {} : { sessionId: context.sessionId }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
+    ...(context.sessionId === undefined
+      ? {}
+      : { sessionId: context.sessionId }),
   })
 
   return {
@@ -258,10 +293,18 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
       return {
         candidates: await service.resolve({
           workspaceId,
-          ...(sourceId === undefined ? {} : { sourceId }),
-          ...(typeId === undefined ? {} : { typeId }),
-          ...(text === undefined ? {} : { text }),
-          ...(locator === undefined ? {} : { locator: locator as Locator }),
+          ...(sourceId === undefined
+            ? {}
+            : { sourceId }),
+          ...(typeId === undefined
+            ? {}
+            : { typeId }),
+          ...(text === undefined
+            ? {}
+            : { text }),
+          ...(locator === undefined
+            ? {}
+            : { locator: locator as Locator }),
         }, call(context)),
       }
     },
@@ -274,9 +317,15 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
       return service.list({
         workspaceId: requireString(record, 'workspaceId'),
         sourceId,
-        ...(record.scope === undefined ? {} : { scope: record.scope as JsonValue }),
-        ...(cursor === undefined ? {} : { cursor }),
-        ...(limit === undefined ? {} : { limit }),
+        ...(record.scope === undefined
+          ? {}
+          : { scope: record.scope as JsonValue }),
+        ...(cursor === undefined
+          ? {}
+          : { cursor }),
+        ...(limit === undefined
+          ? {}
+          : { limit }),
       }, call(context))
     },
 
@@ -290,9 +339,15 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
         workspaceId: requireString(record, 'workspaceId'),
         sourceId,
         query,
-        ...(record.scope === undefined ? {} : { scope: record.scope as JsonValue }),
-        ...(cursor === undefined ? {} : { cursor }),
-        ...(limit === undefined ? {} : { limit }),
+        ...(record.scope === undefined
+          ? {}
+          : { scope: record.scope as JsonValue }),
+        ...(cursor === undefined
+          ? {}
+          : { cursor }),
+        ...(limit === undefined
+          ? {}
+          : { limit }),
       }, call(context))
     },
 
@@ -305,17 +360,35 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
       const record = requireRecord(payload)
       return service.commentsList({
         ...readParamsOf(record),
-        ...(record.cursor === undefined ? {} : { cursor: optionalString(record, 'cursor') }),
-        ...(record.limit === undefined ? {} : { limit: optionalInteger(record, 'limit') }),
-        ...(record.parentId === undefined ? {} : { parentId: optionalString(record, 'parentId') }),
+        ...(record.cursor === undefined
+          ? {}
+          : {
+              cursor: optionalString(record, 'cursor'),
+            }),
+        ...(record.limit === undefined
+          ? {}
+          : {
+              limit: optionalInteger(record, 'limit'),
+            }),
+        ...(record.parentId === undefined
+          ? {}
+          : {
+              parentId: optionalString(record, 'parentId'),
+            }),
       }, call(context))
     },
 
     'clues.comments.create': async (payload, context) => {
       const record = requireRecord(payload)
       return service.commentsCreate({
-        ...readParamsOf(record), body: requireString(record, 'body'), requestId: requireString(record, 'requestId'),
-        ...(record.replyToId === undefined ? {} : { replyToId: optionalString(record, 'replyToId') }),
+        ...readParamsOf(record),
+        body: requireString(record, 'body'),
+        requestId: requireString(record, 'requestId'),
+        ...(record.replyToId === undefined
+          ? {}
+          : {
+              replyToId: optionalString(record, 'replyToId'),
+            }),
       }, call(context))
     },
 
@@ -326,7 +399,10 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
 
     'clues.saveEdit': async (payload, context) => {
       const record = requireRecord(payload)
-      return service.saveEdit({ ...readParamsOf(record), document: saveDocumentOf(record) }, call(context))
+      return service.saveEdit({
+        ...readParamsOf(record),
+        document: saveDocumentOf(record),
+      }, call(context))
     },
 
     'clues.portable': async (payload, context) => {
@@ -337,7 +413,8 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
     'clues.ensure': async (payload, context) => {
       const record = requireRecord(payload)
       const locator = optionalObject(record, 'locator')
-      if (locator === undefined) throw new ClueError('invalid-request', '"locator" must be a JSON object')
+      if (locator === undefined)
+        throw new ClueError('invalid-request', '"locator" must be a JSON object')
       const subtitle = optionalString(record, 'subtitle')
       const info = optionalObject(record, 'info')
       return service.ensure({
@@ -346,11 +423,15 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
         typeId: requireString(record, 'typeId'),
         locator: locator as Locator,
         title: requireString(record, 'title'),
-        ...(subtitle === undefined ? {} : { subtitle }),
+        ...(subtitle === undefined
+          ? {}
+          : { subtitle }),
         // Shape validation belongs to the service (resource-info.ts): the wire
         // layer only requires a JSON object here so a string/array cannot slip
         // in before the typed `invalid-request`.
-        ...(info === undefined ? {} : { info: info as unknown as ClueResourceInfo }),
+        ...(info === undefined
+          ? {}
+          : { info: info as unknown as ClueResourceInfo }),
       }, call(context))
     },
 
@@ -381,8 +462,12 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
       const params: CluesPackCreateParams = {
         workspaceId: requireString(record, 'workspaceId'),
         name: requireString(record, 'name'),
-        ...(members === undefined ? {} : { members }),
-        ...(expectedRevision === undefined ? {} : { expectedRevision }),
+        ...(members === undefined
+          ? {}
+          : { members }),
+        ...(expectedRevision === undefined
+          ? {}
+          : { expectedRevision }),
       }
       return service.createPack(params, call(context))
     },
@@ -394,7 +479,9 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
         workspaceId: requireString(record, 'workspaceId'),
         packId: requireString(record, 'packId'),
         name: requireString(record, 'name'),
-        ...(expectedRevision === undefined ? {} : { expectedRevision }),
+        ...(expectedRevision === undefined
+          ? {}
+          : { expectedRevision }),
       }
       return service.renamePack(params, call(context))
     },
@@ -413,7 +500,9 @@ export function cluesApiHandlers(service: CluesService): Record<CluesApiMethod, 
       const params: CluesPackDeleteParams = {
         workspaceId: requireString(record, 'workspaceId'),
         packId: requireString(record, 'packId'),
-        ...(expectedRevision === undefined ? {} : { expectedRevision }),
+        ...(expectedRevision === undefined
+          ? {}
+          : { expectedRevision }),
       }
       return service.deletePack(params, call(context))
     },

@@ -1,3 +1,7 @@
+import type { CliResult, ClueRuntime } from '../../runtime/types.ts'
+import type { ClueCheckState, ClueComment, ClueResourceCheck } from '../../types.ts'
+import type { GithubCommentInput, GithubDiscussionPage, GithubDiscussionQuery } from './comments.ts'
+import type { GithubKind, GithubRepoRef, GithubResource, GithubStateFilter } from './ids.ts'
 /**
  * The gh adapter of the GitHub source (S3).
  *
@@ -22,9 +26,17 @@
  * refresh.
  */
 import { tmpdir } from 'node:os'
-import { CLUE_MAX_CHECK_RUNS, ClueError, isClueError } from '../../types.ts'
 import { runClueProviderRequest } from '../../request-gate.ts'
-import type { CliResult, ClueRuntime } from '../../runtime/types.ts'
+import { CLUE_MAX_CHECK_RUNS, ClueError, isClueError } from '../../types.ts'
+import {
+  githubCommentOf,
+  githubCommentsArgs,
+  githubDiscussionOf,
+
+  githubQuotedReply,
+  githubReplyParentArgs,
+  requireGithubCommentBody,
+} from './comments.ts'
 import { graphqlErrorsOf, mapGithubCliFailure } from './errors.ts'
 import {
   GITHUB_CONNECTION_ID,
@@ -36,18 +48,9 @@ import {
   GITHUB_READ_TIMEOUT_MS,
   GITHUB_SEARCH_RESULT_CAP,
   GITHUB_WRITE_TIMEOUT_MS,
-  type GithubKind,
-  type GithubRepoRef,
-  type GithubResource,
-  type GithubStateFilter,
+
 } from './ids.ts'
 import { githubRevisionOf } from './revision.ts'
-import {
-  githubCommentsArgs, githubDiscussionOf, githubReplyParentArgs, githubQuotedReply,
-  githubCommentOf, requireGithubCommentBody,
-  type GithubDiscussionQuery, type GithubDiscussionPage, type GithubCommentInput,
-} from './comments.ts'
-import type { ClueCheckState, ClueComment, ClueResourceCheck } from '../../types.ts'
 
 /** Discussion bodies are much larger than browse metadata; bound both bytes and nodes. */
 const GITHUB_DISCUSSION_MAX_OUTPUT_BYTES = 8 << 20
@@ -119,8 +122,10 @@ const SEARCH_PULL_QUERY = 'query($q:String!,$first:Int!,$after:String)'
 
 /** The state filter's GraphQL enum, or undefined for "all". */
 function stateEnum(state: GithubStateFilter): 'OPEN' | 'CLOSED' | undefined {
-  if (state === 'open') return 'OPEN'
-  if (state === 'closed') return 'CLOSED'
+  if (state === 'open')
+    return 'OPEN'
+  if (state === 'closed')
+    return 'CLOSED'
   return undefined
 }
 
@@ -145,11 +150,16 @@ export function githubSearchQuery(input: {
     .trim()
   const qualifiers = [
     `repo:${input.repo.owner}/${input.repo.repo}`,
-    input.kind === 'issue' ? 'is:issue' : 'is:pr',
+    input.kind === 'issue'
+      ? 'is:issue'
+      : 'is:pr',
   ]
-  if (input.state === 'open') qualifiers.push('state:open')
-  else if (input.state === 'closed') qualifiers.push('state:closed')
-  if (cleaned !== '') qualifiers.push(cleaned)
+  if (input.state === 'open')
+    qualifiers.push('state:open')
+  else if (input.state === 'closed')
+    qualifiers.push('state:closed')
+  if (cleaned !== '')
+    qualifiers.push(cleaned)
   return qualifiers.join(' ')
 }
 
@@ -162,15 +172,26 @@ export function listArgs(input: {
   readonly after?: string
 }): string[] {
   const args = [
-    'api', 'graphql', '--hostname', GITHUB_HOST,
-    '-f', `query=${input.kind === 'issue' ? ISSUE_LIST_QUERY : PULL_LIST_QUERY}`,
-    '-f', `owner=${input.repo.owner}`,
-    '-f', `repo=${input.repo.repo}`,
-    '-F', `first=${input.limit}`,
+    'api',
+    'graphql',
+    '--hostname',
+    GITHUB_HOST,
+    '-f',
+    `query=${input.kind === 'issue'
+      ? ISSUE_LIST_QUERY
+      : PULL_LIST_QUERY}`,
+    '-f',
+    `owner=${input.repo.owner}`,
+    '-f',
+    `repo=${input.repo.repo}`,
+    '-F',
+    `first=${input.limit}`,
   ]
   const states = stateEnum(input.state)
-  if (states !== undefined) args.push('-F', `states[]=${states}`)
-  if (input.after !== undefined) args.push('-f', `after=${input.after}`)
+  if (states !== undefined)
+    args.push('-F', `states[]=${states}`)
+  if (input.after !== undefined)
+    args.push('-f', `after=${input.after}`)
   return args
 }
 
@@ -184,54 +205,87 @@ export function searchArgs(input: {
   readonly after?: string
 }): string[] {
   const args = [
-    'api', 'graphql', '--hostname', GITHUB_HOST,
-    '-f', `query=${input.kind === 'issue' ? SEARCH_ISSUE_QUERY : SEARCH_PULL_QUERY}`,
-    '-f', `q=${githubSearchQuery(input)}`,
-    '-F', `first=${input.limit}`,
+    'api',
+    'graphql',
+    '--hostname',
+    GITHUB_HOST,
+    '-f',
+    `query=${input.kind === 'issue'
+      ? SEARCH_ISSUE_QUERY
+      : SEARCH_PULL_QUERY}`,
+    '-f',
+    `q=${githubSearchQuery(input)}`,
+    '-F',
+    `first=${input.limit}`,
   ]
-  if (input.after !== undefined) args.push('-f', `after=${input.after}`)
+  if (input.after !== undefined)
+    args.push('-f', `after=${input.after}`)
   return args
 }
 
 /** argv of one live resource read. */
 export function readArgs(resource: GithubResource): string[] {
   return [
-    'api', 'graphql', '--hostname', GITHUB_HOST,
-    '-f', `query=${resource.kind === 'issue' ? ISSUE_READ_QUERY : PULL_READ_QUERY}`,
-    '-f', `owner=${resource.owner}`,
-    '-f', `repo=${resource.repo}`,
-    '-F', `number=${resource.number}`,
+    'api',
+    'graphql',
+    '--hostname',
+    GITHUB_HOST,
+    '-f',
+    `query=${resource.kind === 'issue'
+      ? ISSUE_READ_QUERY
+      : PULL_READ_QUERY}`,
+    '-f',
+    `owner=${resource.owner}`,
+    '-f',
+    `repo=${resource.repo}`,
+    '-F',
+    `number=${resource.number}`,
   ]
 }
 
 /** argv of one title/body edit (only the changed fields are present). */
 export function editArgs(
   resource: GithubResource,
-  fields: { readonly title?: string; readonly body?: string },
+  fields: { readonly title?: string, readonly body?: string },
 ): string[] {
   const args = [
-    resource.kind === 'issue' ? 'issue' : 'pr',
+    resource.kind === 'issue'
+      ? 'issue'
+      : 'pr',
     'edit',
     String(resource.number),
     '-R',
     `${resource.owner}/${resource.repo}`,
   ]
-  if (fields.title !== undefined) args.push('--title', fields.title)
-  if (fields.body !== undefined) args.push('--body-file', '-')
+  if (fields.title !== undefined)
+    args.push('--title', fields.title)
+  if (fields.body !== undefined)
+    args.push('--body-file', '-')
   return args
 }
 
 /** argv of the explicit status check (never run on a timer or a resource op). */
 export function authStatusArgs(): string[] {
-  return ['auth', 'status', '--hostname', GITHUB_HOST, '--json', 'hosts']
+  return [
+    'auth',
+    'status',
+    '--hostname',
+    GITHUB_HOST,
+    '--json',
+    'hosts',
+  ]
 }
 
 /** argv of the explicit web login flow (only started by an explicit connect). */
 export function loginArgs(): string[] {
   return [
-    'auth', 'login', '--web',
-    '--hostname', GITHUB_HOST,
-    '--git-protocol', 'https',
+    'auth',
+    'login',
+    '--web',
+    '--hostname',
+    GITHUB_HOST,
+    '--git-protocol',
+    'https',
     '--clipboard',
   ]
 }
@@ -264,23 +318,30 @@ export async function runGithubCli(
       cwd: options.cwd,
       timeoutMs: options.timeoutMs,
       maxOutputBytes: options.maxOutputBytes,
-      ...(options.stdin === undefined ? {} : { stdin: options.stdin }),
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
+      ...(options.stdin === undefined
+        ? {}
+        : { stdin: options.stdin }),
+      ...(options.signal === undefined
+        ? {}
+        : { signal: options.signal }),
     })
     return await runClueProviderRequest(GITHUB_CONNECTION_ID, async () => {
       const result = await run()
       // Let the scheduler observe rate-limit failures before higher-level parsing.
       if (result.exitCode !== 0 || (args[0] === 'api' && args[1] === 'graphql')) {
         const failure = mapGithubCliFailure(result)
-        if (failure.category === 'rate-limited') throw failure
+        if (failure.category === 'rate-limited')
+          throw failure
       }
       return result
     }, options.signal)
-  } catch (error) {
+  }
+  catch (error) {
     // The runner already answers the fixed `cancelled`/`timeout`/
     // `dependency-missing` categories; never re-label them as a generic
     // failure (and never echo a message that could carry transport output).
-    if (isClueError(error)) throw error
+    if (isClueError(error))
+      throw error
     throw new ClueError('failed', 'the GitHub CLI command could not be run')
   }
 }
@@ -290,12 +351,15 @@ export function parseGithubJson(result: CliResult): unknown {
   if (result.stdoutTruncated) {
     throw new ClueError('failed', 'the GitHub CLI output exceeded the capture limit and was not parsed')
   }
-  if (result.exitCode !== 0) throw mapGithubCliFailure(result)
+  if (result.exitCode !== 0)
+    throw mapGithubCliFailure(result)
   const text = result.stdout.trim()
-  if (text === '') throw new ClueError('failed', 'the GitHub CLI returned no JSON output')
+  if (text === '')
+    throw new ClueError('failed', 'the GitHub CLI returned no JSON output')
   try {
     return JSON.parse(text)
-  } catch {
+  }
+  catch {
     throw new ClueError('failed', 'the GitHub CLI did not return valid JSON')
   }
 }
@@ -450,11 +514,11 @@ export interface GithubPageQuery {
 
 /** The provider-facing client shared by both GitHub sources. */
 export interface GithubGhClient {
-  listPage(query: GithubPageQuery, signal?: AbortSignal): Promise<GithubListPage>
-  readResource(resource: GithubResource, signal?: AbortSignal): Promise<GithubResourceSnapshot>
-  saveEdits(input: GithubSaveInput, signal?: AbortSignal): Promise<GithubSaveOutcome>
-  listComments?(input: GithubDiscussionQuery, signal?: AbortSignal): Promise<GithubDiscussionPage>
-  createComment?(input: GithubCommentInput, signal?: AbortSignal): Promise<ClueComment>
+  listPage: (query: GithubPageQuery, signal?: AbortSignal) => Promise<GithubListPage>
+  readResource: (resource: GithubResource, signal?: AbortSignal) => Promise<GithubResourceSnapshot>
+  saveEdits: (input: GithubSaveInput, signal?: AbortSignal) => Promise<GithubSaveOutcome>
+  listComments?: (input: GithubDiscussionQuery, signal?: AbortSignal) => Promise<GithubDiscussionPage>
+  createComment?: (input: GithubCommentInput, signal?: AbortSignal) => Promise<ClueComment>
 }
 
 /** Options of {@link createGithubGhClient}. */
@@ -489,42 +553,62 @@ function requireInteger(value: unknown, what: string): number {
 
 /** The optional `author.login` summary. */
 function loginOf(value: unknown): string | undefined {
-  if (!isRecord(value)) return undefined
-  return typeof value.login === 'string' && value.login !== '' ? value.login : undefined
+  if (!isRecord(value))
+    return undefined
+  return typeof value.login === 'string' && value.login !== ''
+    ? value.login
+    : undefined
 }
 
 /** One optional non-empty string field of an untrusted provider node. */
 function stringField(value: unknown): string | undefined {
-  return typeof value === 'string' && value !== '' ? value : undefined
+  return typeof value === 'string' && value !== ''
+    ? value
+    : undefined
 }
 
 /** One optional integer count (null/absent stays absent). */
 function countOf(value: unknown): number | undefined {
-  if (!isRecord(value)) return undefined
+  if (!isRecord(value))
+    return undefined
   const total = value.totalCount
-  return typeof total === 'number' && Number.isSafeInteger(total) && total >= 0 ? total : undefined
+  return typeof total === 'number' && Number.isSafeInteger(total) && total >= 0
+    ? total
+    : undefined
 }
 
 /** The label names of one node. */
 function labelsOf(value: unknown): string[] {
-  if (!isRecord(value) || !Array.isArray(value.nodes)) return []
+  if (!isRecord(value) || !Array.isArray(value.nodes))
+    return []
   const labels: string[] = []
   for (const node of value.nodes) {
-    if (isRecord(node) && typeof node.name === 'string' && node.name !== '') labels.push(node.name)
+    if (isRecord(node) && typeof node.name === 'string' && node.name !== '')
+      labels.push(node.name)
   }
   return labels
 }
 
 /** The user nodes of one `assignees` connection (login is the identity). */
 function peopleOf(value: unknown): GithubPerson[] {
-  if (!isRecord(value) || !Array.isArray(value.nodes)) return []
+  if (!isRecord(value) || !Array.isArray(value.nodes))
+    return []
   const people: GithubPerson[] = []
   for (const node of value.nodes) {
-    if (!isRecord(node) || typeof node.login !== 'string' || node.login === '') continue
+    if (!isRecord(node) || typeof node.login !== 'string' || node.login === '')
+      continue
     people.push({
       login: node.login,
-      ...(stringField(node.name) === undefined ? {} : { name: stringField(node.name) }),
-      ...(stringField(node.url) === undefined ? {} : { url: stringField(node.url) }),
+      ...(stringField(node.name) === undefined
+        ? {}
+        : {
+            name: stringField(node.name),
+          }),
+      ...(stringField(node.url) === undefined
+        ? {}
+        : {
+            url: stringField(node.url),
+          }),
     })
   }
   return people
@@ -532,46 +616,95 @@ function peopleOf(value: unknown): GithubPerson[] {
 
 /** Map one browse/search node; a malformed node fails the page. */
 function listItemOf(value: unknown, kind: GithubKind): GithubListItem {
-  if (!isRecord(value)) throw new ClueError('failed', 'the GitHub CLI returned a malformed list response')
+  if (!isRecord(value))
+    throw new ClueError('failed', 'the GitHub CLI returned a malformed list response')
   const author = loginOf(value.author)
-  const authorRecord = isRecord(value.author) ? value.author : undefined
+  const authorRecord = isRecord(value.author)
+    ? value.author
+    : undefined
   const authorName = stringField(authorRecord?.name)
   const authorUrl = stringField(authorRecord?.url)
   const authorAvatarUrl = stringField(authorRecord?.avatarUrl)
   const createdAt = stringField(value.createdAt)
   const closedAt = stringField(value.closedAt)
   const assignees = peopleOf(value.assignees)
-  const mergedAt = typeof value.mergedAt === 'string' && value.mergedAt !== '' ? value.mergedAt : undefined
+  const mergedAt = typeof value.mergedAt === 'string' && value.mergedAt !== ''
+    ? value.mergedAt
+    : undefined
   const headRefName = stringField(value.headRefName)
   const baseRefName = stringField(value.baseRefName)
-  const headRepositoryRecord = isRecord(value.headRepository) ? value.headRepository : undefined
+  const headRepositoryRecord = isRecord(value.headRepository)
+    ? value.headRepository
+    : undefined
   const headRepository = stringField(headRepositoryRecord?.nameWithOwner)
-  const review = kind === 'pull' ? reviewOf(value.reviewDecision) : undefined
-  const mergeable = kind === 'pull' ? mergeableOf(value.mergeable) : undefined
-  const checks = kind === 'pull' ? checksOf(value.statusCheckRollup) : undefined
+  const review = kind === 'pull'
+    ? reviewOf(value.reviewDecision)
+    : undefined
+  const mergeable = kind === 'pull'
+    ? mergeableOf(value.mergeable)
+    : undefined
+  const checks = kind === 'pull'
+    ? checksOf(value.statusCheckRollup)
+    : undefined
   return {
     number: requireInteger(value.number, 'list response'),
     title: requireString(value.title, 'list response'),
     state: requireString(value.state, 'list response'),
-    ...(createdAt === undefined ? {} : { createdAt }),
+    ...(createdAt === undefined
+      ? {}
+      : { createdAt }),
     updatedAt: requireString(value.updatedAt, 'list response'),
-    ...(closedAt === undefined ? {} : { closedAt }),
+    ...(closedAt === undefined
+      ? {}
+      : { closedAt }),
     url: requireString(value.url, 'list response'),
-    ...(author === undefined ? {} : { author }),
-    ...(authorName === undefined ? {} : { authorName }),
-    ...(authorUrl === undefined ? {} : { authorUrl }),
-    ...(authorAvatarUrl === undefined ? {} : { authorAvatarUrl }),
-    ...(assignees.length === 0 ? {} : { assignees }),
-    ...(isRecord(value.labels) ? { labels: labelsOf(value.labels) } : {}),
-    ...(kind === 'pull' && typeof value.isDraft === 'boolean' ? { isDraft: value.isDraft } : {}),
-    ...(kind === 'pull' ? { merged: value.state === 'MERGED' || mergedAt !== undefined } : {}),
-    ...(mergedAt === undefined ? {} : { mergedAt }),
-    ...(headRefName === undefined ? {} : { headRefName }),
-    ...(baseRefName === undefined ? {} : { baseRefName }),
-    ...(headRepository === undefined ? {} : { headRepository }),
-    ...(review === undefined ? {} : { review }),
-    ...(mergeable === undefined ? {} : { mergeable }),
-    ...(checks === undefined ? {} : { checks }),
+    ...(author === undefined
+      ? {}
+      : { author }),
+    ...(authorName === undefined
+      ? {}
+      : { authorName }),
+    ...(authorUrl === undefined
+      ? {}
+      : { authorUrl }),
+    ...(authorAvatarUrl === undefined
+      ? {}
+      : { authorAvatarUrl }),
+    ...(assignees.length === 0
+      ? {}
+      : { assignees }),
+    ...(isRecord(value.labels)
+      ? {
+          labels: labelsOf(value.labels),
+        }
+      : {}),
+    ...(kind === 'pull' && typeof value.isDraft === 'boolean'
+      ? { isDraft: value.isDraft }
+      : {}),
+    ...(kind === 'pull'
+      ? { merged: value.state === 'MERGED' || mergedAt !== undefined }
+      : {}),
+    ...(mergedAt === undefined
+      ? {}
+      : { mergedAt }),
+    ...(headRefName === undefined
+      ? {}
+      : { headRefName }),
+    ...(baseRefName === undefined
+      ? {}
+      : { baseRefName }),
+    ...(headRepository === undefined
+      ? {}
+      : { headRepository }),
+    ...(review === undefined
+      ? {}
+      : { review }),
+    ...(mergeable === undefined
+      ? {}
+      : { mergeable }),
+    ...(checks === undefined
+      ? {}
+      : { checks }),
   }
 }
 
@@ -588,15 +721,21 @@ function pageOf(kind: GithubKind, connection: unknown): GithubListPage {
   const total = typeof rawTotal === 'number' && Number.isFinite(rawTotal) && rawTotal >= 0
     ? rawTotal
     : undefined
-  const pageInfo = isRecord(connection.pageInfo) ? connection.pageInfo : undefined
+  const pageInfo = isRecord(connection.pageInfo)
+    ? connection.pageInfo
+    : undefined
   const hasNext = pageInfo?.hasNextPage === true
   const endCursor = typeof pageInfo?.endCursor === 'string' && pageInfo.endCursor !== ''
     ? pageInfo.endCursor
     : undefined
   return {
     items: nodes.map(node => listItemOf(node, kind)),
-    ...(total === undefined ? {} : { total }),
-    ...(hasNext && endCursor !== undefined ? { nextAfter: endCursor } : {}),
+    ...(total === undefined
+      ? {}
+      : { total }),
+    ...(hasNext && endCursor !== undefined
+      ? { nextAfter: endCursor }
+      : {}),
   }
 }
 
@@ -617,17 +756,23 @@ function repositoryOf(data: unknown): Record<string, unknown> {
 
 /** Normalize the GraphQL review decision; unknown values stay absent. */
 function reviewOf(raw: unknown): 'approved' | 'changes-requested' | 'review-required' | undefined {
-  if (raw === 'APPROVED') return 'approved'
-  if (raw === 'CHANGES_REQUESTED') return 'changes-requested'
-  if (raw === 'REVIEW_REQUIRED') return 'review-required'
+  if (raw === 'APPROVED')
+    return 'approved'
+  if (raw === 'CHANGES_REQUESTED')
+    return 'changes-requested'
+  if (raw === 'REVIEW_REQUIRED')
+    return 'review-required'
   return undefined
 }
 
 /** Normalize the GraphQL mergeable flag; unknown values stay absent. */
 function mergeableOf(raw: unknown): 'mergeable' | 'conflicting' | 'unknown' | undefined {
-  if (raw === 'MERGEABLE') return 'mergeable'
-  if (raw === 'CONFLICTING') return 'conflicting'
-  if (raw === 'UNKNOWN') return 'unknown'
+  if (raw === 'MERGEABLE')
+    return 'mergeable'
+  if (raw === 'CONFLICTING')
+    return 'conflicting'
+  if (raw === 'UNKNOWN')
+    return 'unknown'
   return undefined
 }
 
@@ -648,7 +793,8 @@ function mergeStatusOf(raw: unknown): GithubResourceSnapshot['mergeStatus'] {
 
 /** Normalize the status-check rollup state; an empty rollup stays absent. */
 function checksOf(raw: unknown): ClueCheckState | undefined {
-  if (!isRecord(raw)) return undefined
+  if (!isRecord(raw))
+    return undefined
   switch (raw.state) {
     case 'SUCCESS': return 'success'
     case 'FAILURE': return 'failure'
@@ -669,8 +815,11 @@ function checksOf(raw: unknown): ClueCheckState | undefined {
  */
 function checkRunStateOf(status: string | undefined, conclusion: string | undefined): ClueResourceCheck['state'] {
   if (conclusion === undefined) {
-    if (status === 'QUEUED' || status === 'WAITING' || status === 'REQUESTED' || status === 'PENDING') return 'expected'
-    return status === 'IN_PROGRESS' ? 'pending' : 'unknown'
+    if (status === 'QUEUED' || status === 'WAITING' || status === 'REQUESTED' || status === 'PENDING')
+      return 'expected'
+    return status === 'IN_PROGRESS'
+      ? 'pending'
+      : 'unknown'
   }
   switch (conclusion) {
     case 'SUCCESS': return 'success'
@@ -708,26 +857,36 @@ function statusContextStateOf(state: string | undefined): ClueCheckState | undef
  * ranking failures first is a display decision, not a provider fact.
  */
 function checkRunsOf(raw: unknown): readonly ClueResourceCheck[] | undefined {
-  if (!isRecord(raw) || !isRecord(raw.contexts) || !Array.isArray(raw.contexts.nodes)) return undefined
+  if (!isRecord(raw) || !isRecord(raw.contexts) || !Array.isArray(raw.contexts.nodes))
+    return undefined
   const runs: ClueResourceCheck[] = []
   for (const node of raw.contexts.nodes) {
-    if (!isRecord(node)) continue
+    if (!isRecord(node))
+      continue
     const statusContext = node.__typename === 'StatusContext'
     const name = stringField(statusContext ? node.context : node.name)
-    if (name === undefined) continue
+    if (name === undefined)
+      continue
     const state = statusContext
       ? statusContextStateOf(stringField(node.state))
       : checkRunStateOf(stringField(node.status), stringField(node.conclusion))
     const url = stringField(statusContext ? node.targetUrl : node.detailsUrl)
     runs.push({
       // The provider owns the name; clip rather than drop a long matrix leg.
-      name: name.length > GITHUB_CHECK_NAME_MAX ? name.slice(0, GITHUB_CHECK_NAME_MAX - 1) + '…' : name,
+      name: name.length > GITHUB_CHECK_NAME_MAX
+        ? `${name.slice(0, GITHUB_CHECK_NAME_MAX - 1)}…`
+        : name,
       state: state ?? 'unknown',
-      ...(url === undefined ? {} : { url }),
+      ...(url === undefined
+        ? {}
+        : { url }),
     })
-    if (runs.length >= CLUE_MAX_CHECK_RUNS) break
+    if (runs.length >= CLUE_MAX_CHECK_RUNS)
+      break
   }
-  return runs.length === 0 ? undefined : runs
+  return runs.length === 0
+    ? undefined
+    : runs
 }
 
 /** Build the read snapshot (and the opaque revision) of one node. */
@@ -741,13 +900,17 @@ function snapshotOf(
     throw new ClueError('failed', 'the GitHub CLI returned an unexpected resource')
   }
   const title = requireString(node.title, 'read response')
-  const body = typeof node.body === 'string' ? node.body : ''
+  const body = typeof node.body === 'string'
+    ? node.body
+    : ''
   const state = requireString(node.state, 'read response')
   const stateReason = typeof node.stateReason === 'string' && node.stateReason !== ''
     ? node.stateReason
     : undefined
   const author = loginOf(node.author)
-  const authorRecord = isRecord(node.author) ? node.author : undefined
+  const authorRecord = isRecord(node.author)
+    ? node.author
+    : undefined
   const authorName = stringField(authorRecord?.name)
   const authorUrl = stringField(authorRecord?.url)
   const authorAvatarUrl = stringField(authorRecord?.avatarUrl)
@@ -777,17 +940,29 @@ function snapshotOf(
   let checks: ClueCheckState | undefined
   let checkRuns: readonly ClueResourceCheck[] | undefined
   if (resource.kind === 'pull') {
-    isDraft = typeof node.isDraft === 'boolean' ? node.isDraft : false
-    mergedAt = typeof node.mergedAt === 'string' && node.mergedAt !== '' ? node.mergedAt : undefined
+    isDraft = typeof node.isDraft === 'boolean'
+      ? node.isDraft
+      : false
+    mergedAt = typeof node.mergedAt === 'string' && node.mergedAt !== ''
+      ? node.mergedAt
+      : undefined
     merged = node.merged === true || state === 'MERGED' || mergedAt !== undefined
     commitsCount = countOf(node.commits)
     // Scalar PR counts (no connection/list is downloaded for them).
-    changedFiles = typeof node.changedFiles === 'number' ? node.changedFiles : undefined
-    additions = typeof node.additions === 'number' ? node.additions : undefined
-    deletions = typeof node.deletions === 'number' ? node.deletions : undefined
+    changedFiles = typeof node.changedFiles === 'number'
+      ? node.changedFiles
+      : undefined
+    additions = typeof node.additions === 'number'
+      ? node.additions
+      : undefined
+    deletions = typeof node.deletions === 'number'
+      ? node.deletions
+      : undefined
     headRefName = stringField(node.headRefName)
     baseRefName = stringField(node.baseRefName)
-    const headRepositoryRecord = isRecord(node.headRepository) ? node.headRepository : undefined
+    const headRepositoryRecord = isRecord(node.headRepository)
+      ? node.headRepository
+      : undefined
     headRepository = stringField(headRepositoryRecord?.nameWithOwner)
     // Read-only provider facts: review decision, conflict state, CI rollup.
     review = reviewOf(node.reviewDecision)
@@ -795,57 +970,124 @@ function snapshotOf(
     checks = checksOf(node.statusCheckRollup)
     checkRuns = checkRunsOf(node.statusCheckRollup)
   }
-  const rollup = isRecord(node.statusCheckRollup) ? node.statusCheckRollup : undefined
-  const checkCount = resource.kind === 'pull' ? countOf(rollup?.contexts) : undefined
-  const mergeStatus = resource.kind === 'pull' ? mergeStatusOf(node.mergeStateStatus) : undefined
-  const branch = isRecord(repository.defaultBranchRef) ? repository.defaultBranchRef : undefined
-  const imageRef = resource.kind === 'pull' ? stringField(node.headRefOid)
-    : isRecord(branch?.target) ? stringField(branch.target.oid) : undefined
+  const rollup = isRecord(node.statusCheckRollup)
+    ? node.statusCheckRollup
+    : undefined
+  const checkCount = resource.kind === 'pull'
+    ? countOf(rollup?.contexts)
+    : undefined
+  const mergeStatus = resource.kind === 'pull'
+    ? mergeStatusOf(node.mergeStateStatus)
+    : undefined
+  const branch = isRecord(repository.defaultBranchRef)
+    ? repository.defaultBranchRef
+    : undefined
+  const imageRef = resource.kind === 'pull'
+    ? stringField(node.headRefOid)
+    : isRecord(branch?.target)
+      ? stringField(branch.target.oid)
+      : undefined
   const revision = githubRevisionOf({
     updatedAt,
     title,
     body,
     state,
-    ...(isDraft === undefined ? {} : { isDraft }),
-    ...(merged === undefined ? {} : { merged }),
-    ...(stateReason === undefined ? {} : { stateReason }),
+    ...(isDraft === undefined
+      ? {}
+      : { isDraft }),
+    ...(merged === undefined
+      ? {}
+      : { merged }),
+    ...(stateReason === undefined
+      ? {}
+      : { stateReason }),
   })
   return {
     resource,
     title,
     body,
     state,
-    ...(stateReason === undefined ? {} : { stateReason }),
-    ...(author === undefined ? {} : { author }),
-    ...(authorName === undefined ? {} : { authorName }),
-    ...(authorUrl === undefined ? {} : { authorUrl }),
-    ...(authorAvatarUrl === undefined ? {} : { authorAvatarUrl }),
+    ...(stateReason === undefined
+      ? {}
+      : { stateReason }),
+    ...(author === undefined
+      ? {}
+      : { author }),
+    ...(authorName === undefined
+      ? {}
+      : { authorName }),
+    ...(authorUrl === undefined
+      ? {}
+      : { authorUrl }),
+    ...(authorAvatarUrl === undefined
+      ? {}
+      : { authorAvatarUrl }),
     assignees,
     url,
     createdAt,
     updatedAt,
-    ...(closedAt === undefined ? {} : { closedAt }),
+    ...(closedAt === undefined
+      ? {}
+      : { closedAt }),
     labels,
-    ...(commentsCount === undefined ? {} : { commentsCount }),
-    ...(commitsCount === undefined ? {} : { commitsCount }),
-    ...(changedFiles === undefined ? {} : { changedFiles }),
-    ...(additions === undefined ? {} : { additions }),
-    ...(deletions === undefined ? {} : { deletions }),
-    ...(headRefName === undefined ? {} : { headRefName }),
-    ...(baseRefName === undefined ? {} : { baseRefName }),
-    ...(headRepository === undefined ? {} : { headRepository }),
-    ...(isDraft === undefined ? {} : { isDraft }),
-    ...(merged === undefined ? {} : { merged }),
-    ...(mergedAt === undefined ? {} : { mergedAt }),
-    ...(review === undefined ? {} : { review }),
-    ...(mergeable === undefined ? {} : { mergeable }),
-    ...(checks === undefined ? {} : { checks }),
-    ...(checkRuns === undefined ? {} : { checkRuns }),
-    ...(checkCount === undefined ? {} : { checkCount }),
-    ...(mergeStatus === undefined ? {} : { mergeStatus }),
-    ...(imageRef === undefined ? {} : { imageRef }),
+    ...(commentsCount === undefined
+      ? {}
+      : { commentsCount }),
+    ...(commitsCount === undefined
+      ? {}
+      : { commitsCount }),
+    ...(changedFiles === undefined
+      ? {}
+      : { changedFiles }),
+    ...(additions === undefined
+      ? {}
+      : { additions }),
+    ...(deletions === undefined
+      ? {}
+      : { deletions }),
+    ...(headRefName === undefined
+      ? {}
+      : { headRefName }),
+    ...(baseRefName === undefined
+      ? {}
+      : { baseRefName }),
+    ...(headRepository === undefined
+      ? {}
+      : { headRepository }),
+    ...(isDraft === undefined
+      ? {}
+      : { isDraft }),
+    ...(merged === undefined
+      ? {}
+      : { merged }),
+    ...(mergedAt === undefined
+      ? {}
+      : { mergedAt }),
+    ...(review === undefined
+      ? {}
+      : { review }),
+    ...(mergeable === undefined
+      ? {}
+      : { mergeable }),
+    ...(checks === undefined
+      ? {}
+      : { checks }),
+    ...(checkRuns === undefined
+      ? {}
+      : { checkRuns }),
+    ...(checkCount === undefined
+      ? {}
+      : { checkCount }),
+    ...(mergeStatus === undefined
+      ? {}
+      : { mergeStatus }),
+    ...(imageRef === undefined
+      ? {}
+      : { imageRef }),
     isArchived,
-    ...(viewerPermission === undefined ? {} : { viewerPermission }),
+    ...(viewerPermission === undefined
+      ? {}
+      : { viewerPermission }),
     revision,
   }
 }
@@ -866,15 +1108,19 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
   const fetchNode = async (
     resource: GithubResource,
     signal: AbortSignal | undefined,
-  ): Promise<{ repository: Record<string, unknown>; node: Record<string, unknown> }> => {
+  ): Promise<{ repository: Record<string, unknown>, node: Record<string, unknown> }> => {
     const data = await runGithubGraphql<unknown>(runtime(), readArgs(resource), {
       cwd,
       timeoutMs: GITHUB_READ_TIMEOUT_MS,
       maxOutputBytes: GITHUB_READ_MAX_OUTPUT_BYTES,
-      ...(signal === undefined ? {} : { signal }),
+      ...(signal === undefined
+        ? {}
+        : { signal }),
     })
     const repository = repositoryOf(data)
-    const rawNode = resource.kind === 'issue' ? repository.issue : repository.pullRequest
+    const rawNode = resource.kind === 'issue'
+      ? repository.issue
+      : repository.pullRequest
     if (rawNode === null || rawNode === undefined) {
       throw new ClueError('not-found', 'the GitHub resource was not found or is not visible to this account')
     }
@@ -891,17 +1137,21 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
     try {
       const { repository, node } = await fetchNode(resource, signal)
       return snapshotOf(resource, repository, node)
-    } catch (error) {
+    }
+    catch (error) {
       // A number that does not resolve as the URL-named kind may still exist
       // as the OTHER kind; that is a type mismatch, not a missing resource.
       if (isClueError(error) && error.category === 'not-found') {
-        const otherKind: GithubKind = resource.kind === 'issue' ? 'pull' : 'issue'
+        const otherKind: GithubKind = resource.kind === 'issue'
+          ? 'pull'
+          : 'issue'
         const other: GithubResource = { ...resource, kind: otherKind }
         let otherExists = false
         try {
           await fetchNode(other, signal)
           otherExists = true
-        } catch (otherError) {
+        }
+        catch (otherError) {
           if (
             isClueError(otherError)
             && (otherError.category === 'cancelled' || otherError.category === 'timeout')
@@ -913,7 +1163,9 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
           throw new ClueError(
             'unsupported',
             `the GitHub resource at ${resource.owner}/${resource.repo}#${resource.number} is a `
-            + `${otherKind === 'pull' ? 'pull request' : 'issue'}, not a ${resource.kind}`,
+            + `${otherKind === 'pull'
+              ? 'pull request'
+              : 'issue'}, not a ${resource.kind}`,
           )
         }
       }
@@ -927,14 +1179,16 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
    * replace the source's own error with a second one.
    */
   const reportAuthRequired = (error: unknown): void => {
-    if (!isClueError(error) || error.category !== 'auth-required') return
+    if (!isClueError(error) || error.category !== 'auth-required')
+      return
     try {
       runtime().connections.report(GITHUB_CONNECTION_ID, {
         configuration: 'not-required',
         authorization: 'expired',
         detail: 'the stored GitHub sign-in is no longer valid',
       })
-    } catch {
+    }
+    catch {
       // Best-effort observation only.
     }
   }
@@ -943,7 +1197,8 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
   const withAuthReport = async <T>(operation: () => Promise<T>): Promise<T> => {
     try {
       return await operation()
-    } catch (error) {
+    }
+    catch (error) {
       reportAuthRequired(error)
       throw error
     }
@@ -956,7 +1211,9 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
           cwd,
           timeoutMs: GITHUB_LIST_TIMEOUT_MS,
           maxOutputBytes: GITHUB_LIST_MAX_OUTPUT_BYTES,
-          ...(signal === undefined ? {} : { signal }),
+          ...(signal === undefined
+            ? {}
+            : { signal }),
         }
         if (query.query !== undefined) {
           const data = await runGithubGraphql<unknown>(runtime(), searchArgs({
@@ -965,24 +1222,35 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
             state: query.state,
             query: query.query,
             limit: query.limit,
-            ...(query.after === undefined ? {} : { after: query.after }),
+            ...(query.after === undefined
+              ? {}
+              : { after: query.after }),
           }), common)
           if (!isRecord(data) || !isRecord(data.search)) {
             throw new ClueError('failed', 'the GitHub CLI returned a malformed search response')
           }
           const page = pageOf(query.kind, data.search)
           const capped = page.total !== undefined && page.total > GITHUB_SEARCH_RESULT_CAP
-          return { ...page, ...(capped ? { limited: true } : {}) }
+          return {
+            ...page,
+            ...(capped
+              ? { limited: true }
+              : {}),
+          }
         }
         const data = await runGithubGraphql<unknown>(runtime(), listArgs({
           kind: query.kind,
           repo: query.repo,
           state: query.state,
           limit: query.limit,
-          ...(query.after === undefined ? {} : { after: query.after }),
+          ...(query.after === undefined
+            ? {}
+            : { after: query.after }),
         }), common)
         const repository = repositoryOf(data)
-        const connection = query.kind === 'issue' ? repository.issues : repository.pullRequests
+        const connection = query.kind === 'issue'
+          ? repository.issues
+          : repository.pullRequests
         return pageOf(query.kind, connection)
       })
     },
@@ -993,9 +1261,16 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
 
     async listComments(input, signal) {
       return await withAuthReport(async () => {
-        const data = await runGithubGraphql(runtime(), githubCommentsArgs({ ...input, limit: Math.min(input.limit, GITHUB_DISCUSSION_MAX_PAGE_ITEMS) }), {
-          cwd, timeoutMs: GITHUB_READ_TIMEOUT_MS, maxOutputBytes: GITHUB_DISCUSSION_MAX_OUTPUT_BYTES,
-          ...(signal === undefined ? {} : { signal }),
+        const data = await runGithubGraphql(runtime(), githubCommentsArgs({
+          ...input,
+          limit: Math.min(input.limit, GITHUB_DISCUSSION_MAX_PAGE_ITEMS),
+        }), {
+          cwd,
+          timeoutMs: GITHUB_READ_TIMEOUT_MS,
+          maxOutputBytes: GITHUB_DISCUSSION_MAX_OUTPUT_BYTES,
+          ...(signal === undefined
+            ? {}
+            : { signal }),
         })
         return githubDiscussionOf(data, input.resource)
       })
@@ -1004,24 +1279,46 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
     async createComment(input, signal) {
       return await withAuthReport(async () => {
         requireGithubCommentBody(input.body)
-        const common = { cwd, timeoutMs: GITHUB_WRITE_TIMEOUT_MS, maxOutputBytes: GITHUB_READ_MAX_OUTPUT_BYTES,
-          ...(signal === undefined ? {} : { signal }) }
+        const common = {
+          cwd,
+          timeoutMs: GITHUB_WRITE_TIMEOUT_MS,
+          maxOutputBytes: GITHUB_READ_MAX_OUTPUT_BYTES,
+          ...(signal === undefined
+            ? {}
+            : { signal }),
+        }
         let body = input.body
         if (input.replyToId !== undefined) {
           const parent = await runGithubGraphql(runtime(), githubReplyParentArgs(input.resource, input.replyToId), common)
           body = githubQuotedReply(parent, input)
           requireGithubCommentBody(body)
-        } else {
+        }
+        else {
           // The REST comment endpoint serves both kinds; verify the requested source kind first.
           // Repository READ permission is not a comment-write denial: GitHub decides that grant.
           const target = await fetchNode(input.resource, signal)
-          if (target.repository.isArchived === true) throw new ClueError('permission-denied', 'the GitHub repository is archived')
+          if (target.repository.isArchived === true)
+            throw new ClueError('permission-denied', 'the GitHub repository is archived')
         }
         const response = parseGithubJson(await runGithubCli(runtime(), [
-          'api', `repos/${input.resource.owner}/${input.resource.repo}/issues/${input.resource.number}/comments`,
-          '--hostname', input.resource.host, '--method', 'POST', '--input', '-',
-        ], { ...common, stdin: JSON.stringify({ body }) }))
-        return { ...githubCommentOf(response, true), ...(input.replyToId === undefined ? {} : { replyToId: input.replyToId, kind: 'reply' as const }) }
+          'api',
+          `repos/${input.resource.owner}/${input.resource.repo}/issues/${input.resource.number}/comments`,
+          '--hostname',
+          input.resource.host,
+          '--method',
+          'POST',
+          '--input',
+          '-',
+        ], {
+          ...common,
+          stdin: JSON.stringify({ body }),
+        }))
+        return {
+          ...githubCommentOf(response, true),
+          ...(input.replyToId === undefined
+            ? {}
+            : { replyToId: input.replyToId, kind: 'reply' as const }),
+        }
       })
     },
 
@@ -1061,14 +1358,22 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
           return { revision: fresh.revision, savedAt, snapshot: fresh }
         }
         const result = await runGithubCli(runtime(), editArgs(input.resource, {
-          ...(titleChanged ? { title } : {}),
-          ...(bodyChanged ? { body: input.body } : {}),
+          ...(titleChanged
+            ? { title }
+            : {}),
+          ...(bodyChanged
+            ? { body: input.body }
+            : {}),
         }), {
           cwd,
           timeoutMs: GITHUB_WRITE_TIMEOUT_MS,
           maxOutputBytes: GITHUB_READ_MAX_OUTPUT_BYTES,
-          ...(bodyChanged ? { stdin: input.body } : {}),
-          ...(signal === undefined ? {} : { signal }),
+          ...(bodyChanged
+            ? { stdin: input.body }
+            : {}),
+          ...(signal === undefined
+            ? {}
+            : { signal }),
         })
         if (result.exitCode !== 0 || result.stdoutTruncated) {
           throw mapGithubCliFailure(result)
@@ -1080,16 +1385,21 @@ export function createGithubGhClient(options: GithubGhOptions): GithubGhClient {
         let snapshot: GithubResourceSnapshot | undefined
         try {
           snapshot = await readResourceOnce(input.resource, signal)
-        } catch {
+        }
+        catch {
           snapshot = undefined
         }
         return {
-          ...(snapshot === undefined ? {} : { revision: snapshot.revision }),
+          ...(snapshot === undefined
+            ? {}
+            : { revision: snapshot.revision }),
           savedAt,
           // NEVER fall back to the PRE-write snapshot: it predates the edit
           // (and would advertise stale state/counts). Display info is optional,
           // so a failed post-save read simply omits it.
-          ...(snapshot === undefined ? {} : { snapshot }),
+          ...(snapshot === undefined
+            ? {}
+            : { snapshot }),
         }
       })
     },

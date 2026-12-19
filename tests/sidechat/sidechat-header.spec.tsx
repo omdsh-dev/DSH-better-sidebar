@@ -1,3 +1,4 @@
+import type { SidechatList, SidechatListRow } from '../../src/client/sidechat/sidechat-list.ts'
 /**
  * The plugin's actions beside the host Session title of an OFFICIAL side
  * conversation (see src/client/sidechat-header.tsx).
@@ -14,8 +15,8 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { registerSidechatComposerMenu } from '../../src/client/sidechat/SidechatHeader.tsx'
-import { sidechatChildrenOf, sidechatSiblingsOf, type SidechatList, type SidechatListRow } from '../../src/client/sidechat/sidechat-list.ts'
+import { registerSidechatComposerMenu } from '../../src/client/sidechat/sidechat-header.tsx'
+import { sidechatChildrenOf, sidechatSiblingsOf } from '../../src/client/sidechat/sidechat-list.ts'
 
 type List = SidechatList
 
@@ -23,36 +24,70 @@ type List = SidechatList
 function listOf(rows: Array<[id: string, origin: 'side' | 'subagent' | undefined, parentId?: string]>, projected?: Record<string, string[]>): List {
   const byId: Record<string, SidechatListRow> = {}
   for (const [id, origin, parentId] of rows) {
-    byId[id] = { id, displayTitle: id, ...(origin === undefined ? {} : { origin }), ...(parentId === undefined ? {} : { parentId }) }
+    byId[id] = {
+      id,
+      displayTitle: id,
+      ...(origin === undefined
+        ? {}
+        : { origin }),
+      ...(parentId === undefined
+        ? {}
+        : { parentId }),
+    }
   }
   return {
     byId,
-    ...(projected === undefined ? {} : {
-      projectionsBySession: Object.fromEntries(Object.entries(projected).map(([id, ids]) => [id, { values: { sideConversations: ids } }])),
-    }),
+    ...(projected === undefined
+      ? {}
+      : {
+          projectionsBySession: Object.fromEntries(Object.entries(projected).map(([id, ids]) => [
+            id,
+            {
+              values: { sideConversations: ids },
+            },
+          ])),
+        }),
   }
 }
 
 describe('side-conversation header actions', () => {
   it('lists the projected siblings of the source, excluding the open conversation', () => {
-    const list = listOf([['main', undefined], ['a', 'side', 'main'], ['b', 'side', 'main'], ['c', 'side', 'main']], {
+    const list = listOf([
+      ['main', undefined],
+      ['a', 'side', 'main'],
+      ['b', 'side', 'main'],
+      ['c', 'side', 'main'],
+    ], {
       main: ['a', 'b', 'c'],
     })
     expect(sidechatSiblingsOf(list, 'a', 'main').map(row => row.id)).toEqual(['b', 'c'])
   })
 
   it('falls back to the live rows before the projection loads', () => {
-    const list = listOf([['main', undefined], ['a', 'side', 'main'], ['b', 'side', 'main'], ['orphan', 'side', 'other']])
+    const list = listOf([
+      ['main', undefined],
+      ['a', 'side', 'main'],
+      ['b', 'side', 'main'],
+      ['orphan', 'side', 'other'],
+    ])
     expect(sidechatSiblingsOf(list, 'a', 'main').map(row => row.id)).toEqual(['b'])
   })
 
   it('lists every child for the hub, including the open one', () => {
-    const list = listOf([['main', undefined], ['a', 'side', 'main'], ['b', 'side', 'main']])
+    const list = listOf([
+      ['main', undefined],
+      ['a', 'side', 'main'],
+      ['b', 'side', 'main'],
+    ])
     expect(sidechatChildrenOf(list, 'main').map(row => row.id)).toEqual(['a', 'b'])
   })
 
   it('never offers a subagent child as a side conversation', () => {
-    const list = listOf([['main', undefined], ['a', 'side', 'main'], ['sub', 'subagent', 'main']])
+    const list = listOf([
+      ['main', undefined],
+      ['a', 'side', 'main'],
+      ['sub', 'subagent', 'main'],
+    ])
     expect(sidechatSiblingsOf(list, 'a', 'main').map(row => row.id)).toEqual([])
   })
 

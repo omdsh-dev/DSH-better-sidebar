@@ -1,3 +1,6 @@
+import type { SidebarSettingToggle } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Interactive tests for the settings popup's text/number/select rows: the
  * draft is local state committed on blur through the parent's onCommit; the
@@ -12,19 +15,18 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { FeatureSettingsRows } from '../../src/client/shell/side-card-section.tsx'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 setupReactAct()
-import type { SidebarSettingToggle } from '../../src/client/service.ts'
-import { FeatureSettingsRows } from '../../src/client/shell/SideCardSection.tsx'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 
-/** Type into an input and commit it via blur (React 18: input event +
+/**
+ * Type into an input and commit it via blur (React 18: input event +
  *  focusout). The native setter bypasses React's value tracker so the
- *  change is actually seen. */
+ *  change is actually seen.
+ */
 function typeAndBlur(input: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
   act(() => {
@@ -35,12 +37,14 @@ function typeAndBlur(input: HTMLInputElement, value: string): void {
 }
 
 const prefs = { ...SIDEBAR_PREFS_DEFAULTS }
-/** The row renderer reads `prefs[toggle.key]`, so a plugin-shaped fixture key
+/**
+ * The row renderer reads `prefs[toggle.key]`, so a plugin-shaped fixture key
  *  needs a widened copy (a fresh literal with an undeclared key fails
- *  excess-property checking). */
+ *  excess-property checking).
+ */
 const withPluginKey = (key: string, value: unknown): typeof prefs => ({ ...prefs, [key]: value })
 
-describe('FeatureSettingsRows typed rows (interactive)', () => {
+describe('featureSettingsRows typed rows (interactive)', () => {
   it('commits the raw text on blur and adopts the canonical return', () => {
     const commits: Array<[string, string]> = []
     const toggle: SidebarSettingToggle = {
@@ -59,7 +63,9 @@ describe('FeatureSettingsRows typed rows (interactive)', () => {
     }))
     const input = container.querySelector('input')!
     typeAndBlur(input, 'Monaco')
-    expect(commits).toEqual([['myPluginFontFamily', 'Monaco']])
+    expect(commits).toEqual([
+      ['myPluginFontFamily', 'Monaco'],
+    ])
     // The canonical return is adopted into the draft.
     expect(input.value).toBe('Monaco')
     unmount()
@@ -88,7 +94,9 @@ describe('FeatureSettingsRows typed rows (interactive)', () => {
     const input = container.querySelector('input')!
     // Above the declared max: the commit clamps to 120.
     typeAndBlur(input, '130')
-    expect(commits).toEqual([['myPluginRowPx', 120]])
+    expect(commits).toEqual([
+      ['myPluginRowPx', 120],
+    ])
     expect(input.value).toBe('120')
     unmount()
   })
@@ -117,7 +125,9 @@ describe('FeatureSettingsRows typed rows (interactive)', () => {
     }))
     const input = container.querySelector('input')!
     typeAndBlur(input, '')
-    expect(commits).toEqual([['myPluginRowPx', 0]])
+    expect(commits).toEqual([
+      ['myPluginRowPx', 0],
+    ])
     expect(input.value).toBe('0')
     unmount()
   })
@@ -165,18 +175,32 @@ describe('FeatureSettingsRows typed rows (interactive)', () => {
   })
 })
 
-/** Open one select row's dropdown: click the anchor, the Menu portals its
- *  list into document.body (role="menuitem" rows). */
+/**
+ * Open one select row's dropdown: click the anchor, the Menu portals its
+ *  list into document.body (role="menuitem" rows).
+ */
 function openSelect(container: HTMLDivElement): HTMLElement[] {
   const anchor = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!
   act(() => { anchor.click() })
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
 }
 
-describe('FeatureSettingsRows select rows (interactive)', () => {
+describe('featureSettingsRows select rows (interactive)', () => {
   const options: NonNullable<SidebarSettingToggle['options']> = [
-    { value: true, icon: (size: number) => createElement('i', { 'data-size': size }), title: () => 'Merged', desc: () => 'Docked tree' },
-    { value: false, icon: (size: number) => createElement('i', { 'data-size': size }), title: () => 'Split', desc: () => 'Two tabs' },
+    {
+      value: true,
+      icon: (size: number) => createElement('i', { 'data-size': size }),
+      title: () => 'Merged',
+      desc: () => 'Docked tree',
+    },
+    {
+      value: false,
+      icon: (size: number) => createElement('i', { 'data-size': size }),
+      title: () => 'Split',
+      desc: () => 'Two tabs',
+    },
   ]
 
   it('commits the picked option value and closes (iconed single select)', () => {
@@ -201,7 +225,9 @@ describe('FeatureSettingsRows select rows (interactive)', () => {
     // Big-icon cards: title + desc per option.
     expect(items.map(item => item.textContent)).toEqual(['MergedDocked tree', 'SplitTwo tabs'])
     act(() => { items[1]!.click() })
-    expect(commits).toEqual([['editorExplorer', false]])
+    expect(commits).toEqual([
+      ['editorExplorer', false],
+    ])
     // Single-pick closes the dropdown.
     expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(0)
     unmount()
@@ -210,9 +236,18 @@ describe('FeatureSettingsRows select rows (interactive)', () => {
   it('toggles membership and commits the picked values in options order (multi)', () => {
     const commits: Array<[string, unknown]> = []
     const plain: NonNullable<SidebarSettingToggle['options']> = [
-      { value: 'a', title: () => 'Alpha' },
-      { value: 'b', title: () => 'Beta' },
-      { value: 'c', title: () => 'Gamma' },
+      {
+        value: 'a',
+        title: () => 'Alpha',
+      },
+      {
+        value: 'b',
+        title: () => 'Beta',
+      },
+      {
+        value: 'c',
+        title: () => 'Gamma',
+      },
     ]
     const toggle: SidebarSettingToggle = {
       key: 'pluginKey',
@@ -234,21 +269,33 @@ describe('FeatureSettingsRows select rows (interactive)', () => {
     expect(items.map(item => item.textContent)).toEqual(['Alpha', 'Beta', 'Gamma'])
     // Deselect 'a' → ['c'] is normalized to options order… (['c'] here).
     act(() => { items[0]!.click() })
-    expect(commits).toEqual([['pluginKey', ['c']]])
+    expect(commits).toEqual([
+      [
+        'pluginKey',
+        ['c'],
+      ],
+    ])
     // The menu stays open under multi; re-render with the committed value.
     rerender(rows(['c']))
-    const again = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const again = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ]
     expect(again).toHaveLength(3)
     // Select 'b' → committed in OPTIONS order, not pick order.
     act(() => { again[1]!.click() })
-    expect(commits[1]).toEqual(['pluginKey', ['b', 'c']])
+    expect(commits[1]).toEqual([
+      'pluginKey',
+      ['b', 'c'],
+    ])
     unmount()
   })
 
   it('keeps numeric, boolean and string values distinct through the shared menu', () => {
     const commits: unknown[] = []
     const toggle: SidebarSettingToggle = {
-      key: 'scalarChoice', type: 'select', title: 'Scalar choice',
+      key: 'scalarChoice',
+      type: 'select',
+      title: 'Scalar choice',
       options: [
         { value: 1, title: 'Number one' },
         { value: '1', title: 'String one' },
@@ -257,7 +304,10 @@ describe('FeatureSettingsRows select rows (interactive)', () => {
       ],
     }
     const { container, unmount } = renderRoot(createElement(FeatureSettingsRows, {
-      toggles: [toggle], prefs, onToggle: () => {}, valueSource: () => 1,
+      toggles: [toggle],
+      prefs,
+      onToggle: () => {},
+      valueSource: () => 1,
       onSelectValue: (_toggle, next) => { commits.push(next) },
     }))
     for (const index of [1, 2, 3]) {

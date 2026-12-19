@@ -1,3 +1,9 @@
+import type { Root } from 'react-dom/client'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+
 /**
  * Tab-strip middle-click close tests. The press target is recorded on middle
  * mousedown (preventDefaulted to disarm Chrome's middle-click autoscroll)
@@ -12,16 +18,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 
+import { TabBar } from '../../src/client/shell/tab-bar.tsx'
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
 
-import { TabBar } from '../../src/client/shell/TabBar.tsx'
-import type { SidebarTab } from '../../src/client/shell/state.ts'
+setupReactAct()
 
 function mountBar(): {
   tab0: HTMLElement
@@ -51,7 +53,9 @@ function mountBar(): {
       onDropTab: () => {},
     }))
   })
-  const tabEls = [...container.querySelectorAll('[class*="tabList"] > [class*="tab"]')] as HTMLElement[]
+  const tabEls = [
+    ...container.querySelectorAll('[class*="tabList"] > [class*="tab"]'),
+  ] as HTMLElement[]
   expect(tabEls.length).toBe(2)
   // noUncheckedIndexedAccess: the length assertion above is the guard, but
   // the compiler still sees `HTMLElement | undefined` through indexing.
@@ -81,14 +85,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('TabBar middle-click close', () => {
+describe('tabBar middle-click close', () => {
   it('closes when the middle mouseup lands on the same tab', () => {
     const { tab0, onClose, unmount } = mountBar()
     try {
       mouse(tab0, 'mousedown', 1)
       mouse(tab0, 'mouseup', 1)
       expect(onClose).toHaveBeenCalledWith('t1')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -98,7 +103,8 @@ describe('TabBar middle-click close', () => {
     try {
       const event = mouse(tab0, 'mousedown', 1)
       expect(event.defaultPrevented).toBe(true)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -113,7 +119,8 @@ describe('TabBar middle-click close', () => {
       // A later middle mouseup over the tab (no new press) must NOT close.
       mouse(tab0, 'mouseup', 1)
       expect(onClose).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -124,7 +131,8 @@ describe('TabBar middle-click close', () => {
       mouse(tab0, 'mousedown', 1)
       mouse(tab1, 'mouseup', 1)
       expect(onClose).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -137,7 +145,8 @@ describe('TabBar middle-click close', () => {
       mouse(button, 'mousedown', 1)
       mouse(button, 'mouseup', 1)
       expect(onClose).toHaveBeenCalledWith('t1')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -150,7 +159,8 @@ describe('TabBar middle-click close', () => {
       expect(onClose).not.toHaveBeenCalled()
       mouse(tab0, 'click', 0)
       expect(onActivate).toHaveBeenCalledWith('t1')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -164,7 +174,8 @@ describe('TabBar middle-click close', () => {
     try {
       mouse(tab0, 'auxclick', 1)
       expect(onClose).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -177,7 +188,8 @@ describe('TabBar middle-click close', () => {
       expect(onClose).not.toHaveBeenCalled()
       mouse(tab0, 'mouseup', 1)
       expect(onClose).toHaveBeenCalledWith('t1')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

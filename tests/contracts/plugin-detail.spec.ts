@@ -10,7 +10,7 @@
  * directory, and standalone SVG assets (no scripts, external refs, or
  * `foreignObject`, which an `<img>` never executes).
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -21,7 +21,7 @@ const LOCALE_DIR = 'locale'
 const IMAGE = /!\[[^\]]*\]\(([^)\s]+)\)/g
 
 interface LocaleMeta {
-  meta?: { title?: unknown; description?: unknown; detail?: unknown }
+  meta?: { title?: unknown, description?: unknown, detail?: unknown }
 }
 
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as { files?: string[] }
@@ -29,8 +29,10 @@ const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
 /** Every locale document as `[filename, parsed]` pairs. */
 function locales(): Array<[string, LocaleMeta]> {
   const dir = resolve(ROOT, LOCALE_DIR)
-  return readdirSync(dir).filter(name => name.endsWith('.json')).sort()
-    .map(name => [name, JSON.parse(readFileSync(join(dir, name), 'utf8')) as LocaleMeta])
+  return readdirSync(dir).filter(name => name.endsWith('.json')).sort().map(name => [
+    name,
+    JSON.parse(readFileSync(join(dir, name), 'utf8')) as LocaleMeta,
+  ])
 }
 
 /** The package-relative detail path one locale declares, when it declares one. */
@@ -42,7 +44,9 @@ function detailOf(name: string, document: LocaleMeta): string {
 
 /** Image destinations written by one detail document. */
 function imagesOf(document: string): string[] {
-  return [...readFileSync(resolve(ROOT, document), 'utf8').matchAll(IMAGE)].map(match => match[1]!)
+  return [
+    ...readFileSync(resolve(ROOT, document), 'utf8').matchAll(IMAGE),
+  ].map(match => match[1]!)
 }
 
 describe('plugin detail documents', () => {
@@ -81,7 +85,8 @@ describe('plugin detail documents', () => {
       const detail = detailOf(name, document)
       for (const destination of imagesOf(detail)) {
         const image = posix.normalize(posix.join(posix.dirname(detail), destination))
-        if (seen.has(image)) continue
+        if (seen.has(image))
+          continue
         seen.add(image)
         const svg = readFileSync(resolve(ROOT, image), 'utf8')
         expect(svg, `${image} root element`).toMatch(/^<svg[\s>]/u)

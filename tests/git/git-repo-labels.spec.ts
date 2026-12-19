@@ -29,7 +29,9 @@ describe('buildRepositoryLabels', () => {
 
   it('treats double-leading slashes as POSIX when the known base is POSIX', () => {
     const roots = ['//work/project/repo']
-    expect(buildRepositoryLabels(roots, '/work')).toEqual([{ root: roots[0], label: 'repo (project)' }])
+    expect(buildRepositoryLabels(roots, '/work')).toEqual([
+      { root: roots[0], label: 'repo (project)' },
+    ])
   })
 
   it('treats a Windows-looking namespace as POSIX on a POSIX host', () => {
@@ -74,8 +76,18 @@ describe('buildRepositoryLabels', () => {
   })
 
   it('does not case-fold POSIX containment or POSIX distinct names', () => {
-    expect(labels(['/work/Team/repo', '/Work/Team/other', '/work/foo', '/work/Foo'], '/work'))
-      .toEqual(['repo (Team)', 'other (Team)', 'foo', 'Foo'])
+    expect(labels([
+      '/work/Team/repo',
+      '/Work/Team/other',
+      '/work/foo',
+      '/work/Foo',
+    ], '/work'))
+      .toEqual([
+        'repo (Team)',
+        'other (Team)',
+        'foo',
+        'Foo',
+      ])
   })
 
   it('shows short parent context outside a known base, but short names when the base is unavailable', () => {
@@ -201,7 +213,8 @@ describe('buildRepositoryLabels', () => {
   it('does not invent distinct identities for duplicate identical input roots', () => {
     const root = '/workspace/app'
     expect(buildRepositoryLabels([root, root], '/workspace')).toEqual([
-      { root, label: 'app' }, { root, label: 'app' },
+      { root, label: 'app' },
+      { root, label: 'app' },
     ])
   })
 
@@ -215,7 +228,7 @@ describe('buildRepositoryLabels', () => {
   })
 
   it('does not build ancestor suffixes for unique names', () => {
-    const base = '/' + Array.from({ length: 200 }, (_, i) => `d${i}`).join('/')
+    const base = `/${Array.from({ length: 200 }, (_, i) => `d${i}`).join('/')}`
     const roots = Array.from({ length: 100 }, (_, i) => `${base}/repo-${i}`)
     const originalJoin = Array.prototype.join
     let calls = 0
@@ -226,7 +239,8 @@ describe('buildRepositoryLabels', () => {
     let rows: ReturnType<typeof buildRepositoryLabels>
     try {
       rows = buildRepositoryLabels(roots, base)
-    } finally {
+    }
+    finally {
       Array.prototype.join = originalJoin
     }
     expect(rows).toHaveLength(100)

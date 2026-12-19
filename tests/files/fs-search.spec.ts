@@ -1,3 +1,7 @@
+import type { EngineProbe } from '../../src/host/fs/search-engines.ts'
+import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
+import { join, resolve as resolvePath } from 'node:path'
 /**
  * fs-search: the host's recursive file search behind the editor side panel's
  * search box. Name queries match case-insensitive name substrings, reported
@@ -14,12 +18,8 @@
  * cases below inject fake engines so no machine binary is required.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
-import { join, resolve as resolvePath } from 'node:path'
 import { compileExcludePatterns } from '../../src/host/fs/exclude-patterns.ts'
 import { searchFiles, searchFilesPlain } from '../../src/host/fs/fs-search.ts'
-import type { EngineProbe } from '../../src/host/fs/search-engines.ts'
 import { resetEngines, setEngineHooks } from '../../src/host/fs/search-engines.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -32,9 +32,11 @@ const canSymlink = (() => {
   try {
     symlinkSync('target', join(dir, 'link'))
     return true
-  } catch {
+  }
+  catch {
     return false
-  } finally {
+  }
+  finally {
     removeTree(dir)
   }
 })()
@@ -50,9 +52,11 @@ const canBackslashName = (() => {
   try {
     writeFileSync(join(dir, 'back\\slash.ts'), 'x')
     return true
-  } catch {
+  }
+  catch {
     return false
-  } finally {
+  }
+  finally {
     removeTree(dir)
   }
 })()
@@ -81,7 +85,9 @@ describe('fs-search', () => {
   // below with injected engines. This hook keeps any accidental probe out of
   // these cases (CI has no fd, real machines may).
   beforeEach(() => {
-    setEngineHooks({ prober: async () => [] })
+    setEngineHooks({
+      prober: async () => [],
+    })
   })
 
   afterEach(() => {
@@ -92,7 +98,11 @@ describe('fs-search', () => {
     const dir = makeFixture()
     try {
       const result = await searchFilesPlain(dir, 'util')
-      expect(result).toEqual({ matches: ['src/util.ts'], dirs: [], truncated: false })
+      expect(result).toEqual({
+        matches: ['src/util.ts'],
+        dirs: [],
+        truncated: false,
+      })
       // A multi-level match list is sorted and relative (never absolute).
       const md = await searchFilesPlain(dir, '.md')
       expect(md.truncated).toBe(false)
@@ -101,7 +111,8 @@ describe('fs-search', () => {
         expect(match.startsWith(dir)).toBe(false)
         expect(match).not.toContain('\\')
       }
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -116,9 +127,14 @@ describe('fs-search', () => {
       expect(dirHit.matches).toEqual(['src'])
       // …and they are reported as directories, so the list navigates the tree
       // instead of opening one as a file (`fs.read` refuses a directory).
-      expect(dirHit).toEqual({ matches: ['src'], dirs: ['src'], truncated: false })
+      expect(dirHit).toEqual({
+        matches: ['src'],
+        dirs: ['src'],
+        truncated: false,
+      })
       expect((await searchFilesPlain(dir, 'util')).dirs).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -130,7 +146,8 @@ describe('fs-search', () => {
       expect((await searchFilesPlain(dir, 'readme')).matches).toEqual(['README.md'])
       expect((await searchFilesPlain(dir, 'config')).matches).toEqual([])
       expect((await searchFilesPlain(dir, '.git')).matches).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -146,7 +163,8 @@ describe('fs-search', () => {
       writeFileSync(join(dir, 'util.ts'), 'code')
       expect(await searchFilesPlain(dir, '.git')).toEqual({ matches: [], dirs: [], truncated: false })
       expect((await searchFilesPlain(dir, 'util')).matches).toEqual(['util.ts'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -170,7 +188,8 @@ describe('fs-search', () => {
       expect((await searchFiles(dir, 'index')).matches)
         .toEqual(['src/index.ts', 'third_party/index.ts', 'third_party/pkg/index.ts'])
       expect((await searchFiles(dir, 'third_party')).dirs).toEqual(['third_party'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -191,7 +210,8 @@ describe('fs-search', () => {
       expect((await searchFilesPlain(dir, 'app.ts')).matches).toEqual(['web/app.ts'])
       expect((await searchFilesPlain(dir, 'node_modules')).matches).toEqual([])
       expect((await searchFilesPlain(dir, 'dist')).matches).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -204,7 +224,14 @@ describe('fs-search', () => {
   it('never descends into worktree forests or language environment dirs', async () => {
     const dir = makeFixture()
     try {
-      for (const noise of ['.worktrees', '.worktree', 'target', 'venv', '.venv', '__pycache__']) {
+      for (const noise of [
+        '.worktrees',
+        '.worktree',
+        'target',
+        'venv',
+        '.venv',
+        '__pycache__',
+      ]) {
         mkdirSync(join(dir, noise, 'pkg'), { recursive: true })
         writeFileSync(join(dir, noise, 'pkg', 'guide.md'), 'noise')
       }
@@ -212,7 +239,8 @@ describe('fs-search', () => {
       expect((await searchFilesPlain(dir, 'worktrees')).matches).toEqual([])
       expect((await searchFilesPlain(dir, 'target')).matches).toEqual([])
       expect((await searchFilesPlain(dir, 'venv')).matches).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -227,8 +255,16 @@ describe('fs-search', () => {
       mkdirSync(join(dir, 'deep', 'records'), { recursive: true })
       writeFileSync(join(dir, 'deep', 'records', 'exp1.txt'), 'x')
       // Fragment at depth, plus a root-anchored fragment against the fixture.
-      expect(await searchFilesPlain(dir, 'records/exp1')).toEqual({ matches: ['deep/records/exp1.txt'], dirs: [], truncated: false })
-      expect(await searchFilesPlain(dir, 'docs/guide')).toEqual({ matches: ['docs/guide.md'], dirs: [], truncated: false })
+      expect(await searchFilesPlain(dir, 'records/exp1')).toEqual({
+        matches: ['deep/records/exp1.txt'],
+        dirs: [],
+        truncated: false,
+      })
+      expect(await searchFilesPlain(dir, 'docs/guide')).toEqual({
+        matches: ['docs/guide.md'],
+        dirs: [],
+        truncated: false,
+      })
       expect((await searchFilesPlain(dir, 'RECORDS/EXP1')).matches).toEqual(['deep/records/exp1.txt'])
       // A fragment can hit a DIRECTORY by its path; the dirs split survives.
       expect(await searchFilesPlain(dir, 'deep/records')).toEqual({
@@ -240,7 +276,8 @@ describe('fs-search', () => {
       mkdirSync(join(dir, 'node_modules', 'records'), { recursive: true })
       writeFileSync(join(dir, 'node_modules', 'records', 'exp1.txt'), 'dep')
       expect((await searchFilesPlain(dir, 'records/exp1')).matches).toEqual(['deep/records/exp1.txt'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -256,7 +293,8 @@ describe('fs-search', () => {
       writeFileSync(join(dir, 'plain.ts'), 'x')
       expect((await searchFilesPlain(dir, 'back\\slash')).matches).toEqual(['back\\slash.ts'])
       expect((await searchFilesPlain(dir, 'slash')).matches).toEqual(['back\\slash.ts'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -266,7 +304,8 @@ describe('fs-search', () => {
     try {
       expect(await searchFilesPlain(dir, '')).toEqual({ matches: [], dirs: [], truncated: false })
       expect(await searchFilesPlain(dir, '   ')).toEqual({ matches: [], dirs: [], truncated: false })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -279,8 +318,13 @@ describe('fs-search', () => {
       symlinkSync(dir, join(dir, 'loop'))
       symlinkSync(join(dir, 'src'), join(dir, 'src-link'))
       const result = await searchFilesPlain(dir, 'util')
-      expect(result).toEqual({ matches: ['src/util.ts'], dirs: [], truncated: false })
-    } finally {
+      expect(result).toEqual({
+        matches: ['src/util.ts'],
+        dirs: [],
+        truncated: false,
+      })
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -292,12 +336,25 @@ describe('fs-search', () => {
       symlinkSync(join(dir, 'README.md'), join(dir, 'readme-link.md'))
       // `fs.read` stats through the link, so a link to a directory must be
       // reported as a directory row too; a link to a file stays a file hit.
-      expect(await searchFilesPlain(dir, 'src-link')).toEqual({ matches: ['src-link'], dirs: ['src-link'], truncated: false })
-      expect(await searchFilesPlain(dir, 'readme-link')).toEqual({ matches: ['readme-link.md'], dirs: [], truncated: false })
+      expect(await searchFilesPlain(dir, 'src-link')).toEqual({
+        matches: ['src-link'],
+        dirs: ['src-link'],
+        truncated: false,
+      })
+      expect(await searchFilesPlain(dir, 'readme-link')).toEqual({
+        matches: ['readme-link.md'],
+        dirs: [],
+        truncated: false,
+      })
       // A dangling link cannot be classified, so it stays a plain entry.
       symlinkSync(join(dir, 'gone'), join(dir, 'dangling-link'))
-      expect(await searchFilesPlain(dir, 'dangling-link')).toEqual({ matches: ['dangling-link'], dirs: [], truncated: false })
-    } finally {
+      expect(await searchFilesPlain(dir, 'dangling-link')).toEqual({
+        matches: ['dangling-link'],
+        dirs: [],
+        truncated: false,
+      })
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -311,7 +368,8 @@ describe('fs-search', () => {
       const result = await searchFilesPlain(dir, 'match', { maxMatches: 2 })
       expect(result.truncated).toBe(true)
       expect(result.matches.length).toBe(2)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -326,7 +384,8 @@ describe('fs-search', () => {
       const result = await searchFilesPlain(dir, 'nomatch', { maxVisited: 3 })
       expect(result.truncated).toBe(true)
       expect(result.matches).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -336,7 +395,8 @@ describe('fs-search', () => {
     try {
       const missing = join(dir, 'does-not-exist')
       expect(await searchFilesPlain(missing, 'x')).toEqual({ matches: [], dirs: [], truncated: false })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -350,7 +410,8 @@ describe('fs-search', () => {
       const failure = await searchFilesPlain(dir, 'readme').catch((error: unknown) => error)
       expect(failure).toMatchObject({ code: 'fs-error' })
       expect(['EACCES', 'EPERM']).toContain((failure as { cause?: { code?: string } }).cause?.code)
-    } finally {
+    }
+    finally {
       chmodSync(dir, 0o700)
       removeTree(dir)
     }
@@ -371,7 +432,11 @@ describe('fs-search dispatch', () => {
       runner: async (_probe, _root, query) => {
         expect(query).toBe('util')
         // The engine contract already carries the dirs split.
-        return { paths: ['src/util.ts', 'README.md'], dirs: [], truncated: false }
+        return {
+          paths: ['src/util.ts', 'README.md'],
+          dirs: [],
+          truncated: false,
+        }
       },
     })
     expect(await searchFiles('/workspace', 'util')).toEqual({
@@ -402,7 +467,11 @@ describe('fs-search dispatch', () => {
   it('forwards directory hits so the client navigates instead of opening them', async () => {
     setEngineHooks({
       prober: async () => [fakeFd],
-      runner: async () => ({ paths: ['src', 'src/util.ts'], dirs: ['src'], truncated: false }),
+      runner: async () => ({
+        paths: ['src', 'src/util.ts'],
+        dirs: ['src'],
+        truncated: false,
+      }),
     })
     expect(await searchFiles('/workspace', 'util')).toEqual({
       matches: ['src', 'src/util.ts'],
@@ -433,16 +502,29 @@ describe('fs-search dispatch', () => {
       let probed = false
       setEngineHooks({
         prober: async () => { probed = true; return [fakeFd] },
-        runner: async () => ({ paths: ['engine-would-return-this'], dirs: [], truncated: false }),
+        runner: async () => ({
+          paths: ['engine-would-return-this'],
+          dirs: [],
+          truncated: false,
+        }),
       })
       const target = join(dir, 'src', 'util.ts')
-      expect(await searchFiles(dir, target)).toEqual({ matches: [target], dirs: [], truncated: false })
+      expect(await searchFiles(dir, target)).toEqual({
+        matches: [target],
+        dirs: [],
+        truncated: false,
+      })
       // A directory target is reported through the #801 contract: the row
       // navigates the tree instead of being opened as a file.
       const folder = join(dir, 'src')
-      expect(await searchFiles(dir, folder)).toEqual({ matches: [folder], dirs: [folder], truncated: false })
+      expect(await searchFiles(dir, folder)).toEqual({
+        matches: [folder],
+        dirs: [folder],
+        truncated: false,
+      })
       expect(probed).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -453,14 +535,19 @@ describe('fs-search dispatch', () => {
       let probed = false
       setEngineHooks({
         prober: async () => { probed = true; return [fakeFd] },
-        runner: async () => ({ paths: ['engine-would-return-this'], dirs: [], truncated: false }),
+        runner: async () => ({
+          paths: ['engine-would-return-this'],
+          dirs: [],
+          truncated: false,
+        }),
       })
       // maxVisited: 1 pins immediacy: a fall-through to any walk would abort
       // the traversal at the first entry and answer truncated:true, so
       // truncated:false proves the miss was answered without walking.
       expect(await searchFiles(dir, join(dir, 'gone.md'), { maxVisited: 1 })).toEqual({ matches: [], dirs: [], truncated: false })
       expect(probed).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -480,30 +567,53 @@ describe('fs-search dispatch', () => {
       writeFileSync(join(dir, 'src', 'util.ts'), 'code')
       mkdirSync(join(parent, 'sibling'), { recursive: true })
       writeFileSync(join(parent, 'sibling', 'note.md'), 'doc')
-      setEngineHooks({ prober: async () => [] })
+      setEngineHooks({
+        prober: async () => [],
+      })
 
       // Trailing separators (directory and file spellings) resolve away.
       expect(await searchFiles(dir, `${join(dir, 'src')}/`)).toEqual({
-        matches: [join(dir, 'src')], dirs: [join(dir, 'src')], truncated: false,
+        matches: [
+          join(dir, 'src'),
+        ],
+        dirs: [
+          join(dir, 'src'),
+        ],
+        truncated: false,
       })
       expect(await searchFiles(dir, `${join(dir, 'src', 'util.ts')}/`)).toEqual({
-        matches: [join(dir, 'src', 'util.ts')], dirs: [], truncated: false,
+        matches: [
+          join(dir, 'src', 'util.ts'),
+        ],
+        dirs: [],
+        truncated: false,
       })
       // Dot-anchored spellings resolve against the session cwd…
       expect(await searchFiles(dir, './src/util.ts')).toEqual({
-        matches: [join(dir, 'src', 'util.ts')], dirs: [], truncated: false,
+        matches: [
+          join(dir, 'src', 'util.ts'),
+        ],
+        dirs: [],
+        truncated: false,
       })
       // …including one level up, which lands outside the cwd — the same
       // reach the workspace fence removal granted every fs route.
       expect(await searchFiles(dir, '../sibling/note.md')).toEqual({
-        matches: [join(parent, 'sibling', 'note.md')], dirs: [], truncated: false,
+        matches: [
+          join(parent, 'sibling', 'note.md'),
+        ],
+        dirs: [],
+        truncated: false,
       })
       // `~` expands to the home directory (the resolution primitive's own
       // #713 behavior); the hit is the resolved home path.
-      expect((await searchFiles(dir, '~')).dirs).toEqual([resolvePath(homedir())])
+      expect((await searchFiles(dir, '~')).dirs).toEqual([
+        resolvePath(homedir()),
+      ])
       // A missing `~`-anchored target is the same immediate empty.
       expect(await searchFiles(dir, '~/dsh-sidebar-no-such-entry')).toEqual({ matches: [], dirs: [], truncated: false })
-    } finally {
+    }
+    finally {
       removeTree(parent)
     }
   })
@@ -531,11 +641,14 @@ describe('fs-search dispatch', () => {
       // probe result is process-cached, so the hook swap needs a reset
       // before the engine-less prober takes effect.
       resetEngines()
-      setEngineHooks({ prober: async () => [] })
+      setEngineHooks({
+        prober: async () => [],
+      })
       expect((await searchFiles(dir, 'util.ts~')).matches).toEqual(['util.ts~'])
       expect((await searchFiles(dir, '~$lock')).matches).toEqual(['~$lock.docx'])
       expect((await searchFiles(dir, '.env')).matches).toEqual(['.env'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -550,11 +663,16 @@ describe('fs-search dispatch', () => {
       let probed = false
       setEngineHooks({
         prober: async () => { probed = true; return [fakeFd] },
-        runner: async () => ({ paths: ['engine-would-return-this'], dirs: [], truncated: false }),
+        runner: async () => ({
+          paths: ['engine-would-return-this'],
+          dirs: [],
+          truncated: false,
+        }),
       })
       expect((await searchFiles(dir, 'docs/guide')).matches).toEqual(['docs/guide.md'])
       expect(probed).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -570,11 +688,16 @@ describe('fs-search dispatch', () => {
       let probed = false
       setEngineHooks({
         prober: async () => { probed = true; return [fakeFd] },
-        runner: async () => ({ paths: ['back\\slash.ts'], dirs: [], truncated: false }),
+        runner: async () => ({
+          paths: ['back\\slash.ts'],
+          dirs: [],
+          truncated: false,
+        }),
       })
       expect((await searchFiles(dir, 'back\\slash')).matches).toEqual(['back\\slash.ts'])
       expect(probed).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -590,11 +713,16 @@ describe('fs-search dispatch', () => {
       let probed = false
       setEngineHooks({
         prober: async () => { probed = true; return [fakeFd] },
-        runner: async () => ({ paths: ['.\\notes.md'], dirs: [], truncated: false }),
+        runner: async () => ({
+          paths: ['.\\notes.md'],
+          dirs: [],
+          truncated: false,
+        }),
       })
       expect((await searchFiles(dir, '.\\notes')).matches).toEqual(['.\\notes.md'])
       expect(probed).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -602,7 +730,11 @@ describe('fs-search dispatch', () => {
   it('reports truncation when the caller drops the extra match from a complete engine result', async () => {
     setEngineHooks({
       prober: async () => [fakeFd],
-      runner: async () => ({ paths: ['a', 'b', 'c'], dirs: [], truncated: false }),
+      runner: async () => ({
+        paths: ['a', 'b', 'c'],
+        dirs: [],
+        truncated: false,
+      }),
     })
     expect(await searchFiles('/workspace', 'x', { maxMatches: 2 })).toEqual({
       matches: ['a', 'b'],
@@ -618,7 +750,11 @@ describe('fs-search dispatch', () => {
   it('never reports a directory that the match slice dropped', async () => {
     setEngineHooks({
       prober: async () => [fakeFd],
-      runner: async () => ({ paths: ['a-dir', 'a-file', 'b'], dirs: ['a-dir', 'b'], truncated: true }),
+      runner: async () => ({
+        paths: ['a-dir', 'a-file', 'b'],
+        dirs: ['a-dir', 'b'],
+        truncated: true,
+      }),
     })
     expect(await searchFiles('/workspace', 'x', { maxMatches: 2 })).toEqual({
       matches: ['a-dir', 'a-file'],
@@ -636,7 +772,12 @@ describe('fs-search dispatch', () => {
     setEngineHooks({
       prober: async () => [fakeFd],
       runner: async () => ({
-        paths: ['src/index.ts', 'third_party/index.ts', 'third_party/pkg/index.ts', 'debug.log'],
+        paths: [
+          'src/index.ts',
+          'third_party/index.ts',
+          'third_party/pkg/index.ts',
+          'debug.log',
+        ],
         dirs: ['third_party'],
         truncated: false,
       }),
@@ -649,7 +790,12 @@ describe('fs-search dispatch', () => {
     })
     // Without the probe the engine listing passes through untouched.
     expect((await searchFiles('/workspace', 'index')).matches)
-      .toEqual(['debug.log', 'src/index.ts', 'third_party/index.ts', 'third_party/pkg/index.ts'])
+      .toEqual([
+        'debug.log',
+        'src/index.ts',
+        'third_party/index.ts',
+        'third_party/pkg/index.ts',
+      ])
   })
 
   it('falls back to the plain walk when the engine fails at runtime', async () => {
@@ -659,16 +805,25 @@ describe('fs-search dispatch', () => {
         prober: async () => [fakeFd],
         runner: async () => { throw new Error('engine exploded') },
       })
-      expect(await searchFiles(dir, 'util')).toEqual({ matches: ['src/util.ts'], dirs: [], truncated: false })
+      expect(await searchFiles(dir, 'util')).toEqual({
+        matches: ['src/util.ts'],
+        dirs: [],
+        truncated: false,
+      })
       // A single failure must NOT disable the engine: the next search retries
       // it instead of permanently degrading to the slow walk.
       let attempts = 0
       setEngineHooks({
         runner: async () => { attempts += 1; throw new Error('engine exploded again') },
       })
-      expect(await searchFiles(dir, 'util')).toEqual({ matches: ['src/util.ts'], dirs: [], truncated: false })
+      expect(await searchFiles(dir, 'util')).toEqual({
+        matches: ['src/util.ts'],
+        dirs: [],
+        truncated: false,
+      })
       expect(attempts).toBe(1)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -676,9 +831,16 @@ describe('fs-search dispatch', () => {
   it('uses the plain walk when no engine is probed', async () => {
     const dir = makeFixture()
     try {
-      setEngineHooks({ prober: async () => [] })
-      expect(await searchFiles(dir, 'util')).toEqual({ matches: ['src/util.ts'], dirs: [], truncated: false })
-    } finally {
+      setEngineHooks({
+        prober: async () => [],
+      })
+      expect(await searchFiles(dir, 'util')).toEqual({
+        matches: ['src/util.ts'],
+        dirs: [],
+        truncated: false,
+      })
+    }
+    finally {
       removeTree(dir)
     }
   })

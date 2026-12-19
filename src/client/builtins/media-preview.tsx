@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import type { FileViewerProps } from '../service.ts'
 /**
  * Inline media preview — the pane behind an opened `.mp4` (or `.mp3`).
  *
@@ -17,15 +19,22 @@
  * whole UI IS its transport, while a video needs the stage for the picture.
  */
 import { useState } from 'react'
-import type { ReactNode } from 'react'
-import { downloadUrl } from '../shell/api.ts'
-import type { FileViewerProps } from '../service.ts'
-import { t } from '../locales/index.ts'
-import { DownloadLink, FallbackPane } from '../ui/index.ts'
 import css from '../editor/preview.module.css'
+import { t } from '../locales/index.ts'
+import { downloadUrl } from '../shell/api.ts'
+import { DownloadLink, FallbackPane } from '../ui/index.ts'
 
 /** Extensions rendered with an `<audio>` transport instead of a video stage. */
-export const AUDIO_EXTS: readonly string[] = ['mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus']
+export const AUDIO_EXTS: readonly string[] = [
+  'mp3',
+  'm4a',
+  'aac',
+  'wav',
+  'flac',
+  'ogg',
+  'oga',
+  'opus',
+]
 
 /** Lowercase extension without its dot; `''` for a path that carries none. */
 function extOf(path: string): string {

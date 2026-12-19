@@ -112,5 +112,10 @@ export const DEFAULT_FEISHU_LABELS: FeishuClientLabels = {
 
 /** Merge caller overrides over the defaults. */
 export function resolveFeishuLabels(overrides?: Partial<FeishuClientLabels>): FeishuClientLabels {
-  return overrides === undefined ? DEFAULT_FEISHU_LABELS : { ...DEFAULT_FEISHU_LABELS, ...overrides }
+  return overrides === undefined
+    ? DEFAULT_FEISHU_LABELS
+    : {
+        ...DEFAULT_FEISHU_LABELS,
+        ...overrides,
+      }
 }

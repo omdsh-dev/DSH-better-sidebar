@@ -14,16 +14,16 @@
 
 /** The slice of xterm the handler reads and drives. */
 export interface TerminalClipboardTarget {
-  hasSelection(): boolean
-  getSelection(): string
-  clearSelection(): void
-  paste(data: string): void
+  hasSelection: () => boolean
+  getSelection: () => string
+  clearSelection: () => void
+  paste: (data: string) => void
 }
 
 /** The slice of `navigator.clipboard` the handler uses. */
 export interface TerminalClipboardFace {
-  writeText(text: string): Promise<void>
-  readText(): Promise<string>
+  writeText: (text: string) => Promise<void>
+  readText: () => Promise<string>
 }
 
 /**
@@ -37,24 +37,31 @@ export function terminalClipboardKey(
   terminal: TerminalClipboardTarget,
   clipboard: TerminalClipboardFace | undefined,
 ): boolean {
-  if (event.type !== 'keydown') return true
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return true
+  if (event.type !== 'keydown')
+    return true
+  if (!(event.ctrlKey || event.metaKey) || event.altKey)
+    return true
   const key = event.key.toLowerCase()
   if (key === 'c') {
     // No selection means the user wants the shell's interrupt, not a copy.
-    if (!terminal.hasSelection()) return true
+    if (!terminal.hasSelection())
+      return true
     const text = terminal.getSelection()
-    if (text === '') return true
-    if (clipboard === undefined) return true
+    if (text === '')
+      return true
+    if (clipboard === undefined)
+      return true
     event.preventDefault()
     void clipboard.writeText(text).then(() => { terminal.clearSelection() }).catch(() => {})
     return false
   }
   if (key === 'v') {
-    if (clipboard === undefined) return true
+    if (clipboard === undefined)
+      return true
     event.preventDefault()
     void clipboard.readText().then((text) => {
-      if (text !== '') terminal.paste(text)
+      if (text !== '')
+        terminal.paste(text)
     }).catch(() => {})
     return false
   }

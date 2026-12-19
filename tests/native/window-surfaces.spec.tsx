@@ -1,12 +1,13 @@
+import type { WindowHostController } from '../../src/client/windows/types.ts'
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement, useEffect, useState } from 'react'
+import { act } from 'react-dom/test-utils'
 /** Public retained window surface: docking moves the SAME live DOM and keeps draft, scroll, stack and session. */
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { createElement, useEffect, useState } from 'react'
-import { act } from 'react-dom/test-utils'
 import { createWindowHost } from '../../src/client/windows/host.ts'
-import { WindowHost } from '../../src/client/windows/WindowHost.tsx'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
-import type { WindowHostController } from '../../src/client/windows/types.ts'
+import { WindowHost } from '../../src/client/windows/window-host.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 let view: RenderedRoot | undefined
@@ -18,18 +19,37 @@ it('moves live content between floating and original-session sidebar without rem
   const open = vi.fn()
   const focus = vi.fn()
   const close = vi.fn()
-  host = createWindowHost({ viewport: () => ({ width: 1000, height: 800 }), sessionId: () => session })
+  host = createWindowHost({
+    viewport: () => ({ width: 1000, height: 800 }),
+    sessionId: () => session,
+  })
   host.attachSidebar({ open, focus, close })
   const mounted = vi.fn()
   const unmounted = vi.fn()
   function Draft() {
     const [text, setText] = useState('')
     useEffect(() => { mounted(); return unmounted }, [])
-    return createElement('textarea', { 'data-draft': '', value: text, onChange: event => setText((event.currentTarget as HTMLTextAreaElement).value) })
+    return createElement('textarea', {
+      'data-draft': '',
+      'value': text,
+      'onChange': event => setText((event.currentTarget as HTMLTextAreaElement).value),
+    })
   }
   const guard = vi.fn(() => false)
-  const handle = host.open({ id: 'retained', title: 'Retained', content: createElement(Draft), dirty: true, onBeforeClose: guard })
-  view = renderRoot(createElement(WindowHost, { host, formats: { subscribe: () => () => {}, getFormatRenderer: () => undefined } }))
+  const handle = host.open({
+    id: 'retained',
+    title: 'Retained',
+    content: createElement(Draft),
+    dirty: true,
+    onBeforeClose: guard,
+  })
+  view = renderRoot(createElement(WindowHost, {
+    host,
+    formats: {
+      subscribe: () => () => {},
+      getFormatRenderer: () => undefined,
+    },
+  }))
   const input = document.querySelector<HTMLTextAreaElement>('[data-draft]')!
   input.value = 'unsaved'
   const body = document.querySelector<HTMLElement>('[data-window-body]')!
@@ -44,7 +64,12 @@ it('moves live content between floating and original-session sidebar without rem
   expect(sidebar.querySelector('[data-draft]')).toBe(input)
   expect(body.scrollTop).toBe(173)
   expect(input.value).toBe('unsaved')
-  expect(host.getSnapshot().windows[0]).toMatchObject({ surface: 'sidebar', dirty: true, sessionId: 'original', canGoBack: true })
+  expect(host.getSnapshot().windows[0]).toMatchObject({
+    surface: 'sidebar',
+    dirty: true,
+    sessionId: 'original',
+    canGoBack: true,
+  })
   act(() => { handle.float!() })
   expect(document.querySelector('[data-draft]')).toBe(input)
   expect(sidebar.contains(input)).toBe(false)
@@ -63,13 +88,30 @@ it('moves live content between floating and original-session sidebar without rem
   expect(unmounted).not.toHaveBeenCalled()
 })
 
-
 it('keeps transfer text before maximize and removes docked windows from floating Escape handling', async () => {
-  host = createWindowHost({ viewport: () => ({ width: 1000, height: 800 }), sessionId: () => 'original' })
-  host.attachSidebar({ open: () => {}, focus: () => {}, close: () => {} })
+  host = createWindowHost({
+    viewport: () => ({ width: 1000, height: 800 }),
+    sessionId: () => 'original',
+  })
+  host.attachSidebar({
+    open: () => {},
+    focus: () => {},
+    close: () => {},
+  })
   const guard = vi.fn(() => false)
-  const handle = host.open({ id: 'controls', title: 'Controls', content: 'body', onBeforeClose: guard })
-  view = renderRoot(createElement(WindowHost, { host, formats: { subscribe: () => () => {}, getFormatRenderer: () => undefined } }))
+  const handle = host.open({
+    id: 'controls',
+    title: 'Controls',
+    content: 'body',
+    onBeforeClose: guard,
+  })
+  view = renderRoot(createElement(WindowHost, {
+    host,
+    formats: {
+      subscribe: () => () => {},
+      getFormatRenderer: () => undefined,
+    },
+  }))
   const transfer = document.querySelector<HTMLButtonElement>('[data-window-dock]')!
   const maximize = document.querySelector<HTMLButtonElement>('[data-window-maximize]')!
   expect(transfer.textContent?.trim().length).toBeGreaterThan(0)
@@ -93,20 +135,38 @@ it('keeps transfer text before maximize and removes docked windows from floating
   expect(host.getSnapshot().windows).toHaveLength(1)
 })
 
-
 /** jsdom has no layout: model the browser-proven scroll reset at the real DOM mutation/reparent seams. */
 it('restores nested scroll after pre-layout frame changes and a delayed native destination without remounting', () => {
-  host = createWindowHost({ viewport: () => ({ width: 390, height: 844 }), sessionId: () => 'original' })
-  host.attachSidebar({ open: () => {}, focus: () => {}, close: () => {} })
+  host = createWindowHost({
+    viewport: () => ({ width: 390, height: 844 }),
+    sessionId: () => 'original',
+  })
+  host.attachSidebar({
+    open: () => {},
+    focus: () => {},
+    close: () => {},
+  })
   const mounts = vi.fn()
   const unmounts = vi.fn()
   function Body() {
     useEffect(() => { mounts(); return unmounts }, [])
-    return createElement('div', { 'data-retained-scroll': '', style: { overflow: 'auto' } },
-      createElement('textarea', { defaultValue: 'draft survives' }), createElement('div', null, 'long body'))
+    return createElement('div', {
+      'data-retained-scroll': '',
+      'style': { overflow: 'auto' },
+    }, createElement('textarea', { defaultValue: 'draft survives' }), createElement('div', null, 'long body'))
   }
-  const handle = host.open({ id: 'scroll-reset', title: 'Scroll reset', content: createElement(Body) })
-  view = renderRoot(createElement(WindowHost, { host, formats: { subscribe: () => () => {}, getFormatRenderer: () => undefined } }))
+  const handle = host.open({
+    id: 'scroll-reset',
+    title: 'Scroll reset',
+    content: createElement(Body),
+  })
+  view = renderRoot(createElement(WindowHost, {
+    host,
+    formats: {
+      subscribe: () => () => {},
+      getFormatRenderer: () => undefined,
+    },
+  }))
   const scroll = document.querySelector<HTMLElement>('[data-retained-scroll]')!
   const textarea = scroll.querySelector('textarea')!
   scroll.scrollTop = 140
@@ -120,20 +180,24 @@ it('restores nested scroll after pre-layout frame changes and a delayed native d
   // in the old WindowFrame layout effect (or its cleanup) would see zero.
   const setSpy = vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (this: Element, name, value) {
     setAttribute.call(this, name, value)
-    if (name === 'data-window-docked') resetScroll()
+    if (name === 'data-window-docked')
+      resetScroll()
   })
   const unsetSpy = vi.spyOn(Element.prototype, 'removeAttribute').mockImplementation(function (this: Element, name) {
     removeAttribute.call(this, name)
-    if (name === 'data-window-docked') resetScroll()
+    if (name === 'data-window-docked')
+      resetScroll()
   })
   const appendSpy = vi.spyOn(Element.prototype, 'append').mockImplementation(function (this: Element, ...nodes) {
     append.apply(this, nodes)
-    if (nodes.some(node => node instanceof Element && node.hasAttribute('data-window-surface-target'))) resetScroll()
+    if (nodes.some(node => node instanceof Element && node.hasAttribute('data-window-surface-target')))
+      resetScroll()
   })
   const removeSpy = vi.spyOn(Element.prototype, 'remove').mockImplementation(function (this: Element) {
     const retainedTarget = this.hasAttribute('data-window-surface-target')
     remove.call(this)
-    if (retainedTarget) resetScroll()
+    if (retainedTarget)
+      resetScroll()
   })
   try {
     act(() => { handle.dock!() })
@@ -151,18 +215,30 @@ it('restores nested scroll after pre-layout frame changes and a delayed native d
     expect(textarea.value).toBe('draft survives')
     expect(mounts).toHaveBeenCalledOnce()
     expect(unmounts).not.toHaveBeenCalled()
-  } finally {
+  }
+  finally {
     setSpy.mockRestore(); unsetSpy.mockRestore(); appendSpy.mockRestore(); removeSpy.mockRestore()
   }
 })
 
 it('restores the native destination while an async close decision still needs the live in-surface UI', async () => {
   const open = vi.fn()
-  host = createWindowHost({ sessionId: () => 'original' })
-  host.attachSidebar({ open, focus: () => {}, close: () => {} })
+  host = createWindowHost({
+    sessionId: () => 'original',
+  })
+  host.attachSidebar({
+    open,
+    focus: () => {},
+    close: () => {},
+  })
   let decide!: (allowed: boolean) => void
-  const pending = new Promise<boolean>(resolve => { decide = resolve })
-  const handle = host.open({ id: 'pending', title: 'Pending', content: 'save/discard/cancel', onBeforeClose: () => pending })
+  const pending = new Promise<boolean>((resolve) => { decide = resolve })
+  const handle = host.open({
+    id: 'pending',
+    title: 'Pending',
+    content: 'save/discard/cancel',
+    onBeforeClose: () => pending,
+  })
   handle.dock!()
   const closing = host.closeFromSidebar('pending', 'original')
   await Promise.resolve()
@@ -178,18 +254,39 @@ it('restores the native destination while an async close decision still needs th
 
 it('opens a surface:sidebar window docked, floats it without a sidebar or session, and never re-docks a live id', () => {
   const open = vi.fn()
-  host = createWindowHost({ sessionId: () => 'original' })
-  const unfloated = host.open({ id: 'early', title: 'Early', content: 'x', surface: 'sidebar' })
+  host = createWindowHost({
+    sessionId: () => 'original',
+  })
+  const unfloated = host.open({
+    id: 'early',
+    title: 'Early',
+    content: 'x',
+    surface: 'sidebar',
+  })
   expect(host.getSnapshot().windows[0]?.surface).toBe('floating')
   unfloated.close()
 
-  host.attachSidebar({ open, focus: () => {}, close: () => {} })
-  const handle = host.open({ id: 'docked', title: 'Docked', content: 'x', surface: 'sidebar' })
+  host.attachSidebar({
+    open,
+    focus: () => {},
+    close: () => {},
+  })
+  const handle = host.open({
+    id: 'docked',
+    title: 'Docked',
+    content: 'x',
+    surface: 'sidebar',
+  })
   expect(open).toHaveBeenCalledWith('docked', 'original', 'Docked')
   expect(host.getSnapshot().windows.find(window => window.id === 'docked')?.surface).toBe('sidebar')
 
   handle.float!()
-  host.open({ id: 'docked', title: 'Docked', content: 'x', surface: 'sidebar' })
+  host.open({
+    id: 'docked',
+    title: 'Docked',
+    content: 'x',
+    surface: 'sidebar',
+  })
   expect(host.getSnapshot().windows.find(window => window.id === 'docked')?.surface).toBe('floating')
   expect(open).toHaveBeenCalledTimes(1)
 

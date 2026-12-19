@@ -32,7 +32,7 @@ export type JsonPrimitive = string | number | boolean | null
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue }
 
 /** A JSON object (the shape every `locator` is built from). */
-export type JsonObject = { [key: string]: JsonValue }
+export interface JsonObject { [key: string]: JsonValue }
 
 /**
  * The source-owned stable address of one resource.
@@ -64,15 +64,32 @@ export type ClueResourceState = (typeof CLUE_RESOURCE_STATES)[number]
  * rollup and each individual check, so a reader never learns a second set of
  * words for the one job that failed.
  */
-export const CLUE_CHECK_STATES = ['success', 'failure', 'pending', 'expected', 'error'] as const
+export const CLUE_CHECK_STATES = [
+  'success',
+  'failure',
+  'pending',
+  'expected',
+  'error',
+] as const
 
 /** One normalized CI state (rollup or a single check). */
 export type ClueCheckState = (typeof CLUE_CHECK_STATES)[number]
 
-export const CLUE_CHECK_RUN_STATES = [...CLUE_CHECK_STATES, 'skipped', 'neutral', 'cancelled', 'unknown'] as const
+export const CLUE_CHECK_RUN_STATES = [
+  ...CLUE_CHECK_STATES,
+  'skipped',
+  'neutral',
+  'cancelled',
+  'unknown',
+] as const
 export type ClueCheckRunState = (typeof CLUE_CHECK_RUN_STATES)[number]
 
-export const CLUE_MERGE_STATES = ['ready', 'blocked', 'behind', 'unknown'] as const
+export const CLUE_MERGE_STATES = [
+  'ready',
+  'blocked',
+  'behind',
+  'unknown',
+] as const
 export type ClueMergeState = (typeof CLUE_MERGE_STATES)[number]
 
 /**
@@ -215,7 +232,7 @@ export interface ClueDiscussionPage {
   readonly complete: boolean
   /** This release captures full-resource discussions, excluding inline comments. */
   readonly coverage: 'document'
-  readonly error?: { readonly category: ClueErrorCategory; readonly message: string }
+  readonly error?: { readonly category: ClueErrorCategory, readonly message: string }
 }
 
 export interface ClueCommentsListParams extends CluesReadParams {
@@ -447,12 +464,12 @@ export interface ClueListResult {
 }
 
 /** A safe explanation when there is no automatic browse scope. */
-export type ClueDefaultScopeReason =
-  | 'workspace-unavailable'
-  | 'git-unavailable'
-  | 'no-github-remote'
-  | 'ambiguous-github-remotes'
-  | 'no-default'
+export type ClueDefaultScopeReason
+  = | 'workspace-unavailable'
+    | 'git-unavailable'
+    | 'no-github-remote'
+    | 'ambiguous-github-remotes'
+    | 'no-default'
 
 /** Read-only `clues.defaultScope`; no provider CLI, authorization or writes. */
 export interface ClueDefaultScopeResult {
@@ -598,9 +615,9 @@ export interface CluePin {
 }
 
 /** What a binding points at. */
-export type ClueBindingTarget =
-  | { readonly kind: 'clue'; readonly clueId: string }
-  | { readonly kind: 'pack'; readonly packId: string }
+export type ClueBindingTarget
+  = | { readonly kind: 'clue', readonly clueId: string }
+    | { readonly kind: 'pack', readonly packId: string }
 
 /** One automatic-reference binding of a workspace (not an access grant). */
 export interface ClueBinding {
@@ -670,8 +687,8 @@ export interface ClueFormatRendererProps {
   readonly document: ClueEditDocument | ClueReadResult
   readonly readOnly: boolean
   readonly saving: boolean
-  onChange(data: JsonValue): void
-  onSave?(): void
+  onChange: (data: JsonValue) => void
+  onSave?: () => void
 }
 
 /** One React renderer for a namespaced content format. */

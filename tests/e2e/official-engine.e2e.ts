@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page } from '@playwright/test'
 /**
  * Side conversations end to end, on a host that ALSO has the official plugin
  * installed (`@deepseek-ai/dsh-client-ui-sidechat`). The mount lane's scratch
@@ -19,10 +20,10 @@
  *    and keeps the side conversation's title.
  */
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host.ts'
 
 const WORKSPACE_PATH = join(tmpdir(), 'dsh-official-engine-workspace')
 
@@ -48,7 +49,7 @@ interface SessionRow {
   sessionId: string
   origin?: string
   parentSessionId?: string
-  projections?: { values?: { title?: string; sideConversations?: readonly string[] } }
+  projections?: { values?: { title?: string, sideConversations?: readonly string[] } }
 }
 
 /** The session rows the host lists right now. */
@@ -68,7 +69,10 @@ function stripTabs(page: Page) {
 }
 
 test('one click opens a side conversation; menu switches, saves, and closing keeps it', async ({ page }) => {
-  page.on('console', message => { if (message.type() === 'error') console.log('[page-console]', message.text()) })
+  page.on('console', (message) => {
+    if (message.type() === 'error')
+      console.log('[page-console]', message.text())
+  })
   await gotoPage(page, { session: seededSessionId })
   await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
   await dismissOnboarding(page)
@@ -117,13 +121,16 @@ test('one click opens a side conversation; menu switches, saves, and closing kee
   const children = (await listedSessions()).filter(row => row.origin === 'side' && row.parentSessionId === seededSessionId)
   const childId = children[0]?.sessionId
   expect(childId, 'the fork must be listed as a side conversation').toBeTruthy()
-  if (childId === undefined) throw new Error('no side conversation')
+  if (childId === undefined)
+    throw new Error('no side conversation')
   // The title projection lands a beat after the fork; wait for it before using
   // it as the selector label and as the saved-session title.
   await expect.poll(async () => {
     const rows = await listedSessions()
     const child = rows.find(row => row.sessionId === childId)
-    return child === undefined ? '' : titleOf(child)
+    return child === undefined
+      ? ''
+      : titleOf(child)
   }, { timeout: 15_000 }).not.toBe('')
   const childTitle = titleOf((await listedSessions()).find(row => row.sessionId === childId) ?? { sessionId: childId })
 
@@ -149,7 +156,6 @@ test('one click opens a side conversation; menu switches, saves, and closing kee
   expect(survivor, 'closing a tab must not delete the conversation').toBeTruthy()
   expect(survivor?.origin).toBe('side')
   expect(survivor?.parentSessionId).toBe(seededSessionId)
-
 })
 
 test('save as new session promotes the side conversation and keeps its title', async ({ page }) => {
@@ -163,12 +169,16 @@ test('save as new session promotes the side conversation and keeps its title', a
   await expect.poll(async () => {
     const rows = await listedSessions()
     const child = rows.filter(row => row.origin === 'side' && row.parentSessionId === seededSessionId).at(-1)
-    return child === undefined ? '' : titleOf(child)
+    return child === undefined
+      ? ''
+      : titleOf(child)
   }, { timeout: 30_000 }).not.toBe('')
   const newest = (await listedSessions())
     .filter(row => row.origin === 'side' && row.parentSessionId === seededSessionId)
     .at(-1)
-  const newestTitle = newest === undefined ? '' : titleOf(newest)
+  const newestTitle = newest === undefined
+    ? ''
+    : titleOf(newest)
   const before = await listedSessions()
   const ordinaryBefore = before.filter(row => row.origin === undefined).map(row => row.sessionId)
   await page.locator('[data-better-sidechat-quick-save]').click()
@@ -177,7 +187,9 @@ test('save as new session promotes the side conversation and keeps its title', a
   await expect.poll(async () => {
     const rows = await listedSessions()
     const saved = rows.find(row => row.origin === undefined && !ordinaryBefore.includes(row.sessionId))
-    return saved === undefined ? '' : titleOf(saved)
+    return saved === undefined
+      ? ''
+      : titleOf(saved)
   }, { timeout: 30_000 }).toBe(newestTitle)
 })
 
@@ -187,7 +199,7 @@ test('a clue operation delivered to a side conversation uses the official host s
   // is asked for one first (it fails at the provider, which still opens the
   // turn), and the action must come back with a session id for its side child.
   const api = await createHostApi()
-  const root = join(tmpdir(), 'dsh-side-delivery-' + Date.now())
+  const root = join(tmpdir(), `dsh-side-delivery-${Date.now()}`)
   mkdirSync(root, { recursive: true })
   try {
     const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: root })
@@ -198,23 +210,30 @@ test('a clue operation delivered to a side conversation uses the official host s
       sessionId,
       mode: 'queue',
       requestId: `seed-${Date.now()}`,
-      content: [{ type: 'text', text: 'seed turn' }],
+      content: [
+        { type: 'text', text: 'seed turn' },
+      ],
     })
     await new Promise(resolve => setTimeout(resolve, 2_000))
     const response = await api.post(sidebarApi('clues.actions.start'), {
       data: {
         workspaceId,
         sessionId,
-        resource: { sourceId: 'builtin.files', typeId: 'builtin.files.markdown', locator: { path: 'readme.md' } },
+        resource: {
+          sourceId: 'builtin.files',
+          typeId: 'builtin.files.markdown',
+          locator: { path: 'readme.md' },
+        },
         target: 'side',
         requestId: 'official-side-delivery',
         action: 'explain',
         selection: 'fixture content',
       },
     })
-    const body = await response.json() as { ok: boolean; value?: { target?: string; deliveryId?: string } }
+    const body = await response.json() as { ok: boolean, value?: { target?: string, deliveryId?: string } }
     expect(body.ok, JSON.stringify(body)).toBe(true)
     expect(body.value?.target).toBe('side')
     expect(body.value?.deliveryId).toMatch(/^session-/)
-  } finally { await api.dispose() }
+  }
+  finally { await api.dispose() }
 })

@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react'
+import type { FileViewerDescriptor, FileViewerProps } from '../service.ts'
 /**
  * The 6 built-in file viewer descriptors (markdown / html / jsonl / image /
  * media / code), exactly like external plugins register theirs.
@@ -38,17 +40,15 @@
  * inventory without hardcoding (eating our own dogfood).
  */
 import { IconCodeOutlineRegular, IconPlayOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { lazyChunkComponent } from '../shell/lazy-chunk.tsx'
+import { t } from '../locales/index.ts'
 import {
-  IconMarkdownOutline16,
   IconHtmlOutline16,
   IconImageOutline16,
+  IconMarkdownOutline16,
 } from '../shell/icons.tsx'
-import type { ComponentType } from 'react'
-import type { FileViewerDescriptor, FileViewerProps } from '../service.ts'
-import { t } from '../locales/index.ts'
-import { MediaPreview } from './media-preview.tsx'
+import { lazyChunkComponent } from '../shell/lazy-chunk.tsx'
 import { ImagePreview } from './image-preview.tsx'
+import { MediaPreview } from './media-preview.tsx'
 
 /**
  * Lazy wrapper over the chunk-resident viewer component. The `pick`
@@ -56,7 +56,7 @@ import { ImagePreview } from './image-preview.tsx'
  * on it); the cast bridges the chunk exports record to the descriptor prop
  * shape (the view reads only its own subset of FileViewerProps).
  */
-const LazyTextEditor = lazyChunkComponent<FileViewerProps>('editor', (mod) => mod.TextEditor as ComponentType<FileViewerProps> | undefined)
+const LazyTextEditor = lazyChunkComponent<FileViewerProps>('editor', mod => mod.TextEditor as ComponentType<FileViewerProps> | undefined)
 
 /** The 6 built-in file viewer descriptors. */
 export function builtinViewers(): readonly FileViewerDescriptor[] {
@@ -67,7 +67,7 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       icon: (size: number) => <IconMarkdownOutline16 size={size} />,
       exts: ['md', 'markdown', 'mdx'],
       fetchStrategy: 'fsRead',
-      component: (props) => <LazyTextEditor {...props} />,
+      component: props => <LazyTextEditor {...props} />,
     },
     {
       id: 'html',
@@ -79,17 +79,20 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       // start state render under this viewer's row in the Side card settings
       // page (both warned on).
       settings: {
-        toggles: [{
-          key: 'htmlViewerNoSandbox',
-          title: () => t('settingsHtmlSandboxTitle'),
-          desc: () => t('settingsHtmlSandboxDesc'),
-        }, {
-          key: 'htmlViewerDefaultUnsafe',
-          title: () => t('settingsHtmlDefaultUnsafeTitle'),
-          desc: () => t('settingsHtmlDefaultUnsafeDesc'),
-        }],
+        toggles: [
+          {
+            key: 'htmlViewerNoSandbox',
+            title: () => t('settingsHtmlSandboxTitle'),
+            desc: () => t('settingsHtmlSandboxDesc'),
+          },
+          {
+            key: 'htmlViewerDefaultUnsafe',
+            title: () => t('settingsHtmlDefaultUnsafeTitle'),
+            desc: () => t('settingsHtmlDefaultUnsafeDesc'),
+          },
+        ],
       },
-      component: (props) => <LazyTextEditor {...props} />,
+      component: props => <LazyTextEditor {...props} />,
     },
     {
       id: 'jsonl',
@@ -104,13 +107,15 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       // Same single gutter switch as the code viewer: the editor mode of a
       // JSONL file is still an editable text surface.
       settings: {
-        toggles: [{
-          key: 'editorGitGutter',
-          title: () => t('settingsEditorGitGutterTitle'),
-          desc: () => t('settingsEditorGitGutterDesc'),
-        }],
+        toggles: [
+          {
+            key: 'editorGitGutter',
+            title: () => t('settingsEditorGitGutterTitle'),
+            desc: () => t('settingsEditorGitGutterDesc'),
+          },
+        ],
       },
-      component: (props) => <LazyTextEditor {...props} />,
+      component: props => <LazyTextEditor {...props} />,
     },
     {
       // Raster images. The host's document preview zooms, but only this
@@ -120,9 +125,17 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       id: 'image',
       title: () => t('viewerImage'),
       icon: (size: number) => <IconImageOutline16 size={size} />,
-      exts: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico'],
+      exts: [
+        'png',
+        'jpg',
+        'jpeg',
+        'gif',
+        'webp',
+        'bmp',
+        'ico',
+      ],
       fetchStrategy: 'mediaUrl',
-      component: (props) => <ImagePreview {...props} />,
+      component: props => <ImagePreview {...props} />,
     },
     {
       // Media containers. `mediaUrl` (not `fsRead`) is the whole point: the
@@ -131,9 +144,23 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       id: 'media',
       title: () => t('viewerMedia'),
       icon: (size: number) => <IconPlayOutlineRegular size={size} />,
-      exts: ['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mp3', 'm4a', 'aac', 'wav', 'flac', 'ogg', 'oga', 'opus'],
+      exts: [
+        'mp4',
+        'm4v',
+        'webm',
+        'ogv',
+        'mov',
+        'mp3',
+        'm4a',
+        'aac',
+        'wav',
+        'flac',
+        'ogg',
+        'oga',
+        'opus',
+      ],
       fetchStrategy: 'mediaUrl',
-      component: (props) => <MediaPreview {...props} />,
+      component: props => <MediaPreview {...props} />,
     },
     {
       id: 'code',
@@ -146,13 +173,15 @@ export function builtinViewers(): readonly FileViewerDescriptor[] {
       // gutter (line tint + left bar + hover blame). Deliberately no
       // per-part switches.
       settings: {
-        toggles: [{
-          key: 'editorGitGutter',
-          title: () => t('settingsEditorGitGutterTitle'),
-          desc: () => t('settingsEditorGitGutterDesc'),
-        }],
+        toggles: [
+          {
+            key: 'editorGitGutter',
+            title: () => t('settingsEditorGitGutterTitle'),
+            desc: () => t('settingsEditorGitGutterDesc'),
+          },
+        ],
       },
-      component: (props) => <LazyTextEditor {...props} />,
+      component: props => <LazyTextEditor {...props} />,
     },
   ]
 }

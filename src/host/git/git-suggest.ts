@@ -1,30 +1,33 @@
+import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { Context } from '../../shared/context-types.ts'
+import type { SidebarSettingsFace } from '../settings-face.ts'
+import type { CommitModelRoute } from './commit-message.ts'
 /**
  * Git path/parameter helpers and LLM-backed commit message suggestion helpers
  * used by the sidebar API dispatch table.
  */
 import { stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import { BlockAssembler, createUserMessage, type GenerateOptions, type StreamChunk } from '@deepseek-ai/dsh-llm'
-import type { Context } from '../../shared/context-types.ts'
+import { BlockAssembler, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { LLM_REQUEST_SOURCE_KIND } from '../../shared/llm-request-source.ts'
 import { requireAbsolute } from '../fs/fs-tree.ts'
 import { resolveSessionPath } from '../session-path.ts'
-import type { SidebarSettingsFace } from '../settings-face.ts'
 import { requireString, SidebarError } from '../wire.ts'
 import {
   cleanSuggestion,
   collectModelRoutes,
+
   defaultRouteOf,
   lowestReasoningEffortOf,
   parseModelRoute,
-  type CommitModelRoute,
 } from './commit-message.ts'
 import * as git from './git.ts'
 
 /** Optional repository selected by the Git panel when cwd is a container. */
 export function selectedRepoOf(payload: unknown): string | undefined {
   const record = payload as { repoRoot?: unknown }
-  if (record.repoRoot === undefined) return undefined
+  if (record.repoRoot === undefined)
+    return undefined
   return requireAbsolute(requireString(payload, 'repoRoot'))
 }
 
@@ -46,13 +49,15 @@ export function requireLineNumber(payload: unknown, key: string): number {
  * `fs.readPage` resolve from the session cwd only, missing is missing.
  */
 export async function resolveGitPath(cwd: string, raw: string, selected?: string): Promise<string> {
-  if (isAbsolute(raw)) return requireAbsolute(resolveSessionPath(cwd, raw))
+  if (isAbsolute(raw))
+    return requireAbsolute(resolveSessionPath(cwd, raw))
   // Prefer the session-relative interpretation when it names an existing
   // path. Git status reports repository-root-relative names, but the sidebar
   // security boundary is the session workspace; this preference keeps files
   // inside a nested session readable without reopening the repository root.
   const sessionPath = requireAbsolute(join(cwd, raw))
-  if (await stat(sessionPath).then(() => true).catch(() => false)) return sessionPath
+  if (await stat(sessionPath).then(() => true).catch(() => false))
+    return sessionPath
   const root = await git.repoRoot(cwd, selected).catch(() => cwd)
   return requireAbsolute(join(root, raw))
 }
@@ -70,19 +75,24 @@ export async function resolveGitPath(cwd: string, raw: string, selected?: string
  * back to itself, where the git command fails exactly as it did before.
  */
 export async function resolveStatusPath(cwd: string, raw: string, selected?: string): Promise<string> {
-  if (isAbsolute(raw)) return requireAbsolute(resolveSessionPath(cwd, raw))
+  if (isAbsolute(raw))
+    return requireAbsolute(resolveSessionPath(cwd, raw))
   const root = await git.repoRoot(cwd, selected).catch(() => cwd)
   return requireAbsolute(join(root, raw))
 }
 
-/** Max providers / per-provider models the `git.models` catalog answers with.
+/**
+ * Max providers / per-provider models the `git.models` catalog answers with.
  *  The catalog only feeds the Git card's pinned-model dropdown, so a huge
- *  deployment still resolves to a bounded, fast reply. */
+ *  deployment still resolves to a bounded, fast reply.
+ */
 export const MODEL_CATALOG_PROVIDER_LIMIT = 20
 export const MODEL_CATALOG_MODEL_LIMIT = 50
 
-/** The Git card's plugin-owned settings key holding the pinned
- *  `provider/model` route ('' or absent = follow the conversation). */
+/**
+ * The Git card's plugin-owned settings key holding the pinned
+ *  `provider/model` route ('' or absent = follow the conversation).
+ */
 const COMMIT_MODEL_SETTING_KEY = 'commitModel'
 
 /**
@@ -93,11 +103,14 @@ const COMMIT_MODEL_SETTING_KEY = 'commitModel'
  */
 export function pinnedCommitRouteOf(getSettings: () => SidebarSettingsFace | undefined): CommitModelRoute | undefined {
   const value = getSettings()?.get().value
-  if (value === null || typeof value !== 'object') return undefined
+  if (value === null || typeof value !== 'object')
+    return undefined
   const pluginSettings = (value as { pluginSettings?: unknown }).pluginSettings
-  if (pluginSettings === null || typeof pluginSettings !== 'object') return undefined
+  if (pluginSettings === null || typeof pluginSettings !== 'object')
+    return undefined
   const blob = (pluginSettings as Record<string, unknown>).git
-  if (blob === null || typeof blob !== 'object') return undefined
+  if (blob === null || typeof blob !== 'object')
+    return undefined
   return parseModelRoute((blob as Record<string, unknown>)[COMMIT_MODEL_SETTING_KEY])
 }
 
@@ -109,7 +122,7 @@ export function pinnedCommitRouteOf(getSettings: () => SidebarSettingsFace | und
  * available — a cold conversation with no request yet has no route to follow.
  */
 export function conversationModelRoute(ctx: Context, sessionId: string): CommitModelRoute | undefined {
-  const agents = ctx.get('agents') as { get(id: string): { options?: { provider?: unknown; model?: unknown } } | undefined } | undefined
+  const agents = ctx.get('agents') as { get: (id: string) => { options?: { provider?: unknown, model?: unknown } } | undefined } | undefined
   const options = agents?.get(sessionId)?.options
   if (options !== undefined
     && typeof options.provider === 'string' && options.provider !== ''
@@ -119,7 +132,9 @@ export function conversationModelRoute(ctx: Context, sessionId: string): CommitM
   const events = ctx.sessions.get(sessionId)?.snapshotEvents()
   // The newest route, through the same `request/header` reader the picker's
   // candidate list uses — the shape is parsed in exactly one place.
-  return events === undefined ? undefined : collectModelRoutes(events, 1)[0]
+  return events === undefined
+    ? undefined
+    : collectModelRoutes(events, 1)[0]
 }
 
 /**
@@ -129,23 +144,29 @@ export function conversationModelRoute(ctx: Context, sessionId: string): CommitM
  * and in a deployment whose LLM adapters advertise no catalog.
  */
 export function defaultModelRoute(ctx: Context): CommitModelRoute | undefined {
-  const service = ctx.get('agentDefaultModel') as { currentSelection(): unknown } | undefined
+  const service = ctx.get('agentDefaultModel') as { currentSelection: () => unknown } | undefined
   return defaultRouteOf(service?.currentSelection())
 }
 
-/** Output budget of one suggestion: enough for a subject plus a short body,
- *  and (with reasoning pinned to the lowest level) no more. */
+/**
+ * Output budget of one suggestion: enough for a subject plus a short body,
+ *  and (with reasoning pinned to the lowest level) no more.
+ */
 const SUGGEST_MAX_TOKENS = 512
 
-/** Hard deadline of one suggestion (the panel shows the model as busy while
- *  it runs, so a stalled provider must not leave it spinning forever). */
+/**
+ * Hard deadline of one suggestion (the panel shows the model as busy while
+ *  it runs, so a stalled provider must not leave it spinning forever).
+ */
 const SUGGEST_TIMEOUT_MS = 30_000
 
-/** The LLM service surface this route uses (all optional: the service is a
- *  harness surface the plugin deliberately does not depend on). */
+/**
+ * The LLM service surface this route uses (all optional: the service is a
+ *  harness surface the plugin deliberately does not depend on).
+ */
 export interface LlmServiceFace {
-  stream(options: GenerateOptions): AsyncIterable<StreamChunk>
-  resolveModelInfo?(provider: string, model: string): Promise<unknown>
+  stream: (options: GenerateOptions) => AsyncIterable<StreamChunk>
+  resolveModelInfo?: (provider: string, model: string) => Promise<unknown>
 }
 
 /**
@@ -159,7 +180,8 @@ export async function commitReasoningEffort(
   llm: LlmServiceFace,
   route: CommitModelRoute,
 ): Promise<string | undefined> {
-  if (llm.resolveModelInfo === undefined) return undefined
+  if (llm.resolveModelInfo === undefined)
+    return undefined
   const info = await Promise.resolve(llm.resolveModelInfo(route.provider, route.model))
     .catch(() => undefined)
   return lowestReasoningEffortOf((info as { reasoning?: { efforts?: unknown } } | undefined)?.reasoning?.efforts)
@@ -202,20 +224,27 @@ export async function streamCommitMessage(
       // Branded at the type level only: the route already carries the plain
       // session id string the request arrived with.
       sessionId: sessionId as GenerateOptions['sessionId'],
-      messages: [createUserMessage({
-        content: [{ type: 'text', text: user }],
-        // The plugin's producer-owned source kind (0.1.7 removed the shared
-        // `plugin` catch-all): see LLM_REQUEST_SOURCE_KIND.
-        source: { kind: LLM_REQUEST_SOURCE_KIND, form: 'catalog' },
-      })],
+      messages: [
+        createUserMessage({
+          content: [
+            { type: 'text', text: user },
+          ],
+          // The plugin's producer-owned source kind (0.1.7 removed the shared
+          // `plugin` catch-all): see LLM_REQUEST_SOURCE_KIND.
+          source: { kind: LLM_REQUEST_SOURCE_KIND, form: 'catalog' },
+        }),
+      ],
       system,
       maxTokens: SUGGEST_MAX_TOKENS,
       signal: AbortSignal.timeout(SUGGEST_TIMEOUT_MS),
-      ...(effort === undefined ? {} : { reasoningEffort: effort as GenerateOptions['reasoningEffort'] }),
+      ...(effort === undefined
+        ? {}
+        : { reasoningEffort: effort as GenerateOptions['reasoningEffort'] }),
     })) {
       assembler.push(chunk)
     }
-  } catch (error) {
+  }
+  catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       throw new SidebarError(
         'git-suggest-error',
@@ -226,7 +255,9 @@ export async function streamCommitMessage(
     throw error
   }
   const message = cleanSuggestion(assembler.blocks()
-    .map(block => (block.type === 'text' ? block.text : ''))
+    .map(block => (block.type === 'text'
+      ? block.text
+      : ''))
     .join(''))
   if (message === '') {
     // The finish reason separates "the model stopped without text" (often a
@@ -237,13 +268,19 @@ export async function streamCommitMessage(
     // the user could not even tell a missing routing header from a bad key
     // (#1278).
     const finish = assembler.finish as
-      | { kind?: unknown; failure?: { message?: unknown } }
+      | { kind?: unknown, failure?: { message?: unknown } }
       | undefined
-    const kind = typeof finish?.kind === 'string' ? finish.kind : 'unknown'
-    const failure = typeof finish?.failure?.message === 'string' ? finish.failure.message.trim() : ''
+    const kind = typeof finish?.kind === 'string'
+      ? finish.kind
+      : 'unknown'
+    const failure = typeof finish?.failure?.message === 'string'
+      ? finish.failure.message.trim()
+      : ''
     throw new SidebarError(
       'git-suggest-error',
-      `the model returned an empty message (finish=${kind}${failure === '' ? '' : `: ${failure}`})`,
+      `the model returned an empty message (finish=${kind}${failure === ''
+        ? ''
+        : `: ${failure}`})`,
       500,
     )
   }

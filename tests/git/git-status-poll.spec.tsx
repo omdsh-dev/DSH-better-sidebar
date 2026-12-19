@@ -1,3 +1,9 @@
+import type { ReactNode } from 'react'
+import type { GitStatusResult, SessionScope } from '../../src/client/shell/api.ts'
+import type { GitStatusView } from '../../src/client/ui/git-status.ts'
+import { createElement, useEffect } from 'react'
+import { act } from 'react-dom/test-utils'
+
 /**
  * The shared git-status store's CADENCE contract.
  *
@@ -26,26 +32,29 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useEffect, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
-import type { GitStatusResult, SessionScope } from '../../src/client/shell/api.ts'
+import { invalidateGitStatus, useGitStatus } from '../../src/client/ui/git-status.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
-const { gitStatus } = vi.hoisted(() => ({ gitStatus: vi.fn() }))
+const { gitStatus } = vi.hoisted(() => ({
+  gitStatus: vi.fn(),
+}))
 
 vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
-  return { ...actual, api: { ...actual.api, gitStatus } }
+  return {
+    ...actual,
+    api: { ...actual.api, gitStatus },
+  }
 })
-
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { invalidateGitStatus, useGitStatus, type GitStatusView } from '../../src/client/ui/git-status.ts'
 
 setupReactAct()
 
 const REPO: GitStatusResult = {
   isRepo: true,
   root: '/tmp',
-  entries: [{ path: 'a.ts', xy: ' M' }],
+  entries: [
+    { path: 'a.ts', xy: ' M' },
+  ],
 }
 
 /** The scope of one test; a fresh sessionId mints a fresh slot. */
@@ -57,7 +66,7 @@ interface Counter { value: number }
 /** The view the probe most recently received, for the event-driven cases. */
 let latest: GitStatusView | null = null
 
-function Probe(props: { scope: SessionScope; poll?: boolean; visible?: boolean; commits: Counter }): ReactNode {
+function Probe(props: { scope: SessionScope, poll?: boolean, visible?: boolean, commits: Counter }): ReactNode {
   const view = useGitStatus(props.scope, { poll: props.poll, visible: props.visible })
   // One per COMMIT: the store's only observable is the version counter behind
   // `useSyncExternalStore`, so a commit is exactly "the store notified".
@@ -93,7 +102,11 @@ describe('the shared git status store cadence', () => {
     vi.useFakeTimers()
     gitStatus.mockResolvedValue(REPO)
     const commits: Counter = { value: 0 }
-    mounted = renderRoot(createElement(Probe, { scope: scopeFor('poll-off'), poll: false, commits }))
+    mounted = renderRoot(createElement(Probe, {
+      scope: scopeFor('poll-off'),
+      poll: false,
+      commits,
+    }))
     await tick(0)
     await flush()
     // The one reading a non-polling consumer is entitled to.
@@ -106,7 +119,10 @@ describe('the shared git status store cadence', () => {
     vi.useFakeTimers()
     gitStatus.mockResolvedValue(REPO)
     const commits: Counter = { value: 0 }
-    mounted = renderRoot(createElement(Probe, { scope: scopeFor('poll-on'), commits }))
+    mounted = renderRoot(createElement(Probe, {
+      scope: scopeFor('poll-on'),
+      commits,
+    }))
     await tick(0)
     await flush()
     expect(gitStatus).toHaveBeenCalledTimes(1)
@@ -125,10 +141,9 @@ describe('the shared git status store cadence', () => {
     const scope = scopeFor('mixed-order')
     // Both mount in one commit; effects run in tree order, so the non-polling
     // consumer retains the slot first.
-    const tree = (withPolling: boolean): ReactNode => createElement('div', null,
-      createElement(Probe, { scope, poll: false, commits }),
-      withPolling ? createElement(Probe, { scope, poll: true, commits }) : null,
-    )
+    const tree = (withPolling: boolean): ReactNode => createElement('div', null, createElement(Probe, { scope, poll: false, commits }), withPolling
+      ? createElement(Probe, { scope, poll: true, commits })
+      : null)
     mounted = renderRoot(tree(true))
     await tick(0)
     await flush()
@@ -152,7 +167,10 @@ describe('the shared git status store cadence', () => {
     vi.useFakeTimers()
     gitStatus.mockResolvedValue(REPO)
     const commits: Counter = { value: 0 }
-    mounted = renderRoot(createElement(Probe, { scope: scopeFor('idle-silent'), commits }))
+    mounted = renderRoot(createElement(Probe, {
+      scope: scopeFor('idle-silent'),
+      commits,
+    }))
     await tick(0)
     await flush()
     const settled = commits.value
@@ -167,7 +185,13 @@ describe('the shared git status store cadence', () => {
     expect(commits.value).toBe(settled)
 
     // A real change still lands.
-    gitStatus.mockResolvedValue({ ...REPO, entries: [{ path: 'a.ts', xy: ' M' }, { path: 'b.ts', xy: '??' }] })
+    gitStatus.mockResolvedValue({
+      ...REPO,
+      entries: [
+        { path: 'a.ts', xy: ' M' },
+        { path: 'b.ts', xy: '??' },
+      ],
+    })
     await tick(30_000)
     await flush()
     expect(commits.value).toBeGreaterThan(settled)
@@ -179,7 +203,10 @@ describe('the shared git status store cadence', () => {
       setTimeout(() => { resolve(REPO) }, 1_000)
     }))
     const commits: Counter = { value: 0 }
-    mounted = renderRoot(createElement(Probe, { scope: scopeFor('ladder-down'), commits }))
+    mounted = renderRoot(createElement(Probe, {
+      scope: scopeFor('ladder-down'),
+      commits,
+    }))
     // The first answer takes 1 s of (fake) wall clock: tier 1, i.e. 2x.
     await tick(1_000)
     await flush()
@@ -214,7 +241,10 @@ describe('the shared git status store cadence', () => {
       setTimeout(() => { resolve(REPO) }, 6_000)
     }))
     const commits: Counter = { value: 0 }
-    mounted = renderRoot(createElement(Probe, { scope: scopeFor('ladder-stop'), commits }))
+    mounted = renderRoot(createElement(Probe, {
+      scope: scopeFor('ladder-stop'),
+      commits,
+    }))
     await tick(6_000)
     await flush()
     expect(gitStatus).toHaveBeenCalledTimes(1)

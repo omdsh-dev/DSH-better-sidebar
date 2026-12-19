@@ -33,11 +33,13 @@ function rule(selector: string): Map<string, string> {
   const text = CSS.replace(/\/\*[\s\S]*?\*\//g, '')
   const wanted = selector.replace(/\s+/g, ' ')
   for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (match[1]!.trim().replace(/\s+/g, ' ') !== wanted) continue
+    if (match[1]!.trim().replace(/\s+/g, ' ') !== wanted)
+      continue
     const declarations = new Map<string, string>()
     for (const part of match[2]!.split(';')) {
       const colon = part.indexOf(':')
-      if (colon < 0) continue
+      if (colon < 0)
+        continue
       declarations.set(part.slice(0, colon).trim(), part.slice(colon + 1).trim())
     }
     return declarations

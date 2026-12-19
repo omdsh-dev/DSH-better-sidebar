@@ -1,3 +1,9 @@
+import type {
+  ClueConnectionDefinition,
+  ClueDependencyDefinition,
+  ClueRuntime,
+} from '../../runtime/types.ts'
+import type { ClueSourceRegistration } from '../../service.ts'
 /**
  * S3 install surface: `createGithubSources({ runtime: () => ClueRuntime })`.
  *
@@ -15,27 +21,21 @@
  * here.
  */
 import type { ClueTypeDescriptor } from '../../types.ts'
-import type { ClueSourceRegistration } from '../../service.ts'
-import type {
-  ClueConnectionDefinition,
-  ClueDependencyDefinition,
-  ClueRuntime,
-} from '../../runtime/types.ts'
-import { createGithubGhClient } from './gh.ts'
 import { createGithubAuthAdapter } from './connection.ts'
 import { githubGhDependency } from './dependency.ts'
+import { createGithubGhClient } from './gh.ts'
 import { GITHUB_CONNECTION_ID, GITHUB_DEPENDENCY_ID } from './ids.ts'
 import { createGithubSourceRegistrations } from './sources.ts'
 
-export * from './ids.ts'
-export * from './url.ts'
-export * from './scope.ts'
-export * from './revision.ts'
+export * from './connection.ts'
+export * from './dependency.ts'
 export * from './errors.ts'
 export * from './gh.ts'
-export * from './dependency.ts'
-export * from './connection.ts'
+export * from './ids.ts'
+export * from './revision.ts'
+export * from './scope.ts'
 export * from './sources.ts'
+export * from './url.ts'
 
 /** Options of {@link createGithubSources}. */
 export interface GithubSourcesOptions {
@@ -59,7 +59,7 @@ export interface GithubSourcesInstall {
   readonly connectionId: string
   readonly typeIds: readonly string[]
   /** Abort in-flight login attempts and clear adapter state (idempotent). */
-  dispose(): void
+  dispose: () => void
 }
 
 /**
@@ -72,14 +72,20 @@ export function createGithubSources(options: GithubSourcesOptions): GithubSource
   const client = createGithubGhClient({
     runtime: options.runtime,
     now: nowIso,
-    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+    ...(options.cwd === undefined
+      ? {}
+      : { cwd: options.cwd }),
   })
   const registrations = createGithubSourceRegistrations({ client, now: nowIso })
   const auth = createGithubAuthAdapter({
     runtime: options.runtime,
     now: nowMs,
-    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-    ...(options.newId === undefined ? {} : { newId: options.newId }),
+    ...(options.cwd === undefined
+      ? {}
+      : { cwd: options.cwd }),
+    ...(options.newId === undefined
+      ? {}
+      : { newId: options.newId }),
   })
   const typeIds: readonly string[] = registrations
     .flatMap(registration => registration.types.map((type: ClueTypeDescriptor) => type.typeId))

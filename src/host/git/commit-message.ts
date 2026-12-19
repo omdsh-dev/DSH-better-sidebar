@@ -10,9 +10,11 @@
  * touches a credential: the harness resolves provider endpoints and keys.
  */
 
-/** Max diff characters fed to the model. A huge change set is truncated (with
+/**
+ * Max diff characters fed to the model. A huge change set is truncated (with
  *  an explicit marker) so bulk renames or generated-file diffs cannot flood
- *  the model context. */
+ *  the model context.
+ */
 export const SUGGEST_DIFF_LIMIT = 12_000
 
 /** The prompt languages the suggestion supports (the panel's own locale). */
@@ -32,12 +34,15 @@ export interface CommitModelRoute {
 
 /** Narrow an untrusted language value to the supported pair. */
 export function normalizeLanguage(value: unknown): CommitPromptLanguage {
-  return value === 'zh' ? 'zh' : 'en'
+  return value === 'zh'
+    ? 'zh'
+    : 'en'
 }
 
 /** Truncate one diff to {@link SUGGEST_DIFF_LIMIT}, marking the cut. */
 export function truncateDiff(diff: string): string {
-  if (diff.length <= SUGGEST_DIFF_LIMIT) return diff
+  if (diff.length <= SUGGEST_DIFF_LIMIT)
+    return diff
   return `${diff.slice(0, SUGGEST_DIFF_LIMIT)}\n...(diff truncated)`
 }
 
@@ -48,24 +53,30 @@ export function truncateDiff(diff: string): string {
  * undefined so the caller falls back to the conversation's own route.
  */
 export function parseModelRoute(value: unknown): CommitModelRoute | undefined {
-  if (typeof value !== 'string') return undefined
+  if (typeof value !== 'string')
+    return undefined
   const trimmed = value.trim()
   const slash = trimmed.indexOf('/')
-  if (slash <= 0 || slash === trimmed.length - 1) return undefined
+  if (slash <= 0 || slash === trimmed.length - 1)
+    return undefined
   const provider = trimmed.slice(0, slash).trim()
   const model = trimmed.slice(slash + 1).trim()
-  if (provider === '' || model === '') return undefined
+  if (provider === '' || model === '')
+    return undefined
   return { provider, model }
 }
 
-/** Cap of the conversation-derived route list (the adapter catalog is
- *  capped separately, host-side). */
+/**
+ * Cap of the conversation-derived route list (the adapter catalog is
+ *  capped separately, host-side).
+ */
 export const MODEL_ROUTE_HISTORY_LIMIT = 20
 
 /** First non-empty string among the candidates (unknown-shape reads). */
 function firstString(...values: readonly unknown[]): string {
   for (const value of values) {
-    if (typeof value === 'string' && value.trim() !== '') return value.trim()
+    if (typeof value === 'string' && value.trim() !== '')
+      return value.trim()
   }
   return ''
 }
@@ -78,11 +89,13 @@ function firstString(...values: readonly unknown[]): string {
  * @param entry - one `listProviders()` element.
  * @returns the provider route and a display label, or undefined.
  */
-export function providerEntryOf(entry: unknown): { provider: string; label: string } | undefined {
-  if (entry === null || typeof entry !== 'object') return undefined
+export function providerEntryOf(entry: unknown): { provider: string, label: string } | undefined {
+  if (entry === null || typeof entry !== 'object')
+    return undefined
   const record = entry as Record<string, unknown>
   const provider = firstString(record.provider, record.route, record.id)
-  if (provider === '') return undefined
+  if (provider === '')
+    return undefined
   const label = firstString(record.name, record.displayName, record.label, record.title, provider)
   return { provider, label }
 }
@@ -93,12 +106,17 @@ export function providerEntryOf(entry: unknown): { provider: string; label: stri
  * @param entry - one `listModels()` element.
  * @returns the model id and a display name, or undefined.
  */
-export function modelEntryOf(entry: unknown): { id: string; name: string } | undefined {
-  if (entry === null || typeof entry !== 'object') return undefined
+export function modelEntryOf(entry: unknown): { id: string, name: string } | undefined {
+  if (entry === null || typeof entry !== 'object')
+    return undefined
   const record = entry as Record<string, unknown>
   const id = firstString(record.id, record.model, record.name)
-  if (id === '') return undefined
-  return { id, name: firstString(record.name, record.displayName, record.label, record.title, id) }
+  if (id === '')
+    return undefined
+  return {
+    id,
+    name: firstString(record.name, record.displayName, record.label, record.title, id),
+  }
 }
 
 /**
@@ -106,7 +124,15 @@ export function modelEntryOf(entry: unknown): { id: string; name: string } | und
  * this is only a RANKING hint: an id outside the ladder still forms a valid
  * route, it just cannot be ordered against these.
  */
-export const REASONING_LEVEL_ORDER = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export const REASONING_LEVEL_ORDER = [
+  'off',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+] as const
 
 /**
  * The lowest reasoning effort a model advertises, from the `efforts` list of
@@ -125,17 +151,22 @@ export const REASONING_LEVEL_ORDER = ['off', 'minimal', 'low', 'medium', 'high',
  * harness, so the caller must omit the field entirely).
  */
 export function lowestReasoningEffortOf(efforts: unknown): string | undefined {
-  if (!Array.isArray(efforts)) return undefined
+  if (!Array.isArray(efforts))
+    return undefined
   const ids: string[] = []
   for (const entry of efforts) {
-    const id = entry !== null && typeof entry === 'object' ? (entry as { id?: unknown }).id : undefined
-    if (typeof id === 'string' && id !== '') ids.push(id)
+    const id = entry !== null && typeof entry === 'object'
+      ? (entry as { id?: unknown }).id
+      : undefined
+    if (typeof id === 'string' && id !== '')
+      ids.push(id)
   }
   let best: string | undefined
   let bestRank = Number.POSITIVE_INFINITY
   for (const id of ids) {
     const rank = (REASONING_LEVEL_ORDER as readonly string[]).indexOf(id)
-    if (rank < 0) continue
+    if (rank < 0)
+      continue
     if (rank < bestRank) {
       best = id
       bestRank = rank
@@ -154,11 +185,13 @@ export function lowestReasoningEffortOf(efforts: unknown): string | undefined {
  * unavailable.
  */
 export function defaultRouteOf(selection: unknown): CommitModelRoute | undefined {
-  if (selection === null || typeof selection !== 'object') return undefined
+  if (selection === null || typeof selection !== 'object')
+    return undefined
   const record = selection as Record<string, unknown>
   const provider = firstString(record.provider)
   const model = firstString(record.model)
-  if (provider === '' || model === '') return undefined
+  if (provider === '' || model === '')
+    return undefined
   return { provider, model }
 }
 
@@ -172,22 +205,27 @@ export function defaultRouteOf(selection: unknown): CommitModelRoute | undefined
  * @returns the distinct routes, newest first.
  */
 export function collectModelRoutes(
-  events: readonly { type?: unknown; data?: unknown }[],
+  events: readonly { type?: unknown, data?: unknown }[],
   limit = MODEL_ROUTE_HISTORY_LIMIT,
 ): CommitModelRoute[] {
   const routes: CommitModelRoute[] = []
   const seen = new Set<string>()
   for (let index = events.length - 1; index >= 0 && routes.length < limit; index--) {
     const event = events[index]
-    if (event === undefined || event.type !== 'request/header') continue
+    if (event === undefined || event.type !== 'request/header')
+      continue
     const config = (event.data as { header?: { config?: unknown } } | undefined)?.header?.config
-    if (config === null || typeof config !== 'object') continue
+    if (config === null || typeof config !== 'object')
+      continue
     const provider = (config as { provider?: unknown }).provider
     const model = (config as { model?: unknown }).model
-    if (typeof provider !== 'string' || provider === '') continue
-    if (typeof model !== 'string' || model === '') continue
+    if (typeof provider !== 'string' || provider === '')
+      continue
+    if (typeof model !== 'string' || model === '')
+      continue
     const key = `${provider}/${model}`
-    if (seen.has(key)) continue
+    if (seen.has(key))
+      continue
     seen.add(key)
     routes.push({ provider, model })
   }
@@ -225,10 +263,12 @@ export function buildCommitPrompt(
   }
 }
 
-/** Drop the model's prose scaffolding: fenced blocks, quotes and blank runs.
+/**
+ * Drop the model's prose scaffolding: fenced blocks, quotes and blank runs.
  *  Models routinely wrap a one-line commit message in a code fence despite
  *  the instruction; the panel inserts the text straight into the commit box,
- *  so anything but the message itself would land in the commit. */
+ *  so anything but the message itself would land in the commit.
+ */
 export function cleanSuggestion(text: string): string {
   const withoutFence = text
     .split('\n')

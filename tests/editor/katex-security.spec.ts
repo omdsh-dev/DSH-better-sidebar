@@ -1,12 +1,13 @@
-import { describe, expect, it } from 'vitest'
-import katex from 'katex'
 import { createRequire } from 'node:module'
+import katex from 'katex'
+import { describe, expect, it } from 'vitest'
+import { MERMAID_FRAME_HTML } from '../../src/client/editor/mermaid-frame-asset.generated.ts'
+
 const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
   JSDOM: new (html: string, options: { runScripts: string }) => {
-    window: { mermaid: { parse: (input: string) => Promise<unknown> }; close: () => void }
+    window: { mermaid: { parse: (input: string) => Promise<unknown> }, close: () => void }
   }
 }
-import { MERMAID_FRAME_HTML } from '../../src/client/editor/mermaid-frame-asset.generated.ts'
 
 describe('patched mathematical renderer in the delivered frame', () => {
   it('does not inherit trust from an options prototype (GHSA-238p-pmpm-9mq7)', () => {
@@ -28,6 +29,7 @@ describe('patched mathematical renderer in the delivered frame', () => {
       const mermaid = (dom.window as unknown as { mermaid: { parse: (input: string) => Promise<unknown> } }).mermaid
       expect(typeof mermaid.parse).toBe('function')
       await expect(mermaid.parse('flowchart TD\nA-->B')).resolves.toBeTruthy()
-    } finally { dom.window.close() }
+    }
+    finally { dom.window.close() }
   })
 })

@@ -1,3 +1,4 @@
+import type { ClueErrorCategory } from '../clues/error.ts'
 /**
  * Wire helpers for the /sidebar JSON API: bounded body reading, response
  * writing, and the shared error envelope. Every API method returns
@@ -5,41 +6,41 @@
  * (HTTP 4xx/5xx matching the code) on failure.
  */
 import type { SidebarHttpRequest, SidebarHttpResponse } from '../shared/context-types.ts'
-// Value import for the error-class branch in writeError. git.ts imports only
-// node builtins, so this introduces no cycle; wire.ts is host-half only and is
-// never reachable from the browser bundle.
-import { GitCommandError } from './git/git.ts'
 // This is the shared clue-error module, externalized from the host bundle onto
 // the public `./clues` artifact (see tsdown.config.ts): the host and external
 // source plugins must share ONE ClueError class, or `instanceof` loses the
 // category.
-import { ClueError, type ClueErrorCategory } from '../clues/error.ts'
+import { ClueError } from '../clues/error.ts'
 import { MAX_EDITABLE_BYTES } from '../shared/editor-limits.ts'
+// Value import for the error-class branch in writeError. git.ts imports only
+// node builtins, so this introduces no cycle; wire.ts is host-half only and is
+// never reachable from the browser bundle.
+import { GitCommandError } from './git/git.ts'
 
 /** Machine-readable error codes of the sidebar API. */
-export type SidebarErrorCode =
-  | 'bad-request'
-  | 'not-found'
-  | 'forbidden'
-  | 'method-error'
-  | 'too-large'
-  | 'unavailable'
-  | 'fs-error'
-  | 'fs-directory'
-  | 'fs-conflict'
-  | 'git-error'
-  | 'graph-stale'
-  | 'graph-limit'
-  | 'git-suggest-empty'
-  | 'git-suggest-error'
-  | 'job-error'
-  | 'team-error'
-  | 'team-conflict'
-  | 'selection-error'
-  | 'subagents-unavailable'
-  | 'settings-rejected'
-  | 'settings-conflict'
-  | 'internal'
+export type SidebarErrorCode
+  = | 'bad-request'
+    | 'not-found'
+    | 'forbidden'
+    | 'method-error'
+    | 'too-large'
+    | 'unavailable'
+    | 'fs-error'
+    | 'fs-directory'
+    | 'fs-conflict'
+    | 'git-error'
+    | 'graph-stale'
+    | 'graph-limit'
+    | 'git-suggest-empty'
+    | 'git-suggest-error'
+    | 'job-error'
+    | 'team-error'
+    | 'team-conflict'
+    | 'selection-error'
+    | 'subagents-unavailable'
+    | 'settings-rejected'
+    | 'settings-conflict'
+    | 'internal'
 
 /** One API failure with its wire code and HTTP status. */
 export class SidebarError extends Error {
@@ -56,7 +57,9 @@ export class SidebarError extends Error {
      */
     cause?: unknown,
   ) {
-    super(message, cause === undefined ? undefined : { cause })
+    super(message, cause === undefined
+      ? undefined
+      : { cause })
   }
 }
 
@@ -109,10 +112,12 @@ export async function readJsonBody(
     chunks.push(buffer)
   }
   const text = Buffer.concat(chunks).toString('utf8')
-  if (text.trim() === '') return {}
+  if (text.trim() === '')
+    return {}
   try {
     return JSON.parse(text) as unknown
-  } catch {
+  }
+  catch {
     throw new SidebarError('bad-request', 'request body is not valid JSON')
   }
 }
@@ -149,7 +154,8 @@ export async function readTextBody(req: SidebarHttpRequest, limit: number): Prom
   // becoming replacement characters in the saved file.
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))
-  } catch {
+  }
+  catch {
     throw new SidebarError('bad-request', 'request body is not valid UTF-8')
   }
 }
@@ -201,7 +207,10 @@ export function clueStatusOf(category: ClueErrorCategory): number {
 /** Write the failure envelope for any thrown value (unknown → internal 500). */
 export function writeError(res: SidebarHttpResponse, error: unknown): void {
   if (error instanceof SidebarError) {
-    writeJson(res, error.status, { ok: false, error: { code: error.code, message: error.message } })
+    writeJson(res, error.status, {
+      ok: false,
+      error: { code: error.code, message: error.message },
+    })
     return
   }
   // Clue categories are their own wire codes: the client needs `conflict`,
@@ -222,12 +231,20 @@ export function writeError(res: SidebarHttpResponse, error: unknown): void {
     const notRepo = error.code === 'not-repo'
     writeJson(res, notRepo ? 409 : 400, {
       ok: false,
-      error: { code: notRepo ? 'not-repo' : 'git-error', message: error.message },
+      error: {
+        code: notRepo ? 'not-repo' : 'git-error',
+        message: error.message,
+      },
     })
     return
   }
-  const message = error instanceof Error ? error.message : String(error)
-  writeJson(res, 500, { ok: false, error: { code: 'internal', message } })
+  const message = error instanceof Error
+    ? error.message
+    : String(error)
+  writeJson(res, 500, {
+    ok: false,
+    error: { code: 'internal', message },
+  })
 }
 
 /** Narrow an unknown payload value to a string, else throw bad-request. */

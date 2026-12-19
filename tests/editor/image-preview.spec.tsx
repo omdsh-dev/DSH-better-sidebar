@@ -1,24 +1,35 @@
+import type { Root } from 'react-dom/client'
+
+import type { FileViewerProps } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * Built-in image viewer component spec: decode -> fit, wheel zoom, pan,
  * pixel grid threshold, context menu passthrough, and failure states.
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { ImagePreview } from '../../src/client/builtins/image-preview.tsx'
-import type { FileViewerProps } from '../../src/client/service.ts'
+import { ImagePreview } from '../../src/client/builtins/image-preview.tsx';
 
-;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 vi.mock('../../src/client/shell/api.ts', () => ({
   downloadUrl: () => 'download://a.png',
 }))
 
-const STAGE = { left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300, x: 0, y: 0 }
+const STAGE = {
+  left: 0,
+  top: 0,
+  width: 400,
+  height: 300,
+  right: 400,
+  bottom: 300,
+  x: 0,
+  y: 0,
+}
 
-let mounted: Array<{ root: Root; container: HTMLElement }> = []
+let mounted: Array<{ root: Root, container: HTMLElement }> = []
 
 afterEach(() => {
   for (const { root, container } of mounted) {
@@ -50,14 +61,19 @@ function mount(overrides: Partial<FileViewerProps> = {}): {
     } as FileViewerProps))
   })
   const stage = container.querySelector('[data-tool]')
-  if (!(stage instanceof HTMLElement)) throw new Error('stage not rendered')
-  stage.getBoundingClientRect = () => ({ ...STAGE, toJSON: () => STAGE }) as DOMRect
+  if (!(stage instanceof HTMLElement))
+    throw new TypeError('stage not rendered')
+  stage.getBoundingClientRect = () => ({
+    ...STAGE,
+    toJSON: () => STAGE,
+  }) as DOMRect
   return { container, stage }
 }
 
 async function decode(container: HTMLElement, width: number, height: number): Promise<HTMLImageElement> {
   const img = container.querySelector('img')
-  if (!(img instanceof HTMLImageElement)) throw new Error('image not rendered')
+  if (!(img instanceof HTMLImageElement))
+    throw new TypeError('image not rendered')
   Object.defineProperty(img, 'naturalWidth', { configurable: true, value: width })
   Object.defineProperty(img, 'naturalHeight', { configurable: true, value: height })
   await act(async () => { img.dispatchEvent(new Event('load')) })
@@ -82,7 +98,8 @@ function contextMenu(stage: HTMLElement): boolean {
 
 function button(container: HTMLElement, label: string): HTMLButtonElement {
   const found = container.querySelector(`button[aria-label="${label}"]`)
-  if (!(found instanceof HTMLButtonElement)) throw new Error(`button "${label}" missing`)
+  if (!(found instanceof HTMLButtonElement))
+    throw new TypeError(`button "${label}" missing`)
   return found
 }
 
@@ -154,7 +171,11 @@ describe('image viewer', () => {
   it('opens the host image menu on right click, and suppresses it after a right-drag pan', async () => {
     const open = vi.fn()
     const close = vi.fn()
-    const ctx = { get: (id: string) => (id === 'contextMenus' ? { open, close } : undefined) }
+    const ctx = {
+      get: (id: string) => (id === 'contextMenus'
+        ? { open, close }
+        : undefined),
+    }
     const { container, stage } = mount({ ctx: ctx as never })
     const img = await decode(container, 1000, 1000)
     act(() => { button(container, 'Actual pixels (100%)').click() })
@@ -169,7 +190,12 @@ describe('image viewer', () => {
     expect(open).toHaveBeenCalledTimes(1)
     expect(open.mock.calls[0]?.[0]).toMatchObject({
       kind: 'image',
-      value: { sessionId: 's1', path: '/ws/a.png', name: 'a.png', mediaType: 'image/png' },
+      value: {
+        sessionId: 's1',
+        path: '/ws/a.png',
+        name: 'a.png',
+        mediaType: 'image/png',
+      },
     })
     expect(img.parentElement?.style.transform).toBe(before)
 

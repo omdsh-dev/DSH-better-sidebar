@@ -10,38 +10,82 @@
  *   labels in zh and ja.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { attachLocale, en, t, zh } from '../../src/client/locales/index.ts'
-import { ja } from '../../src/client/locales/ja.ts'
 import {
   clueMentionsContentSection,
   clueMentionsCopy,
   feishuClientLabels,
 } from '../../src/client/clues/locale-copy.ts'
+import { attachLocale, en, t, zh } from '../../src/client/locales/index.ts'
+import { ja } from '../../src/client/locales/ja.ts'
 
 /** The complete FeishuClientLabels surface (labels.ts interface order). */
 const FEISHU_LABEL_KEYS = [
-  'docsName', 'tasksName', 'readOnly', 'xml', 'markdown', 'revision',
-  'contentTruncated', 'showFullContent', 'showLess', 'limitedFragment',
-  'emptyContent', 'invalidDocument', 'title', 'description', 'emptyDescription',
-  'start', 'due', 'allDay', 'completed', 'save', 'saving', 'setTime',
-  'titleRequired', 'docsTitleRequired', 'startAfterDue', 'allDayMismatch',
-  'taskGuid', 'noTime', 'open', 'docsEditScopeNote', 'blocks', 'blockReadOnly',
-  'noBlocks', 'sourceLink', 'resourceLink', 'fetchedAt', 'freshness',
-  'freshnessLive', 'freshnessSnapshot', 'fragmentBlocks', 'fragmentBytes',
-  'updatedAt', 'markdownReadOnly', 'invalidTask', 'invalidTime',
+  'docsName',
+  'tasksName',
+  'readOnly',
+  'xml',
+  'markdown',
+  'revision',
+  'contentTruncated',
+  'showFullContent',
+  'showLess',
+  'limitedFragment',
+  'emptyContent',
+  'invalidDocument',
+  'title',
+  'description',
+  'emptyDescription',
+  'start',
+  'due',
+  'allDay',
+  'completed',
+  'save',
+  'saving',
+  'setTime',
+  'titleRequired',
+  'docsTitleRequired',
+  'startAfterDue',
+  'allDayMismatch',
+  'taskGuid',
+  'noTime',
+  'open',
+  'docsEditScopeNote',
+  'blocks',
+  'blockReadOnly',
+  'noBlocks',
+  'sourceLink',
+  'resourceLink',
+  'fetchedAt',
+  'freshness',
+  'freshnessLive',
+  'freshnessSnapshot',
+  'fragmentBlocks',
+  'fragmentBytes',
+  'updatedAt',
+  'markdownReadOnly',
+  'invalidTask',
+  'invalidTime',
   'genericValidation',
 ] as const
 
 /** The locale keys the labels are built from (critical ones translated). */
 const CRITICAL_KEYS = [
-  'windowReadOnly', 'clueFeishuShowFullContent', 'save', 'clueFeishuFetchedAt',
-  'clueFeishuStart', 'clueFeishuDue', 'clueFeishuTitle',
-  'clueFeishuSourceLink', 'clueFeishuDocsEditScopeNote',
+  'windowReadOnly',
+  'clueFeishuShowFullContent',
+  'save',
+  'clueFeishuFetchedAt',
+  'clueFeishuStart',
+  'clueFeishuDue',
+  'clueFeishuTitle',
+  'clueFeishuSourceLink',
+  'clueFeishuDocsEditScopeNote',
 ] as const
 
 /** Resolve one localized label that may be lazy. */
 function text(value: string | (() => string) | undefined): string {
-  return typeof value === 'function' ? value() : value ?? ''
+  return typeof value === 'function'
+    ? value()
+    : value ?? ''
 }
 
 class FakeLocale {
@@ -54,7 +98,7 @@ class FakeLocale {
 
 afterEach(() => { attachLocale(undefined) })
 
-describe('S9 locale copy wiring', () => {
+describe('s9 locale copy wiring', () => {
   it('supplies every Feishu label key', () => {
     const labels = feishuClientLabels()
     for (const key of FEISHU_LABEL_KEYS) {

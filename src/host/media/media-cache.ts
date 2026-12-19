@@ -52,7 +52,8 @@ export class TtlCache<T> {
    */
   get(key: string): T | undefined {
     const entry = this.entries.get(key)
-    if (entry === undefined) return undefined
+    if (entry === undefined)
+      return undefined
     if (this.now() - entry.at >= this.ttlMs) {
       this.entries.delete(key)
       return undefined
@@ -67,10 +68,14 @@ export class TtlCache<T> {
    */
   set(key: string, value: T): void {
     this.entries.delete(key)
-    this.entries.set(key, { at: this.now(), value })
+    this.entries.set(key, {
+      at: this.now(),
+      value,
+    })
     while (this.entries.size > this.max) {
       const oldest = this.entries.keys().next()
-      if (oldest.done === true) break
+      if (oldest.done === true)
+        break
       this.entries.delete(oldest.value)
     }
   }

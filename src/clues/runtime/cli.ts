@@ -1,3 +1,11 @@
+import type {
+  CliChildProcess,
+  CliCommandRequest,
+  CliResult,
+  CliRunner,
+  CliSpawn,
+  CliSpawnOptions,
+} from './types.ts'
 /**
  * The S2 CLI boundary.
  *
@@ -22,14 +30,6 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { isAbsolute } from 'node:path'
 import { ClueError, isClueError } from '../types.ts'
-import type {
-  CliChildProcess,
-  CliCommandRequest,
-  CliResult,
-  CliRunner,
-  CliSpawn,
-  CliSpawnOptions,
-} from './types.ts'
 
 /** Default per-run budget when a source does not choose one. */
 export const DEFAULT_CLI_TIMEOUT_MS = 30_000
@@ -107,15 +107,21 @@ export function buildCliEnv(
   extra: Readonly<Record<string, string>> | undefined,
   dependencyAllowlist: readonly string[] | undefined,
 ): Record<string, string> {
-  const allowed = new Set([...CLI_ENV_ALLOWLIST, ...(dependencyAllowlist ?? [])])
+  const allowed = new Set([
+    ...CLI_ENV_ALLOWLIST,
+    ...(dependencyAllowlist ?? []),
+  ])
   const out: Record<string, string> = {}
   for (const [name, value] of Object.entries(inherited)) {
-    if (typeof value !== 'string') continue
-    if (!allowed.has(name) || !isAllowedCliEnvName(name)) continue
+    if (typeof value !== 'string')
+      continue
+    if (!allowed.has(name) || !isAllowedCliEnvName(name))
+      continue
     out[name] = value
   }
   for (const [name, value] of Object.entries(extra ?? {})) {
-    if (!allowed.has(name) || !isAllowedCliEnvName(name)) continue
+    if (!allowed.has(name) || !isAllowedCliEnvName(name))
+      continue
     out[name] = value
   }
   return out
@@ -124,7 +130,7 @@ export function buildCliEnv(
 /** Strip ANSI escape sequences and normalize line endings. */
 function stripAnsi(text: string): string {
   // eslint-disable-next-line no-control-regex -- the ESC byte is the point.
-  return text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\r\n?/g, '\n')
+  return text.replace(/\u001B\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\r\n?/g, '\n')
 }
 
 /**
@@ -148,10 +154,10 @@ export function redactCliOutput(text: string): string {
     /((?:access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?token|auth[_-]?token|token|api[_-]?key|private[_-]?key|password|passwd|secret|(?:set[_-]?)?cookie)["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s,;}]+)/gi,
     '$1[redacted]',
   )
-  output = output.replace(/\bBearer\s+[A-Za-z0-9\-._~+/]{8,}=*/gi, 'Bearer [redacted]')
+  output = output.replace(/\bBearer\s+[\w\-.~+/]{8,}=*/gi, 'Bearer [redacted]')
   // Well-known token shapes (GitHub, Slack, AWS, OpenAI-style).
   output = output.replace(
-    /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{16,})\b/g,
+    /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{16,})\b/g,
     '[redacted]',
   )
   return output
@@ -160,10 +166,13 @@ export function redactCliOutput(text: string): string {
 /** Truncate one UTF-8 string to at most `maxBytes` without splitting a codepoint badly. */
 function truncateUtf8(text: string, maxBytes: number): string {
   const buffer = Buffer.from(text, 'utf8')
-  if (buffer.length <= maxBytes) return text
+  if (buffer.length <= maxBytes)
+    return text
   const slice = buffer.subarray(0, maxBytes).toString('utf8')
   // A split multi-byte sequence decodes to U+FFFD; drop it rather than ship it.
-  return slice.endsWith('\uFFFD') ? slice.slice(0, -1) : slice
+  return slice.endsWith('\uFFFD')
+    ? slice.slice(0, -1)
+    : slice
 }
 
 /** Validate the common request fields; failures are fixed-category clue errors. */
@@ -187,7 +196,8 @@ function validateRequest(request: CliCommandRequest): void {
 
 /** Map a spawn/process failure to a fixed category without echoing its text. */
 function mapSpawnError(error: unknown): ClueError {
-  if (isClueError(error)) return error
+  if (isClueError(error))
+    return error
   const code = (error as { code?: unknown } | null)?.code
   if (code === 'ENOENT') {
     return new ClueError('dependency-missing', 'the CLI executable could not be found')
@@ -216,16 +226,17 @@ export interface CliRunnerOptions {
  * the incomplete payload instead of reporting a process it killed itself.
  */
 function createCapture(limit: number): {
-  push(chunk: string | Uint8Array): void
-  text(): string
-  truncated(): boolean
+  push: (chunk: string | Uint8Array) => void
+  text: () => string
+  truncated: () => boolean
 } {
   const chunks: Buffer[] = []
   let received = 0
   let truncated = false
   return {
     push(chunk: string | Uint8Array): void {
-      if (truncated) return
+      if (truncated)
+        return
       const buffer = Buffer.from(chunk)
       const remaining = limit - received
       if (buffer.length <= remaining) {
@@ -233,7 +244,8 @@ function createCapture(limit: number): {
         received += buffer.length
         return
       }
-      if (remaining > 0) chunks.push(buffer.subarray(0, remaining))
+      if (remaining > 0)
+        chunks.push(buffer.subarray(0, remaining))
       received += buffer.length
       truncated = true
     },
@@ -277,17 +289,20 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
 
       const cleanup = (): void => {
         clearTimeout(timer)
-        if (forceTimer !== undefined) clearTimeout(forceTimer)
+        if (forceTimer !== undefined)
+          clearTimeout(forceTimer)
         request.signal?.removeEventListener('abort', onAbort)
       }
       const fail = (error: ClueError): void => {
-        if (settled) return
+        if (settled)
+          return
         settled = true
         cleanup()
         reject(error)
       }
       const succeed = (code: number): void => {
-        if (settled) return
+        if (settled)
+          return
         settled = true
         cleanup()
         const rawStderr = stderr.text()
@@ -303,11 +318,13 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
         })
       }
       const kill = (): void => {
-        try { child.kill('SIGKILL') } catch { /* already gone */ }
+        try { child.kill('SIGKILL') }
+        catch { /* already gone */ }
       }
       /** Release a stdio pipe even when a surviving grandchild still holds it. */
-      const destroyStream = (stream: { destroy?(): void } | null | undefined): void => {
-        try { stream?.destroy?.() } catch { /* already closed */ }
+      const destroyStream = (stream: { destroy?: () => void } | null | undefined): void => {
+        try { stream?.destroy?.() }
+        catch { /* already closed */ }
       }
       /** The final answer after a kill whose `close` event never arrives. */
       const forceSettle = (): void => {
@@ -350,7 +367,8 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
           shell: false,
           windowsHide: true,
         } satisfies CliSpawnOptions)
-      } catch (error) {
+      }
+      catch (error) {
         reject(mapSpawnError(error))
         return
       }
@@ -388,7 +406,9 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
         if (code === null) {
           fail(new ClueError(
             'failed',
-            signal === null ? 'the CLI process ended without an exit code' : 'the CLI process was terminated',
+            signal === null
+              ? 'the CLI process ended without an exit code'
+              : 'the CLI process was terminated',
           ))
           return
         }
@@ -402,7 +422,8 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
       // of reporting the child's exit code as success. An EOF-only stdin may
       // legitimately close early and keeps the close/exit outcome.
       const onStdinError = (error: Error): void => {
-        if (!stdinHasPayload) return
+        if (!stdinHasPayload)
+          return
         kill()
         if (timedOut) {
           fail(new ClueError('timeout', 'the CLI operation timed out'))
@@ -423,7 +444,8 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
       try {
         child.stdin?.on?.('finish', () => { stdinFinished = true })
         child.stdin?.on?.('error', onStdinError)
-      } catch {
+      }
+      catch {
         // A structural fake may not expose `on`; the synchronous write path
         // below still reports a broken stdin instead of pretending success.
       }
@@ -438,8 +460,10 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
           child.stdin.write(request.stdin!)
         }
         child.stdin?.end()
-      } catch {
-        if (!stdinHasPayload) return
+      }
+      catch {
+        if (!stdinHasPayload)
+          return
         kill()
         fail(new ClueError('failed', 'the CLI input could not be written'))
       }
@@ -462,7 +486,8 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
     }
     try {
       return JSON.parse(text) as T
-    } catch {
+    }
+    catch {
       throw new ClueError('failed', 'the CLI command did not return valid JSON')
     }
   }
@@ -482,8 +507,7 @@ export function createCliRunner(options: CliRunnerOptions): CliRunner {
  */
 export function windowsShimCommandLine(command: string, args: readonly string[]): string {
   const quote = (value: string): string => {
-    // eslint-disable-next-line no-control-regex -- NUL cannot reach cmd.exe.
-    if (/["%\r\n\u0000]/.test(value)) {
+    if (/["%\r\n\0]/.test(value)) {
       throw new ClueError(
         'invalid-request',
         'the Windows command arguments contain characters that cmd.exe would reinterpret',

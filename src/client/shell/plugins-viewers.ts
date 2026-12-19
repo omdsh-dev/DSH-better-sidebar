@@ -1,3 +1,4 @@
+import type { PluginEntry } from './plugins-shared.ts'
 /**
  * The built-in catalog of FILE-PREVIEWER plugins (file-type previewers),
  * shown in the "add preview plugin" modal (Side card settings → 文件预览
@@ -10,7 +11,6 @@
  * `tests/plugin-list.spec.ts`.
  */
 import { t } from '../locales/index.ts'
-import type { PluginEntry } from './plugins-shared.ts'
 
 /** File-previewer plugins (alphabetical order). */
 export const builtinViewerPlugins: readonly PluginEntry[] = [

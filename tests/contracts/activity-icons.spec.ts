@@ -1,3 +1,4 @@
+import type { ProcessActivity } from '../../src/shared/process-activity.ts'
 /**
  * Unit tests for the merged-activity glyph map (the tree mode's live row).
  *
@@ -9,12 +10,22 @@
  */
 import { describe, expect, it } from 'vitest'
 import { activityGlyph } from '../../src/client/tasks/activity-icons.tsx'
-import type { ProcessActivity } from '../../src/shared/process-activity.ts'
 
 /** The host's category union, spelled out (see src/process-activity.ts). */
 const KINDS: readonly ProcessActivity[] = [
-  'read', 'readImage', 'search', 'write', 'edit', 'commands', 'code',
-  'webSearch', 'webFetch', 'subagents', 'plan', 'questions', 'tools',
+  'read',
+  'readImage',
+  'search',
+  'write',
+  'edit',
+  'commands',
+  'code',
+  'webSearch',
+  'webFetch',
+  'subagents',
+  'plan',
+  'questions',
+  'tools',
 ]
 
 /** The rendered icon's element type — what the reader actually sees. */

@@ -1,3 +1,4 @@
+import type { Context, SidebarSessionEvent } from '../../shared/context-types.ts'
 /**
  * Follow the linked git worktree a session is ACTUALLY working in.
  *
@@ -36,10 +37,9 @@
  */
 import { realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join, sep } from 'node:path'
-import type { Context, SidebarSessionEvent } from '../../shared/context-types.ts'
-import { requireAbsolute } from './fs-tree.ts'
 import { gitPathToHost, runGit } from '../git/git.ts'
 import { readPersistedSessionOf } from '../session-store.ts'
+import { requireAbsolute } from './fs-tree.ts'
 
 /**
  * How long one computed root is reused before the event log is scanned again.
@@ -67,7 +67,7 @@ const ACTIVE_ROOT_OVERRIDE_ENV = 'DSH_SIDEBAR_WORKTREE_ROOT'
 /** Keys whose string values describe where a tool actually ran. */
 const ACTIVE_ROOT_STRUCTURED_FIELD = /^(cwd|workdir|work_dir|workingdirectory|path|file_path|filepath|target|root)$/i
 /** Absolute Windows paths embedded in free-form command text. */
-const ACTIVE_ROOT_PATH_PATTERN = /[A-Za-z]:(?:\\|\/)[^\\/\s"'\x60,;|)<>*?]+(?:[\\/][^\\/\s"'\x60,;|)<>*?]+)*/g
+const ACTIVE_ROOT_PATH_PATTERN = /[A-Z]:(?:\\|\/)[^\\/\s"'\x60,;|)<>*?]+(?:[\\/][^\\/\s"'\x60,;|)<>*?]+)*/gi
 
 /**
  * One computed root per session, reused for {@link ACTIVE_ROOT_TTL_MS}. `base`
@@ -96,7 +96,7 @@ const ACTIVE_ROOT_PATH_PATTERN = /[A-Za-z]:(?:\\|\/)[^\\/\s"'\x60,;|)<>*?]+(?:[\
  * and `activeWorktreeRootCache` the same for a session with no evidence —
  * those entries are evictable like any other.
  */
-const activeWorktreeRootCache = new Map<string, { root: string; base: string; directoryEpoch: number | undefined; eventSeq: number | undefined; gitResolved: boolean; expires: number }>()
+const activeWorktreeRootCache = new Map<string, { root: string, base: string, directoryEpoch: number | undefined, eventSeq: number | undefined, gitResolved: boolean, expires: number }>()
 const pathTopCache = new Map<string, string | undefined>()
 const gitIdentityCache = new Map<string, GitIdentity | undefined>()
 
@@ -125,13 +125,14 @@ function cachePut<K, V>(map: Map<K, V>, key: K, value: V, max: number): void {
   map.set(key, value)
   while (map.size > max) {
     const oldest = map.keys().next().value
-    if (oldest === undefined) break
+    if (oldest === undefined)
+      break
     map.delete(oldest)
   }
 }
 
 /** Latest committed directory change, observed incrementally per live Session. */
-const directoryEpochs = new WeakMap<object, { through: number; epoch: number }>()
+const directoryEpochs = new WeakMap<object, { through: number, epoch: number }>()
 
 /**
  * Cache identity must notice explicit cd even when its resulting base equals
@@ -142,15 +143,18 @@ const directoryEpochs = new WeakMap<object, { through: number; epoch: number }>(
  */
 function directoryEpochOf(ctx: Context, sessionId: string): number | undefined {
   const session = ctx.sessions.get(sessionId)
-  if (session?.seq === undefined || session.eventAt === undefined) return undefined
+  if (session?.seq === undefined || session.eventAt === undefined)
+    return undefined
   const end = session.seq
   const previous = directoryEpochs.get(session)
-  if (previous?.through === end) return previous.epoch
+  if (previous?.through === end)
+    return previous.epoch
   const start = previous?.through ?? Math.max(0, end - ACTIVE_ROOT_MAX_EVENTS)
   let epoch = previous?.epoch ?? -1
   for (let index = end - 1; index >= start; index -= 1) {
     const event = session.eventAt(index)
-    if (event?.type !== 'workspace-root/change') continue
+    if (event?.type !== 'workspace-root/change')
+      continue
     epoch = event.seq
     break
   }
@@ -181,10 +185,15 @@ function pathKeyOf(value: string): string {
  */
 async function directoryPresence(path: string): Promise<'live' | 'gone' | 'unknown'> {
   try {
-    return (await stat(path)).isDirectory() ? 'live' : 'gone'
-  } catch (error) {
+    return (await stat(path)).isDirectory()
+      ? 'live'
+      : 'gone'
+  }
+  catch (error) {
     const code = String((error as { code?: unknown } | null)?.code ?? '')
-    return code === 'ENOENT' || code === 'ENOTDIR' ? 'gone' : 'unknown'
+    return code === 'ENOENT' || code === 'ENOTDIR'
+      ? 'gone'
+      : 'unknown'
   }
 }
 
@@ -197,11 +206,14 @@ function pathUnderOf(base: string, target: string): boolean {
 
 /** `git rev-parse --show-toplevel` of an existing directory, or undefined. */
 async function gitTopLevelOf(cwd: string): Promise<string | undefined> {
-  if (cwd === '' || !isAbsolute(cwd)) return undefined
+  if (cwd === '' || !isAbsolute(cwd))
+    return undefined
   try {
-    if (!(await stat(cwd)).isDirectory()) return undefined
+    if (!(await stat(cwd)).isDirectory())
+      return undefined
     return gitPathToHost((await runGit(cwd, ['rev-parse', '--show-toplevel'])).trim(), cwd)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -214,7 +226,8 @@ async function gitTopLevelOf(cwd: string): Promise<string | undefined> {
 function topLevelOf(cwd: string): Promise<string | undefined> {
   const key = pathKeyOf(cwd)
   const pending = topLevelInFlight.get(key)
-  if (pending !== undefined) return pending
+  if (pending !== undefined)
+    return pending
   const promise = gitTopLevelOf(cwd).then(
     (top) => {
       topLevelInFlight.delete(key)
@@ -232,7 +245,8 @@ function topLevelOf(cwd: string): Promise<string | undefined> {
 /** Collapse duplicated separators without destroying a UNC prefix. */
 function normalizeActivePath(value: string): string {
   const trimmed = value.replace(/[\\/]+$/, '')
-  if (trimmed.startsWith('\\\\')) return `\\\\${trimmed.slice(2).replace(/[\\/]+/g, '\\')}`
+  if (trimmed.startsWith('\\\\'))
+    return `\\\\${trimmed.slice(2).replace(/[\\/]+/g, '\\')}`
   // Fold to the PLATFORM separator, never unconditionally to a backslash: a
   // POSIX path folded to `\private\var\…` is no longer absolute for
   // `path.isAbsolute`, and `addActivePath` below then drops it  the whole
@@ -249,12 +263,15 @@ interface ActivePathEntry {
 }
 
 function addActivePath(map: Map<string, ActivePathEntry>, value: unknown, weight: number): void {
-  if (typeof value !== 'string') return
+  if (typeof value !== 'string')
+    return
   const normalized = normalizeActivePath(value)
-  if (normalized === '' || !isAbsolute(normalized)) return
+  if (normalized === '' || !isAbsolute(normalized))
+    return
   const key = pathKeyOf(normalized)
   const entry = map.get(key)
-  if (entry === undefined) map.set(key, { path: normalized, score: weight })
+  if (entry === undefined)
+    map.set(key, { path: normalized, score: weight })
   else entry.score += weight
 }
 
@@ -271,10 +288,11 @@ function collectActivePaths(value: unknown, map: Map<string, ActivePathEntry>, s
       return
     }
     const head = value.charCodeAt(0)
-    if (head === 0x7b || head === 0x5b) {
+    if (head === 0x7B || head === 0x5B) {
       try {
         collectActivePaths(JSON.parse(value) as unknown, map, structured)
-      } catch {
+      }
+      catch {
         // Not JSON: fall through to the embedded-path scan.
       }
     }
@@ -318,15 +336,21 @@ async function topOfActivePath(value: string): Promise<string | undefined> {
     // Both the deletion and the re-creation are then self-healing.
     pathTopCache.delete(key)
     const again = await topLevelOf(value)
-    const top = again === undefined ? await topLevelOf(dirname(value)) : again
-    if (top === undefined) return undefined
+    const top = again === undefined
+      ? await topLevelOf(dirname(value))
+      : again
+    if (top === undefined)
+      return undefined
     const result = requireAbsolute(top)
     cachePut(pathTopCache, key, result, PATH_TOP_CACHE_MAX)
     return result
   }
   let top = await topLevelOf(value)
-  if (top === undefined) top = await topLevelOf(dirname(value))
-  const result = top === undefined ? undefined : requireAbsolute(top)
+  if (top === undefined)
+    top = await topLevelOf(dirname(value))
+  const result = top === undefined
+    ? undefined
+    : requireAbsolute(top)
   cachePut(pathTopCache, key, result, PATH_TOP_CACHE_MAX)
   return result
 }
@@ -379,10 +403,13 @@ async function gitIdentityOf(dir: string): Promise<GitIdentity | undefined> {
       const commonDir = gitPathToHost(commonRaw, dir)
       identity = {
         gitDir: requireAbsolute(gitPathToHost(gitDir, dir)),
-        commonDir: requireAbsolute(isAbsolute(commonDir) ? commonDir : join(dir, commonDir)),
+        commonDir: requireAbsolute(isAbsolute(commonDir)
+          ? commonDir
+          : join(dir, commonDir)),
       }
     }
-  } catch {
+  }
+  catch {
     identity = undefined
   }
   cachePut(gitIdentityCache, key, identity, GIT_IDENTITY_CACHE_MAX)
@@ -422,11 +449,13 @@ async function isLinkedWorktree(top: string): Promise<boolean> {
  * @returns whether the candidate may become the active root.
  */
 async function isAdoptableTop(top: string, base: string): Promise<boolean> {
-  if (!(await isLinkedWorktree(top))) return false
+  if (!(await isLinkedWorktree(top)))
+    return false
   // A base of `/` (or of another filesystem root) puts everything "inside";
   // keeping the check would switch the whole feature off, so treat it as no
   // workspace at all.
-  if (pathKeyOf(base) === '' || !pathUnderOf(base, top)) return true
+  if (pathKeyOf(base) === '' || !pathUnderOf(base, top))
+    return true
   const candidate = await gitIdentityOf(top)
   const workspace = await gitIdentityOf(base)
   return candidate !== undefined && workspace !== undefined
@@ -435,7 +464,8 @@ async function isAdoptableTop(top: string, base: string): Promise<boolean> {
 
 /** The newest linked worktree the session's tool/call paths resolve to. */
 async function activeRootFromEvents(events: readonly SidebarSessionEvent[], base: string): Promise<string | undefined> {
-  if (events.length === 0) return undefined
+  if (events.length === 0)
+    return undefined
   const baseKey = pathKeyOf(base)
   const start = Math.max(0, events.length - ACTIVE_ROOT_MAX_EVENTS)
   let probes = 0
@@ -443,23 +473,33 @@ async function activeRootFromEvents(events: readonly SidebarSessionEvent[], base
     const event = events[index]
     // An explicit directory transition is the authority boundary. Older tool
     // paths belong to the previous execution context and must not override it.
-    if (event?.type === 'workspace-root/change') break
-    if (event === undefined || event.type !== 'tool/call') continue
+    if (event?.type === 'workspace-root/change')
+      break
+    if (event === undefined || event.type !== 'tool/call')
+      continue
     const weights = new Map<string, ActivePathEntry>()
     collectActivePaths(event.data, weights, false)
-    if (weights.size === 0) continue
-    const ordered = [...weights.values()].sort((left, right) => right.score - left.score)
-    const scores = new Map<string, { top: string; score: number }>()
+    if (weights.size === 0)
+      continue
+    const ordered = [
+      ...weights.values(),
+    ].sort((left, right) => right.score - left.score)
+    const scores = new Map<string, { top: string, score: number }>()
     for (const candidate of ordered) {
-      if (probes >= ACTIVE_ROOT_MAX_PROBES) break
+      if (probes >= ACTIVE_ROOT_MAX_PROBES)
+        break
       probes += 1
       const top = await topOfActivePath(candidate.path)
-      if (top === undefined) continue
+      if (top === undefined)
+        continue
       const topKey = pathKeyOf(top)
-      if (topKey === baseKey) continue
-      if (!(await isAdoptableTop(top, base))) continue
+      if (topKey === baseKey)
+        continue
+      if (!(await isAdoptableTop(top, base)))
+        continue
       const entry = scores.get(topKey)
-      if (entry === undefined) scores.set(topKey, { top, score: candidate.score })
+      if (entry === undefined)
+        scores.set(topKey, { top, score: candidate.score })
       else entry.score += candidate.score
     }
     if (scores.size > 0) {
@@ -471,9 +511,11 @@ async function activeRootFromEvents(events: readonly SidebarSessionEvent[], base
           bestScore = entry.score
         }
       }
-      if (best !== undefined) return best
+      if (best !== undefined)
+        return best
     }
-    if (probes >= ACTIVE_ROOT_MAX_PROBES) return undefined
+    if (probes >= ACTIVE_ROOT_MAX_PROBES)
+      return undefined
   }
   return undefined
 }
@@ -483,8 +525,11 @@ async function sessionEventsOf(ctx: Context, sessionId: string): Promise<readonl
   const live = ctx.sessions.get(sessionId)
   // Session-store fakes in tests (and some embedders) expose only the header;
   // a missing snapshot must degrade to the persisted log, never throw.
-  const events = typeof live?.snapshotEvents === 'function' ? live.snapshotEvents() : undefined
-  if (events !== undefined) return events
+  const events = typeof live?.snapshotEvents === 'function'
+    ? live.snapshotEvents()
+    : undefined
+  if (events !== undefined)
+    return events
   const persisted = await readPersistedSessionOf(ctx, sessionId)
   return persisted?.events ?? []
 }
@@ -503,14 +548,17 @@ async function sessionEventsOf(ctx: Context, sessionId: string): Promise<readonl
  *   own (real) path — never the repository top level.
  */
 export async function activeWorktreeRootOf(ctx: Context, sessionId: string, base: string): Promise<string> {
-  if (base === '') return base
+  if (base === '')
+    return base
   const override = (process.env[ACTIVE_ROOT_OVERRIDE_ENV] ?? '').trim()
-  if (override !== '' && isAbsolute(override)) return requireAbsolute(override)
+  if (override !== '' && isAbsolute(override))
+    return requireAbsolute(override)
   // A detached session has no live event log, and folding its STORED one means
   // decoding the whole artifact (39 MB here) for a follow-the-agent nicety the
   // workspace address already answers: while cold, the session's header cwd IS
   // the root. Attaching the session re-enables the fold on the next ask.
-  if (ctx.sessions.get(sessionId) === undefined) return base
+  if (ctx.sessions.get(sessionId) === undefined)
+    return base
   // The comparison is on the raw base, so a session whose caller switched base
   // (a committed working_directory change) never reuses the other
   // one's root.
@@ -539,11 +587,13 @@ export async function activeWorktreeRootOf(ctx: Context, sessionId: string, base
       }, ACTIVE_ROOT_CACHE_MAX)
       return cached.root
     }
-    if (!liveRoot) activeWorktreeRootCache.delete(sessionId)
+    if (!liveRoot)
+      activeWorktreeRootCache.delete(sessionId)
   }
   const flightKey = `${sessionId}\0${base}\0${directoryEpoch ?? ''}`
   const pending = activeRootInFlight.get(flightKey)
-  if (pending !== undefined) return pending
+  if (pending !== undefined)
+    return pending
   const promise = resolveActiveWorktreeRoot(ctx, sessionId, base, directoryEpoch).then(
     (root) => {
       activeRootInFlight.delete(flightKey)
@@ -574,7 +624,8 @@ export async function activeWorktreeRootOf(ctx: Context, sessionId: string, base
 async function sessionRootOf(base: string): Promise<string> {
   try {
     return await realpath(base)
-  } catch {
+  }
+  catch {
     // A cwd deleted between the git probe and this syscall keeps its spelling;
     // that answer is no worse than the pre-existing one.
     return base
@@ -591,12 +642,26 @@ async function resolveActiveWorktreeRoot(ctx: Context, sessionId: string, base: 
   if (top === undefined) {
     // "Not inside a repository" is an answer too (the base itself), and caching
     // it is what keeps a non-repo session from re-probing on every ask.
-    cachePut(activeWorktreeRootCache, sessionId, { root: base, base, directoryEpoch, eventSeq, gitResolved: false, expires: Date.now() + ACTIVE_ROOT_TTL_MS }, ACTIVE_ROOT_CACHE_MAX)
+    cachePut(activeWorktreeRootCache, sessionId, {
+      root: base,
+      base,
+      directoryEpoch,
+      eventSeq,
+      gitResolved: false,
+      expires: Date.now() + ACTIVE_ROOT_TTL_MS,
+    }, ACTIVE_ROOT_CACHE_MAX)
     return base
   }
   const canonicalBase = await sessionRootOf(base)
   const active = await activeRootFromEvents(await sessionEventsOf(ctx, sessionId), canonicalBase)
   const root = active ?? canonicalBase
-  cachePut(activeWorktreeRootCache, sessionId, { root, base, directoryEpoch, eventSeq, gitResolved: true, expires: Date.now() + ACTIVE_ROOT_TTL_MS }, ACTIVE_ROOT_CACHE_MAX)
+  cachePut(activeWorktreeRootCache, sessionId, {
+    root,
+    base,
+    directoryEpoch,
+    eventSeq,
+    gitResolved: true,
+    expires: Date.now() + ACTIVE_ROOT_TTL_MS,
+  }, ACTIVE_ROOT_CACHE_MAX)
   return root
 }

@@ -18,8 +18,10 @@ export interface CustomEditor {
   name: string
   /** URL template with a `{path}` placeholder (e.g. `cursor://file/{path}`). */
   urlTemplate: string
-  /** Whether the editor speaks the VSCode URL dialect — the only editors
-   *  with an SSH-remote form (`<scheme>://vscode-remote/ssh-remote+<host>/…`). */
+  /**
+   * Whether the editor speaks the VSCode URL dialect — the only editors
+   *  with an SSH-remote form (`<scheme>://vscode-remote/ssh-remote+<host>/…`).
+   */
   isVscodeFamily: boolean
 }
 
@@ -29,8 +31,10 @@ export interface OpenWithConfig {
   sshHost: string
   /** User-defined editors, appended after the built-ins. */
   customEditors: CustomEditor[]
-  /** Ids of open-with targets pinned to the menu's top level
-   *  ('explorer' | 'vscode' | 'cursor' | 'zed' | 'custom:<id>'). */
+  /**
+   * Ids of open-with targets pinned to the menu's top level
+   *  ('explorer' | 'vscode' | 'cursor' | 'zed' | 'custom:<id>').
+   */
   pinned: string[]
 }
 
@@ -98,12 +102,15 @@ export const OPEN_WITH_BUILTINS: readonly OpenWithTarget[] = [
   },
 ]
 
-/** Whether a persisted value makes a structurally valid custom-editor row.
+/**
+ * Whether a persisted value makes a structurally valid custom-editor row.
  *  Name/template may be empty — the settings panel edits rows in place and
  *  an in-progress row must survive the round-trip; the MENU hides rows that
- *  fail the stricter {@link isValidCustomEditor} check. */
+ *  fail the stricter {@link isValidCustomEditor} check.
+ */
 function isCustomEditor(value: unknown): value is CustomEditor {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return false
   const record = value as Record<string, unknown>
   return typeof record.id === 'string' && record.id !== ''
     && typeof record.name === 'string'
@@ -118,9 +125,12 @@ function isCustomEditor(value: unknown): value is CustomEditor {
  * the menu is the only consumer of the resolved list).
  */
 export function parseOpenWithConfig(raw: unknown): OpenWithConfig {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ...OPEN_WITH_DEFAULTS }
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
+    return { ...OPEN_WITH_DEFAULTS }
   const record = raw as Record<string, unknown>
-  const sshHost = typeof record.sshHost === 'string' ? record.sshHost : ''
+  const sshHost = typeof record.sshHost === 'string'
+    ? record.sshHost
+    : ''
   const customEditors = Array.isArray(record.customEditors)
     ? record.customEditors.filter(isCustomEditor)
     : []
@@ -178,22 +188,27 @@ export function openWithSshActive(config: OpenWithConfig): boolean {
  * `vscode://file//home/u/f.ts` or `vscode://file/C:/Users/u/f.ts`).
  */
 export function openWithUrl(target: OpenWithTarget, path: string, config: OpenWithConfig): string | undefined {
-  if (target.kind !== 'url' || target.urlTemplate === undefined) return undefined
+  if (target.kind !== 'url' || target.urlTemplate === undefined)
+    return undefined
   const normalized = normalizeUrlPath(path)
   const ssh = openWithSshActive(config)
   if (ssh && target.isVscodeFamily) {
     const scheme = schemeOf(target.urlTemplate)
-    if (scheme === undefined) return undefined
+    if (scheme === undefined)
+      return undefined
     // `ssh-remote+<host>` owns NO slash of its own: the path keeps its
     // leading slash, so `/home/u/f.ts` lands as `…+host/home/u/f.ts`.
     return `${scheme}://vscode-remote/ssh-remote+${config.sshHost.trim()}${normalized}`
   }
-  if (!target.urlTemplate.includes('{path}') || !hasUrlScheme(target.urlTemplate)) return undefined
+  if (!target.urlTemplate.includes('{path}') || !hasUrlScheme(target.urlTemplate))
+    return undefined
   return target.urlTemplate.replace('{path}', normalized)
 }
 
-/** Whether a template starts with a `scheme://` prefix (the only shape the
- *  host's external opener accepts and the settings panel suggests). */
+/**
+ * Whether a template starts with a `scheme://` prefix (the only shape the
+ *  host's external opener accepts and the settings panel suggests).
+ */
 function hasUrlScheme(template: string): boolean {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(template)
 }
@@ -201,9 +216,12 @@ function hasUrlScheme(template: string): boolean {
 /** The scheme of a URL template (the part before the first ':'), or undefined. */
 function schemeOf(template: string): string | undefined {
   const at = template.indexOf(':')
-  if (at <= 0) return undefined
+  if (at <= 0)
+    return undefined
   const scheme = template.slice(0, at)
-  return /^[a-z][a-z0-9+.-]*$/i.test(scheme) ? scheme : undefined
+  return /^[a-z][a-z0-9+.-]*$/i.test(scheme)
+    ? scheme
+    : undefined
 }
 
 /** Normalize a filesystem path for embedding in a URL (backslashes → '/'). */
@@ -220,7 +238,7 @@ export function newCustomEditorId(): string {
 }
 
 /** Validate one custom-editor row before the settings panel accepts it. */
-export function isValidCustomEditor(row: { name: string; urlTemplate: string }): boolean {
+export function isValidCustomEditor(row: { name: string, urlTemplate: string }): boolean {
   return row.name.trim() !== ''
     && row.urlTemplate.includes('{path}')
     && /^[a-z][a-z0-9+.-]*:\/\//i.test(row.urlTemplate.trim())

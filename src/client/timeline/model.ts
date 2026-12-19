@@ -18,7 +18,7 @@ export type TimelineProgressState = (typeof PROGRESS_STATES)[number]
 
 export type TimelineProgressParts = Record<
   TimelineProgressState,
-  { fraction: number; leaves: number; titles: string[] }
+  { fraction: number, leaves: number, titles: string[] }
 >
 
 export interface TimelineMeasure {
@@ -81,10 +81,10 @@ export interface TimelineControl {
   outcome: TimelineControlOutcome | null
 }
 
-export type TimelineAnnotationTarget =
-  | { kind: 'tree'; tree: string }
-  | { kind: 'task'; tree: string; task: string }
-  | { kind: 'report'; report: string }
+export type TimelineAnnotationTarget
+  = | { kind: 'tree', tree: string }
+    | { kind: 'task', tree: string, task: string }
+    | { kind: 'report', report: string }
 
 export type TimelineControlTarget = Exclude<TimelineAnnotationTarget, { kind: 'report' }>
 
@@ -93,7 +93,7 @@ export interface TimelineAnnotation {
   target: TimelineAnnotationTarget
   text: string
   createdAt: number
-  reply: { text: string; createdAt: number } | null
+  reply: { text: string, createdAt: number } | null
   control?: TimelineControl
 }
 
@@ -150,20 +150,37 @@ export const DEFAULT_TIMELINE_SETTINGS: TimelineSettings = {
   rollupFactors: [4, 4],
 }
 
-const VALID_STATUSES = new Set<string>(['pending', 'active', 'paused', 'blocked', 'done', 'retired'])
+const VALID_STATUSES = new Set<string>([
+  'pending',
+  'active',
+  'paused',
+  'blocked',
+  'done',
+  'retired',
+])
 const VALID_PRIORITIES = new Set<string>(['P0', 'P1', 'P2', 'P3'])
-const VALID_OUTCOMES = new Set<string>(['applied', 'completed', 'unavailable', 'answered', 'superseded'])
+const VALID_OUTCOMES = new Set<string>([
+  'applied',
+  'completed',
+  'unavailable',
+  'answered',
+  'superseded',
+])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function asStatus(value: unknown): TimelineStatus {
-  return typeof value === 'string' && VALID_STATUSES.has(value) ? (value as TimelineStatus) : 'pending'
+  return typeof value === 'string' && VALID_STATUSES.has(value)
+    ? (value as TimelineStatus)
+    : 'pending'
 }
 
 function asPriority(value: unknown): TimelinePriority | null {
-  return typeof value === 'string' && VALID_PRIORITIES.has(value) ? (value as TimelinePriority) : null
+  return typeof value === 'string' && VALID_PRIORITIES.has(value)
+    ? (value as TimelinePriority)
+    : null
 }
 
 function asDone(value: unknown): readonly [number, number] {
@@ -176,36 +193,57 @@ function asDone(value: unknown): readonly [number, number] {
 }
 
 function asRevision(raw: unknown): TimelineTaskRevision | null {
-  if (!isRecord(raw)) return null
-  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null
+  if (!isRecord(raw))
+    return null
+  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at))
+    return null
   return {
-    parent: typeof raw.parent === 'string' ? raw.parent : null,
-    title: typeof raw.title === 'string' ? raw.title : '',
-    description: typeof raw.description === 'string' ? raw.description : '',
+    parent: typeof raw.parent === 'string'
+      ? raw.parent
+      : null,
+    title: typeof raw.title === 'string'
+      ? raw.title
+      : '',
+    description: typeof raw.description === 'string'
+      ? raw.description
+      : '',
     status: asStatus(raw.status),
-    progress: typeof raw.progress === 'number' && Number.isFinite(raw.progress) ? raw.progress : 0,
+    progress: typeof raw.progress === 'number' && Number.isFinite(raw.progress)
+      ? raw.progress
+      : 0,
     previousProgress: typeof raw.previousProgress === 'number' && Number.isFinite(raw.previousProgress)
       ? raw.previousProgress
       : null,
     done: asDone(raw.done),
-    weight: typeof raw.weight === 'number' && Number.isFinite(raw.weight) && raw.weight > 0 ? raw.weight : 1,
-    note: typeof raw.note === 'string' ? raw.note : '',
-    details: typeof raw.details === 'string' ? raw.details : '',
+    weight: typeof raw.weight === 'number' && Number.isFinite(raw.weight) && raw.weight > 0
+      ? raw.weight
+      : 1,
+    note: typeof raw.note === 'string'
+      ? raw.note
+      : '',
+    details: typeof raw.details === 'string'
+      ? raw.details
+      : '',
     priority: asPriority(raw.priority),
     at: raw.at,
   }
 }
 
 function asTask(raw: unknown): TimelineTask | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') return null
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string')
+    return null
   const history = Array.isArray(raw.history)
     ? raw.history.map(asRevision).filter((item): item is TimelineTaskRevision => item !== null)
     : []
   return {
     id: raw.id,
-    parent: typeof raw.parent === 'string' ? raw.parent : null,
+    parent: typeof raw.parent === 'string'
+      ? raw.parent
+      : null,
     title: raw.title,
-    description: typeof raw.description === 'string' ? raw.description : '',
+    description: typeof raw.description === 'string'
+      ? raw.description
+      : '',
     status: asStatus(raw.status),
     done: asDone(raw.done),
     timeShare: typeof raw.timeShare === 'number' && Number.isFinite(raw.timeShare) && raw.timeShare > 0
@@ -214,27 +252,42 @@ function asTask(raw: unknown): TimelineTask | null {
     remaining: typeof raw.remaining === 'number' && Number.isFinite(raw.remaining) && raw.remaining >= 0
       ? raw.remaining
       : null,
-    mode: raw.mode === 'parallel' ? 'parallel' : 'serial',
-    note: typeof raw.note === 'string' ? raw.note : '',
-    details: typeof raw.details === 'string' ? raw.details : '',
+    mode: raw.mode === 'parallel'
+      ? 'parallel'
+      : 'serial',
+    note: typeof raw.note === 'string'
+      ? raw.note
+      : '',
+    details: typeof raw.details === 'string'
+      ? raw.details
+      : '',
     priority: asPriority(raw.priority),
-    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
-    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
+      ? raw.createdAt
+      : 0,
+    updatedAt: typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
+      ? raw.updatedAt
+      : 0,
     history,
   }
 }
 
 function asTree(raw: unknown): TimelineTree | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') return null
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string')
+    return null
   const tasks = Array.isArray(raw.tasks)
     ? raw.tasks.map(asTask).filter((item): item is TimelineTask => item !== null)
     : []
   return {
     id: raw.id,
     title: raw.title,
-    description: typeof raw.description === 'string' ? raw.description : '',
+    description: typeof raw.description === 'string'
+      ? raw.description
+      : '',
     tasks,
-    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
+      ? raw.createdAt
+      : 0,
     ...(typeof raw.lastTaskUpdate === 'number' && Number.isFinite(raw.lastTaskUpdate)
       ? { lastTaskUpdate: raw.lastTaskUpdate }
       : {}),
@@ -242,79 +295,116 @@ function asTree(raw: unknown): TimelineTree | null {
 }
 
 function asTarget(raw: unknown): TimelineAnnotationTarget | null {
-  if (!isRecord(raw) || typeof raw.kind !== 'string') return null
-  if (raw.kind === 'tree' && typeof raw.tree === 'string') return { kind: 'tree', tree: raw.tree }
+  if (!isRecord(raw) || typeof raw.kind !== 'string')
+    return null
+  if (raw.kind === 'tree' && typeof raw.tree === 'string')
+    return { kind: 'tree', tree: raw.tree }
   if (raw.kind === 'task' && typeof raw.tree === 'string' && typeof raw.task === 'string') {
     return { kind: 'task', tree: raw.tree, task: raw.task }
   }
-  if (raw.kind === 'report' && typeof raw.report === 'string') return { kind: 'report', report: raw.report }
+  if (raw.kind === 'report' && typeof raw.report === 'string')
+    return { kind: 'report', report: raw.report }
   return null
 }
 
 function asControl(raw: unknown): TimelineControl | undefined {
-  if (!isRecord(raw)) return undefined
-  if (raw.action !== 'pause' && raw.action !== 'resume') return undefined
-  const delivery = raw.delivery === 'accepted' || raw.delivery === 'unknown' ? raw.delivery : 'sending'
+  if (!isRecord(raw))
+    return undefined
+  if (raw.action !== 'pause' && raw.action !== 'resume')
+    return undefined
+  const delivery = raw.delivery === 'accepted' || raw.delivery === 'unknown'
+    ? raw.delivery
+    : 'sending'
   let outcome: TimelineControlOutcome | null = null
   if (isRecord(raw.outcome) && typeof raw.outcome.status === 'string' && VALID_OUTCOMES.has(raw.outcome.status)) {
     outcome = {
       status: raw.outcome.status as TimelineControlOutcome['status'],
-      at: typeof raw.outcome.at === 'number' && Number.isFinite(raw.outcome.at) ? raw.outcome.at : 0,
+      at: typeof raw.outcome.at === 'number' && Number.isFinite(raw.outcome.at)
+        ? raw.outcome.at
+        : 0,
     }
   }
   return { action: raw.action, delivery, outcome }
 }
 
 function asAnnotation(raw: unknown): TimelineAnnotation | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string')
+    return null
   const target = asTarget(raw.target)
-  if (target === null) return null
+  if (target === null)
+    return null
   const reply = isRecord(raw.reply) && typeof raw.reply.text === 'string'
     ? {
-      text: raw.reply.text,
-      createdAt: typeof raw.reply.createdAt === 'number' && Number.isFinite(raw.reply.createdAt)
-        ? raw.reply.createdAt
-        : 0,
-    }
+        text: raw.reply.text,
+        createdAt: typeof raw.reply.createdAt === 'number' && Number.isFinite(raw.reply.createdAt)
+          ? raw.reply.createdAt
+          : 0,
+      }
     : null
   const control = asControl(raw.control)
   return {
     id: raw.id,
     target,
     text: raw.text,
-    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
+    createdAt: typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
+      ? raw.createdAt
+      : 0,
     reply,
-    ...(control === undefined ? {} : { control }),
+    ...(control === undefined
+      ? {}
+      : { control }),
   }
 }
 
 function stringList(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return []
+  if (!Array.isArray(raw))
+    return []
   return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
 }
 
 function asReport(raw: unknown): TimelineReport | null {
-  if (!isRecord(raw) || typeof raw.id !== 'string') return null
-  if (typeof raw.level !== 'number' || typeof raw.start !== 'number' || typeof raw.end !== 'number') return null
-  if (!isRecord(raw.summary)) return null
+  if (!isRecord(raw) || typeof raw.id !== 'string')
+    return null
+  if (typeof raw.level !== 'number' || typeof raw.start !== 'number' || typeof raw.end !== 'number')
+    return null
+  if (!isRecord(raw.summary))
+    return null
   const ranges = Array.isArray(raw.ranges)
     ? raw.ranges.filter((pair): pair is [number, number] =>
-      Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'number' && typeof pair[1] === 'number')
+        Array.isArray(pair) && pair.length === 2 && typeof pair[0] === 'number' && typeof pair[1] === 'number')
     : undefined
   return {
     id: raw.id,
     level: raw.level,
     start: raw.start,
     end: raw.end,
-    ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) ? { createdAt: raw.createdAt } : {}),
-    policy: typeof raw.policy === 'string' ? raw.policy : '[]',
-    children: Array.isArray(raw.children) ? raw.children.filter((c): c is string => typeof c === 'string') : [],
-    source: raw.source === 'no-activity' ? 'no-activity' : 'model',
-    toolCount: typeof raw.toolCount === 'number' ? raw.toolCount : 0,
-    covered: typeof raw.covered === 'number' ? raw.covered : 0,
-    contextSeq: typeof raw.contextSeq === 'number' ? raw.contextSeq : 0,
-    ...(typeof raw.workMs === 'number' && Number.isFinite(raw.workMs) ? { workMs: raw.workMs } : {}),
-    ...(ranges === undefined ? {} : { ranges }),
+    ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
+      ? { createdAt: raw.createdAt }
+      : {}),
+    policy: typeof raw.policy === 'string'
+      ? raw.policy
+      : '[]',
+    children: Array.isArray(raw.children)
+      ? raw.children.filter((c): c is string => typeof c === 'string')
+      : [],
+    source: raw.source === 'no-activity'
+      ? 'no-activity'
+      : 'model',
+    toolCount: typeof raw.toolCount === 'number'
+      ? raw.toolCount
+      : 0,
+    covered: typeof raw.covered === 'number'
+      ? raw.covered
+      : 0,
+    contextSeq: typeof raw.contextSeq === 'number'
+      ? raw.contextSeq
+      : 0,
+    ...(typeof raw.workMs === 'number' && Number.isFinite(raw.workMs)
+      ? { workMs: raw.workMs }
+      : {}),
+    ...(ranges === undefined
+      ? {}
+      : { ranges }),
     summary: {
       progress: stringList(raw.summary.progress),
       uncertainties: stringList(raw.summary.uncertainties),
@@ -325,7 +415,8 @@ function asReport(raw: unknown): TimelineReport | null {
 
 /** Parse the host `timeline` projection wire payload safely. */
 export function parseTimelineView(raw: unknown): TimelineView | null {
-  if (!isRecord(raw) || !Array.isArray(raw.trees)) return null
+  if (!isRecord(raw) || !Array.isArray(raw.trees))
+    return null
   const trees = raw.trees.map(asTree).filter((item): item is TimelineTree => item !== null)
   const annotations = Array.isArray(raw.annotations)
     ? raw.annotations.map(asAnnotation).filter((item): item is TimelineAnnotation => item !== null)
@@ -336,9 +427,13 @@ export function parseTimelineView(raw: unknown): TimelineView | null {
   return {
     trees,
     annotations,
-    activeTreeId: typeof raw.activeTreeId === 'string' ? raw.activeTreeId : null,
+    activeTreeId: typeof raw.activeTreeId === 'string'
+      ? raw.activeTreeId
+      : null,
     reports,
-    error: typeof raw.error === 'string' ? raw.error : null,
+    error: typeof raw.error === 'string'
+      ? raw.error
+      : null,
   }
 }
 
@@ -352,7 +447,9 @@ function emptyParts(): TimelineProgressParts {
 }
 
 function remainderState(status: TimelineStatus): 'active' | 'pending' | 'blocked' {
-  return status === 'active' || status === 'blocked' ? status : 'pending'
+  return status === 'active' || status === 'blocked'
+    ? status
+    : 'pending'
 }
 
 /**
@@ -366,29 +463,39 @@ export function measureAll(
 ): ReadonlyMap<string | null, TimelineMeasure> {
   const children = new Map<string | null, TimelineTask[]>()
   for (const task of tasks) {
-    if (task.status === 'retired') continue
+    if (task.status === 'retired')
+      continue
     const siblings = children.get(task.parent)
-    if (siblings === undefined) children.set(task.parent, [task])
+    if (siblings === undefined)
+      children.set(task.parent, [task])
     else siblings.push(task)
   }
   const result = new Map<string | null, TimelineMeasure>()
   const visited = new Set<string | null>()
   const visit = (id: string | null, mode: TimelineMode): TimelineMeasure | undefined => {
-    if (visited.has(id)) return undefined
+    if (visited.has(id))
+      return undefined
     visited.add(id)
     const rows = children.get(id)
-    if (rows === undefined || rows.length === 0) return undefined
+    if (rows === undefined || rows.length === 0)
+      return undefined
     const values = rows.map((task) => {
       const value = visit(task.id, task.mode) ?? {
-        progress: task.status === 'done' ? 1 : Math.min(1, task.done[0] / task.done[1]),
-        remaining: task.status === 'done' ? 0 : task.remaining,
+        progress: task.status === 'done'
+          ? 1
+          : Math.min(1, task.done[0] / task.done[1]),
+        remaining: task.status === 'done'
+          ? 0
+          : task.remaining,
         status: task.status,
       }
       if (withParts && value.parts === undefined) {
         value.parts = emptyParts()
         value.parts.done.fraction = value.progress
         value.parts[remainderState(value.status)].fraction = 1 - value.progress
-        const part = value.parts[value.status === 'done' ? 'done' : remainderState(value.status)]
+        const part = value.parts[value.status === 'done'
+          ? 'done'
+          : remainderState(value.status)]
         part.leaves = 1
         part.titles = [task.title]
       }
@@ -413,12 +520,12 @@ export function measureAll(
         status === 'done'
           ? 1
           : Math.min(
-            0.9999,
-            values.reduce(
-              (sum, { task, value: item }) => sum + (task.timeShare / largest) * item.progress,
-              0,
-            ) / total,
-          ),
+              0.9999,
+              values.reduce(
+                (sum, { task, value: item }) => sum + (task.timeShare / largest) * item.progress,
+                0,
+              ) / total,
+            ),
       remaining: values.some(({ value: item }) => item.remaining === null)
         ? null
         : mode === 'parallel'
@@ -440,9 +547,12 @@ export function measureAll(
       parts.done.fraction = value.progress
       const rest = parts.active.fraction + parts.pending.fraction + parts.blocked.fraction
       for (const state of ['active', 'pending', 'blocked'] as const) {
-        parts[state].fraction = rest === 0 ? 0 : (parts[state].fraction / rest) * (1 - value.progress)
+        parts[state].fraction = rest === 0
+          ? 0
+          : (parts[state].fraction / rest) * (1 - value.progress)
       }
-      if (rest === 0) parts[remainderState(status)].fraction = 1 - value.progress
+      if (rest === 0)
+        parts[remainderState(status)].fraction = 1 - value.progress
       value.parts = parts
     }
     result.set(id, value)
@@ -458,11 +568,17 @@ export function prioritiesOf(tasks: readonly TimelineTask[]): ReadonlyMap<string
   const result = new Map<string, TimelinePriority | null>()
   const visiting = new Set<string>()
   const visit = (task: TimelineTask): TimelinePriority | null => {
-    if (result.has(task.id)) return result.get(task.id) ?? null
-    if (visiting.has(task.id)) return task.priority
+    if (result.has(task.id))
+      return result.get(task.id) ?? null
+    if (visiting.has(task.id))
+      return task.priority
     visiting.add(task.id)
-    const parent = task.parent === null ? undefined : byId.get(task.parent)
-    const priority = task.priority ?? (parent === undefined ? null : visit(parent))
+    const parent = task.parent === null
+      ? undefined
+      : byId.get(task.parent)
+    const priority = task.priority ?? (parent === undefined
+      ? null
+      : visit(parent))
     visiting.delete(task.id)
     result.set(task.id, priority)
     return priority
@@ -493,14 +609,17 @@ export function controlTargetsOverlap(
   right: TimelineAnnotationTarget,
   trees: readonly TimelineTree[],
 ): boolean {
-  if (left.kind === 'report' || right.kind === 'report' || left.tree !== right.tree) return false
-  if (left.kind === 'tree' || right.kind === 'tree') return true
+  if (left.kind === 'report' || right.kind === 'report' || left.tree !== right.tree)
+    return false
+  if (left.kind === 'tree' || right.kind === 'tree')
+    return true
   const tree = trees.find(item => item.id === left.tree)
   const contains = (parent: string, child: string): boolean => {
     const seen = new Set<string>()
     let id: string | null = child
     while (id !== null && !seen.has(id)) {
-      if (id === parent) return true
+      if (id === parent)
+        return true
       seen.add(id)
       id = tree?.tasks.find(task => task.id === id)?.parent ?? null
     }
@@ -526,7 +645,9 @@ export function pendingControl(
 /** Keep incomplete work below 100% at the chosen precision. */
 export function formatProgress(value: number, decimals: TimelineProgressPrecision = 2): string {
   const percent = Math.max(0, Math.min(1, value)) * 100
-  return Math.min(percent, value < 1 ? 100 - 10 ** -decimals : 100).toFixed(decimals)
+  return Math.min(percent, value < 1
+    ? 100 - 10 ** -decimals
+    : 100).toFixed(decimals)
 }
 
 export function formatWeight(weight: number): string {
@@ -536,20 +657,25 @@ export function formatWeight(weight: number): string {
 export function savedPeriod(report: TimelineReport): number | undefined {
   try {
     const parsed: unknown = JSON.parse(report.policy)
-    if (!Array.isArray(parsed) || report.level < 0 || report.level >= parsed.length) return undefined
+    if (!Array.isArray(parsed) || report.level < 0 || report.level >= parsed.length)
+      return undefined
     let period = 1
     for (let i = 0; i <= report.level; i++) {
       const value = parsed[i]
-      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
-      period = i === 0 ? value : Math.round(period * value)
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+        return undefined
+      period = i === 0
+        ? value
+        : Math.round(period * value)
     }
     return period
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
 
-export function reportPeriods(cadence: { intervalMs: number; rollupFactors: readonly number[] }): number[] {
+export function reportPeriods(cadence: { intervalMs: number, rollupFactors: readonly number[] }): number[] {
   const periods = [cadence.intervalMs]
   let period = cadence.intervalMs
   for (const factor of cadence.rollupFactors) {
@@ -572,38 +698,61 @@ export function formatPeriod(ms: number): string {
 
 export function formatDuration(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000))
-  if (seconds < 60) return `${seconds}s`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+  if (seconds < 60)
+    return `${seconds}s`
+  if (seconds < 3600)
+    return `${Math.floor(seconds / 60)}m ${seconds % 60}s`
   const hours = Math.floor(seconds / 3600)
-  if (hours < 24) return `${hours}h ${Math.floor((seconds % 3600) / 60)}m`
+  if (hours < 24)
+    return `${hours}h ${Math.floor((seconds % 3600) / 60)}m`
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
-  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`
+  return remHours > 0
+    ? `${days}d ${remHours}h`
+    : `${days}d`
 }
 
 export function formatMinutes(minutes: number): string {
-  if (minutes < 1) return '<1m'
-  if (minutes < 60) return `${minutes}m`
+  if (minutes < 1)
+    return '<1m'
+  if (minutes < 60)
+    return `${minutes}m`
   const hours = Math.floor(minutes / 60)
   if (hours < 24) {
     const remMin = minutes % 60
-    return remMin > 0 ? `${hours}h ${remMin}m` : `${hours}h`
+    return remMin > 0
+      ? `${hours}h ${remMin}m`
+      : `${hours}h`
   }
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
-  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`
+  return remHours > 0
+    ? `${days}d ${remHours}h`
+    : `${days}d`
 }
 
 export function formatRelativeTime(ms: number, now: number, zh: boolean): string {
-  if (!Number.isFinite(ms) || ms <= 0) return ''
+  if (!Number.isFinite(ms) || ms <= 0)
+    return ''
   const diffSec = Math.max(0, Math.floor((now - ms) / 1000))
-  if (diffSec < 60) return zh ? '刚刚' : 'just now'
+  if (diffSec < 60)
+    return zh ? '刚刚' : 'just now'
   const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return zh ? `${diffMin}m前` : `${diffMin}m ago`
+  if (diffMin < 60) {
+    return zh
+      ? `${diffMin}m前`
+      : `${diffMin}m ago`
+  }
   const diffHr = Math.floor(diffMin / 60)
-  if (diffHr < 24) return zh ? `${diffHr}h前` : `${diffHr}h ago`
+  if (diffHr < 24) {
+    return zh
+      ? `${diffHr}h前`
+      : `${diffHr}h ago`
+  }
   const diffDay = Math.floor(diffHr / 24)
-  return zh ? `${diffDay}d前` : `${diffDay}d ago`
+  return zh
+    ? `${diffDay}d前`
+    : `${diffDay}d ago`
 }
 
 function pad2(n: number): string {
@@ -661,7 +810,8 @@ export function reportEffectiveWindow(
 const ACTIVE_BURST_GAP_MS = 20 * MINUTE_MS
 
 function sumClusteredTimestamps(stamps: number[]): number {
-  if (stamps.length < 2) return 0
+  if (stamps.length < 2)
+    return 0
   stamps.sort((a, b) => a - b)
   let total = 0
   let burstStart = stamps[0]!
@@ -670,7 +820,8 @@ function sumClusteredTimestamps(stamps: number[]): number {
     const ts = stamps[i]!
     if (ts - burstEnd <= ACTIVE_BURST_GAP_MS) {
       burstEnd = ts
-    } else {
+    }
+    else {
       total += Math.max(0, burstEnd - burstStart)
       burstStart = ts
       burstEnd = ts
@@ -691,7 +842,8 @@ export function computeActiveWorkMs(
   now: number,
 ): number | null {
   const relevantReports = reports.filter((report) => {
-    if (report.source === 'no-activity') return false
+    if (report.source === 'no-activity')
+      return false
     const win = reportEffectiveWindow(report)
     return win.end >= tree.createdAt - MINUTE_MS
   })
@@ -702,10 +854,12 @@ export function computeActiveWorkMs(
     let latestReportEnd = 0
     for (const { report } of roots) {
       const win = reportEffectiveWindow(report)
-      if (win.end > latestReportEnd) latestReportEnd = win.end
+      if (win.end > latestReportEnd)
+        latestReportEnd = win.end
       if (report.workMs !== undefined && report.workMs > 0) {
         reportWork += report.workMs
-      } else if (report.ranges !== undefined && report.ranges.length > 0) {
+      }
+      else if (report.ranges !== undefined && report.ranges.length > 0) {
         for (const [from, to] of report.ranges) {
           reportWork += Math.max(0, to - from)
         }
@@ -714,10 +868,13 @@ export function computeActiveWorkMs(
     if (reportWork > 0) {
       const postStamps: number[] = []
       for (const task of tree.tasks) {
-        if (task.status === 'retired') continue
-        if (task.updatedAt > latestReportEnd) postStamps.push(task.updatedAt)
+        if (task.status === 'retired')
+          continue
+        if (task.updatedAt > latestReportEnd)
+          postStamps.push(task.updatedAt)
         for (const rev of task.history) {
-          if (rev.at > latestReportEnd) postStamps.push(rev.at)
+          if (rev.at > latestReportEnd)
+            postStamps.push(rev.at)
         }
       }
       if (working && now > latestReportEnd && postStamps.length > 0) {
@@ -728,18 +885,26 @@ export function computeActiveWorkMs(
   }
 
   const stamps: number[] = []
-  if (tree.createdAt > 0) stamps.push(tree.createdAt)
+  if (tree.createdAt > 0)
+    stamps.push(tree.createdAt)
   for (const task of tree.tasks) {
-    if (task.status === 'retired') continue
-    if (task.createdAt > 0) stamps.push(task.createdAt)
-    if (task.updatedAt > 0) stamps.push(task.updatedAt)
+    if (task.status === 'retired')
+      continue
+    if (task.createdAt > 0)
+      stamps.push(task.createdAt)
+    if (task.updatedAt > 0)
+      stamps.push(task.updatedAt)
     for (const rev of task.history) {
-      if (rev.at > 0) stamps.push(rev.at)
+      if (rev.at > 0)
+        stamps.push(rev.at)
     }
   }
-  if (working && now > 0) stamps.push(now)
+  if (working && now > 0)
+    stamps.push(now)
   const clustered = sumClusteredTimestamps(stamps)
-  return clustered > 0 ? clustered : null
+  return clustered > 0
+    ? clustered
+    : null
 }
 
 export function estimateTreeTiming(
@@ -761,10 +926,12 @@ export function estimateTreeTiming(
   if (overall !== undefined) {
     if (overall.status === 'done') {
       remainingMs = 0
-    } else if (overall.remaining !== null && overall.remaining > 0) {
+    }
+    else if (overall.remaining !== null && overall.remaining > 0) {
       remainingMs = overall.remaining
       estimateBasis = 'explicit'
-    } else if (overall.progress > 0) {
+    }
+    else if (overall.progress > 0) {
       const useActive = activeWorkMs !== null && activeWorkMs > 0 && elapsedMs > activeWorkMs * 3
       const basisMs = useActive ? activeWorkMs : elapsedMs
       if (basisMs > 0) {
@@ -773,9 +940,15 @@ export function estimateTreeTiming(
       }
     }
   }
-  const estimatedEndAt = working && remainingMs !== null ? now + remainingMs : null
-  const baseForTotal = estimateBasis === 'active' && activeWorkMs !== null ? activeWorkMs : elapsedMs
-  const estimatedTotalMs = remainingMs !== null ? baseForTotal + remainingMs : null
+  const estimatedEndAt = working && remainingMs !== null
+    ? now + remainingMs
+    : null
+  const baseForTotal = estimateBasis === 'active' && activeWorkMs !== null
+    ? activeWorkMs
+    : elapsedMs
+  const estimatedTotalMs = remainingMs !== null
+    ? baseForTotal + remainingMs
+    : null
   return {
     elapsedMs,
     activeWorkMs,
@@ -802,25 +975,35 @@ export function estimateTaskRemainingMap(
   const childrenByParent = new Map<string | null, TimelineTask[]>()
   for (const task of activeTasks) {
     const list = childrenByParent.get(task.parent)
-    if (list === undefined) childrenByParent.set(task.parent, [task])
+    if (list === undefined)
+      childrenByParent.set(task.parent, [task])
     else list.push(task)
   }
 
   const measureOf = (task: TimelineTask): TimelineMeasure => measures.get(task.id) ?? {
-    progress: task.status === 'done' ? 1 : Math.min(1, task.done[0] / task.done[1]),
-    remaining: task.status === 'done' ? 0 : task.remaining,
+    progress: task.status === 'done'
+      ? 1
+      : Math.min(1, task.done[0] / task.done[1]),
+    remaining: task.status === 'done'
+      ? 0
+      : task.remaining,
     status: task.status,
   }
 
   const allocate = (parentId: string | null, mode: TimelineMode, budget: number | null): void => {
     const children = childrenByParent.get(parentId) ?? []
-    if (children.length === 0) return
+    if (children.length === 0)
+      return
 
     const unfinished = children
-      .map(child => ({ child, measure: measureOf(child) }))
+      .map(child => ({
+        child,
+        measure: measureOf(child),
+      }))
       .filter(({ measure }) => measure.status !== 'done')
 
-    if (unfinished.length === 0) return
+    if (unfinished.length === 0)
+      return
 
     const efforts = unfinished.map(({ child, measure }) => ({
       child,
@@ -834,11 +1017,17 @@ export function estimateTaskRemainingMap(
       let childBudget: number | null = null
       if (measure.remaining !== null && measure.remaining > 0) {
         childBudget = measure.remaining
-      } else if (budget !== null && budget > 0) {
+      }
+      else if (budget !== null && budget > 0) {
         if (mode === 'parallel') {
-          childBudget = maxEffort > 0 ? budget * (effort / maxEffort) : budget / unfinished.length
-        } else {
-          childBudget = sumEffort > 0 ? budget * (effort / sumEffort) : budget / unfinished.length
+          childBudget = maxEffort > 0
+            ? budget * (effort / maxEffort)
+            : budget / unfinished.length
+        }
+        else {
+          childBudget = sumEffort > 0
+            ? budget * (effort / sumEffort)
+            : budget / unfinished.length
         }
       }
       if (childBudget !== null && childBudget > 0) {
@@ -875,7 +1064,8 @@ export function correlateTasksForReport(
     const byKey = new Map<string, TimelineWindowTaskEvent>()
     for (const tree of trees) {
       for (const task of tree.tasks) {
-        if (task.status === 'retired') continue
+        if (task.status === 'retired')
+          continue
         const key = `${tree.id}:${task.id}`
         const inRange = task.history
           .filter(rev => rev.at >= rangeStart && rev.at <= rangeEnd)
@@ -894,7 +1084,8 @@ export function correlateTasksForReport(
             at: latest.at,
             note: latest.note || task.note,
           })
-        } else if (task.updatedAt >= rangeStart && task.updatedAt <= rangeEnd) {
+        }
+        else if (task.updatedAt >= rangeStart && task.updatedAt <= rangeEnd) {
           byKey.set(key, {
             treeId: tree.id,
             treeTitle: tree.title,
@@ -902,7 +1093,9 @@ export function correlateTasksForReport(
             taskTitle: task.title,
             status: task.status,
             fromProgress: null,
-            toProgress: task.status === 'done' ? 1 : Math.min(1, task.done[0] / task.done[1]),
+            toProgress: task.status === 'done'
+              ? 1
+              : Math.min(1, task.done[0] / task.done[1]),
             at: task.updatedAt,
             note: task.note,
           })
@@ -915,7 +1108,8 @@ export function correlateTasksForReport(
   const win = reportEffectiveWindow(report)
   if (win.isBurst) {
     const burstMatches = collect(win.start - 2 * MINUTE_MS, win.end + 2 * MINUTE_MS)
-    if (burstMatches.length > 0) return burstMatches
+    if (burstMatches.length > 0)
+      return burstMatches
   }
   return collect(report.start, report.end)
 }
@@ -927,16 +1121,21 @@ export function correlateReportsForTask(
 ): TimelineReport[] {
   const stamps: number[] = []
   for (const rev of task.history) {
-    if (rev.at > 0) stamps.push(rev.at)
+    if (rev.at > 0)
+      stamps.push(rev.at)
   }
-  if (task.updatedAt > 0) stamps.push(task.updatedAt)
+  if (task.updatedAt > 0)
+    stamps.push(task.updatedAt)
   if ((task.status === 'active' || task.status === 'pending') && task.createdAt > 0) {
     stamps.push(task.createdAt)
   }
-  if (stamps.length === 0) return []
+  if (stamps.length === 0)
+    return []
   return reports
     .filter(report => report.source !== 'no-activity' && stamps.some(ts => ts >= report.start && ts <= report.end))
-    .sort((a, b) => (b.end !== a.end ? b.end - a.end : a.level - b.level))
+    .sort((a, b) => (b.end !== a.end
+      ? b.end - a.end
+      : a.level - b.level))
 }
 
 export interface TimelineReportBranch {
@@ -953,7 +1152,8 @@ export function buildReportHierarchy(reports: readonly TimelineReport[]): Timeli
   const nestedIds = new Set<string>()
   for (const report of reports) {
     for (const childId of report.children) {
-      if (childId !== report.id && byId.has(childId)) nestedIds.add(childId)
+      if (childId !== report.id && byId.has(childId))
+        nestedIds.add(childId)
     }
   }
   const buildBranch = (report: TimelineReport, ancestors: Set<string>): TimelineReportBranch => {
@@ -961,9 +1161,11 @@ export function buildReportHierarchy(reports: readonly TimelineReport[]): Timeli
     nextAncestors.add(report.id)
     const childBranches: TimelineReportBranch[] = []
     for (const childId of report.children) {
-      if (nextAncestors.has(childId)) continue
+      if (nextAncestors.has(childId))
+        continue
       const child = byId.get(childId)
-      if (child !== undefined) childBranches.push(buildBranch(child, nextAncestors))
+      if (child !== undefined)
+        childBranches.push(buildBranch(child, nextAncestors))
     }
     childBranches.sort((a, b) => b.report.end - a.report.end)
     return { report, children: childBranches }
@@ -999,7 +1201,8 @@ export function unwrapDegenerateRollup(branch: TimelineReportBranch): UnwrappedR
     const childWin = reportEffectiveWindow(child.report)
     const sameBurst = curWin.start === childWin.start && curWin.end === childWin.end
       && cursor.report.toolCount === child.report.toolCount
-    if (!sameFirstLine && !sameBurst) break
+    if (!sameFirstLine && !sameBurst)
+      break
     collapsedLevels.push(child.report.level)
     cursor = child
   }
@@ -1036,7 +1239,8 @@ export function buildStageSegments(
   const childrenByParent = new Map<string | null, TimelineTask[]>()
   for (const task of activeTasks) {
     const list = childrenByParent.get(task.parent)
-    if (list === undefined) childrenByParent.set(task.parent, [task])
+    if (list === undefined)
+      childrenByParent.set(task.parent, [task])
     else list.push(task)
   }
 
@@ -1048,13 +1252,19 @@ export function buildStageSegments(
   ) {
     topLevel = childrenByParent.get(topLevel[0]!.id) ?? []
   }
-  if (topLevel.length === 0) return []
+  if (topLevel.length === 0)
+    return []
 
-  const countLeaves = (taskId: string): { done: number; total: number } => {
+  const countLeaves = (taskId: string): { done: number, total: number } => {
     const kids = childrenByParent.get(taskId) ?? []
     if (kids.length === 0) {
       const leaf = activeTasks.find(item => item.id === taskId)
-      return { done: leaf?.status === 'done' ? 1 : 0, total: 1 }
+      return {
+        done: leaf?.status === 'done'
+          ? 1
+          : 0,
+        total: 1,
+      }
     }
     let done = 0
     let total = 0
@@ -1069,8 +1279,12 @@ export function buildStageSegments(
   const totalShare = topLevel.reduce((sum, item) => sum + item.timeShare, 0)
   return topLevel.map((task, idx) => {
     const measure = measures.get(task.id) ?? {
-      progress: task.status === 'done' ? 1 : Math.min(1, task.done[0] / task.done[1]),
-      remaining: task.status === 'done' ? 0 : task.remaining,
+      progress: task.status === 'done'
+        ? 1
+        : Math.min(1, task.done[0] / task.done[1]),
+      remaining: task.status === 'done'
+        ? 0
+        : task.remaining,
       status: task.status,
     }
     const counts = countLeaves(task.id)
@@ -1080,7 +1294,9 @@ export function buildStageSegments(
       index: idx + 1,
       status: measure.status,
       progress: measure.progress,
-      weightShare: totalShare > 0 ? task.timeShare / totalShare : 1 / topLevel.length,
+      weightShare: totalShare > 0
+        ? task.timeShare / totalShare
+        : 1 / topLevel.length,
       doneLeaves: counts.done,
       totalLeaves: counts.total,
       isGroup: (childrenByParent.get(task.id)?.length ?? 0) > 0,
@@ -1106,7 +1322,9 @@ export interface AnnotationStatusMeta {
 export function annotationStatusMeta(annotation: TimelineAnnotation): AnnotationStatusMeta {
   if (annotation.control !== undefined) {
     const key = annotation.control.outcome?.status
-      ?? (annotation.control.delivery === 'unknown' ? 'unknown' : 'waiting')
+      ?? (annotation.control.delivery === 'unknown'
+        ? 'unknown'
+        : 'waiting')
     switch (key) {
       case 'applied': return { labelKey: 'timelineControlApplied', tone: 'success' }
       case 'completed': return { labelKey: 'timelineTaskCompleted', tone: 'success' }
@@ -1149,8 +1367,14 @@ export function validateCheckpointPreview(content: string): CheckpointPreview {
     }
     return asTask({ ...raw, timeShare: raw.weight ?? 1 })!
   })
-  const progress = tasks.length === 0 ? 0 : (measureAll(tasks).get(null)?.progress ?? 0)
-  return { title: parsed.title.trim(), taskCount: tasks.length, progress }
+  const progress = tasks.length === 0
+    ? 0
+    : (measureAll(tasks).get(null)?.progress ?? 0)
+  return {
+    title: parsed.title.trim(),
+    taskCount: tasks.length,
+    progress,
+  }
 }
 
 export function minuteAt(time: number): number {

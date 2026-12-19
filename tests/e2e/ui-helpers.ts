@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const sourceNames: Record<string, string> = {
   'builtin.files': 'Local files',
@@ -32,13 +33,15 @@ export async function floatClueWindow(page: Page, marker: Locator): Promise<Loca
     await frame.locator('[data-window-float]').click()
     await expect(frame).toHaveAttribute('data-floating-window', '')
     await expect(frame.locator('[data-window-dock]')).toBeVisible()
-  } else {
+  }
+  else {
     await expect(frame).toHaveAttribute('data-floating-window', '')
   }
   // Floating closes the source tab. Select the retained Clues workbench
   // explicitly when another native tab became active behind the window.
   const workbenchTab = page.locator('[data-sidebar-right-panel]:visible [role="tab"]')
-    .filter({ hasText: /^\s*Clues\b/ }).first()
+    .filter({ hasText: /^\s*Clues\b/ })
+    .first()
   await expect(workbenchTab).toHaveCount(1)
   await workbenchTab.click()
   await expect(workbenchTab).toHaveAttribute('aria-selected', 'true')
@@ -60,7 +63,9 @@ export async function selectClueSource(scope: Locator, sourceId: string): Promis
   const select = navigation.getByRole('button', { name: 'Source', exact: true })
   const tab = navigation.getByRole('tab', { name, exact: true })
   await expect(tab.or(select)).toBeVisible()
-  if (await tab.isVisible()) await tab.click()
+  if (await tab.isVisible()) {
+    await tab.click()
+  }
   else {
     await select.click()
     await scope.page().getByRole('menuitem', { name, exact: true }).click()
@@ -73,8 +78,12 @@ export async function selectClueSource(scope: Locator, sourceId: string): Promis
  * exercise an exclusive switch; the page itself allows both open).
  */
 export async function clueView(tab: Locator, view: 'browse' | 'packs'): Promise<void> {
-  const title = view === 'browse' ? 'Resources' : 'Collections'
-  const other = view === 'browse' ? 'Collections' : 'Resources'
+  const title = view === 'browse'
+    ? 'Resources'
+    : 'Collections'
+  const other = view === 'browse'
+    ? 'Collections'
+    : 'Resources'
   const toggle = tab.getByRole('button', { name: title, exact: true })
   const otherToggle = tab.getByRole('button', { name: other, exact: true })
   if (await otherToggle.count() > 0 && await otherToggle.getAttribute('aria-expanded') === 'true') {
@@ -85,8 +94,12 @@ export async function clueView(tab: Locator, view: 'browse' | 'packs'): Promise<
     await toggle.click()
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   }
-  await expect(tab.locator(view === 'browse' ? '[data-clue-browse-region]' : '[data-clue-pack-region]')).toBeVisible()
-  await expect(tab.locator(view === 'browse' ? '[data-clue-pack-region]' : '[data-clue-browse-region]')).toBeHidden()
+  await expect(tab.locator(view === 'browse'
+    ? '[data-clue-browse-region]'
+    : '[data-clue-pack-region]')).toBeVisible()
+  await expect(tab.locator(view === 'browse'
+    ? '[data-clue-pack-region]'
+    : '[data-clue-browse-region]')).toBeHidden()
 }
 
 /** Wait until a container's width stops changing (host panels resize on rAF). */
@@ -97,19 +110,23 @@ export async function stableWidth(scope: Locator): Promise<number> {
     const stable = width === previous
     previous = width
     return stable
-  }, { timeout: 10_000, intervals: [50, 100, 150, 200] }).toBe(true)
+  }, {
+    timeout: 10_000,
+    intervals: [50, 100, 150, 200],
+  }).toBe(true)
   return scope.evaluate(node => (node as HTMLElement).clientWidth)
 }
 
 export async function selectionMode(browser: Locator): Promise<void> {
   const toggle = browser.locator('[data-clue-selection-mode]')
-  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click()
+  if (await toggle.getAttribute('aria-pressed') !== 'true')
+    await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
 }
 
 export async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   await page.emulateMedia({ colorScheme: theme })
-  await page.evaluate(dark => {
+  await page.evaluate((dark) => {
     document.body.toggleAttribute('data-ds-dark-theme', dark)
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
   }, theme === 'dark')
@@ -120,15 +137,34 @@ export async function expectNoOverflow(surface: Locator): Promise<void> {
   await expect(surface).toBeVisible()
   expect(await surface.evaluate(node => node.clientWidth)).toBeGreaterThan(0)
   const overflow = await surface.evaluate(node => node.scrollWidth - node.clientWidth)
-  const evidence = overflow <= 1 ? undefined : await surface.evaluate(node => {
-    const box = node.getBoundingClientRect()
-    return { clientWidth: node.clientWidth, scrollWidth: node.scrollWidth, left: box.left, right: box.right,
-      children: [...node.querySelectorAll<HTMLElement>('*')].filter(child => {
-        const rect = child.getBoundingClientRect()
-        return rect.width > 0 && rect.right > box.right + 1
-      }).slice(0, 8).map(child => ({ tag: child.tagName, label: child.getAttribute('aria-label') ?? child.textContent?.trim().slice(0, 100),
-        width: child.getBoundingClientRect().width, right: child.getBoundingClientRect().right, clientWidth: child.clientWidth, scrollWidth: child.scrollWidth,
-        className: child.className, minWidth: getComputedStyle(child).minWidth, whiteSpace: getComputedStyle(child).whiteSpace })) }
-  })
-  expect(overflow, evidence === undefined ? undefined : JSON.stringify(evidence)).toBeLessThanOrEqual(1)
+  const evidence = overflow <= 1
+    ? undefined
+    : await surface.evaluate((node) => {
+        const box = node.getBoundingClientRect()
+        return {
+          clientWidth: node.clientWidth,
+          scrollWidth: node.scrollWidth,
+          left: box.left,
+          right: box.right,
+          children: [
+            ...node.querySelectorAll<HTMLElement>('*'),
+          ].filter((child) => {
+            const rect = child.getBoundingClientRect()
+            return rect.width > 0 && rect.right > box.right + 1
+          }).slice(0, 8).map(child => ({
+            tag: child.tagName,
+            label: child.getAttribute('aria-label') ?? child.textContent?.trim().slice(0, 100),
+            width: child.getBoundingClientRect().width,
+            right: child.getBoundingClientRect().right,
+            clientWidth: child.clientWidth,
+            scrollWidth: child.scrollWidth,
+            className: child.className,
+            minWidth: getComputedStyle(child).minWidth,
+            whiteSpace: getComputedStyle(child).whiteSpace,
+          })),
+        }
+      })
+  expect(overflow, evidence === undefined
+    ? undefined
+    : JSON.stringify(evidence)).toBeLessThanOrEqual(1)
 }

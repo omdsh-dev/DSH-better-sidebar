@@ -1,3 +1,5 @@
+import type { Context } from '../shared/context-types.ts'
+import type { ClueSourceRegistration, CluesService } from './service.ts'
 /**
  * Public entry of the clue surface (package subpath `dsh-better-sidebar/clues`).
  *
@@ -15,30 +17,29 @@
  * - `installClues`, the Cordis wiring used by the plugin's own `apply`.
  */
 import { join } from 'node:path'
-import type { Context } from '../shared/context-types.ts'
-import { CluesStore } from './store.ts'
-import { createCluesService, type ClueSourceRegistration, type CluesService } from './service.ts'
 import { registerCluesApi } from './api.ts'
 import { createLocalFileSource } from './local-files.ts'
+import { createCluesService } from './service.ts'
+import { CluesStore } from './store.ts'
 
-export * from './types.ts'
-export * from './resource-info.ts'
-export * from './discussion.ts'
-export * from './store.ts'
-export * from './service.ts'
-export * from './local-files.ts'
 export * from './api.ts'
+export * from './discussion.ts'
+export * from './local-files.ts'
+export * from './resource-info.ts'
+export * from './service.ts'
+export * from './store.ts'
 export {
+  boundedWorkspaceScopes,
   CLUE_AGENT_READ_ROUTE_PATH,
+  isLoopbackAddress,
   MAX_AGENT_READ_PACK_MEMBERS,
   MAX_AGENT_READ_SNAPSHOTS,
   MAX_AGENT_READ_WORKSPACES,
-  boundedWorkspaceScopes,
-  isLoopbackAddress,
   parseReaderReference,
   readClueReference,
   requestedWorkspaceScope,
 } from './tools.ts'
+export * from './types.ts'
 
 /**
  * Directory name of this plugin's user data under the DSH profile home.
@@ -60,7 +61,7 @@ const CLUES_DATA_SUBDIR = 'clues'
  * persist; only workspace-file reads then fail with a clear reason).
  */
 interface WorkspaceRegistryLike {
-  get(id: string): { readonly path?: unknown } | undefined
+  get: (id: string) => { readonly path?: unknown } | undefined
 }
 
 /** Options of {@link installClues} (tests inject temp roots and ids). */
@@ -110,8 +111,11 @@ export function installClues(ctx: Context, options: InstallCluesOptions = {}): C
       const registry = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
       const workspace = registry?.get(workspaceId)
       const path = workspace?.path
-      return typeof path === 'string' && path !== '' ? path : undefined
-    } catch {
+      return typeof path === 'string' && path !== ''
+        ? path
+        : undefined
+    }
+    catch {
       return undefined
     }
   }
@@ -122,10 +126,17 @@ export function installClues(ctx: Context, options: InstallCluesOptions = {}): C
     // registrant can never claim `builtin.files` (or any other built-in).
     // Later Specs (S3/S4) pass their registrations here through the total
     // assembly; this keeps the reserved-id rule intact for third parties.
-    builtinSources: [createLocalFileSource(), ...(options.builtinSources ?? [])],
+    builtinSources: [
+      createLocalFileSource(),
+      ...(options.builtinSources ?? []),
+    ],
     resolveWorkspacePath,
-    ...(options.now === undefined ? {} : { now: options.now }),
-    ...(options.newId === undefined ? {} : { newId: options.newId }),
+    ...(options.now === undefined
+      ? {}
+      : { now: options.now }),
+    ...(options.newId === undefined
+      ? {}
+      : { newId: options.newId }),
   })
 
   const disposeApi = registerCluesApi(service)
@@ -133,7 +144,8 @@ export function installClues(ctx: Context, options: InstallCluesOptions = {}): C
   // used by the plugin's own route specs are structural fakes that omit it, so
   // the publish is feature-detected; a real mount always has it.
   const provide = (ctx as { provide?: (name: string, value?: unknown) => unknown }).provide
-  if (typeof provide === 'function') provide.call(ctx, 'betterSidebarClues', service)
+  if (typeof provide === 'function')
+    provide.call(ctx, 'betterSidebarClues', service)
   ctx.effect(() => () => {
     disposeApi()
     service.dispose()

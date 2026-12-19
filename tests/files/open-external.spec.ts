@@ -18,7 +18,9 @@ import { SidebarError } from '../../src/host/wire.ts'
 
 const wslCommands = {
   wsl: true,
-  toWindowsPath: (path: string): string => path === '/a/b.txt' ? 'C:\\a\\b.txt' : path,
+  toWindowsPath: (path: string): string => path === '/a/b.txt'
+    ? 'C:\\a\\b.txt'
+    : path,
   windowsExecutable: (path: string): string => path.endsWith('explorer.exe')
     ? '/windows/explorer.exe'
     : '/windows/System32/rundll32.exe',
@@ -26,7 +28,10 @@ const wslCommands = {
 
 describe('revealCommand', () => {
   it('darwin: `open -R <path>` selects the file in Finder', () => {
-    expect(revealCommand('/a/b.txt', 'darwin')).toEqual({ command: 'open', args: ['-R', '/a/b.txt'] })
+    expect(revealCommand('/a/b.txt', 'darwin')).toEqual({
+      command: 'open',
+      args: ['-R', '/a/b.txt'],
+    })
   })
 
   it('win32: passes the switch and a file URL as separate Explorer arguments', () => {
@@ -43,13 +48,25 @@ describe('revealCommand', () => {
   })
 
   it('linux: `xdg-open` opens the containing directory (no common select protocol)', () => {
-    expect(revealCommand('/a/b.txt', 'linux')).toEqual({ command: 'xdg-open', args: ['/a'] })
-    expect(revealCommand('/', 'linux')).toEqual({ command: 'xdg-open', args: ['/'] })
+    expect(revealCommand('/a/b.txt', 'linux')).toEqual({
+      command: 'xdg-open',
+      args: ['/a'],
+    })
+    expect(revealCommand('/', 'linux')).toEqual({
+      command: 'xdg-open',
+      args: ['/'],
+    })
   })
 
   it('android (Termux): `termux-open` hands the parent dir to the Android chooser', () => {
-    expect(revealCommand('/a/b.txt', 'android')).toEqual({ command: 'termux-open', args: ['/a'] })
-    expect(revealCommand('/', 'android')).toEqual({ command: 'termux-open', args: ['/'] })
+    expect(revealCommand('/a/b.txt', 'android')).toEqual({
+      command: 'termux-open',
+      args: ['/a'],
+    })
+    expect(revealCommand('/', 'android')).toEqual({
+      command: 'termux-open',
+      args: ['/'],
+    })
   })
 
   it('wsl: translates the path and selects it with an absolute Windows Explorer command', () => {
@@ -62,20 +79,43 @@ describe('revealCommand', () => {
 
 describe('urlCommands', () => {
   it('darwin: `open <url>` launches the registered protocol handler', () => {
-    expect(urlCommands('vscode://file/x', 'darwin')).toEqual([{ command: 'open', args: ['vscode://file/x'] }])
+    expect(urlCommands('vscode://file/x', 'darwin')).toEqual([
+      {
+        command: 'open',
+        args: ['vscode://file/x'],
+      },
+    ])
   })
 
   it('win32: `cmd /d /c start "" <url>` first, rundll32 as the fallback', () => {
     expect(urlCommands('cursor://file/x', 'win32')).toEqual([
-      { command: 'cmd.exe', args: ['/d', '/c', 'start', '', 'cursor://file/x'] },
-      { command: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', 'cursor://file/x'] },
+      {
+        command: 'cmd.exe',
+        args: [
+          '/d',
+          '/c',
+          'start',
+          '',
+          'cursor://file/x',
+        ],
+      },
+      {
+        command: 'rundll32.exe',
+        args: ['url.dll,FileProtocolHandler', 'cursor://file/x'],
+      },
     ])
   })
 
   it('win32: a URL with spaces stays ONE argv element (no shell string is built)', () => {
     expect(urlCommands('cursor://file/C:/Program Files/a.ts', 'win32')[0]).toEqual({
       command: 'cmd.exe',
-      args: ['/d', '/c', 'start', '', 'cursor://file/C:/Program Files/a.ts'],
+      args: [
+        '/d',
+        '/c',
+        'start',
+        '',
+        'cursor://file/C:/Program Files/a.ts',
+      ],
     })
   })
 
@@ -93,7 +133,10 @@ describe('urlCommands', () => {
     ['"', 'myapp://file/a"b.ts'],
   ])('win32: skips the cmd branch for a URL carrying %s (rundll32 only)', (_char, url) => {
     expect(urlCommands(url, 'win32')).toEqual([
-      { command: 'rundll32.exe', args: ['url.dll,FileProtocolHandler', url] },
+      {
+        command: 'rundll32.exe',
+        args: ['url.dll,FileProtocolHandler', url],
+      },
     ])
   })
 
@@ -109,24 +152,48 @@ describe('urlCommands', () => {
       cmdExecutable: 'missing-cmd-412.exe',
       rundll32Executable: 'missing-rundll-412.exe',
     })).toEqual([
-      { command: 'missing-cmd-412.exe', args: ['/d', '/c', 'start', '', 'zed://file/x'] },
-      { command: 'missing-rundll-412.exe', args: ['url.dll,FileProtocolHandler', 'zed://file/x'] },
+      {
+        command: 'missing-cmd-412.exe',
+        args: [
+          '/d',
+          '/c',
+          'start',
+          '',
+          'zed://file/x',
+        ],
+      },
+      {
+        command: 'missing-rundll-412.exe',
+        args: ['url.dll,FileProtocolHandler', 'zed://file/x'],
+      },
     ])
   })
 
   it('linux: `xdg-open <url>` launches the registered protocol handler', () => {
-    expect(urlCommands('zed://file/x', 'linux')).toEqual([{ command: 'xdg-open', args: ['zed://file/x'] }])
+    expect(urlCommands('zed://file/x', 'linux')).toEqual([
+      {
+        command: 'xdg-open',
+        args: ['zed://file/x'],
+      },
+    ])
   })
 
   it('android (Termux): `termux-open-url <url>` dispatches the Android intent', () => {
-    expect(urlCommands('vscode://file/x', 'android')).toEqual([{ command: 'termux-open-url', args: ['vscode://file/x'] }])
+    expect(urlCommands('vscode://file/x', 'android')).toEqual([
+      {
+        command: 'termux-open-url',
+        args: ['vscode://file/x'],
+      },
+    ])
   })
 
   it('wsl: dispatches custom schemes through the absolute Windows URL handler', () => {
-    expect(urlCommands('zed://file//home/u/f.ts', 'linux', wslCommands)).toEqual([{
-      command: '/windows/System32/rundll32.exe',
-      args: ['url.dll,FileProtocolHandler', 'zed://file//home/u/f.ts'],
-    }])
+    expect(urlCommands('zed://file//home/u/f.ts', 'linux', wslCommands)).toEqual([
+      {
+        command: '/windows/System32/rundll32.exe',
+        args: ['url.dll,FileProtocolHandler', 'zed://file//home/u/f.ts'],
+      },
+    ])
   })
 })
 
@@ -195,8 +262,10 @@ function recordingSpawn(): {
   }) as unknown as typeof import('node:child_process').spawn
   const settle = (index: number, outcome: 'spawn' | 'error', message = 'spawn failed'): void => {
     const call = calls[index]
-    if (call === undefined) throw new Error(`no spawn attempt #${index} (got ${calls.length})`)
-    if (outcome === 'spawn') call.child.emit('spawn')
+    if (call === undefined)
+      throw new Error(`no spawn attempt #${index} (got ${calls.length})`)
+    if (outcome === 'spawn')
+      call.child.emit('spawn')
     else call.child.emit('error', Object.assign(new Error(message), { code: 'ENOENT' }))
   }
   return { spawn: spawnFn, calls, unref, settle }
@@ -237,7 +306,10 @@ describe('launchExternal Windows branch order and failure reporting', () => {
     const fake = recordingSpawn()
     void launchExternal('url', url, { ...win, spawn: fake.spawn }).catch(() => {})
     expect(fake.calls.map(call => ({ command: call.command, args: call.args }))).toEqual([
-      { command: 'cmd.exe', args: ['/d', '/c', 'start', '', url] },
+      {
+        command: 'cmd.exe',
+        args: ['/d', '/c', 'start', '', url],
+      },
     ])
   })
 
@@ -256,7 +328,8 @@ describe('launchExternal Windows branch order and failure reporting', () => {
     const calls: string[] = []
     const spawnFn = ((command: string, args: readonly string[]) => {
       calls.push(command)
-      if (calls.length === 1) throw new Error('EINVAL: bad command line')
+      if (calls.length === 1)
+        throw new Error('EINVAL: bad command line')
       return fake.spawn(command, args)
     }) as unknown as typeof import('node:child_process').spawn
     const pending = launchExternal('url', url, { ...win, spawn: spawnFn })
@@ -305,7 +378,12 @@ describe('launchExternal Windows branch order and failure reporting', () => {
     const error = await pending.then(() => null, (reason: unknown) => reason)
 
     expect(fake.calls.map(call => ({ command: call.command, args: call.args }))).toEqual([
-      { command: 'xdg-open', args: [dirname(file)] },
+      {
+        command: 'xdg-open',
+        args: [
+          dirname(file),
+        ],
+      },
     ])
     expect((error as SidebarError).message).toBe(
       'failed to launch external opener for the path: "xdg-open" (spawn xdg-open ENOENT)',

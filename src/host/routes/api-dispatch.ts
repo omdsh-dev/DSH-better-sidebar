@@ -1,3 +1,16 @@
+import type { Context } from '../../shared/context-types.ts'
+import type { GitGraphOptions } from '../../shared/git-types.ts'
+import type { ArchiveTasks } from '../archive/archive-route.ts'
+import type { ResolvedSidebarConfig } from '../config.ts'
+import type { SidebarFsEntry } from '../fs/fs-tree.ts'
+import type { GitHistoryOptions } from '../git/git-graph.ts'
+import type { LlmServiceFace } from '../git/git-suggest.ts'
+import type { MediaCaches } from '../media/media-cache.ts'
+import type { SessionLogEvent } from '../session-model-selection.ts'
+import type { SidebarSettingsFace } from '../settings-face.ts'
+import type { SidebarSubagentLiveRoutes } from './subagent-live-route.ts'
+import type { SidebarTeamsRoutes } from './team-routes.ts'
+import type { SidebarWorkflowRoutes } from './workflow-routes.ts'
 /**
  * JSON-RPC method dispatch table for `/sidebar/api/*` (`session.*`, `fs.*`,
  * `git.*`, `selection.*`, `changes.*`, `subagents.*`, `workflows.*`,
@@ -6,13 +19,7 @@
 import { realpath } from 'node:fs/promises'
 import { isAbsolute, sep } from 'node:path'
 import { SettingsConflictError } from '@deepseek-ai/dsh-settings'
-import type { Context } from '../../shared/context-types.ts'
 import { FS_TREES_MAX_PATHS } from '../../shared/fs-batch.ts'
-import type { GitGraphOptions } from '../../shared/git-types.ts'
-import type { ArchiveTasks } from '../archive/archive-route.ts'
-import type { ResolvedSidebarConfig } from '../config.ts'
-import type { MediaCaches } from '../media/media-cache.ts'
-import { buildMediaApi } from '../media/media-routes.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { compileExcludePatterns } from '../fs/exclude-patterns.ts'
 import {
@@ -23,7 +30,7 @@ import {
 } from '../fs/fs-operations.ts'
 import { readPage, readText } from '../fs/fs-read.ts'
 import { searchFiles } from '../fs/fs-search.ts'
-import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel, type SidebarFsEntry } from '../fs/fs-tree.ts'
+import { createProbeGate, listDirectory, messageOf, parentOf, rootLabel } from '../fs/fs-tree.ts'
 import { launchExternal } from '../fs/open-external.ts'
 import { resolveTarget } from '../fs/path-security.ts'
 import { createChangesOpsApi } from '../git/changes-ops.ts'
@@ -35,10 +42,11 @@ import {
   providerEntryOf,
   truncateDiff,
 } from '../git/commit-message.ts'
-import { gitGraph, gitHistory, type GitHistoryOptions } from '../git/git-graph.ts'
+import { gitGraph, gitHistory } from '../git/git-graph.ts'
 import {
   conversationModelRoute,
   defaultModelRoute,
+
   MODEL_CATALOG_MODEL_LIMIT,
   MODEL_CATALOG_PROVIDER_LIMIT,
   pinnedCommitRouteOf,
@@ -47,18 +55,17 @@ import {
   resolveStatusPath,
   selectedRepoOf,
   streamCommitMessage,
-  type LlmServiceFace,
 } from '../git/git-suggest.ts'
 import * as git from '../git/git.ts'
+import { buildMediaApi } from '../media/media-routes.ts'
 import { sessionCwdOf } from '../session-cwd.ts'
-import { parentModelSelection, type SessionLogEvent } from '../session-model-selection.ts'
-import type { SidebarSettingsFace } from '../settings-face.ts'
+import { parentModelSelection } from '../session-model-selection.ts'
 import { requireString, SidebarError } from '../wire.ts'
-import { createSelectionTranslationHandler } from './selection-translation.ts'
 import { createSelectionRewriteHandler } from './selection-rewrite.ts'
-import { buildSubagentLiveApi, type SidebarSubagentLiveRoutes } from './subagent-live-route.ts'
-import { buildTeamsApi, type SidebarTeamsRoutes } from './team-routes.ts'
-import { buildWorkflowsApi, type SidebarWorkflowRoutes } from './workflow-routes.ts'
+import { createSelectionTranslationHandler } from './selection-translation.ts'
+import { buildSubagentLiveApi } from './subagent-live-route.ts'
+import { buildTeamsApi } from './team-routes.ts'
+import { buildWorkflowsApi } from './workflow-routes.ts'
 
 /** One level of an `fs.trees` batch: either a listing or that level's failure. */
 export interface SidebarFsLevel {
@@ -90,32 +97,41 @@ export function buildApi(
    * header is memoized, and a live session's committed directory is re-read on
    * every ask after this short-lived entry is dropped.
    */
-  const cwdInFlight = new Map<string, Promise<{ sessionId: string; cwd: string }>>()
-  const cwdOf = async (payload: unknown): Promise<{ sessionId: string; cwd: string }> => {
+  const cwdInFlight = new Map<string, Promise<{ sessionId: string, cwd: string }>>()
+  const cwdOf = async (payload: unknown): Promise<{ sessionId: string, cwd: string }> => {
     const sessionId = requireString(payload, 'sessionId')
     const record = payload as { cwd?: unknown } | null
-    const clientCwd = typeof record?.cwd === 'string' && record.cwd !== '' ? record.cwd : undefined
+    const clientCwd = typeof record?.cwd === 'string' && record.cwd !== ''
+      ? record.cwd
+      : undefined
     const key = `${sessionId}\u0000${clientCwd ?? ''}`
     const pending = cwdInFlight.get(key)
-    if (pending !== undefined) return pending
-    const resolved = (async (): Promise<{ sessionId: string; cwd: string }> => ({
+    if (pending !== undefined)
+      return pending
+    const resolved = (async (): Promise<{ sessionId: string, cwd: string }> => ({
       sessionId,
       cwd: await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId, clientCwd)),
     }))()
     cwdInFlight.set(key, resolved)
     try {
       return await resolved
-    } finally {
+    }
+    finally {
       cwdInFlight.delete(key)
     }
   }
-  /** Resolve the optional Git-panel checkout selector against the selected
-   * session repository. Unlike `cwd`, `worktree` is never trusted directly. */
-  const gitCwdOf = async (payload: unknown): Promise<{ sessionId: string; cwd: string }> => {
+  /**
+   * Resolve the optional Git-panel checkout selector against the selected
+   * session repository. Unlike `cwd`, `worktree` is never trusted directly.
+   */
+  const gitCwdOf = async (payload: unknown): Promise<{ sessionId: string, cwd: string }> => {
     const base = await cwdOf(payload)
     const record = payload as { worktree?: unknown } | null
-    const requested = typeof record?.worktree === 'string' && record.worktree !== '' ? record.worktree : undefined
-    if (requested === undefined) return base
+    const requested = typeof record?.worktree === 'string' && record.worktree !== ''
+      ? record.worktree
+      : undefined
+    if (requested === undefined)
+      return base
     // A container workspace is not itself a repository. Validate the checkout
     // against the selected child (or the default discovered repository), just
     // as the inventory does, before accepting the requested worktree path.
@@ -127,12 +143,16 @@ export function buildApi(
   // subagent runtime is absent (the page has no topology to show anyway).
   const subagentLiveApi: SidebarSubagentLiveRoutes = buildSubagentLiveApi(ctx)
   const changesOps = createChangesOpsApi(ctx)
-  /** Resolve the LLM route a direct selection transform (translate/rewrite)
+  /**
+   * Resolve the LLM route a direct selection transform (translate/rewrite)
    *  should use: the conversation's pinned route, then its model route, then
-   *  the harness default. */
+   *  the harness default.
+   */
   const resolveSelectionRoute = (sessionId: string) => {
     const events = ctx.sessions.get(sessionId)?.snapshotEvents()
-    const selected = events === undefined ? undefined : parentModelSelection(events as unknown as readonly SessionLogEvent[])
+    const selected = events === undefined
+      ? undefined
+      : parentModelSelection(events as unknown as readonly SessionLogEvent[])
     return selected ?? conversationModelRoute(ctx, sessionId) ?? defaultModelRoute(ctx)
   }
   // Workflow runs: no service registry exists in DSH (runs are
@@ -153,18 +173,24 @@ export function buildApi(
     'session.phase': async (payload) => {
       const sessionId = requireString(payload, 'sessionId')
       const session = ctx.sessions.get(sessionId)
-      if (session === undefined) return { blank: false }
+      if (session === undefined)
+        return { blank: false }
       // 与宿主会话列表投影同一规则：日志里没有 user/assistant message 即 blank ——
       // blank 会话里宿主不渲染会话头，插件挂在 header.utilities 的入口随之不可达，
       // 客户端据该字段把入口补到右上角（issue #698 / #623）。
       const blank = !session
         .snapshotEvents()
-        .some((event) => event.type === 'user/message' || event.type === 'assistant/message')
+        .some(event => event.type === 'user/message' || event.type === 'assistant/message')
       return { blank }
     },
     'session.cwd': async (payload) => {
       const { sessionId, cwd } = await cwdOf(payload)
-      return { sessionId, cwd, root: rootLabel(cwd), parent: parentOf(cwd) ?? null }
+      return {
+        sessionId,
+        cwd,
+        root: rootLabel(cwd),
+        parent: parentOf(cwd) ?? null,
+      }
     },
     // The canonical (realpath) spelling of one workspace path.
     //
@@ -181,14 +207,17 @@ export function buildApi(
       const requested = resolveTarget(cwd, requireString(payload, 'path'))
       try {
         return { path: await realpath(requested) }
-      } catch {
+      }
+      catch {
         return { path: requested }
       }
     },
     'fs.tree': async (payload) => {
       const { cwd } = await cwdOf(payload)
-      const record = payload as { path?: unknown; exclude?: unknown }
-      const target = record.path === undefined ? cwd : resolveTarget(cwd, requireString(payload, 'path'))
+      const record = payload as { path?: unknown, exclude?: unknown }
+      const target = record.path === undefined
+        ? cwd
+        : resolveTarget(cwd, requireString(payload, 'path'))
       // The client's explorerExclude pref rides the request (compiled here so
       // the listing and the singleton fold probe share one matcher).
       const exclude = compileExcludePatterns(record.exclude, cwd)
@@ -206,11 +235,12 @@ export function buildApi(
     // in place — the other levels still render.
     'fs.trees': async (payload) => {
       const { cwd } = await cwdOf(payload)
-      const record = payload as { paths?: unknown; exclude?: unknown } | null
+      const record = payload as { paths?: unknown, exclude?: unknown } | null
       const paths = Array.isArray(record?.paths)
         ? record.paths.filter((value): value is string => typeof value === 'string' && value !== '')
         : []
-      if (paths.length === 0) throw new SidebarError('bad-request', 'paths must be a non-empty array')
+      if (paths.length === 0)
+        throw new SidebarError('bad-request', 'paths must be a non-empty array')
       if (paths.length > FS_TREES_MAX_PATHS) {
         throw new SidebarError('bad-request', `too many paths (max ${FS_TREES_MAX_PATHS})`)
       }
@@ -230,13 +260,21 @@ export function buildApi(
         // shared resolver UNJOINED — pasting it after the cwd would hide the
         // marker from the home expansion.
         const homeRelative = raw === '~' || raw.startsWith('~/') || raw.startsWith('~\\')
-        const requested = isAbsolute(raw) || homeRelative ? raw : `${cwd}${sep}${raw}`
+        const requested = isAbsolute(raw) || homeRelative
+          ? raw
+          : `${cwd}${sep}${raw}`
         try {
           return await listDirectory(resolveTarget(cwd, requested), resolved.listLimit, exclude, gate)
-        } catch (error) {
+        }
+        catch (error) {
           // Per-level failure: the batch itself stays a success (one unreadable
           // directory must not blank the whole tree).
-          return { path: requested, entries: [], truncated: false, error: messageOf(error) }
+          return {
+            path: requested,
+            entries: [],
+            truncated: false,
+            error: messageOf(error),
+          }
         }
       }))
       return { levels }
@@ -252,14 +290,18 @@ export function buildApi(
       const { cwd } = await cwdOf(payload)
       const record = payload as { exclude?: unknown }
       const query = requireString(payload, 'query')
-      return searchFiles(cwd, query, { exclude: compileExcludePatterns(record.exclude, cwd) })
+      return searchFiles(cwd, query, {
+        exclude: compileExcludePatterns(record.exclude, cwd),
+      })
     },
     'fs.read': async (payload) => {
       const { cwd } = await cwdOf(payload)
       // File links are session-relative. Git callers must provide an absolute
       // path or explicitly select a repository; missing files never change base.
       const selected = selectedRepoOf(payload)
-      const base = selected === undefined ? cwd : await git.repoRoot(cwd, selected)
+      const base = selected === undefined
+        ? cwd
+        : await git.repoRoot(cwd, selected)
       const path = resolveTarget(base, requireString(payload, 'path'))
       return await readText(path)
     },
@@ -270,7 +312,9 @@ export function buildApi(
     'fs.readPage': async (payload) => {
       const { cwd } = await cwdOf(payload)
       const selected = selectedRepoOf(payload)
-      const base = selected === undefined ? cwd : await git.repoRoot(cwd, selected)
+      const base = selected === undefined
+        ? cwd
+        : await git.repoRoot(cwd, selected)
       const path = resolveTarget(base, requireString(payload, 'path'))
       const record = payload as { offset?: unknown } | null
       const offset = typeof record?.offset === 'number' && Number.isFinite(record.offset) && record.offset >= 0
@@ -326,7 +370,9 @@ export function buildApi(
       // A workspace container (no repo at cwd) has child repos; the worktree
       // list belongs to the SELECTED child, not the container. Thread the
       // validated repoRoot so linked checkouts of a chosen child appear.
-      const base = selected !== undefined ? await git.repoRoot(cwd, selected).catch(() => cwd) : cwd
+      const base = selected !== undefined
+        ? await git.repoRoot(cwd, selected).catch(() => cwd)
+        : cwd
       return git.worktrees(base)
     },
     'git.init': async (payload) => {
@@ -340,9 +386,11 @@ export function buildApi(
     },
     'git.diff': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      const record = payload as { path?: unknown; staged?: unknown }
+      const record = payload as { path?: unknown, staged?: unknown }
       const repoRoot = selectedRepoOf(payload)
-      const path = record.path === undefined ? undefined : await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot)
+      const path = record.path === undefined
+        ? undefined
+        : await resolveStatusPath(cwd, requireString(payload, 'path'), repoRoot)
       return { diff: await git.diff(cwd, path, record.staged === true, repoRoot) }
     },
     // The editor's change gutter asks for the WHOLE uncommitted change of one
@@ -358,14 +406,18 @@ export function buildApi(
     'git.stage': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       const record = payload as { path?: unknown }
-      const path = record.path === undefined ? undefined : requireString(payload, 'path')
+      const path = record.path === undefined
+        ? undefined
+        : requireString(payload, 'path')
       await git.stage(cwd, path, selectedRepoOf(payload))
       return { ok: true }
     },
     'git.unstage': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
       const record = payload as { path?: unknown }
-      const path = record.path === undefined ? undefined : requireString(payload, 'path')
+      const path = record.path === undefined
+        ? undefined
+        : requireString(payload, 'path')
       await git.unstage(cwd, path, selectedRepoOf(payload))
       return { ok: true }
     },
@@ -411,11 +463,14 @@ export function buildApi(
       const { cwd } = await gitCwdOf(payload)
       try {
         return await gitGraph(cwd, payload as GitGraphOptions, selectedRepoOf(payload), signal)
-      } catch (error) {
+      }
+      catch (error) {
         // The shared Git mapper collapses legacy command codes. Preserve the
         // graph cursor's refresh signal rather than reporting a generic error.
         if (error instanceof git.GitCommandError && (error.code === 'graph-stale' || error.code === 'graph-limit' || error.code === 'bad-request')) {
-          throw new SidebarError(error.code, error.message, error.code === 'graph-stale' ? 409 : 400)
+          throw new SidebarError(error.code, error.message, error.code === 'graph-stale'
+            ? 409
+            : 400)
         }
         throw error
       }
@@ -425,14 +480,16 @@ export function buildApi(
       try { return await gitHistory(cwd, payload as GitHistoryOptions, selectedRepoOf(payload)) }
       catch (error) {
         if (error instanceof git.GitCommandError && (error.code === 'graph-stale' || error.code === 'graph-limit' || error.code === 'bad-request')) {
-          throw new SidebarError(error.code, error.message, error.code === 'graph-stale' ? 409 : 400)
+          throw new SidebarError(error.code, error.message, error.code === 'graph-stale'
+            ? 409
+            : 400)
         }
         throw error
       }
     },
     'git.log': async (payload) => {
       const { cwd } = await gitCwdOf(payload)
-      const record = payload as { count?: unknown; skip?: unknown }
+      const record = payload as { count?: unknown, skip?: unknown }
       const count = typeof record.count === 'number' && Number.isInteger(record.count) && record.count > 0
         ? record.count
         : undefined
@@ -488,19 +545,22 @@ export function buildApi(
       const path = resolveTarget(cwd, await resolveGitPath(cwd, requireString(payload, 'path'), repoRoot))
       const startLine = requireLineNumber(payload, 'startLine')
       const endLine = requireLineNumber(payload, 'endLine')
-      if (endLine < startLine) throw new SidebarError('bad-request', '"endLine" must not precede "startLine"')
+      if (endLine < startLine)
+        throw new SidebarError('bad-request', '"endLine" must not precede "startLine"')
       return { lines: await git.blame(cwd, path, startLine, endLine, repoRoot) }
     },
     'selection.translate': async (payload, signal) => {
       const llm = ctx.get('llm') as LlmServiceFace | undefined
-      if (llm === undefined) throw new SidebarError('selection-error', 'the harness LLM service is unavailable', 503)
+      if (llm === undefined)
+        throw new SidebarError('selection-error', 'the harness LLM service is unavailable', 503)
       return createSelectionTranslationHandler({ llm, resolveModel: resolveSelectionRoute })(payload, signal)
     },
     // The editor's inline edit: one direct transform of the selected text,
     // displayed as a diff and applied only on accept. No agent/draft/write.
     'selection.rewrite': async (payload, signal) => {
       const llm = ctx.get('llm') as LlmServiceFace | undefined
-      if (llm === undefined) throw new SidebarError('selection-error', 'the harness LLM service is unavailable', 503)
+      if (llm === undefined)
+        throw new SidebarError('selection-error', 'the harness LLM service is unavailable', 503)
       return createSelectionRewriteHandler({ llm, resolveModel: resolveSelectionRoute })(payload, signal)
     },
     // Commit-message suggestion: build a prompt from the pending changes and
@@ -547,14 +607,22 @@ export function buildApi(
     'git.commit-model': (payload) => {
       const record = (payload ?? {}) as { sessionId?: unknown }
       const pinned = pinnedCommitRouteOf(getSettings)
-      const sessionId = typeof record.sessionId === 'string' ? record.sessionId : ''
+      const sessionId = typeof record.sessionId === 'string'
+        ? record.sessionId
+        : ''
       const route = pinned
-        ?? (sessionId === '' ? undefined : conversationModelRoute(ctx, sessionId))
+        ?? (sessionId === ''
+          ? undefined
+          : conversationModelRoute(ctx, sessionId))
         ?? defaultModelRoute(ctx)
       return {
-        ...(route === undefined ? {} : { route }),
-        /** Whether the route above is a PINNED one (the panel may want to
-         *  label it differently from the conversation's own model). */
+        ...(route === undefined
+          ? {}
+          : { route }),
+        /**
+         * Whether the route above is a PINNED one (the panel may want to
+         *  label it differently from the conversation's own model).
+         */
         pinned: pinned !== undefined,
       }
     },
@@ -566,27 +634,38 @@ export function buildApi(
     'git.models': async (payload) => {
       const record = (payload ?? {}) as { sessionId?: unknown }
       const llm = ctx.get('llm') as {
-        listProviders(): unknown
-        listModels(provider: string): Promise<unknown>
+        listProviders: () => unknown
+        listModels: (provider: string) => Promise<unknown>
       } | undefined
-      const providers = llm === undefined ? [] : await Promise.resolve(llm.listProviders())
-        .then(listed => (Array.isArray(listed) ? listed.slice(0, MODEL_CATALOG_PROVIDER_LIMIT) : []))
-        .then(entries => Promise.all(entries.map(async (entry: unknown) => {
-          const parsed = providerEntryOf(entry)
-          if (parsed === undefined) return { provider: '', name: '', models: [] }
-          const models = await Promise.resolve(llm.listModels(parsed.provider))
-            .then(list => (Array.isArray(list) ? list.slice(0, MODEL_CATALOG_MODEL_LIMIT) : []))
+      const providers = llm === undefined
+        ? []
+        : await Promise.resolve(llm.listProviders())
+            .then(listed => (Array.isArray(listed)
+              ? listed.slice(0, MODEL_CATALOG_PROVIDER_LIMIT)
+              : []))
+            .then(entries => Promise.all(entries.map(async (entry: unknown) => {
+              const parsed = providerEntryOf(entry)
+              if (parsed === undefined)
+                return { provider: '', name: '', models: [] }
+              const models = await Promise.resolve(llm.listModels(parsed.provider))
+                .then(list => (Array.isArray(list)
+                  ? list.slice(0, MODEL_CATALOG_MODEL_LIMIT)
+                  : []))
+                .catch(() => [])
+              return {
+                provider: parsed.provider,
+                name: parsed.label,
+                models: models.flatMap((model: unknown) => {
+                  const item = modelEntryOf(model)
+                  return item === undefined
+                    ? []
+                    : [
+                        { id: item.id, name: item.name },
+                      ]
+                }),
+              }
+            })))
             .catch(() => [])
-          return {
-            provider: parsed.provider,
-            name: parsed.label,
-            models: models.flatMap((model: unknown) => {
-              const item = modelEntryOf(model)
-              return item === undefined ? [] : [{ id: item.id, name: item.name }]
-            }),
-          }
-        })))
-        .catch(() => [])
       // The conversation-derived history: routes this session actually used
       // (newest first). It is the catalog's stand-in before the harness
       // advertises anything, and it is how a model the user picked in the
@@ -599,7 +678,7 @@ export function buildApi(
         // catalog is then "no adapters registered", not "the route failed".
         llm: llm !== undefined,
         providers: providers.filter(provider => provider.provider !== ''),
-        recent: collectModelRoutes(events as readonly { type?: unknown; data?: unknown }[]),
+        recent: collectModelRoutes(events as readonly { type?: unknown, data?: unknown }[]),
         default: defaultModelRoute(ctx),
       }
     },
@@ -615,15 +694,15 @@ export function buildApi(
     'changes.ops': changesOps,
     // Subagent live previews: one batch request per refresh; the route folds
     // the newest text/tool activity of every running child in the tree.
-    'subagents.live': (payload) => subagentLiveApi.live(payload),
+    'subagents.live': payload => subagentLiveApi.live(payload),
     // Workflow runs of the whole tree (folded from `tool-workflow/*`
     // session events; empty list when the tree never ran one).
-    'workflows.list': (payload) => workflowsApi.list(payload),
+    'workflows.list': payload => workflowsApi.list(payload),
     // Agent Teams (experimental): the task board's create/CAS-update
     // mutations. Reads ride the Lead Session's `agentTeam` projection, so
     // there is no `teams.view` route (see src/host/routes/team-routes.ts).
-    'teams.taskCreate': (payload) => teamsApi.taskCreate(payload),
-    'teams.taskUpdate': (payload) => teamsApi.taskUpdate(payload),
+    'teams.taskCreate': payload => teamsApi.taskCreate(payload),
+    'teams.taskUpdate': payload => teamsApi.taskUpdate(payload),
     // The side card preferences. The settings service is optional in the
     // composition; while absent the routes report undefined and the client
     // keeps the schema defaults. Writes are revision-guarded: a stale editor
@@ -633,26 +712,34 @@ export function buildApi(
       const settings = getSettings()
       return settings === undefined
         ? { value: undefined, revision: undefined, externalDisable: false }
-        : { ...settings.get(), externalDisable: settings.externalDisable() }
+        : {
+            ...settings.get(),
+            externalDisable: settings.externalDisable(),
+          }
     },
     'settings.update': async (payload) => {
       const settings = getSettings()
       if (settings === undefined) {
         throw new SidebarError('settings-rejected', 'the settings service is not mounted in this deployment', 503)
       }
-      const record = payload as { patch?: unknown; expectedRevision?: unknown } | null
+      const record = payload as { patch?: unknown, expectedRevision?: unknown } | null
       const patch = record?.patch
       if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
         throw new SidebarError('bad-request', 'patch must be a plain object')
       }
-      const expectedRevision = typeof record?.expectedRevision === 'number' ? record.expectedRevision : undefined
+      const expectedRevision = typeof record?.expectedRevision === 'number'
+        ? record.expectedRevision
+        : undefined
       try {
         return await settings.update(patch as Record<string, unknown>, expectedRevision)
-      } catch (error) {
+      }
+      catch (error) {
         if (error instanceof SettingsConflictError) {
           throw new SidebarError('settings-conflict', error.message, 409)
         }
-        throw new SidebarError('settings-rejected', error instanceof Error ? error.message : String(error), 400)
+        throw new SidebarError('settings-rejected', error instanceof Error
+          ? error.message
+          : String(error), 400)
       }
     },
     // External open for the file tree's "open with" menu: reveal a path in
@@ -664,8 +751,10 @@ export function buildApi(
     'open.external': (payload) => {
       const record = payload as { action?: unknown } | null
       const action = record?.action
-      if (action === 'reveal') return launchExternal('reveal', requireString(payload, 'path'))
-      if (action === 'url') return launchExternal('url', requireString(payload, 'url'))
+      if (action === 'reveal')
+        return launchExternal('reveal', requireString(payload, 'path'))
+      if (action === 'url')
+        return launchExternal('url', requireString(payload, 'url'))
       throw new SidebarError('bad-request', 'action must be "reveal" or "url"')
     },
     // Archive builds: resolve the selection lexically and hand the packing to
@@ -679,17 +768,20 @@ export function buildApi(
     // and no name disambiguation here any more.
     'archive.build': async (payload) => {
       const { sessionId, cwd } = await cwdOf(payload)
-      const record = payload as { paths?: unknown; name?: unknown } | null
+      const record = payload as { paths?: unknown, name?: unknown } | null
       const paths = Array.isArray(record?.paths)
         ? record.paths.filter((value): value is string => typeof value === 'string' && value !== '')
         : []
-      if (paths.length === 0) throw new SidebarError('bad-request', 'paths must be a non-empty array')
-      const name = typeof record?.name === 'string' ? record.name : ''
+      if (paths.length === 0)
+        throw new SidebarError('bad-request', 'paths must be a non-empty array')
+      const name = typeof record?.name === 'string'
+        ? record.name
+        : ''
       const selected: string[] = []
       for (const raw of paths) selected.push(resolveTarget(cwd, raw))
       return await archiveTasks.start({ sessionId, name, paths: selected })
     },
-    'archive.status': (payload) =>
+    'archive.status': payload =>
       archiveTasks.status(requireString(payload, 'id'), requireString(payload, 'sessionId')),
   }
 }

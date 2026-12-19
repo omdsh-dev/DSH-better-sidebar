@@ -1,3 +1,6 @@
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
 /**
  * The agent-opens push socket's LIVENESS contract (fixes #836 and the missing
  * heartbeat).
@@ -17,9 +20,6 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
-import type { SidebarStore } from '../../src/client/shell/state.ts'
 import { useHostFeeds } from '../../src/client/shell/use-host-feeds.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
@@ -51,7 +51,8 @@ class FakeSocket {
   }
 
   close(): void {
-    if (this.readyState === FakeSocket.CLOSED) return
+    if (this.readyState === FakeSocket.CLOSED)
+      return
     this.readyState = FakeSocket.CLOSED
     this.onclose?.({} as CloseEvent)
   }
@@ -76,7 +77,9 @@ class FakeSocket {
 
 /** The only hook input the agent-opens effect reads. */
 function mountFeeds(sessionId = 'session-1'): ReturnType<typeof renderRoot> {
-  const ctx = { get: () => undefined } as unknown as Context
+  const ctx = {
+    get: () => undefined,
+  } as unknown as Context
   const store = {
     getPrefs: () => ({ agentOpenTools: true }),
     markUnread: () => {},
@@ -92,7 +95,8 @@ function mountFeeds(sessionId = 'session-1'): ReturnType<typeof renderRoot> {
 /** The socket created by the attempt at `index`. */
 function socketAt(index: number): FakeSocket {
   const socket = FakeSocket.instances[index]
-  if (socket === undefined) throw new Error(`no socket at index ${index}`)
+  if (socket === undefined)
+    throw new Error(`no socket at index ${index}`)
   return socket
 }
 

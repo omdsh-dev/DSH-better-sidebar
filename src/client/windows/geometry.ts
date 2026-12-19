@@ -108,7 +108,8 @@ export function resolveWindowSize(
   min: WindowSize = { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT },
 ): WindowSize {
   const available = availableSize(viewport, min)
-  if (isNarrowWidth(viewport.width)) return available
+  if (isNarrowWidth(viewport.width))
+    return available
   const target = WINDOW_SIZE_PRESETS[preset]
   const floor = effectiveMin(viewport, min)
   return {
@@ -139,7 +140,12 @@ export function placeWindowBox(options: {
   const top = rect === undefined
     ? Math.max(topFloor, (viewport.height - size.height) / 2)
     : rect.bottom + 6
-  return clampWindowBox({ left, top, width: size.width, height: size.height }, viewport, min, topFloor)
+  return clampWindowBox({
+    left,
+    top,
+    width: size.width,
+    height: size.height,
+  }, viewport, min, topFloor)
 }
 
 /**
@@ -157,9 +163,15 @@ export function initialWindowBox(options: {
   const min = options.min ?? { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT }
   const size = resolveWindowSize(preset, viewport, min)
   return placeWindowBox({
-    size, viewport, min,
-    ...(anchor === undefined ? {} : { anchor }),
-    ...(options.topFloor === undefined ? {} : { topFloor: options.topFloor }),
+    size,
+    viewport,
+    min,
+    ...(anchor === undefined
+      ? {}
+      : { anchor }),
+    ...(options.topFloor === undefined
+      ? {}
+      : { topFloor: options.topFloor }),
   })
 }
 
@@ -209,7 +221,12 @@ export function resizeWindowFromEdge(
     floor.height,
     Math.max(floor.height, viewport.height - box.top - WINDOW_VIEWPORT_MARGIN),
   )
-  return { left: box.left, top: box.top, width: Math.round(width), height: Math.round(height) }
+  return {
+    left: box.left,
+    top: box.top,
+    width: Math.round(width),
+    height: Math.round(height),
+  }
 }
 
 /** The full-viewport box a maximized window occupies. */

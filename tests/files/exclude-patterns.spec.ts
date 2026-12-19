@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest'
 import { compileExcludePatterns, EXCLUDE_PATTERN_LIMIT, EXCLUDE_PATTERN_MAX_LENGTH } from '../../src/host/fs/exclude-patterns.ts'
 
 const ROOT = '/work/project'
-const test = (patterns: unknown[], path: string, name = path.split('/').pop()!) =>
-  compileExcludePatterns(patterns, ROOT, 'posix')?.(path, name) ?? false
+function test(patterns: unknown[], path: string, name = path.split('/').pop()!) {
+  return compileExcludePatterns(patterns, ROOT, 'posix')?.(path, name) ?? false
+}
 
 describe('compileExcludePatterns', () => {
   it('returns undefined for missing / empty / non-array input (no-pattern fast path)', () => {
@@ -111,7 +112,8 @@ describe('compileExcludePatterns', () => {
       expect(base.key).not.toBe(compileExcludePatterns(['*.log'], '/other', 'posix')!.key)
       // Case-folding is part of the compiled regex, hence part of the identity.
       expect(compileExcludePatterns(['a'], '/x', 'posix')!.key)
-        .not.toBe(compileExcludePatterns(['a'], '/x', 'win32')!.key)
+        .not
+        .toBe(compileExcludePatterns(['a'], '/x', 'win32')!.key)
     })
 
     it('gives malformed-only input the undefined fast path (never an empty key)', () => {

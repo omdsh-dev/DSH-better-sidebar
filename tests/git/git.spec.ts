@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { parseUnifiedDiff } from '../../src/client/diff/rows.ts'
-import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, publish, repositories, repoRoots, stage, status, unstage } from '../../src/host/git/git.ts'
+import { branches, checkout, currentBranch, diff, discard, init, log, parseLogLines, parseNumstat, parsePorcelainZ, parseStatusPorcelainV2Z, publish, repoRoots, repositories, stage, status, unstage } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const execFileAsync = promisify(execFile)
@@ -25,8 +25,12 @@ describe('git parsing', () => {
     try {
       await expect(status(workspace)).resolves.toMatchObject({ isRepo: false })
       await init(workspace)
-      await expect(status(workspace)).resolves.toMatchObject({ isRepo: true, root: canonical(workspace) })
-    } finally {
+      await expect(status(workspace)).resolves.toMatchObject({
+        isRepo: true,
+        root: canonical(workspace),
+      })
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
@@ -36,19 +40,29 @@ describe('git parsing', () => {
     const first = join(workspace, 'first-repo')
     const second = join(workspace, 'second-repo')
     try {
-      await Promise.all([mkdir(first), mkdir(second)])
+      await Promise.all([
+        mkdir(first),
+        mkdir(second),
+      ])
       await Promise.all([
         execFileAsync('git', ['-C', first, 'init']),
         execFileAsync('git', ['-C', second, 'init']),
       ])
 
-      await expect(repoRoots(workspace)).resolves.toEqual([canonical(first), canonical(second)])
+      await expect(repoRoots(workspace)).resolves.toEqual([
+        canonical(first),
+        canonical(second),
+      ])
       await expect(status(workspace, canonical(second))).resolves.toMatchObject({
         isRepo: true,
         root: canonical(second),
-        repositories: [canonical(first), canonical(second)],
+        repositories: [
+          canonical(first),
+          canonical(second),
+        ],
       })
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
@@ -63,13 +77,20 @@ describe('git parsing', () => {
         execFileAsync('git', ['-C', child, 'init']),
       ])
 
-      await expect(repoRoots(workspace)).resolves.toEqual([canonical(workspace), canonical(child)])
+      await expect(repoRoots(workspace)).resolves.toEqual([
+        canonical(workspace),
+        canonical(child),
+      ])
       await expect(status(workspace, canonical(child))).resolves.toMatchObject({
         isRepo: true,
         root: canonical(child),
-        repositories: [canonical(workspace), canonical(child)],
+        repositories: [
+          canonical(workspace),
+          canonical(child),
+        ],
       })
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
@@ -99,9 +120,15 @@ describe('git parsing', () => {
       await expect(status(workspace, canonical(level3))).resolves.toMatchObject({
         isRepo: true,
         root: canonical(level3),
-        repositories: [canonical(workspace), canonical(level2), canonical(level3), canonical(level3Worktree)],
+        repositories: [
+          canonical(workspace),
+          canonical(level2),
+          canonical(level3),
+          canonical(level3Worktree),
+        ],
       })
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
@@ -131,13 +158,21 @@ describe('git parsing', () => {
         canonical(outer),
         canonical(embedded),
       ])
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
 
   it('parses porcelain -z entries including renames', () => {
-    const output = ['M  src/a.ts', ' M src/b.ts', '?? src/c.ts', 'R  src/new.ts', 'src/old.ts', ''].join('\0')
+    const output = [
+      'M  src/a.ts',
+      ' M src/b.ts',
+      '?? src/c.ts',
+      'R  src/new.ts',
+      'src/old.ts',
+      '',
+    ].join('\0')
     const entries = parsePorcelainZ(output)
     expect(entries).toEqual([
       { path: 'src/a.ts', xy: 'M ' },
@@ -149,15 +184,24 @@ describe('git parsing', () => {
 
   it('parses v2 branch metadata and keeps v1 XY and literal rename/conflict paths', () => {
     const raw = [
-      '# branch.oid deadbeef', '# branch.head feature/topic',
-      '# branch.upstream upstream/review', '# branch.ab +2 -3',
+      '# branch.oid deadbeef',
+      '# branch.head feature/topic',
+      '# branch.upstream upstream/review',
+      '# branch.ab +2 -3',
       '1 .M N... 100644 100644 100644 abc abc src/space name.ts',
-      '2 R. N... 100644 100644 100644 abc abc R100 src/new name.ts', 'src/old name.ts',
+      '2 R. N... 100644 100644 100644 abc abc R100 src/new name.ts',
+      'src/old name.ts',
       'u UU N... 100644 100644 100644 100644 abc abc abc src/conflict.ts',
-      '? newdir/line\nbreak.ts', '',
+      '? newdir/line\nbreak.ts',
+      '',
     ].join('\0')
     expect(parseStatusPorcelainV2Z(raw)).toEqual({
-      isRepo: true, branch: 'feature/topic', upstream: 'upstream/review', ahead: 2, behind: 3, detached: false,
+      isRepo: true,
+      branch: 'feature/topic',
+      upstream: 'upstream/review',
+      ahead: 2,
+      behind: 3,
+      detached: false,
       entries: [
         { path: 'src/space name.ts', xy: ' M' },
         { path: 'src/new name.ts', xy: 'R ' },
@@ -181,13 +225,22 @@ describe('git parsing', () => {
       git('config', 'user.name', 't')
       writeFileSync(join(repo, 'new.txt'), 'unborn\n')
       const unborn = await status(repo)
-      expect(unborn).toMatchObject({ branch: 'fresh', detached: false, entries: [{ path: 'new.txt', xy: '??' }] })
+      expect(unborn).toMatchObject({
+        branch: 'fresh',
+        detached: false,
+        entries: [
+          { path: 'new.txt', xy: '??' },
+        ],
+      })
       expect(unborn.upstream).toBeUndefined()
       expect(unborn.ahead).toBeUndefined()
       expect(unborn.behind).toBeUndefined()
       expect(unborn.operation).toBeUndefined()
       await expect(currentBranch(repo)).resolves.toBe('fresh')
-      await expect(branches(repo)).resolves.toEqual({ current: 'fresh', names: ['fresh'] })
+      await expect(branches(repo)).resolves.toEqual({
+        current: 'fresh',
+        names: ['fresh'],
+      })
       await expect(log(repo)).resolves.toEqual([])
 
       git('commit', '-q', '--allow-empty', '-m', 'base')
@@ -204,8 +257,12 @@ describe('git parsing', () => {
       expect(detached.ahead).toBeUndefined()
       expect(detached.behind).toBeUndefined()
       await expect(currentBranch(repo)).rejects.toThrow()
-      await expect(branches(repo)).resolves.toEqual({ current: '', names: ['fresh'] })
-    } finally {
+      await expect(branches(repo)).resolves.toEqual({
+        current: '',
+        names: ['fresh'],
+      })
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -228,14 +285,21 @@ describe('git parsing', () => {
       execFileSync('git', ['init', '-q'], { cwd: root })
       execFileSync('git', ['config', 'user.email', 't@t'], { cwd: root })
       execFileSync('git', ['config', 'user.name', 't'], { cwd: root })
-      execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'init'], { cwd: root })
+      execFileSync('git', [
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'init',
+      ], { cwd: root })
       mkdirSync(join(root, 'newdir'))
       writeFileSync(join(root, 'newdir', 'a.ts'), 'x')
       const result = await status(root)
       const paths = result.entries.map(entry => entry.path)
       expect(paths).toContain('newdir/a.ts')
       expect(paths.some(path => path.endsWith('/'))).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -254,7 +318,8 @@ describe('git parsing', () => {
       const result = await status(root)
       expect(result.entries).toHaveLength(2_000)
       expect(result.truncated).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -267,7 +332,8 @@ describe('git parsing', () => {
       const result = await status(root)
       expect(result.entries).toHaveLength(3)
       expect(result.truncated).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -285,19 +351,22 @@ describe('git parsing', () => {
       // A second call while the first scan is still running joins it…
       expect(repoRoots(workspace)).toBe(first)
       const roots = await first
-      expect(roots).toEqual([canonical(repo)])
+      expect(roots).toEqual([
+        canonical(repo),
+      ])
       // …and once settled, the cached array (same reference) is served
       // without re-probing for the TTL window.
       await expect(repoRoots(workspace)).resolves.toBe(roots)
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })
 
   it('parses log rows with unit separators (full hash + refs + parent hashes)', () => {
     const rows = parseLogLines(
-      'abc1234\x1fFirst subject\x1fAlice\x1f2024-01-01 10:00:00 +0800\x1fabc1234def5678abc1234def5678abc1234def5678\x1fHEAD -> main, origin/main\x1fdef5678abc1234def5678abc1234def5678abc1234 1234567890123456789012345678901234567890\n'
-      + 'def5678\x1fSecond subject\x1fBob\x1f2024-01-02 10:00:00 +0800\x1fdef5678abc1234def5678abc1234def5678abc1234\x1f\x1f\n',
+      'abc1234\x1FFirst subject\x1FAlice\x1F2024-01-01 10:00:00 +0800\x1Fabc1234def5678abc1234def5678abc1234def5678\x1FHEAD -> main, origin/main\x1Fdef5678abc1234def5678abc1234def5678abc1234 1234567890123456789012345678901234567890\n'
+      + 'def5678\x1FSecond subject\x1FBob\x1F2024-01-02 10:00:00 +0800\x1Fdef5678abc1234def5678abc1234def5678abc1234\x1F\x1F\n',
     )
     expect(rows).toEqual([
       {
@@ -325,8 +394,16 @@ describe('git parsing', () => {
     const root = mkdtempSync(join(tmpdir(), 'dsh-git-graph-'))
     const git = (...args: string[]): string => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim()
     const commit = (subject: string, date: string): string => {
-      execFileSync('git', ['commit', '-q', '--allow-empty', '-m', subject], {
-        cwd: root, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      execFileSync('git', [
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        subject,
+      ], {
+        cwd: root,
+        stdio: 'pipe',
+        env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
       })
       return git('rev-parse', 'HEAD')
     }
@@ -359,8 +436,12 @@ describe('git parsing', () => {
       for (const [index, row] of rows.entries()) {
         for (const parent of row.parents) expect(positions.get(parent)).toBeGreaterThan(index)
       }
-      expect([...await log(root, 2), ...await log(root, 20, 2)]).toEqual(rows)
-    } finally {
+      expect([
+        ...await log(root, 2),
+        ...await log(root, 20, 2),
+      ]).toEqual(rows)
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -388,7 +469,12 @@ describe('git parsing', () => {
 
       expect(() => git(linked, 'merge', '--no-edit', 'main')).toThrow()
       expect(await status(linked)).toMatchObject({
-        branch: 'topic', detached: false, operation: 'merge', entries: [{ path: 'a.txt', xy: 'UU' }],
+        branch: 'topic',
+        detached: false,
+        operation: 'merge',
+        entries: [
+          { path: 'a.txt', xy: 'UU' },
+        ],
       })
       expect((await status(root)).operation).toBeUndefined()
       git(linked, 'merge', '--abort')
@@ -408,7 +494,8 @@ describe('git parsing', () => {
       expect(() => git(root, 'am', patch)).toThrow()
       expect((await status(root)).operation).toBeUndefined()
       git(root, 'am', '--abort')
-    } finally {
+    }
+    finally {
       removeTree(scratch)
     }
   })
@@ -446,16 +533,51 @@ describe('git parsing', () => {
     expect(first.hunks[0]!.newStart).toBe(1)
     expect(first.hunks[0]!.header).toBe(' section with @@ inside')
     expect(first.hunks[0]!.lines).toEqual([
-      { kind: 'ctx', text: 'line1', oldNum: 1, newNum: 1 },
-      { kind: 'del', text: 'line2', oldNum: 2, newNum: null },
-      { kind: 'add', text: 'line2b', oldNum: null, newNum: 2 },
-      { kind: 'ctx', text: 'context', oldNum: 3, newNum: 3 },
-      { kind: 'add', text: 'trailing', oldNum: null, newNum: 4 },
+      {
+        kind: 'ctx',
+        text: 'line1',
+        oldNum: 1,
+        newNum: 1,
+      },
+      {
+        kind: 'del',
+        text: 'line2',
+        oldNum: 2,
+        newNum: null,
+      },
+      {
+        kind: 'add',
+        text: 'line2b',
+        oldNum: null,
+        newNum: 2,
+      },
+      {
+        kind: 'ctx',
+        text: 'context',
+        oldNum: 3,
+        newNum: 3,
+      },
+      {
+        kind: 'add',
+        text: 'trailing',
+        oldNum: null,
+        newNum: 4,
+      },
     ])
     const second = parsed.files[1]!
     expect(second.oldPath).toBe('/dev/null')
-    expect(second.hunks[0]!.lines[0]).toEqual({ kind: 'add', text: 'hello', oldNum: null, newNum: 1 })
-    expect(second.hunks[0]!.lines[1]).toEqual({ kind: 'add', text: 'world', oldNum: null, newNum: 2 })
+    expect(second.hunks[0]!.lines[0]).toEqual({
+      kind: 'add',
+      text: 'hello',
+      oldNum: null,
+      newNum: 1,
+    })
+    expect(second.hunks[0]!.lines[1]).toEqual({
+      kind: 'add',
+      text: 'world',
+      oldNum: null,
+      newNum: 2,
+    })
   })
 
   it('parses binary, deletion and no-newline markers', () => {
@@ -484,9 +606,24 @@ describe('git parsing', () => {
     const gone = parsed.files[1]!
     expect(gone.newPath).toBe('/dev/null')
     expect(gone.hunks[0]!.lines).toEqual([
-      { kind: 'del', text: 'one', oldNum: 1, newNum: null },
-      { kind: 'del', text: 'two', oldNum: 2, newNum: null },
-      { kind: 'meta', text: ' No newline at end of file', oldNum: null, newNum: null },
+      {
+        kind: 'del',
+        text: 'one',
+        oldNum: 1,
+        newNum: null,
+      },
+      {
+        kind: 'del',
+        text: 'two',
+        oldNum: 2,
+        newNum: null,
+      },
+      {
+        kind: 'meta',
+        text: ' No newline at end of file',
+        oldNum: null,
+        newNum: null,
+      },
     ])
   })
 
@@ -545,7 +682,8 @@ describe('git parsing', () => {
       await checkout(root, 'other')
       expect(execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim())
         .toBe('other')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -559,8 +697,14 @@ describe('git parsing', () => {
 describe('numstat line counts (#131)', () => {
   it('parses line-framed records into added/deleted per path', () => {
     expect(parseNumstat(['2\t0\tsrc/a.ts', '0\t3\tsrc/b.ts', ''].join('\n'))).toEqual(new Map([
-      ['src/a.ts', { additions: 2, deletions: 0 }],
-      ['src/b.ts', { additions: 0, deletions: 3 }],
+      [
+        'src/a.ts',
+        { additions: 2, deletions: 0 },
+      ],
+      [
+        'src/b.ts',
+        { additions: 0, deletions: 3 },
+      ],
     ]))
   })
 
@@ -568,8 +712,14 @@ describe('numstat line counts (#131)', () => {
     // `git diff --numstat -z` puts the counts and the path in NUL-framed
     // records, so a path with a newline or a quote stays lossless.
     expect(parseNumstat(['12\t4\tsrc/a.ts', '1\t1\todd\nname.ts', ''].join('\0'))).toEqual(new Map([
-      ['src/a.ts', { additions: 12, deletions: 4 }],
-      ['odd\nname.ts', { additions: 1, deletions: 1 }],
+      [
+        'src/a.ts',
+        { additions: 12, deletions: 4 },
+      ],
+      [
+        'odd\nname.ts',
+        { additions: 1, deletions: 1 },
+      ],
     ]))
   })
 
@@ -577,17 +727,26 @@ describe('numstat line counts (#131)', () => {
     // git prints `-` for both counts: there are no line counts to report, and
     // a fabricated `0 0` would make a changed blob read as an empty change.
     expect(parseNumstat('-\t-\tassets/logo.png\0')).toEqual(new Map([
-      ['assets/logo.png', { binary: true }],
+      [
+        'assets/logo.png',
+        { binary: true },
+      ],
     ]))
   })
 
   it('attributes a rename to the NEW path (plain and brace notations)', () => {
     expect(parseNumstat(['5\t1\told.txt => new.txt', ''].join('\n'))).toEqual(new Map([
-      ['new.txt', { additions: 5, deletions: 1 }],
+      [
+        'new.txt',
+        { additions: 5, deletions: 1 },
+      ],
     ]))
     // The brace form keeps the unchanged prefix/suffix around the arrow.
     expect(parseNumstat(['3\t1\tsrc/{a => b}/x.ts', ''].join('\n'))).toEqual(new Map([
-      ['src/b/x.ts', { additions: 3, deletions: 1 }],
+      [
+        'src/b/x.ts',
+        { additions: 3, deletions: 1 },
+      ],
     ]))
   })
 
@@ -595,7 +754,10 @@ describe('numstat line counts (#131)', () => {
     // In `-z` framing the origin and the new name are their own NUL fields
     // (origin first) — the format `status()` consumes.
     expect(parseNumstat('0\t0\t\0src/a/y.ts\0src/b/z.ts\0')).toEqual(new Map([
-      ['src/b/z.ts', { additions: 0, deletions: 0 }],
+      [
+        'src/b/z.ts',
+        { additions: 0, deletions: 0 },
+      ],
     ]))
   })
 
@@ -603,7 +765,10 @@ describe('numstat line counts (#131)', () => {
     // `-z` framing never folds names into rename notation, so this is a real
     // file name and must stay attributable to itself.
     expect(parseNumstat('1\t0\ta => b.txt\0')).toEqual(new Map([
-      ['a => b.txt', { additions: 1, deletions: 0 }],
+      [
+        'a => b.txt',
+        { additions: 1, deletions: 0 },
+      ],
     ]))
   })
 
@@ -613,8 +778,10 @@ describe('numstat line counts (#131)', () => {
     expect(parseNumstat('not a numstat record\nanother one\n')).toEqual(new Map())
   })
 
-  /** A fresh repo whose `files` (path → content) are committed as the baseline.
-   *  `config` entries are applied before that first commit. */
+  /**
+   * A fresh repo whose `files` (path → content) are committed as the baseline.
+   *  `config` entries are applied before that first commit.
+   */
   function mkRepo(files: Record<string, string | Buffer>, config: Record<string, string> = {}): string {
     const root = mkdtempSync(join(tmpdir(), 'dsh-git-repo-'))
     execFileSync('git', ['init', '-q'], { cwd: root })
@@ -657,16 +824,21 @@ describe('numstat line counts (#131)', () => {
         unstaged: { additions: 1, deletions: 0 },
       })
       expect(byPath.get('moved.txt')).toEqual({
-        path: 'moved.txt', xy: 'R ', staged: { additions: 0, deletions: 0 },
+        path: 'moved.txt',
+        xy: 'R ',
+        staged: { additions: 0, deletions: 0 },
       })
       expect(byPath.get('blob.bin')).toEqual({
-        path: 'blob.bin', xy: 'A ', staged: { binary: true },
+        path: 'blob.bin',
+        xy: 'A ',
+        staged: { binary: true },
       })
       // No numstat row exists for an untracked file on either side: the entry
       // keeps no counts at all, which is what the row renders as "new file".
       expect(byPath.get('untracked.txt')).toEqual({ path: 'untracked.txt', xy: '??' })
       expect(byPath.has('renamed.txt')).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -682,16 +854,19 @@ describe('numstat line counts (#131)', () => {
       writeFileSync(join(root, 'a.txt'), 'one\nTwo\nthree\n')
 
       const result = await status(root)
-      expect(result.entries).toEqual([{
-        path: 'a.txt',
-        xy: 'MM',
-        staged: { additions: 1, deletions: 1 },
-        unstaged: { additions: 1, deletions: 1 },
-      }])
+      expect(result.entries).toEqual([
+        {
+          path: 'a.txt',
+          xy: 'MM',
+          staged: { additions: 1, deletions: 1 },
+          unstaged: { additions: 1, deletions: 1 },
+        },
+      ])
       // The reading the panel must never print: the sum of two diffs that saw
       // the same line.
       expect(JSON.stringify(result.entries)).not.toContain('"additions":2')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -718,7 +893,14 @@ describe('字面 pathspec 不误伤同名文件', () => {
   }
 
   const statusLines = (root: string): string => execFileSync(
-    'git', ['-c', 'core.quotePath=false', 'status', '--porcelain=v1'], { cwd: root, encoding: 'utf8' },
+    'git',
+    [
+      '-c',
+      'core.quotePath=false',
+      'status',
+      '--porcelain=v1',
+    ],
+    { cwd: root, encoding: 'utf8' },
   )
 
   it('discard 只还原 a[1].txt，a1.txt 的改动保留', async () => {
@@ -731,7 +913,8 @@ describe('字面 pathspec 不误伤同名文件', () => {
 
       expect(readFileSync(join(root, 'a[1].txt'), 'utf8')).toBe('base-A\n')
       expect(readFileSync(join(root, 'a1.txt'), 'utf8')).toBe('EDIT-B\n')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -747,7 +930,8 @@ describe('字面 pathspec 不误伤同名文件', () => {
       const rows = statusLines(root)
       expect(rows).toContain('M  a[1].txt')
       expect(rows).toContain(' M a1.txt')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -764,7 +948,8 @@ describe('字面 pathspec 不误伤同名文件', () => {
       const rows = statusLines(root)
       expect(rows).toContain(' M a[1].txt')
       expect(rows).toContain('M  a1.txt')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -779,7 +964,8 @@ describe('字面 pathspec 不误伤同名文件', () => {
 
       expect(patch).toContain('a[1].txt')
       expect(patch).not.toContain('a1.txt')
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -800,7 +986,8 @@ describe('repositories (Source Control Repositories tree)', () => {
   const initRepo = (dir: string, branch: string, commit: boolean): void => {
     mkdirSync(dir, { recursive: true })
     run(dir, ['init', '-q', '-b', branch])
-    if (!commit) return
+    if (!commit)
+      return
     writeFileSync(join(dir, 'file.txt'), `${branch}\n`)
     run(dir, ['add', '-A'])
     run(dir, ['commit', '-q', '-m', `init ${branch}`])
@@ -816,26 +1003,47 @@ describe('repositories (Source Control Repositories tree)', () => {
       run(repo, ['tag', 'v1.0.0'])
       const hash = run(repo, ['rev-parse', 'HEAD'])
       run(repo, ['checkout', '-q', '--detach', 'v1.0.0'])
-      expect(await repositories(repo)).toEqual([{
-        root: canonical(repo), name: 'work', kind: 'repository',
-        head: { type: 'tag', name: 'v1.0.0', hash }, hasRemotes: false,
-      }])
+      expect(await repositories(repo)).toEqual([
+        {
+          root: canonical(repo),
+          name: 'work',
+          kind: 'repository',
+          head: { type: 'tag', name: 'v1.0.0', hash },
+          hasRemotes: false,
+        },
+      ])
 
       run(repo, ['tag', '-d', 'v1.0.0'])
-      expect(await repositories(repo)).toEqual([{
-        root: canonical(repo), name: 'work', kind: 'repository',
-        head: { type: 'commit', name: hash.slice(0, 8), hash }, hasRemotes: false,
-      }])
+      expect(await repositories(repo)).toEqual([
+        {
+          root: canonical(repo),
+          name: 'work',
+          kind: 'repository',
+          head: {
+            type: 'commit',
+            name: hash.slice(0, 8),
+            hash,
+          },
+          hasRemotes: false,
+        },
+      ])
 
       run(root, ['init', '-q', '--bare', bare])
       run(repo, ['remote', 'add', 'origin', bare])
       run(repo, ['checkout', '-q', 'main'])
       run(repo, ['push', '-q', '-u', 'origin', 'main'])
-      expect(await repositories(repo)).toMatchObject([{
-        root: canonical(repo), name: 'work', kind: 'repository',
-        head: { type: 'branch', name: 'main', hash },
-        upstream: 'origin/main', ahead: 0, behind: 0, hasRemotes: true,
-      }])
+      expect(await repositories(repo)).toMatchObject([
+        {
+          root: canonical(repo),
+          name: 'work',
+          kind: 'repository',
+          head: { type: 'branch', name: 'main', hash },
+          upstream: 'origin/main',
+          ahead: 0,
+          behind: 0,
+          hasRemotes: true,
+        },
+      ])
 
       run(repo, ['checkout', '-q', '-b', 'topic'])
       const topic = await repositories(repo)
@@ -844,11 +1052,17 @@ describe('repositories (Source Control Repositories tree)', () => {
       expect(topic[0]?.hasRemotes).toBe(true)
 
       initRepo(unborn, 'fresh', false)
-      expect(await repositories(unborn)).toEqual([{
-        root: canonical(unborn), name: 'unborn', kind: 'repository',
-        head: { type: 'branch', name: 'fresh', hash: '' }, hasRemotes: false,
-      }])
-    } finally {
+      expect(await repositories(unborn)).toEqual([
+        {
+          root: canonical(unborn),
+          name: 'unborn',
+          kind: 'repository',
+          head: { type: 'branch', name: 'fresh', hash: '' },
+          hasRemotes: false,
+        },
+      ])
+    }
+    finally {
       await rm(root, { recursive: true, force: true })
     }
   })
@@ -862,20 +1076,60 @@ describe('repositories (Source Control Repositories tree)', () => {
       initRepo(electron, 'main', true)
       run(electron, ['tag', 'v45.0.0'])
       initRepo(runtime, 'feat/runtime', true)
-      run(runtime, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', electron, 'electron'])
-      run(runtime, ['commit', '-q', '-m', 'add electron submodule'])
+      run(runtime, [
+        '-c',
+        'protocol.file.allow=always',
+        'submodule',
+        'add',
+        '-q',
+        electron,
+        'electron',
+      ])
+      run(runtime, [
+        'commit',
+        '-q',
+        '-m',
+        'add electron submodule',
+      ])
       initRepo(main, 'main', true)
-      run(main, ['-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', runtime, 'runtime'])
-      run(main, ['commit', '-q', '-m', 'add runtime submodule'])
-      run(main, ['-c', 'protocol.file.allow=always', 'submodule', 'update', '--init', '--recursive'])
+      run(main, [
+        '-c',
+        'protocol.file.allow=always',
+        'submodule',
+        'add',
+        '-q',
+        runtime,
+        'runtime',
+      ])
+      run(main, [
+        'commit',
+        '-q',
+        '-m',
+        'add runtime submodule',
+      ])
+      run(main, [
+        '-c',
+        'protocol.file.allow=always',
+        'submodule',
+        'update',
+        '--init',
+        '--recursive',
+      ])
       const childElectron = join(main, 'runtime', 'electron')
-      run(childElectron, ['checkout', '-q', '--detach', 'v45.0.0'])
+      run(childElectron, [
+        'checkout',
+        '-q',
+        '--detach',
+        'v45.0.0',
+      ])
 
       const entries = await repositories(main)
       expect(entries.map(entry => entry.name)).toEqual(['app', 'runtime', 'electron'])
       const byName = new Map(entries.map(entry => [entry.name, entry]))
       expect(byName.get('app')).toMatchObject({
-        root: canonical(main), kind: 'repository', head: { type: 'branch', name: 'main' },
+        root: canonical(main),
+        kind: 'repository',
+        head: { type: 'branch', name: 'main' },
       })
       expect(byName.get('app')?.parentRoot).toBeUndefined()
       expect(byName.get('runtime')).toMatchObject({
@@ -894,10 +1148,12 @@ describe('repositories (Source Control Repositories tree)', () => {
       const empty = mkdtempSync(join(tmpdir(), 'dsh-git-not-repo-'))
       try {
         expect(await repositories(empty)).toEqual([])
-      } finally {
+      }
+      finally {
         await rm(empty, { recursive: true, force: true })
       }
-    } finally {
+    }
+    finally {
       await rm(root, { recursive: true, force: true })
     }
   })
@@ -913,9 +1169,15 @@ describe('repositories (Source Control Repositories tree)', () => {
       run(repo, ['remote', 'add', 'origin', bare])
       run(repo, ['checkout', '-q', '-b', 'topic'])
       await publish(repo)
-      expect(run(repo, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])).toBe('origin/topic')
+      expect(run(repo, [
+        'rev-parse',
+        '--abbrev-ref',
+        '--symbolic-full-name',
+        '@{upstream}',
+      ])).toBe('origin/topic')
       expect(run(bare, ['rev-parse', 'refs/heads/topic'])).toBe(run(repo, ['rev-parse', 'HEAD']))
-    } finally {
+    }
+    finally {
       await rm(root, { recursive: true, force: true })
     }
   })
@@ -926,19 +1188,31 @@ describe('repositories (Source Control Repositories tree)', () => {
     const linked = join(workspace, 'app-linked')
     try {
       initRepo(main, 'main', true)
-      run(main, ['worktree', 'add', '-q', '-b', 'linked', linked])
+      run(main, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'linked',
+        linked,
+      ])
       expect(await repositories(workspace)).toMatchObject([
         {
-          root: canonical(main), name: 'app', kind: 'repository',
+          root: canonical(main),
+          name: 'app',
+          kind: 'repository',
           head: { type: 'branch', name: 'main' },
         },
         {
-          root: canonical(linked), name: 'app-linked', kind: 'worktree',
+          root: canonical(linked),
+          name: 'app-linked',
+          kind: 'worktree',
           parentRoot: canonical(main),
           head: { type: 'branch', name: 'linked' },
         },
       ])
-    } finally {
+    }
+    finally {
       await rm(workspace, { recursive: true, force: true })
     }
   })

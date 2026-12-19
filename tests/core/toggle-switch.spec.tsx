@@ -7,14 +7,14 @@
  * (the failure the old custom checkbox switch was built to avoid).
  */
 import { useState } from 'react'
-import { describe, expect, it } from 'vitest'
 import { act } from 'react-dom/test-utils'
+import { describe, expect, it } from 'vitest'
 import { ToggleSwitch } from '../../src/client/ui/index.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
-function Controlled({ initial = true, onChange }: { initial?: boolean; onChange?: (value: boolean) => void }) {
+function Controlled({ initial = true, onChange }: { initial?: boolean, onChange?: (value: boolean) => void }) {
   const [on, setOn] = useState(initial)
   return (
     <ToggleSwitch
@@ -25,7 +25,7 @@ function Controlled({ initial = true, onChange }: { initial?: boolean; onChange?
   )
 }
 
-describe('ToggleSwitch', () => {
+describe('toggleSwitch', () => {
   it('turns off and back on even when the parent write is asynchronous', () => {
     const changes: boolean[] = []
     const mounted = renderRoot(<Controlled onChange={value => changes.push(value)} />)

@@ -1,3 +1,4 @@
+import type { GitRepository, GitStatusEntry, GitStatusResult, SessionScope } from '../../src/client/shell/api.ts'
 /**
  * The Source Control Repositories disclosure in the Git lens: VS Code's
  * collapsible repository tree between Changes and Graph.
@@ -22,9 +23,9 @@
 // @vitest-environment jsdom
 import { act } from 'react-dom/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, type GitRepository, type GitStatusEntry, type GitStatusResult, type SessionScope } from '../../src/client/shell/api.ts'
-import { GitLens } from '../../src/client/changes/GitLens.tsx'
+import { GitLens } from '../../src/client/changes/git-lens.tsx'
 import { t } from '../../src/client/locales/index.ts'
+import { api } from '../../src/client/shell/api.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -38,28 +39,65 @@ const LOCAL = 'C:/ws/app/libs/local'
 const hash = (char: string): string => char.repeat(40)
 const defaultRepositories: GitRepository[] = [
   {
-    root: ROOT, name: 'app', kind: 'repository',
-    head: { type: 'branch', name: 'main', hash: hash('a') },
-    upstream: 'origin/main', ahead: 0, behind: 0, hasRemotes: true,
-  },
-  {
-    root: SUB, name: 'runtime', kind: 'submodule', parentRoot: ROOT,
-    head: { type: 'branch', name: 'feat/nested', hash: hash('b') },
+    root: ROOT,
+    name: 'app',
+    kind: 'repository',
+    head: {
+      type: 'branch',
+      name: 'main',
+      hash: hash('a'),
+    },
+    upstream: 'origin/main',
+    ahead: 0,
+    behind: 0,
     hasRemotes: true,
   },
   {
-    root: GRAND, name: 'electron', kind: 'submodule', parentRoot: SUB,
-    head: { type: 'tag', name: 'v45.0.0', hash: hash('c') },
+    root: SUB,
+    name: 'runtime',
+    kind: 'submodule',
+    parentRoot: ROOT,
+    head: {
+      type: 'branch',
+      name: 'feat/nested',
+      hash: hash('b'),
+    },
     hasRemotes: true,
   },
   {
-    root: SIBLING, name: 'other', kind: 'submodule', parentRoot: ROOT,
-    head: { type: 'commit', name: 'd8d0c111', hash: hash('d') },
+    root: GRAND,
+    name: 'electron',
+    kind: 'submodule',
+    parentRoot: SUB,
+    head: {
+      type: 'tag',
+      name: 'v45.0.0',
+      hash: hash('c'),
+    },
     hasRemotes: true,
   },
   {
-    root: LOCAL, name: 'local', kind: 'submodule', parentRoot: ROOT,
-    head: { type: 'branch', name: 'local-only', hash: hash('e') },
+    root: SIBLING,
+    name: 'other',
+    kind: 'submodule',
+    parentRoot: ROOT,
+    head: {
+      type: 'commit',
+      name: 'd8d0c111',
+      hash: hash('d'),
+    },
+    hasRemotes: true,
+  },
+  {
+    root: LOCAL,
+    name: 'local',
+    kind: 'submodule',
+    parentRoot: ROOT,
+    head: {
+      type: 'branch',
+      name: 'local-only',
+      hash: hash('e'),
+    },
     hasRemotes: false,
   },
 ]
@@ -70,36 +108,46 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const flush = async (): Promise<void> => {
+async function flush(): Promise<void> {
   for (let round = 0; round < 4; round += 1) {
     await act(async () => { await Promise.resolve() })
   }
 }
-const click = async (element: HTMLElement): Promise<void> => {
+async function click(element: HTMLElement): Promise<void> {
   await act(async () => { element.click() })
   await flush()
 }
 
-const sectionOf = (container: HTMLElement): HTMLElement => {
+function sectionOf(container: HTMLElement): HTMLElement {
   const section = container.querySelector<HTMLElement>('[data-scm-section="repositories"]')
-  if (section === null) throw new Error('Repositories section missing')
+  if (section === null)
+    throw new Error('Repositories section missing')
   return section
 }
-const rowsOf = (container: HTMLElement): HTMLElement[] =>
-  [...sectionOf(container).querySelectorAll<HTMLElement>('[data-scm-repo-row]')]
-const rowOf = (container: HTMLElement, root: string): HTMLElement => {
+function rowsOf(container: HTMLElement): HTMLElement[] {
+  return [
+    ...sectionOf(container).querySelectorAll<HTMLElement>('[data-scm-repo-row]'),
+  ]
+}
+function rowOf(container: HTMLElement, root: string): HTMLElement {
   const row = sectionOf(container).querySelector<HTMLElement>(`[data-scm-repo-row="${root}"]`)
-  if (row === null) throw new Error(`repository row missing: ${root}`)
+  if (row === null)
+    throw new Error(`repository row missing: ${root}`)
   return row
 }
-const rowMain = (container: HTMLElement, root: string): HTMLButtonElement =>
-  rowOf(container, root).querySelector<HTMLButtonElement>(`button[title="${root}"]`)!
-const branchButton = (container: HTMLElement, root: string): HTMLButtonElement =>
-  rowOf(container, root).querySelector<HTMLButtonElement>(`[data-repo-branch="${root}"]`)!
-const menuItem = (label: string): HTMLButtonElement => {
-  const item = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+function rowMain(container: HTMLElement, root: string): HTMLButtonElement {
+  return rowOf(container, root).querySelector<HTMLButtonElement>(`button[title="${root}"]`)!
+}
+function branchButton(container: HTMLElement, root: string): HTMLButtonElement {
+  return rowOf(container, root).querySelector<HTMLButtonElement>(`[data-repo-branch="${root}"]`)!
+}
+function menuItem(label: string): HTMLButtonElement {
+  const item = [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+  ]
     .find(button => button.textContent?.trim() === label)
-  if (item === undefined) throw new Error(`menu item missing: ${label}`)
+  if (item === undefined)
+    throw new Error(`menu item missing: ${label}`)
   return item
 }
 
@@ -108,7 +156,7 @@ async function mount(options: {
   repositories?: GitRepository[] | Promise<GitRepository[]>
   statusRepositories?: string[]
   resolvedRoot?: (scope: SessionScope) => string
-  branchFor?: (scope: SessionScope) => { current: string; names: string[] }
+  branchFor?: (scope: SessionScope) => { current: string, names: string[] }
   entries?: GitStatusEntry[]
 } = {}) {
   const statusScopes: SessionScope[] = []
@@ -119,7 +167,9 @@ async function mount(options: {
     const root = options.resolvedRoot?.(scope) ?? scope.repoRoot ?? ROOT
     const snapshot: GitStatusResult = {
       isRepo: true,
-      branch: root === SUB ? 'feat/nested' : 'main',
+      branch: root === SUB
+        ? 'feat/nested'
+        : 'main',
       root,
       entries: options.entries ?? [],
       repositories: statusRepositories,
@@ -127,38 +177,84 @@ async function mount(options: {
     return snapshot
   })
   const repoSpy = vi.spyOn(api, 'gitRepositories')
-  if (options.repositories === undefined) repoSpy.mockResolvedValue(defaultRepositories)
-  else if (Array.isArray(options.repositories)) repoSpy.mockResolvedValue(options.repositories)
+  if (options.repositories === undefined)
+    repoSpy.mockResolvedValue(defaultRepositories)
+  else if (Array.isArray(options.repositories))
+    repoSpy.mockResolvedValue(options.repositories)
   else repoSpy.mockImplementation(() => options.repositories as Promise<GitRepository[]>)
   const branchSpy = vi.spyOn(api, 'gitBranch').mockImplementation(async (scope) => {
     branchScopes.push(scope)
-    if (options.branchFor !== undefined) return options.branchFor(scope)
-    if (scope.repoRoot === SUB) return { current: 'feat/nested', names: ['main', 'feat/nested', 'release'] }
-    if (scope.repoRoot === GRAND) return { current: '', names: ['main', 'next'] }
-    return { current: 'main', names: ['main', 'dev'] }
+    if (options.branchFor !== undefined)
+      return options.branchFor(scope)
+    if (scope.repoRoot === SUB) {
+      return {
+        current: 'feat/nested',
+        names: ['main', 'feat/nested', 'release'],
+      }
+    }
+    if (scope.repoRoot === GRAND) {
+      return {
+        current: '',
+        names: ['main', 'next'],
+      }
+    }
+    return {
+      current: 'main',
+      names: ['main', 'dev'],
+    }
   })
-  vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: ROOT, branch: 'main', current: true, changes: 0 }])
+  vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
+    {
+      path: ROOT,
+      branch: 'main',
+      current: true,
+      changes: 0,
+    },
+  ])
   vi.spyOn(api, 'gitCommitModel').mockResolvedValue({ pinned: false })
   vi.spyOn(api, 'gitGraph').mockResolvedValue({
-    isRepo: true, root: ROOT, entries: [], branches: [], authors: [], hasMore: false, snapshot: 'one',
+    isRepo: true,
+    root: ROOT,
+    entries: [],
+    branches: [],
+    authors: [],
+    hasMore: false,
+    snapshot: 'one',
   })
   const checkout = vi.spyOn(api, 'gitCheckout').mockResolvedValue({ ok: true })
   const pull = vi.spyOn(api, 'gitPull').mockResolvedValue({ ok: true })
   const push = vi.spyOn(api, 'gitPush').mockResolvedValue({ ok: true })
   const publish = vi.spyOn(api, 'gitPublish').mockResolvedValue({ ok: true })
   const view = renderRoot(
-    <GitLens scope={{ sessionId: options.sessionId ?? 'scm-repositories', cwd: ROOT }} visible
-      selectedRef={null} onOpenFile={() => {}} onPreview={() => {}} />,
+    <GitLens
+      scope={{ sessionId: options.sessionId ?? 'scm-repositories', cwd: ROOT }}
+      visible
+      selectedRef={null}
+      onOpenFile={() => {}}
+      onPreview={() => {}}
+    />,
   )
   cleanups.push(() => { view.unmount() })
   await flush()
   await flush()
-  return { ...view, statusScopes, branchScopes, repoSpy, branchSpy, checkout, pull, push, publish }
+  return {
+    ...view,
+    statusScopes,
+    branchScopes,
+    repoSpy,
+    branchSpy,
+    checkout,
+    pull,
+    push,
+    publish,
+  }
 }
 
 it('renders a collapsible Repositories section between Changes and Graph with nested rows and no row ellipsis menu', async () => {
   const view = await mount()
-  const sections = [...view.container.querySelectorAll<HTMLElement>('[data-git-scroll] [data-scm-section]')]
+  const sections = [
+    ...view.container.querySelectorAll<HTMLElement>('[data-git-scroll] [data-scm-section]'),
+  ]
   expect(sections.map(section => section.dataset.scmSection)).toEqual(['changes', 'repositories', 'graph'])
   expect(sectionOf(view.container).querySelector('h3')!.textContent).toContain(t('gitRepositories'))
   expect(view.container.querySelector('[data-scm-repos]')).toBeNull()
@@ -189,10 +285,14 @@ it('renders a collapsible Repositories section between Changes and Graph with ne
 
   // No per-repository "..." menu: the only menu triggers inside rows are the
   // HEAD branch buttons.
-  const menuTriggers = [...sectionOf(view.container).querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')]
+  const menuTriggers = [
+    ...sectionOf(view.container).querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]'),
+  ]
   expect(menuTriggers.length).toBe(5)
   expect(menuTriggers.every(button => button.hasAttribute('data-repo-branch'))).toBe(true)
-  const ellipsis = [...sectionOf(view.container).querySelectorAll<HTMLButtonElement>('button')]
+  const ellipsis = [
+    ...sectionOf(view.container).querySelectorAll<HTMLButtonElement>('button'),
+  ]
     .filter(button => /^(?:\.\.\.|…)$/.test(button.textContent?.trim() ?? '') || (button.getAttribute('aria-label') ?? '').includes(t('gitMoreActions')))
   expect(ellipsis).toEqual([])
 })
@@ -218,14 +318,23 @@ it('pins the lens to the clicked repository row and marks it active with the sel
 it('opens a host Menu of the child repository branches and checks out the picked branch in that repository only', async () => {
   const view = await mount()
   const updated = defaultRepositories.map(repo => repo.root === SUB
-    ? { ...repo, head: { type: 'branch' as const, name: 'release', hash: hash('b') } }
+    ? {
+        ...repo,
+        head: {
+          type: 'branch' as const,
+          name: 'release',
+          hash: hash('b'),
+        },
+      }
     : repo)
   view.repoSpy.mockResolvedValue(updated)
 
   await click(branchButton(view.container, SUB))
   expect(view.branchSpy).toHaveBeenCalledWith(expect.objectContaining({ repoRoot: SUB }), undefined, expect.any(AbortSignal))
   expect(view.branchScopes.at(-1)).toMatchObject({ sessionId: 'scm-repositories', cwd: ROOT, repoRoot: SUB })
-  expect([...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map(item => item.textContent?.trim()))
+  expect([
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+  ].map(item => item.textContent?.trim()))
     .toEqual(['main', 'feat/nested', 'release'])
   expect(rowOf(view.container, SUB).querySelector('[data-repo-branch]')!.getAttribute('aria-expanded')).toBe('true')
 
@@ -244,17 +353,25 @@ it('opens a host Menu of the child repository branches and checks out the picked
 
   // Selecting the current branch closes the Menu without a checkout.
   view.branchSpy.mockImplementation(async scope => scope.repoRoot === SUB
-    ? { current: 'release', names: ['main', 'feat/nested', 'release'] }
-    : { current: 'main', names: ['main', 'dev'] })
+    ? {
+        current: 'release',
+        names: ['main', 'feat/nested', 'release'],
+      }
+    : {
+        current: 'main',
+        names: ['main', 'dev'],
+      })
   await click(branchButton(view.container, SUB))
   await click(menuItem('release'))
   expect(view.checkout).toHaveBeenCalledTimes(1)
 })
 
 it('shows loading, empty and failed branch lookups in the branch Menu', async () => {
-  let resolveBranches!: (value: { current: string; names: string[] }) => void
-  const pending = new Promise<{ current: string; names: string[] }>((resolve) => { resolveBranches = resolve })
-  const view = await mount({ branchFor: () => pending as never })
+  let resolveBranches!: (value: { current: string, names: string[] }) => void
+  const pending = new Promise<{ current: string, names: string[] }>((resolve) => { resolveBranches = resolve })
+  const view = await mount({
+    branchFor: () => pending as never,
+  })
   await act(async () => { branchButton(view.container, SUB).click() })
   await flush()
   expect(menuItem(t('loading')).disabled || menuItem(t('loading')).getAttribute('aria-disabled') === 'true').toBe(true)
@@ -265,7 +382,9 @@ it('shows loading, empty and failed branch lookups in the branch Menu', async ()
   view.unmount()
   document.body.innerHTML = ''
 
-  const failed = await mount({ branchFor: () => { throw new Error('branch lookup failed') } })
+  const failed = await mount({
+    branchFor: () => { throw new Error('branch lookup failed') },
+  })
   await click(branchButton(failed.container, SUB))
   expect(menuItem(t('error'))).toBeDefined()
 })
@@ -302,7 +421,9 @@ it('maps sync/publish actions per repository and calls them with that repoRoot',
 })
 
 it('falls back to snapshot repositories when the inventory route fails and still renders a single repository', async () => {
-  const failed = await mount({ repositories: Promise.reject(new Error('route offline')) })
+  const failed = await mount({
+    repositories: Promise.reject(new Error('route offline')),
+  })
   expect(rowsOf(failed.container).map(row => row.dataset.repoRoot)).toEqual(defaultRepositories.map(repo => repo.root))
   expect(rowOf(failed.container, ROOT).textContent).toContain('app')
   // Without host summaries there is no HEAD button; the row still switches.
@@ -325,7 +446,9 @@ it('does not expose the former Repository submenu in More Actions', async () => 
   const view = await mount()
   const trigger = view.container.querySelector<HTMLButtonElement>(`button[aria-label="${t('gitMoreActions')}"]`)!
   await click(trigger)
-  const labels = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map(item => item.textContent?.trim())
+  const labels = [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+  ].map(item => item.textContent?.trim())
   expect(labels).toContain(t('pull'))
   expect(labels).toContain(t('push'))
   expect(labels).not.toContain(t('gitRepository'))

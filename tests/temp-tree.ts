@@ -26,5 +26,10 @@ import { rmSync } from 'node:fs'
  * @param path - file or directory to remove (missing paths are ignored).
  */
 export function removeTree(path: string): void {
-  rmSync(path, { recursive: true, force: true, maxRetries: 60, retryDelay: 100 })
+  rmSync(path, {
+    recursive: true,
+    force: true,
+    maxRetries: 60,
+    retryDelay: 100,
+  })
 }

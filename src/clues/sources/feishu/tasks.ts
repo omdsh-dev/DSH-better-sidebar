@@ -1,3 +1,29 @@
+import type { ClueRuntime } from '../../runtime/types.ts'
+import type {
+  ClueSourceListInput,
+  ClueSourceReadInput,
+  ClueSourceRegistration,
+  ClueSourceSaveInput,
+  ClueSourceSearchInput,
+} from '../../service.ts'
+import type {
+  ClueCandidate,
+  ClueEditDocument,
+  ClueListResult,
+  ClueOperationContext,
+  CluePerson,
+  CluePortableRef,
+  ClueReadResult,
+  ClueResourceInfo,
+  ClueSaveEditInput,
+  ClueSaveEditResult,
+  ClueTypeDescriptor,
+  JsonValue,
+  Locator,
+} from '../../types.ts'
+import type { FeishuTaskDocumentData, FeishuTaskUpdatePayload } from './format.ts'
+import type { LarkSuccess } from './lark.ts'
+import { isoInstantOf } from '../../resource-info.ts'
 /**
  * `builtin.feishu.tasks`: single-page task browsing/search, latest reads and
  * field-level editing through the official task commands.
@@ -31,30 +57,8 @@
  * and keeps the draft.
  */
 import { ClueError } from '../../types.ts'
-import type {
-  ClueCandidate,
-  ClueEditDocument,
-  ClueListResult,
-  ClueOperationContext,
-  CluePerson,
-  CluePortableRef,
-  ClueReadResult,
-  ClueResourceInfo,
-  ClueSaveEditInput,
-  ClueSaveEditResult,
-  ClueTypeDescriptor,
-  JsonValue,
-  Locator,
-} from '../../types.ts'
-import { isoInstantOf } from '../../resource-info.ts'
-import type {
-  ClueSourceListInput,
-  ClueSourceReadInput,
-  ClueSourceRegistration,
-  ClueSourceSaveInput,
-  ClueSourceSearchInput,
-} from '../../service.ts'
-import type { ClueRuntime } from '../../runtime/types.ts'
+import { runFeishuCommand } from './auth.ts'
+import { createFeishuTaskCommentOperations } from './comments.ts'
 import { decodeCursor, encodeCursor, stableJson } from './cursor.ts'
 import {
   FEISHU_CONNECTION_ID,
@@ -63,6 +67,7 @@ import {
   FEISHU_PLUGIN_ID,
   FEISHU_SOURCE_IDS,
   FEISHU_TYPE_IDS,
+
   isRecord,
   parseTaskDocument,
   stringOf,
@@ -72,16 +77,12 @@ import {
   taskUpdatePayload,
   taskUpdateUnconfirmedField,
   validateTaskDocument,
-  type FeishuTaskDocumentData,
-  type FeishuTaskUpdatePayload,
 } from './format.ts'
 import {
+
   larkWorkingDirectory,
   stringField,
-  type LarkSuccess,
 } from './lark.ts'
-import { runFeishuCommand } from './auth.ts'
-import { createFeishuTaskCommentOperations } from './comments.ts'
 import { nameFeishuInfos } from './people.ts'
 import {
   hostOf,
@@ -102,7 +103,7 @@ const TASK_PAGE_SIZE = 20
 const MAX_TASK_UPDATE_BYTES = 32 * 1024
 
 /** The browsing range of the task source. */
-export type TasksScope = {
+export interface TasksScope {
   readonly kind: 'tasks'
   readonly tasklistGuid?: string
   readonly completed?: boolean
@@ -113,7 +114,7 @@ export type TasksScope = {
  * a search filter (the CLI has no tasklist argument for `+search`), so it is
  * rejected instead of silently returning global results.
  */
-export type TaskSearchScope = {
+export interface TaskSearchScope {
   readonly kind: 'tasks'
   readonly completed?: boolean
   readonly assignee?: string
@@ -127,7 +128,8 @@ const MAX_SEARCH_FILTER_CHARS = 500
 
 /** Page-size bound of one explicit page. */
 function pageLimitOf(limit: number | undefined): number {
-  if (limit === undefined) return TASK_PAGE_SIZE
+  if (limit === undefined)
+    return TASK_PAGE_SIZE
   if (!Number.isInteger(limit) || limit < 1) {
     throw new ClueError('invalid-request', 'the page size must be a positive integer')
   }
@@ -143,14 +145,16 @@ function cwdOf(context: ClueOperationContext): string {
 function hasControlCharacters(value: string): boolean {
   for (const character of value) {
     const code = character.codePointAt(0) ?? 0
-    if (code < 0x20 || code === 0x7f) return true
+    if (code < 0x20 || code === 0x7F)
+      return true
   }
   return false
 }
 
 /** One non-empty, bounded search filter (argv-only; never a shell string). */
 function searchFilterOf(value: unknown, field: string): string | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (typeof value !== 'string') {
     throw new ClueError('invalid-request', `a task search "${field}" filter must be a string`)
   }
@@ -163,15 +167,22 @@ function searchFilterOf(value: unknown, field: string): string | undefined {
 
 /** Parse one task list range; the default is the user's task list (an explicit range choice). */
 export function parseFeishuTasksScope(value: JsonValue | undefined): TasksScope {
-  if (value === undefined) return { kind: 'tasks' }
-  if (!isRecord(value)) throw new ClueError('invalid-request', 'a task range must be a JSON object')
+  if (value === undefined)
+    return { kind: 'tasks' }
+  if (!isRecord(value))
+    throw new ClueError('invalid-request', 'a task range must be a JSON object')
   if (value.kind !== undefined && value.kind !== 'tasks') {
     throw new ClueError('invalid-request', 'unknown Feishu task range')
   }
   if (value.completed !== undefined && typeof value.completed !== 'boolean') {
     throw new ClueError('invalid-request', 'a task range "completed" filter must be a boolean')
   }
-  for (const field of ['assignee', 'creator', 'follower', 'due'] as const) {
+  for (const field of [
+    'assignee',
+    'creator',
+    'follower',
+    'due',
+  ] as const) {
     if (value[field] !== undefined) {
       throw new ClueError(
         'invalid-request',
@@ -184,15 +195,23 @@ export function parseFeishuTasksScope(value: JsonValue | undefined): TasksScope 
   }
   return {
     kind: 'tasks',
-    ...(stringOf(value.tasklistGuid) === undefined ? {} : { tasklistGuid: stringOf(value.tasklistGuid) }),
-    ...(value.completed === undefined ? {} : { completed: value.completed }),
+    ...(stringOf(value.tasklistGuid) === undefined
+      ? {}
+      : {
+          tasklistGuid: stringOf(value.tasklistGuid),
+        }),
+    ...(value.completed === undefined
+      ? {}
+      : { completed: value.completed }),
   }
 }
 
 /** Parse one task search scope; only the filters `task +search` documents. */
 export function parseFeishuTaskSearchScope(value: JsonValue | undefined): TaskSearchScope {
-  if (value === undefined) return { kind: 'tasks' }
-  if (!isRecord(value)) throw new ClueError('invalid-request', 'a task search range must be a JSON object')
+  if (value === undefined)
+    return { kind: 'tasks' }
+  if (!isRecord(value))
+    throw new ClueError('invalid-request', 'a task search range must be a JSON object')
   if (value.kind !== undefined && value.kind !== 'tasks') {
     throw new ClueError('invalid-request', 'unknown Feishu task range')
   }
@@ -211,30 +230,48 @@ export function parseFeishuTaskSearchScope(value: JsonValue | undefined): TaskSe
   const due = searchFilterOf(value.due, 'due')
   return {
     kind: 'tasks',
-    ...(value.completed === undefined ? {} : { completed: value.completed }),
-    ...(assignee === undefined ? {} : { assignee }),
-    ...(creator === undefined ? {} : { creator }),
-    ...(follower === undefined ? {} : { follower }),
-    ...(due === undefined ? {} : { due }),
+    ...(value.completed === undefined
+      ? {}
+      : { completed: value.completed }),
+    ...(assignee === undefined
+      ? {}
+      : { assignee }),
+    ...(creator === undefined
+      ? {}
+      : { creator }),
+    ...(follower === undefined
+      ? {}
+      : { follower }),
+    ...(due === undefined
+      ? {}
+      : { due }),
   }
 }
 
 /** Decode a caller cursor against the exact range/query that minted it. */
 function pageTokenOf(signature: string, cursor: string | undefined): string | undefined {
-  return cursor === undefined ? undefined : decodeCursor(signature, cursor).pageToken
+  return cursor === undefined
+    ? undefined
+    : decodeCursor(signature, cursor).pageToken
 }
 
 /**
  * The next task cursor, or a `limited` marker when the provider truncated but
  * gave no token. `has_more:false` wins over a stale/echoed token.
  */
-function pageOf(success: LarkSuccess, signature: string): { readonly nextCursor?: string; readonly limited?: boolean } {
-  const hasMore = typeof success.data.has_more === 'boolean' ? success.data.has_more : undefined
+function pageOf(success: LarkSuccess, signature: string): { readonly nextCursor?: string, readonly limited?: boolean } {
+  const hasMore = typeof success.data.has_more === 'boolean'
+    ? success.data.has_more
+    : undefined
   const token = stringField(success.data, 'page_token') ?? stringField(success.data, 'next_page_token')
   if (hasMore !== false && token !== undefined && token !== '') {
-    return { nextCursor: encodeCursor(signature, token) }
+    return {
+      nextCursor: encodeCursor(signature, token),
+    }
   }
-  return hasMore === true ? { limited: true } : {}
+  return hasMore === true
+    ? { limited: true }
+    : {}
 }
 
 /**
@@ -247,13 +284,15 @@ function pageOf(success: LarkSuccess, signature: string): { readonly nextCursor?
  */
 function taskRows(success: LarkSuccess): JsonValue[] {
   const value = success.data.items
-  if (Array.isArray(value)) return value
+  if (Array.isArray(value))
+    return value
   throw new ClueError('failed', 'lark-cli returned no task list in its success payload')
 }
 
 /** One display person from a task member/creator record (never fabricated). */
 function taskPersonOf(value: JsonValue): CluePerson | undefined {
-  if (!isRecord(value)) return undefined
+  if (!isRecord(value))
+    return undefined
   const id = stringOf(value.id) ?? stringOf(value.open_id) ?? stringOf(value.user_id)
   const name = stringOf(value.name)
   const handle = stringOf(value.handle)
@@ -262,10 +301,18 @@ function taskPersonOf(value: JsonValue): CluePerson | undefined {
     return undefined
   }
   return {
-    ...(id === undefined ? {} : { id }),
-    ...(name === undefined ? {} : { name }),
-    ...(handle === undefined ? {} : { handle }),
-    ...(url === undefined ? {} : { url }),
+    ...(id === undefined
+      ? {}
+      : { id }),
+    ...(name === undefined
+      ? {}
+      : { name }),
+    ...(handle === undefined
+      ? {}
+      : { handle }),
+    ...(url === undefined
+      ? {}
+      : { url }),
   }
 }
 
@@ -281,19 +328,30 @@ function taskInfoOf(
   task: FeishuTaskDocumentData,
   record: JsonValue,
 ): ClueResourceInfo | undefined {
-  if (!isRecord(record)) return undefined
+  if (!isRecord(record))
+    return undefined
   const assignees: CluePerson[] = []
   const followers: CluePerson[] = []
-  for (const rawMember of Array.isArray(record.members) ? record.members : []) {
-    if (!isRecord(rawMember)) continue
+  for (const rawMember of Array.isArray(record.members)
+    ? record.members
+    : []) {
+    if (!isRecord(rawMember))
+      continue
     const person = taskPersonOf(rawMember)
-    if (person === undefined) continue
-    const role = typeof rawMember.role === 'string' ? rawMember.role.toLowerCase() : ''
-    if (role === 'assignee') assignees.push(person)
-    else if (role === 'follower') followers.push(person)
+    if (person === undefined)
+      continue
+    const role = typeof rawMember.role === 'string'
+      ? rawMember.role.toLowerCase()
+      : ''
+    if (role === 'assignee')
+      assignees.push(person)
+    else if (role === 'follower')
+      followers.push(person)
   }
   const creatorValue = record.creator
-  const creator = creatorValue === undefined ? undefined : taskPersonOf(creatorValue)
+  const creator = creatorValue === undefined
+    ? undefined
+    : taskPersonOf(creatorValue)
   // A creator spelled as a bare open id is legitimate data, not a missing
   // person.
   const creatorFromString = typeof creatorValue === 'string' && creatorValue.trim() !== ''
@@ -304,13 +362,17 @@ function taskInfoOf(
     ? undefined
     : (() => {
         const at = isoInstantOf(task.start.timestamp)
-        return at === undefined ? undefined : { at, allDay: task.start.isAllDay }
+        return at === undefined
+          ? undefined
+          : { at, allDay: task.start.isAllDay }
       })()
   const due = task.due === null
     ? undefined
     : (() => {
         const at = isoInstantOf(task.due.timestamp)
-        return at === undefined ? undefined : { at, allDay: task.due.isAllDay }
+        return at === undefined
+          ? undefined
+          : { at, allDay: task.due.isAllDay }
       })()
   const createdAt = isoInstantOf(record.created_at)
   const updatedAt = isoInstantOf(record.updated_at)
@@ -321,44 +383,83 @@ function taskInfoOf(
     : undefined
   return {
     state: task.completed ? 'completed' : 'active',
-    ...(creatorPerson === undefined ? {} : { author: creatorPerson }),
-    ...(assignees.length === 0 ? {} : { assignees }),
-    ...(followers.length === 0 ? {} : { followers }),
-    ...(createdAt === undefined ? {} : { createdAt }),
-    ...(updatedAt === undefined ? {} : { updatedAt }),
-    ...(completedAt === undefined ? {} : { completedAt }),
-    ...(start === undefined ? {} : { start }),
-    ...(due === undefined ? {} : { due }),
+    ...(creatorPerson === undefined
+      ? {}
+      : { author: creatorPerson }),
+    ...(assignees.length === 0
+      ? {}
+      : { assignees }),
+    ...(followers.length === 0
+      ? {}
+      : { followers }),
+    ...(createdAt === undefined
+      ? {}
+      : { createdAt }),
+    ...(updatedAt === undefined
+      ? {}
+      : { updatedAt }),
+    ...(completedAt === undefined
+      ? {}
+      : { completedAt }),
+    ...(start === undefined
+      ? {}
+      : { start }),
+    ...(due === undefined
+      ? {}
+      : { due }),
   }
 }
 
 /** Build one candidate from a task record. */
 function taskCandidate(row: JsonValue): ClueCandidate | undefined {
-  if (!isRecord(row)) return undefined
+  if (!isRecord(row))
+    return undefined
   const guid = stringOf(row.guid)
-  if (guid === undefined || isDisplayTaskId(guid)) return undefined
+  if (guid === undefined || isDisplayTaskId(guid))
+    return undefined
   // `task +search` rows are flat (`guid`/`summary`/`url`/`created_at`/
   // `completed_at`/`updated_at`/`due_at`); parseTaskDocument normalizes the
   // bare `due_at`/`completed_at` instants that the nested task object spells as
   // `due`/`status`.
   const task = parseTaskDocument(row)
-  if (task === undefined) return undefined
-  const title = task.title.trim() === '' ? `Feishu task ${guid.slice(0, 8)}` : task.title
-  const createdAt = row.created_at === undefined ? undefined : String(row.created_at)
+  if (task === undefined)
+    return undefined
+  const title = task.title.trim() === ''
+    ? `Feishu task ${guid.slice(0, 8)}`
+    : task.title
+  const createdAt = row.created_at === undefined
+    ? undefined
+    : String(row.created_at)
   return {
     sourceId: FEISHU_SOURCE_IDS.tasks,
     typeId: FEISHU_TYPE_IDS.task,
-    locator: { kind: 'task', guid, ...(task.url === undefined ? {} : { url: task.url }) } as unknown as Locator,
+    locator: {
+      kind: 'task',
+      guid,
+      ...(task.url === undefined
+        ? {}
+        : { url: task.url }),
+    } as unknown as Locator,
     title: stripHighlight(title),
     subtitle: task.completed ? 'Completed' : 'Open',
     info: taskInfoOf(task, row),
     meta: {
       completed: task.completed,
-      ...(task.start === null ? {} : { start: task.start.timestamp }),
-      ...(task.due === null ? {} : { due: task.due.timestamp }),
-      ...(task.completedAt === undefined ? {} : { completedAt: task.completedAt }),
-      ...(task.updatedAt === undefined ? {} : { updatedAt: task.updatedAt }),
-      ...(createdAt === undefined ? {} : { createdAt }),
+      ...(task.start === null
+        ? {}
+        : { start: task.start.timestamp }),
+      ...(task.due === null
+        ? {}
+        : { due: task.due.timestamp }),
+      ...(task.completedAt === undefined
+        ? {}
+        : { completedAt: task.completedAt }),
+      ...(task.updatedAt === undefined
+        ? {}
+        : { updatedAt: task.updatedAt }),
+      ...(createdAt === undefined
+        ? {}
+        : { createdAt }),
     },
   }
 }
@@ -377,14 +478,22 @@ async function readTask(
 ): Promise<TaskRead> {
   const success = await runFeishuCommand(runtime, {
     args: [
-      'task', 'tasks', 'get',
+      'task',
+      'tasks',
+      'get',
       // Typed API flag instead of a JSON `--params` argv token: Windows
       // cmd.exe reinterprets a double quote inside a managed `.cmd` argv.
-      '--task-guid', guid,
-      '--as', 'user', '--format', 'json',
+      '--task-guid',
+      guid,
+      '--as',
+      'user',
+      '--format',
+      'json',
     ],
     cwd: cwdOf(context),
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
   })
   // The task object is `data.task`; a direct object is accepted only when it
   // carries a matching non-empty GUID. `{}`, `{task:null}` and a task for a
@@ -405,7 +514,10 @@ async function readTask(
   if (document.guid !== guid) {
     throw new ClueError('failed', 'lark-cli returned a different task than the requested GUID')
   }
-  return { task: document, info: taskInfoOf(document, sourceRecord) }
+  return {
+    task: document,
+    info: taskInfoOf(document, sourceRecord),
+  }
 }
 
 /**
@@ -424,7 +536,9 @@ interface UpdateConfirmation {
 
 /** Parse the server confirmation of an update (never assume success from the envelope). */
 function updateConfirmationOf(success: LarkSuccess, guid: string): UpdateConfirmation {
-  const taskRecord = isRecord(success.data.task) ? success.data.task : undefined
+  const taskRecord = isRecord(success.data.task)
+    ? success.data.task
+    : undefined
   if (taskRecord === undefined) {
     throw new ClueError('failed', 'the task update was not confirmed by the server')
   }
@@ -435,7 +549,9 @@ function updateConfirmationOf(success: LarkSuccess, guid: string): UpdateConfirm
   return {
     task,
     info: taskInfoOf(task, taskRecord),
-    ...(task.updatedAt === undefined ? {} : { updatedAt: task.updatedAt }),
+    ...(task.updatedAt === undefined
+      ? {}
+      : { updatedAt: task.updatedAt }),
   }
 }
 
@@ -474,12 +590,19 @@ async function submitCompletion(
 ): Promise<{ readonly updatedAt?: string }> {
   const success = await runFeishuCommand(runtime, {
     args: [
-      'task', completed ? '+complete' : '+reopen',
-      '--task-id', guid,
-      '--as', 'user', '--format', 'json',
+      'task',
+      completed ? '+complete' : '+reopen',
+      '--task-id',
+      guid,
+      '--as',
+      'user',
+      '--format',
+      'json',
     ],
     cwd: cwdOf(context),
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
   })
   const returnedGuid = stringField(success.data, 'guid')
   if (returnedGuid === undefined || returnedGuid !== guid) {
@@ -491,7 +614,11 @@ async function submitCompletion(
     )
   }
   const updatedAt = success.data.updated_at
-  return updatedAt === undefined ? {} : { updatedAt: String(updatedAt) }
+  return updatedAt === undefined
+    ? {}
+    : {
+        updatedAt: String(updatedAt),
+      }
 }
 
 /** A best-effort fresh task after a write (never fails the save). */
@@ -502,7 +629,8 @@ async function refreshTask(
 ): Promise<TaskRead | undefined> {
   try {
     return await readTask(runtime, guid, context)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -529,29 +657,33 @@ function tasksDescriptor(): ClueSourceRegistration['descriptor'] {
     dependencyIds: [FEISHU_DEPENDENCY_ID],
     connectionId: FEISHU_CONNECTION_ID,
     connectionCapability: 'tasks.read',
-    filters: [{
-      scopeKey: 'completed',
-      appliesTo: 'both',
-      defaultOptionId: 'all',
-      options: [
+    filters: [
+      {
+        scopeKey: 'completed',
+        appliesTo: 'both',
+        defaultOptionId: 'all',
+        options: [
         // `all` has no value: the client removes the key so the provider's
         // own default applies.
-        { id: 'all' },
-        { id: 'active', value: false },
-        { id: 'completed', value: true },
-      ],
-    }],
+          { id: 'all' },
+          { id: 'active', value: false },
+          { id: 'completed', value: true },
+        ],
+      },
+    ],
   }
 }
 
 /** The task type descriptor; concurrency is a best-effort re-read, never a CAS claim. */
 function tasksTypes(): ClueTypeDescriptor[] {
-  return [{
-    typeId: FEISHU_TYPE_IDS.task,
-    sourceId: FEISHU_SOURCE_IDS.tasks,
-    formats: [FEISHU_FORMATS.taskDocument],
-    capabilities: { read: true, edit: true, concurrency: 'check-before-save' },
-  }]
+  return [
+    {
+      typeId: FEISHU_TYPE_IDS.task,
+      sourceId: FEISHU_SOURCE_IDS.tasks,
+      formats: [FEISHU_FORMATS.taskDocument],
+      capabilities: { read: true, edit: true, concurrency: 'check-before-save' },
+    },
+  ]
 }
 
 /**
@@ -574,12 +706,14 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         return taskLocatorKey(locator)
       },
 
-      async resolve(input: { readonly text?: string; readonly locator?: Locator; readonly explicit?: boolean }, _context) {
+      async resolve(input: { readonly text?: string, readonly locator?: Locator, readonly explicit?: boolean }, _context) {
         if (input.locator !== undefined) {
           // A locator of another source's shape (docx/wiki/wiki-space) is not a
           // task failure in auto resolution: answer "not mine" so the docs
           // source's locator does not abort the walk.
-          const kind = isRecord(input.locator) ? input.locator.kind : undefined
+          const kind = isRecord(input.locator)
+            ? input.locator.kind
+            : undefined
           if (kind !== 'task') {
             if (input.explicit === true) {
               throw new ClueError('invalid-request', 'a locator must be a Feishu task reference')
@@ -595,9 +729,11 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
             subtitle: 'Task',
           }
         }
-        if (input.text === undefined) return undefined
+        if (input.text === undefined)
+          return undefined
         const parsed = parseFeishuTaskText(input.text)
-        if (parsed === undefined) return undefined
+        if (parsed === undefined)
+          return undefined
         if (parsed.kind === 'display-id') {
           if (input.explicit === true) {
             throw new ClueError(
@@ -627,38 +763,73 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         // scalar argv tokens, never a JSON string (Windows cmd.exe rejects a
         // double quote in a managed `.cmd` argument).
         const pageArgs = [
-          '--page-size', String(limit),
-          ...(pageToken === undefined ? [] : ['--page-token', pageToken]),
-          ...(scope.completed === undefined ? [] : [`--completed=${scope.completed}`]),
+          '--page-size',
+          String(limit),
+          ...(pageToken === undefined
+            ? []
+            : ['--page-token', pageToken]),
+          ...(scope.completed === undefined
+            ? []
+            : [`--completed=${scope.completed}`]),
         ]
         const success = await runFeishuCommand(runtime(), {
           args: scope.tasklistGuid === undefined
-            ? ['task', 'tasks', 'list', ...pageArgs, '--as', 'user', '--format', 'json']
-            : [
-                'task', 'tasklists', 'tasks',
-                '--tasklist-guid', scope.tasklistGuid,
+            ? [
+                'task',
+                'tasks',
+                'list',
                 ...pageArgs,
-                '--as', 'user', '--format', 'json',
+                '--as',
+                'user',
+                '--format',
+                'json',
+              ]
+            : [
+                'task',
+                'tasklists',
+                'tasks',
+                '--tasklist-guid',
+                scope.tasklistGuid,
+                ...pageArgs,
+                '--as',
+                'user',
+                '--format',
+                'json',
               ],
           cwd: cwdOf(context),
-          ...(context.signal === undefined ? {} : { signal: context.signal }),
+          ...(context.signal === undefined
+            ? {}
+            : { signal: context.signal }),
         })
         const items: ClueCandidate[] = []
         // Native `task tasks list` / `tasklists tasks` expose `items`.
         for (const row of taskRows(success)) {
           const candidate = taskCandidate(row)
-          if (candidate !== undefined) items.push(candidate)
+          if (candidate !== undefined)
+            items.push(candidate)
         }
         const infos = await nameFeishuInfos(runtime(), items.map(item => item.info), context)
-        return { items: items.map((item, index) => ({ ...item, ...(infos[index] === undefined ? {} : { info: infos[index] }) })), ...pageOf(success, signature) }
+        return {
+          items: items.map((item, index) => ({
+            ...item,
+            ...(infos[index] === undefined
+              ? {}
+              : { info: infos[index] }),
+          })),
+          ...pageOf(success, signature),
+        }
       },
 
       async search(input: ClueSourceSearchInput, context): Promise<ClueListResult> {
-        const rawQuery = typeof input.query === 'string' ? input.query.trim() : ''
+        const rawQuery = typeof input.query === 'string'
+          ? input.query.trim()
+          : ''
         // Validate the keyword with the same control-character/length bound as
         // the structured filters: a NUL or a runaway query must be a typed
         // invalid-request, not a generic CLI failure.
-        const query = rawQuery === '' ? '' : searchFilterOf(rawQuery, 'query')!
+        const query = rawQuery === ''
+          ? ''
+          : searchFilterOf(rawQuery, 'query')!
         const scope = parseFeishuTaskSearchScope(input.scope)
         const hasFilter = scope.completed !== undefined
           || scope.assignee !== undefined
@@ -674,11 +845,21 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         // The cursor is bound to every filter, not just the keyword.
         const signature = stableJson({
           query,
-          ...(scope.completed === undefined ? {} : { completed: scope.completed }),
-          ...(scope.assignee === undefined ? {} : { assignee: scope.assignee }),
-          ...(scope.creator === undefined ? {} : { creator: scope.creator }),
-          ...(scope.follower === undefined ? {} : { follower: scope.follower }),
-          ...(scope.due === undefined ? {} : { due: scope.due }),
+          ...(scope.completed === undefined
+            ? {}
+            : { completed: scope.completed }),
+          ...(scope.assignee === undefined
+            ? {}
+            : { assignee: scope.assignee }),
+          ...(scope.creator === undefined
+            ? {}
+            : { creator: scope.creator }),
+          ...(scope.follower === undefined
+            ? {}
+            : { follower: scope.follower }),
+          ...(scope.due === undefined
+            ? {}
+            : { due: scope.due }),
         } as unknown as JsonValue)
         const pageToken = pageTokenOf(signature, input.cursor)
         // `task +search` documents no `--page-size`; `--page-limit` is a page
@@ -686,28 +867,58 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         // caller's item limit therefore does not apply to search.
         const success = await runFeishuCommand(runtime(), {
           args: [
-            'task', '+search',
-            ...(query === '' ? [] : ['--query', query]),
-            ...(scope.completed === undefined ? [] : [`--completed=${scope.completed}`]),
-            ...(scope.assignee === undefined ? [] : ['--assignee', scope.assignee]),
-            ...(scope.creator === undefined ? [] : ['--creator', scope.creator]),
-            ...(scope.follower === undefined ? [] : ['--follower', scope.follower]),
-            ...(scope.due === undefined ? [] : ['--due', scope.due]),
-            '--page-limit', '1',
-            ...(pageToken === undefined ? [] : ['--page-token', pageToken]),
-            '--as', 'user', '--format', 'json',
+            'task',
+            '+search',
+            ...(query === ''
+              ? []
+              : ['--query', query]),
+            ...(scope.completed === undefined
+              ? []
+              : [`--completed=${scope.completed}`]),
+            ...(scope.assignee === undefined
+              ? []
+              : ['--assignee', scope.assignee]),
+            ...(scope.creator === undefined
+              ? []
+              : ['--creator', scope.creator]),
+            ...(scope.follower === undefined
+              ? []
+              : ['--follower', scope.follower]),
+            ...(scope.due === undefined
+              ? []
+              : ['--due', scope.due]),
+            '--page-limit',
+            '1',
+            ...(pageToken === undefined
+              ? []
+              : ['--page-token', pageToken]),
+            '--as',
+            'user',
+            '--format',
+            'json',
           ],
           cwd: cwdOf(context),
-          ...(context.signal === undefined ? {} : { signal: context.signal }),
+          ...(context.signal === undefined
+            ? {}
+            : { signal: context.signal }),
         })
         const items: ClueCandidate[] = []
         // `task +search` also returns `items` (same shape as the native list).
         for (const row of taskRows(success)) {
           const candidate = taskCandidate(row)
-          if (candidate !== undefined) items.push(candidate)
+          if (candidate !== undefined)
+            items.push(candidate)
         }
         const infos = await nameFeishuInfos(runtime(), items.map(item => item.info), context)
-        return { items: items.map((item, index) => ({ ...item, ...(infos[index] === undefined ? {} : { info: infos[index] }) })), ...pageOf(success, signature) }
+        return {
+          items: items.map((item, index) => ({
+            ...item,
+            ...(infos[index] === undefined
+              ? {}
+              : { info: infos[index] }),
+          })),
+          ...pageOf(success, signature),
+        }
       },
 
       async read(input: ClueSourceReadInput, context): Promise<ClueReadResult> {
@@ -718,11 +929,15 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         return {
           format: FEISHU_FORMATS.taskDocument,
           data: task as unknown as JsonValue,
-          ...(task.updatedAt === undefined ? {} : { revision: task.updatedAt }),
+          ...(task.updatedAt === undefined
+            ? {}
+            : { revision: task.updatedAt }),
           fetchedAt: new Date().toISOString(),
           freshness: 'live',
           text: taskText(task),
-          ...(info === undefined ? {} : { info }),
+          ...(info === undefined
+            ? {}
+            : { info }),
         }
       },
 
@@ -737,8 +952,12 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         return {
           format: FEISHU_FORMATS.taskDocument,
           data: task as unknown as JsonValue,
-          ...(task.updatedAt === undefined ? {} : { baseRevision: task.updatedAt }),
-          ...(info === undefined ? {} : { info }),
+          ...(task.updatedAt === undefined
+            ? {}
+            : { baseRevision: task.updatedAt }),
+          ...(info === undefined
+            ? {}
+            : { info }),
         }
       },
 
@@ -760,11 +979,15 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
         }
         const validation = validateTaskDocument(edited)
         if (validation.length > 0) {
-          const fields = [...new Set(validation.map(error => error.field))]
+          const fields = [
+            ...new Set(validation.map(error => error.field)),
+          ]
           throw new ClueError(
             'invalid-request',
             validation[0]!.message,
-            { fields: fields.join(',') },
+            {
+              fields: fields.join(','),
+            },
           )
         }
 
@@ -799,15 +1022,25 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
           }
           const success = await runFeishuCommand(runtime(), {
             args: [
-              'task', 'tasks', 'patch', '--task-guid', locator.guid,
+              'task',
+              'tasks',
+              'patch',
+              '--task-guid',
+              locator.guid,
               // `--data -` reads the JSON body from stdin: the body contains
               // quotes/newlines and must never be an argv token on Windows.
-              '--data', '-',
-              '--as', 'user', '--format', 'json',
+              '--data',
+              '-',
+              '--as',
+              'user',
+              '--format',
+              'json',
             ],
             stdin: json,
             cwd: cwdOf(context),
-            ...(context.signal === undefined ? {} : { signal: context.signal }),
+            ...(context.signal === undefined
+              ? {}
+              : { signal: context.signal }),
           })
           const confirmation = updateConfirmationOf(success, locator.guid)
           requireUpdateConfirmation(confirmation, update)
@@ -824,16 +1057,24 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
               // The pre-completion snapshot would report the wrong state after
               // a confirmed completion; only the refreshed read is authoritative.
               info = refreshed?.info
-            } catch (error) {
-              const message = error instanceof ClueError ? error.message : 'the completion change failed'
+            }
+            catch (error) {
+              const message = error instanceof ClueError
+                ? error.message
+                : 'the completion change failed'
               throw new ClueError(
                 'failed',
                 `partial success: the task fields (${fields.join(', ')}) were saved, but the completion `
                 + `change was not confirmed (${message}); the draft is preserved`,
-                { partial: 'true', written: fields.join(','), unwritten: 'completed' },
+                {
+                  partial: 'true',
+                  written: fields.join(','),
+                  unwritten: 'completed',
+                },
               )
             }
-          } else {
+          }
+          else {
             // The native PATCH normally stamps `updated_at`; a best-effort
             // fresh read keeps the next save from a guaranteed false conflict.
             const refreshed = await refreshTask(runtime(), locator.guid, context)
@@ -842,8 +1083,12 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
           }
           return {
             savedAt,
-            ...(revision === undefined ? {} : { revision }),
-            ...(info === undefined ? {} : { info }),
+            ...(revision === undefined
+              ? {}
+              : { revision }),
+            ...(info === undefined
+              ? {}
+              : { info }),
           }
         }
 
@@ -854,15 +1099,23 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
           info = refreshed?.info
           return {
             savedAt,
-            ...(revision === undefined ? {} : { revision }),
-            ...(info === undefined ? {} : { info }),
+            ...(revision === undefined
+              ? {}
+              : { revision }),
+            ...(info === undefined
+              ? {}
+              : { info }),
           }
         }
         // Nothing changed: no write is issued and the draft is considered clean.
         return {
           savedAt,
-          ...(revision === undefined ? {} : { revision }),
-          ...(info === undefined ? {} : { info }),
+          ...(revision === undefined
+            ? {}
+            : { revision }),
+          ...(info === undefined
+            ? {}
+            : { info }),
         }
       },
 
@@ -888,7 +1141,9 @@ export function createFeishuTasksSource(getRuntime: () => ClueRuntime): ClueSour
             kind: 'task',
             guid: locator.guid,
             url,
-            ...(host === undefined ? {} : { host }),
+            ...(host === undefined
+              ? {}
+              : { host }),
           } as unknown as Locator,
         }
       },

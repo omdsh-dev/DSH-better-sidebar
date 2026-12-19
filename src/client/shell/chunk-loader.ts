@@ -87,9 +87,11 @@ export const CHUNK_EXTERNALS: readonly string[] = [
 /** Chunk script endpoint served by the plugin host half (src/bundle-route.ts). */
 const CHUNK_URL = (name: ChunkName): string => hostRouteUrl(`sidebar/bundle/${name}.js`).href
 
-/** Bound on the revalidation HEAD round-trip. A timeout fails open (drop +
+/**
+ * Bound on the revalidation HEAD round-trip. A timeout fails open (drop +
  *  re-fetch on the next open) so a stuck bundle route can never wedge lazy
- *  chunk loads behind the revalidation barrier. */
+ *  chunk loads behind the revalidation barrier.
+ */
 const CHUNK_REVALIDATE_TIMEOUT_MS = 5_000
 
 /**
@@ -99,7 +101,7 @@ const CHUNK_REVALIDATE_TIMEOUT_MS = 5_000
  * {@link setChunkModuleSystem}.
  */
 export interface ChunkModuleSystem {
-  import(specifier: string): Promise<unknown>
+  import: (specifier: string) => Promise<unknown>
 }
 
 /** The module system injected by the client half at activation (rc.8+). */
@@ -123,12 +125,15 @@ const MODULE_SYSTEM_GLOBAL = '__dshSidebarModuleSystem__'
 export function setChunkModuleSystem(system: ChunkModuleSystem | undefined): void {
   injectedModuleSystem = system
   const g = globalThis as Record<string, unknown>
-  if (system === undefined) delete g[MODULE_SYSTEM_GLOBAL]
+  if (system === undefined)
+    delete g[MODULE_SYSTEM_GLOBAL]
   else g[MODULE_SYSTEM_GLOBAL] = system
 }
 
-/** Resolve the shell-installed module system (injected, then the plugin
- *  global shared with chunk-bundle copies). */
+/**
+ * Resolve the shell-installed module system (injected, then the plugin
+ *  global shared with chunk-bundle copies).
+ */
 function moduleSystem(): ChunkModuleSystem | undefined {
   const g = globalThis as Record<string, unknown>
   return injectedModuleSystem
@@ -148,7 +153,7 @@ function chunkRegistry(): ChunkRegistry {
 /** Script-load hook; tests replace it with a stub (the default needs a real DOM + network). */
 export type ChunkScriptLoader = (src: string) => Promise<void>
 
-const defaultScriptLoader: ChunkScriptLoader = (src) => new Promise((resolve, reject) => {
+const defaultScriptLoader: ChunkScriptLoader = src => new Promise((resolve, reject) => {
   const el = document.createElement('script')
   el.async = true
   el.src = src
@@ -180,14 +185,16 @@ export function registerChunkForTests(name: ChunkName, loader: () => Promise<Chu
 let externalsRequire: ((spec: string) => unknown) | undefined
 
 async function buildExternalsRequire(modules: ChunkModuleSystem): Promise<(spec: string) => unknown> {
-  if (externalsRequire !== undefined) return externalsRequire
+  if (externalsRequire !== undefined)
+    return externalsRequire
   // Per-spec tolerance: a spec the running DSH version cannot resolve (e.g.
   // the runtime/client exemption row) stays unresolved until a chunk
   // actually requires it — only then it is a loud error.
   const entries = await Promise.all(CHUNK_EXTERNALS.map(async (spec) => {
     try {
       return [spec, await modules.import(spec)] as const
-    } catch {
+    }
+    catch {
       return [spec, undefined] as const
     }
   }))
@@ -204,24 +211,30 @@ async function buildExternalsRequire(modules: ChunkModuleSystem): Promise<(spec:
 }
 
 /** In-flight/memoized chunk loads; a failure removes its entry so a retry re-fetches. */
-type LoadedChunk = { exports: ChunkExports; styles: Map<string, string> }
+interface LoadedChunk { exports: ChunkExports, styles: Map<string, string> }
 const cache = new Map<ChunkName, Promise<LoadedChunk>>()
 
 /** Chunk names whose exports are currently cached (loaded successfully). */
 const loadedChunks = new Set<ChunkName>()
 
-/** ETags observed for loaded chunks (HEAD revalidation, see
- *  {@link revalidateChunksOnReactivate}). */
+/**
+ * ETags observed for loaded chunks (HEAD revalidation, see
+ *  {@link revalidateChunksOnReactivate}).
+ */
 const chunkEtags = new Map<ChunkName, string>()
 
-/** Pending revalidation barrier: while set, {@link loadChunk} awaits it
- *  before serving cache (see revalidateChunksOnReactivate). */
+/**
+ * Pending revalidation barrier: while set, {@link loadChunk} awaits it
+ *  before serving cache (see revalidateChunksOnReactivate).
+ */
 let revalidation: Promise<void> | null = null
 
-/** Best-effort ETag capture for revalidation. The script tag itself exposes
+/**
+ * Best-effort ETag capture for revalidation. The script tag itself exposes
  *  no response headers, so after a successful load we HEAD the bundle route
  *  once. Failures (including a stuck route — bounded by the timeout) are
- *  ignored — revalidation then fails open (re-fetch). */
+ *  ignored — revalidation then fails open (re-fetch).
+ */
 async function recordEtag(name: ChunkName): Promise<void> {
   try {
     const res = await fetch(CHUNK_URL(name), {
@@ -230,8 +243,10 @@ async function recordEtag(name: ChunkName): Promise<void> {
       signal: AbortSignal.timeout(CHUNK_REVALIDATE_TIMEOUT_MS),
     })
     const etag = res.headers.get('etag')
-    if (etag !== null && etag !== '') chunkEtags.set(name, etag)
-  } catch {
+    if (etag !== null && etag !== '')
+      chunkEtags.set(name, etag)
+  }
+  catch {
     chunkEtags.delete(name)
   }
 }
@@ -247,20 +262,24 @@ export async function loadChunk(name: ChunkName): Promise<ChunkExports> {
   const mount = activeStyleMount()
   const chunk = await cacheChunk(name)
   // Cached exports survive reactivation. Their DOM styles belong to each activation.
-  if (mount) chunk.styles.forEach((css, id) => mount(id, css))
+  if (mount)
+    chunk.styles.forEach((css, id) => mount(id, css))
   return chunk.exports
 }
 
 async function cacheChunk(name: ChunkName): Promise<LoadedChunk> {
   // Barrier: never serve a cache entry that a pending revalidation is about
   // to inspect — a stale chunk could otherwise render mid-HMR (CR #232 P1).
-  if (revalidation !== null) await revalidation
+  if (revalidation !== null)
+    await revalidation
   const cached = cache.get(name)
-  if (cached !== undefined) return cached
+  if (cached !== undefined)
+    return cached
   const task: Promise<LoadedChunk> = (async () => {
     const styles = new Map<string, string>()
     const test = testLoaders.get(name)
-    if (test !== undefined) return { exports: await test(), styles }
+    if (test !== undefined)
+      return { exports: await test(), styles }
     const modules = moduleSystem()
     if (modules === undefined) {
       throw new Error(`[dsh-better-sidebar] chunk "${name}": client module system unavailable`)
@@ -268,7 +287,7 @@ async function cacheChunk(name: ChunkName): Promise<LoadedChunk> {
     await scriptLoader(CHUNK_URL(name))
     const factory = chunkRegistry()[name]
     if (typeof factory !== 'function') {
-      throw new Error(`[dsh-better-sidebar] chunk "${name}" script did not register its factory`)
+      throw new TypeError(`[dsh-better-sidebar] chunk "${name}" script did not register its factory`)
     }
     const require = await buildExternalsRequire(modules)
     const exports = factory(require, (id, css) => { styles.set(id, css) })
@@ -332,10 +351,14 @@ export function revalidateChunksOnReactivate(): Promise<void> {
     // Entries not tracked as production-loaded (test fixtures, orphans) never
     // survive a re-activation — their resolved exports came from per-test
     // stubs, not from the bundle route.
-    for (const name of [...cache.keys()]) {
-      if (!loadedChunks.has(name)) cache.delete(name)
+    for (const name of [
+      ...cache.keys(),
+    ]) {
+      if (!loadedChunks.has(name))
+        cache.delete(name)
     }
-    if (loadedChunks.size === 0) return
+    if (loadedChunks.size === 0)
+      return
     const stale: ChunkName[] = []
     await Promise.all([...loadedChunks].map(async (name) => {
       try {
@@ -345,8 +368,10 @@ export function revalidateChunksOnReactivate(): Promise<void> {
           signal: AbortSignal.timeout(CHUNK_REVALIDATE_TIMEOUT_MS),
         })
         const etag = res.headers.get('etag')
-        if (etag !== null && etag !== '' && chunkEtags.get(name) === etag) return
-      } catch {
+        if (etag !== null && etag !== '' && chunkEtags.get(name) === etag)
+          return
+      }
+      catch {
         // Fail open below (network errors and timeouts alike).
       }
       stale.push(name)
@@ -358,6 +383,9 @@ export function revalidateChunksOnReactivate(): Promise<void> {
     }
   })()
   revalidation = task
-  void task.finally(() => { if (revalidation === task) revalidation = null })
+  void task.finally(() => {
+    if (revalidation === task)
+      revalidation = null
+  })
   return task
 }

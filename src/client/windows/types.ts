@@ -1,3 +1,4 @@
+import type { MarkdownPathImages } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * Public vocabulary of the unified window host (`ctx.betterSidebar.windows`).
  *
@@ -14,7 +15,6 @@
  * conversion by the host.
  */
 import type { ReactNode } from 'react'
-import type { MarkdownPathImages } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ClueEditDocument, ClueReadResult, JsonValue } from '../../clues/types.ts'
 import type { ViewportSize, WindowBox, WindowSize, WindowSizePreset } from './geometry.ts'
 
@@ -53,7 +53,7 @@ export interface WindowDocumentContent {
    */
   readonly mode?: 'preview' | 'edit'
   /** Requested switch of a controlled document (see {@link mode}). */
-  onModeChange?(mode: 'preview' | 'edit'): void
+  onModeChange?: (mode: 'preview' | 'edit') => void
   /**
    * The caller is loading the edit form after the reader chose Edit. The host
    * shows a fixed loading line in the edit pane instead of rendering the
@@ -91,8 +91,8 @@ export interface WindowDocumentContent {
   readonly loading?: boolean
   /** Source-reported failure/conflict copy: rendered in the same surface, above the content. */
   readonly error?: string
-  onChange?(data: JsonValue): void
-  onSave?(): void
+  onChange?: (data: JsonValue) => void
+  onSave?: () => void
 }
 
 /** What a page renders: a plain React node, or one S1 format document. */
@@ -123,7 +123,7 @@ export interface WindowPage {
    * needs async work (save/discard/cancel) renders those choices in the same
    * surface and only then calls `pop`.
    */
-  onBeforeLeave?(): boolean
+  onBeforeLeave?: () => boolean
 }
 
 /** Open/update options of one hosted window. */
@@ -164,13 +164,13 @@ export interface WindowOpenOptions {
    * Returning false (or a rejected promise) keeps the window and its content
    * mounted; the caller then renders save/discard/cancel in this same surface.
    */
-  onBeforeClose?(): boolean | Promise<boolean>
+  onBeforeClose?: () => boolean | Promise<boolean>
   /**
    * Called exactly once when the window actually closes. NOT called when the
    * plugin activation tears down (`dispose`): teardown is not a user close,
    * and the source that owns the window is being unloaded with it.
    */
-  onClose?(): void
+  onClose?: () => void
 }
 
 /**
@@ -192,8 +192,8 @@ export interface WindowUpdate {
   /** An EXPLICIT size change (recentres around the current centre). */
   size?: WindowSizePreset
   maximized?: boolean
-  onBeforeClose?(): boolean | Promise<boolean>
-  onClose?(): void
+  onBeforeClose?: () => boolean | Promise<boolean>
+  onClose?: () => void
 }
 
 /** Page-stack operations of one window handle. */
@@ -202,14 +202,14 @@ export interface WindowNavigation {
    * Push one page; the covered page stays mounted. Refused past the page cap
    * (20 pushed pages above the base page, depth 21).
    */
-  push(page: WindowPage): void
+  push: (page: WindowPage) => void
   /** Pop the top pushed page. Returns false at the base page or when its leave guard refused. */
-  pop(): boolean
+  pop: () => boolean
   /** Alias of {@link pop} for the title-bar back control. */
-  back(): boolean
-  canGoBack(): boolean
+  back: () => boolean
+  canGoBack: () => boolean
   /** Total pages including the base page. */
-  depth(): number
+  depth: () => number
 }
 
 /**
@@ -219,13 +219,13 @@ export interface WindowNavigation {
  */
 export interface WindowHandle {
   readonly id: string
-  update(patch: WindowUpdate): void
-  focus(): void
-  close(): Promise<void>
+  update: (patch: WindowUpdate) => void
+  focus: () => void
+  close: () => Promise<void>
   /** Move this instance to its original session's native sidebar; false when unavailable. */
-  dock?(): boolean
+  dock?: () => boolean
   /** Float this same instance and close its native tab after moving the content. */
-  float?(): void
+  float?: () => void
   readonly navigation: WindowNavigation
 }
 
@@ -279,45 +279,45 @@ export interface WindowHostSnapshot {
  * returns its handle; it never mints a second window or replaces the draft.
  */
 export interface BetterSidebarWindowsClientFace {
-  open(options: WindowOpenOptions): WindowHandle
+  open: (options: WindowOpenOptions) => WindowHandle
 }
 
 /**
  * The host controller: the public face plus the React host's plumbing.
- * @internal The extra members are installed by this plugin's single
+ * @internal
  * {@link WindowHost} mount; consumers only call `open`.
  */
 export interface WindowHostController extends BetterSidebarWindowsClientFace {
-  /** @internal Subscribe to window state (the plugin's own React host). */
-  subscribe(listener: () => void): () => void
-  /** @internal Current render snapshot. */
-  getSnapshot(): WindowHostSnapshot
-  /** @internal Re-clamp every window after a viewport change. */
-  setViewport(viewport: ViewportSize): void
-  /** @internal Run one window's draft guard; true = the close may proceed. */
-  confirmClose(id: string): Promise<boolean>
-  /** @internal Remove one window and fire its `onClose` (idempotent). */
-  finishClose(id: string): void
-  /** @internal Controlled geometry commit from the window frame. */
-  setBox(id: string, box: WindowBox): void
-  /** @internal Maximize / restore one window. */
-  setMaximized(id: string, maximized: boolean): void
-  /** @internal Title-bar back action. */
-  popPage(id: string): boolean
-  /** @internal Native sidebar bridge installed for this activation. */
-  attachSidebar(sidebar: WindowSidebarAdapter): () => void
-  /** @internal Move a live window without replacing its content. */
-  setSurface(id: string, surface: 'floating' | 'sidebar'): boolean
-  /** @internal Release the old tab after the retained DOM has moved to the floating frame. */
-  completeSurfaceMove(id: string): void
-  /** @internal Attach/detach the native body's DOM destination. */
-  setSidebarTarget(id: string, sessionId: string, target: HTMLElement | undefined): void
-  /** @internal Native close path, sharing the same draft guard. */
-  closeFromSidebar(id: string, sessionId: string): Promise<boolean>
-  /** @internal Drop every window on plugin teardown (no `onClose` calls). */
-  dispose(): void
+  /** @internal */
+  subscribe: (listener: () => void) => () => void
+  /** @internal */
+  getSnapshot: () => WindowHostSnapshot
+  /** @internal */
+  setViewport: (viewport: ViewportSize) => void
+  /** @internal */
+  confirmClose: (id: string) => Promise<boolean>
+  /** @internal */
+  finishClose: (id: string) => void
+  /** @internal */
+  setBox: (id: string, box: WindowBox) => void
+  /** @internal */
+  setMaximized: (id: string, maximized: boolean) => void
+  /** @internal */
+  popPage: (id: string) => boolean
+  /** @internal */
+  attachSidebar: (sidebar: WindowSidebarAdapter) => () => void
+  /** @internal */
+  setSurface: (id: string, surface: 'floating' | 'sidebar') => boolean
+  /** @internal */
+  completeSurfaceMove: (id: string) => void
+  /** @internal */
+  setSidebarTarget: (id: string, sessionId: string, target: HTMLElement | undefined) => void
+  /** @internal */
+  closeFromSidebar: (id: string, sessionId: string) => Promise<boolean>
+  /** @internal */
+  dispose: () => void
   /**
-   * @internal Whether this host follows the live `window.innerWidth/Height`.
+   * @internal
    * False when the caller injected a viewport (tests / exotic hosts), in
    * which case the mounted React host must not overwrite it on mount.
    */
@@ -326,15 +326,15 @@ export interface WindowHostController extends BetterSidebarWindowsClientFace {
 
 /** The native adapter owns placement only; the window host remains the state owner. */
 export interface WindowSidebarAdapter {
-  open(id: string, sessionId: string, title: string): void
-  focus(id: string, sessionId: string): void
-  close(id: string, sessionId: string): void
+  open: (id: string, sessionId: string, title: string) => void
+  focus: (id: string, sessionId: string) => void
+  close: (id: string, sessionId: string) => void
 }
 
 /** Options of {@link createWindowHost}. */
 export interface WindowHostOptions {
   /** Resolve the default session exactly once when an identity is first opened. */
-  sessionId?(): string | undefined
+  sessionId?: () => string | undefined
   /** Injectable viewport for tests / exotic hosts; defaults to `window.innerWidth/innerHeight`. */
-  viewport?(): ViewportSize
+  viewport?: () => ViewportSize
 }

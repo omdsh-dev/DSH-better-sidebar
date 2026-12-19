@@ -1,3 +1,4 @@
+import type { SessionScope } from '../../src/client/shell/api.ts'
 /**
  * Markdown-image vocabulary spec: the local destination → absolute target
  * resolution, the page-base media URL (browser AND desktop shell), and the
@@ -18,7 +19,6 @@ import {
   rewriteProseLocalImageUrls,
 } from '../../src/client/editor/markdown-images.ts'
 import { rewriteLocalMarkdownLinks } from '../../src/client/editor/markdown-navigation.ts'
-import type { SessionScope } from '../../src/client/shell/api.ts'
 
 const ORIGIN = 'http://127.0.0.1:3080'
 /** The desktop shell's page origin; the Host itself listens elsewhere. */
@@ -378,7 +378,7 @@ describe('rewriteLocalImageUrls: CommonMark angle destinations and titles (N7)',
   })
 
   it('preserves a single-quoted title (it would otherwise not be rewritten at all)', () => {
-    const out = rewriteLocalImageUrls("![a](./x.png 'the title')", scope, '/repo/readme.md', ORIGIN)
+    const out = rewriteLocalImageUrls('![a](./x.png \'the title\')', scope, '/repo/readme.md', ORIGIN)
     expect(out).toBe(`![a](${MEDIA('/repo/x.png')} 'the title')`)
   })
 

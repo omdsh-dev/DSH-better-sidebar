@@ -1,3 +1,4 @@
+import type { ResolvedSidebarConfig, SidebarConfig } from './host/config.ts'
 /**
  * dsh-better-sidebar host half entrypoint: exports the Cordis plugin contract
  * (`name`, `inject`, `Config`, `apply`), public package types, and wires the
@@ -8,29 +9,63 @@
  * per request. All operations are conversation-scoped.
  */
 import type { Context, SidebarHttpRequest } from './shared/context-types.ts'
-import { FS_TREES_MAX_PATHS } from './shared/fs-batch.ts'
+import { installClueAgentRead } from './clues/agent-read.ts'
+import { ClueError } from './clues/error.ts'
+import { installClueActions } from './clues/install-actions.ts'
+import { installClueStack } from './clues/install-stack.ts'
+import { createClueSessionDelivery } from './clues/session-delivery.ts'
+import { createArchiveTasks } from './host/archive/archive-route.ts'
 import {
   Config,
+
   resolveSidebarConfig,
-  type ResolvedSidebarConfig,
-  type SidebarConfig,
+
 } from './host/config.ts'
-import { createArchiveTasks } from './host/archive/archive-route.ts'
 import { createMediaCaches } from './host/media/media-cache.ts'
 import { AgentOpenRegistry } from './host/routes/agent-opens.ts'
 import { buildApi } from './host/routes/api-dispatch.ts'
 import { mediaTypeForPath, registerSidebarRoutes } from './host/routes/http-routes.ts'
 import { bindSidebarSettingsFace } from './host/settings-face.ts'
-import { installClueStack } from './clues/install-stack.ts'
-import { installClueAgentRead } from './clues/agent-read.ts'
-import { installClueActions } from './clues/install-actions.ts'
-import { createClueSessionDelivery } from './clues/session-delivery.ts'
-import { ClueError } from './clues/error.ts'
+import { FS_TREES_MAX_PATHS } from './shared/fs-batch.ts'
 
 export { Config }
+export type {
+  AgentCardBadgeDescriptor,
+  AgentCardBadgeProps,
+  BetterSidebarService,
+  FileFetchStrategy,
+  FileViewerDescriptor,
+  FileViewerProps,
+  TabComponentProps,
+  TabDescriptor,
+} from './client/service.ts'
+export type { ResolvedSidebarConfig, SidebarConfig }
+// The archive disposition helper is exercised directly by the archive specs:
+// the RFC 5987 header shape is its own contract, testable without a mount.
+export { contentDispositionOf } from './host/archive/archive-route.ts'
 // Re-exported for consumers that referenced the read shape from the package root.
 export type { SidebarReadResult } from './host/fs/fs-read.ts'
-export type { SidebarConfig, ResolvedSidebarConfig }
+export type { SidebarFsLevel } from './host/routes/api-dispatch.ts'
+/** Plugin identity for cordis.yml rows. */
+export const name = 'dsh-better-sidebar'
+
+/**
+ * Row bound of one `fs.trees` batch request (a mount/refresh sends what it
+ *  shows, split into cap-sized batches by the client — see `fs-batch.ts`).
+ */
+export { FS_TREES_MAX_PATHS }
+
+export type { SidebarSettingsFace } from './host/settings-face.ts'
+
+/** Services required before mounting: routes, sessions, native request admission, and tools. */
+export const inject = [
+  'webServer',
+  'sessions',
+  'connection',
+  'tools',
+]
+
+export { mediaTypeForPath }
 // Re-export the Context augmentation (`declare module '@deepseek-ai/cordis'`)
 // so consumers `import type {} from 'dsh-better-sidebar'` and gain
 // `ctx.betterSidebar`; the Context re-export below is the vendored cordis
@@ -38,33 +73,6 @@ export type { SidebarConfig, ResolvedSidebarConfig }
 // Also re-export the service descriptor types so consumers can type their
 // registerTab / registerFileViewer arguments without reaching into /client.
 export type { Context } from './shared/context-types.ts'
-export type {
-  AgentCardBadgeDescriptor,
-  AgentCardBadgeProps,
-  BetterSidebarService,
-  TabDescriptor,
-  TabComponentProps,
-  FileViewerDescriptor,
-  FileViewerProps,
-  FileFetchStrategy,
-} from './client/service.ts'
-// The archive disposition helper is exercised directly by the archive specs:
-// the RFC 5987 header shape is its own contract, testable without a mount.
-export { contentDispositionOf } from './host/archive/archive-route.ts'
-/** Plugin identity for cordis.yml rows. */
-export const name = 'dsh-better-sidebar'
-
-/** Row bound of one `fs.trees` batch request (a mount/refresh sends what it
- *  shows, split into cap-sized batches by the client — see `fs-batch.ts`). */
-export { FS_TREES_MAX_PATHS }
-
-export type { SidebarFsLevel } from './host/routes/api-dispatch.ts'
-
-/** Services required before mounting: routes, sessions, native request admission, and tools. */
-export const inject = ['webServer', 'sessions', 'connection', 'tools']
-
-export { mediaTypeForPath }
-export type { SidebarSettingsFace } from './host/settings-face.ts'
 
 /**
  * Plugin body: mount the fenced routes and the sidebar_open push socket.
@@ -90,10 +98,11 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   ctx.inject(['connection.authentication'], (providerCtx) => {
     const connection = (providerCtx as Context).connection
     const call = connection.admit
-    admit = (req) => admitted(call.call(connection, req))
+    admit = req => admitted(call.call(connection, req))
   })
   const fence = (req: SidebarHttpRequest): boolean => {
-    if (admit !== undefined) return admit(req)
+    if (admit !== undefined)
+      return admit(req)
     throw new TypeError('connection admission requires the injected authentication provider')
   }
 
@@ -139,38 +148,42 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // through the session controller — the same two steps the official client
   // takes when a user sends the first message in a side tab. The fork records
   // the child on its source, so the hub and the Session panel list it.
-  const deliverClueOperation = createClueSessionDelivery(ctx, async payload => {
+  const deliverClueOperation = createClueSessionDelivery(ctx, async (payload) => {
     const sidechat = ctx.get('sidechat') as {
-      fork?(request: { sessionId: string }): Promise<{ sessionId: string }>
+      fork?: (request: { sessionId: string }) => Promise<{ sessionId: string }>
     } | undefined
     if (sidechat?.fork === undefined) {
       throw new ClueError('unsupported', 'the official side conversation plugin is unavailable')
     }
     const { sessionId: childId } = await sidechat.fork({ sessionId: payload.sessionId })
     const controller = ctx.get('sessionController') as {
-      prompt?(request: {
+      prompt?: (request: {
         requestId: string
         sessionId: string
         mode: 'queue'
-        content: readonly { type: 'text'; text: string }[]
-      }, signal: AbortSignal): Promise<{ accepted: boolean }>
+        content: readonly { type: 'text', text: string }[]
+      }, signal: AbortSignal) => Promise<{ accepted: boolean }>
     } | undefined
-    if (controller?.prompt === undefined) throw new ClueError('unsupported', 'the side conversation cannot be resumed')
+    if (controller?.prompt === undefined)
+      throw new ClueError('unsupported', 'the side conversation cannot be resumed')
     // The delivery layer already de-duplicated this operation by its own
     // request id, so the child prompt only needs an identity the host accepts.
     const receipt = await controller.prompt({
       requestId: crypto.randomUUID(),
       sessionId: childId,
       mode: 'queue',
-      content: [{ type: 'text', text: payload.question }],
+      content: [
+        { type: 'text', text: payload.question },
+      ],
     }, new AbortController().signal)
-    if (receipt.accepted !== true) throw new ClueError('failed', 'the side conversation did not accept the operation')
+    if (receipt.accepted !== true)
+      throw new ClueError('failed', 'the side conversation did not accept the operation')
     return { childId }
   })
   installClueActions(ctx, {
     clues: clueStack.clues,
     runtime: clueStack.runtime,
-    deliver: async operation => {
+    deliver: async (operation) => {
       const receipt = await deliverClueOperation({
         sessionId: operation.sessionId,
         target: operation.target,

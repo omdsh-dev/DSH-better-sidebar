@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 /**
  * Build artifact consistency spec: guards the built lib/ output against
  * package.json and src/bundle-route.ts so the published tarball cannot drift:
@@ -10,10 +13,7 @@
  * (fresh clone before the first build) skips the suite instead of crashing.
  */
 import { describe, expect, it } from 'vitest'
-import { existsSync, readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
-import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -47,7 +47,8 @@ const CLIENT_REQUIRE_ALLOWED = new Set([
 function bundleId(file: string): string {
   const source = readFileSync(resolve(ROOT, file), 'utf8')
   const match = /load\(\{\s*id:\s*"([^"]+)"/.exec(source)
-  if (match === null) throw new Error(`${file} registers no __ModuleLoader__.load id — run \`pnpm build\` first`)
+  if (match === null)
+    throw new Error(`${file} registers no __ModuleLoader__.load id — run \`pnpm build\` first`)
   return match[1]!
 }
 
@@ -59,8 +60,10 @@ const CHUNK_FILES = CHUNK_NAMES.map(name => `lib/client-${name}.js`)
 
 /** Whether one `package.json#files` entry covers a built artifact path. */
 function publishListCovers(entry: string, file: string): boolean {
-  if (entry === file) return true
-  if (!entry.includes('*')) return false
+  if (entry === file)
+    return true
+  if (!entry.includes('*'))
+    return false
   const pattern = new RegExp(`^${entry.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`)
   return pattern.test(file)
 }
@@ -69,7 +72,8 @@ function publishListCovers(entry: string, file: string): boolean {
 function chunkSlot(file: string): string {
   const source = readFileSync(resolve(ROOT, file), 'utf8')
   const match = /globalThis\.__dshChunks__\["([a-z0-9-]+)"\]/.exec(source)
-  if (match === null) throw new Error(`${file} assigns no globalThis.__dshChunks__ slot — run \`pnpm build\` first`)
+  if (match === null)
+    throw new Error(`${file} assigns no globalThis.__dshChunks__ slot — run \`pnpm build\` first`)
   return match[1]!
 }
 
@@ -100,8 +104,12 @@ describe.skipIf(!libBuilt)('build artifact consistency', () => {
       const source = readFileSync(resolve(ROOT, file), 'utf8')
       // Exclude method calls such as `freeModule.require("util")`; only the
       // loader factory's lexical require() is constrained by the module table.
-      const required = [...source.matchAll(/(^|[^.$\w])require\("([^"]+)"\)/gm)].map(match => match[2]!)
-      expect([...new Set(required)].filter(id => !CLIENT_REQUIRE_ALLOWED.has(id)), file).toEqual([])
+      const required = [
+        ...source.matchAll(/(^|[^.$\w])require\("([^"]+)"\)/gm),
+      ].map(match => match[2]!)
+      expect([
+        ...new Set(required),
+      ].filter(id => !CLIENT_REQUIRE_ALLOWED.has(id)), file).toEqual([])
     }
   })
 })

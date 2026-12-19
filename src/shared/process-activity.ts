@@ -52,9 +52,9 @@
 import type { SidebarSessionEvent } from './context-types.ts'
 
 /** The host's `ProcessActivity` union, verbatim. */
-export type ProcessActivity =
-  | 'read' | 'readImage' | 'search' | 'write' | 'edit' | 'commands' | 'code'
-  | 'webSearch' | 'webFetch' | 'subagents' | 'plan' | 'questions' | 'tools'
+export type ProcessActivity
+  = | 'read' | 'readImage' | 'search' | 'write' | 'edit' | 'commands' | 'code'
+    | 'webSearch' | 'webFetch' | 'subagents' | 'plan' | 'questions' | 'tools'
 
 /**
  * The host's `ProcessActivitySummary` shape: the ranked work of one range plus
@@ -62,7 +62,7 @@ export type ProcessActivity =
  * activity has not reached its `tool/call` event.
  */
 export interface ProcessActivitySummary {
-  counts: { kind: ProcessActivity; count: number }[]
+  counts: { kind: ProcessActivity, count: number }[]
   running?: ProcessActivity
   runningDetail: string
   preparing?: true
@@ -92,28 +92,69 @@ export const PROCESS_TEXT_MAX_CHARS = 400
  * @returns the category the main agent's process group counts it under.
  */
 export function activityOf(name: string): ProcessActivity {
-  if (name === 'read') return 'read'
-  if (name === 'read_image') return 'readImage'
-  if (name === 'grep' || name === 'glob' || name.endsWith('_inspect')) return 'search'
-  if (name === 'write') return 'write'
-  if (name === 'edit' || name === 'apply_patch') return 'edit'
-  if (['bash', 'pwsh', 'exec_command', 'write_stdin'].includes(name) || name.startsWith('terminal_')) {
+  if (name === 'read')
+    return 'read'
+  if (name === 'read_image')
+    return 'readImage'
+  if (name === 'grep' || name === 'glob' || name.endsWith('_inspect'))
+    return 'search'
+  if (name === 'write')
+    return 'write'
+  if (name === 'edit' || name === 'apply_patch')
+    return 'edit'
+  if ([
+    'bash',
+    'pwsh',
+    'exec_command',
+    'write_stdin',
+  ].includes(name) || name.startsWith('terminal_')) {
     return 'commands'
   }
-  if (name === 'run_code') return 'code'
-  if (name === 'web_search') return 'webSearch'
-  if (name === 'web_fetch') return 'webFetch'
-  if (name === 'subagent' || name.startsWith('subagent_')) return 'subagents'
-  if (['todo_write', 'create_goal', 'update_goal', 'get_goal'].includes(name)) return 'plan'
-  if (name === 'ask_user_question' || name === 'request_user_input') return 'questions'
+  if (name === 'run_code')
+    return 'code'
+  if (name === 'web_search')
+    return 'webSearch'
+  if (name === 'web_fetch')
+    return 'webFetch'
+  if (name === 'subagent' || name.startsWith('subagent_'))
+    return 'subagents'
+  if ([
+    'todo_write',
+    'create_goal',
+    'update_goal',
+    'get_goal',
+  ].includes(name)) {
+    return 'plan'
+  }
+  if (name === 'ask_user_question' || name === 'request_user_input')
+    return 'questions'
   return 'tools'
 }
 
 /** The host's live-detail key priority, verbatim. */
 const LIVE_TOOL_DETAIL_KEYS = [
-  'title', 'description', 'objective', 'task', 'task_name', 'name', 'question',
-  'questions', 'prompt', 'message', 'command', 'cmd', 'queries', 'query',
-  'pattern', 'url', 'uri', 'file_path', 'path', 'target', 'action', 'status',
+  'title',
+  'description',
+  'objective',
+  'task',
+  'task_name',
+  'name',
+  'question',
+  'questions',
+  'prompt',
+  'message',
+  'command',
+  'cmd',
+  'queries',
+  'query',
+  'pattern',
+  'url',
+  'uri',
+  'file_path',
+  'path',
+  'target',
+  'action',
+  'status',
 ] as const
 
 /** Grapheme segmenter when the runtime has one (the host relies on `Intl.Segmenter`). */
@@ -123,7 +164,8 @@ const SEGMENTER = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'func
 
 /** Split into user-perceived characters, falling back to code points. */
 function graphemes(text: string): string[] {
-  if (SEGMENTER === undefined) return Array.from(text)
+  if (SEGMENTER === undefined)
+    return Array.from(text)
   return Array.from(SEGMENTER.segment(text), part => part.segment)
 }
 
@@ -135,17 +177,21 @@ function normalizeDetail(value: unknown): string {
       ? value.join(', ')
       : '').replace(/\s+/g, ' ').trim()
   const chars = graphemes(flat)
-  if (chars.length <= PROCESS_DETAIL_MAX_CHARS) return flat
+  if (chars.length <= PROCESS_DETAIL_MAX_CHARS)
+    return flat
   return `${chars.slice(0, PROCESS_DETAIL_MAX_CHARS - 1).join('').trimEnd()}…`
 }
 
 /** The first `question` string of an `ask_user_question` argument list. */
 function questionDetail(value: unknown): string {
-  if (!Array.isArray(value)) return ''
+  if (!Array.isArray(value))
+    return ''
   for (const item of value) {
-    if (item === null || typeof item !== 'object') continue
+    if (item === null || typeof item !== 'object')
+      continue
     const detail = normalizeDetail((item as { question?: unknown }).question)
-    if (detail !== '') return detail
+    if (detail !== '')
+      return detail
   }
   return ''
 }
@@ -160,16 +206,22 @@ export function liveToolDetail(name: string, argsRaw: string): string {
   let args: unknown
   try {
     args = JSON.parse(argsRaw)
-  } catch {
+  }
+  catch {
     return normalizeDetail(name)
   }
-  if (args === null || typeof args !== 'object') return normalizeDetail(name)
+  if (args === null || typeof args !== 'object')
+    return normalizeDetail(name)
   const record = args as Record<string, unknown>
   for (const key of LIVE_TOOL_DETAIL_KEYS) {
-    if (!(key in record)) continue
+    if (!(key in record))
+      continue
     const value = record[key]
-    const detail = key === 'questions' ? questionDetail(value) : normalizeDetail(value)
-    if (detail !== '') return detail
+    const detail = key === 'questions'
+      ? questionDetail(value)
+      : normalizeDetail(value)
+    if (detail !== '')
+      return detail
   }
   return normalizeDetail(name)
 }
@@ -182,16 +234,20 @@ export function liveToolDetail(name: string, argsRaw: string): string {
  * @returns the joined text, or undefined when the message carries no text.
  */
 export function contentText(content: unknown): string | undefined {
-  if (!Array.isArray(content)) return undefined
+  if (!Array.isArray(content))
+    return undefined
   const parts: string[] = []
   for (const block of content) {
-    if (block === null || typeof block !== 'object') continue
-    const candidate = block as { type?: unknown; text?: unknown }
+    if (block === null || typeof block !== 'object')
+      continue
+    const candidate = block as { type?: unknown, text?: unknown }
     if (candidate.type === 'text' && typeof candidate.text === 'string') {
       parts.push(candidate.text)
     }
   }
-  return parts.length > 0 ? parts.join('\n') : undefined
+  return parts.length > 0
+    ? parts.join('\n')
+    : undefined
 }
 
 /** One announced or dispatched call inside the current range. */
@@ -207,19 +263,25 @@ interface CallRecord {
 }
 
 /** A tool-call content block under BOTH durable vocabularies (0.1.7 `tool-call`; older logs `tool_use`). */
-function announcedCalls(content: unknown): { callId: string; name: string; args: string }[] {
-  if (!Array.isArray(content)) return []
-  const found: { callId: string; name: string; args: string }[] = []
+function announcedCalls(content: unknown): { callId: string, name: string, args: string }[] {
+  if (!Array.isArray(content))
+    return []
+  const found: { callId: string, name: string, args: string }[] = []
   for (const block of content) {
-    if (block === null || typeof block !== 'object') continue
-    const candidate = block as { type?: unknown; id?: unknown; callId?: unknown; name?: unknown; arguments?: unknown }
-    if (candidate.type !== 'tool-call' && candidate.type !== 'tool_use') continue
+    if (block === null || typeof block !== 'object')
+      continue
+    const candidate = block as { type?: unknown, id?: unknown, callId?: unknown, name?: unknown, arguments?: unknown }
+    if (candidate.type !== 'tool-call' && candidate.type !== 'tool_use')
+      continue
     const rawId = candidate.id ?? candidate.callId
-    if (typeof rawId !== 'string' || typeof candidate.name !== 'string') continue
+    if (typeof rawId !== 'string' || typeof candidate.name !== 'string')
+      continue
     found.push({
       callId: rawId,
       name: candidate.name,
-      args: typeof candidate.arguments === 'string' ? candidate.arguments : '',
+      args: typeof candidate.arguments === 'string'
+        ? candidate.arguments
+        : '',
     })
   }
   return found
@@ -227,9 +289,15 @@ function announcedCalls(content: unknown): { callId: string; name: string; args:
 
 /** The callId of one `tool/result` event under both logged shapes. */
 function resultCallId(data: Record<string, unknown>): string | undefined {
-  const message = data.message as { source?: { callId?: unknown }; toolCallId?: unknown } | undefined
-  for (const candidate of [data.callId, message?.source?.callId, message?.toolCallId, data.toolCallId]) {
-    if (typeof candidate === 'string' && candidate !== '') return candidate
+  const message = data.message as { source?: { callId?: unknown }, toolCallId?: unknown } | undefined
+  for (const candidate of [
+    data.callId,
+    message?.source?.callId,
+    message?.toolCallId,
+    data.toolCallId,
+  ]) {
+    if (typeof candidate === 'string' && candidate !== '')
+      return candidate
   }
   return undefined
 }
@@ -247,28 +315,39 @@ function summarize(calls: readonly CallRecord[], live: boolean): ProcessActivity
   for (const call of ordered) {
     const kind = activityOf(call.name)
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
-    if (call.settled || !live) continue
+    if (call.settled || !live)
+      continue
     // The host selects on `>=` in event order: the newest unsettled call wins.
-    if (call.seq < runningSeq) continue
+    if (call.seq < runningSeq)
+      continue
     runningSeq = call.seq
     running = kind
     preparing = call.preparing ? true : undefined
-    runningDetail = call.preparing ? (kind === 'tools' ? call.name : '') : liveToolDetail(call.name, call.args)
+    runningDetail = call.preparing
+      ? (kind === 'tools'
+          ? call.name
+          : '')
+      : liveToolDetail(call.name, call.args)
   }
   const ranked = [...counts].map(([kind, count]) => ({ kind, count }))
   ranked.sort((left, right) => right.count - left.count)
   return {
     counts: ranked,
-    ...(running === undefined ? {} : { running }),
+    ...(running === undefined
+      ? {}
+      : { running }),
     runningDetail,
-    ...(preparing === true ? { preparing: true as const } : {}),
+    ...(preparing === true
+      ? { preparing: true as const }
+      : {}),
   }
 }
 
 /** Cap one detail line without cutting a surrogate pair in half. */
 function truncateText(text: string): string {
   const chars = graphemes(text)
-  if (chars.length <= PROCESS_TEXT_MAX_CHARS) return text
+  if (chars.length <= PROCESS_TEXT_MAX_CHARS)
+    return text
   return `${chars.slice(0, PROCESS_TEXT_MAX_CHARS - 1).join('').trimEnd()}…`
 }
 
@@ -280,12 +359,16 @@ interface Range {
 
 /** Start an empty range. */
 function openRange(): Range {
-  return { calls: [], ids: new Set() }
+  return {
+    calls: [],
+    ids: new Set(),
+  }
 }
 
 /** Append one call to a range (deduped by callId). */
 function addCall(range: Range, call: CallRecord): void {
-  if (range.ids.has(call.callId)) return
+  if (range.ids.has(call.callId))
+    return
   range.calls.push(call)
   range.ids.add(call.callId)
 }
@@ -302,7 +385,7 @@ function addCall(range: Range, call: CallRecord): void {
  */
 export function foldProcess(
   events: readonly SidebarSessionEvent[],
-  options: { live: boolean; maxEvents?: number },
+  options: { live: boolean, maxEvents?: number },
 ): ProcessFold {
   const live = options.live
   const maxEvents = Math.max(1, options.maxEvents ?? PROCESS_WINDOW_EVENTS)
@@ -318,25 +401,34 @@ export function foldProcess(
   let crossed = 0
 
   for (let index = events.length - 1, scanned = 0; index >= 0; index -= 1) {
-    if (scanned >= maxEvents) break
+    if (scanned >= maxEvents)
+      break
     const event = events[index]
-    if (event === undefined) continue
+    if (event === undefined)
+      continue
     scanned += 1
     lastEventTime ??= event.time
     const { type, data } = event
 
     if (type === 'tool/result') {
       const callId = resultCallId(data)
-      if (callId !== undefined) settled.add(callId)
+      if (callId !== undefined)
+        settled.add(callId)
       continue
     }
 
     if (type === 'tool/call') {
-      const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : `anon-${event.seq}`
+      const callId = typeof data.callId === 'string' && data.callId !== ''
+        ? data.callId
+        : `anon-${event.seq}`
       addCall(range, {
         callId,
-        name: typeof data.name === 'string' ? data.name : 'tool',
-        args: typeof data.arguments === 'string' ? data.arguments : '',
+        name: typeof data.name === 'string'
+          ? data.name
+          : 'tool',
+        args: typeof data.arguments === 'string'
+          ? data.arguments
+          : '',
         seq: event.seq,
         settled: settled.has(callId),
         preparing: false,
@@ -344,7 +436,8 @@ export function foldProcess(
       continue
     }
 
-    if (type !== 'assistant/message' && type !== 'user/message') continue
+    if (type !== 'assistant/message' && type !== 'user/message')
+      continue
     const message = type === 'assistant/message'
       ? (data.message as { content?: unknown } | undefined)
       : undefined
@@ -363,11 +456,15 @@ export function foldProcess(
         })
       }
     }
-    const text = message === undefined ? undefined : contentText(message.content)
-    if (text !== undefined) latestText ??= text
+    const text = message === undefined
+      ? undefined
+      : contentText(message.content)
+    if (text !== undefined)
+      latestText ??= text
     // A text-bearing assistant message and a user message both END the range
     // to their left (the host's flush points).
-    if (type !== 'user/message' && text === undefined) continue
+    if (type !== 'user/message' && text === undefined)
+      continue
     if (range.calls.length > 0) {
       // The range just closed is the newest one that did anything.
       answer = range.calls
@@ -376,7 +473,8 @@ export function foldProcess(
     }
     // Nothing happened in this range: step past it into the previous one, once.
     crossed += 1
-    if (crossed > 1) break
+    if (crossed > 1)
+      break
     range = openRange()
   }
 
@@ -385,10 +483,18 @@ export function foldProcess(
   // at all — that range IS the newest) and the one the scan ran out of events
   // in (a fallback range, so it is never live).
   const calls = answer ?? range.calls
-  const newest = answer === undefined ? crossed === 0 : answerLive
+  const newest = answer === undefined
+    ? crossed === 0
+    : answerLive
   return {
     current: summarize(calls, live && newest),
-    ...(latestText === undefined ? {} : { text: truncateText(latestText) }),
-    ...(lastEventTime === undefined ? {} : { lastEventTime }),
+    ...(latestText === undefined
+      ? {}
+      : {
+          text: truncateText(latestText),
+        }),
+    ...(lastEventTime === undefined
+      ? {}
+      : { lastEventTime }),
   }
 }

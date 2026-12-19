@@ -1,3 +1,6 @@
+import type { ReactElement } from 'react'
+import type { Context } from '../../src/shared/context-types.ts'
+import { VscCommentDiscussion, VscGitCommit, VscLayers } from 'react-icons/vsc'
 /**
  * Built-in registration tests: the plugin registers 6 tabs and 6 file
  * viewers through the same service external plugins use (dogfooding);
@@ -17,22 +20,19 @@
  * type. It is the one built-in whose carrier surface is asserted here.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { ReactElement } from 'react'
-import { VscCommentDiscussion, VscGitCommit, VscLayers } from 'react-icons/vsc'
+
+import { registerBuiltins } from '../../src/client/builtins/index.ts'
+import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
+import { planFsReadOutcome } from '../../src/client/editor/editor-load.ts'
+import { en, zh } from '../../src/client/locales/index.ts'
+import { orderGuideEntries } from '../../src/client/native/guide-layout.ts'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { terminalInstanceOf } from '../../src/client/terminal/terminal-client.ts'
 // First import: browser globals before the xterm-carrying builtin graph loads.
 import '../browser-globals.ts'
 
-import type { Context } from '../../src/shared/context-types.ts'
-import { createBetterSidebarService } from '../../src/client/service.ts'
-import { planFsReadOutcome } from '../../src/client/editor/editor-load.ts'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
-import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
-import { registerBuiltins } from '../../src/client/builtins/index.ts'
-import { terminalInstanceOf } from '../../src/client/terminal/terminal-client.ts'
-import { orderGuideEntries } from '../../src/client/native/guide-layout.ts'
-import { zh, en } from '../../src/client/locales/index.ts'
-
-function setup(): { service: ReturnType<typeof createBetterSidebarService>; store: ReturnType<typeof createSidebarStore>; dispose: () => void } {
+function setup(): { service: ReturnType<typeof createBetterSidebarService>, store: ReturnType<typeof createSidebarStore>, dispose: () => void } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
   const dispose = registerBuiltins({} as Context, service)
@@ -44,13 +44,26 @@ describe('built-in tab registrations', () => {
     const { service } = setup()
     // The host-owned New terminal guide is order 20; it is not terminal-bottom.
     const entries = [
-      ...service.getTabs().filter(tab => !tab.hidden && !tab.bottomOnly)
-        .map(tab => ({ key: tab.id, order: tab.order ?? 100 })),
+      ...service.getTabs().filter(tab => !tab.hidden && !tab.bottomOnly).map(tab => ({ key: tab.id, order: tab.order ?? 100 })),
       { key: 'terminal', order: 20 },
     ].sort((a, b) => a.order - b.order)
     expect(orderGuideEntries(entries, []).map(entry => entry.key))
-      .toEqual(['editor', 'sidechat', 'git', 'clues', 'subagent', 'terminal'])
-    const saved = ['editor', 'terminal', 'git', 'clues', 'subagent', 'sidechat']
+      .toEqual([
+        'editor',
+        'sidechat',
+        'git',
+        'clues',
+        'subagent',
+        'terminal',
+      ])
+    const saved = [
+      'editor',
+      'terminal',
+      'git',
+      'clues',
+      'subagent',
+      'sidechat',
+    ]
     expect(orderGuideEntries(entries, saved).map(entry => entry.key)).toEqual(saved)
   })
 
@@ -69,7 +82,15 @@ describe('built-in tab registrations', () => {
     // S9 adds the clue collection page: the pack library and the multi-source
     // browser are one visible, single-instance native tab type.
     expect(service.getTabs().map(t => t.id).sort()).toEqual(
-      ['clues', 'diff', 'editor', 'git', 'sidechat', 'subagent', 'terminal-bottom'],
+      [
+        'clues',
+        'diff',
+        'editor',
+        'git',
+        'sidechat',
+        'subagent',
+        'terminal-bottom',
+      ],
     )
   })
 
@@ -88,7 +109,8 @@ describe('built-in tab registrations', () => {
     expect(terminal?.component).toBeDefined()
     // Every other built-in keeps both surfaces.
     for (const descriptor of service.getTabs()) {
-      if (descriptor.id === 'terminal-bottom') continue
+      if (descriptor.id === 'terminal-bottom')
+        continue
       expect(descriptor.bottomOnly, descriptor.id).not.toBe(true)
     }
   })
@@ -96,7 +118,9 @@ describe('built-in tab registrations', () => {
   it('the git (changes) tab is a single-instance badge-carrying visible tab', () => {
     const { service } = setup()
     const changes = service.getTab('git')
-    expect(typeof changes?.title === 'function' ? changes.title() : changes?.title).toBe('Git')
+    expect(typeof changes?.title === 'function'
+      ? changes.title()
+      : changes?.title).toBe('Git')
     expect(changes?.single).toBe(true)
     expect(changes?.hidden).not.toBe(true)
     expect(changes?.badge).toBeDefined()
@@ -111,11 +135,15 @@ describe('built-in tab registrations', () => {
     const visible = service.getTabs().filter(descriptor => descriptor.hidden !== true)
     expect(visible.length).toBeGreaterThan(0)
     for (const descriptor of visible) {
-      const title = typeof descriptor.title === 'function' ? descriptor.title() : descriptor.title
+      const title = typeof descriptor.title === 'function'
+        ? descriptor.title()
+        : descriptor.title
       expect(title, `${descriptor.id} must declare a title`).toBeTruthy()
     }
     const titles = visible.map(descriptor =>
-      typeof descriptor.title === 'function' ? descriptor.title() : descriptor.title)
+      typeof descriptor.title === 'function'
+        ? descriptor.title()
+        : descriptor.title)
     expect(new Set(titles).size, 'titles must differ per tab').toBe(visible.length)
   })
 
@@ -130,11 +158,15 @@ describe('built-in tab registrations', () => {
     expect(visible.length).toBeGreaterThan(0)
     for (const descriptor of visible) {
       expect(descriptor.description, `${descriptor.id} must declare a description`).toBeDefined()
-      const line = typeof descriptor.description === 'function' ? descriptor.description() : descriptor.description
+      const line = typeof descriptor.description === 'function'
+        ? descriptor.description()
+        : descriptor.description
       expect(line, `${descriptor.id} description must be non-empty`).toBeTruthy()
     }
     const lines = visible.map(descriptor =>
-      typeof descriptor.description === 'function' ? descriptor.description() : descriptor.description)
+      typeof descriptor.description === 'function'
+        ? descriptor.description()
+        : descriptor.description)
     expect(new Set(lines).size, 'descriptions must differ per tab').toBe(visible.length)
   })
 
@@ -192,7 +224,8 @@ describe('built-in tab registrations', () => {
       const firstInstance = terminalInstanceOf(firstShell!.tab)
       expect(firstInstance).toBeTruthy()
       expect(firstInstance).not.toBe(terminalInstanceOf(secondShell!.tab))
-    } finally {
+    }
+    finally {
       vi.unstubAllGlobals()
     }
   })
@@ -200,16 +233,27 @@ describe('built-in tab registrations', () => {
   it('the subagent tab declares its auto-open, view, folding, and jobs settings', () => {
     const { service } = setup()
     const toggles = service.getTab('subagent')?.settings?.toggles ?? []
-    expect(toggles.map(t => t.key)).toEqual(['autoOpenSubagent', 'autoOpenJobs', 'tasksViewMode',
-      'tasksAutoFoldSettled', 'tasksAutoFoldBranches', 'tasksAutoFoldIdle', 'jobsAutoCollapse'])
+    expect(toggles.map(t => t.key)).toEqual([
+      'autoOpenSubagent',
+      'autoOpenJobs',
+      'tasksViewMode',
+      'tasksAutoFoldSettled',
+      'tasksAutoFoldBranches',
+      'tasksAutoFoldIdle',
+      'jobsAutoCollapse',
+    ])
     // The default-view row is a graph/tree select (values are strings).
     const viewMode = toggles[2]
     expect(viewMode?.type).toBe('select')
     expect((viewMode?.options ?? []).map(o => o.value)).toEqual(['graph', 'tree'])
     for (const toggle of toggles.slice(3)) {
       expect(toggle.type ?? 'switch', toggle.key).toBe('switch')
-      expect(typeof toggle.title === 'function' ? toggle.title() : toggle.title, toggle.key).toBeTruthy()
-      expect(typeof toggle.desc === 'function' ? toggle.desc() : toggle.desc, toggle.key).toBeTruthy()
+      expect(typeof toggle.title === 'function'
+        ? toggle.title()
+        : toggle.title, toggle.key).toBeTruthy()
+      expect(typeof toggle.desc === 'function'
+        ? toggle.desc()
+        : toggle.desc, toggle.key).toBeTruthy()
     }
   })
 
@@ -256,7 +300,9 @@ describe('built-in tab registrations', () => {
     const iconOf = (id: string): ReactElement => {
       const icon = service.getTab(id)?.icon
       expect(icon, id).toBeDefined()
-      return (typeof icon === 'function' ? icon(14) : icon) as ReactElement
+      return (typeof icon === 'function'
+        ? icon(14)
+        : icon) as ReactElement
     }
     // Every colored glyph is [wrapper][glyph]; unwrap the themed wrapper.
     const glyphOf = (id: string): unknown => {
@@ -276,7 +322,14 @@ describe('built-in file viewer registrations', () => {
   it('registers the 6 built-in file viewers (only pdf and binary-download remain yielded to the host)', () => {
     const { service } = setup()
     expect(service.getFileViewers().map(v => v.id).sort()).toEqual(
-      ['code', 'html', 'image', 'jsonl', 'markdown', 'media'],
+      [
+        'code',
+        'html',
+        'image',
+        'jsonl',
+        'markdown',
+        'media',
+      ],
     )
     // The yielded ids are gone: the host's own document preview
     // (ui-sidebar-documentpreview) owns pdf, spreadsheets, office, SVG
@@ -329,7 +382,7 @@ describe('built-in file viewer registrations', () => {
     const { service } = setup()
     expect(service.matchFileViewer('index.html')?.id).toBe('html')
     expect(service.matchFileViewer('page.htm')?.id).toBe('html')
-    expect(service.matchFileViewer('index.html', new Uint8Array([0x3c, 0x21]))?.id).toBe('html')
+    expect(service.matchFileViewer('index.html', new Uint8Array([0x3C, 0x21]))?.id).toBe('html')
     expect(service.matchFileViewer('index.HTML')?.id).toBe('html')
   })
 
@@ -351,7 +404,14 @@ describe('built-in file viewer registrations', () => {
     // The player is a bare <video>/<audio> on the file route: no document read,
     // no Blob copy. `fsRead` here would classify these as binary and land on
     // the download pane, which is exactly the regression this viewer removes.
-    expect(media?.exts).toEqual(expect.arrayContaining(['mp4', 'webm', 'mov', 'mp3', 'm4a', 'wav']))
+    expect(media?.exts).toEqual(expect.arrayContaining([
+      'mp4',
+      'webm',
+      'mov',
+      'mp3',
+      'm4a',
+      'wav',
+    ]))
     expect(service.matchFileViewer('clip.mp4')?.id).toBe('media')
     expect(service.matchFileViewer('CLIP.MP4')?.id).toBe('media')
     expect(service.matchFileViewer('clip.webm')?.id).toBe('media')
@@ -393,12 +453,26 @@ describe('built-in file viewer registrations', () => {
     // `binary-download` viewer and are now the host's too. None of them is a
     // JSONL file, so the `jsonl` viewer is correctly absent from this set.
     for (const path of [
-      'book.xlsx', 'legacy.xls', 'macro.xlsb', 'sheet.xlt', 'template.xltx', 'macro.xltm',
-      'flat.ods', 'flat.ots', 'flat.fods', 'data.csv', 'data.tsv',
-      'paper.pdf', 'art.svg',
+      'book.xlsx',
+      'legacy.xls',
+      'macro.xlsb',
+      'sheet.xlt',
+      'template.xltx',
+      'macro.xltm',
+      'flat.ods',
+      'flat.ots',
+      'flat.fods',
+      'data.csv',
+      'data.tsv',
+      'paper.pdf',
+      'art.svg',
       'next.avif',
-      'report.docx', 'report.doc', 'notes.dot', 'notes.dotx',
-      'deck.pptx', 'deck.ppt',
+      'report.docx',
+      'report.doc',
+      'notes.dot',
+      'notes.dotx',
+      'deck.pptx',
+      'deck.ppt',
     ]) {
       expect(service.matchFileViewer(path)?.id, path).toBe('code')
     }
@@ -420,7 +494,7 @@ describe('built-in file viewer registrations', () => {
       kind: 'binary',
       size: 3,
       head: Buffer.from([0x01, 0x00, 0x02]).toString('base64'),
-    }, (head) => service.matchFileViewer('blob.zzz', head), () => '/media')).toEqual({ kind: 'binary' })
+    }, head => service.matchFileViewer('blob.zzz', head), () => '/media')).toEqual({ kind: 'binary' })
   })
 
   it('every built-in viewer carries the declarative settings surface (title + icon)', () => {

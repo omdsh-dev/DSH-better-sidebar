@@ -1,3 +1,4 @@
+import type { APIRequestContext, Locator, Page, Request } from '@playwright/test'
 /**
  * Opt-in perf audit lane — SKIPPED unless `DSH_E2E_AUDIT=1`.
  *
@@ -21,16 +22,20 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext, type Locator, type Page, type Request } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
-/** Opt-in: the mount lane runs every *.e2e.ts, so this file must stay skipped
- *  for everyone who did not ask for an audit. */
+/**
+ * Opt-in: the mount lane runs every *.e2e.ts, so this file must stay skipped
+ *  for everyone who did not ask for an audit.
+ */
 const AUDIT_ENABLED = process.env.DSH_E2E_AUDIT === '1'
 test.skip(!AUDIT_ENABLED, 'perf audit lane: set DSH_E2E_AUDIT=1 to run it')
 
-/** A FRESH directory per run: a reused path let a stale host/git handle race
- *  the seed's `git commit` (one audit run died on `rev 5`). */
+/**
+ * A FRESH directory per run: a reused path let a stale host/git handle race
+ *  the seed's `git commit` (one audit run died on `rev 5`).
+ */
 let WORKSPACE = ''
 
 function writeSeedWorkspace(): void {
@@ -52,11 +57,16 @@ function writeSeedWorkspace(): void {
   writeFileSync(join(WORKSPACE, 'big.md'), big.join('\n'))
   writeFileSync(join(WORKSPACE, 'large.txt'), Array.from({ length: 30_000 }, (_, i) => `line ${i} ${'y'.repeat(40)}`).join('\n'))
   const git = (...args: string[]): void => {
-    execFileSync('git', ['-C', WORKSPACE, ...args], { encoding: 'utf8', env: {
-      ...process.env,
-      GIT_AUTHOR_NAME: 'audit', GIT_AUTHOR_EMAIL: 'audit@example.com',
-      GIT_COMMITTER_NAME: 'audit', GIT_COMMITTER_EMAIL: 'audit@example.com',
-    } })
+    execFileSync('git', ['-C', WORKSPACE, ...args], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'audit',
+        GIT_AUTHOR_EMAIL: 'audit@example.com',
+        GIT_COMMITTER_NAME: 'audit',
+        GIT_COMMITTER_EMAIL: 'audit@example.com',
+      },
+    })
   }
   git('init', '-q')
   for (let i = 0; i < 20; i++) {
@@ -66,8 +76,8 @@ function writeSeedWorkspace(): void {
   }
   // HTML preview assets (relative css/js resolution) and a ~300KB git patch.
   writeFileSync(join(WORKSPACE, 'page.html'), '<!doctype html><html><head><link rel="stylesheet" href="./style.css"></head><body><h1>AUDIT PAGE</h1><script src="./app.js"></script></body></html>')
-  writeFileSync(join(WORKSPACE, 'style.css'), 'body { color: #333 }\n/*' + 'x'.repeat(20_000) + '*/\n')
-  writeFileSync(join(WORKSPACE, 'app.js'), 'window.__auditPage = 1\n//' + 'y'.repeat(20_000) + '\n')
+  writeFileSync(join(WORKSPACE, 'style.css'), `body { color: #333 }\n/*${'x'.repeat(20_000)}*/\n`)
+  writeFileSync(join(WORKSPACE, 'app.js'), `window.__auditPage = 1\n//${'y'.repeat(20_000)}\n`)
   const huge = Array.from({ length: 20_000 }, (_, i) => `huge line ${i}`).join('\n')
   writeFileSync(join(WORKSPACE, 'huge.txt'), huge)
   git('add', '-A')
@@ -84,10 +94,10 @@ const LONG_TASK_PROBE = `(() => {
   }).observe({ entryTypes: ['longtask'] })
 })()`
 
-interface Phase { name: string; ms: number; ok: boolean; longtasks: number; longtaskMs: number; heapMB: number; dom: number }
-interface Req { route: string; ms: number; status: number }
+interface Phase { name: string, ms: number, ok: boolean, longtasks: number, longtaskMs: number, heapMB: number, dom: number }
+interface Req { route: string, ms: number, status: number }
 
-function summarizeReq(reqs: Req[]): Array<{ route: string; count: number; p50: number; p95: number; max: number }> {
+function summarizeReq(reqs: Req[]): Array<{ route: string, count: number, p50: number, p95: number, max: number }> {
   const groups = new Map<string, number[]>()
   for (const req of reqs) {
     const list = groups.get(req.route) ?? []
@@ -98,7 +108,9 @@ function summarizeReq(reqs: Req[]): Array<{ route: string; count: number; p50: n
     const sorted = [...values].sort((a, b) => a - b)
     return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))]!
   }
-  return [...groups.entries()]
+  return [
+    ...groups.entries(),
+  ]
     .map(([route, values]) => ({
       route,
       count: values.length,
@@ -110,18 +122,19 @@ function summarizeReq(reqs: Req[]): Array<{ route: string; count: number; p50: n
 }
 
 const TAB_NAME: Record<string, RegExp> = {
-  files: /^Files$|^文件$/,
-  git: /^Git$|^文件变动$|^改动$/,
-  subagent: /^Tasks$|^任务$/,
+  'files': /^Files$|^文件$/,
+  'git': /^Git$|^文件变动$|^改动$/,
+  'subagent': /^Tasks$|^任务$/,
   'dsh-better-sidebar:sidechat': /^Side chat$|^侧边对话$/,
-  terminal: /^Terminal$|^终端$/,
+  'terminal': /^Terminal$|^终端$/,
 }
 
 let api: APIRequestContext
 let sessionId = ''
 
 test.beforeAll(async () => {
-  if (!AUDIT_ENABLED) return
+  if (!AUDIT_ENABLED)
+    return
   writeSeedWorkspace()
   api = await createHostApi()
   const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: WORKSPACE })
@@ -161,18 +174,20 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
   const startedAt = new Map<Request, number>()
 
   page.on('request', (request) => {
-    if (request.url().includes('/sidebar/')) startedAt.set(request, Date.now())
+    if (request.url().includes('/sidebar/'))
+      startedAt.set(request, Date.now())
   })
   const record = (request: Request, status: number): void => {
     const started = startedAt.get(request)
-    if (started === undefined) return
+    if (started === undefined)
+      return
     startedAt.delete(request)
     requests.push({ route: new URL(request.url()).pathname, ms: Date.now() - started, status })
   }
-  page.on('response', (response) => record(response.request(), response.status()))
-  page.on('requestfailed', (request) => record(request, 0))
+  page.on('response', response => record(response.request(), response.status()))
+  page.on('requestfailed', request => record(request, 0))
 
-  const drainLongTasks = async (): Promise<{ count: number; total: number }> => {
+  const drainLongTasks = async (): Promise<{ count: number, total: number }> => {
     const entries = await page.evaluate(() => {
       const list = (window as unknown as { __lt?: Array<{ duration: number }> }).__lt ?? []
       ;(window as unknown as { __lt?: Array<{ duration: number }> }).__lt = []
@@ -189,9 +204,12 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
     const started = Date.now()
     let ok = true
     let error = ''
-    try { await fn() } catch (caught) {
+    try { await fn() }
+    catch (caught) {
       ok = false
-      error = caught instanceof Error ? caught.message.split('\n')[0]! : String(caught)
+      error = caught instanceof Error
+        ? caught.message.split('\n')[0]!
+        : String(caught)
     }
     const ms = Date.now() - started
     const lt = await drainLongTasks()
@@ -199,7 +217,15 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
       heap: ((performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0) / (1024 * 1024),
       dom: document.getElementsByTagName('*').length,
     })).catch(() => ({ heap: 0, dom: 0 }))
-    const phase = { name, ms, ok, longtasks: lt.count, longtaskMs: lt.total, heapMB: Math.round(usage.heap), dom: usage.dom }
+    const phase = {
+      name,
+      ms,
+      ok,
+      longtasks: lt.count,
+      longtaskMs: lt.total,
+      heapMB: Math.round(usage.heap),
+      dom: usage.dom,
+    }
     phases.push(phase)
     console.log(`AUDIT_PHASE ${JSON.stringify({ ...phase, error })}`)
   }
@@ -252,13 +278,20 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
       window.fetch = async (...args: Parameters<typeof fetch>) => {
         const response = await original(...args)
         const input = args[0]
-        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-        if (url.includes('fs.search')) marks.apiAt = performance.now()
+        const url = typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url
+        if (url.includes('fs.search'))
+          marks.apiAt = performance.now()
         return response
       }
       const observer = new MutationObserver(() => {
-        if (marks.domAt !== 0) return
-        if (document.querySelector('[class*="editorSearchResult"]') === null) return
+        if (marks.domAt !== 0)
+          return
+        if (document.querySelector('[class*="editorSearchResult"]') === null)
+          return
         marks.domAt = performance.now()
         observer.disconnect()
       })
@@ -267,7 +300,7 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
     const fillAt = await page.evaluate(() => performance.now())
     await input.fill('f01', { timeout: 10_000 })
     await expect(paneOf(page).getByText(/f01\d\.md/).first()).toBeVisible({ timeout: 30_000 })
-    const marks = await page.evaluate(() => (window as unknown as { __searchMarks: { apiAt: number; domAt: number } }).__searchMarks)
+    const marks = await page.evaluate(() => (window as unknown as { __searchMarks: { apiAt: number, domAt: number } }).__searchMarks)
     const resultCount = await page.evaluate(() => document.querySelectorAll('[class*="editorSearchResult"]').length)
     console.log(`AUDIT_JSON ${JSON.stringify({
       metric: 'search-detail',
@@ -295,10 +328,15 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
     try {
       await openTab(page, 'git')
       await expect(paneOf(page).locator('[data-scm-section="changes"]')).toBeVisible({ timeout: 30_000 })
-    } catch (error) {
+    }
+    catch (error) {
       const tabs = await paneOf(page).getByRole('tab').allTextContents().catch(() => [])
       const text = await paneOf(page).innerText().catch(() => '')
-      console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'git-page-failure', tabs, text: text.slice(0, 300).replace(/\s+/g, ' ') })}`)
+      console.log(`AUDIT_JSON ${JSON.stringify({
+        metric: 'git-page-failure',
+        tabs,
+        text: text.slice(0, 300).replace(/\s+/g, ' '),
+      })}`)
       throw error
     }
   })
@@ -352,10 +390,15 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
     const result = await page.evaluate(async () => {
       const started = performance.now()
       const response = await fetch('/sidebar/api/settings.get', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
       })
       await response.text()
-      return { ms: Math.round(performance.now() - started), status: response.status }
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+      }
     })
     console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'settings.get', ...result })}`)
   })
@@ -366,35 +409,50 @@ test('audit: every sidebar page and every /sidebar route', async ({ page }) => {
 
   const bundles = await page.evaluate(() => performance.getEntriesByType('resource')
     .filter(entry => /\/sidebar\/bundle\//.test(entry.name))
-    .map(entry => ({ name: entry.name.replace(/^https?:\/\/[^/]+/, ''), bytes: (entry as PerformanceResourceTiming).transferSize })))
+    .map(entry => ({
+      name: entry.name.replace(/^https?:\/\/[^/]+/, ''),
+      bytes: (entry as PerformanceResourceTiming).transferSize,
+    })))
 
   console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'phases', phases })}`)
-  console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'requests', routes: summarizeReq(requests) })}`)
-  console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'steady', routes: summarizeReq(steady) })}`)
+  console.log(`AUDIT_JSON ${JSON.stringify({
+    metric: 'requests',
+    routes: summarizeReq(requests),
+  })}`)
+  console.log(`AUDIT_JSON ${JSON.stringify({
+    metric: 'steady',
+    routes: summarizeReq(steady),
+  })}`)
   console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'bundles', bundles })}`)
   console.log(`AUDIT_SUMMARY ${phases.map(p => `${p.name}:${p.ms}ms/${p.longtasks}lt`).join(' ')}`)
 })
-/** Direct route timings for the paths the page flows above do not reach:
- *  media/preview streams, upload/write, a large git diff and blame. */
+/**
+ * Direct route timings for the paths the page flows above do not reach:
+ *  media/preview streams, upload/write, a large git diff and blame.
+ */
 test('audit: heavy routes', async ({ page }) => {
   test.setTimeout(180_000)
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
   await dismissOnboarding(page)
 
-  interface Timing { label: string; ms: number; status: number; bytes: number }
+  interface Timing { label: string, ms: number, status: number, bytes: number }
   const results: Timing[] = []
 
   const callApi = async (label: string, method: string, payload: Record<string, unknown>): Promise<void> => {
     const timing = await page.evaluate(async (input) => {
       const started = performance.now()
-      const response = await fetch('/sidebar/api/' + input.method, {
+      const response = await fetch(`/sidebar/api/${input.method}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ ...input.payload, sessionId: input.sessionId }),
       })
       const text = await response.text()
-      return { ms: Math.round(performance.now() - started), status: response.status, bytes: text.length }
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: text.length,
+      }
     }, { method, payload, sessionId })
     results.push({ label, ...timing })
   }
@@ -404,7 +462,11 @@ test('audit: heavy routes', async ({ page }) => {
       const started = performance.now()
       const response = await fetch(target)
       const buffer = await response.arrayBuffer()
-      return { ms: Math.round(performance.now() - started), status: response.status, bytes: buffer.byteLength }
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: buffer.byteLength,
+      }
     }, url)
     results.push({ label, ...timing })
   }
@@ -412,62 +474,101 @@ test('audit: heavy routes', async ({ page }) => {
   const postRoute = async (
     label: string,
     url: string,
-    body: { kind: 'text'; text: string } | { kind: 'bytes'; size: number },
+    body: { kind: 'text', text: string } | { kind: 'bytes', size: number },
   ): Promise<void> => {
     const timing = await page.evaluate(async (target) => {
-      const payload = target.body.kind === 'text' ? target.body.text : new Uint8Array(target.body.size)
+      const payload = target.body.kind === 'text'
+        ? target.body.text
+        : new Uint8Array(target.body.size)
       const started = performance.now()
       const response = await fetch(target.url, {
         method: 'POST',
-        headers: target.body.kind === 'text' ? { 'content-type': 'text/plain; charset=utf-8' } : undefined,
+        headers: target.body.kind === 'text'
+          ? { 'content-type': 'text/plain; charset=utf-8' }
+          : undefined,
         body: payload,
       })
       const text = await response.text()
-      return { ms: Math.round(performance.now() - started), status: response.status, bytes: text.length }
+      return {
+        ms: Math.round(performance.now() - started),
+        status: response.status,
+        bytes: text.length,
+      }
     }, { url, body })
     results.push({ label, ...timing })
   }
 
-  const abs = (name: string): string => WORKSPACE + '/' + name
+  const abs = (name: string): string => `${WORKSPACE}/${name}`
   const fileUrl = (name: string): string =>
-    '/sidebar/file?' + new URLSearchParams({ sessionId, path: abs(name), cwd: WORKSPACE }).toString()
-  const htmlUrl = '/sidebar/html/' + encodeURIComponent(sessionId)
-    + WORKSPACE.split('/').filter(segment => segment !== '').map(segment => '/' + encodeURIComponent(segment)).join('')
-    + '/' + encodeURIComponent('page.html')
+    `/sidebar/file?${new URLSearchParams({
+      sessionId,
+      path: abs(name),
+      cwd: WORKSPACE,
+    }).toString()}`
+  const htmlUrl = `/sidebar/html/${encodeURIComponent(sessionId)
+  }${WORKSPACE.split('/').filter(segment => segment !== '').map(segment => `/${encodeURIComponent(segment)}`).join('')
+  }/${encodeURIComponent('page.html')}`
 
   await callApi('fs.read large.txt (1.5MB)', 'fs.read', { path: 'large.txt', cwd: WORKSPACE })
   await callApi('fs.readPage large.txt', 'fs.readPage', { path: 'large.txt', offset: 0, cwd: WORKSPACE })
   await callApi('fs.search f01', 'fs.search', { query: 'f01', cwd: WORKSPACE })
-  await callApi('fs.trees 30 paths', 'fs.trees', { paths: Array.from({ length: 30 }, (_, i) => `d${String(i).padStart(2, '0')}`), cwd: WORKSPACE })
+  await callApi('fs.trees 30 paths', 'fs.trees', {
+    paths: Array.from({ length: 30 }, (_, i) => `d${String(i).padStart(2, '0')}`),
+    cwd: WORKSPACE,
+  })
   await callApi('git.status', 'git.status', { cwd: WORKSPACE })
   await callApi('git.diff huge.txt (~300KB patch)', 'git.diff', { path: 'huge.txt', staged: false, cwd: WORKSPACE })
   await callApi('git.graph', 'git.graph', { cwd: WORKSPACE })
-  await callApi('git.blame history.md', 'git.blame', { path: 'history.md', startLine: 1, endLine: 40, cwd: WORKSPACE })
+  await callApi('git.blame history.md', 'git.blame', {
+    path: 'history.md',
+    startLine: 1,
+    endLine: 40,
+    cwd: WORKSPACE,
+  })
   await callApi('changes.ops', 'changes.ops', { afterSeq: 0, cwd: WORKSPACE })
   await callApi('settings.get', 'settings.get', {})
   await getRoute('GET /sidebar/file large.txt (1.5MB)', fileUrl('large.txt'))
   await getRoute('GET /sidebar/file big.md', fileUrl('big.md'))
   await getRoute('GET /sidebar/html page.html', htmlUrl)
-  await postRoute('POST /sidebar/upload 1MB', '/sidebar/upload?' + new URLSearchParams({
-    sessionId, dir: WORKSPACE, relativePath: 'upload-audit.bin', cwd: WORKSPACE,
-  }).toString(), { kind: 'bytes', size: 1024 * 1024 })
-  await postRoute('POST /sidebar/write 200KB', '/sidebar/write?' + new URLSearchParams({
-    sessionId, path: abs('written-audit.txt'), cwd: WORKSPACE,
-  }).toString(), { kind: 'text', text: 'z'.repeat(200 * 1024) })
+  await postRoute('POST /sidebar/upload 1MB', `/sidebar/upload?${new URLSearchParams({
+    sessionId,
+    dir: WORKSPACE,
+    relativePath: 'upload-audit.bin',
+    cwd: WORKSPACE,
+  }).toString()}`, { kind: 'bytes', size: 1024 * 1024 })
+  await postRoute('POST /sidebar/write 200KB', `/sidebar/write?${new URLSearchParams({
+    sessionId,
+    path: abs('written-audit.txt'),
+    cwd: WORKSPACE,
+  }).toString()}`, {
+    kind: 'text',
+    text: 'z'.repeat(200 * 1024),
+  })
 
   /** The tree's "download" flow: build (async) → poll → stream the bytes. */
   const archiveDir = async (label: string, dir: string): Promise<void> => {
     const timing = await page.evaluate(async (target) => {
-      const post = async (method: string, payload: unknown): Promise<Response> => fetch('/sidebar/api/' + method, {
+      const post = async (method: string, payload: unknown): Promise<Response> => fetch(`/sidebar/api/${method}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
       })
       const started = performance.now()
-      const build = await post('archive.build', { sessionId: target.sessionId, paths: [target.dir], name: 'audit' })
+      const build = await post('archive.build', {
+        sessionId: target.sessionId,
+        paths: [target.dir],
+        name: 'audit',
+      })
       const built = await build.json() as { value?: { id?: string } }
       const id = built.value?.id
-      if (id === undefined) return { ms: Math.round(performance.now() - started), status: build.status, bytes: 0, error: 'no id' }
+      if (id === undefined) {
+        return {
+          ms: Math.round(performance.now() - started),
+          status: build.status,
+          bytes: 0,
+          error: 'no id',
+        }
+      }
       let state = 'building'
       while (state === 'building' && performance.now() - started < 120_000) {
         await new Promise(resolve => setTimeout(resolve, 50))
@@ -475,14 +576,19 @@ test('audit: heavy routes', async ({ page }) => {
         const body = await status.json() as { value?: { state?: string } }
         state = body.value?.state ?? 'error'
       }
-      const download = await fetch('/sidebar/archive?' + new URLSearchParams({ sessionId: target.sessionId, id }))
+      const download = await fetch(`/sidebar/archive?${new URLSearchParams({ sessionId: target.sessionId, id })}`)
       const bytes = (await download.arrayBuffer()).byteLength
-      return { ms: Math.round(performance.now() - started), status: download.status, bytes, state }
+      return {
+        ms: Math.round(performance.now() - started),
+        status: download.status,
+        bytes,
+        state,
+      }
     }, { dir, sessionId })
     results.push({ label, ...timing })
   }
-  await archiveDir('archive d00 (40 files)', WORKSPACE + '/d00')
-  await archiveDir('archive many (5,000 files)', WORKSPACE + '/many')
+  await archiveDir('archive d00 (40 files)', `${WORKSPACE}/d00`)
+  await archiveDir('archive many (5,000 files)', `${WORKSPACE}/many`)
 
   console.log(`AUDIT_JSON ${JSON.stringify({ metric: 'heavy-routes', results })}`)
 })

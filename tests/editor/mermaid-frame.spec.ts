@@ -7,9 +7,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  acceptFrameMessage,
   MermaidDiagramError,
   MermaidFrameError,
-  acceptFrameMessage,
   renderMermaidDiagram,
   resetMermaidFrameForTests,
   setMermaidFrameTransportForTests,
@@ -75,7 +75,9 @@ describe('acceptFrameMessage', () => {
 
   it('accepts a well-formed diagram error', () => {
     expect(
-      acceptFrameMessage(event({ data: { type: 'mermaid-error', id: 2, message: 'Parse error' } }), frameWindow),
+      acceptFrameMessage(event({
+        data: { type: 'mermaid-error', id: 2, message: 'Parse error' },
+      }), frameWindow),
     ).toEqual({ kind: 'error', id: 2, message: 'Parse error' })
   })
 

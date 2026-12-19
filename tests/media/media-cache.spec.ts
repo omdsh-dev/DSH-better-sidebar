@@ -14,11 +14,11 @@ import { describe, expect, it } from 'vitest'
 import {
   CATALOGUE_CACHE_MAX,
   CATALOGUE_TTL_MS,
-  TtlCache,
   createMediaCaches,
+  TtlCache,
 } from '../../src/host/media/media-cache.ts'
 
-describe('TtlCache', () => {
+describe('ttlCache', () => {
   it('answers a fresh entry and forgets it once the TTL passes', () => {
     let now = 1_000
     const cache = new TtlCache<string>(10, 100, () => now)

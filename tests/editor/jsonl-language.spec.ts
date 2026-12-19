@@ -1,3 +1,4 @@
+import type { Language } from '@codemirror/language'
 /**
  * The JSONL CodeMirror language: one JSON document per line.
  *
@@ -15,17 +16,16 @@
  * not about how a theme happened to paint them.
  */
 import { describe, expect, it } from 'vitest'
-import type { Language } from '@codemirror/language'
 import { languageForPath, languageKeyForExt } from '../../src/client/editor/lang.ts'
 
 /** Every named node of the tree, in document order. */
-function nodesOf(path: string, doc: string): Array<{ name: string; from: number; to: number }> {
+function nodesOf(path: string, doc: string): Array<{ name: string, from: number, to: number }> {
   const language = languageForPath(path)
   expect(language, `no language for ${path}`).not.toBeNull()
   const parser = (language as Language).parser
   const tree = parser.parse(doc)
-  const nodes: Array<{ name: string; from: number; to: number }> = []
-  tree.cursor().iterate(node => {
+  const nodes: Array<{ name: string, from: number, to: number }> = []
+  tree.cursor().iterate((node) => {
     nodes.push({ name: node.name, from: node.from, to: node.to })
   })
   return nodes
@@ -39,7 +39,7 @@ function nodesOf(path: string, doc: string): Array<{ name: string; from: number;
  * a parser error node. Asserting on `isError` here would have passed on an
  * empty list forever while the tokenizer marked nothing at all.
  */
-function invalidSpans(path: string, doc: string): Array<{ from: number; to: number }> {
+function invalidSpans(path: string, doc: string): Array<{ from: number, to: number }> {
   return nodesOf(path, doc).filter(node => node.name === 'invalid')
 }
 
@@ -136,7 +136,17 @@ describe('token shapes', () => {
     // `true` and `null` share the keyword tag; the theme maps it to `atom`.
     expect(spansOf('atom')).toEqual(['true', 'null'])
     expect(spansOf('string')).toEqual(['"s"'])
-    expect(spansOf('punctuation')).toEqual(['{', ':', ',', ':', ',', ':', ',', ':', '}'])
+    expect(spansOf('punctuation')).toEqual([
+      '{',
+      ':',
+      ',',
+      ':',
+      ',',
+      ':',
+      ',',
+      ':',
+      '}',
+    ])
     expect(spansOf('invalid')).toEqual([])
   })
 
@@ -186,7 +196,9 @@ describe('token shapes', () => {
   })
 
   it('survives a very long single record', () => {
-    const doc = `${JSON.stringify({ items: Array.from({ length: 4000 }, (_, i) => `v${i}`) })}\n`
+    const doc = `${JSON.stringify({
+      items: Array.from({ length: 4000 }, (_, i) => `v${i}`),
+    })}\n`
     expect(invalidSpans('/ws/logs/x.jsonl', doc)).toEqual([])
   })
 })

@@ -48,39 +48,33 @@
  */
 import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarWebRoute } from '../../shared/context-types.ts'
 import type { CluesService } from '../service.ts'
-import { ClueError, isClueError, type ClueApiContext, type ClueErrorCategory } from '../types.ts'
+import type { ClueApiContext, ClueErrorCategory } from '../types.ts'
+import type { ClueShareExportDeps, ClueShareExportInspection, ClueShareExportParams, ClueShareExportPreview, ClueShareExportProgress, ClueShareExportResult } from './export.ts'
+import type { ClueShareImportDeps, ClueShareImportParams, ClueShareImportPreview, ClueShareImportProgress, ClueShareImportResult, ClueShareLocatorRemap } from './import.ts'
+import type { CluepackIssue } from './manifest.ts'
+import type { ZipReadLimits } from './zip.ts'
 import { readJsonBody, SidebarError, writeError, writeJson, writeOk } from '../../host/wire.ts'
-import { SAFE_FAILURE_REASONS } from './reasons.ts'
+import { ClueError, isClueError } from '../types.ts'
 import {
+
   exportPack as runExportPack,
   inspectExport as runInspectExport,
   previewExport as runPreviewExport,
   wellFormedText,
-  type ClueShareExportDeps,
-  type ClueShareExportInspection,
-  type ClueShareExportParams,
-  type ClueShareExportPreview,
-  type ClueShareExportProgress,
-  type ClueShareExportResult,
 } from './export.ts'
 import {
-  importPack as runImportPack,
-  parseClueShareRemap,
-  previewImport as runPreviewImport,
-  type ClueShareImportDeps,
-  type ClueShareImportParams,
-  type ClueShareImportPreview,
-  type ClueShareImportProgress,
-  type ClueShareImportResult,
-  type ClueShareLocatorRemap,
-} from './import.ts'
-import type { CluepackIssue } from './manifest.ts'
-import { DEFAULT_ZIP_LIMITS, type ZipReadLimits } from './zip.ts'
 
-export * from './zip.ts'
-export * from './manifest.ts'
+  parseClueShareRemap,
+  importPack as runImportPack,
+  previewImport as runPreviewImport,
+} from './import.ts'
+import { SAFE_FAILURE_REASONS } from './reasons.ts'
+import { DEFAULT_ZIP_LIMITS } from './zip.ts'
+
 export * from './export.ts'
 export * from './import.ts'
+export * from './manifest.ts'
+export * from './zip.ts'
 
 /** Default maximum archive accepted by the raw import routes. */
 export const DEFAULT_MAX_IMPORT_BYTES = DEFAULT_ZIP_LIMITS.maxArchiveBytes
@@ -115,7 +109,7 @@ export interface InstallCluesShareOptions {
   readonly maxDiscussionItems?: number
   readonly maxDiscussionBytes?: number
   readonly readFileBytes?: (path: string) => Promise<Uint8Array>
-  readonly statFile?: (path: string) => Promise<{ readonly size: number; readonly isFile: boolean }>
+  readonly statFile?: (path: string) => Promise<{ readonly size: number, readonly isFile: boolean }>
   /** Decoded archive bound of the `clues.share.importPreview` API method. */
   readonly maxApiImportBytes?: number
 }
@@ -224,24 +218,24 @@ export interface ClueShareImportStatus {
 
 /** Bounded, in-memory import progress channel shared by the routes and the API. */
 export interface CluesShareImportProgressStore {
-  record(importId: string, progress: ClueShareImportProgress): void
-  finish(importId: string, result: ClueShareImportResult): void
-  fail(importId: string, error: unknown): void
-  read(importId: string): ClueShareImportStatus | undefined
-  dispose(): void
+  record: (importId: string, progress: ClueShareImportProgress) => void
+  finish: (importId: string, result: ClueShareImportResult) => void
+  fail: (importId: string, error: unknown) => void
+  read: (importId: string) => ClueShareImportStatus | undefined
+  dispose: () => void
 }
 
 /** Bounded, in-memory export progress channel shared by the routes and the API. */
 export interface CluesShareExportProgressStore {
   /** Record one progress event of an in-flight export. */
-  record(exportId: string, progress: ClueShareExportProgress): void
+  record: (exportId: string, progress: ClueShareExportProgress) => void
   /** Record a produced archive (complete or partial) and its issue list. */
-  finish(exportId: string, result: ClueShareExportResult): void
+  finish: (exportId: string, result: ClueShareExportResult) => void
   /** Record a terminal failure/cancellation (the route still throws its envelope). */
-  fail(exportId: string, error: unknown): void
+  fail: (exportId: string, error: unknown) => void
   /** Latest known state, or `undefined` for an unknown/expired id. */
-  read(exportId: string): ClueShareExportStatus | undefined
-  dispose(): void
+  read: (exportId: string) => ClueShareExportStatus | undefined
+  dispose: () => void
 }
 
 /**
@@ -259,19 +253,20 @@ function createBoundedStatusStore<T>(options: {
   readonly ttlMs?: number
   readonly maxEntries?: number
 } = {}): {
-  put(id: string, status: T, terminal: boolean): void
-  read(id: string): T | undefined
-  dispose(): void
+  put: (id: string, status: T, terminal: boolean) => void
+  read: (id: string) => T | undefined
+  dispose: () => void
 } {
   const now = options.now ?? (() => Date.now())
   const ttlMs = options.ttlMs ?? EXPORT_PROGRESS_TTL_MS
   const maxEntries = options.maxEntries ?? MAX_TRACKED_EXPORTS
-  const entries = new Map<string, { status: T; at: number; terminal: boolean }>()
+  const entries = new Map<string, { status: T, at: number, terminal: boolean }>()
   let disposed = false
   const prune = (): void => {
     const cutoff = now() - ttlMs
     for (const [id, entry] of entries) {
-      if (entry.terminal && entry.at <= cutoff) entries.delete(id)
+      if (entry.terminal && entry.at <= cutoff)
+        entries.delete(id)
     }
     // Active keys are never evicted. Settled entries get the remaining
     // capacity, but always keep the newest outcome so a client that polls
@@ -280,7 +275,8 @@ function createBoundedStatusStore<T>(options: {
     const terminals: string[] = []
     let active = 0
     for (const [id, entry] of entries) {
-      if (entry.terminal) terminals.push(id)
+      if (entry.terminal)
+        terminals.push(id)
       else active += 1
     }
     const allowedTerminal = Math.max(1, maxEntries - active)
@@ -291,14 +287,20 @@ function createBoundedStatusStore<T>(options: {
   }
   return {
     put(id, status, terminal) {
-      if (disposed) return
+      if (disposed)
+        return
       // Re-insert so Map iteration order really is "least recently written".
       entries.delete(id)
-      entries.set(id, { status, at: now(), terminal })
+      entries.set(id, {
+        status,
+        at: now(),
+        terminal,
+      })
       prune()
     },
     read(id) {
-      if (disposed) return undefined
+      if (disposed)
+        return undefined
       prune()
       return entries.get(id)?.status
     },
@@ -331,9 +333,15 @@ export function createCluesShareExportProgressStore(options: {
         phase: progress.phase,
         completed: progress.completed,
         total: progress.total,
-        ...(progress.key === undefined ? {} : { key: progress.key }),
-        ...(progress.status === undefined ? {} : { status: progress.status }),
-        ...(progress.reason === undefined ? {} : { reason: progress.reason }),
+        ...(progress.key === undefined
+          ? {}
+          : { key: progress.key }),
+        ...(progress.status === undefined
+          ? {}
+          : { status: progress.status }),
+        ...(progress.reason === undefined
+          ? {}
+          : { reason: progress.reason }),
         done: progress.phase === 'done',
       }, progress.phase === 'done')
     },
@@ -397,9 +405,15 @@ export function createCluesShareImportProgressStore(options: {
         phase: progress.phase,
         completed: progress.completed,
         total: progress.total,
-        ...(progress.key === undefined ? {} : { key: progress.key }),
-        ...(progress.status === undefined ? {} : { status: progress.status }),
-        ...(progress.reason === undefined ? {} : { reason: progress.reason }),
+        ...(progress.key === undefined
+          ? {}
+          : { key: progress.key }),
+        ...(progress.status === undefined
+          ? {}
+          : { status: progress.status }),
+        ...(progress.reason === undefined
+          ? {}
+          : { reason: progress.reason }),
         done: progress.phase === 'done',
       }, progress.phase === 'done')
     },
@@ -451,18 +465,18 @@ export function createCluesShareImportProgressStore(options: {
 
 /** The share business service returned by {@link installCluesShare}. */
 export interface CluesShareService {
-  previewExport(params: ClueShareExportParams): Promise<ClueShareExportPreview>
+  previewExport: (params: ClueShareExportParams) => Promise<ClueShareExportPreview>
   /** Resolve the exact portable references for the share-confirmation screen. */
-  inspectExport(params: ClueShareExportParams): Promise<ClueShareExportInspection>
-  exportPack(params: ClueShareExportParams): Promise<ClueShareExportResult>
-  previewImport(params: ClueShareImportParams): Promise<ClueShareImportPreview>
-  importPack(params: ClueShareImportParams): Promise<ClueShareImportResult>
+  inspectExport: (params: ClueShareExportParams) => Promise<ClueShareExportInspection>
+  exportPack: (params: ClueShareExportParams) => Promise<ClueShareExportResult>
+  previewImport: (params: ClueShareImportParams) => Promise<ClueShareImportPreview>
+  importPack: (params: ClueShareImportParams) => Promise<ClueShareImportResult>
   /** Progress channel of the raw export route (bounded, in-memory). */
   readonly progress: CluesShareExportProgressStore
   /** Progress channel of the raw import route (bounded, in-memory). */
   readonly importProgress: CluesShareImportProgressStore
   /** Releases registered API methods and progress; persisted clue data is untouched. */
-  dispose(): void
+  dispose: () => void
 }
 
 /** Concrete services the share layer wraps (exported for S9/tests). */
@@ -522,7 +536,8 @@ export function createCluesShareService(
   const importProgress = createCluesShareImportProgressStore()
   let disposed = false
   const ensureLive = (): void => {
-    if (disposed) throw new ClueError('failed', 'the clue share service is no longer mounted')
+    if (disposed)
+      throw new ClueError('failed', 'the clue share service is no longer mounted')
   }
   /**
    * One business call with the S1 storage message sanitized. S1 embeds the
@@ -556,7 +571,8 @@ export function createCluesShareService(
     progress,
     importProgress,
     dispose() {
-      if (disposed) return
+      if (disposed)
+        return
       disposed = true
       options.onDispose?.()
       progress.dispose()
@@ -572,7 +588,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** One optional string-array payload field (the service validates ids). */
 function stringArrayOf(value: unknown, field: string): string[] | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) {
     throw new ClueError('invalid-request', `"${field}" must be an array of strings`)
   }
@@ -585,11 +602,23 @@ function exportParamsOf(payload: unknown, signal?: AbortSignal): ClueShareExport
     throw new ClueError('invalid-request', 'the clue export payload must be a JSON object')
   }
   return {
-    workspaceId: typeof payload.workspaceId === 'string' ? payload.workspaceId : '',
+    workspaceId: typeof payload.workspaceId === 'string'
+      ? payload.workspaceId
+      : '',
     mode: payload.mode as ClueShareExportParams['mode'],
-    ...(payload.packIds === undefined ? {} : { packIds: stringArrayOf(payload.packIds, 'packIds') }),
-    ...(payload.clueIds === undefined ? {} : { clueIds: stringArrayOf(payload.clueIds, 'clueIds') }),
-    ...(signal === undefined ? {} : { signal }),
+    ...(payload.packIds === undefined
+      ? {}
+      : {
+          packIds: stringArrayOf(payload.packIds, 'packIds'),
+        }),
+    ...(payload.clueIds === undefined
+      ? {}
+      : {
+          clueIds: stringArrayOf(payload.clueIds, 'clueIds'),
+        }),
+    ...(signal === undefined
+      ? {}
+      : { signal }),
   }
 }
 
@@ -602,7 +631,9 @@ function importParamsOf(
   if (!isRecord(payload)) {
     throw new ClueError('invalid-request', 'the clue import payload must be a JSON object')
   }
-  const workspaceId = typeof payload.workspaceId === 'string' ? payload.workspaceId : ''
+  const workspaceId = typeof payload.workspaceId === 'string'
+    ? payload.workspaceId
+    : ''
   if (typeof payload.archiveBase64 !== 'string' || payload.archiveBase64 === '') {
     throw new ClueError('invalid-request', '"archiveBase64" must be a non-empty base64 string')
   }
@@ -611,7 +642,7 @@ function importParamsOf(
   // never be relied on to reject input. Validate the alphabet/padding
   // explicitly and check the decoded bound BEFORE decoding, so a malformed or
   // oversized payload is reported as such instead of being parsed as a ZIP.
-  if (encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+  if (encoded.length % 4 !== 0 || !/^[A-Z0-9+/]+={0,2}$/i.test(encoded)) {
     throw new ClueError('invalid-request', '"archiveBase64" is not valid base64')
   }
   if (Math.floor((encoded.length / 4) * 3) - 2 > maxBytes) {
@@ -634,8 +665,12 @@ function importParamsOf(
   return {
     workspaceId,
     bytes,
-    ...(remap === undefined ? {} : { remap }),
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    ...(remap === undefined
+      ? {}
+      : { remap }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
   }
 }
 
@@ -659,29 +694,56 @@ export function installCluesShare(
   const service = createCluesShareService({
     clues,
     export: {
-      ...(options.now === undefined ? {} : { now: options.now }),
-      ...(options.maxSnapshotBytes === undefined ? {} : { maxSnapshotBytes: options.maxSnapshotBytes }),
-      ...(options.maxArchiveBytes === undefined ? {} : { maxArchiveBytes: options.maxArchiveBytes }),
-      ...(options.maxEntries === undefined ? {} : { maxEntries: options.maxEntries }),
-      ...(options.maxTotalBytes === undefined ? {} : { maxTotalBytes: options.maxTotalBytes }),
-      ...(options.maxManifestBytes === undefined ? {} : { maxManifestBytes: options.maxManifestBytes }),
-      ...(options.maxDiscussionPages === undefined ? {} : { maxDiscussionPages: options.maxDiscussionPages }),
-      ...(options.maxDiscussionItems === undefined ? {} : { maxDiscussionItems: options.maxDiscussionItems }),
-      ...(options.maxDiscussionBytes === undefined ? {} : { maxDiscussionBytes: options.maxDiscussionBytes }),
-      ...(options.readFileBytes === undefined ? {} : { readFileBytes: options.readFileBytes }),
-      ...(options.statFile === undefined ? {} : { statFile: options.statFile }),
+      ...(options.now === undefined
+        ? {}
+        : { now: options.now }),
+      ...(options.maxSnapshotBytes === undefined
+        ? {}
+        : { maxSnapshotBytes: options.maxSnapshotBytes }),
+      ...(options.maxArchiveBytes === undefined
+        ? {}
+        : { maxArchiveBytes: options.maxArchiveBytes }),
+      ...(options.maxEntries === undefined
+        ? {}
+        : { maxEntries: options.maxEntries }),
+      ...(options.maxTotalBytes === undefined
+        ? {}
+        : { maxTotalBytes: options.maxTotalBytes }),
+      ...(options.maxManifestBytes === undefined
+        ? {}
+        : { maxManifestBytes: options.maxManifestBytes }),
+      ...(options.maxDiscussionPages === undefined
+        ? {}
+        : { maxDiscussionPages: options.maxDiscussionPages }),
+      ...(options.maxDiscussionItems === undefined
+        ? {}
+        : { maxDiscussionItems: options.maxDiscussionItems }),
+      ...(options.maxDiscussionBytes === undefined
+        ? {}
+        : { maxDiscussionBytes: options.maxDiscussionBytes }),
+      ...(options.readFileBytes === undefined
+        ? {}
+        : { readFileBytes: options.readFileBytes }),
+      ...(options.statFile === undefined
+        ? {}
+        : { statFile: options.statFile }),
     },
     import: {
-      ...(options.zipLimits === undefined ? {} : { zipLimits: options.zipLimits }),
+      ...(options.zipLimits === undefined
+        ? {}
+        : { zipLimits: options.zipLimits }),
     },
-  }, { onDispose: () => { for (const dispose of registeredDisposers.splice(0)) dispose() } })
+  }, {
+    onDispose: () => { for (const dispose of registeredDisposers.splice(0)) dispose() },
+  })
   const maxApiImportBytes = options.maxApiImportBytes ?? DEFAULT_MAX_API_IMPORT_BYTES
   /** Record an import's progress/outcome under the caller's JSON-safe id. */
   const trackImport = (
     importId: string | undefined,
     run: (onProgress?: (progress: ClueShareImportProgress) => void) => Promise<ClueShareImportResult>,
   ): Promise<ClueShareImportResult> => {
-    if (importId === undefined) return run()
+    if (importId === undefined)
+      return run()
     return run(progress => service.importProgress.record(importId, progress)).then(
       (result) => {
         service.importProgress.finish(importId, result)
@@ -715,16 +777,22 @@ export function installCluesShare(
     // remap list travels in the BODY, so it is not capped by the URL length.
     clues.registerApi(CLUES_SHARE_API_METHODS.import, async (payload, context) => {
       const params = importParamsOf(payload, context, maxApiImportBytes)
-      const importId = importIdOf(isRecord(payload) ? payload.importId : undefined)
+      const importId = importIdOf(isRecord(payload)
+        ? payload.importId
+        : undefined)
       return trackImport(importId, onProgress => service.importPack({
         ...params,
-        ...(onProgress === undefined ? {} : { onProgress }),
+        ...(onProgress === undefined
+          ? {}
+          : { onProgress }),
       }))
     }),
     // Progress/outcome polling for the raw import route (symmetric with
     // exportProgress): a long import must be observable and cancellable.
     clues.registerApi(CLUES_SHARE_API_METHODS.importProgress, (payload) => {
-      const importId = importIdOf(isRecord(payload) ? payload.importId : undefined)
+      const importId = importIdOf(isRecord(payload)
+        ? payload.importId
+        : undefined)
       if (importId === undefined) {
         throw new ClueError('invalid-request', '"importId" must be a non-empty string')
       }
@@ -775,12 +843,14 @@ export function cluepackDisposition(fileName: string): string {
   // the download into a 500. Never hand the encoder ill-formed text.
   const wellFormed = wellFormedText(fileName)
   const ascii = [...wellFormed]
-    .filter(char => {
+    .filter((char) => {
       const code = char.codePointAt(0)!
-      return code >= 0x20 && code <= 0x7e && char !== '"' && char !== '\\'
+      return code >= 0x20 && code <= 0x7E && char !== '"' && char !== '\\'
     })
     .join('')
-  const fallback = /^\.*$/.test(ascii.replace(/\.cluepack$/i, '')) ? 'cluepack.cluepack' : ascii
+  const fallback = /^\.*$/.test(ascii.replace(/\.cluepack$/i, ''))
+    ? 'cluepack.cluepack'
+    : ascii
   return `attachment; filename="${fallback}"; filename*=UTF-8''${rfc5987Value(wellFormed)}`
 }
 
@@ -805,11 +875,13 @@ function workspaceIdOf(req: SidebarHttpRequest): string {
 function remapOf(req: SidebarHttpRequest): ClueShareLocatorRemap[] | undefined {
   const url = new URL(req.url ?? '/', 'http://dsh.internal')
   const raw = url.searchParams.get('remap')
-  if (raw === null) return undefined
+  if (raw === null)
+    return undefined
   let value: unknown
   try {
     value = JSON.parse(raw) as unknown
-  } catch {
+  }
+  catch {
     throw new SidebarError('bad-request', '"remap" must be JSON')
   }
   return parseClueShareRemap(value)
@@ -821,9 +893,10 @@ function remapOf(req: SidebarHttpRequest): ClueShareLocatorRemap[] | undefined {
  * header-safe alphabet instead of accepting arbitrary text.
  */
 function exportIdOf(payload: unknown): string | undefined {
-  if (!isRecord(payload) || payload.exportId === undefined) return undefined
+  if (!isRecord(payload) || payload.exportId === undefined)
+    return undefined
   const exportId = payload.exportId
-  if (typeof exportId !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(exportId)) {
+  if (typeof exportId !== 'string' || !/^[\w.-]{1,128}$/.test(exportId)) {
     throw new ClueError('invalid-request', '"exportId" must be 1..128 characters of [A-Za-z0-9._-]')
   }
   return exportId
@@ -834,8 +907,9 @@ function exportIdOf(payload: unknown): string | undefined {
  * Same bounded alphabet as `exportId`, for the same reason.
  */
 function importIdOf(value: unknown): string | undefined {
-  if (value === undefined) return undefined
-  if (typeof value !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(value)) {
+  if (value === undefined)
+    return undefined
+  if (typeof value !== 'string' || !/^[\w.-]{1,128}$/.test(value)) {
     throw new ClueError('invalid-request', '"importId" must be 1..128 characters of [A-Za-z0-9._-]')
   }
   return value
@@ -844,11 +918,17 @@ function importIdOf(value: unknown): string | undefined {
 /** Common guard of one POST-only, fenced route. */
 function guard(req: SidebarHttpRequest, res: SidebarHttpResponse, fence: CluesShareFence): boolean {
   if (!fence(req)) {
-    writeJson(res, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+    writeJson(res, 403, {
+      ok: false,
+      error: { code: 'forbidden', message: 'forbidden' },
+    })
     return false
   }
   if (req.method !== 'POST') {
-    writeJson(res, 405, { ok: false, error: { code: 'method-error', message: 'method not allowed' } })
+    writeJson(res, 405, {
+      ok: false,
+      error: { code: 'method-error', message: 'method not allowed' },
+    })
     return false
   }
   return true
@@ -862,18 +942,20 @@ function guard(req: SidebarHttpRequest, res: SidebarHttpResponse, fence: CluesSh
  * as soon as the client disconnects, while tests and fake responses simply
  * never abort. The signal is also forwarded into every export/import step.
  */
-function cancellationOf(res: SidebarHttpResponse): { signal: AbortSignal; release: () => void } {
+function cancellationOf(res: SidebarHttpResponse): { signal: AbortSignal, release: () => void } {
   const controller = new AbortController()
   const emitter = res as {
     once?: (event: string, listener: () => void) => void
     off?: (event: string, listener: () => void) => void
   }
   const onClose = (): void => controller.abort()
-  if (typeof emitter.once === 'function') emitter.once('close', onClose)
+  if (typeof emitter.once === 'function')
+    emitter.once('close', onClose)
   return {
     signal: controller.signal,
     release: () => {
-      if (typeof emitter.off === 'function') emitter.off('close', onClose)
+      if (typeof emitter.off === 'function')
+        emitter.off('close', onClose)
     },
   }
 }
@@ -900,10 +982,12 @@ export function createCluesShareRoutes(
     kind: 'exact',
     path,
     handler: async (req, res) => {
-      if (!guard(req, res, fence)) return
+      if (!guard(req, res, fence))
+        return
       try {
         await handler(req, res)
-      } catch (error) {
+      }
+      catch (error) {
         writeError(res, error)
       }
     },
@@ -915,7 +999,8 @@ export function createCluesShareRoutes(
       const payload = await readJsonBody(req, maxJsonBytes)
       throwIfCancelled(signal)
       writeOk(res, await share.previewExport(exportParamsOf(payload, signal)))
-    } finally {
+    }
+    finally {
       release()
     }
   })
@@ -930,9 +1015,14 @@ export function createCluesShareRoutes(
       exportId = progressId
       const result = await share.exportPack({
         ...exportParamsOf(payload, signal),
-        ...(progressId === undefined ? {} : { onProgress: progress => share.progress.record(progressId, progress) }),
+        ...(progressId === undefined
+          ? {}
+          : {
+              onProgress: progress => share.progress.record(progressId, progress),
+            }),
       })
-      if (progressId !== undefined) share.progress.finish(progressId, result)
+      if (progressId !== undefined)
+        share.progress.finish(progressId, result)
       // The ZIP body cannot carry progress or a "this pack is incomplete"
       // marker, and a browser download would otherwise look like a clean
       // success even when items failed (spec §4). The counters + the exact
@@ -950,10 +1040,13 @@ export function createCluesShareRoutes(
         'x-cluepack-snapshots': String(result.stats.snapshots),
       })
       res.end(result.bytes)
-    } catch (error) {
-      if (exportId !== undefined) share.progress.fail(exportId, error)
+    }
+    catch (error) {
+      if (exportId !== undefined)
+        share.progress.fail(exportId, error)
       throw error
-    } finally {
+    }
+    finally {
       release()
     }
   })
@@ -969,9 +1062,12 @@ export function createCluesShareRoutes(
         workspaceId,
         bytes,
         signal,
-        ...(remap === undefined ? {} : { remap }),
+        ...(remap === undefined
+          ? {}
+          : { remap }),
       }))
-    } finally {
+    }
+    finally {
       release()
     }
   })
@@ -990,15 +1086,25 @@ export function createCluesShareRoutes(
         workspaceId,
         bytes,
         signal,
-        ...(remap === undefined ? {} : { remap }),
-        ...(progressId === undefined ? {} : { onProgress: progress => share.importProgress.record(progressId, progress) }),
+        ...(remap === undefined
+          ? {}
+          : { remap }),
+        ...(progressId === undefined
+          ? {}
+          : {
+              onProgress: progress => share.importProgress.record(progressId, progress),
+            }),
       })
-      if (progressId !== undefined) share.importProgress.finish(progressId, result)
+      if (progressId !== undefined)
+        share.importProgress.finish(progressId, result)
       writeOk(res, result)
-    } catch (error) {
-      if (importId !== undefined) share.importProgress.fail(importId, error)
+    }
+    catch (error) {
+      if (importId !== undefined)
+        share.importProgress.fail(importId, error)
       throw error
-    } finally {
+    }
+    finally {
       release()
     }
   })
@@ -1008,6 +1114,11 @@ export function createCluesShareRoutes(
     export: exportRoute,
     importPreview,
     import: importRoute,
-    routes: [exportPreview, exportRoute, importPreview, importRoute],
+    routes: [
+      exportPreview,
+      exportRoute,
+      importPreview,
+      importRoute,
+    ],
   }
 }

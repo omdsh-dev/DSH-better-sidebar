@@ -1,3 +1,4 @@
+import type { Context } from '../../shared/context-types.ts'
 /**
  * React glue for ONE plugin-drawn markdown surface (the container that holds
  * the rendered markdown). It returns three things the caller wires up:
@@ -25,7 +26,8 @@
  *   link the plugin does not claim stays inert prose.
  */
 import { useCallback, useRef } from 'react'
-import type { Context } from '../../shared/context-types.ts'
+import { splitTrailingLineSpec } from '../explorer/path-line.ts'
+import { openSidebarFile } from '../explorer/sidebar-file.ts'
 import {
   jumpToFragment,
   lineOfHostFragment,
@@ -35,28 +37,36 @@ import {
   rewriteLocalMarkdownLinks,
   takeMarkdownAnchor,
 } from './markdown-navigation.ts'
-import { openSidebarFile } from '../explorer/sidebar-file.ts'
-import { splitTrailingLineSpec } from '../explorer/path-line.ts'
 
-/** The DOM marker the installer puts on the container it owns (the claim
+/**
+ * The DOM marker the installer puts on the container it owns (the claim
  *  boundary is the provider scope; this makes the surface inspectable in a
- *  browser and pointable from a spec). */
+ *  browser and pointable from a spec).
+ */
 export const MARKDOWN_SURFACE_ATTR = 'data-dsh-md-surface'
 
 export interface MarkdownSurfaceOptions {
-  /** Client context: the open goes through `openSidebarFile`, the plugin's own
+  /**
+   * Client context: the open goes through `openSidebarFile`, the plugin's own
    *  claim-aware editor path (same entry point the file tree and the chat
-   *  mentions use). */
+   *  mentions use).
+   */
   ctx: Context
-  /** The session the markdown renders in — the open scope and the key of the
-   *  pending-fragment table. */
+  /**
+   * The session the markdown renders in — the open scope and the key of the
+   *  pending-fragment table.
+   */
   sessionId: string
-  /** The session workspace root, when the caller has a scope. Read live at
-   *  click time (a session's cwd may land after the tab does). */
+  /**
+   * The session workspace root, when the caller has a scope. Read live at
+   *  click time (a session's cwd may land after the tab does).
+   */
   cwd?: string
-  /** The rendered file's absolute path: relative targets resolve against its
+  /**
+   * The rendered file's absolute path: relative targets resolve against its
    *  directory. Prose surfaces (transcript, task note) omit it — their
-   *  relative targets resolve against the session cwd instead. */
+   *  relative targets resolve against the session cwd instead.
+   */
   path?: string
   /** Prose such as Side Chat can open source files as well as Markdown documents. */
   allLocalFiles?: boolean
@@ -82,9 +92,11 @@ export function useMarkdownSurface(opts: MarkdownSurfaceOptions): MarkdownSurfac
   const containerRef = useRef<HTMLElement | null>(null)
   const detachRef = useRef<(() => void) | null>(null)
 
-  /** The session workspace root: the caller's scope when it has one, else the
+  /**
+   * The session workspace root: the caller's scope when it has one, else the
    *  session summary (a stripped-down host or a bare spec context may have no
-   *  session list at all — the opener then resolves against its own cwd). */
+   *  session list at all — the opener then resolves against its own cwd).
+   */
   const resolveCwd = useCallback(
     (): string | undefined => cwd ?? ctx.sessions?.list?.getSnapshot?.()?.byId?.[sessionId]?.cwd,
     [ctx, sessionId, cwd],
@@ -94,16 +106,19 @@ export function useMarkdownSurface(opts: MarkdownSurfaceOptions): MarkdownSurfac
     detachRef.current?.()
     detachRef.current = null
     containerRef.current = element
-    if (element === null) return
+    if (element === null)
+      return
     detachRef.current = attachMarkdownSurface(element, sessionId, path, resolveCwd)
   }, [sessionId, path, resolveCwd])
 
   const openFile = useCallback((destination: string, options?: { line?: number }): void => {
     const target = markdownAnchorTarget(destination, path, resolveCwd(), allLocalFiles)
-    if (target === null) return
+    if (target === null)
+      return
     if (target.kind === 'same-page') {
       const container = containerRef.current
-      if (container !== null) jumpToFragment(container, target.fragment)
+      if (container !== null)
+        jumpToFragment(container, target.fragment)
       return
     }
     // `#L24` is a LINE, not an anchor: the host hands the number over as
@@ -112,7 +127,9 @@ export function useMarkdownSurface(opts: MarkdownSurfaceOptions): MarkdownSurfac
     // the line has to travel WITH the open — a line reference asks for source,
     // so the editor lands on it (and leaves preview, which renders no lines).
     // Only a heading fragment parks a jump for the document about to open.
-    const spec = allLocalFiles ? splitTrailingLineSpec(target.path) : undefined
+    const spec = allLocalFiles
+      ? splitTrailingLineSpec(target.path)
+      : undefined
     const filePath = spec?.path ?? target.path
     const line = options?.line ?? lineOfHostFragment(target.fragment) ?? spec?.line
     if (line === undefined && target.fragment !== '') {
@@ -123,13 +140,23 @@ export function useMarkdownSurface(opts: MarkdownSurfaceOptions): MarkdownSurfac
       // path (neither the document's directory nor a cwd was known) must land
       // on the same workspace the surrounding tree and routes use, not on the
       // session's frozen header cwd (#950).
-      openSidebarFile(ctx, sessionId, filePath, { line, cwd: resolveCwd() })
-    } catch (error) {
+      openSidebarFile(ctx, sessionId, filePath, {
+        line,
+        cwd: resolveCwd(),
+      })
+    }
+    catch (error) {
       // A failed open leaves the reader where they are (the link was claimed);
       // the parked fragment expires on its own.
       console.error('[dsh-better-sidebar] markdown file link open failed', error)
     }
-  }, [ctx, sessionId, path, resolveCwd, allLocalFiles])
+  }, [
+    ctx,
+    sessionId,
+    path,
+    resolveCwd,
+    allLocalFiles,
+  ])
 
   const rewrite = useCallback(
     (text: string): string => rewriteLocalMarkdownLinks(text, path, resolveCwd(), allLocalFiles),
@@ -153,21 +180,28 @@ function attachMarkdownSurface(
   container.setAttribute(MARKDOWN_SURFACE_ATTR, '')
   prepareMarkdownAnchors(container)
 
-  /** The fragment this surface still owes the reader (taken once, then carried
+  /**
+   * The fragment this surface still owes the reader (taken once, then carried
    *  here until the heading actually renders — the content may arrive a beat
-   *  after the container does). */
-  let pending: string | null = path === undefined || path === '' ? null : takeMarkdownAnchor(sessionId, resolveCwd(), path)
+   *  after the container does).
+   */
+  let pending: string | null = path === undefined || path === ''
+    ? null
+    : takeMarkdownAnchor(sessionId, resolveCwd(), path)
   const applyPending = (): void => {
-    if (pending !== null && jumpToFragment(container, pending)) pending = null
+    if (pending !== null && jumpToFragment(container, pending))
+      pending = null
   }
   // After the commit that mounted this container: the host's layout effects
   // (the preview's remembered-scroll restore) run first, so this is the last
   // write to the scroller.
-  if (pending !== null) queueMicrotask(applyPending)
+  if (pending !== null)
+    queueMicrotask(applyPending)
 
   let scheduled: number | undefined
   const observer = new MutationObserver(() => {
-    if (scheduled !== undefined) return
+    if (scheduled !== undefined)
+      return
     // Coalesce a burst of mutations into one DOM pass: each pass walks the
     // whole preview, and diagram swapping / shiki settling emit many mutations.
     scheduled = window.setTimeout(() => {
@@ -180,7 +214,8 @@ function attachMarkdownSurface(
 
   return () => {
     observer.disconnect()
-    if (scheduled !== undefined) window.clearTimeout(scheduled)
+    if (scheduled !== undefined)
+      window.clearTimeout(scheduled)
     container.removeAttribute(MARKDOWN_SURFACE_ATTR)
   }
 }

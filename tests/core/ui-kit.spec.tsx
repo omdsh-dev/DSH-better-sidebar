@@ -1,3 +1,10 @@
+import type { ReactNode } from 'react'
+import type { Root } from 'react-dom/client'
+import type { GitStatusResult } from '../../src/client/shell/api.ts'
+import type { GitStatusView } from '../../src/client/ui/git-status.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The global UI kit and the shared git-status store.
  *
@@ -8,13 +15,9 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { setupReactAct } from '../test-utils.ts'
+import { invalidateGitStatus, statusOfXY, useGitStatus } from '../../src/client/ui/git-status.ts'
 import { ActionButton, Chip, ConfirmDialog, Dialog, DownloadLink, FileAttachmentChip, IconButton, Notice, SectionHeader, StatusBadge } from '../../src/client/ui/kit.tsx'
-import { invalidateGitStatus, statusOfXY, useGitStatus, type GitStatusView } from '../../src/client/ui/git-status.ts'
-import type { GitStatusResult } from '../../src/client/shell/api.ts'
+import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -22,15 +25,19 @@ beforeAll(() => {
   Object.defineProperty(window.navigator, 'language', { value: 'en-US', configurable: true })
 })
 
-const { gitStatus } = vi.hoisted(() => ({ gitStatus: vi.fn() }))
-vi.mock('../../src/client/shell/api.ts', () => ({ api: { gitStatus } }))
+const { gitStatus } = vi.hoisted(() => ({
+  gitStatus: vi.fn(),
+}))
+vi.mock('../../src/client/shell/api.ts', () => ({
+  api: { gitStatus },
+}))
 
 afterEach(() => {
   gitStatus.mockReset()
 })
 
 /** Mount one element and hand back its container plus an unmount. */
-async function mount(node: ReactNode): Promise<{ container: HTMLDivElement; unmount: () => Promise<void> }> {
+async function mount(node: ReactNode): Promise<{ container: HTMLDivElement, unmount: () => Promise<void> }> {
   const container = document.createElement('div')
   document.body.append(container)
   const root: Root = createRoot(container)
@@ -43,18 +50,38 @@ async function mount(node: ReactNode): Promise<{ container: HTMLDivElement; unmo
 
 describe('statusOfXY', () => {
   it('maps the worktree/index letter pairs to the shared tone vocabulary', () => {
-    expect(statusOfXY(' M')).toMatchObject({ letter: 'M', tone: 'modified', staged: false, unstaged: true })
-    expect(statusOfXY('M ')).toMatchObject({ letter: 'M', tone: 'modified', staged: true, unstaged: false })
+    expect(statusOfXY(' M')).toMatchObject({
+      letter: 'M',
+      tone: 'modified',
+      staged: false,
+      unstaged: true,
+    })
+    expect(statusOfXY('M ')).toMatchObject({
+      letter: 'M',
+      tone: 'modified',
+      staged: true,
+      unstaged: false,
+    })
     expect(statusOfXY('MM')).toMatchObject({ tone: 'modified', staged: true, unstaged: true })
     expect(statusOfXY('A ')).toMatchObject({ letter: 'A', tone: 'added' })
     expect(statusOfXY(' D')).toMatchObject({ letter: 'D', tone: 'deleted' })
     expect(statusOfXY('R ')).toMatchObject({ letter: 'R', tone: 'renamed' })
     expect(statusOfXY('C ')).toMatchObject({ letter: 'C', tone: 'copied' })
-    expect(statusOfXY('UU')).toMatchObject({ letter: 'U', tone: 'conflict', staged: true, unstaged: true })
+    expect(statusOfXY('UU')).toMatchObject({
+      letter: 'U',
+      tone: 'conflict',
+      staged: true,
+      unstaged: true,
+    })
   })
 
   it('reads untracked as its own tone and ignores clean/ignored rows', () => {
-    expect(statusOfXY('??')).toEqual({ letter: 'U', tone: 'untracked', staged: false, unstaged: true })
+    expect(statusOfXY('??')).toEqual({
+      letter: 'U',
+      tone: 'untracked',
+      staged: false,
+      unstaged: true,
+    })
     expect(statusOfXY('  ')).toBeUndefined()
     expect(statusOfXY('!!')).toBeUndefined()
   })
@@ -75,7 +102,7 @@ function snapshot(overrides: Partial<GitStatusResult> = {}): GitStatusResult {
 }
 
 /** A probe component exposing the hook's view to the test body. */
-function Probe(props: { scope: { sessionId: string; cwd?: string }; visible?: boolean; onView(view: GitStatusView): void }): ReactNode {
+function Probe(props: { scope: { sessionId: string, cwd?: string }, visible?: boolean, onView: (view: GitStatusView) => void }): ReactNode {
   const view = useGitStatus(props.scope, { visible: props.visible ?? true })
   props.onView(view)
   return createElement('span', null, String(view.snapshot?.entries.length ?? -1))
@@ -85,7 +112,10 @@ describe('useGitStatus', () => {
   it('fetches once per key and indexes paths and their ancestor directories', async () => {
     gitStatus.mockResolvedValue(snapshot())
     let view: GitStatusView | undefined
-    const { unmount } = await mount(createElement(Probe, { scope: { sessionId: 's1', cwd: '/ws' }, onView: (next) => { view = next } }))
+    const { unmount } = await mount(createElement(Probe, {
+      scope: { sessionId: 's1', cwd: '/ws' },
+      onView: (next) => { view = next },
+    }))
     expect(gitStatus).toHaveBeenCalledTimes(1)
     expect(view?.snapshot?.isRepo).toBe(true)
     expect(view?.statusOf('/ws/src/a.ts')?.tone).toBe('modified')
@@ -102,18 +132,28 @@ describe('useGitStatus', () => {
 
   it('stays unfetched while invisible and polls once visible again', async () => {
     gitStatus.mockResolvedValue(snapshot())
-    const { unmount } = await mount(createElement(Probe, { scope: { sessionId: 's2' }, visible: false, onView: () => {} }))
+    const { unmount } = await mount(createElement(Probe, {
+      scope: { sessionId: 's2' },
+      visible: false,
+      onView: () => {},
+    }))
     expect(gitStatus).not.toHaveBeenCalled()
     await unmount()
   })
 
   it('drops the snapshot when the last consumer leaves, so a remount re-reads', async () => {
     gitStatus.mockResolvedValue(snapshot())
-    const first = await mount(createElement(Probe, { scope: { sessionId: 's3' }, onView: () => {} }))
+    const first = await mount(createElement(Probe, {
+      scope: { sessionId: 's3' },
+      onView: () => {},
+    }))
     expect(gitStatus).toHaveBeenCalledTimes(1)
     await first.unmount()
     // A kept snapshot would let the store serve the old answer with no fetch.
-    const second = await mount(createElement(Probe, { scope: { sessionId: 's3' }, onView: () => {} }))
+    const second = await mount(createElement(Probe, {
+      scope: { sessionId: 's3' },
+      onView: () => {},
+    }))
     expect(gitStatus).toHaveBeenCalledTimes(2)
     await second.unmount()
   })
@@ -122,9 +162,16 @@ describe('useGitStatus', () => {
     let resolveFirst: ((value: GitStatusResult) => void) | undefined
     gitStatus
       .mockImplementationOnce(() => new Promise<GitStatusResult>((resolve) => { resolveFirst = resolve }))
-      .mockResolvedValue(snapshot({ entries: [{ path: 'src/b.ts', xy: ' M' }] }))
+      .mockResolvedValue(snapshot({
+        entries: [
+          { path: 'src/b.ts', xy: ' M' },
+        ],
+      }))
     let view: GitStatusView | undefined
-    const { unmount } = await mount(createElement(Probe, { scope: { sessionId: 's4' }, onView: (next) => { view = next } }))
+    const { unmount } = await mount(createElement(Probe, {
+      scope: { sessionId: 's4' },
+      onView: (next) => { view = next },
+    }))
     await act(async () => {
       view?.refresh()
       view?.refresh()
@@ -142,7 +189,10 @@ describe('useGitStatus', () => {
   it('surfaces a failed read as an error without inventing a status', async () => {
     gitStatus.mockRejectedValue(new Error('no git'))
     let view: GitStatusView | undefined
-    const { unmount } = await mount(createElement(Probe, { scope: { sessionId: 's5' }, onView: (next) => { view = next } }))
+    const { unmount } = await mount(createElement(Probe, {
+      scope: { sessionId: 's5' },
+      onView: (next) => { view = next },
+    }))
     expect(view?.error).toBe(true)
     expect(view?.snapshot).toBeNull()
     expect(view?.statusOf('/ws/a.ts')).toBeUndefined()
@@ -153,10 +203,13 @@ describe('useGitStatus', () => {
     gitStatus.mockResolvedValue(snapshot())
     let first: GitStatusView | undefined
     let second: GitStatusView | undefined
-    const { unmount } = await mount(createElement('div', null,
-      createElement(Probe, { scope: { sessionId: 's-shared', cwd: '/ws' }, onView: (view) => { first = view } }),
-      createElement(Probe, { scope: { sessionId: 's-shared', cwd: '/ws' }, onView: (view) => { second = view } }),
-    ))
+    const { unmount } = await mount(createElement('div', null, createElement(Probe, {
+      scope: { sessionId: 's-shared', cwd: '/ws' },
+      onView: (view) => { first = view },
+    }), createElement(Probe, {
+      scope: { sessionId: 's-shared', cwd: '/ws' },
+      onView: (view) => { second = view },
+    })))
     expect(gitStatus).toHaveBeenCalledTimes(1)
     expect(first?.statusOf('/ws/src/a.ts')?.letter).toBe('M')
     expect(second?.statusOf('/ws/src/a.ts')?.letter).toBe('M')
@@ -195,7 +248,12 @@ describe('useGitStatus', () => {
       onView: (next) => { view = next; published.push(next.snapshot) },
     }))
     const before = published[published.length - 1]
-    gitStatus.mockResolvedValue(snapshot({ entries: [{ path: 'src/a.ts', xy: ' M' }, { path: 'src/b.ts', xy: '??' }] }))
+    gitStatus.mockResolvedValue(snapshot({
+      entries: [
+        { path: 'src/a.ts', xy: ' M' },
+        { path: 'src/b.ts', xy: '??' },
+      ],
+    }))
     await act(async () => { view?.refresh(); await Promise.resolve(); await Promise.resolve() })
     expect(published[published.length - 1]).not.toBe(before)
     expect(view?.statusOf('/ws/src/b.ts')?.tone).toBe('untracked')
@@ -203,32 +261,50 @@ describe('useGitStatus', () => {
   })
 
   it('publishes metadata-only changes while sharing the unchanged file rows', async () => {
-    gitStatus.mockResolvedValue(snapshot({ upstream: 'origin/main', ahead: 0, behind: 0, detached: false }))
+    gitStatus.mockResolvedValue(snapshot({
+      upstream: 'origin/main',
+      ahead: 0,
+      behind: 0,
+      detached: false,
+    }))
     let view: GitStatusView | undefined
     const { unmount } = await mount(createElement(Probe, {
-      scope: { sessionId: 's-metadata' }, onView: (next) => { view = next },
+      scope: { sessionId: 's-metadata' },
+      onView: (next) => { view = next },
     }))
     try {
       const updates: Partial<GitStatusResult>[] = [
-        { upstream: 'origin/review' }, { ahead: 1 }, { behind: 2 }, { detached: true },
-        { operation: 'merge' }, { operation: 'rebase' }, { operation: undefined },
+        { upstream: 'origin/review' },
+        { ahead: 1 },
+        { behind: 2 },
+        { detached: true },
+        { operation: 'merge' },
+        { operation: 'rebase' },
+        { operation: undefined },
       ]
       for (const update of updates) {
         const before = view!.snapshot!
-        const next = { ...before, ...update }
+        const next = {
+          ...before,
+          ...update,
+        }
         gitStatus.mockResolvedValue(next)
         await act(async () => { view?.refresh(); await Promise.resolve(); await Promise.resolve() })
         expect(view!.snapshot).toBe(next)
         expect(view!.snapshot!.entries).toBe(before.entries)
       }
-    } finally {
+    }
+    finally {
       await unmount()
     }
   })
 
   it('invalidateGitStatus re-reads every live key of one session', async () => {
     gitStatus.mockResolvedValue(snapshot())
-    const { unmount } = await mount(createElement(Probe, { scope: { sessionId: 's6' }, onView: () => {} }))
+    const { unmount } = await mount(createElement(Probe, {
+      scope: { sessionId: 's6' },
+      onView: () => {},
+    }))
     expect(gitStatus).toHaveBeenCalledTimes(1)
     await act(async () => {
       invalidateGitStatus('s6')
@@ -240,9 +316,14 @@ describe('useGitStatus', () => {
 })
 
 describe('ui kit atoms', () => {
-  it('IconButton carries its accessible name, pressed state, size variants and disabled lock', async () => {
+  it('iconButton carries its accessible name, pressed state, size variants and disabled lock', async () => {
     const onClick = vi.fn()
-    const { container, unmount } = await mount(createElement(IconButton, { icon: createElement('i'), label: 'Refresh', active: true, onClick }))
+    const { container, unmount } = await mount(createElement(IconButton, {
+      icon: createElement('i'),
+      label: 'Refresh',
+      active: true,
+      onClick,
+    }))
     const button = container.querySelector('button')!
     expect(button.getAttribute('aria-label')).toBe('Refresh')
     expect(button.getAttribute('title')).toBe('Refresh')
@@ -252,17 +333,25 @@ describe('ui kit atoms', () => {
     expect(onClick).toHaveBeenCalledTimes(1)
     await unmount()
 
-    const xs = await mount(createElement(IconButton, { icon: createElement('i'), label: 'Remove', size: 'xs', onClick }))
+    const xs = await mount(createElement(IconButton, {
+      icon: createElement('i'),
+      label: 'Remove',
+      size: 'xs',
+      onClick,
+    }))
     const xsBtn = xs.container.querySelector('button')!
     expect(xsBtn.dataset.size).toBe('xs')
     expect(xsBtn.className).toContain('iconButtonXs')
     await xs.unmount()
   })
 
-  it('ActionButton supports variant="link" and size="xs" without dropping click semantics', async () => {
+  it('actionButton supports variant="link" and size="xs" without dropping click semantics', async () => {
     const onClick = vi.fn()
     const { container, unmount } = await mount(createElement(ActionButton, {
-      variant: 'link', size: 'xs', onClick, children: 'Open details',
+      variant: 'link',
+      size: 'xs',
+      onClick,
+      children: 'Open details',
     }))
     const button = container.querySelector('button')!
     expect(button.dataset.variant).toBe('link')
@@ -274,7 +363,7 @@ describe('ui kit atoms', () => {
     await unmount()
   })
 
-  it('Dialog applies size presets and renders optional header, description and footer', async () => {
+  it('dialog applies size presets and renders optional header, description and footer', async () => {
     const onClose = vi.fn()
     const { unmount } = await mount(createElement(Dialog, {
       open: true,
@@ -293,22 +382,29 @@ describe('ui kit atoms', () => {
     expect(dialog.querySelector('[data-slot="header"]')?.textContent).toBe('Banner')
     expect(dialog.querySelector('[data-slot="body"]')?.textContent).toBe('Body')
     expect(dialog.textContent).toContain('Configure options')
-    const done = [...dialog.querySelectorAll('button')].find(btn => btn.textContent === 'Done')!
+    const done = [
+      ...dialog.querySelectorAll('button'),
+    ].find(btn => btn.textContent === 'Done')!
     await act(async () => { done.click() })
     expect(onClose).toHaveBeenCalledTimes(1)
     await unmount()
   })
 
-  it('Chip shows its count and reflects selection', async () => {
+  it('chip shows its count and reflects selection', async () => {
     const onClick = vi.fn()
-    const { container, unmount } = await mount(createElement(Chip, { active: true, count: 3, onClick, children: 'Write' }))
+    const { container, unmount } = await mount(createElement(Chip, {
+      active: true,
+      count: 3,
+      onClick,
+      children: 'Write',
+    }))
     const chip = container.querySelector('button')!
     expect(chip.textContent).toBe('Write3')
     expect(chip.getAttribute('data-active')).toBe('true')
     await unmount()
   })
 
-  it('SectionHeader renders label, count and its one action slot', async () => {
+  it('sectionHeader renders label, count and its one action slot', async () => {
     const { container, unmount } = await mount(
       createElement(SectionHeader, {
         label: 'Staged',
@@ -324,7 +420,7 @@ describe('ui kit atoms', () => {
     await unmount()
   })
 
-  it('Notice renders one line per kind and announces errors', async () => {
+  it('notice renders one line per kind and announces errors', async () => {
     const { container, unmount } = await mount(createElement(Notice, { kind: 'error', children: 'boom' }))
     const node = container.querySelector('[data-kind="error"]')!
     expect(node.getAttribute('role')).toBe('alert')
@@ -332,7 +428,7 @@ describe('ui kit atoms', () => {
     await unmount()
   })
 
-  it('Notice loading uses the shared indicator and announces its label once', async () => {
+  it('notice loading uses the shared indicator and announces its label once', async () => {
     const { container, unmount } = await mount(createElement(Notice, { kind: 'loading', children: 'Loading resources' }))
     const node = container.querySelector('[data-loading-indicator]')!
     expect(node.getAttribute('role')).toBe('status')
@@ -342,7 +438,7 @@ describe('ui kit atoms', () => {
     await unmount()
   })
 
-  it('StatusBadge exposes the tone as data for the sheet', async () => {
+  it('statusBadge exposes the tone as data for the sheet', async () => {
     const { container, unmount } = await mount(createElement(StatusBadge, { tone: 'untracked', title: 'Untracked', children: 'U' }))
     const badge = container.querySelector('[data-tone="untracked"]')!
     expect(badge.getAttribute('title')).toBe('Untracked')
@@ -353,8 +449,15 @@ describe('ui kit atoms', () => {
     const onClose = vi.fn()
     const onConfirm = vi.fn()
     const { unmount } = await mount(createElement(ConfirmDialog, {
-      open: true, title: 'Delete?', description: 'gone forever', confirmLabel: 'Delete', cancelLabel: 'Cancel',
-      busy: true, danger: true, onConfirm, onClose,
+      open: true,
+      title: 'Delete?',
+      description: 'gone forever',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      busy: true,
+      danger: true,
+      onConfirm,
+      onClose,
     }))
     await act(async () => {
       for (const button of document.querySelectorAll('button')) button.click()
@@ -367,14 +470,22 @@ describe('ui kit atoms', () => {
     await unmount()
   })
 
-  it('ConfirmDialog routes both actions', async () => {
+  it('confirmDialog routes both actions', async () => {
     const onConfirm = vi.fn()
     const onClose = vi.fn()
     const { unmount } = await mount(createElement(ConfirmDialog, {
-      open: true, title: 'Delete?', description: 'gone forever', confirmLabel: 'Delete', cancelLabel: 'Cancel',
-      danger: true, onConfirm, onClose,
+      open: true,
+      title: 'Delete?',
+      description: 'gone forever',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+      danger: true,
+      onConfirm,
+      onClose,
     }))
-    const buttons = [...document.querySelectorAll('button')]
+    const buttons = [
+      ...document.querySelectorAll('button'),
+    ]
     const confirm = buttons.find(button => button.textContent === 'Delete')
     const cancel = buttons.find(button => button.textContent === 'Cancel')
     expect(confirm).toBeDefined()
@@ -387,7 +498,7 @@ describe('ui kit atoms', () => {
   })
 })
 
-describe('DownloadLink', () => {
+describe('downloadLink', () => {
   it('is a real anchor that downloads instead of navigating in place', async () => {
     const { container, unmount } = await mount(createElement(DownloadLink, { href: '/sidebar/file?path=a.bin', children: 'Download' }))
     const link = container.querySelector('a')
@@ -405,10 +516,12 @@ describe('DownloadLink', () => {
   })
 })
 
-describe('FileAttachmentChip', () => {
+describe('fileAttachmentChip', () => {
   it('renders a static file card with the host glyph, name and size — never a control', async () => {
     const { container, unmount } = await mount(createElement(FileAttachmentChip, {
-      name: 'report.pdf', size: '1.2 MB', title: '/tmp/report.pdf',
+      name: 'report.pdf',
+      size: '1.2 MB',
+      title: '/tmp/report.pdf',
     }))
     const chip = container.querySelector<HTMLElement>('[class*="fileChip"]')!
     expect(chip.tagName).toBe('SPAN')
@@ -422,7 +535,8 @@ describe('FileAttachmentChip', () => {
 
   it('marks an unavailable attachment without dropping its identity', async () => {
     const { container, unmount } = await mount(createElement(FileAttachmentChip, {
-      name: 'gone.png', unavailable: true,
+      name: 'gone.png',
+      unavailable: true,
     }))
     const chip = container.querySelector<HTMLElement>('[class*="fileChip"]')!
     expect(chip.dataset.unavailable).toBe('true')

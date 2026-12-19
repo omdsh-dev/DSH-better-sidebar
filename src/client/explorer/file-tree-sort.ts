@@ -35,9 +35,12 @@ export const DEFAULT_FILE_TREE_SORT: FileTreeSort = { key: 'name', dirsFirst: tr
  * hidden file's marker, not an extension, so `.gitignore` has none).
  */
 export function typeOf(name: string, isDir: boolean): string {
-  if (isDir) return ''
+  if (isDir)
+    return ''
   const at = name.lastIndexOf('.')
-  return at <= 0 ? '' : name.slice(at + 1).toLowerCase()
+  return at <= 0
+    ? ''
+    : name.slice(at + 1).toLowerCase()
 }
 
 /**
@@ -69,24 +72,41 @@ function compareName(a: { name: string }, b: { name: string }): number {
       const sb = lb.slice(j, je)
       const va = BigInt(sa)
       const vb = BigInt(sb)
-      if (va !== vb) return va < vb ? -1 : 1
+      if (va !== vb) {
+        return va < vb
+          ? -1
+          : 1
+      }
       let za = 0
       let zb = 0
       while (sa.charCodeAt(za) === 48) za++
       while (sb.charCodeAt(zb) === 48) zb++
-      if (za !== zb) return za < zb ? -1 : 1
+      if (za !== zb) {
+        return za < zb
+          ? -1
+          : 1
+      }
       i = ie
       j = je
       continue
     }
-    if (ca !== cb) return ca < cb ? -1 : 1
+    if (ca !== cb) {
+      return ca < cb
+        ? -1
+        : 1
+    }
     i++
     j++
   }
-  if (i < la.length) return 1
-  if (j < lb.length) return -1
-  if (na === nb) return 0
-  return na < nb ? -1 : 1
+  if (i < la.length)
+    return 1
+  if (j < lb.length)
+    return -1
+  if (na === nb)
+    return 0
+  return na < nb
+    ? -1
+    : 1
 }
 
 /**
@@ -100,16 +120,24 @@ function compareName(a: { name: string }, b: { name: string }): number {
  * @param sort - the caller's choice (key + folders-first switch).
  * @returns a new array; the rows themselves are the same objects.
  */
-export function sortEntries<T extends { name: string; isDir: boolean }>(
+export function sortEntries<T extends { name: string, isDir: boolean }>(
   entries: readonly T[],
   sort: FileTreeSort,
 ): T[] {
   return [...entries].sort((a, b) => {
-    if (sort.dirsFirst && a.isDir !== b.isDir) return a.isDir ? -1 : 1
+    if (sort.dirsFirst && a.isDir !== b.isDir) {
+      return a.isDir
+        ? -1
+        : 1
+    }
     if (sort.key === 'type') {
       const ta = typeOf(a.name, a.isDir)
       const tb = typeOf(b.name, b.isDir)
-      if (ta !== tb) return ta < tb ? -1 : 1
+      if (ta !== tb) {
+        return ta < tb
+          ? -1
+          : 1
+      }
     }
     return compareName(a, b)
   })

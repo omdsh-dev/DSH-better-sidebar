@@ -1,3 +1,6 @@
+import type { NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The start-page Side chat card against the official plugin states:
@@ -8,14 +11,11 @@
  * - fork failures show a notice classified by the error cause.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { NativeGuide } from '../../src/client/native/Guide.tsx'
-import type { NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
-import { OFFICIAL_SIDECHAT_PLUGIN_ID } from '../../src/client/sidechat/SidechatOfficial.tsx'
+import { t } from '../../src/client/locales/index.ts'
+import { NativeGuide } from '../../src/client/native/guide.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import { t } from '../../src/client/locales/index.ts'
+import { OFFICIAL_SIDECHAT_PLUGIN_ID } from '../../src/client/sidechat/sidechat-official.tsx'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -31,7 +31,9 @@ function card(key: string, kind: string, descriptorId?: string): NativeGuideEntr
     entryId: key,
     kind,
     title: () => key,
-    ...(descriptorId === undefined ? {} : { descriptorId }),
+    ...(descriptorId === undefined
+      ? {}
+      : { descriptorId }),
   }
 }
 
@@ -47,8 +49,8 @@ function guideContext(options: {
 }) {
   const calls = {
     fork: [] as unknown[],
-    open: [] as Array<{ sessionId: string; address: string; options?: unknown }>,
-    openTab: [] as Array<{ kind: string; options?: unknown }>,
+    open: [] as Array<{ sessionId: string, address: string, options?: unknown }>,
+    openTab: [] as Array<{ kind: string, options?: unknown }>,
     close: 0,
   }
   const remote = options.remote === false
@@ -56,25 +58,49 @@ function guideContext(options: {
     : {
         fork: (request: { sessionId: string }) => {
           calls.fork.push(request)
-          return (options.fork ?? (async () => ({ ok: true, value: { sessionId: 'child-1' } })))(request)
+          return (options.fork ?? (async () => ({
+            ok: true,
+            value: { sessionId: 'child-1' },
+          })))(request)
         },
       }
   const ctx = {
     get(key: string) {
-      if (key === 'remote.sidechat') return remote
+      if (key === 'remote.sidechat')
+        return remote
       if (key === 'sidebarRightTabs') {
-        return { get: (kind: string) => (kind === 'sidechat' && options.official !== undefined ? { id: options.official } : undefined) }
+        return {
+          get: (kind: string) => (kind === 'sidechat' && options.official !== undefined
+            ? { id: options.official }
+            : undefined),
+        }
       }
-      if (key === 'sessions') return { list: { getSnapshot: () => ({ byId: {} }) } }
+      if (key === 'sessions') {
+        return {
+          list: {
+            getSnapshot: () => ({ byId: {} }),
+          },
+        }
+      }
       if (key === 'sidebarRight') {
         return {
-          mounted: { getSnapshot: () => 'main-1' },
+          mounted: {
+            getSnapshot: () => 'main-1',
+          },
           openResourceIn: (sessionId: string, address: string, openOptions?: unknown) => {
             calls.open.push({ sessionId, address, options: openOptions })
           },
         }
       }
-      if (key === 'conversation') return { input: { for: () => ({ setDraft: () => {} }) } }
+      if (key === 'conversation') {
+        return {
+          input: {
+            for: () => ({
+              setDraft: () => {},
+            }),
+          },
+        }
+      }
       return undefined
     },
   }
@@ -93,16 +119,21 @@ function renderGuide(h: ReturnType<typeof guideContext>, catalogEntries: readonl
     close: () => { h.calls.close += 1 },
   }
   return renderRoot(createElement(NativeGuide, {
-    catalog: { getSnapshot: () => catalogEntries, subscribe: () => () => {} },
+    catalog: {
+      getSnapshot: () => catalogEntries,
+      subscribe: () => () => {},
+    },
     store,
     service,
     ctx: h.ctx,
     sessionId: 'main-1',
-    useTabInfo: () => ({ tab: { actions } }),
+    useTabInfo: () => ({
+      tab: { actions },
+    }),
   }))
 }
 
-describe('NativeGuide Side chat card', () => {
+describe('nativeGuide Side chat card', () => {
   it('hides the host duplicate card only when the compatible plugin is ready', () => {
     const ready = guideContext({ official: OFFICIAL_SIDECHAT_PLUGIN_ID })
     const readyMounted = renderGuide(ready)
@@ -123,7 +154,12 @@ describe('NativeGuide Side chat card', () => {
     const button = mounted.container.querySelector('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"] button') as HTMLButtonElement | null
     expect(button).not.toBeNull()
     act(() => { button!.click() })
-    expect(h.calls.openTab).toEqual([{ kind: 'dsh-better-sidebar:sidechat', options: { replaceTab: true } }])
+    expect(h.calls.openTab).toEqual([
+      {
+        kind: 'dsh-better-sidebar:sidechat',
+        options: { replaceTab: true },
+      },
+    ])
     expect(h.calls.close).toBe(1)
     expect(h.calls.fork).toHaveLength(0)
     expect(mounted.container.querySelector('[data-better-sidechat-fork-notice]')).toBeNull()
@@ -139,7 +175,10 @@ describe('NativeGuide Side chat card', () => {
     try {
       const h = guideContext({
         official: OFFICIAL_SIDECHAT_PLUGIN_ID,
-        fork: async () => ({ ok: false, error: { code: message } }),
+        fork: async () => ({
+          ok: false,
+          error: { code: message },
+        }),
       })
       const mounted = renderGuide(h)
       const button = mounted.container.querySelector('[data-sidebar-right-guide-entry="dsh-better-sidebar:sidechat"] button') as HTMLButtonElement | null
@@ -154,7 +193,8 @@ describe('NativeGuide Side chat card', () => {
       expect(notice?.getAttribute('data-better-sidechat-fork-notice')).toBe(key)
       expect(notice?.textContent).toBe(t(key))
       mounted.unmount()
-    } finally {
+    }
+    finally {
       errorSpy.mockRestore()
     }
   })

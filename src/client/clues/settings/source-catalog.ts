@@ -1,3 +1,4 @@
+import type { PluginEntry } from '../../shell/plugins-shared.ts'
 /**
  * S8 source-plugin catalogue — the data behind "Add source plugin".
  *
@@ -32,7 +33,6 @@
  * are product copy, not identifiers.
  */
 import { t } from '../../locales/index.ts'
-import type { PluginEntry } from '../../shell/plugins-shared.ts'
 
 /** One curated source-plugin entry (same shape as the tab/viewer catalogs). */
 export interface ClueSourceCatalogEntry extends PluginEntry {

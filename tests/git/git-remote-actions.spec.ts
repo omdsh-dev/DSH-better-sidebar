@@ -13,14 +13,14 @@
  * The route is mounted exactly as the plugin mounts it (see smoke.spec.ts).
  */
 
-import { describe, expect, it } from 'vitest'
+import type { GitStatusResult } from '../../src/host/git/git.ts'
+import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
 import { apply } from '../../src/index.ts'
-import type { SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
-import type { GitStatusResult } from '../../src/host/git/git.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** Fixture commit identity, confined to this process: no git config is touched. */
@@ -33,11 +33,22 @@ const FIXTURE_IDENTITY = {
 
 /** Run one git command (throws on a non-zero exit). */
 function gitRun(cwd: string, args: string[]): string {
-  const result = spawnSync('git', ['-C', cwd, '--no-pager', '-c', 'color.ui=false', ...args], {
+  const result = spawnSync('git', [
+    '-C',
+    cwd,
+    '--no-pager',
+    '-c',
+    'color.ui=false',
+    ...args,
+  ], {
     encoding: 'utf8',
-    env: { ...process.env, ...FIXTURE_IDENTITY },
+    env: {
+      ...process.env,
+      ...FIXTURE_IDENTITY,
+    },
   })
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args[0] ?? ''} exited with ${String(result.status)}`)
+  if (result.status !== 0)
+    throw new Error(result.stderr || `git ${args[0] ?? ''} exited with ${String(result.status)}`)
   return result.stdout
 }
 
@@ -92,17 +103,32 @@ function makeRemoteFixture(): RemoteFixture {
 function mount(): { route: SidebarWebRoute } {
   const routes: SidebarWebRoute[] = []
   const ctx = {
-    connection: { admit: () => ({ peer: null }) },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
     webServer: {
       register: (route: SidebarWebRoute) => { routes.push(route); return () => {} },
       registerUpgrade: (_route: SidebarWebUpgradeRoute) => () => {},
     },
-    sessions: { get: (_id: string) => ({ header: {}, snapshotEvents: () => [] }) },
-    tools: { register: () => () => {} },
+    sessions: {
+      get: (_id: string) => ({
+        header: {},
+        snapshotEvents: () => [],
+      }),
+    },
+    tools: {
+      register: () => () => {},
+    },
     // The vendored cordis runs registration effects immediately.
     effect: (fn: () => void | (() => void)) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('connection.authentication')) {
+        callback({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -110,14 +136,15 @@ function mount(): { route: SidebarWebRoute } {
   }
   apply(ctx as never)
   const route = routes.find(entry => entry.path === '/sidebar/api')
-  if (route === undefined) throw new Error('the /sidebar/api route was not registered')
+  if (route === undefined)
+    throw new Error('the /sidebar/api route was not registered')
   return { route }
 }
 interface Invoked<T> {
   ok: boolean
   status: number
   value?: T
-  error?: { code?: string; message: string }
+  error?: { code?: string, message: string }
 }
 
 async function invoke<T = unknown>(route: SidebarWebRoute, method: string, payload: unknown): Promise<Invoked<T>> {
@@ -126,7 +153,7 @@ async function invoke<T = unknown>(route: SidebarWebRoute, method: string, paylo
     method: 'POST',
     url: `/sidebar/api/${method}`,
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () { yield body },
+    async* [Symbol.asyncIterator]() { yield body },
   } as never
   const out = { status: 200, body: '' }
   const res = {
@@ -134,7 +161,10 @@ async function invoke<T = unknown>(route: SidebarWebRoute, method: string, paylo
     end: (chunk: unknown) => { out.body += String(chunk ?? '') },
   } as never
   await route.handler(req, res)
-  return { ...JSON.parse(out.body) as Invoked<T>, status: out.status }
+  return {
+    ...JSON.parse(out.body) as Invoked<T>,
+    status: out.status,
+  }
 }
 
 describe('git remote routes (real repository + bare origin)', () => {
@@ -149,17 +179,30 @@ describe('git remote routes (real repository + bare origin)', () => {
       const { route } = mount()
       const scope = { sessionId: 's-push', cwd: fixture.work }
       expect(await invoke<GitStatusResult>(route, 'git.status', scope)).toMatchObject({
-        ok: true, value: { branch: 'main', upstream: 'origin/main', ahead: 1, behind: 0, detached: false, entries: [] },
+        ok: true,
+        value: {
+          branch: 'main',
+          upstream: 'origin/main',
+          ahead: 1,
+          behind: 0,
+          detached: false,
+          entries: [],
+        },
       })
       const result = await invoke(route, 'git.push', scope)
 
-      expect(result).toMatchObject({ ok: true, value: { ok: true } })
+      expect(result).toMatchObject({
+        ok: true,
+        value: { ok: true },
+      })
       // The remote actually moved — the route ran a real `git push`.
       expect(gitRun(fixture.origin, ['rev-parse', 'main']).trim()).toBe(local)
       expect(await invoke<GitStatusResult>(route, 'git.status', scope)).toMatchObject({
-        ok: true, value: { upstream: 'origin/main', ahead: 0, behind: 0 },
+        ok: true,
+        value: { upstream: 'origin/main', ahead: 0, behind: 0 },
       })
-    } finally {
+    }
+    finally {
       removeTree(fixture.scratch)
     }
   })
@@ -170,7 +213,10 @@ describe('git remote routes (real repository + bare origin)', () => {
       const { route } = mount()
       const scope = { sessionId: 's-noup', cwd: dir }
       const snapshot = await invoke<GitStatusResult>(route, 'git.status', scope)
-      expect(snapshot).toMatchObject({ ok: true, value: { branch: 'main', detached: false } })
+      expect(snapshot).toMatchObject({
+        ok: true,
+        value: { branch: 'main', detached: false },
+      })
       expect(snapshot.value?.upstream).toBeUndefined()
       expect(snapshot.value?.ahead).toBeUndefined()
       expect(snapshot.value?.behind).toBeUndefined()
@@ -181,7 +227,8 @@ describe('git remote routes (real repository + bare origin)', () => {
       expect(result.ok).toBe(false)
       expect(result.error?.code).toBe('git-error')
       expect(result.error?.message ?? '').not.toBe('')
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -198,16 +245,22 @@ describe('git remote routes (real repository + bare origin)', () => {
       const { route } = mount()
       const scope = { sessionId: 's-pull', cwd: fixture.work }
       expect(await invoke<GitStatusResult>(route, 'git.status', scope)).toMatchObject({
-        ok: true, value: { upstream: 'origin/main', ahead: 0, behind: 1 },
+        ok: true,
+        value: { upstream: 'origin/main', ahead: 0, behind: 1 },
       })
       const pulled = await invoke(route, 'git.pull', scope)
 
-      expect(pulled).toMatchObject({ ok: true, value: { ok: true } })
+      expect(pulled).toMatchObject({
+        ok: true,
+        value: { ok: true },
+      })
       expect(readFileSync(join(fixture.work, 'b.txt'), 'utf8')).toBe('from peer\n')
       expect(await invoke<GitStatusResult>(route, 'git.status', scope)).toMatchObject({
-        ok: true, value: { upstream: 'origin/main', ahead: 0, behind: 0 },
+        ok: true,
+        value: { upstream: 'origin/main', ahead: 0, behind: 0 },
       })
-    } finally {
+    }
+    finally {
       removeTree(fixture.scratch)
     }
   })
@@ -226,13 +279,25 @@ describe('git remote routes (real repository + bare origin)', () => {
 
       // Track a non-default remote branch: the snapshot must report the real
       // upstream, not a guessed origin/<local-branch>.
-      gitRun(fixture.peer, ['push', '-q', 'origin', 'main:review/topic'])
+      gitRun(fixture.peer, [
+        'push',
+        '-q',
+        'origin',
+        'main:review/topic',
+      ])
       gitRun(fixture.work, ['fetch', '-q', 'origin'])
       gitRun(fixture.work, ['branch', '--set-upstream-to=origin/review/topic', 'main'])
       const { route } = mount()
       const scope = { sessionId: 's-pull', cwd: fixture.work }
       expect(await invoke<GitStatusResult>(route, 'git.status', scope)).toMatchObject({
-        ok: true, value: { branch: 'main', upstream: 'origin/review/topic', ahead: 1, behind: 1, entries: [] },
+        ok: true,
+        value: {
+          branch: 'main',
+          upstream: 'origin/review/topic',
+          ahead: 1,
+          behind: 1,
+          entries: [],
+        },
       })
       const diverged = await invoke(route, 'git.pull', scope)
 
@@ -244,9 +309,13 @@ describe('git remote routes (real repository + bare origin)', () => {
       expect(gitRun(fixture.work, ['status', '--porcelain'])).toBe('')
       expect(() => readFileSync(join(fixture.work, '.git', 'MERGE_HEAD'), 'utf8')).toThrow()
       const after = await invoke<GitStatusResult>(route, 'git.status', scope)
-      expect(after).toMatchObject({ ok: true, value: { upstream: 'origin/review/topic', ahead: 1, behind: 1 } })
+      expect(after).toMatchObject({
+        ok: true,
+        value: { upstream: 'origin/review/topic', ahead: 1, behind: 1 },
+      })
       expect(after.value?.operation).toBeUndefined()
-    } finally {
+    }
+    finally {
       removeTree(fixture.scratch)
     }
   })
@@ -261,28 +330,34 @@ describe('git remote routes (real repository + bare origin)', () => {
         root: string
         name: string
         kind: string
-        head?: { type: string; name: string; hash: string }
+        head?: { type: string, name: string, hash: string }
         upstream?: string
         hasRemotes: boolean
       }>>(route, 'git.repositories', scope)
       expect(listed).toMatchObject({
         ok: true,
-        value: [{
-          name: 'work',
-          kind: 'repository',
-          head: { type: 'branch', name: 'topic' },
-          hasRemotes: true,
-        }],
+        value: [
+          {
+            name: 'work',
+            kind: 'repository',
+            head: { type: 'branch', name: 'topic' },
+            hasRemotes: true,
+          },
+        ],
       })
       expect(listed.value?.[0]?.upstream).toBeUndefined()
 
       const published = await invoke(route, 'git.publish', scope)
-      expect(published).toMatchObject({ ok: true, value: { ok: true } })
+      expect(published).toMatchObject({
+        ok: true,
+        value: { ok: true },
+      })
       expect(gitRun(fixture.origin, ['rev-parse', 'refs/heads/topic']).trim())
         .toBe(gitRun(fixture.work, ['rev-parse', 'HEAD']).trim())
-      const after = await invoke<Array<{ upstream?: string; ahead?: number; behind?: number }>>(route, 'git.repositories', scope)
+      const after = await invoke<Array<{ upstream?: string, ahead?: number, behind?: number }>>(route, 'git.repositories', scope)
       expect(after.value?.[0]).toMatchObject({ upstream: 'origin/topic', ahead: 0, behind: 0 })
-    } finally {
+    }
+    finally {
       removeTree(fixture.scratch)
     }
   })

@@ -1,3 +1,4 @@
+import type { ClueWindowSurface, SidebarPrefs, TimelineFoldLevel } from '../../shared/prefs-shared.ts'
 /**
  * Client-side read of the user-facing "Side card" preferences. The host owns
  * the namespace through the settings seam (in-process); the DSH settings RPC
@@ -12,45 +13,47 @@ import type { api } from './api.ts'
 import {
   CLUE_PREFS_ID,
   CLUE_WINDOW_SURFACE_SETTING,
+
   EXPLORER_EXCLUDE_DEFAULTS,
-  SIDEBAR_PREFS_DEFAULTS,
-  TIMELINE_FOLD_LEVEL_SETTING,
-  TIMELINE_PREFS_ID,
-  TIMELINE_TAKEOVER_SETTING,
   isCluePacksMentionEnabled,
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
   parseClueWindowSurface,
   parseTimelineFoldLevel,
   parseTimelineTakeover,
-  type ClueWindowSurface,
-  type SidebarPrefs,
-  type TimelineFoldLevel,
+  SIDEBAR_PREFS_DEFAULTS,
+
+  TIMELINE_FOLD_LEVEL_SETTING,
+  TIMELINE_PREFS_ID,
+  TIMELINE_TAKEOVER_SETTING,
+
 } from '../../shared/prefs-shared.ts'
 
 export {
   CLUE_PREFS_ID,
   CLUE_WINDOW_SURFACE_SETTING,
   EXPLORER_EXCLUDE_DEFAULTS,
-  SIDEBAR_PREFS_DEFAULTS,
   isCluePacksMentionEnabled,
   isClueSourceEnabled,
   isClueSourceMentionEnabled,
   parseClueWindowSurface,
+  SIDEBAR_PREFS_DEFAULTS,
 }
 export type { ClueWindowSurface, SidebarPrefs }
 
 /** The settings wire face the preferences need (a subset of the plugin api). */
 export type SidebarSettingsClient = Pick<typeof api, 'settingsGet' | 'settingsUpdate'>
 
-/** Validate one raw resolved value into {@link SidebarPrefs}. Used for the
+/**
+ * Validate one raw resolved value into {@link SidebarPrefs}. Used for the
  * settings.get payload AND the settings.update response (both carry the
  * layered resolved value); any malformed field falls back to its default.
  * @param value - the raw resolved section from the settings wire.
  * @returns validated prefs (always well-formed).
  */
 export function parsePrefs(value: unknown): SidebarPrefs {
-  if (value === null || typeof value !== 'object') return { ...SIDEBAR_PREFS_DEFAULTS }
+  if (value === null || typeof value !== 'object')
+    return { ...SIDEBAR_PREFS_DEFAULTS }
   const record = value as Record<string, unknown>
   // The result is built from DECLARED fields only, so a key this release no
   // longer has — the retired title-bar compatibility set (`titleBarScheme` /
@@ -130,18 +133,23 @@ export function parsePrefs(value: unknown): SidebarPrefs {
 
 /** One positive safe integer, or the fallback (row counts are 1-based). */
 function positiveIntegerOf(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 ? value : fallback
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
+    ? value
+    : fallback
 }
 
 /** A trimmed, de-duplicated string list preserving first-seen order. */
 function uniqueStringListOf(value: unknown): string[] {
-  if (!Array.isArray(value)) return []
+  if (!Array.isArray(value))
+    return []
   const out: string[] = []
   const seen = new Set<string>()
   for (const item of value) {
-    if (typeof item !== 'string') continue
+    if (typeof item !== 'string')
+      continue
     const trimmed = item.trim()
-    if (trimmed === '' || seen.has(trimmed)) continue
+    if (trimmed === '' || seen.has(trimmed))
+      continue
     seen.add(trimmed)
     out.push(trimmed)
   }
@@ -158,7 +166,8 @@ function uniqueStringListOf(value: unknown): string[] {
  * value reaches the view as the default instead of as an unknown gesture.
  */
 function pluginSettingsMapOf(value: unknown): Record<string, Record<string, unknown>> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return {}
   const out: Record<string, Record<string, unknown>> = {}
   for (const [id, blob] of Object.entries(value as Record<string, unknown>)) {
     if (blob !== null && typeof blob === 'object' && !Array.isArray(blob)) {
@@ -212,12 +221,15 @@ export function timelineFoldLevelOf(prefs: SidebarPrefs): TimelineFoldLevel {
  * client's second line.
  */
 function stringArrayOf(value: unknown): string[] {
-  if (!Array.isArray(value)) return [...EXPLORER_EXCLUDE_DEFAULTS]
+  if (!Array.isArray(value))
+    return [...EXPLORER_EXCLUDE_DEFAULTS]
   const out: string[] = []
   for (const item of value) {
-    if (typeof item !== 'string') continue
+    if (typeof item !== 'string')
+      continue
     const trimmed = item.trim()
-    if (trimmed !== '') out.push(trimmed)
+    if (trimmed !== '')
+      out.push(trimmed)
   }
   return out
 }
@@ -228,10 +240,12 @@ function stringArrayOf(value: unknown): string[] {
  * drops the entry — an absent key means the feature stays enabled.
  */
 function booleanMapOf(value: unknown): Record<string, boolean> {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return {}
   const out: Record<string, boolean> = {}
   for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof item === 'boolean') out[key] = item
+    if (typeof item === 'boolean')
+      out[key] = item
   }
   return out
 }
@@ -246,7 +260,8 @@ export async function loadPrefs(settings: SidebarSettingsClient): Promise<Sideba
   try {
     const view = await settings.settingsGet()
     return parsePrefs(view.value)
-  } catch {
+  }
+  catch {
     // Transport/fence rejection or a malformed response: keep the defaults.
     return { ...SIDEBAR_PREFS_DEFAULTS }
   }
@@ -266,16 +281,19 @@ export async function loadExternalDisable(settings: SidebarSettingsClient): Prom
   try {
     const view = await settings.settingsGet()
     return view.externalDisable === true
-  } catch {
+  }
+  catch {
     return false
   }
 }
 
-/** The boot decision both the prefs and the external-disable flag need:
+/**
+ * The boot decision both the prefs and the external-disable flag need:
  *  ONE settings fetch answers both (the boot path used to await
  *  {@link loadPrefs} and {@link loadExternalDisable} serially — two round
  *  trips of the same document before the first paint, and the second had no
- *  timeout, so a stalled wire could keep the sidebar unmounted forever). */
+ *  timeout, so a stalled wire could keep the sidebar unmounted forever).
+ */
 export interface BootDecision {
   prefs: SidebarPrefs
   suspended: boolean
@@ -284,15 +302,24 @@ export interface BootDecision {
 export async function loadBootDecision(settings: SidebarSettingsClient): Promise<BootDecision> {
   try {
     const view = await settings.settingsGet()
-    return { prefs: parsePrefs(view.value), suspended: view.externalDisable === true }
-  } catch {
-    return { prefs: { ...SIDEBAR_PREFS_DEFAULTS }, suspended: false }
+    return {
+      prefs: parsePrefs(view.value),
+      suspended: view.externalDisable === true,
+    }
+  }
+  catch {
+    return {
+      prefs: { ...SIDEBAR_PREFS_DEFAULTS },
+      suspended: false,
+    }
   }
 }
 
-/** The first-paint budget for the boot settings read. A cold start or a slow
+/**
+ * The first-paint budget for the boot settings read. A cold start or a slow
  *  host / LAN can push the route past this; the sidebar still mounts on the
- *  defaults, and {@link awaitBootDecision} adopts the eventual answer. */
+ *  defaults, and {@link awaitBootDecision} adopts the eventual answer.
+ */
 const BOOT_DECISION_TIMEOUT_MS = 2000
 
 /**
@@ -321,11 +348,12 @@ export async function awaitBootDecision(
   const read = loadBootDecision(settings)
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs)
+    timer = setTimeout(resolve, timeoutMs, null)
   })
   const decision = await Promise.race([read, timeout])
   clearTimeout(timer)
-  if (decision !== null) return decision
+  if (decision !== null)
+    return decision
   // The budget expired: the caller mounts on the defaults now, and this
   // continuation adopts the same read's answer when it lands. No catch —
   // loadBootDecision cannot reject.

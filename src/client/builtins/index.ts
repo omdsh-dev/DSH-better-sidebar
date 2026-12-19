@@ -7,10 +7,10 @@
  * HMR-safe).
  */
 import type { Context } from '../../shared/context-types.ts'
-import type { BetterSidebarService } from '../service.ts'
 import type { AgentCardBadgeComponent } from '../agent-card-badges.tsx'
-import { builtinTabs } from './tabs.tsx'
+import type { BetterSidebarService } from '../service.ts'
 import { cluesTab } from './clues.tsx'
+import { builtinTabs } from './tabs.tsx'
 import { builtinViewers } from './viewers.tsx'
 
 /**
@@ -26,7 +26,10 @@ export function registerBuiltins(
   AgentCardBadges?: AgentCardBadgeComponent,
 ): () => void {
   const disposers: (() => void)[] = []
-  for (const tab of [...builtinTabs(ctx, AgentCardBadges), cluesTab]) {
+  for (const tab of [
+    ...builtinTabs(ctx, AgentCardBadges),
+    cluesTab,
+  ]) {
     disposers.push(service.registerTab(tab))
   }
   for (const viewer of builtinViewers()) {
@@ -34,7 +37,8 @@ export function registerBuiltins(
   }
   return () => {
     for (const d of disposers) {
-      try { d() } catch { /* already disposed */ }
+      try { d() }
+      catch { /* already disposed */ }
     }
   }
 }

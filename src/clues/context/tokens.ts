@@ -93,15 +93,18 @@ export function serializeClueToken(kind: ClueTokenKind, id: string): string {
 export function clueTokenOrUndefined(kind: ClueTokenKind, id: string): string | undefined {
   try {
     return serializeClueToken(kind, id)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
 
 /** The kind named by a matched token's opening spelling. */
 function kindOfRaw(raw: string): ClueTokenKind {
-  if (raw.startsWith(CLUE_TOKEN_PREFIXES.snapshot)) return 'snapshot'
-  if (raw.startsWith(CLUE_TOKEN_PREFIXES.pack)) return 'pack'
+  if (raw.startsWith(CLUE_TOKEN_PREFIXES.snapshot))
+    return 'snapshot'
+  if (raw.startsWith(CLUE_TOKEN_PREFIXES.pack))
+    return 'pack'
   return 'clue'
 }
 
@@ -112,13 +115,19 @@ function kindOfRaw(raw: string): ClueTokenKind {
  * @returns the token, or undefined when the input is not exactly one token.
  */
 export function parseClueToken(text: string): ClueToken | undefined {
-  if (typeof text !== 'string') return undefined
+  if (typeof text !== 'string')
+    return undefined
   const trimmed = text.trim()
   const match = TOKEN_PATTERN.exec(trimmed)
   TOKEN_PATTERN.lastIndex = 0
-  if (match === null || match.index !== 0 || match[0].length !== trimmed.length) return undefined
+  if (match === null || match.index !== 0 || match[0].length !== trimmed.length)
+    return undefined
   const raw = match[0]
-  return { kind: kindOfRaw(raw), id: match[1]!, raw }
+  return {
+    kind: kindOfRaw(raw),
+    id: match[1]!,
+    raw,
+  }
 }
 
 /**
@@ -126,12 +135,17 @@ export function parseClueToken(text: string): ClueToken | undefined {
  * @param text - text possibly carrying reference tokens.
  */
 export function parseClueTokens(text: string): ClueToken[] {
-  if (typeof text !== 'string') return []
+  if (typeof text !== 'string')
+    return []
   const tokens: ClueToken[] = []
   TOKEN_PATTERN.lastIndex = 0
   for (const match of text.matchAll(TOKEN_PATTERN)) {
     const raw = match[0]
-    tokens.push({ kind: kindOfRaw(raw), id: match[1]!, raw })
+    tokens.push({
+      kind: kindOfRaw(raw),
+      id: match[1]!,
+      raw,
+    })
   }
   return tokens
 }
@@ -147,7 +161,8 @@ export function parseClueTokens(text: string): ClueToken[] {
  * @param title - untrusted display title.
  */
 export function escapeClueTitle(title: string): string {
-  if (typeof title !== 'string') return ''
+  if (typeof title !== 'string')
+    return ''
   return title
     .replace(/\p{Cc}+/gu, ' ')
     .replace(/\[/gu, '［')

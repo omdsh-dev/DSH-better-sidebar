@@ -1,3 +1,4 @@
+import type { UserConfig } from 'tsdown'
 /**
  * tsdown build for dsh-better-sidebar: the host-half lib (lib/index.js, ESM node) plus the browser client
  * bundle (lib/client.js, CJS closure factory), registering with the package-name
@@ -30,10 +31,9 @@
  * Types ship from lib/types (tsc -p tsconfig.build.json), not from tsdown.
  */
 import { readFile } from 'node:fs/promises'
-import { basename, dirname, join, relative, resolve as resolvePath, sep } from 'node:path'
 import { builtinModules, createRequire } from 'node:module'
+import { basename, dirname, join, relative, resolve as resolvePath, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { UserConfig } from 'tsdown'
 import { transform } from 'lightningcss'
 
 const require = createRequire(import.meta.url)
@@ -44,11 +44,13 @@ const NODE_BUILTINS = new Set([
   ...builtinModules.map(id => `node:${id}`),
 ])
 
-/** Module specifiers the web shell shares into the frozen module table. DSH
+/**
+ * Module specifiers the web shell shares into the frozen module table. DSH
  *  0.2.3-alpha.3 split every Client package into a host root entry and a
  *  browser `/client` entry: the frozen table (and every official plugin
  *  bundle) uses the `/client` ids, while the root id now resolves to the
- *  host-side empty `apply`. */
+ *  host-side empty `apply`.
+ */
 const CLIENT_EXTERNALS = [
   'react',
   'react/jsx-runtime',
@@ -87,7 +89,8 @@ const REPOSITORY_ROOT = fileURLToPath(new URL('.', import.meta.url))
 
 /** Rebase a physical lib-relative source onto the repository-shaped URL tree. */
 function browserSourcePath(source: string, sourcemapPath: string): string {
-  if (!source.startsWith('.')) return source
+  if (!source.startsWith('.'))
+    return source
   const physicalSource = resolvePath(dirname(sourcemapPath), source)
   const repositoryPath = relative(REPOSITORY_ROOT, physicalSource).split(sep).join('/')
   return `../../../${repositoryPath}`
@@ -127,13 +130,23 @@ function clientBundle(pluginId: string, entryFile: string): UserConfig {
     // generated require() edges.
     inputOptions: {
       resolve: {
-        conditionNames: ['browser', 'import', 'require', 'default'],
+        conditionNames: [
+          'browser',
+          'import',
+          'require',
+          'default',
+        ],
         alias: REACT_ICONS_ESM_ALIAS,
       },
     },
     // External wins for module-table entries; every other dependency inlines.
-    noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id) ? undefined : true),
-    plugins: [purityGatePlugin(), makeCssPlugin(pluginId)],
+    noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id)
+      ? undefined
+      : true),
+    plugins: [
+      purityGatePlugin(),
+      makeCssPlugin(pluginId),
+    ],
     outputOptions: {
       entryFileNames: entryFile,
       sourcemapPathTransform: browserSourcePath,
@@ -187,14 +200,25 @@ function chunkBundle(name: string): UserConfig {
     },
     inputOptions: {
       resolve: {
-        conditionNames: ['browser', 'import', 'require', 'default'],
+        conditionNames: [
+          'browser',
+          'import',
+          'require',
+          'default',
+        ],
       },
     },
-    noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id) ? undefined : true),
+    noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id)
+      ? undefined
+      : true),
     plugins: [
       purityGatePlugin(),
       makeCssPlugin('dsh-better-sidebar', true),
-      ...(name === 'mermaid' ? [mermaidChunkAliases()] : []),
+      ...(name === 'mermaid'
+        ? [
+            mermaidChunkAliases(),
+          ]
+        : []),
     ],
     outputOptions: {
       entryFileNames: `client-${name}.js`,
@@ -221,13 +245,18 @@ type BuildPlugin = NonNullable<UserConfig['plugins']>
  */
 function mermaidChunkAliases(): BuildPlugin {
   const uuidBrowserEntry = resolvePath(
-    dirname(require.resolve('uuid/package.json', { paths: [dirname(require.resolve('mermaid/package.json'))] })),
+    dirname(require.resolve('uuid/package.json', {
+      paths: [
+        dirname(require.resolve('mermaid/package.json')),
+      ],
+    })),
     'dist/index.js',
   )
   return {
     name: 'dsh-mermaid-uuid-browser-alias',
     resolveId(source: string) {
-      if (source === 'uuid') return uuidBrowserEntry
+      if (source === 'uuid')
+        return uuidBrowserEntry
       return null
     },
   }
@@ -261,7 +290,8 @@ function cluesSharedError(): BuildPlugin {
   return {
     name: 'dsh-clues-shared-error',
     resolveId(source: string, importer: string | undefined) {
-      if (importer === undefined || !source.startsWith('.')) return null
+      if (importer === undefined || !source.startsWith('.'))
+        return null
       if (resolvePath(dirname(importer), source) === clueErrorPath) {
         return { id: './clues.js', external: true }
       }
@@ -281,9 +311,12 @@ function purityGatePlugin(): BuildPlugin {
           + 'select the dependency browser export or add an explicit browser implementation',
         )
       }
-      if (!source.startsWith('@deepseek-ai/')) return null
-      if (CLIENT_EXTERNALS.includes(source)) return null // platform module: external wins
-      if (INLINE_SAFE.test(source)) return null // wire/type layer: inline is the point
+      if (!source.startsWith('@deepseek-ai/'))
+        return null
+      if (CLIENT_EXTERNALS.includes(source))
+        return null // platform module: external wins
+      if (INLINE_SAFE.test(source))
+        return null // wire/type layer: inline is the point
       throw new Error(
         `client bundle purity: "${source}" is not a platform module (CLIENT_EXTERNALS) and not an inline-safe wire layer — `
         + 'cross-plugin value imports are forbidden; collaborate through cordis services (type-only imports are erased and never reach this gate)',
@@ -295,29 +328,37 @@ function purityGatePlugin(): BuildPlugin {
 /** The shared CSS-inline virtual-module plugin. */
 function makeCssPlugin(pluginId: string, chunk = false): BuildPlugin {
   const emitStyle = (fileId: string, css: string): string => [
-    ...(chunk ? [] : ['import { collectStyle } from "dsh-sidebar:styles";']),
+    ...(chunk
+      ? []
+      : ['import { collectStyle } from "dsh-sidebar:styles";']),
     `collectStyle(${JSON.stringify(`${pluginId}/${basename(fileId)}`)}, ${JSON.stringify(css)});`,
   ].join('\n')
   return {
     name: 'dsh-css-inline',
     resolveId(source: string, importer: string | undefined) {
-      if (source === 'dsh-sidebar:styles') return join(REPOSITORY_ROOT, 'src/client/shell/styles.ts')
-      if (!source.endsWith('.css')) return null
+      if (source === 'dsh-sidebar:styles')
+        return join(REPOSITORY_ROOT, 'src/client/shell/styles.ts')
+      if (!source.endsWith('.css'))
+        return null
       // Relative/absolute paths resolve against the importer; bare
       // specifiers (e.g. '@xterm/xterm/css/xterm.css') resolve from the package.
       let abs: string
-      if (source.startsWith('.') || source.startsWith('/') || /^[A-Za-z]:[\\/]/.test(source)) {
+      if (source.startsWith('.') || source.startsWith('/') || /^[A-Z]:[\\/]/i.test(source)) {
         const physicalImporter = importer?.startsWith(CSS_VIRTUAL_PREFIX)
           ? importer.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
           : importer
-        abs = physicalImporter === undefined ? source : resolvePath(dirname(physicalImporter), source)
-      } else {
+        abs = physicalImporter === undefined
+          ? source
+          : resolvePath(dirname(physicalImporter), source)
+      }
+      else {
         abs = require.resolve(source)
       }
       return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
     },
     async load(virtualId: string) {
-      if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
+      if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX))
+        return null
       const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
       this.addWatchFile(fileId)
       const source = await readFile(fileId)
@@ -334,15 +375,19 @@ function makeCssPlugin(pluginId: string, chunk = false): BuildPlugin {
         // dependency maps also injects their styles before this module's rules.
         const dependencies = new Map<string, string>()
         const entries = Object.entries(cssExports ?? {}).map(([local, exp]) => {
-          const names = [JSON.stringify(exp.name), ...exp.composes.map(reference => {
-            if (reference.type !== 'dependency') return JSON.stringify(reference.name)
-            let dependency = dependencies.get(reference.specifier)
-            if (dependency === undefined) {
-              dependency = `composed${dependencies.size}`
-              dependencies.set(reference.specifier, dependency)
-            }
-            return `${dependency}[${JSON.stringify(reference.name)}]`
-          })]
+          const names = [
+            JSON.stringify(exp.name),
+            ...exp.composes.map((reference) => {
+              if (reference.type !== 'dependency')
+                return JSON.stringify(reference.name)
+              let dependency = dependencies.get(reference.specifier)
+              if (dependency === undefined) {
+                dependency = `composed${dependencies.size}`
+                dependencies.set(reference.specifier, dependency)
+              }
+              return `${dependency}[${JSON.stringify(reference.name)}]`
+            }),
+          ]
           return `${JSON.stringify(local)}: [${names.join(', ')}].join(' ')`
         })
         return [
@@ -360,7 +405,12 @@ function makeCssPlugin(pluginId: string, chunk = false): BuildPlugin {
 }
 
 /** The lazy chunk names (keep in sync with src/bundle-route.ts CHUNK_NAMES). */
-const CHUNKS = ['editor', 'mermaid', 'locale', 'terminal']
+const CHUNKS = [
+  'editor',
+  'mermaid',
+  'locale',
+  'terminal',
+]
 
 export default [
   {
@@ -378,7 +428,9 @@ export default [
     // Share the clue ERROR class with the published `./clues` artifact
     // instead of inlining a second copy; the rest of the clue code stays
     // inlined so it shares the host's fs module state (see cluesSharedError).
-    plugins: [cluesSharedError()],
+    plugins: [
+      cluesSharedError(),
+    ],
   },
   // Public clue entry (package subpath `./clues`): the node-only host vocabulary
   // + service + built-in local source other plugins register against. It is a

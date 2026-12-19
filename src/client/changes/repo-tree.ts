@@ -17,11 +17,15 @@ interface MutableNode {
   readonly children: MutableNode[]
 }
 
-/** Compare checkout roots the way the Git lens does: slash direction and a
- *  Windows drive spelling's case fold, POSIX paths stay case-sensitive. */
+/**
+ * Compare checkout roots the way the Git lens does: slash direction and a
+ *  Windows drive spelling's case fold, POSIX paths stay case-sensitive.
+ */
 export function repositoryTreeKey(root: string): string {
   const key = root.replaceAll('\\', '/').replace(/\/+$/, '')
-  return /^[a-zA-Z]:\//.test(key) ? key.toLowerCase() : key
+  return /^[a-z]:\//i.test(key)
+    ? key.toLowerCase()
+    : key
 }
 
 /**
@@ -33,27 +37,36 @@ export function buildRepositoryTree(repositories: readonly GitRepository[]): rea
   const nodes = new Map<string, MutableNode>()
   for (const repo of repositories) {
     const key = repositoryTreeKey(repo.root)
-    if (!nodes.has(key)) nodes.set(key, { repo, children: [] })
+    if (!nodes.has(key))
+      nodes.set(key, { repo, children: [] })
   }
   const roots: MutableNode[] = []
   const createsCycle = (parent: MutableNode, child: MutableNode): boolean => {
     let cursor: MutableNode | undefined = parent
     const seen = new Set<MutableNode>()
     while (cursor !== undefined) {
-      if (cursor === child || seen.has(cursor)) return true
+      if (cursor === child || seen.has(cursor))
+        return true
       seen.add(cursor)
-      const nextKey: string | undefined = cursor.repo.parentRoot === undefined ? undefined : repositoryTreeKey(cursor.repo.parentRoot)
-      cursor = nextKey === undefined ? undefined : nodes.get(nextKey)
+      const nextKey: string | undefined = cursor.repo.parentRoot === undefined
+        ? undefined
+        : repositoryTreeKey(cursor.repo.parentRoot)
+      cursor = nextKey === undefined
+        ? undefined
+        : nodes.get(nextKey)
     }
     return false
   }
   for (const repo of repositories) {
     const node = nodes.get(repositoryTreeKey(repo.root))!
-    const parentKey = repo.parentRoot === undefined ? undefined : repositoryTreeKey(repo.parentRoot)
+    const parentKey = repo.parentRoot === undefined
+      ? undefined
+      : repositoryTreeKey(repo.parentRoot)
     const parent = parentKey === undefined || parentKey === repositoryTreeKey(repo.root)
       ? undefined
       : nodes.get(parentKey)
-    if (parent !== undefined && !createsCycle(parent, node)) parent.children.push(node)
+    if (parent !== undefined && !createsCycle(parent, node))
+      parent.children.push(node)
     else roots.push(node)
   }
   const freeze = (node: MutableNode, depth: number): RepositoryTreeNode => ({
@@ -75,7 +88,8 @@ export function visibleRepositoryRows(
   const rows: RepositoryTreeNode[] = []
   const visit = (node: RepositoryTreeNode): void => {
     rows.push(node)
-    if (node.children.length === 0 || !isOpen(node)) return
+    if (node.children.length === 0 || !isOpen(node))
+      return
     for (const child of node.children) visit(child)
   }
   for (const root of roots) visit(root)

@@ -1,3 +1,9 @@
+import type {
+  Context,
+  SidebarSessionEvent,
+  SidebarSubagentDescendantEntry,
+  SidebarSubagentsService,
+} from '../../src/shared/context-types.ts'
 /**
  * Cache invariants for the two host routes polled by the Tasks page:
  * 'subagents.live' and 'workflows.list'.
@@ -13,21 +19,21 @@ import { buildSubagentLiveApi } from '../../src/host/routes/subagent-live-route.
 import { buildWorkflowsApi } from '../../src/host/routes/workflow-routes.ts'
 import { foldProcess } from '../../src/shared/process-activity.ts'
 import { foldWorkflowRuns } from '../../src/shared/workflow-runs.ts'
-import type {
-  Context,
-  SidebarSessionEvent,
-  SidebarSubagentDescendantEntry,
-  SidebarSubagentsService,
-} from '../../src/shared/context-types.ts'
 
 vi.mock('../../src/shared/process-activity.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/shared/process-activity.ts')>()
-  return { ...actual, foldProcess: vi.fn(actual.foldProcess) }
+  return {
+    ...actual,
+    foldProcess: vi.fn(actual.foldProcess),
+  }
 })
 
 vi.mock('../../src/shared/workflow-runs.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/shared/workflow-runs.ts')>()
-  return { ...actual, foldWorkflowRuns: vi.fn(actual.foldWorkflowRuns) }
+  return {
+    ...actual,
+    foldWorkflowRuns: vi.fn(actual.foldWorkflowRuns),
+  }
 })
 
 const foldProcessMock = vi.mocked(foldProcess)
@@ -38,36 +44,85 @@ beforeEach(() => {
 })
 
 function session(events: readonly SidebarSessionEvent[]) {
-  return { header: { cwd: '/p' }, snapshotEvents: () => events }
+  return {
+    header: { cwd: '/p' },
+    snapshotEvents: () => events,
+  }
 }
 
 function child(id: string, activity: 'running' | 'inactive'): SidebarSubagentDescendantEntry {
-  return { kind: 'child', id, activity, hasChildren: false, mode: 'one-shot', parentId: 'root', depth: 1 }
+  return {
+    kind: 'child',
+    id,
+    activity,
+    hasChildren: false,
+    mode: 'one-shot',
+    parentId: 'root',
+    depth: 1,
+  }
 }
 
 function reply(text: string, seq: number): SidebarSessionEvent {
-  return { type: 'assistant/message', seq, time: seq, data: { message: { content: [{ type: 'text', text }] } } }
+  return {
+    type: 'assistant/message',
+    seq,
+    time: seq,
+    data: {
+      message: {
+        content: [
+          { type: 'text', text },
+        ],
+      },
+    },
+  }
 }
 
 function call(callId: string, name: string, args: string, seq: number): SidebarSessionEvent {
-  return { type: 'tool/call', seq, time: seq, data: { callId, name, arguments: args } }
+  return {
+    type: 'tool/call',
+    seq,
+    time: seq,
+    data: { callId, name, arguments: args },
+  }
 }
 
 function workflowEvent(seq: number, type: string, data: Record<string, unknown>): SidebarSessionEvent {
   return { type, seq, time: seq, data }
 }
 
-describe('Tasks route fold cache', () => {
+describe('tasks route fold cache', () => {
   it('subagents.live caches an unchanged child but invalidates on activity and log changes', async () => {
     const store = new Map<string, SidebarSessionEvent[]>([
-      ['root', [reply('root ready', 1)]],
-      ['child', [call('c1', 'bash', '{"command":"ls"}', 1)]],
+      [
+        'root',
+        [
+          reply('root ready', 1),
+        ],
+      ],
+      [
+        'child',
+        [
+          call('c1', 'bash', '{"command":"ls"}', 1),
+        ],
+      ],
     ])
-    let descendants: SidebarSubagentDescendantEntry[] = [child('child', 'running')]
-    const subagents: SidebarSubagentsService = { listDescendants: vi.fn(async () => descendants) }
+    let descendants: SidebarSubagentDescendantEntry[] = [
+      child('child', 'running'),
+    ]
+    const subagents: SidebarSubagentsService = {
+      listDescendants: vi.fn(async () => descendants),
+    }
     const ctx = {
-      sessions: { get: (id: string) => { const events = store.get(id); return events === undefined ? undefined : session(events) } },
-      get: (key: string) => (key === 'subagents' ? subagents : undefined),
+      sessions: {
+        get: (id: string) => {
+          const events = store.get(id); return events === undefined
+            ? undefined
+            : session(events)
+        },
+      },
+      get: (key: string) => (key === 'subagents'
+        ? subagents
+        : undefined),
     } as unknown as Context
     const api = buildSubagentLiveApi(ctx)
 
@@ -81,19 +136,31 @@ describe('Tasks route fold cache', () => {
     expect(foldProcessMock).toHaveBeenCalledTimes(2)
 
     // The catalog flag alone invalidates the child's fold (the log is unchanged).
-    descendants = [child('child', 'inactive')]
+    descendants = [
+      child('child', 'inactive'),
+    ]
     const third = await api.live({ rootSessionId: 'root' })
     expect(third.live.child).toMatchObject({
       running: false,
       lastEventTime: 1,
-      summary: { counts: [{ kind: 'commands', count: 1 }], runningDetail: '' },
+      summary: {
+        counts: [
+          { kind: 'commands', count: 1 },
+        ],
+        runningDetail: '',
+      },
     })
     expect(third.live.child?.summary?.running).toBeUndefined()
     expect(foldProcessMock).toHaveBeenCalledTimes(3)
 
     // Appending events invalidates only the child; the root stays cached.
     store.get('child')!.push(
-      { type: 'tool/result', seq: 2, time: 2, data: { callId: 'c1' } },
+      {
+        type: 'tool/result',
+        seq: 2,
+        time: 2,
+        data: { callId: 'c1' },
+      },
       reply('done', 3),
     )
     const fourth = await api.live({ rootSessionId: 'root' })
@@ -103,13 +170,35 @@ describe('Tasks route fold cache', () => {
 
   it('workflows.list caches per-session runs and invalidates when a stored log grows', async () => {
     const store = new Map<string, SidebarSessionEvent[]>([
-      ['root', [workflowEvent(1, 'tool-workflow/run-start', { runId: 'root-run', name: 'root' })]],
-      ['child', [workflowEvent(2, 'tool-workflow/run-start', { runId: 'child-run', name: 'child' })]],
+      [
+        'root',
+        [
+          workflowEvent(1, 'tool-workflow/run-start', { runId: 'root-run', name: 'root' }),
+        ],
+      ],
+      [
+        'child',
+        [
+          workflowEvent(2, 'tool-workflow/run-start', { runId: 'child-run', name: 'child' }),
+        ],
+      ],
     ])
-    const subagents = { listDescendants: vi.fn(async () => [child('child', 'inactive')]) }
+    const subagents = {
+      listDescendants: vi.fn(async () => [
+        child('child', 'inactive'),
+      ]),
+    }
     const ctx = {
-      sessions: { get: (id: string) => { const events = store.get(id); return events === undefined ? undefined : session(events) } },
-      get: (key: string) => (key === 'subagents' ? subagents : undefined),
+      sessions: {
+        get: (id: string) => {
+          const events = store.get(id); return events === undefined
+            ? undefined
+            : session(events)
+        },
+      },
+      get: (key: string) => (key === 'subagents'
+        ? subagents
+        : undefined),
       effect: () => () => {},
     } as unknown as Context
     const api = buildWorkflowsApi(ctx)
@@ -123,7 +212,12 @@ describe('Tasks route fold cache', () => {
     expect(foldWorkflowRunsMock).toHaveBeenCalledTimes(2)
 
     store.get('child')!.push(
-      workflowEvent(3, 'tool-workflow/agent-start', { runId: 'child-run', seq: 1, label: 'a', childId: 'grand' }),
+      workflowEvent(3, 'tool-workflow/agent-start', {
+        runId: 'child-run',
+        seq: 1,
+        label: 'a',
+        childId: 'grand',
+      }),
     )
     const third = await api.list({ rootSessionId: 'root' })
     expect(third.runs.find(run => run.runId === 'child-run')?.phases[0]?.members[0]?.label).toBe('a')
@@ -135,10 +229,21 @@ describe('Tasks route fold cache', () => {
     let listener: Listener | undefined
     const on = (_event: string, bound: Listener) => { listener = bound; return () => {} }
     const store = new Map<string, SidebarSessionEvent[]>([
-      ['root', [workflowEvent(1, 'tool-workflow/run-start', { runId: 'r', name: 'mirrored' })]],
+      [
+        'root',
+        [
+          workflowEvent(1, 'tool-workflow/run-start', { runId: 'r', name: 'mirrored' }),
+        ],
+      ],
     ])
     const ctx = {
-      sessions: { get: (id: string) => { const events = store.get(id); return events === undefined ? undefined : session(events) } },
+      sessions: {
+        get: (id: string) => {
+          const events = store.get(id); return events === undefined
+            ? undefined
+            : session(events)
+        },
+      },
       get: () => undefined,
       on,
       effect: () => () => {},
@@ -154,7 +259,12 @@ describe('Tasks route fold cache', () => {
     expect(foldWorkflowRunsMock).toHaveBeenCalledTimes(1)
 
     // Store log unchanged: only the live mirror grows with the rest of the run.
-    listener?.({ id: 'root' }, workflowEvent(2, 'tool-workflow/agent-start', { runId: 'r', seq: 1, label: 'a', childId: 'c' }))
+    listener?.({ id: 'root' }, workflowEvent(2, 'tool-workflow/agent-start', {
+      runId: 'r',
+      seq: 1,
+      label: 'a',
+      childId: 'c',
+    }))
     listener?.({ id: 'root' }, workflowEvent(3, 'tool-workflow/run-end', { runId: 'r', stopReason: 'completed' }))
     const third = await api.list({ rootSessionId: 'root' })
     expect(third.runs[0]).toMatchObject({ runId: 'r', status: 'completed' })
@@ -165,7 +275,11 @@ describe('Tasks route fold cache', () => {
   it('workflows.list stops caching an empty fold once the first run arrives', async () => {
     const events: SidebarSessionEvent[] = []
     const ctx = {
-      sessions: { get: (id: string) => (id === 'root' ? session(events) : undefined) },
+      sessions: {
+        get: (id: string) => (id === 'root'
+          ? session(events)
+          : undefined),
+      },
       get: () => undefined,
       effect: () => () => {},
     } as unknown as Context

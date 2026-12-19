@@ -1,3 +1,13 @@
+import type {
+  CSSProperties,
+  MouseEvent as ReactMouseEvent,
+  ReactNode,
+  PointerEvent as ReactPointerEvent,
+  SyntheticEvent,
+} from 'react'
+import type { FileViewerProps } from '../service.ts'
+import type { ImageSize, StagePoint, StageSize, ViewTransform } from './image-view.ts'
+import { IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * The built-in raster image viewer: continuous pixel-accurate zoom, pan, and
  * pixel grid.
@@ -10,35 +20,24 @@
  * whole device-pixel block (no interpolation, no invented pixels).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type {
-  CSSProperties,
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
-  ReactNode,
-  SyntheticEvent,
-} from 'react'
-import { IconPlusOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { t } from '../locales/index.ts'
 import { downloadUrl } from '../shell/api.ts'
 import {
   IconFitWindowOutline16,
   IconMinusOutline16,
 } from '../shell/icons.tsx'
+import { DownloadLink } from '../ui/index.ts'
+import css from './image-preview.module.css'
 import {
-  PIXEL_GRID_MIN_SCALE,
   clampTransform,
   fitTransform,
   formatZoom,
+
+  PIXEL_GRID_MIN_SCALE,
   quantizeZoom,
+
   zoomAt,
-  type ImageSize,
-  type StagePoint,
-  type StageSize,
-  type ViewTransform,
 } from './image-view.ts'
-import { t } from '../locales/index.ts'
-import type { FileViewerProps } from '../service.ts'
-import { DownloadLink } from '../ui/index.ts'
-import css from './image-preview.module.css'
 
 /** One in-flight pan gesture. */
 interface PanInteraction {
@@ -57,15 +56,17 @@ const RIGHT_DRAG_THRESHOLD = 4
 /** How much one wheel notch multiplies the scale (trackpad events are finer). */
 const WHEEL_ZOOM_RATE = 0.0015
 
-/** The host's shared menu service (structurally typed: the plugin must not
- *  depend on the host package, and an older host simply has no such service). */
+/**
+ * The host's shared menu service (structurally typed: the plugin must not
+ *  depend on the host package, and an older host simply has no such service).
+ */
 interface ImageContextMenus {
   open: (
     target: {
       kind: 'image'
-      value: { sessionId: string; path: string; url: string; name: string; mediaType: string }
+      value: { sessionId: string, path: string, url: string, name: string, mediaType: string }
     },
-    point: { x: number; y: number },
+    point: { x: number, y: number },
   ) => void
   close?: () => void
 }
@@ -90,7 +91,8 @@ function imageMediaType(path: string): string {
  * would re-render for sizes nobody is using.
  */
 function stageSizeOf(stage: HTMLDivElement | null): StageSize {
-  if (stage === null) return { width: 0, height: 0 }
+  if (stage === null)
+    return { width: 0, height: 0 }
   const rect = stage.getBoundingClientRect()
   return { width: rect.width, height: rect.height }
 }
@@ -136,7 +138,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
    */
   const commitView = useCallback((next: ViewTransform, fitted: boolean): void => {
     const current = imageRef.current
-    if (current === null) return
+    if (current === null)
+      return
     fitRef.current = fitted
     setView(clampTransform(next, current, stageSizeOf(stageRef.current)))
   }, [])
@@ -144,7 +147,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   /** Fit the whole image, centered, never past 100%. */
   const fitImage = useCallback((): void => {
     const current = imageRef.current
-    if (current === null) return
+    if (current === null)
+      return
     fitRef.current = true
     setView(fitTransform(current, stageSizeOf(stageRef.current)))
   }, [])
@@ -152,7 +156,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   /** Zoom by `factor` around the stage center (toolbar buttons). */
   const zoomBy = useCallback((factor: number): void => {
     const current = imageRef.current
-    if (current === null) return
+    if (current === null)
+      return
     const stage = stageSizeOf(stageRef.current)
     const anchor = { x: stage.width / 2, y: stage.height / 2 }
     const scale = quantizeZoom(viewRef.current.scale * factor)
@@ -169,7 +174,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   const onImageLoad = useCallback((event: SyntheticEvent<HTMLImageElement>): void => {
     const width = event.currentTarget.naturalWidth
     const height = event.currentTarget.naturalHeight
-    if (width <= 0 || height <= 0) return
+    if (width <= 0 || height <= 0)
+      return
     const decoded = { width, height }
     imageRef.current = decoded
     setImage(decoded)
@@ -183,7 +189,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   // hanging off-center.
   useEffect(() => {
     const stage = stageRef.current
-    if (stage === null || image === null) return
+    if (stage === null || image === null)
+      return
     const observer = new ResizeObserver(() => {
       const size = stageSizeOf(stage)
       if (fitRef.current) {
@@ -202,16 +209,23 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   // wheel listener is passive — a native non-passive listener is required.
   useEffect(() => {
     const stage = stageRef.current
-    if (stage === null) return
+    if (stage === null)
+      return
     const onWheel = (event: WheelEvent): void => {
       const current = imageRef.current
-      if (current === null) return
+      if (current === null)
+        return
       event.preventDefault()
       const rect = stage.getBoundingClientRect()
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1
+      const unit = event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? rect.height
+          : 1
       const factor = Math.exp(-event.deltaY * unit * WHEEL_ZOOM_RATE)
       const scale = quantizeZoom(viewRef.current.scale * factor)
-      if (scale === viewRef.current.scale) return
+      if (scale === viewRef.current.scale)
+        return
       const anchor = { x: event.clientX - rect.left, y: event.clientY - rect.top }
       fitRef.current = false
       setView(clampTransform(
@@ -232,8 +246,10 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const current = imageRef.current
-    if (current === null) return
-    if (event.button !== 0 && event.button !== 1 && event.button !== 2) return
+    if (current === null)
+      return
+    if (event.button !== 0 && event.button !== 1 && event.button !== 2)
+      return
     // A fresh gesture starts with no pending menu suppression. A plain right
     // click must always reach the platform menu (desktop hosts put copy /
     // image actions there), so the right button is NOT prevented here.
@@ -255,7 +271,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       pointerId: event.pointerId,
       start: stagePointOf(event),
       view: viewRef.current,
-      button: event.button === 1 ? 'middle' : 'left',
+      button: event.button === 1
+        ? 'middle'
+        : 'left',
       moved: true,
     }
     setPanning(true)
@@ -264,12 +282,14 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const point = stagePointOf(event)
     const interaction = interactionRef.current
-    if (interaction === null || interaction.pointerId !== event.pointerId) return
+    if (interaction === null || interaction.pointerId !== event.pointerId)
+      return
     if (interaction.button === 'right' && !interaction.moved) {
       // Below the threshold this is still a "right click": leave the view
       // alone so the menu action never nudges the picture.
       const travel = Math.hypot(point.x - interaction.start.x, point.y - interaction.start.y)
-      if (travel < RIGHT_DRAG_THRESHOLD) return
+      if (travel < RIGHT_DRAG_THRESHOLD)
+        return
       interaction.moved = true
       suppressMenuRef.current = true
       setPanning(true)
@@ -286,7 +306,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
 
   const endInteraction = (event: ReactPointerEvent<HTMLDivElement>): void => {
     const interaction = interactionRef.current
-    if (interaction === null || interaction.pointerId !== event.pointerId) return
+    if (interaction === null || interaction.pointerId !== event.pointerId)
+      return
     interactionRef.current = null
     setPanning(false)
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
@@ -306,7 +327,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       suppressMenuRef.current = false
       return
     }
-    if (menus === undefined || mediaUrl === undefined) return
+    if (menus === undefined || mediaUrl === undefined)
+      return
     event.preventDefault()
     menus.open({
       kind: 'image',
@@ -323,8 +345,12 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   /** The zoom buttons are inert until the bitmap reports a size. */
   const ready = image !== null && !failed
   const zoomLabel = formatZoom(view.scale)
-  const displayWidth = image === null ? 0 : image.width * view.scale
-  const displayHeight = image === null ? 0 : image.height * view.scale
+  const displayWidth = image === null
+    ? 0
+    : image.width * view.scale
+  const displayHeight = image === null
+    ? 0
+    : image.height * view.scale
 
   return (
     <div className={css.imageViewer}>
@@ -415,8 +441,12 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
               alt={title}
               draggable={false}
               style={{
-                opacity: image === null ? 0 : 1,
-                imageRendering: view.scale >= 1 ? 'pixelated' : 'auto',
+                opacity: image === null
+                  ? 0
+                  : 1,
+                imageRendering: view.scale >= 1
+                  ? 'pixelated'
+                  : 'auto',
               }}
               onLoad={onImageLoad}
               onError={() => {
@@ -424,7 +454,7 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
                 setImage(null)
                 setFailed(true)
               }}
-              onDragStart={event => { event.preventDefault() }}
+              onDragStart={(event) => { event.preventDefault() }}
             />
           )}
         </div>

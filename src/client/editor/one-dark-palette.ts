@@ -2,7 +2,7 @@
  * The single source for the syntax color families the app's code surfaces
  * use: one-dark for the dark scheme, one-light for the light scheme. Two
  * lazy-chunk consumers assemble their theme objects from these constants —
- * the terminal's curated ANSI 16 (TerminalView.tsx) and CodeMirror's
+ * the terminal's curated ANSI 16 (terminal-view.tsx) and CodeMirror's
  * highlight rules (cm-themes.ts) — so a family color is defined exactly
  * once and the two views can never drift apart.
  *

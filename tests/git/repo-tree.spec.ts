@@ -1,3 +1,4 @@
+import type { GitRepository } from '../../src/shared/git-types.ts'
 /**
  * Pure tree helpers behind the Source Control Repositories disclosure: nested
  * submodule parents become indented children in discovery order, top-level
@@ -5,17 +6,26 @@
  * malformed parent link never hides a repository.
  */
 import { describe, expect, it } from 'vitest'
-import type { GitRepository } from '../../src/shared/git-types.ts'
 import { buildRepositoryTree, repositoryTreeKey, visibleRepositoryRows } from '../../src/client/changes/repo-tree.ts'
 
-const repo = (root: string, parentRoot?: string): GitRepository => ({
-  root,
-  name: root.split('/').at(-1) ?? root,
-  kind: parentRoot === undefined ? 'repository' : 'submodule',
-  ...(parentRoot === undefined ? {} : { parentRoot }),
-  head: { type: 'branch', name: 'main', hash: 'a'.repeat(40) },
-  hasRemotes: true,
-})
+function repo(root: string, parentRoot?: string): GitRepository {
+  return {
+    root,
+    name: root.split('/').at(-1) ?? root,
+    kind: parentRoot === undefined
+      ? 'repository'
+      : 'submodule',
+    ...(parentRoot === undefined
+      ? {}
+      : { parentRoot }),
+    head: {
+      type: 'branch',
+      name: 'main',
+      hash: 'a'.repeat(40),
+    },
+    hasRemotes: true,
+  }
+}
 
 describe('repository tree', () => {
   it('nests submodules under their parent in discovery order and prunes collapsed children', () => {
@@ -26,7 +36,9 @@ describe('repository tree', () => {
       repo('C:/ws/app/libs/other', 'C:/ws/app'),
     ]
     const tree = buildRepositoryTree(repositories)
-    expect(tree.map(node => [node.repo.name, node.depth])).toEqual([['app', 0]])
+    expect(tree.map(node => [node.repo.name, node.depth])).toEqual([
+      ['app', 0],
+    ])
     expect(tree[0]!.children.map(node => node.repo.name)).toEqual(['runtime', 'other'])
     expect(tree[0]!.children[0]!.children.map(node => node.repo.name)).toEqual(['electron'])
 

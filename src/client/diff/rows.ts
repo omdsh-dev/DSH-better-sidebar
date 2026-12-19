@@ -9,8 +9,10 @@
 
 /** One rendered diff row. */
 export interface DiffRow {
-  /** Change class: 'context' shared, 'del' removed, 'add' added, 'mod'
-   *  rewritten (paired del+add), 'meta' an attached marker row. */
+  /**
+   * Change class: 'context' shared, 'del' removed, 'add' added, 'mod'
+   *  rewritten (paired del+add), 'meta' an attached marker row.
+   */
   readonly kind: 'context' | 'del' | 'add' | 'mod' | 'meta'
   /** Old-side 1-based line number; absent on pure additions. */
   readonly oldLine?: number
@@ -66,8 +68,14 @@ export function pairMods(rows: readonly DiffRow[]): DiffRow[] {
     while (k < out.length && out[k]!.kind === 'add') k += 1
     const pairs = Math.min(addStart - delStart, k - addStart)
     for (let p = 0; p < pairs; p += 1) {
-      out[delStart + p] = { ...out[delStart + p]!, kind: 'mod' }
-      out[addStart + p] = { ...out[addStart + p]!, kind: 'mod' }
+      out[delStart + p] = {
+        ...out[delStart + p]!,
+        kind: 'mod',
+      }
+      out[addStart + p] = {
+        ...out[addStart + p]!,
+        kind: 'mod',
+      }
     }
   }
   return out
@@ -88,8 +96,12 @@ export function pairMods(rows: readonly DiffRow[]): DiffRow[] {
  * @returns ordered diff rows, old-side deletions before new-side additions.
  */
 export function diffLines(oldText: string, newText: string): DiffRow[] {
-  const oldLines = oldText.length === 0 ? [] : oldText.split('\n')
-  const newLines = newText.length === 0 ? [] : newText.split('\n')
+  const oldLines = oldText.length === 0
+    ? []
+    : oldText.split('\n')
+  const newLines = newText.length === 0
+    ? []
+    : newText.split('\n')
   if (oldLines.length * newLines.length > MAX_LCS_CELLS) {
     const rows: DiffRow[] = []
     for (let i = 0; i < oldLines.length; i += 1) rows.push({ kind: 'del', oldLine: i + 1, text: oldLines[i]! })
@@ -102,13 +114,20 @@ export function diffLines(oldText: string, newText: string): DiffRow[] {
   let j = 0
   while (i < oldLines.length && j < newLines.length) {
     if (oldLines[i] === newLines[j]) {
-      raw.push({ kind: 'context', oldLine: i + 1, newLine: j + 1, text: oldLines[i]! })
+      raw.push({
+        kind: 'context',
+        oldLine: i + 1,
+        newLine: j + 1,
+        text: oldLines[i]!,
+      })
       i += 1
       j += 1
-    } else if (table[i + 1]![j]! >= table[i]![j + 1]!) {
+    }
+    else if (table[i + 1]![j]! >= table[i]![j + 1]!) {
       raw.push({ kind: 'del', oldLine: i + 1, text: oldLines[i]! })
       i += 1
-    } else {
+    }
+    else {
       raw.push({ kind: 'add', newLine: j + 1, text: newLines[j]! })
       j += 1
     }
@@ -125,14 +144,16 @@ export function diffLines(oldText: string, newText: string): DiffRow[] {
 }
 
 /** One rendered hunk: change rows plus the surrounding context window. */
-export interface HunkSegment { readonly kind: 'hunk'; readonly rows: readonly DiffRow[] }
+export interface HunkSegment { readonly kind: 'hunk', readonly rows: readonly DiffRow[] }
 
 /** One collapsed run of unchanged rows (the "… n 行" fold). */
 export interface FoldSegment {
   readonly kind: 'fold'
-  /** The rows this fold hides, when the producer knows them (session diffs
+  /**
+   * The rows this fold hides, when the producer knows them (session diffs
    *  re-derive them from full contents; git gaps never emitted the text, so
-   *  those folds carry only their line ranges and cannot expand). */
+   *  those folds carry only their line ranges and cannot expand).
+   */
   readonly rows?: readonly DiffRow[]
   /** How many rows the fold hides. */
   readonly count: number
@@ -161,35 +182,51 @@ export const MIN_FOLD = 3
  * @returns ordered segments (hunks and folds).
  */
 export function buildDiffSegments(rows: readonly DiffRow[], context = HUNK_CONTEXT): DiffSegment[] {
-  if (rows.length === 0) return []
-  const changeIndexes = rows.flatMap((row, index) => (row.kind === 'context' || row.kind === 'meta' ? [] : [index]))
+  if (rows.length === 0)
+    return []
+  const changeIndexes = rows.flatMap((row, index) => (row.kind === 'context' || row.kind === 'meta'
+    ? []
+    : [index]))
   if (changeIndexes.length === 0) {
     // Whole diff is unchanged (or a pure no-op): hide it all behind one fold.
-    return [{
-      kind: 'fold', rows: [...rows], count: rows.length,
-      oldStart: 1, oldEnd: rows.length, newStart: 1, newEnd: rows.length,
-    }]
+    return [
+      {
+        kind: 'fold',
+        rows: [...rows],
+        count: rows.length,
+        oldStart: 1,
+        oldEnd: rows.length,
+        newStart: 1,
+        newEnd: rows.length,
+      },
+    ]
   }
   // Cluster changes into runs whose gaps fit within 2*context+1 rows.
-  const hunks: { start: number; end: number }[] = []
+  const hunks: { start: number, end: number }[] = []
   for (const ci of changeIndexes) {
     const start = Math.max(0, ci - context)
     const end = Math.min(rows.length - 1, ci + context)
     const last = hunks[hunks.length - 1]
     if (last !== undefined && start <= last.end + 1) {
       last.end = Math.max(last.end, end)
-    } else {
+    }
+    else {
       hunks.push({ start, end })
     }
   }
   const segments: DiffSegment[] = []
   let cursor = 0
   for (const hunk of hunks) {
-    if (hunk.start > cursor) segments.push(foldOf(rows.slice(cursor, hunk.start)))
-    segments.push({ kind: 'hunk', rows: rows.slice(hunk.start, hunk.end + 1) })
+    if (hunk.start > cursor)
+      segments.push(foldOf(rows.slice(cursor, hunk.start)))
+    segments.push({
+      kind: 'hunk',
+      rows: rows.slice(hunk.start, hunk.end + 1),
+    })
     cursor = hunk.end + 1
   }
-  if (cursor < rows.length) segments.push(foldOf(rows.slice(cursor)))
+  if (cursor < rows.length)
+    segments.push(foldOf(rows.slice(cursor)))
   return segments
 }
 
@@ -206,26 +243,38 @@ function foldOf(rows: readonly DiffRow[]): FoldSegment {
 }
 
 function firstOldLine(rows: readonly DiffRow[]): number | undefined {
-  for (const row of rows) if (row.oldLine !== undefined) return row.oldLine
+  for (const row of rows) {
+    if (row.oldLine !== undefined)
+      return row.oldLine
+  }
   return undefined
 }
 function lastOldLine(rows: readonly DiffRow[]): number | undefined {
-  for (let i = rows.length - 1; i >= 0; i -= 1) if (rows[i]!.oldLine !== undefined) return rows[i]!.oldLine
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    if (rows[i]!.oldLine !== undefined)
+      return rows[i]!.oldLine
+  }
   return undefined
 }
 function firstNewLine(rows: readonly DiffRow[]): number | undefined {
-  for (const row of rows) if (row.newLine !== undefined) return row.newLine
+  for (const row of rows) {
+    if (row.newLine !== undefined)
+      return row.newLine
+  }
   return undefined
 }
 function lastNewLine(rows: readonly DiffRow[]): number | undefined {
-  for (let i = rows.length - 1; i >= 0; i -= 1) if (rows[i]!.newLine !== undefined) return rows[i]!.newLine
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    if (rows[i]!.newLine !== undefined)
+      return rows[i]!.newLine
+  }
   return undefined
 }
 
 /** One intra-line segment: a run of chars with a changed flag. */
-export interface InlineSegment { readonly text: string; readonly changed: boolean }
+export interface InlineSegment { readonly text: string, readonly changed: boolean }
 /** Each side's intra-line segments. */
-export interface InlineDiff { readonly old: readonly InlineSegment[]; readonly next: readonly InlineSegment[] }
+export interface InlineDiff { readonly old: readonly InlineSegment[], readonly next: readonly InlineSegment[] }
 
 /**
  * Intra-line diff by common prefix/suffix: the shared leading and trailing
@@ -248,13 +297,27 @@ export function diffInline(oldText: string, newText: string): InlineDiff {
   const newMidEnd = newText.length - suffix
   const segments = (text: string, midStart: number, midEnd: number): InlineSegment[] => {
     const out: InlineSegment[] = []
-    if (midStart > 0) out.push({ text: text.slice(0, midStart), changed: false })
+    if (midStart > 0) {
+      out.push({
+        text: text.slice(0, midStart),
+        changed: false,
+      })
+    }
     const mid = text.slice(midStart, midEnd)
-    if (mid.length > 0) out.push({ text: mid, changed: true })
-    if (midEnd < text.length) out.push({ text: text.slice(midEnd), changed: false })
+    if (mid.length > 0)
+      out.push({ text: mid, changed: true })
+    if (midEnd < text.length) {
+      out.push({
+        text: text.slice(midEnd),
+        changed: false,
+      })
+    }
     return out
   }
-  return { old: segments(oldText, oldMidStart, oldMidEnd), next: segments(newText, newMidStart, newMidEnd) }
+  return {
+    old: segments(oldText, oldMidStart, oldMidEnd),
+    next: segments(newText, newMidStart, newMidEnd),
+  }
 }
 
 /**
@@ -267,7 +330,8 @@ export function coalesceInline(segments: readonly InlineSegment[]): InlineSegmen
   const out: InlineSegment[] = []
   for (const seg of segments) {
     const last = out[out.length - 1]
-    if (last !== undefined && last.changed === seg.changed) out[out.length - 1] = { text: last.text + seg.text, changed: seg.changed }
+    if (last !== undefined && last.changed === seg.changed)
+      out[out.length - 1] = { text: last.text + seg.text, changed: seg.changed }
     else out.push(seg)
   }
   return out
@@ -275,8 +339,10 @@ export function coalesceInline(segments: readonly InlineSegment[]): InlineSegmen
 
 /** Human byte count for the panel meta row. */
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024)
+    return `${String(bytes)} B`
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
@@ -323,10 +389,15 @@ export interface ParsedDiff {
 }
 
 /** Parse the hunk header `@@ -a[,b] +c[,d] @@ section` (section may contain '@@'). */
-function parseHunkHeader(line: string): { oldStart: number; newStart: number; header: string } | null {
+function parseHunkHeader(line: string): { oldStart: number, newStart: number, header: string } | null {
   const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(line)
-  if (match === null) return null
-  return { oldStart: Number(match[1]), newStart: Number(match[3]), header: match[5] ?? '' }
+  if (match === null)
+    return null
+  return {
+    oldStart: Number(match[1]),
+    newStart: Number(match[3]),
+    header: match[5] ?? '',
+  }
 }
 
 /** A git C-quoted path literal (`"a/x y.md"`, escapes included). */
@@ -334,7 +405,15 @@ const QUOTED_PATH = '"(?:[^"\\\\]|\\\\.)*"'
 
 /** git's single-character C escapes, mapped to their byte. */
 const C_ESCAPES: Record<string, number> = {
-  a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92,
+  'a': 7,
+  'b': 8,
+  't': 9,
+  'n': 10,
+  'v': 11,
+  'f': 12,
+  'r': 13,
+  '"': 34,
+  '\\': 92,
 }
 
 const pathEncoder = new TextEncoder()
@@ -351,7 +430,8 @@ const pathDecoder = new TextDecoder()
  * @returns the literal path.
  */
 export function decodeGitPath(raw: string): string {
-  if (raw.length < 2 || !raw.startsWith('"') || !raw.endsWith('"')) return raw
+  if (raw.length < 2 || !raw.startsWith('"') || !raw.endsWith('"'))
+    return raw
   const body = raw.slice(1, -1)
   const bytes: number[] = []
   for (let i = 0; i < body.length; i += 1) {
@@ -361,7 +441,9 @@ export function decodeGitPath(raw: string): string {
       continue
     }
     const escaped = body[i + 1]
-    const simple = escaped === undefined ? undefined : C_ESCAPES[escaped]
+    const simple = escaped === undefined
+      ? undefined
+      : C_ESCAPES[escaped]
     if (simple !== undefined) {
       bytes.push(simple)
       i += 1
@@ -381,7 +463,9 @@ export function decodeGitPath(raw: string): string {
 
 /** A `---`/`+++` header value: git appends a TAB when the path has a space. */
 function headerPath(raw: string): string {
-  return decodeGitPath(raw.endsWith('\t') ? raw.slice(0, -1) : raw)
+  return decodeGitPath(raw.endsWith('\t')
+    ? raw.slice(0, -1)
+    : raw)
 }
 
 /**
@@ -389,9 +473,14 @@ function headerPath(raw: string): string {
  * Needed for the sections that never reach `---`/`+++` — a mode-only change
  * (its path is the same on both sides, which is what the split looks for).
  */
-function pathsFromGitHeader(rest: string): { oldPath: string; newPath: string } | null {
+function pathsFromGitHeader(rest: string): { oldPath: string, newPath: string } | null {
   const quoted = new RegExp(`^(${QUOTED_PATH}) (${QUOTED_PATH})$`).exec(rest)
-  if (quoted !== null) return { oldPath: decodeGitPath(quoted[1]!), newPath: decodeGitPath(quoted[2]!) }
+  if (quoted !== null) {
+    return {
+      oldPath: decodeGitPath(quoted[1]!),
+      newPath: decodeGitPath(quoted[2]!),
+    }
+  }
   // Unquoted (core.quotePath=false) paths may contain spaces, so walk every
   // ` b/` and keep the split whose sides name the same file.
   for (let at = rest.indexOf(' b/'); at !== -1; at = rest.indexOf(' b/', at + 1)) {
@@ -405,16 +494,22 @@ function pathsFromGitHeader(rest: string): { oldPath: string; newPath: string } 
 }
 
 /** Both sides of a `Binary files A and B differ` line (A or B may be /dev/null). */
-function pathsFromBinaryLine(raw: string): { oldPath: string; newPath: string } | null {
+function pathsFromBinaryLine(raw: string): { oldPath: string, newPath: string } | null {
   const body = raw.slice('Binary files '.length).replace(/ differ$/, '')
   const quoted = new RegExp(`^(${QUOTED_PATH}) and (${QUOTED_PATH})$`).exec(body)
-  if (quoted !== null) return { oldPath: decodeGitPath(quoted[1]!), newPath: decodeGitPath(quoted[2]!) }
+  if (quoted !== null) {
+    return {
+      oldPath: decodeGitPath(quoted[1]!),
+      newPath: decodeGitPath(quoted[2]!),
+    }
+  }
   for (let at = body.indexOf(' and '); at !== -1; at = body.indexOf(' and ', at + 1)) {
     const oldPath = decodeGitPath(body.slice(0, at))
     const newPath = decodeGitPath(body.slice(at + ' and '.length))
     const oldSide = oldPath === '/dev/null' || oldPath.startsWith('a/')
     const newSide = newPath === '/dev/null' || newPath.startsWith('b/')
-    if (oldSide && newSide) return { oldPath, newPath }
+    if (oldSide && newSide)
+      return { oldPath, newPath }
   }
   return null
 }
@@ -447,14 +542,20 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
   let oldNum = 0
   let newNum = 0
   const flushHunk = (): void => {
-    if (current !== null && hunk !== null) current.hunks.push(hunk)
+    if (current !== null && hunk !== null)
+      current.hunks.push(hunk)
     hunk = null
     inHunk = false
   }
   for (const raw of text.split('\n')) {
     if (raw.startsWith('diff --git ')) {
       flushHunk()
-      current = { oldPath: '', newPath: '', binary: false, hunks: [] }
+      current = {
+        oldPath: '',
+        newPath: '',
+        binary: false,
+        hunks: [],
+      }
       const headPaths = pathsFromGitHeader(raw.slice('diff --git '.length))
       if (headPaths !== null) {
         current.oldPath = headPaths.oldPath
@@ -463,7 +564,8 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
       files.push(current)
       continue
     }
-    if (current === null) continue
+    if (current === null)
+      continue
     if (raw.startsWith('rename from ')) {
       current.oldPath = decodeGitPath(raw.slice('rename from '.length))
       continue
@@ -496,30 +598,59 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
     const header = parseHunkHeader(raw)
     if (header !== null) {
       flushHunk()
-      hunk = { oldStart: header.oldStart, newStart: header.newStart, header: header.header, lines: [] }
+      hunk = {
+        oldStart: header.oldStart,
+        newStart: header.newStart,
+        header: header.header,
+        lines: [],
+      }
       oldNum = header.oldStart
       newNum = header.newStart
       inHunk = true
       continue
     }
-    if (!inHunk || hunk === null) continue
+    if (!inHunk || hunk === null)
+      continue
     const marker = raw[0]
     if (marker === '\\') {
       // `\ No newline at end of file`: metadata attached to the previous row.
-      hunk.lines.push({ kind: 'meta', text: raw.slice(1), oldNum: null, newNum: null })
+      hunk.lines.push({
+        kind: 'meta',
+        text: raw.slice(1),
+        oldNum: null,
+        newNum: null,
+      })
       continue
     }
     if (marker === ' ') {
-      hunk.lines.push({ kind: 'ctx', text: raw.slice(1), oldNum, newNum })
+      hunk.lines.push({
+        kind: 'ctx',
+        text: raw.slice(1),
+        oldNum,
+        newNum,
+      })
       oldNum += 1
       newNum += 1
-    } else if (marker === '-') {
-      hunk.lines.push({ kind: 'del', text: raw.slice(1), oldNum, newNum: null })
+    }
+    else if (marker === '-') {
+      hunk.lines.push({
+        kind: 'del',
+        text: raw.slice(1),
+        oldNum,
+        newNum: null,
+      })
       oldNum += 1
-    } else if (marker === '+') {
-      hunk.lines.push({ kind: 'add', text: raw.slice(1), oldNum: null, newNum })
+    }
+    else if (marker === '+') {
+      hunk.lines.push({
+        kind: 'add',
+        text: raw.slice(1),
+        oldNum: null,
+        newNum,
+      })
       newNum += 1
-    } else {
+    }
+    else {
       // Not a diff line (a hunk can never contain one): stop the hunk.
       flushHunk()
     }
@@ -530,11 +661,21 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
 
 /** One DiffLine row mapped onto the shared DiffRow model. */
 function rowOfLine(line: DiffLine): DiffRow {
-  if (line.kind === 'meta') return { kind: 'meta', text: line.text }
-  const kind: DiffRow['kind'] = line.kind === 'ctx' ? 'context' : line.kind
-  if (line.kind === 'del') return { kind, oldLine: line.oldNum ?? undefined, text: line.text }
-  if (line.kind === 'add') return { kind, newLine: line.newNum ?? undefined, text: line.text }
-  return { kind, oldLine: line.oldNum ?? undefined, newLine: line.newNum ?? undefined, text: line.text }
+  if (line.kind === 'meta')
+    return { kind: 'meta', text: line.text }
+  const kind: DiffRow['kind'] = line.kind === 'ctx'
+    ? 'context'
+    : line.kind
+  if (line.kind === 'del')
+    return { kind, oldLine: line.oldNum ?? undefined, text: line.text }
+  if (line.kind === 'add')
+    return { kind, newLine: line.newNum ?? undefined, text: line.text }
+  return {
+    kind,
+    oldLine: line.oldNum ?? undefined,
+    newLine: line.newNum ?? undefined,
+    text: line.text,
+  }
 }
 
 /**
@@ -566,7 +707,8 @@ export function unifiedSegments(file: DiffFile): DiffSegment[] {
           newEnd: Math.max(hunk.newStart - 1, prevNewEnd),
         })
       }
-    } else if (hunk.oldStart > 1 || hunk.newStart > 1) {
+    }
+    else if (hunk.oldStart > 1 || hunk.newStart > 1) {
       // Leading context git trimmed (e.g. -U0 diffs).
       segments.push({
         kind: 'fold',
@@ -585,15 +727,34 @@ export function unifiedSegments(file: DiffFile): DiffSegment[] {
 /** Build the untracked-file shape: one file, one hunk of pure additions. */
 export function untrackedFile(path: string, content: string): DiffFile {
   const lines: DiffLine[] = []
-  const body = content.endsWith('\n') ? content.slice(0, -1) : content
+  const body = content.endsWith('\n')
+    ? content.slice(0, -1)
+    : content
   if (body !== '') {
     let num = 1
     for (const line of body.split('\n')) {
-      lines.push({ kind: 'add', text: line, oldNum: null, newNum: num })
+      lines.push({
+        kind: 'add',
+        text: line,
+        oldNum: null,
+        newNum: num,
+      })
       num += 1
     }
   }
-  return { oldPath: '/dev/null', newPath: `b/${path}`, binary: false, hunks: [{ oldStart: 0, newStart: 1, header: '', lines }] }
+  return {
+    oldPath: '/dev/null',
+    newPath: `b/${path}`,
+    binary: false,
+    hunks: [
+      {
+        oldStart: 0,
+        newStart: 1,
+        header: '',
+        lines,
+      },
+    ],
+  }
 }
 
 /**
@@ -606,8 +767,12 @@ export function untrackedFile(path: string, content: string): DiffFile {
  * survive verbatim, like git's own context lines.
  */
 export function foldRowsFromContents(fold: FoldSegment, oldContent: string, newContent: string): DiffRow[] {
-  const oldLines = oldContent.length === 0 ? [] : oldContent.split('\n')
-  const newLines = newContent.length === 0 ? [] : newContent.split('\n')
+  const oldLines = oldContent.length === 0
+    ? []
+    : oldContent.split('\n')
+  const newLines = newContent.length === 0
+    ? []
+    : newContent.split('\n')
   const offset = fold.newStart - fold.oldStart
   const rows: DiffRow[] = []
   const oldFrom = Math.max(fold.oldStart, 1)
@@ -617,7 +782,12 @@ export function foldRowsFromContents(fold: FoldSegment, oldContent: string, newC
     const newLine = oldLine + offset
     rows.push(
       newLine >= fold.newStart && newLine <= fold.newEnd && newLine <= newLines.length
-        ? { kind: 'context', oldLine, newLine, text }
+        ? {
+            kind: 'context',
+            oldLine,
+            newLine,
+            text,
+          }
         : { kind: 'context', oldLine, text },
     )
   }
@@ -633,8 +803,10 @@ export function foldRowsFromContents(fold: FoldSegment, oldContent: string, newC
 
 /** Strip the `a/` / `b/` prefix git puts on diff paths (not on /dev/null). */
 export function displayPath(path: string): string {
-  if (path === '/dev/null') return path
-  if (path.startsWith('a/') || path.startsWith('b/')) return path.slice(2)
+  if (path === '/dev/null')
+    return path
+  if (path.startsWith('a/') || path.startsWith('b/'))
+    return path.slice(2)
   return path
 }
 
@@ -646,16 +818,19 @@ export function displayPath(path: string): string {
  * single-line rewrite as +2 −2, which matched neither `git diff --numstat`
  * nor the `-old` / `+new` pair drawn on screen.
  */
-export function diffStats(segments: readonly DiffSegment[]): { added: number; deleted: number } {
+export function diffStats(segments: readonly DiffSegment[]): { added: number, deleted: number } {
   let added = 0
   let deleted = 0
   for (const segment of segments) {
-    if (segment.kind !== 'hunk') continue
+    if (segment.kind !== 'hunk')
+      continue
     for (const row of segment.rows) {
       const onNewSide = row.kind === 'add' || (row.kind === 'mod' && row.newLine !== undefined)
       const onOldSide = row.kind === 'del' || (row.kind === 'mod' && row.oldLine !== undefined)
-      if (onNewSide) added += 1
-      if (onOldSide) deleted += 1
+      if (onNewSide)
+        added += 1
+      if (onOldSide)
+        deleted += 1
     }
   }
   return { added, deleted }

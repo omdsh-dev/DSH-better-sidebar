@@ -39,12 +39,14 @@ function remotePathOf(mirrorRoot: string): string | undefined {
   let mtimeMs: number
   try {
     mtimeMs = statSync(metaFile).mtimeMs
-  } catch {
+  }
+  catch {
     remoteMetaCache.delete(mirrorRoot)
     return undefined
   }
   const cached = remoteMetaCache.get(mirrorRoot)
-  if (cached !== undefined && cached.mtimeMs === mtimeMs) return cached.remotePath
+  if (cached !== undefined && cached.mtimeMs === mtimeMs)
+    return cached.remotePath
 
   let remotePath: string | undefined
   try {
@@ -52,8 +54,11 @@ function remotePathOf(mirrorRoot: string): string | undefined {
     const value = (parsed as { remotePath?: unknown } | null)?.remotePath
     // Only POSIX-rooted remote paths can be projected; a Windows remote
     // (drive path) needs no reinterpretation and is left to the caller.
-    remotePath = typeof value === 'string' && value.startsWith('/') ? value : undefined
-  } catch {
+    remotePath = typeof value === 'string' && value.startsWith('/')
+      ? value
+      : undefined
+  }
+  catch {
     remotePath = undefined
   }
   remoteMetaCache.set(mirrorRoot, { mtimeMs, remotePath })
@@ -68,8 +73,10 @@ function remotePathOf(mirrorRoot: string): string | undefined {
 function relativeUnderPosix(base: string, target: string): string | undefined {
   const normalize = (value: string): string => value.replace(/\/+$/, '')
   const root = normalize(base)
-  if (target === root) return ''
-  if (!target.startsWith(`${root}/`)) return undefined
+  if (target === root)
+    return ''
+  if (!target.startsWith(`${root}/`))
+    return undefined
   return target.slice(root.length + 1)
 }
 
@@ -109,7 +116,8 @@ export function resolveSessionPath(
   target: string,
   platform: NodeJS.Platform = process.platform,
 ): string {
-  if (platform !== 'win32' || !/^\/(?!\/)/.test(target)) return target
+  if (platform !== 'win32' || !/^\/(?!\/)/.test(target))
+    return target
 
   // Session cwd can be spelled with either separator style. Normalize only
   // for detection; the returned host path is always canonical win32.
@@ -130,7 +138,9 @@ export function resolveSessionPath(
     if (remotePath !== undefined) {
       const relative = relativeUnderPosix(remotePath, target)
       if (relative !== undefined) {
-        return relative === '' ? win32.resolve(mirrorRoot) : win32.resolve(mirrorRoot, relative.replace(/\//g, '\\'))
+        return relative === ''
+          ? win32.resolve(mirrorRoot)
+          : win32.resolve(mirrorRoot, relative.replace(/\//g, '\\'))
       }
     }
   }
@@ -140,8 +150,10 @@ export function resolveSessionPath(
 
 /** Project a local MSYS drive path onto its Windows drive. */
 export function resolveMsysDrivePath(target: string, platform: NodeJS.Platform = process.platform): string {
-  if (platform !== 'win32') return target
-  const drive = /^\/([a-zA-Z])\//.exec(target)?.[1]
-  if (drive === undefined) return target
+  if (platform !== 'win32')
+    return target
+  const drive = /^\/([a-z])\//i.exec(target)?.[1]
+  if (drive === undefined)
+    return target
   return win32.resolve(`${drive.toUpperCase()}:\\`, target.slice(3).replace(/\//g, '\\'))
 }

@@ -1,3 +1,10 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The DOM half of markdown cross-file / anchor navigation, rendered through the
  * REAL TextEditor (and therefore the real host `MarkdownText`): heading slugs
@@ -16,20 +23,14 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { act } from 'react-dom/test-utils'
-import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { DiffPane } from '../../src/client/changes/DiffPane.tsx'
-import { attachLocale } from '../../src/client/locales/index.ts'
-import { createSidebarStore, allLeaves } from '../../src/client/shell/state.ts'
-import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
+import { DiffPane } from '../../src/client/changes/diff-pane.tsx'
 import { hideEmptyAnchors, jumpToFragment } from '../../src/client/editor/markdown-navigation.ts'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { MARKDOWN_SURFACE_ATTR } from '../../src/client/editor/use-markdown-surface.ts'
-import type { Context } from '../../src/shared/context-types.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -39,6 +40,7 @@ class FakeLocale {
   getSnapshot(): { active: string } {
     return { active: this.active }
   }
+
   subscribe(_fn: () => void): () => void {
     return () => {}
   }
@@ -63,26 +65,44 @@ function nextSession(): string {
 interface Mounted {
   container: HTMLDivElement
   /** Every editor tab the sidebar currently holds (path-typed ones last). */
-  tabs: () => { type: string; path?: string; line?: number }[]
+  tabs: () => { type: string, path?: string, line?: number }[]
   unmount: () => void
 }
 
-/** The sidebar service + ctx one surface is mounted with, and a reader of the
- *  tabs an open landed: the app's own observation point, not a stub. */
+/**
+ * The sidebar service + ctx one surface is mounted with, and a reader of the
+ *  tabs an open landed: the app's own observation point, not a stub.
+ */
 function sidebarCtx(sessionId: string): {
   ctx: Context
   store: ReturnType<typeof createSidebarStore>
-  tabs: () => { type: string; path?: string; line?: number }[]
+  tabs: () => { type: string, path?: string, line?: number }[]
 } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
   // openTab refuses a type nobody registered.
-  service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    dedupeKey: tab => tab.path,
+    component: () => null,
+  })
   store.setSession(sessionId)
   const ctx = {
     betterSidebar: service,
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: { [sessionId]: { cwd: '/p' } } }) } },
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({
+          byId: {
+            [sessionId]: { cwd: '/p' },
+          },
+        }),
+      },
+    },
   } as unknown as Context
   return {
     ctx,
@@ -125,7 +145,12 @@ function mountReadingPane(path: string, markdown: string, sessionId: string = ne
       kind: 'op',
       path,
       op: {
-        callId: 'c1', kind: 'read', path, time: 0, running: false, isError: false,
+        callId: 'c1',
+        kind: 'read',
+        path,
+        time: 0,
+        running: false,
+        isError: false,
         read: `<content>1: ${markdown}\n</content>`,
       },
     },
@@ -144,25 +169,37 @@ function mountReadingPane(path: string, markdown: string, sessionId: string = ne
 /** The plugin's markdown surface container inside a mounted editor. */
 function surfaceOf(container: HTMLElement): HTMLElement {
   const surface = container.querySelector<HTMLElement>(`[${MARKDOWN_SURFACE_ATTR}]`)
-  if (surface === null) throw new Error('markdown surface container not found')
+  if (surface === null)
+    throw new Error('markdown surface container not found')
   return surface
 }
 
 /** The host-rendered file link whose destination is `title`, or null. */
 function fileLink(surface: HTMLElement, title: string): HTMLButtonElement | null {
-  return [...surface.querySelectorAll('button')].find(button => button.title === title) ?? null
+  return [
+    ...surface.querySelectorAll('button'),
+  ].find(button => button.title === title) ?? null
 }
 
 /** Pin one element's measured top edge (jsdom has no layout). */
 function stubRectTop(element: Element, top: number): void {
   element.getBoundingClientRect = (): DOMRect => ({
-    top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top,
+    top,
+    bottom: top,
+    left: 0,
+    right: 0,
+    width: 0,
+    height: 0,
+    x: 0,
+    y: top,
     toJSON: () => ({}),
   }) as DOMRect
 }
 
-/** Observe every write to an element's scrollTop (jsdom accepts the write but
- *  has no layout to derive one from). */
+/**
+ * Observe every write to an element's scrollTop (jsdom accepts the write but
+ *  has no layout to derive one from).
+ */
 function watchScrollTop(element: HTMLElement): () => number {
   let value = 0
   Object.defineProperty(element, 'scrollTop', {
@@ -180,11 +217,13 @@ function click(element: HTMLElement): void {
 
 /** Flush the microtasks the surface installer queues (pending anchor, pass). */
 async function flushMicrotasks(): Promise<void> {
-  await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
 }
 
-/** `scrollIntoView` is absent in jsdom; a spy proves the jump never uses it
- *  (it would drag every scrollable ancestor, i.e. the whole sidebar). */
+/**
+ * `scrollIntoView` is absent in jsdom; a spy proves the jump never uses it
+ *  (it would drag every scrollable ancestor, i.e. the whole sidebar).
+ */
 const scrollIntoView = vi.fn()
 const scrollTo = vi.fn()
 beforeEach(() => {
@@ -218,9 +257,17 @@ describe('the markdown preview surface', () => {
       '',
     ].join('\n'), '/p/docs/README.md')
     const surface = surfaceOf(mounted.container)
-    const ids = [...surface.querySelectorAll('h2, h3')].map(heading => heading.id)
+    const ids = [
+      ...surface.querySelectorAll('h2, h3'),
+    ].map(heading => heading.id)
     // The host renders bare `h1..h6` (no ids) — every id below is the plugin's.
-    expect(ids).toEqual(['hello-world', 'hello-world-1', '中文标题', 'custom', 'custom-1'])
+    expect(ids).toEqual([
+      'hello-world',
+      'hello-world-1',
+      '中文标题',
+      'custom',
+      'custom-1',
+    ])
     // The authored id is kept AND reserved: the later heading with the same
     // slug gets the suffix instead of stealing it.
     expect(surface.querySelector('h2#custom')?.textContent).toBe('Authored')
@@ -276,7 +323,9 @@ describe('the markdown preview surface', () => {
     const surface = surfaceOf(mounted.container)
     click(fileLink(surface, './target.md')!)
     expect(mounted.tabs().map(tab => ({ path: tab.path, line: tab.line })))
-      .toEqual([{ path: '/p/docs/target.md', line: 42 }])
+      .toEqual([
+        { path: '/p/docs/target.md', line: 42 },
+      ])
     // A range contributes its start: the editor has exactly one caret.
     click(fileLink(surface, './range.md')!)
     expect(mounted.tabs()[1]?.line).toBe(20)
@@ -324,7 +373,10 @@ describe('the markdown preview surface', () => {
   it('scopes the claim to the plugin surface: the same markdown elsewhere stays inert', () => {
     const bare = renderRoot(createElement(MarkdownText, {
       text: '[other](./other.md)\n',
-      labels: { code: { copyLabel: 'c', copiedLabel: 'C' }, footnotes: '' },
+      labels: {
+        code: { copyLabel: 'c', copiedLabel: 'C' },
+        footnotes: '',
+      },
     }))
     // No provider, no claim: the host renders the local destination as text
     // (this is exactly why the plugin has to wrap its own surfaces).
@@ -405,7 +457,8 @@ describe('the markdown preview surface', () => {
       expect(containerScrollTop()).toBe(0)
       expect(scrollTo).not.toHaveBeenCalled()
       expect(scrollIntoView).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       style.mockRestore()
     }
   })
@@ -442,7 +495,9 @@ describe('the markdown preview surface', () => {
     const style = vi.spyOn(window, 'getComputedStyle').mockImplementation(
       (element: Element): CSSStyleDeclaration => {
         const real = computed(element as HTMLElement)
-        const overflowY = element === scroller ? 'auto' : 'visible'
+        const overflowY = element === scroller
+          ? 'auto'
+          : 'visible'
         return { ...real, overflowY, overflow: overflowY } as unknown as CSSStyleDeclaration
       },
     )
@@ -456,7 +511,8 @@ describe('the markdown preview surface', () => {
       expect(containerScrollTop()).toBe(0)
       expect(scrollTo).not.toHaveBeenCalled()
       expect(scrollIntoView).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       style.mockRestore()
     }
     mounted.unmount()
@@ -555,14 +611,18 @@ describe('the markdown preview surface', () => {
       const mounted = mountEditor(text, '/p/README.md')
       const surface = surfaceOf(mounted.container)
       const shape = {
-        ids: [...surface.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')].map(heading => heading.id),
+        ids: [
+          ...surface.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'),
+        ].map(heading => heading.id),
         htmlSegments: surface.querySelectorAll('[data-dsh-html-segment]').length,
         // Whitespace-normalized: a raw-HTML run's own last line keeps its `\r`
         // in the CRLF spelling, and the sanitizer turns that terminator into a
         // whitespace text node inside the rendered leaf. Invisible (browsers
         // collapse it), so the reader-visible text is what is compared.
         text: (surface.textContent ?? '').replace(/\s+/g, ' ').trim(),
-        claimedLinks: [...surface.querySelectorAll<HTMLButtonElement>('button')]
+        claimedLinks: [
+          ...surface.querySelectorAll<HTMLButtonElement>('button'),
+        ]
           .map(button => button.title)
           .filter(title => title.startsWith('./')),
       }
@@ -592,8 +652,12 @@ describe('the markdown preview surface', () => {
       .replace(/\n/g, '\r\n')
     const mounted = mountEditor(crlf, '/p/github-toc-anchors.md')
     const surface = surfaceOf(mounted.container)
-    const headings = [...surface.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
-    const tocAnchors = [...crlf.matchAll(/\]\((#[^)\s]*)\)/g)]
+    const headings = [
+      ...surface.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'),
+    ]
+    const tocAnchors = [
+      ...crlf.matchAll(/\]\((#[^)\s]*)\)/g),
+    ]
       .map(match => match[1] ?? '')
       .filter(anchor => anchor !== '')
     expect(tocAnchors.length).toBeGreaterThanOrEqual(15)
@@ -601,7 +665,9 @@ describe('the markdown preview surface', () => {
     const unresolved = tocAnchors.filter((anchor) => {
       const fragment = decodeURIComponent(anchor.slice(1))
       const heading = headings.find(candidate => candidate.id === fragment)
-      const link = [...surface.querySelectorAll<HTMLButtonElement>('button')].find(button => button.title === anchor)
+      const link = [
+        ...surface.querySelectorAll<HTMLButtonElement>('button'),
+      ].find(button => button.title === anchor)
       return heading === undefined || link === undefined
     })
     expect(unresolved).toEqual([])
@@ -619,8 +685,12 @@ describe('the markdown preview surface', () => {
     const source = readFileSync(join(process.cwd(), name), 'utf8')
     const mounted = mountEditor(source, `/p/${name}`)
     const surface = surfaceOf(mounted.container)
-    const headings = [...surface.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
-    const tocAnchors = [...source.matchAll(/\]\((#[^)\s]*)\)/g)]
+    const headings = [
+      ...surface.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'),
+    ]
+    const tocAnchors = [
+      ...source.matchAll(/\]\((#[^)\s]*)\)/g),
+    ]
       .map(match => match[1] ?? '')
       .filter(anchor => anchor !== '')
     expect(tocAnchors.length, name).toBeGreaterThanOrEqual(15)
@@ -631,15 +701,22 @@ describe('the markdown preview surface', () => {
     for (const anchor of tocAnchors) {
       const fragment = decodeURIComponent(anchor.slice(1))
       const heading = headings.find(candidate => candidate.id === fragment)
-      const link = [...surface.querySelectorAll<HTMLButtonElement>('button')].find(button => button.title === anchor)
+      const link = [
+        ...surface.querySelectorAll<HTMLButtonElement>('button'),
+      ].find(button => button.title === anchor)
       if (heading === undefined || link === undefined) {
-        unresolved.push(`${anchor} (id=${heading === undefined ? 'missing' : 'ok'}, link=${link === undefined ? 'missing' : 'ok'})`)
+        unresolved.push(`${anchor} (id=${heading === undefined
+          ? 'missing'
+          : 'ok'}, link=${link === undefined
+          ? 'missing'
+          : 'ok'})`)
         continue
       }
       stubRectTop(heading, 300)
       surface.scrollTop = 0
       click(link)
-      if (readScrollTop() === 0) unresolved.push(`${anchor} (click did not scroll)`)
+      if (readScrollTop() === 0)
+        unresolved.push(`${anchor} (click did not scroll)`)
     }
     expect(unresolved, name).toEqual([])
     mounted.unmount()

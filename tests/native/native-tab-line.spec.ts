@@ -15,13 +15,13 @@
  * is only half of it — the record must also let it go again).
  */
 import { describe, expect, it } from 'vitest'
-import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
 
 describe('the landing line on a native tab record (#826)', () => {
   const records = createNativeTabRecords()
   const scope = { sessionId: 's1', cwd: '/work' }
 
-  const ensure = (params: { path?: string; title?: string; line?: number } | undefined, revision?: number) =>
+  const ensure = (params: { path?: string, title?: string, line?: number } | undefined, revision?: number) =>
     records.ensure({
       sessionId: 'seat-1',
       id: 'tab-1',
@@ -50,31 +50,51 @@ describe('the landing line on a native tab record (#826)', () => {
 
   it('re-seeds the line when a new navigation moves it', () => {
     records.ensure({
-      sessionId: 'seat-1', id: 'tab-2', kind: 'editor', title: 'a.ts',
-      params: { path: 'a.ts', line: 10 }, scope, revision: 1,
+      sessionId: 'seat-1',
+      id: 'tab-2',
+      kind: 'editor',
+      title: 'a.ts',
+      params: { path: 'a.ts', line: 10 },
+      scope,
+      revision: 1,
     })
     const moved = records.ensure({
-      sessionId: 'seat-1', id: 'tab-2', kind: 'editor', title: 'a.ts',
-      params: { path: 'a.ts', line: 90 }, scope, revision: 2,
+      sessionId: 'seat-1',
+      id: 'tab-2',
+      kind: 'editor',
+      title: 'a.ts',
+      params: { path: 'a.ts', line: 90 },
+      scope,
+      revision: 2,
     })
     expect(moved.tab.line).toBe(90)
   })
 
-  it('CLEARS the line when the same tab is navigated to a bare path', () => {
+  it('cLEARS the line when the same tab is navigated to a bare path', () => {
     // An in-place switch from `a.ts:131` to `a.ts` must not leave 131 behind:
     // the reader asked for the file, not for that line of it.
     records.ensure({
-      sessionId: 'seat-1', id: 'tab-3', kind: 'editor', title: 'a.ts',
-      params: { path: 'a.ts', line: 131 }, scope, revision: 1,
+      sessionId: 'seat-1',
+      id: 'tab-3',
+      kind: 'editor',
+      title: 'a.ts',
+      params: { path: 'a.ts', line: 131 },
+      scope,
+      revision: 1,
     })
     const bare = records.ensure({
-      sessionId: 'seat-1', id: 'tab-3', kind: 'editor', title: 'a.ts',
-      params: { path: 'a.ts' }, scope, revision: 2,
+      sessionId: 'seat-1',
+      id: 'tab-3',
+      kind: 'editor',
+      title: 'a.ts',
+      params: { path: 'a.ts' },
+      scope,
+      revision: 2,
     })
     expect(bare.tab.line).toBeUndefined()
   })
 
-  it('DROPS the line when an updateTab retarget moves the record to another file', () => {
+  it('dROPS the line when an updateTab retarget moves the record to another file', () => {
     // The plugin's own writers (`updateTab`: an in-place path switch, a rename)
     // are not host navigations, so they never passed through the clearing rule
     // above. A path change is a new open all the same: the reader asked for

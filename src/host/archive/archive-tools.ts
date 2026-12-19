@@ -57,8 +57,18 @@ export interface ArchiveToolSpec {
  * follows other flags.
  */
 const TOOL_SPECS: Readonly<Record<ArchiveTool, ArchiveToolSpec>> = {
-  zip: { tool: 'zip', bin: 'zip', flags: ['-r', '-q', '-X', '-y', '-'], ext: '.zip' },
-  tar: { tool: 'tar', bin: 'tar', flags: ['-czf', '-'], ext: '.tar.gz' },
+  zip: {
+    tool: 'zip',
+    bin: 'zip',
+    flags: ['-r', '-q', '-X', '-y', '-'],
+    ext: '.zip',
+  },
+  tar: {
+    tool: 'tar',
+    bin: 'tar',
+    flags: ['-czf', '-'],
+    ext: '.tar.gz',
+  },
 }
 
 /** Order the tools are tried in (the `.zip` output is the better default). */
@@ -93,7 +103,8 @@ function probeTool(bin: string, spawner: ArchiveSpawn): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     let settled = false
     const finish = (ok: boolean): void => {
-      if (settled) return
+      if (settled)
+        return
       settled = true
       clearTimeout(timer)
       resolve(ok)
@@ -101,7 +112,8 @@ function probeTool(bin: string, spawner: ArchiveSpawn): Promise<boolean> {
     let child: ReturnType<ArchiveSpawn>
     try {
       child = spawner(bin, ['--version'], { stdio: 'ignore', windowsHide: true })
-    } catch {
+    }
+    catch {
       finish(false)
       return
     }
@@ -151,7 +163,8 @@ export async function tryTools(
     // Sequential on purpose: the tools are tried in preference order, and a
     // parallel probe would spawn a binary we may never use.
     const found = await pending
-    if (found !== undefined) return found
+    if (found !== undefined)
+      return found
   }
   return undefined
 }
@@ -163,7 +176,9 @@ export function resetArchiveToolCache(): void {
 
 /** `/`-joined path segments, whatever separator the platform produced. */
 function toArchiveName(path: string): string {
-  return sep === '/' ? path : path.split(sep).join('/')
+  return sep === '/'
+    ? path
+    : path.split(sep).join('/')
 }
 
 /**
@@ -216,7 +231,14 @@ export function planArchive(selections: readonly string[], spec: ArchiveToolSpec
   const operands = spec.tool === 'zip'
     ? args.map(name => `./${name}`)
     : ['--', ...args]
-  return { spec, cwd: base, args: [...spec.flags, ...operands] }
+  return {
+    spec,
+    cwd: base,
+    args: [
+      ...spec.flags,
+      ...operands,
+    ],
+  }
 }
 
 /**
@@ -229,13 +251,16 @@ export function planArchive(selections: readonly string[], spec: ArchiveToolSpec
  */
 function commonAncestor(selections: readonly string[]): string {
   const [first, ...rest] = selections
-  if (first === undefined) throw new SidebarError('bad-request', 'no paths to archive')
-  if (rest.length === 0) return dirname(first)
+  if (first === undefined)
+    throw new SidebarError('bad-request', 'no paths to archive')
+  if (rest.length === 0)
+    return dirname(first)
   let base = first
   for (const selection of rest) {
     while (!isWithin(base, selection)) {
       const parent = dirname(base)
-      if (parent === base) return parent
+      if (parent === base)
+        return parent
       base = parent
     }
   }
@@ -244,7 +269,8 @@ function commonAncestor(selections: readonly string[]): string {
 
 /** Whether `target` is `base` itself or lives below it (lexically). */
 function isWithin(base: string, target: string): boolean {
-  if (base === target) return true
+  if (base === target)
+    return true
   const rel = relative(base, target)
   return rel !== '' && !rel.startsWith('..') && !rel.startsWith(`..${sep}`)
 }
@@ -288,7 +314,9 @@ export function runArchiveTool(
     onSpawn?.(child)
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer | string) => {
-      stderr += typeof chunk === 'string' ? chunk : chunk.toString('utf8')
+      stderr += typeof chunk === 'string'
+        ? chunk
+        : chunk.toString('utf8')
       // Keep only the tail: the last lines are the ones that name the actual
       // problem, and an unbounded log from a failed walk is not worth holding.
       if (stderr.length > ARCHIVE_STDERR_LIMIT * 2) {
@@ -299,7 +327,10 @@ export function runArchiveTool(
       reject(new SidebarError('fs-error', `cannot run ${plan.spec.bin}: ${error.message}`))
     })
     child.once('close', (code: number | null) => {
-      resolve({ code: code ?? 1, stderr: stderr.slice(-ARCHIVE_STDERR_LIMIT).trim() })
+      resolve({
+        code: code ?? 1,
+        stderr: stderr.slice(-ARCHIVE_STDERR_LIMIT).trim(),
+      })
     })
   })
 }
@@ -333,7 +364,9 @@ export function archiveFileName(raw: string, ext: string): string {
     .trim()
     .replace(/^\.+/, '')
     .slice(0, ARCHIVE_STEM_MAX)
-  return `${cleaned === '' ? DEFAULT_STEM : cleaned}${ext}`
+  return `${cleaned === ''
+    ? DEFAULT_STEM
+    : cleaned}${ext}`
 }
 
 /** The temporary archive file's name in the OS temp directory. */

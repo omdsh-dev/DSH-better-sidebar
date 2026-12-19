@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * Expand-refresh lane: a folder toggle must not rebuild the tree.
  *
@@ -44,9 +45,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
 import { removeTree } from '../temp-tree.ts'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
 /** This lane's own workspace: a 40-child directory plus a small sibling. */
 const WORKSPACE_PATH = process.env.DSH_E2E_EXPAND_WORKSPACE ?? join(tmpdir(), 'dsh-e2e-expand-probe')
@@ -83,7 +84,6 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => { await api?.dispose() })
-
 
 /**
  * Install the census: follow the pane's tree body (through a replacement, so a
@@ -151,35 +151,48 @@ const INSTALL_CENSUS = `(() => {
 
 test('a folder toggle re-lists that folder and nothing else', async ({ page }) => {
   // ── Node-side recorders (armed before navigation: the socket opens on mount) ──
-  interface Req { t: number; kind: string; paths: string[] }
+  interface Req { t: number, kind: string, paths: string[] }
   const requests: Req[] = []
-  interface Sock { id: number; sent: string[]; recv: string[] }
+  interface Sock { id: number, sent: string[], recv: string[] }
   const sockets: Sock[] = []
   const t0 = Date.now()
   const rel = (): number => Date.now() - t0
 
   page.on('request', (request) => {
     const url = request.url()
-    const kind = url.includes('/sidebar/api/fs.trees') ? 'fs.trees'
-      : url.includes('/sidebar/api/fs.tree') ? 'fs.tree'
-        : /\/sidebar\/api\/git\./.test(url) ? 'git' : null
-    if (kind === null) return
+    const kind = url.includes('/sidebar/api/fs.trees')
+      ? 'fs.trees'
+      : url.includes('/sidebar/api/fs.tree')
+        ? 'fs.tree'
+        : /\/sidebar\/api\/git\./.test(url)
+          ? 'git'
+          : null
+    if (kind === null)
+      return
     let paths: string[] = []
     const body = request.postData()
     if (body !== null) {
       try {
-        const parsed = JSON.parse(body) as { paths?: string[]; path?: string }
-        paths = parsed.paths ?? (parsed.path === undefined ? [] : [parsed.path])
-      } catch { /* non-JSON payload: leave the paths empty */ }
+        const parsed = JSON.parse(body) as { paths?: string[], path?: string }
+        paths = parsed.paths ?? (parsed.path === undefined
+          ? []
+          : [parsed.path])
+      }
+      catch { /* non-JSON payload: leave the paths empty */ }
     }
-    requests.push({ t: rel(), kind, paths })
+    requests.push({
+      t: rel(),
+      kind,
+      paths,
+    })
   })
   page.on('websocket', (ws) => {
-    if (!ws.url().includes('/sidebar/ws/fs-watch')) return
+    if (!ws.url().includes('/sidebar/ws/fs-watch'))
+      return
     const sock: Sock = { id: sockets.length + 1, sent: [], recv: [] }
     sockets.push(sock)
-    ws.on('framesent', (frame) => sock.sent.push(String(frame.payload)))
-    ws.on('framereceived', (frame) => sock.recv.push(String(frame.payload)))
+    ws.on('framesent', frame => sock.sent.push(String(frame.payload)))
+    ws.on('framereceived', frame => sock.recv.push(String(frame.payload)))
   })
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
@@ -192,7 +205,8 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
   await page.locator('[data-sidebar-right-expand]').first().click()
   await expect(pane).toBeVisible({ timeout: 90_000 })
   const addTab = page.locator('[data-dockkit-add-tab]').first()
-  if (await page.locator('[data-sidebar-right-guide]').count() === 0) await addTab.click()
+  if (await page.locator('[data-sidebar-right-guide]').count() === 0)
+    await addTab.click()
   await page.locator('[data-sidebar-right-guide-entry="files"]').click()
   const dirRow = (name: string) => pane.locator(`[class*="explorerDir"]:has([class*="explorerName"]:text-is("${name}"))`)
   await expect(dirRow(BIG), 'the seeded big directory must be listed').toHaveCount(1, { timeout: 60_000 })
@@ -229,13 +243,23 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
     const sockBase = sockets.length
     await page.evaluate(() => {
       const probe = (window as unknown as { __census?: { state: Record<string, unknown> } }).__census
-      if (probe === undefined) return
+      if (probe === undefined)
+        return
       Object.assign(probe.state, {
-        changes: [], batches: [], marks: [], added: 0, removed: 0, replacedBodies: 0, killedRows: 0,
-        minBig: Infinity, sawBig: 0, emptyFrames: 0,
+        changes: [],
+        batches: [],
+        marks: [],
+        added: 0,
+        removed: 0,
+        replacedBodies: 0,
+        killedRows: 0,
+        minBig: Infinity,
+        sawBig: 0,
+        emptyFrames: 0,
       })
     })
-    if (action !== null) await action()
+    if (action !== null)
+      await action()
     // Wait for quiescence instead of a fixed sleep: the phase ends when nothing
     // (network, socket, DOM) has moved for QUIET_MS, capped so a watcher loop
     // cannot hang the lane — a loop is exactly what the gate must catch.
@@ -251,38 +275,52 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
       domBatch = seen
       const now = activity()
       if (now !== last) { last = now; quietSince = Date.now(); continue }
-      if (Date.now() - started >= MIN_PHASE_MS && Date.now() - quietSince >= QUIET_MS) break
+      if (Date.now() - started >= MIN_PHASE_MS && Date.now() - quietSince >= QUIET_MS)
+        break
     }
     const sample = await page.evaluate(() => {
       const probe = (window as unknown as { __census?: { state: Record<string, unknown> } }).__census
-      if (probe === undefined) return null
+      if (probe === undefined)
+        return null
       const s = probe.state as unknown as {
-        changes: Array<{ t: number; alive: number; bodies: number; rows: number; bigRows: number }>
-        marks: Array<{ t: number; ev: string; seq: number }>
-        added: number; removed: number; replacedBodies: number; killedRows: number
-        minBig: number; emptyFrames: number
+        changes: Array<{ t: number, alive: number, bodies: number, rows: number, bigRows: number }>
+        marks: Array<{ t: number, ev: string, seq: number }>
+        added: number
+        removed: number
+        replacedBodies: number
+        killedRows: number
+        minBig: number
+        emptyFrames: number
       }
       // Collapse the rAF census to its transitions (what changed on screen).
       const transitions: typeof s.changes = []
       let lastKey = ''
       for (const entry of s.changes) {
         const key = `${entry.alive}/${entry.bodies}/${entry.rows}/${entry.bigRows}`
-        if (key === lastKey) continue
+        if (key === lastKey)
+          continue
         lastKey = key
         transitions.push(entry)
       }
       return {
-        added: s.added, removed: s.removed, killedRows: s.killedRows, emptyFrames: s.emptyFrames,
-        minBig: s.minBig === Infinity ? -1 : s.minBig,
+        added: s.added,
+        removed: s.removed,
+        killedRows: s.killedRows,
+        emptyFrames: s.emptyFrames,
+        minBig: s.minBig === Infinity
+          ? -1
+          : s.minBig,
         remounts: s.marks.filter(mark => mark.ev === 'tree-body-unmount').length,
         replacedBodies: s.replacedBodies,
         transitions,
       }
     })
-    const phaseRequests = requests.slice(reqBase).filter(entry => entry.kind !== 'git')
-      .map(entry => `${entry.kind}[${entry.paths.map(path => path.split('/').pop()).join(',')}]`)
+    const phaseRequests = requests.slice(reqBase).filter(entry => entry.kind !== 'git').map(entry => `${entry.kind}[${entry.paths.map(path => path.split('/').pop()).join(',')}]`)
     const phaseFrames = sockets.slice(sockBase)
-      .flatMap(sock => [...sock.sent.map(frame => `sent#${sock.id} ${frame}`), ...sock.recv.map(frame => `recv#${sock.id} ${frame}`)])
+      .flatMap(sock => [
+        ...sock.sent.map(frame => `sent#${sock.id} ${frame}`),
+        ...sock.recv.map(frame => `recv#${sock.id} ${frame}`),
+      ])
     const result: Phase = {
       phase,
       requests: phaseRequests,
@@ -291,7 +329,9 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
       added: sample?.added ?? -1,
       removed: sample?.removed ?? -1,
       killedRows: sample?.killedRows ?? -1,
-      treeBodyReplaced: (sample?.replacedBodies ?? 0) > 0 || (sample?.remounts ?? 0) > 0 ? 1 : 0,
+      treeBodyReplaced: (sample?.replacedBodies ?? 0) > 0 || (sample?.remounts ?? 0) > 0
+        ? 1
+        : 0,
       emptyFrames: sample?.emptyFrames ?? -1,
       minBigRows: sample?.minBig ?? -1,
       transitions: sample?.transitions ?? [],
@@ -303,7 +343,9 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
 
   // A: the reported gesture — expanding the 40-child directory.
   const expand = await runPhase(`A-expand-${BIG}`, async () => {
-    await dirRow(BIG).click({ position: { x: 8, y: 8 } })
+    await dirRow(BIG).click({
+      position: { x: 8, y: 8 },
+    })
   })
   // B: idle with the directory open — a watcher feedback loop would show up
   // here as requests arriving with nobody touching anything.
@@ -317,11 +359,15 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
   })
   // D: expanding a second directory while the first stays open.
   const sibling = await runPhase('D-expand-bravo', async () => {
-    await dirRow('bravo').click({ position: { x: 8, y: 8 } })
+    await dirRow('bravo').click({
+      position: { x: 8, y: 8 },
+    })
   })
   // E: collapsing the first one back.
   const collapse = await runPhase(`E-collapse-${BIG}`, async () => {
-    await dirRow(BIG).click({ position: { x: 8, y: 8 } })
+    await dirRow(BIG).click({
+      position: { x: 8, y: 8 },
+    })
   })
 
   console.log(`EXPAND_SUMMARY ${JSON.stringify(phases.map(phase => ({
@@ -347,7 +393,7 @@ test('a folder toggle re-lists that folder and nothing else', async ({ page }) =
   // expansion. The host's `probeCompactRows` marks a directory whose sole
   // child is a FILE as `compact` too — deliberately, so the client can preload
   // marked levels and stabilize the fold label before expansion — and `bravo`
-  // holds exactly one file. The compact-preload effect in FileTree.tsx
+  // holds exactly one file. The compact-preload effect in file-tree.tsx
   // (`loadLevels(compactLoadTargets(...))`) therefore lists `bravo` whenever
   // the LEVEL CACHE CHANGES (the root listing arriving is enough), while it is
   // still collapsed. The click then renders straight from that cache: no

@@ -1,3 +1,4 @@
+import type { MarkdownAnchorTarget } from '../../src/client/editor/markdown-navigation.ts'
 /**
  * The pure half of markdown anchor navigation (`src/client/markdown-navigation.ts`):
  * GitHub heading slugs, the link-claim judge, the SOURCE rewrite that carries a
@@ -18,26 +19,29 @@ import {
   isHostLineFragment,
   lineOfHostFragment,
   markdownAnchorTarget,
+
   rememberMarkdownAnchor,
   rewriteLocalMarkdownLinks,
   takeMarkdownAnchor,
-  type MarkdownAnchorTarget,
 } from '../../src/client/editor/markdown-navigation.ts'
 
 const DOC = '/ws/docs/README.md'
 const CWD = '/ws'
 
-/** The judged FILE target, failing loudly when the link was not claimed. The
+/**
+ * The judged FILE target, failing loudly when the link was not claimed. The
  *  base is an object rather than two defaulted parameters: `undefined` is one
  *  of the cases under test ("no document, no cwd"), and a defaulted parameter
- *  cannot express it. */
+ *  cannot express it.
+ */
 function fileTarget(
   destination: string,
-  base: { docPath?: string; cwd?: string } = { docPath: DOC, cwd: CWD },
+  base: { docPath?: string, cwd?: string } = { docPath: DOC, cwd: CWD },
   allLocalFiles = false,
-): { path: string; fragment: string } {
+): { path: string, fragment: string } {
   const target: MarkdownAnchorTarget | null = markdownAnchorTarget(destination, base.docPath, base.cwd, allLocalFiles)
-  if (target === null || target.kind !== 'file') throw new Error(`not claimed as a file link: ${destination}`)
+  if (target === null || target.kind !== 'file')
+    throw new Error(`not claimed as a file link: ${destination}`)
   return { path: target.path, fragment: target.fragment }
 }
 
@@ -179,7 +183,9 @@ describe('markdownAnchorTarget', () => {
       expect(markdownAnchorTarget(destination, undefined, CWD, true), destination).toBeNull()
     }
     expect(markdownAnchorTarget('./src/main.ts#L37', undefined, CWD, true)).toEqual({
-      kind: 'file', path: '/ws/src/main.ts', fragment: 'L37',
+      kind: 'file',
+      path: '/ws/src/main.ts',
+      fragment: 'L37',
     })
   })
 })
@@ -191,8 +197,8 @@ describe('rewriteLocalMarkdownLinks', () => {
     expect(rewriteLocalMarkdownLinks(source, undefined, CWD, true)).toBe(source)
     expect(rewriteLocalMarkdownLinks('[notes](./notes.txt)', undefined, CWD, true))
       .toBe('[notes](./notes.txt)')
-    expect(rewriteLocalMarkdownLinks('`' + source + '`', undefined, CWD, true))
-      .toBe('`' + source + '`')
+    expect(rewriteLocalMarkdownLinks(`\`${source}\``, undefined, CWD, true))
+      .toBe(`\`${source}\``)
     expect(rewriteLocalMarkdownLinks('[site](https://example.com/Foo.java:37)', undefined, CWD, true))
       .toBe('[site](https://example.com/Foo.java:37)')
     expect(rewriteLocalMarkdownLinks('[java](<E:/Code/my project/Foo.java:37> "source")', undefined, CWD, true))
@@ -325,7 +331,8 @@ describe('rewriteLocalMarkdownLinks', () => {
     expect(rewriteLocalMarkdownLinks(source, DOC, CWD)).toBe(source)
     expect(rewriteLocalMarkdownLinks(source, docPath, cwd)).toBe(source)
     expect(fileTarget(destination, { docPath, cwd })).toEqual({
-      path: 'F:\\repo\\docs\\notes\\a.md', fragment: '',
+      path: 'F:\\repo\\docs\\notes\\a.md',
+      fragment: '',
     })
   })
 

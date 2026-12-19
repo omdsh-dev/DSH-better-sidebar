@@ -1,3 +1,8 @@
+import type { EditorState, Extension } from '@codemirror/state'
+import type { Tooltip } from '@codemirror/view'
+import type { GitBlameLine, SessionScope } from '../shell/api.ts'
+import { Compartment, RangeSet, StateEffect, StateField } from '@codemirror/state'
+import { EditorView, gutter, gutterLineClass, GutterMarker, hoverTooltip } from '@codemirror/view'
 /**
  * The editor's uncommitted-change gutter (issue #212), kept deliberately
  * close to what VS Code shows and nothing more: the line-number gutter tints
@@ -27,19 +32,19 @@
  *    the pre-commit line answering the next hover.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { RangeSet, Compartment, StateEffect, StateField, type EditorState, type Extension } from '@codemirror/state'
-import { EditorView, GutterMarker, gutter, gutterLineClass, hoverTooltip, type Tooltip } from '@codemirror/view'
-import { api, type GitBlameLine, type SessionScope } from '../shell/api.ts'
 import { parseUnifiedDiff, unifiedSegments } from '../diff/rows.ts'
 import { relativeTime } from '../locales/index.ts'
+import { api } from '../shell/api.ts'
 import { useGitStatus } from '../ui/git-status.ts'
 import css from './editor.module.css'
 
 /** The change class of one line, as the gutter paints it. */
 export type GitLineKind = 'add' | 'mod' | 'del'
 
-/** The line-number ink of each class (the file tree's own tone mapping:
- *  added/untracked green, modified amber, deleted red). */
+/**
+ * The line-number ink of each class (the file tree's own tone mapping:
+ *  added/untracked green, modified amber, deleted red).
+ */
 export const GIT_LINE_CLASS: Record<GitLineKind, string> = {
   add: css.editorGitAdd ?? '',
   mod: css.editorGitMod ?? '',
@@ -74,22 +79,28 @@ const EMPTY_KINDS: ReadonlyMap<number, GitLineKind> = new Map()
  */
 export function gitLineKinds(diffText: string): Map<number, GitLineKind> {
   const kinds = new Map<number, GitLineKind>()
-  if (diffText === '') return kinds
+  if (diffText === '')
+    return kinds
   for (const file of parseUnifiedDiff(diffText).files) {
     for (const segment of unifiedSegments(file)) {
-      if (segment.kind !== 'hunk') continue
+      if (segment.kind !== 'hunk')
+        continue
       let lastNew = 0
       for (const row of segment.rows) {
-        if (row.newLine !== undefined) lastNew = row.newLine
+        if (row.newLine !== undefined)
+          lastNew = row.newLine
         if (row.kind === 'add' && row.newLine !== undefined) {
           kinds.set(row.newLine, 'add')
-        } else if (row.kind === 'mod' && row.newLine !== undefined) {
+        }
+        else if (row.kind === 'mod' && row.newLine !== undefined) {
           // The deleted half of a rewritten pair carries no new-side line;
           // only the addition half maps onto the buffer.
           kinds.set(row.newLine, 'mod')
-        } else if (row.kind === 'del') {
+        }
+        else if (row.kind === 'del') {
           const anchor = Math.max(1, lastNew)
-          if (!kinds.has(anchor)) kinds.set(anchor, 'del')
+          if (!kinds.has(anchor))
+            kinds.set(anchor, 'del')
         }
       }
     }
@@ -114,14 +125,17 @@ const gitLineKindsField = StateField.define<ReadonlyMap<number, GitLineKind>>({
   update: (value, transaction) => {
     let next = value
     for (const effect of transaction.effects) {
-      if (effect.is(setGitLineKinds)) next = effect.value
+      if (effect.is(setGitLineKinds))
+        next = effect.value
     }
     return next
   },
 })
 
-/** Marker carrying the line-number ink; `gutterLineClass` copies its class
- *  onto every gutter element of that line (numbers included). */
+/**
+ * Marker carrying the line-number ink; `gutterLineClass` copies its class
+ *  onto every gutter element of that line (numbers included).
+ */
 class GitNumberMarker extends GutterMarker {
   readonly elementClass: string
 
@@ -158,7 +172,8 @@ class GitBarMarker extends GutterMarker {
 const gitLineNumberClasses = gutterLineClass.compute([gitLineKindsField], (state: EditorState) => {
   const ranges = []
   for (const [line, kind] of state.field(gitLineKindsField)) {
-    if (line < 1 || line > state.doc.lines) continue
+    if (line < 1 || line > state.doc.lines)
+      continue
     ranges.push(new GitNumberMarker(kind).range(state.doc.line(line).from))
   }
   return RangeSet.of(ranges, true)
@@ -169,7 +184,9 @@ const gitBarGutter = gutter({
   class: `${css.editorGitBarGutter ?? ''} ${GIT_BAR_GUTTER_CLASS}`,
   lineMarker: (view, block) => {
     const kind = view.state.field(gitLineKindsField).get(view.state.doc.lineAt(block.from).number)
-    return kind === undefined ? null : new GitBarMarker(kind)
+    return kind === undefined
+      ? null
+      : new GitBarMarker(kind)
   },
   lineMarkerChange: update => update.startState.field(gitLineKindsField) !== update.state.field(gitLineKindsField),
   // A hidden spacer keeps the bar's 2px reserved while the file is clean, so
@@ -200,26 +217,39 @@ export interface GitGutterHost {
 
 /** Build the gutter extensions for one view (empty = the feature is off). */
 export function gitGutterExtensions(host: GitGutterHost | null): Extension[] {
-  if (host === null) return []
+  if (host === null)
+    return []
   const source = (view: EditorView, pos: number): Promise<Tooltip | null> => {
     const line = view.state.doc.lineAt(pos)
     return loadBlameLine(host.scope, host.path, line.number).then((entry) => {
-      if (entry === null) return null
+      if (entry === null)
+        return null
       return {
         pos: line.from,
         end: line.to,
         above: true,
-        create: () => ({ dom: blameTooltipDom(entry) }),
+        create: () => ({
+          dom: blameTooltipDom(entry),
+        }),
       }
     })
   }
-  return [gitLineKindsField, gitLineNumberClasses, gitBarGutter, gitGutterTheme, hoverTooltip(source, { hoverTime: 250 })]
+  return [
+    gitLineKindsField,
+    gitLineNumberClasses,
+    gitBarGutter,
+    gitGutterTheme,
+    hoverTooltip(source, { hoverTime: 250 }),
+  ]
 }
 
 /** Push one change set into a live view (no-op without the extensions). */
 export function applyGitLineKinds(view: EditorView, kinds: ReadonlyMap<number, GitLineKind>): void {
-  if (!view.state.field(gitLineKindsField, false)) return
-  view.dispatch({ effects: setGitLineKinds.of(kinds) })
+  if (!view.state.field(gitLineKindsField, false))
+    return
+  view.dispatch({
+    effects: setGitLineKinds.of(kinds),
+  })
 }
 
 /**
@@ -248,24 +278,32 @@ export class CmGitGutterCompartment {
 const BLAME_CACHE_LIMIT = 500
 const blameCache = new Map<string, Promise<GitBlameLine | null>>()
 
-const blameKey = (sessionId: string, path: string, line: number): string =>
-  `${sessionId}\u0000${path}\u0000${String(line)}`
+function blameKey(sessionId: string, path: string, line: number): string {
+  return `${sessionId}\u0000${path}\u0000${String(line)}`
+}
 
 /** Drop the memo of one file (its change set was recomputed or cleared). */
 export function forgetBlame(sessionId: string, path: string): void {
   const prefix = `${sessionId}\u0000${path}\u0000`
-  for (const key of [...blameCache.keys()]) {
-    if (key.startsWith(prefix)) blameCache.delete(key)
+  for (const key of [
+    ...blameCache.keys(),
+  ]) {
+    if (key.startsWith(prefix))
+      blameCache.delete(key)
   }
 }
 
-/** Blame one line, or null when git has no answer (untracked file, no
- *  repository, command failure) — the tooltip then simply never shows. */
+/**
+ * Blame one line, or null when git has no answer (untracked file, no
+ *  repository, command failure) — the tooltip then simply never shows.
+ */
 export function loadBlameLine(scope: SessionScope, path: string, line: number): Promise<GitBlameLine | null> {
   const key = blameKey(scope.sessionId, path, line)
   const memo = blameCache.get(key)
-  if (memo !== undefined) return memo
-  if (blameCache.size >= BLAME_CACHE_LIMIT) blameCache.clear()
+  if (memo !== undefined)
+    return memo
+  if (blameCache.size >= BLAME_CACHE_LIMIT)
+    blameCache.clear()
   const pending = api.gitBlame(scope, path, line, line).then(
     result => result.lines.find(entry => entry.line === line) ?? null,
     () => null,
@@ -280,7 +318,10 @@ function blameTooltipDom(entry: GitBlameLine): HTMLElement {
   dom.className = css.editorBlame ?? ''
   const head = document.createElement('div')
   head.className = css.editorBlameHead ?? ''
-  head.textContent = [entry.author, relativeTime(entry.date)].filter(part => part !== '').join(' · ')
+  head.textContent = [
+    entry.author,
+    relativeTime(entry.date),
+  ].filter(part => part !== '').join(' · ')
   dom.append(head)
   if (entry.summary !== '') {
     const summary = document.createElement('div')
@@ -323,7 +364,13 @@ export function useEditorGitGutter(options: EditorGitGutterOptions): ReadonlyMap
   const cwd = options.scope.cwd
   const repoRoot = options.scope.repoRoot
   const scope = useMemo<SessionScope>(
-    () => ({ sessionId, cwd, ...(repoRoot !== undefined ? { repoRoot } : {}) }),
+    () => ({
+      sessionId,
+      cwd,
+      ...(repoRoot !== undefined
+        ? { repoRoot }
+        : {}),
+    }),
     [sessionId, cwd, repoRoot],
   )
   const active = enabled && visible
@@ -335,7 +382,9 @@ export function useEditorGitGutter(options: EditorGitGutterOptions): ReadonlyMap
   // unignored nested `node_modules` or package-manager store. The gutter is
   // allowed to lag; the file listing and the rest of the page are not.
   const status = useGitStatus(scope, { visible: active, poll: false })
-  const entry = active ? status.statusOf(path) : undefined
+  const entry = active
+    ? status.statusOf(path)
+    : undefined
   const [kinds, setKinds] = useState<ReadonlyMap<number, GitLineKind>>(EMPTY_KINDS)
   const refresh = status.refresh
 
@@ -347,11 +396,13 @@ export function useEditorGitGutter(options: EditorGitGutterOptions): ReadonlyMap
    */
   const lastAsk = useRef<string | null>(null)
   useEffect(() => {
-    if (!active) return
+    if (!active)
+      return
     const ask = `${path}\u0000${String(revision)}`
     const previous = lastAsk.current
     lastAsk.current = ask
-    if (previous === null || previous === ask) return
+    if (previous === null || previous === ask)
+      return
     refresh()
   }, [active, path, revision, refresh])
 
@@ -369,15 +420,30 @@ export function useEditorGitGutter(options: EditorGitGutterOptions): ReadonlyMap
     }
     let cancelled = false
     if (entry.tone === 'untracked') {
-      setKinds(addedLineKinds(content === undefined || content === '' ? 0 : content.split('\n').length))
+      setKinds(addedLineKinds(content === undefined || content === ''
+        ? 0
+        : content.split('\n').length))
       return undefined
     }
     api.gitDiffHead(scope, path).then(
-      (result) => { if (!cancelled) setKinds(gitLineKinds(result.diff)) },
-      () => { if (!cancelled) setKinds(EMPTY_KINDS) },
+      (result) => {
+        if (!cancelled)
+          setKinds(gitLineKinds(result.diff))
+      },
+      () => {
+        if (!cancelled)
+          setKinds(EMPTY_KINDS)
+      },
     )
     return () => { cancelled = true }
-  }, [active, scope, path, content, revision, entry])
+  }, [
+    active,
+    scope,
+    path,
+    content,
+    revision,
+    entry,
+  ])
 
   return kinds
 }

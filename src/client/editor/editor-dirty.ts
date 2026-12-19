@@ -57,11 +57,13 @@ function notify(): void {
 export function setEditorDirty(tabId: string, dirty: boolean, sessionId: string, path: string): void {
   const key = keyOf(sessionId, tabId)
   if (!dirty) {
-    if (dirtyTabs.delete(key)) notify()
+    if (dirtyTabs.delete(key))
+      notify()
     return
   }
   const previous = dirtyTabs.get(key)
-  if (previous !== undefined && previous.path === path) return
+  if (previous !== undefined && previous.path === path)
+    return
   dirtyTabs.set(key, { tabId, sessionId, path })
   notify()
 }
@@ -74,16 +76,19 @@ export function setEditorDirty(tabId: string, dirty: boolean, sessionId: string,
  */
 export function clearEditorDirty(tabId: string, sessionId?: string): void {
   if (sessionId !== undefined) {
-    if (dirtyTabs.delete(keyOf(sessionId, tabId))) notify()
+    if (dirtyTabs.delete(keyOf(sessionId, tabId)))
+      notify()
     return
   }
   let removed = false
   for (const [key, entry] of dirtyTabs) {
-    if (entry.tabId !== tabId) continue
+    if (entry.tabId !== tabId)
+      continue
     dirtyTabs.delete(key)
     removed = true
   }
-  if (removed) notify()
+  if (removed)
+    notify()
 }
 
 /**
@@ -93,9 +98,11 @@ export function clearEditorDirty(tabId: string, sessionId?: string): void {
  *  warn rather than pass a live draft through).
  */
 export function isEditorDirty(tabId: string, sessionId?: string): boolean {
-  if (sessionId !== undefined) return dirtyTabs.has(keyOf(sessionId, tabId))
+  if (sessionId !== undefined)
+    return dirtyTabs.has(keyOf(sessionId, tabId))
   for (const entry of dirtyTabs.values()) {
-    if (entry.tabId === tabId) return true
+    if (entry.tabId === tabId)
+      return true
   }
   return false
 }
@@ -131,11 +138,17 @@ export function editorDirtyRevision(): number {
  *  omitted case).
  */
 export function confirmDiscardDraft(tabId: string, message: string, sessionId?: string): boolean {
-  const matches = [...dirtyTabs.entries()].filter(([key, entry]) =>
+  const matches = [
+    ...dirtyTabs.entries(),
+  ].filter(([key, entry]) =>
     entry.tabId === tabId && (sessionId === undefined || key === keyOf(sessionId, tabId)))
-  if (matches.length === 0) return true
-  const confirmed = typeof window.confirm === 'function' ? window.confirm(message) : true
-  if (!confirmed) return false
+  if (matches.length === 0)
+    return true
+  const confirmed = typeof window.confirm === 'function'
+    ? window.confirm(message)
+    : true
+  if (!confirmed)
+    return false
   for (const [key, entry] of matches) {
     dirtyTabs.delete(key)
     // The durable backup is the same draft: a confirmed discard must not be

@@ -1,3 +1,6 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The text editor's save-conflict surface: a save whose baseline mtime no
  * longer matches the file on disk is refused by the host (`fs-conflict`) and
@@ -7,13 +10,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { SidebarApiError } from '../../src/client/shell/api.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -53,7 +53,8 @@ function viewerProps(overrides: Partial<FileViewerProps> = {}): FileViewerProps 
 /** The save button of the viewer's own toolbar (no host hoisting here). */
 function saveButton(container: HTMLDivElement): HTMLButtonElement {
   const button = container.querySelector('button[aria-label="Save"], button[aria-label="保存"]')
-  if (button === null) throw new Error('save button not found')
+  if (button === null)
+    throw new Error('save button not found')
   return button as HTMLButtonElement
 }
 
@@ -73,7 +74,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('TextEditor save conflict', () => {
+describe('textEditor save conflict', () => {
   it('sends the loaded mtime as the baseline', async () => {
     fsWrite.mockResolvedValue({ ok: true, mtimeMs: 456 })
     const mounted = renderRoot(createElement(TextEditor, viewerProps()))
@@ -83,7 +84,8 @@ describe('TextEditor save conflict', () => {
       expect(fsWrite).toHaveBeenCalledTimes(1)
       // scope, path, content, expectedMtimeMs
       expect(fsWrite.mock.calls[0]![3]).toBe(123)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -106,7 +108,8 @@ describe('TextEditor save conflict', () => {
       // place instead — see text-editor-save-baseline / editor-conflict-reload).
       await act(async () => { await Promise.resolve() })
       expect(onReload).toHaveBeenCalledTimes(1)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -118,7 +121,8 @@ describe('TextEditor save conflict', () => {
       click(saveButton(mounted.container))
       await act(async () => { await Promise.resolve() })
       expect(mounted.container.textContent ?? '').not.toContain('changed on disk')
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -134,7 +138,8 @@ describe('TextEditor save conflict', () => {
       expect(fsWrite).toHaveBeenCalledTimes(2)
       expect(fsWrite.mock.calls[0]![3]).toBe(123)
       expect(fsWrite.mock.calls[1]![3]).toBe(456)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })

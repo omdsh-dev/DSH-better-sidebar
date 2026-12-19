@@ -1,3 +1,11 @@
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService } from '../../src/client/service.ts'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import { act } from 'react-dom/test-utils'
+
 /**
  * Sidebar crash tests — the failure modes behind issue #31 plus the store's
  * listener containment.
@@ -28,18 +36,14 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-
+import { t } from '../../src/client/locales/index.ts'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { Sidebar } from '../../src/client/shell/sidebar.tsx'
+import { createSidebarStore, setBottomHeight, toggleBottomPanel } from '../../src/client/shell/state.ts'
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
 
-import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
-import { createSidebarStore, setBottomHeight, toggleBottomPanel, type SidebarStore } from '../../src/client/shell/state.ts'
-import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
-import { t } from '../../src/client/locales/index.ts'
+setupReactAct()
 
 /** jsdom has no WebSocket; the agent-terminals push effect constructs one on mount. */
 class FakeWebSocket {
@@ -57,15 +61,19 @@ interface MountedSidebar {
   unmount: () => void
 }
 
-/** Roots still mounted when a test ends. `afterEach` unmounts them: wiping the
+/**
+ * Roots still mounted when a test ends. `afterEach` unmounts them: wiping the
  *  DOM without unmounting leaves every effect cleanup un-run, and the 1s
  *  `session.phase` poller in `session-phase.ts` then outlives the test — it
  *  fires after jsdom is gone, React reads a missing `window` and the whole run
- *  is red on `Errors 1` even though every test passed. */
+ *  is red on `Errors 1` even though every test passed.
+ */
 const mountedRoots: Array<() => void> = []
 
-/** Timers created while a test runs; a live id after unmount means an effect
- *  leaked one (see `mountedRoots`). Short store debounces are not tracked. */
+/**
+ * Timers created while a test runs; a live id after unmount means an effect
+ *  leaked one (see `mountedRoots`). Short store debounces are not tracked.
+ */
 const liveIntervals = new Set<ReturnType<typeof setInterval>>()
 const liveTimeouts = new Set<ReturnType<typeof setTimeout>>()
 
@@ -92,7 +100,8 @@ function mountSidebar(): MountedSidebar {
   const realClearTimeout = globalThis.clearTimeout
   vi.stubGlobal('setTimeout', ((handler: never, timeout?: number) => {
     const id = realSetTimeout(handler, timeout)
-    if ((timeout ?? 0) >= 1_000) liveTimeouts.add(id)
+    if ((timeout ?? 0) >= 1_000)
+      liveTimeouts.add(id)
     return id
   }) as never)
   vi.stubGlobal('clearTimeout', ((id: never) => {
@@ -113,7 +122,9 @@ function mountSidebar(): MountedSidebar {
   const localeSnapshot = { active: 'en' }
   const sessionsSnapshot = {
     // cwd present → api.sessionCwd is never called in these tests.
-    byId: { [sessionId]: { cwd: '/tmp' } },
+    byId: {
+      [sessionId]: { cwd: '/tmp' },
+    },
   }
   // The conversation on screen is the native surface's mounted seat
   // (`ctx.sidebarRight.mounted`); the session-list snapshot never had a
@@ -123,12 +134,22 @@ function mountSidebar(): MountedSidebar {
     subscribe: () => () => {},
   }
   const ctx = {
-    locale: { subscribe: () => () => {}, getSnapshot: () => localeSnapshot },
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => sessionsSnapshot } },
+    locale: {
+      subscribe: () => () => {},
+      getSnapshot: () => localeSnapshot,
+    },
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => sessionsSnapshot,
+      },
+    },
     betterSidebar: service,
     get: (name: string) => name === 'betterSidebar'
       ? service
-      : name === 'sidebarRight' ? { mounted } : undefined,
+      : name === 'sidebarRight'
+        ? { mounted }
+        : undefined,
   }
   const root: Root = createRoot(container)
   act(() => { root.render(createElement(Sidebar, { ctx: ctx as never, store })) })
@@ -136,7 +157,8 @@ function mountSidebar(): MountedSidebar {
   // is left (calling React's unmount twice throws).
   let unmounted = false
   const unmount = (): void => {
-    if (unmounted) return
+    if (unmounted)
+      return
     unmounted = true
     act(() => { root.unmount() })
     container.remove()
@@ -174,7 +196,10 @@ describe('test harness', () => {
   // armed state was really reached, so this test cannot pass vacuously.
   it('arms the session-phase poller, so afterEach has something to clear', async () => {
     vi.stubGlobal('fetch', (input: RequestInfo | URL) => String(input).includes('session.phase')
-      ? Promise.resolve(new Response(JSON.stringify({ ok: true, value: { blank: true } }), { status: 200 }))
+      ? Promise.resolve(new Response(JSON.stringify({
+          ok: true,
+          value: { blank: true },
+        }), { status: 200 }))
       : new Promise(() => {}))
     mountSidebar()
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
@@ -257,13 +282,16 @@ describe('tab crash containment', () => {
       id: 'crash-until-fixed',
       title: 'Crash until fixed',
       component: () => {
-        if (shouldThrow) throw new Error('transient')
+        if (shouldThrow)
+          throw new Error('transient')
         return createElement('div', null, 'recovered')
       },
     })
     act(() => { service.openTab({ type: 'crash-until-fixed', title: 'Crash until fixed' }) })
     expect(container.textContent).toContain('transient')
-    const retry = [...container.querySelectorAll('button')]
+    const retry = [
+      ...container.querySelectorAll('button'),
+    ]
       .find(button => button.textContent === t('terminalRetry'))
     expect(retry).toBeDefined()
     // The crash condition is gone (e.g. the data arrived): the retry button

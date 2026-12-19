@@ -1,3 +1,4 @@
+import { isAbsolutePath } from '../explorer/paths.ts'
 /**
  * Cross-file / anchor navigation for the markdown the PLUGIN draws (the editor
  * preview, the side-chat transcript, the changes reading pane, a task note).
@@ -51,23 +52,26 @@
  */
 import { maskCodeRegions } from './markdown-code.ts'
 import { normalizeLocalPath } from './markdown-images.ts'
-import { isAbsolutePath } from '../explorer/paths.ts'
 
 /** Vertical breathing room above a jumped-to heading (px). */
 const SCROLL_TOP_PADDING = 8
 
-/** How long a parked cross-file fragment stays eligible (ms). A click whose
+/**
+ * How long a parked cross-file fragment stays eligible (ms). A click whose
  *  open never lands must not make an unrelated later open of the same file
- *  jump; the newest click for a key always replaces the previous one. */
+ *  jump; the newest click for a key always replaces the previous one.
+ */
 const PENDING_TTL_MS = 15_000
 
-/** The fragment separator this module writes into a source destination
- *  (`%23` = an encoded `#`) so a heading fragment survives the host's parser. */
+/**
+ * The fragment separator this module writes into a source destination
+ *  (`%23` = an encoded `#`) so a heading fragment survives the host's parser.
+ */
 const ENCODED_HASH = '%23'
 
 /** What a clicked link inside a plugin markdown surface resolves to. */
-export type MarkdownAnchorTarget =
-  | {
+export type MarkdownAnchorTarget
+  = | {
     /** A fragment of the SAME document: scroll the preview's own scroller. */
     kind: 'same-page'
     /** The percent-decoded fragment (`''` for a bare `#` — the document top). */
@@ -76,8 +80,10 @@ export type MarkdownAnchorTarget =
   | {
     /** A markdown file to open in the sidebar. */
     kind: 'file'
-    /** Absolute target path (`.`/`..` collapsed), or the cwd-relative spelling
-     *  when the surface has no base to resolve against. */
+    /**
+     * Absolute target path (`.`/`..` collapsed), or the cwd-relative spelling
+     *  when the surface has no base to resolve against.
+     */
     path: string
     /** The percent-decoded fragment to land on once the file has rendered. */
     fragment: string
@@ -86,9 +92,11 @@ export type MarkdownAnchorTarget =
 /** A URL scheme (`https:`, `mailto:`, `data:`). */
 const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i
 /** A Windows drive prefix: `C:\x.md` matches {@link SCHEME_RE} but is a path. */
-const DRIVE_RE = /^[A-Za-z]:[\\/]/
-/** The extensions a markdown link may claim (this batch claims markdown only —
- *  a `.txt`/`.png`/`.ts` link keeps the browser's own behavior). */
+const DRIVE_RE = /^[A-Z]:[\\/]/i
+/**
+ * The extensions a markdown link may claim (this batch claims markdown only —
+ *  a `.txt`/`.png`/`.ts` link keeps the browser's own behavior).
+ */
 const MARKDOWN_EXT_RE = /\.(?:md|markdown)$/i
 /** The host's own fragment grammar for a line destination (`#L24`, `#L24-L30`). */
 const HOST_LINE_FRAGMENT_RE = /^L[1-9]\d*(?:-L[1-9]\d*)?$/
@@ -108,16 +116,20 @@ export function isHostLineFragment(fragment: string): boolean {
  * one caret, so a range contributes its start).
  */
 export function lineOfHostFragment(fragment: string): number | undefined {
-  if (!isHostLineFragment(fragment)) return undefined
+  if (!isHostLineFragment(fragment))
+    return undefined
   const line = Number.parseInt(fragment.slice(1).split('-', 1)[0] ?? '', 10)
-  return Number.isSafeInteger(line) && line > 0 ? line : undefined
+  return Number.isSafeInteger(line) && line > 0
+    ? line
+    : undefined
 }
 
 /** Percent-decode one URL piece, tolerating a malformed escape (a literal `%`). */
 function decodePercent(value: string): string {
   try {
     return decodeURIComponent(value)
-  } catch {
+  }
+  catch {
     return value
   }
 }
@@ -125,12 +137,15 @@ function decodePercent(value: string): string {
 /** The directory part of a path, trailing separator included (`''` when none). */
 function directoryOf(path: string): string {
   const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  return at === -1 ? '' : path.slice(0, at + 1)
+  return at === -1
+    ? ''
+    : path.slice(0, at + 1)
 }
 
 /** Join a directory and a relative path with `/` (normalized by the caller). */
 function joinPath(directory: string, relative: string): string {
-  if (directory === '') return relative
+  if (directory === '')
+    return relative
   return `${directory.replace(/[\\/]+$/, '')}/${relative}`
 }
 
@@ -148,9 +163,12 @@ interface FragmentSeparator {
 function separatorOf(destination: string): FragmentSeparator | null {
   const literal = destination.indexOf('#')
   const encoded = destination.indexOf(ENCODED_HASH)
-  if (literal === -1 && encoded === -1) return null
-  if (literal === -1) return { at: encoded, length: ENCODED_HASH.length }
-  if (encoded === -1 || literal < encoded) return { at: literal, length: 1 }
+  if (literal === -1 && encoded === -1)
+    return null
+  if (literal === -1)
+    return { at: encoded, length: ENCODED_HASH.length }
+  if (encoded === -1 || literal < encoded)
+    return { at: literal, length: 1 }
   return { at: encoded, length: ENCODED_HASH.length }
 }
 
@@ -164,7 +182,7 @@ function separatorOf(destination: string): FragmentSeparator | null {
  * here — `\p{M}` survives, as it does on GitHub.
  */
 // eslint-disable-next-line no-misleading-character-class -- the ranges are deliberate, not a mis-ordered surrogate pair
-const DROPPED_EXTRA_RE = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\u{1F1E6}-\u{1F1FF}\p{C}]/gu
+const DROPPED_EXTRA_RE = /[\p{Extended_Pictographic}\u{1F000}-\u{1FAFF}\u{FE00}-\u{FE0F}\p{C}]/gu
 
 /**
  * The GitHub heading slug of one heading's text — the id GitHub itself would
@@ -204,15 +222,20 @@ export function githubHeadingSlug(text: string): string {
  *   React's props, so React never removes them).
  */
 export function assignHeadingIds(root: ParentNode): void {
-  const headings = [...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6')]
+  const headings = [
+    ...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'),
+  ]
   const taken = new Set<string>()
   for (const heading of headings) {
-    if (heading.id !== '') taken.add(heading.id)
+    if (heading.id !== '')
+      taken.add(heading.id)
   }
   for (const heading of headings) {
-    if (heading.id !== '') continue
+    if (heading.id !== '')
+      continue
     const base = githubHeadingSlug(heading.textContent ?? '')
-    if (base === '') continue
+    if (base === '')
+      continue
     let id = base
     for (let suffix = 1; taken.has(id); suffix += 1) id = `${base}-${suffix}`
     heading.id = id
@@ -229,8 +252,10 @@ export function assignHeadingIds(root: ParentNode): void {
  */
 export function hideEmptyAnchors(root: ParentNode): void {
   for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[id]')) {
-    if (anchor.children.length > 0) continue
-    if ((anchor.textContent ?? '').trim() !== '') continue
+    if (anchor.children.length > 0)
+      continue
+    if ((anchor.textContent ?? '').trim() !== '')
+      continue
     anchor.hidden = true
   }
 }
@@ -262,22 +287,37 @@ export function markdownAnchorTarget(
   allLocalFiles = false,
 ): MarkdownAnchorTarget | null {
   const raw = destination.trim()
-  if (raw === '') return null
+  if (raw === '')
+    return null
   const separator = separatorOf(raw)
-  const pathPart = separator === null ? raw : raw.slice(0, separator.at)
-  const fragment = separator === null ? '' : decodePercent(raw.slice(separator.at + separator.length))
+  const pathPart = separator === null
+    ? raw
+    : raw.slice(0, separator.at)
+  const fragment = separator === null
+    ? ''
+    : decodePercent(raw.slice(separator.at + separator.length))
   // `#标题` / `#` — the document's own fragment.
-  if (pathPart === '') return { kind: 'same-page', fragment }
+  if (pathPart === '')
+    return { kind: 'same-page', fragment }
   // `https://…`, `mailto:…`, `data:…` — never ours (a drive letter is a path).
-  if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return null
+  if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart))
+    return null
   // `//host/x.md` — a scheme-relative URL, i.e. remote too.
-  if (pathPart.startsWith('//')) return null
+  if (pathPart.startsWith('//'))
+    return null
   // Match the host parser: a raw query is never a local file reference.
-  if (pathPart.includes('?')) return null
+  if (pathPart.includes('?'))
+    return null
   const path = decodePercent(pathPart)
   if (!MARKDOWN_EXT_RE.test(path)
-    && (!allLocalFiles || (fragment !== '' && !isHostLineFragment(fragment)))) return null
-  return { kind: 'file', path: resolveTargetPath(path, docPath, cwd), fragment }
+    && (!allLocalFiles || (fragment !== '' && !isHostLineFragment(fragment)))) {
+    return null
+  }
+  return {
+    kind: 'file',
+    path: resolveTargetPath(path, docPath, cwd),
+    fragment,
+  }
 }
 
 /**
@@ -288,9 +328,13 @@ export function markdownAnchorTarget(
  * against the session cwd.
  */
 function resolveTargetPath(path: string, docPath: string | undefined, cwd: string | undefined): string {
-  if (isAbsolutePath(path)) return normalizeLocalPath(path)
-  const directory = docPath !== undefined && docPath !== '' ? directoryOf(docPath) : (cwd ?? '')
-  if (directory === '') return path.replace(/^(?:\.\/)+/, '').replace(/\\/g, '/')
+  if (isAbsolutePath(path))
+    return normalizeLocalPath(path)
+  const directory = docPath !== undefined && docPath !== ''
+    ? directoryOf(docPath)
+    : (cwd ?? '')
+  if (directory === '')
+    return path.replace(/^(?:\.\/)+/, '').replace(/\\/g, '/')
   return normalizeLocalPath(joinPath(directory, path))
 }
 
@@ -301,9 +345,12 @@ function resolveTargetPath(path: string, docPath: string | undefined, cwd: strin
  * `parseFileLink` refuses on its own) are excluded.
  */
 function isLocalDestination(pathPart: string): boolean {
-  if (pathPart === '' || pathPart.includes('?')) return false
-  if (pathPart.startsWith('//')) return false
-  if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart)) return false
+  if (pathPart === '' || pathPart.includes('?'))
+    return false
+  if (pathPart.startsWith('//'))
+    return false
+  if (SCHEME_RE.test(pathPart) && !DRIVE_RE.test(pathPart))
+    return false
   return true
 }
 
@@ -316,7 +363,8 @@ function isLocalDestination(pathPart: string): boolean {
  * `\\server\share` must not become the scheme-relative `//server/share`.
  */
 function markdownPathOf(path: string): string {
-  if (path.startsWith('\\\\')) return path
+  if (path.startsWith('\\\\'))
+    return path
   return path.replace(/\\/g, '/')
 }
 
@@ -332,22 +380,32 @@ function rewriteDestination(
   allLocalFiles = false,
 ): string {
   const separator = separatorOf(destination)
-  const pathPart = separator === null ? destination : destination.slice(0, separator.at)
-  const fragment = separator === null ? '' : destination.slice(separator.at + separator.length)
+  const pathPart = separator === null
+    ? destination
+    : destination.slice(0, separator.at)
+  const fragment = separator === null
+    ? ''
+    : destination.slice(separator.at + separator.length)
   if (markdownAnchorTarget(destination, docPath, cwd, allLocalFiles) === null) {
     // Not ours: a remote link keeps its own anchor; a local one is pinned back
     // to plain text (`parseFileLink` refuses a destination carrying a query),
     // so the surface's delegate never offers an action it would not serve.
-    if (!isLocalDestination(pathPart)) return destination
-    const rest = separator === null ? '' : destination.slice(separator.at)
+    if (!isLocalDestination(pathPart))
+      return destination
+    const rest = separator === null
+      ? ''
+      : destination.slice(separator.at)
     return `${markdownPathOf(pathPart)}?${rest}`
   }
   // Claimed. Nothing to carry without a fragment; `%23` is already ours.
-  if (separator === null) return markdownPathOf(pathPart)
-  if (separator.length === ENCODED_HASH.length) return destination
+  if (separator === null)
+    return markdownPathOf(pathPart)
+  if (separator.length === ENCODED_HASH.length)
+    return destination
   // A line destination belongs to the host's own grammar, but its PATH still
   // needs the slash normalization (#1037).
-  if (isHostLineFragment(fragment)) return `${markdownPathOf(pathPart)}${destination.slice(separator.at)}`
+  if (isHostLineFragment(fragment))
+    return `${markdownPathOf(pathPart)}${destination.slice(separator.at)}`
   // A `?` inside the fragment must be encoded too: the host refuses a
   // destination that carries a query (it looks for the `?` before decoding),
   // so an unencoded one would turn the link back into plain text.
@@ -379,12 +437,14 @@ export function rewriteLocalMarkdownLinks(
   allLocalFiles = false,
 ): string {
   const { masked, restore } = maskCodeRegions(text)
-  /** Reference labels image syntax resolves through, so those definitions are
+  /**
+   * Reference labels image syntax resolves through, so those definitions are
    *  left for the renderer's `pathImages` vocabulary instead of being pinned
    *  inert. The label grammar image syntax uses: full `![alt][id]`,
    *  collapsed `![][id]` and the shortcut `![alt]` (which resolves to the
    *  label text itself). Code regions are already masked, so an example inside
-   *  a fence is never harvested. */
+   *  a fence is never harvested.
+   */
   const imageLabels = new Set<string>()
   {
     const labelRe = /!\[([^\]]*)\](?:\[((?:[^\][]|\[[^\]]*\])*)\])?/g
@@ -392,7 +452,9 @@ export function rewriteLocalMarkdownLinks(
     while ((match = labelRe.exec(masked)) !== null) {
       const alt = match[1] ?? ''
       const ref = match[2]
-      imageLabels.add((ref !== undefined && ref !== '' ? ref : alt).toLowerCase())
+      imageLabels.add((ref !== undefined && ref !== ''
+        ? ref
+        : alt).toLowerCase())
     }
   }
 
@@ -410,24 +472,33 @@ export function rewriteLocalMarkdownLinks(
       /(?<!!)\[((?:[^[\]]|\[[^\]]*\])*)\]\((<[^<>\n]*>|[^)\s]+)((?:\s+"[^"]*")?)\)/g,
       (_match, label: string, destination: string, title: string) => {
         const bracketed = destination.startsWith('<') && destination.endsWith('>')
-        const inner = bracketed ? destination.slice(1, -1) : destination
+        const inner = bracketed
+          ? destination.slice(1, -1)
+          : destination
         const rewritten = rewriteDestination(inner, docPath, cwd, allLocalFiles)
-        return `[${label}](${bracketed ? `<${rewritten}>` : rewritten}${title})`
+        return `[${label}](${bracketed
+          ? `<${rewritten}>`
+          : rewritten}${title})`
       },
     )
     // Reference definitions. An image-referenced definition stays verbatim so
     // the renderer can resolve it through `pathImages`; every other local one
     // is pinned inert like the inline links above (remote URLs untouched).
     .replace(
-      /^(\s*\[([^\]]+)\]:\s*)(<[^>]+>|[^\s]+)/gm,
+      /^(\s*\[([^\]]+)\]:\s*)(<[^>]+>|\S+)/gm,
       (match, head: string, label: string, destination: string) => {
-        if (imageLabels.has(label.toLowerCase())) return match
+        if (imageLabels.has(label.toLowerCase()))
+          return match
         // A `<…>` destination keeps its brackets: they are what lets the path
         // carry a space, and dropping them would truncate the link.
         const bracketed = destination.startsWith('<') && destination.endsWith('>')
-        const inner = bracketed ? destination.slice(1, -1) : destination
+        const inner = bracketed
+          ? destination.slice(1, -1)
+          : destination
         const rewritten = rewriteDestination(inner, docPath, cwd, allLocalFiles)
-        return `${head}${bracketed ? `<${rewritten}>` : rewritten}`
+        return `${head}${bracketed
+          ? `<${rewritten}>`
+          : rewritten}`
       },
     )
 
@@ -443,11 +514,16 @@ export function rewriteLocalMarkdownLinks(
  * @param fragment - the percent-decoded fragment.
  */
 function findAnchorTarget(root: ParentNode, fragment: string): HTMLElement | null {
-  const wanted = new Set([fragment, githubHeadingSlug(fragment)])
+  const wanted = new Set([
+    fragment,
+    githubHeadingSlug(fragment),
+  ])
   wanted.delete('')
-  if (wanted.size === 0) return null
+  if (wanted.size === 0)
+    return null
   for (const element of root.querySelectorAll<HTMLElement>('[id]')) {
-    if (wanted.has(element.id)) return element
+    if (wanted.has(element.id))
+      return element
   }
   return null
 }
@@ -467,7 +543,8 @@ function isScrollable(element: HTMLElement): boolean {
  */
 function scrollHostFor(container: HTMLElement): HTMLElement {
   for (let node: HTMLElement | null = container; node !== null; node = node.parentElement) {
-    if (isScrollable(node)) return node
+    if (isScrollable(node))
+      return node
   }
   return container
 }
@@ -510,20 +587,25 @@ export function jumpToFragment(container: HTMLElement, fragment: string): boolea
     return true
   }
   const target = findAnchorTarget(container, fragment)
-  if (target === null) return false
+  if (target === null)
+    return false
   target.closest('details:not([open])')?.setAttribute('open', '')
   scrollAnchorIntoView(container, target)
   return true
 }
 
 /** The pending cross-file fragments, keyed by session + absolute target path. */
-const pendingAnchors = new Map<string, { fragment: string; at: number }>()
+const pendingAnchors = new Map<string, { fragment: string, at: number }>()
 
-/** The lookup key of one document: session + its path, separator- and
+/**
+ * The lookup key of one document: session + its path, separator- and
  *  traversal-normalized so the two spellings a surface and the editor hold
- *  (`/p/a.md` vs `\p\a.md`, cwd-relative vs absolute) meet. */
+ *  (`/p/a.md` vs `\p\a.md`, cwd-relative vs absolute) meet.
+ */
 function anchorKey(sessionId: string, cwd: string | undefined, path: string): string {
-  const absolute = isAbsolutePath(path) ? path : joinPath(cwd ?? '', path)
+  const absolute = isAbsolutePath(path)
+    ? path
+    : joinPath(cwd ?? '', path)
   return `${sessionId}::${normalizeLocalPath(absolute).replace(/\\/g, '/')}`
 }
 
@@ -542,7 +624,8 @@ export function sweepPendingAnchors(): number {
   const now = Date.now()
   let dropped = 0
   for (const [key, entry] of pendingAnchors) {
-    if (now - entry.at <= PENDING_TTL_MS) continue
+    if (now - entry.at <= PENDING_TTL_MS)
+      continue
     pendingAnchors.delete(key)
     dropped += 1
   }
@@ -563,9 +646,13 @@ export function rememberMarkdownAnchor(
   path: string,
   fragment: string,
 ): void {
-  if (fragment === '') return
+  if (fragment === '')
+    return
   sweepPendingAnchors()
-  pendingAnchors.set(anchorKey(sessionId, cwd, path), { fragment, at: Date.now() })
+  pendingAnchors.set(anchorKey(sessionId, cwd, path), {
+    fragment,
+    at: Date.now(),
+  })
 }
 
 /**
@@ -577,7 +664,10 @@ export function rememberMarkdownAnchor(
 export function takeMarkdownAnchor(sessionId: string, cwd: string | undefined, path: string): string | null {
   const key = anchorKey(sessionId, cwd, path)
   const entry = pendingAnchors.get(key)
-  if (entry === undefined) return null
+  if (entry === undefined)
+    return null
   pendingAnchors.delete(key)
-  return Date.now() - entry.at > PENDING_TTL_MS ? null : entry.fragment
+  return Date.now() - entry.at > PENDING_TTL_MS
+    ? null
+    : entry.fragment
 }

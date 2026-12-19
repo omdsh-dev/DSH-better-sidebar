@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test'
 /**
  * #1371 / #1443: discarding unstaged worktree changes, end to end.
  *
@@ -24,12 +25,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type Locator, type Page } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host.ts'
 
-/** The button's accessible name in either shipped builtin language: the mount
+/**
+ * The button's accessible name in either shipped builtin language: the mount
  *  lane does not pin the host's UI language, so the spec reads whichever the
- *  panel rendered instead of assuming one. */
+ *  panel rendered instead of assuming one.
+ */
 const DISCARD_LABELS = ['Discard changes', '放弃更改']
 const DISCARD_ALL_LABELS = ['Discard all', '全部放弃']
 const STAGE_LABELS = ['Stage', '暂存']
@@ -91,7 +94,15 @@ function buildFixture(): {
   writeFileSync(temp, 'export const temp = 1\n')
   // `-uall`: a directory holding one untracked file must be reported as that
   // file's path, which is the row path the panel shows.
-  return { root, util, helper, feature, temp, added, status: git('status', '--porcelain', '--untracked-files=all').split('\n') }
+  return {
+    root,
+    util,
+    helper,
+    feature,
+    temp,
+    added,
+    status: git('status', '--porcelain', '--untracked-files=all').split('\n'),
+  }
 }
 
 /** Open the Git guide entry and wait for the SCM body. */
@@ -104,8 +115,10 @@ async function openGitPage(page: Page): Promise<void> {
   await expect(page.locator('[data-scm-section="changes"]')).toBeVisible({ timeout: 30_000 })
 }
 
-/** One row's direct action buttons, in DOM order. The row's main button carries
- *  `data-path` and no label, so only the actions answer here. */
+/**
+ * One row's direct action buttons, in DOM order. The row's main button carries
+ *  `data-path` and no label, so only the actions answer here.
+ */
 function labelsOf(row: Locator): Promise<(string | null)[]> {
   return row.locator('button[aria-label]').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')))
 }
@@ -119,7 +132,7 @@ test('the unstaged row discards only its worktree change, and only after confirm
 
   const api = await createHostApi()
   const pageErrors: string[] = []
-  page.on('pageerror', error => { pageErrors.push(String(error)) })
+  page.on('pageerror', (error) => { pageErrors.push(String(error)) })
   try {
     const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: root })
     const session = await hostRpc<{ sessionId: string }>(api, 'session.create', { workspaceId: workspace.value.workspace.workspaceId })
@@ -181,7 +194,8 @@ test('the unstaged row discards only its worktree change, and only after confirm
     await expect(page.locator('[data-group="unstaged"] [data-row="src/app/util.ts"]')).toHaveCount(0)
 
     expect(pageErrors).toEqual([])
-  } finally {
+  }
+  finally {
     await api.dispose()
   }
 })
@@ -197,7 +211,7 @@ test('folder rows and the group header discard their own tracked worktree change
 
   const api = await createHostApi()
   const pageErrors: string[] = []
-  page.on('pageerror', error => { pageErrors.push(String(error)) })
+  page.on('pageerror', (error) => { pageErrors.push(String(error)) })
   try {
     const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: root })
     const session = await hostRpc<{ sessionId: string }>(api, 'session.create', { workspaceId: workspace.value.workspace.workspaceId })
@@ -229,14 +243,21 @@ test('folder rows and the group header discard their own tracked worktree change
 
     // 2. The group header carries discard-all left of stage-all.
     const headerActions = await unstaged.locator('button[aria-label]').evaluateAll(nodes =>
-      nodes.filter(node => node.closest('[data-row]') === null).map(node => {
+      nodes.filter(node => node.closest('[data-row]') === null).map((node) => {
         const rect = node.getBoundingClientRect()
-        return { label: node.getAttribute('aria-label'), x: rect.x, y: rect.y, width: rect.width }
+        return {
+          label: node.getAttribute('aria-label'),
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+        }
       }))
     expect(headerActions).toHaveLength(2)
     expect(DISCARD_ALL_LABELS).toContain(headerActions[0]!.label)
     expect(STAGE_ALL_LABELS).toContain(headerActions[1]!.label)
-    const discardAllButton = unstaged.getByRole('button', { name: namePattern(DISCARD_ALL_LABELS) })
+    const discardAllButton = unstaged.getByRole('button', {
+      name: namePattern(DISCARD_ALL_LABELS),
+    })
     const [discardAllBox, stageAllBox] = headerActions
     expect(discardAllBox!.width, 'the discard-all button has a box').toBeGreaterThan(0)
     expect(stageAllBox!.width, 'the stage-all button has a box').toBeGreaterThan(0)
@@ -270,7 +291,13 @@ test('folder rows and the group header discard their own tracked worktree change
     expect(readFileSync(feature, 'utf8')).toBe(DIRTY_FEATURE)
     expect(readFileSync(temp, 'utf8')).toBe('export const temp = 1\n')
     expect(readFileSync(added, 'utf8')).toBe('export const added = 1\n')
-    const afterFolder = execFileSync('git', ['-C', root, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })
+    const afterFolder = execFileSync('git', [
+      '-C',
+      root,
+      'status',
+      '--porcelain',
+      '--untracked-files=all',
+    ], { encoding: 'utf8' })
     expect(afterFolder).toContain('M  src/app/util.ts')
     expect(afterFolder).toContain('A  src/app/added.ts')
     expect(afterFolder).not.toContain('src/app/helper.ts')
@@ -304,7 +331,13 @@ test('folder rows and the group header discard their own tracked worktree change
     expect(readFileSync(temp, 'utf8')).toBe('export const temp = 1\n')
     expect(readFileSync(join(root, 'docs/notes.md'), 'utf8')).toBe('notes\n')
     expect(readFileSync(added, 'utf8')).toBe('export const added = 1\n')
-    const afterAll = execFileSync('git', ['-C', root, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8' })
+    const afterAll = execFileSync('git', [
+      '-C',
+      root,
+      'status',
+      '--porcelain',
+      '--untracked-files=all',
+    ], { encoding: 'utf8' })
     expect(afterAll).toContain('M  src/app/util.ts')
     expect(afterAll).toContain('A  src/app/added.ts')
     expect(afterAll).toContain('?? src/app/temp.ts')
@@ -313,12 +346,15 @@ test('folder rows and the group header discard their own tracked worktree change
     await expect(unstaged.locator('[data-row="src/feature/index.ts"]')).toHaveCount(0)
     await expect(unstaged.locator('[data-row="src/app/temp.ts"]')).toBeVisible()
     await expect(unstaged.locator('[data-row="docs/notes.md"]')).toBeVisible()
-    await expect(unstaged.getByRole('button', { name: namePattern(DISCARD_ALL_LABELS) })).toHaveCount(0)
+    await expect(unstaged.getByRole('button', {
+      name: namePattern(DISCARD_ALL_LABELS),
+    })).toHaveCount(0)
     await expect(staged.locator('[data-row="src/app/util.ts"]')).toBeVisible()
     await expect(staged.locator('[data-row="src/app/added.ts"]')).toBeVisible()
 
     expect(pageErrors).toEqual([])
-  } finally {
+  }
+  finally {
     await api.dispose()
   }
 })

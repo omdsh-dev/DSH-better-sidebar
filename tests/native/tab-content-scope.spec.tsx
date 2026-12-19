@@ -1,3 +1,10 @@
+import type { SessionScope } from '../../src/client/shell/api.ts'
+import type { SidebarStore, SidebarTab } from '../../src/client/shell/state.ts'
+
+import type { TabContentMemoKey } from '../../src/client/shell/tab-content-memo.ts'
+
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
 /**
  * The `scope` object a tab body receives must be stable across re-renders of
  * the Sidebar shell.
@@ -19,16 +26,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
+import { TabContent } from '../../src/client/shell/tab-content.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
-import { setupReactAct, renderRoot } from '../test-utils.ts'
 setupReactAct()
-
-import { TabContent } from '../../src/client/shell/TabContent.tsx'
-import type { SessionScope } from '../../src/client/shell/api.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import type { SidebarStore, SidebarTab } from '../../src/client/shell/state.ts'
-import type { TabContentMemoKey } from '../../src/client/shell/tab-content-memo.ts'
 
 const TAB: SidebarTab = { id: 'tab:1', type: 'probe', title: 'Probe' }
 
@@ -47,20 +48,28 @@ function makeCtx(): Context {
       ? { id: TAB.type, title: 'Probe', component: ProbeBody }
       : undefined),
   }
-  return { get: (name: string) => (name === 'betterSidebar' ? service : undefined) } as unknown as Context
+  return {
+    get: (name: string) => (name === 'betterSidebar'
+      ? service
+      : undefined),
+  } as unknown as Context
 }
 
-/** Everything the comparator looks at except `tab` / `paneId` (fixed here).
+/**
+ * Everything the comparator looks at except `tab` / `paneId` (fixed here).
  *  Derived from the real key so a field the comparator gains later is not
- *  silently left uncovered here. */
+ *  silently left uncovered here.
+ */
 type Fields = Partial<Omit<TabContentMemoKey, 'tab' | 'paneId'>>
 
-/** Stable array identities, like the store's own `state.expanded` / `revealed`
- *  (a fresh `[]` on every render would itself be a compared change). */
+/**
+ * Stable array identities, like the store's own `state.expanded` / `revealed`
+ *  (a fresh `[]` on every render would itself be a compared change).
+ */
 const EMPTY_A: string[] = []
 const EMPTY_B: string[] = []
 
-function mountCell(): { rerender: (fields?: Fields) => void; unmount: () => void } {
+function mountCell(): { rerender: (fields?: Fields) => void, unmount: () => void } {
   const ctx = makeCtx()
   const store = {} as SidebarStore
   let current: Fields = { expanded: EMPTY_A, revealed: EMPTY_B }
@@ -69,7 +78,9 @@ function mountCell(): { rerender: (fields?: Fields) => void; unmount: () => void
     tab: TAB,
     paneId: 'pane:a',
     sessionId: current.sessionId ?? 'session:1',
-    cwd: 'cwd' in current ? current.cwd : '/workspace',
+    cwd: 'cwd' in current
+      ? current.cwd
+      : '/workspace',
     // Fixed across every case: `visible` moving is the tab being parked or
     // shown, which no case here varies (so it is deliberately not in `Fields`).
     visible: true,
@@ -88,7 +99,10 @@ function mountCell(): { rerender: (fields?: Fields) => void; unmount: () => void
   const root = renderRoot(element())
   return {
     rerender: (fields = {}) => {
-      current = { ...current, ...fields }
+      current = {
+        ...current,
+        ...fields,
+      }
       root.rerender(element())
     },
     unmount: root.unmount,
@@ -97,20 +111,24 @@ function mountCell(): { rerender: (fields?: Fields) => void; unmount: () => void
 
 afterEach(() => { document.body.innerHTML = '' })
 
-describe('TabContent scope identity', () => {
+describe('tabContent scope identity', () => {
   it('keeps the same scope object when only `expanded` changes', () => {
     seen.length = 0
     const shell = mountCell()
     const first = seen.at(-1)
     expect(first).toBeDefined()
 
-    shell.rerender({ expanded: ['/workspace/src'] })
+    shell.rerender({
+      expanded: ['/workspace/src'],
+    })
     // The cell really did re-render (not a memo skip)...
     expect(seen.length).toBe(2)
     // ...and handed down the SAME scope.
     expect(seen[1]).toBe(first)
 
-    shell.rerender({ expanded: ['/workspace/src', '/workspace/tests'] })
+    shell.rerender({
+      expanded: ['/workspace/src', '/workspace/tests'],
+    })
     expect(seen.length).toBe(3)
     expect(seen[2]).toBe(first)
     shell.unmount()
@@ -123,9 +141,20 @@ describe('TabContent scope identity', () => {
    * gets here at all).
    */
   it.each([
-    ['revealed', { revealed: ['/workspace/a.ts'] }],
-    ['localeRevision', { localeRevision: 'zh-CN' }],
-    ['tabsVersion', { tabsVersion: 1 }],
+    [
+      'revealed',
+      {
+        revealed: ['/workspace/a.ts'],
+      },
+    ],
+    [
+      'localeRevision',
+      { localeRevision: 'zh-CN' },
+    ],
+    [
+      'tabsVersion',
+      { tabsVersion: 1 },
+    ],
   ] as Array<[string, Fields]>)('keeps the same scope object when only %s changes', (_label, change) => {
     seen.length = 0
     const shell = mountCell()

@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { FileTreeSort } from '../../src/client/explorer/file-tree-sort.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The Shift range's COORDINATE SPACE: `selectRange` walks
  * `visibleRowsRef.current` and takes the slice between the anchor and the
@@ -12,14 +17,11 @@
  * set, and the delete confirmation shows only a COUNT.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import type { FileTreeSort } from '../../src/client/explorer/file-tree-sort.ts'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the bar's copy is English.
@@ -31,14 +33,19 @@ const { fsTrees } = vi.hoisted(() => ({
   fsTrees: vi.fn(async (_scope: unknown, paths: readonly string[]) => ({
     levels: paths.map(path => ({
       path,
-      entries: path === '/tmp' ? HOST_ORDER_ROWS : [],
+      entries: path === '/tmp'
+        ? HOST_ORDER_ROWS
+        : [],
       truncated: false,
     })),
   })),
 }))
 
 vi.mock('../../src/client/shell/api.ts', () => ({
-  api: { fsTrees, gitStatus: async () => ({ isRepo: false, entries: [] }) },
+  api: {
+    fsTrees,
+    gitStatus: async () => ({ isRepo: false, entries: [] }),
+  },
   downloadUrl: () => '/sidebar/file',
   isOutsideWorkspaceMessage: () => false,
 }))
@@ -58,23 +65,30 @@ interface Harness {
 
 /** The root level's child rows, in render order. */
 function renderedNames(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  return [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .filter(el => el.style.paddingLeft === '28px')
     .map(el => el.querySelector('[class*="explorerName"]')?.textContent ?? '')
 }
 
 /** The names of the rows rendered as SELECTED, in render order. */
 function selectedNames(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  return [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .filter(el => el.getAttribute('data-dsh-selected') === 'true')
     .map(el => el.querySelector('[class*="explorerName"]')?.textContent ?? '')
 }
 
 /** One row by its displayed name. */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
@@ -91,7 +105,7 @@ afterEach(() => {
   fsTrees.mockClear()
 })
 
-describe('FileTree Shift range under a non-default sort', () => {
+describe('fileTree Shift range under a non-default sort', () => {
   function mountTree(sort: FileTreeSort): Harness {
     const container = document.createElement('div')
     document.body.append(container)
@@ -111,7 +125,10 @@ describe('FileTree Shift range under a non-default sort', () => {
         sort,
       }))
     })
-    return { container, unmount: () => { act(() => { root.unmount() }); container.remove() } }
+    return {
+      container,
+      unmount: () => { act(() => { root.unmount() }); container.remove() },
+    }
   }
 
   it('covers the visually contiguous rows when the rendered order is not the host order', async () => {

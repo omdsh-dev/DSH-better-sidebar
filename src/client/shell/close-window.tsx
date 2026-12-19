@@ -1,3 +1,5 @@
+import type { Context } from '../../shared/context-types.ts'
+import { IconCloseFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * 一键关闭窗口：注册进 DSH 会话头 utilities（`conversation.session.header.utilities`），
  * 落在这一排的最靠里一席（工作台开关 10、dsh-context 诊断入口 20 之后）。
@@ -24,8 +26,6 @@
  * 不是 userAgent 嗅探。
  */
 import { useState } from 'react'
-import { IconCloseFillRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { Context } from '../../shared/context-types.ts'
 import { t } from '../locales/index.ts'
 import css from './shell.module.css'
 
@@ -47,12 +47,12 @@ export const CLOSE_WINDOW_ATTR = 'data-dsh-close-window'
 export function macosDesktopWindowOpen(): boolean {
   // dataset 在 DOM 里是有索引签名的 DOMStringMap（读不到时给 undefined，
   // 但类型上写成了 string），这里显式放宽成 string | undefined 再做等值比较。
-  const platform = (document.documentElement.dataset as Record<string, string | undefined>)['platform']
+  const platform = (document.documentElement.dataset as Record<string, string | undefined>).platform
   return platform === 'darwin'
 }
 
 /** `shortcuts` 服务上本控件唯一用到的方法。 */
-type WindowCloseFace = { closeWindow(): Promise<void> }
+interface WindowCloseFace { closeWindow: () => Promise<void> }
 
 /**
  * 点击时才读宿主服务，不在注册时缓存：
@@ -65,12 +65,17 @@ type WindowCloseFace = { closeWindow(): Promise<void> }
 function closeFaceOf(ctx: Context): WindowCloseFace | undefined {
   try {
     const face = ctx.get('shortcuts', false) as unknown
-    if (typeof face !== 'object' || face === null) return undefined
-    const close = (face as Record<string, unknown>)['closeWindow']
-    if (typeof close !== 'function') return undefined
+    if (typeof face !== 'object' || face === null)
+      return undefined
+    const close = (face as Record<string, unknown>).closeWindow
+    if (typeof close !== 'function')
+      return undefined
     // 把 this 绑回服务本身：closeWindow() 内部要读自己的 keyboard 与 revision。
-    return { closeWindow: () => (close as () => Promise<void>).call(face) }
-  } catch {
+    return {
+      closeWindow: () => (close as () => Promise<void>).call(face),
+    }
+  }
+  catch {
     return undefined
   }
 }
@@ -90,7 +95,8 @@ export interface CloseWindowProps {
 export function CloseWindowButton(props: CloseWindowProps) {
   const [busy, setBusy] = useState(false)
   // 只在 macOS 桌面渲染：Windows / Linux 有原生关窗按钮，Web 没有 keyboard 桥。
-  if (!macosDesktopWindowOpen()) return null
+  if (!macosDesktopWindowOpen())
+    return null
   const label = t('closeWindow')
   return (
     <Tooltip label={label} side="bottom" delayMs={500}>
@@ -133,7 +139,8 @@ export function registerCloseWindow(ctx: Context): () => void {
     inject: () => ({
       closeWindow: async () => {
         const face = closeFaceOf(ctx)
-        if (face === undefined) throw new Error('Desktop window close bridge unavailable')
+        if (face === undefined)
+          throw new Error('Desktop window close bridge unavailable')
         await face.closeWindow()
       },
     }),

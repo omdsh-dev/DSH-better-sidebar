@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import type { Context } from '../../src/shared/context-types.ts'
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import { activeWorktreeRootOf } from '../../src/host/fs/active-worktree.ts'
-import type { Context } from '../../src/shared/context-types.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** The plugin's git probe seam: call order plus an optional canned answer. */
@@ -30,7 +30,9 @@ vi.mock('../../src/host/git/git.ts', async (importOriginal) => {
     runGit: (cwd: string, args: string[], timeoutMs?: number) => {
       probed.push(cwd)
       const canned = seam.responder?.(cwd, args)
-      return canned === undefined ? actual.runGit(cwd, args, timeoutMs) : Promise.resolve(canned)
+      return canned === undefined
+        ? actual.runGit(cwd, args, timeoutMs)
+        : Promise.resolve(canned)
     },
   }
 })
@@ -45,7 +47,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     stat: async (...args: Parameters<typeof actual.stat>) => {
       if (statSeam.failNext > 0) {
         statSeam.failNext -= 1
-        const error = new Error(statSeam.code + ': injected by the spec') as NodeJS.ErrnoException
+        const error = new Error(`${statSeam.code}: injected by the spec`) as NodeJS.ErrnoException
         error.code = statSeam.code
         throw error
       }
@@ -63,11 +65,21 @@ const IDENTITY = {
 
 function git(cwd: string, args: string[]): string {
   // `core.hooksPath=` keeps a developer's global commit-msg hook out of the scratch repos.
-  const result = spawnSync('git', ['-c', 'core.hooksPath=', '-C', cwd, ...args], {
+  const result = spawnSync('git', [
+    '-c',
+    'core.hooksPath=',
+    '-C',
+    cwd,
+    ...args,
+  ], {
     encoding: 'utf8',
-    env: { ...process.env, ...IDENTITY },
+    env: {
+      ...process.env,
+      ...IDENTITY,
+    },
   })
-  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(' ')} failed`)
+  if (result.status !== 0)
+    throw new Error(result.stderr || `git ${args.join(' ')} failed`)
   return result.stdout
 }
 
@@ -86,7 +98,12 @@ function sessionCtx(cwd: string, calls: Array<Record<string, unknown>>): Context
     sessions: {
       get: () => ({
         header: { cwd },
-        snapshotEvents: () => calls.map((data, index) => ({ type: 'tool/call', seq: index, time: index, data })),
+        snapshotEvents: () => calls.map((data, index) => ({
+          type: 'tool/call',
+          seq: index,
+          time: index,
+          data,
+        })),
       }),
     },
     get: () => undefined,
@@ -98,7 +115,7 @@ function sessionCtx(cwd: string, calls: Array<Record<string, unknown>>): Context
  * live cursor to invalidate explicit directory changes, even on a cache hit;
  * that must not copy or rescan the log during the TTL window.
  */
-function countingSessionCtx(cwd: string, calls: Array<Record<string, unknown>>): { ctx: Context; scans: () => number } {
+function countingSessionCtx(cwd: string, calls: Array<Record<string, unknown>>): { ctx: Context, scans: () => number } {
   let scans = 0
   const ctx = {
     sessions: {
@@ -107,14 +124,22 @@ function countingSessionCtx(cwd: string, calls: Array<Record<string, unknown>>):
           header: { cwd },
           snapshotEvents: () => {
             scans += 1
-            return calls.map((data, index) => ({ type: 'tool/call', seq: index, time: index, data }))
+            return calls.map((data, index) => ({
+              type: 'tool/call',
+              seq: index,
+              time: index,
+              data,
+            }))
           },
         }
       },
     },
     get: () => undefined,
   } as never
-  return { ctx: ctx as Context, scans: () => scans }
+  return {
+    ctx: ctx as Context,
+    scans: () => scans,
+  }
 }
 
 /**
@@ -126,7 +151,7 @@ function cursorSessionCtx(
   cwd: string,
   calls: Array<Record<string, unknown>>,
   initialSeq = 5,
-): { ctx: Context; scans: () => number; append: () => void } {
+): { ctx: Context, scans: () => number, append: () => void } {
   let scans = 0
   let seq = initialSeq
   const ctx = {
@@ -137,14 +162,23 @@ function cursorSessionCtx(
           seq,
           snapshotEvents: () => {
             scans += 1
-            return calls.map((data, index) => ({ type: 'tool/call', seq: index, time: index, data }))
+            return calls.map((data, index) => ({
+              type: 'tool/call',
+              seq: index,
+              time: index,
+              data,
+            }))
           },
         }
       },
     },
     get: () => undefined,
   } as never
-  return { ctx: ctx as Context, scans: () => scans, append: () => { seq += 1 } }
+  return {
+    ctx: ctx as Context,
+    scans: () => scans,
+    append: () => { seq += 1 },
+  }
 }
 
 describe('active worktree root', () => {
@@ -156,15 +190,28 @@ describe('active worktree root', () => {
     try {
       initRepo(repoA, 'a.txt')
       initRepo(repoB, 'b.txt')
-      git(repoB, ['worktree', 'add', '-q', '-b', 'agent', worktreeB])
+      git(repoB, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktreeB,
+      ])
       // The session's header cwd is repo A, but its newest tool call works in
       // a linked worktree of repo B  the sidebar must follow that worktree.
-      const ctx = sessionCtx(repoA, [{ cwd: worktreeB, path: join(worktreeB, 'b.txt') }])
+      const ctx = sessionCtx(repoA, [
+        {
+          cwd: worktreeB,
+          path: join(worktreeB, 'b.txt'),
+        },
+      ])
       // The roots come back from `git rev-parse --show-toplevel`, i.e. already
       // canonical: compare against the real path (macOS tmpdirs live under the
       // `/var` → `/private/var` symlink; same convention as git-worktree.spec).
       await expect(activeWorktreeRootOf(ctx, 's-cross-repo', repoA)).resolves.toBe(realpathSync.native(worktreeB))
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -174,12 +221,17 @@ describe('active worktree root', () => {
     const repo = join(root, 'repo')
     try {
       initRepo(repo, 'a.txt')
-      const ctx = sessionCtx(repo, [{ cwd: join(repo, 'src') }])
+      const ctx = sessionCtx(repo, [
+        {
+          cwd: join(repo, 'src'),
+        },
+      ])
       // The root is the session cwd with no repository-top lift; the realpath
       // canonicalization (a macOS tmpdir's `/var` → `/private/var`) is
       // independent of that and matches every other resolved root here.
       await expect(activeWorktreeRootOf(ctx, 's-no-worktree', repo)).resolves.toBe(realpathSync.native(repo))
-    } finally {
+    }
+    finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -196,7 +248,11 @@ describe('active worktree root', () => {
     ['a non-ASCII', 's-subdir-cjk', '社媒运营'],
     // A name with a REAL canonical decomposition: `café` NFD is `e` + U+0301,
     // so this case would move under normalization while the two above cannot.
-    ['a canonically decomposed (NFD) non-ASCII', 's-subdir-nfd', 'café'.normalize('NFD')],
+    [
+      'a canonically decomposed (NFD) non-ASCII',
+      's-subdir-nfd',
+      'café'.normalize('NFD'),
+    ],
   ] as const) {
     it(`keeps ${label} subdirectory session cwd instead of lifting it to the repository top level`, async () => {
       const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'dsh-active-root-')))
@@ -211,7 +267,8 @@ describe('active worktree root', () => {
         // The reported symptom, asserted on the resolved path itself.
         expect(readFileSync(join(await activeWorktreeRootOf(ctx, sessionId, base), 'tools', 'a.md'), 'utf8'))
           .toBe('# a\n')
-      } finally {
+      }
+      finally {
         rmSync(root, { recursive: true, force: true })
       }
     })
@@ -226,11 +283,25 @@ describe('active worktree root', () => {
     try {
       initRepo(repo, 'a.txt')
       mkdirSync(join(repo, 'src'), { recursive: true })
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent', worktree])
-      const ctx = sessionCtx(join(repo, 'src'), [{ cwd: worktree, path: join(worktree, 'a.txt') }])
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktree,
+      ])
+      const ctx = sessionCtx(join(repo, 'src'), [
+        {
+          cwd: worktree,
+          path: join(worktree, 'a.txt'),
+        },
+      ])
       await expect(activeWorktreeRootOf(ctx, 's-subdir-worktree', join(repo, 'src')))
-        .resolves.toBe(realpathSync.native(worktree))
-    } finally {
+        .resolves
+        .toBe(realpathSync.native(worktree))
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -259,7 +330,8 @@ describe('active worktree root', () => {
         // The reported symptom, asserted on a real read through the root: the
         // file exists one level below the repository top level.
         expect(readFileSync(join(resolved, 'tools', 'a.md'), 'utf8')).toBe('# a\n')
-      } finally {
+      }
+      finally {
         removeTree(root)
       }
     })
@@ -277,7 +349,8 @@ describe('active worktree root', () => {
       mkdirSync(subdir)
       const ctx = sessionCtx(subdir, [])
       await expect(activeWorktreeRootOf(ctx, 's-subdir', subdir)).resolves.toBe(realpathSync.native(subdir))
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -290,9 +363,13 @@ describe('active worktree root', () => {
     const opened: string[] = []
     probed.length = 0
     const ctx = {
-      sessions: { get: () => undefined },
+      sessions: {
+        get: () => undefined,
+      },
       get: (key: string) => key === 'sessionPersistence'
-        ? { open: async (id: string) => { opened.push(id); throw new Error('a detached session must not be read') } }
+        ? {
+            open: async (id: string) => { opened.push(id); throw new Error('a detached session must not be read') },
+          }
         : undefined,
     } as never
     await expect(activeWorktreeRootOf(ctx, 's-detached', '/tmp/workspace-address')).resolves.toBe('/tmp/workspace-address')
@@ -312,13 +389,26 @@ describe('active worktree root', () => {
     try {
       initRepo(repoA, 'a.txt')
       initRepo(repoB, 'b.txt')
-      git(repoB, ['worktree', 'add', '-q', '-b', 'agent', worktreeB])
+      git(repoB, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktreeB,
+      ])
       probed.length = 0
-      const ctx = sessionCtx(repoA, [{ cwd: worktreeB, path: join(worktreeB, 'b.txt') }])
+      const ctx = sessionCtx(repoA, [
+        {
+          cwd: worktreeB,
+          path: join(worktreeB, 'b.txt'),
+        },
+      ])
       await expect(activeWorktreeRootOf(ctx, 's-case', repoA)).resolves.toBe(realpathSync.native(worktreeB))
       expect(probed).toContain(worktreeB)
       expect(probed).not.toContain(worktreeB.toLowerCase())
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -344,8 +434,11 @@ describe('active worktree root', () => {
       // read (and scanned) once for the burst.
       expect(scans()).toBe(1)
       // Every concurrent caller still gets the resolved answer.
-      expect(new Set(answers)).toEqual(new Set([realpathSync.native(repo)]))
-    } finally {
+      expect(new Set(answers)).toEqual(new Set([
+        realpathSync.native(repo),
+      ]))
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -368,7 +461,8 @@ describe('active worktree root', () => {
       )
       expect(probed).toEqual([repo])
       expect(scans()).toBe(6)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -382,7 +476,11 @@ describe('active worktree root', () => {
       mkdirSync(join(repo, 'src'))
       // A tool call INSIDE the repository: scanning it costs a probe, and the
       // answer is the repository top level.
-      const { ctx, scans } = countingSessionCtx(repo, [{ cwd: join(repo, 'src') }])
+      const { ctx, scans } = countingSessionCtx(repo, [
+        {
+          cwd: join(repo, 'src'),
+        },
+      ])
       const first = await activeWorktreeRootOf(ctx, 's-ttl', repo)
       expect(first).toBe(realpathSync.native(repo))
       expect(scans()).toBe(1)
@@ -393,7 +491,8 @@ describe('active worktree root', () => {
       // No spawn AND no event-log snapshot/scan, despite checking the live cursor.
       expect(probed).toEqual([])
       expect(scans()).toBe(1)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -414,12 +513,14 @@ describe('active worktree root', () => {
       const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000)
       try {
         await expect(activeWorktreeRootOf(ctx, 's-ttl-span', repo)).resolves.toBe(first)
-      } finally {
+      }
+      finally {
         clock.mockRestore()
       }
       expect(probed).toEqual([])
       expect(scans()).toBe(1)
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -437,7 +538,11 @@ describe('active worktree root', () => {
     try {
       initRepo(repo, 'a.txt')
       mkdirSync(join(repo, 'src'))
-      const { ctx, scans, append } = cursorSessionCtx(repo, [{ cwd: join(repo, 'src') }])
+      const { ctx, scans, append } = cursorSessionCtx(repo, [
+        {
+          cwd: join(repo, 'src'),
+        },
+      ])
       const first = await activeWorktreeRootOf(ctx, 's-cursor', repo)
       expect(first).toBe(realpathSync.native(repo))
       expect(scans()).toBe(1)
@@ -456,10 +561,12 @@ describe('active worktree root', () => {
         clock.mockReturnValue(started + 120_000)
         await expect(activeWorktreeRootOf(ctx, 's-cursor', repo)).resolves.toBe(first)
         expect(scans(), 'a moved cursor re-scans').toBe(2)
-      } finally {
+      }
+      finally {
         clock.mockRestore()
       }
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -485,10 +592,12 @@ describe('active worktree root', () => {
       try {
         await expect(activeWorktreeRootOf(ctx, 's-norepo', base)).resolves.toBe(base)
         expect(probed, 'a negative repository answer must not be re-armed forever').toEqual([base])
-      } finally {
+      }
+      finally {
         clock.mockRestore()
       }
-    } finally {
+    }
+    finally {
       removeTree(base)
     }
   })
@@ -503,17 +612,23 @@ describe('active worktree root', () => {
     const repo = join(root, 'repo')
     try {
       initRepo(repo, 'a.txt')
-      const { ctx, scans } = countingSessionCtx(repo, [{ cwd: join(repo, 'src') }])
+      const { ctx, scans } = countingSessionCtx(repo, [
+        {
+          cwd: join(repo, 'src'),
+        },
+      ])
       await activeWorktreeRootOf(ctx, 's-no-cursor', repo)
       expect(scans()).toBe(1)
       const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 60_000)
       try {
         await activeWorktreeRootOf(ctx, 's-no-cursor', repo)
         expect(scans()).toBe(2)
-      } finally {
+      }
+      finally {
         clock.mockRestore()
       }
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
@@ -531,7 +646,7 @@ describe('active worktree root', () => {
     try {
       // The canned answer keeps the 257 probes from being 257 real processes;
       // `probed` still counts every probe the module made.
-      seam.responder = (cwd) => `${cwd}\n`
+      seam.responder = cwd => `${cwd}\n`
       const ctx = sessionCtx(root, [])
       const cap = 256
       for (let index = 0; index <= cap; index += 1) {
@@ -547,7 +662,8 @@ describe('active worktree root', () => {
       // Inserted first, so it is the one the cap evicted: re-asked, it probes.
       await activeWorktreeRootOf(ctx, 'lru-0', root)
       expect(probed).toEqual([root])
-    } finally {
+    }
+    finally {
       seam.responder = null
       removeTree(root)
     }
@@ -563,11 +679,24 @@ describe('active worktree root', () => {
     try {
       initRepo(container, 'a.txt')
       initRepo(nested, 'b.txt')
-      git(nested, ['worktree', 'add', '-q', '-b', 'feat', nestedWt])
-      const ctx = sessionCtx(container, [{ cwd: nestedWt, file_path: join(nestedWt, 'b.txt') }])
+      git(nested, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'feat',
+        nestedWt,
+      ])
+      const ctx = sessionCtx(container, [
+        {
+          cwd: nestedWt,
+          file_path: join(nestedWt, 'b.txt'),
+        },
+      ])
       // The workspace root is the answer, not the nested checkout.
       await expect(activeWorktreeRootOf(ctx, 's-nested', container)).resolves.toBe(realpathSync.native(container))
-    } finally {
+    }
+    finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -586,10 +715,23 @@ describe('active worktree root', () => {
       git(root, ['clone', '--bare', '-q', seed, bare])
       // `-b wt`: the bare clone's own HEAD already owns `main`, and one branch
       // cannot be checked out in two worktrees.
-      git(bare, ['worktree', 'add', '-q', bareMain, '-b', 'wt'])
-      const ctx = sessionCtx(container, [{ cwd: bareMain, path: join(bareMain, 'b.txt') }])
+      git(bare, [
+        'worktree',
+        'add',
+        '-q',
+        bareMain,
+        '-b',
+        'wt',
+      ])
+      const ctx = sessionCtx(container, [
+        {
+          cwd: bareMain,
+          path: join(bareMain, 'b.txt'),
+        },
+      ])
       await expect(activeWorktreeRootOf(ctx, 's-bare', container)).resolves.toBe(realpathSync.native(container))
-    } finally {
+    }
+    finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -602,10 +744,23 @@ describe('active worktree root', () => {
     try {
       initRepo(repo, 'a.txt')
       mkdirSync(join(repo, 'frontend', '.worktrees'), { recursive: true })
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent', worktree])
-      const ctx = sessionCtx(repo, [{ cwd: worktree, path: join(worktree, 'a.txt') }])
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktree,
+      ])
+      const ctx = sessionCtx(repo, [
+        {
+          cwd: worktree,
+          path: join(worktree, 'a.txt'),
+        },
+      ])
       await expect(activeWorktreeRootOf(ctx, 's-same-repo', repo)).resolves.toBe(realpathSync.native(worktree))
-    } finally {
+    }
+    finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -616,10 +771,23 @@ describe('active worktree root', () => {
     const worktree = join(root, 'outside-wt')
     try {
       initRepo(repo, 'a.txt')
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent', worktree])
-      const ctx = sessionCtx(repo, [{ cwd: worktree, path: join(worktree, 'a.txt') }])
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktree,
+      ])
+      const ctx = sessionCtx(repo, [
+        {
+          cwd: worktree,
+          path: join(worktree, 'a.txt'),
+        },
+      ])
       await expect(activeWorktreeRootOf(ctx, 's-outside', repo)).resolves.toBe(realpathSync.native(worktree))
-    } finally {
+    }
+    finally {
       rmSync(root, { recursive: true, force: true })
     }
   })
@@ -638,8 +806,20 @@ describe('active worktree root', () => {
     const worktree = join(root, 'worktree')
     try {
       initRepo(repo, 'a.txt')
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent', worktree])
-      const calls = [{ cwd: worktree, path: join(worktree, 'a.txt') }]
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktree,
+      ])
+      const calls = [
+        {
+          cwd: worktree,
+          path: join(worktree, 'a.txt'),
+        },
+      ]
       const ctx = sessionCtx(repo, calls)
       await expect(activeWorktreeRootOf(ctx, 's-deleted', repo)).resolves.toBe(realpathSync.native(worktree))
       // The worktree disappears while the session keeps running.
@@ -648,11 +828,11 @@ describe('active worktree root', () => {
       await expect(activeWorktreeRootOf(ctx, 's-deleted', repo)).resolves.toBe(realpathSync.native(repo))
       // (2) …and a fresh session must not resurrect it through the inner caches.
       await expect(activeWorktreeRootOf(ctx, 's-deleted-fresh', repo)).resolves.toBe(realpathSync.native(repo))
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   })
-
 
   /**
    * Two cases the first revision of the #960 fix got wrong (found in review):
@@ -670,8 +850,20 @@ describe('active worktree root', () => {
     const worktree = join(root, 'worktree')
     try {
       initRepo(repo, 'a.txt')
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent', worktree])
-      const calls = [{ cwd: worktree, path: join(worktree, 'a.txt') }]
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktree,
+      ])
+      const calls = [
+        {
+          cwd: worktree,
+          path: join(worktree, 'a.txt'),
+        },
+      ]
       const ctx = sessionCtx(repo, calls)
       await expect(activeWorktreeRootOf(ctx, 's-flaky', repo)).resolves.toBe(realpathSync.native(worktree))
       // The directory is still there; its stat fails for the WHOLE ask the way a locked
@@ -684,7 +876,8 @@ describe('active worktree root', () => {
         await expect(activeWorktreeRootOf(ctx, 's-flaky', repo)).resolves.toBe(realpathSync.native(worktree))
         statSeam.failNext = 0
       }
-    } finally {
+    }
+    finally {
       statSeam.failNext = 0
       removeTree(root)
     }
@@ -696,22 +889,41 @@ describe('active worktree root', () => {
     const worktree = join(root, 'worktree')
     try {
       initRepo(repo, 'a.txt')
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent', worktree])
-      const calls = [{ cwd: worktree, path: join(worktree, 'a.txt') }]
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent',
+        worktree,
+      ])
+      const calls = [
+        {
+          cwd: worktree,
+          path: join(worktree, 'a.txt'),
+        },
+      ]
       const ctx = sessionCtx(repo, calls)
       await expect(activeWorktreeRootOf(ctx, 's-back', repo)).resolves.toBe(realpathSync.native(worktree))
       removeTree(worktree)
       await expect(activeWorktreeRootOf(ctx, 's-back', repo)).resolves.toBe(realpathSync.native(repo))
       // `git worktree prune` because the directory was deleted by hand, not by git.
       git(repo, ['worktree', 'prune'])
-      git(repo, ['worktree', 'add', '-q', '-b', 'agent2', worktree])
+      git(repo, [
+        'worktree',
+        'add',
+        '-q',
+        '-b',
+        'agent2',
+        worktree,
+      ])
       // The session that fell back keeps the repository until its 15 s TTL expires
       // (documented behaviour), but a FRESH ask must pick the worktree up again: the
       // invalidation re-probe deliberately does not cache its negative.
       await expect(activeWorktreeRootOf(ctx, 's-back-fresh', repo)).resolves.toBe(realpathSync.native(worktree))
-    } finally {
+    }
+    finally {
       removeTree(root)
-
     }
   })
 })

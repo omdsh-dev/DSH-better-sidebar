@@ -1,3 +1,13 @@
+import type {
+  ClueResolveInput,
+  ClueSourceListInput,
+  ClueSourceOperations,
+  ClueSourceReadInput,
+  ClueSourceRegistration,
+  ClueSourceSaveInput,
+  ClueSourceSearchInput,
+} from './service.ts'
+import type { ClueAsset, ClueCandidate, ClueEditDocument, ClueListResult, ClueLocatorContext, ClueOperationContext, CluePortableRef, ClueReadResult, ClueResourceInfo, ClueSaveEditResult, ClueSourceDescriptor, ClueTypeDescriptor, JsonObject, JsonValue, Locator } from './types.ts'
 /**
  * `builtin.files`: the local-file reference source (S1).
  *
@@ -39,40 +49,18 @@ import { constants } from 'node:fs'
 import { access, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, extname, join, posix, win32 } from 'node:path'
-import { listDirectory, invalidateDirectoryCache } from '../host/fs/fs-tree.ts'
-import { searchFiles } from '../host/fs/fs-search.ts'
 import { readPage, readText } from '../host/fs/fs-read.ts'
-import { fileFormatOf, encodeText, restoreEol } from '../host/fs/text-encoding.ts'
+import { searchFiles } from '../host/fs/fs-search.ts'
+import { invalidateDirectoryCache, listDirectory } from '../host/fs/fs-tree.ts'
+import { encodeText, fileFormatOf, restoreEol } from '../host/fs/text-encoding.ts'
 import { MAX_EDITABLE_BYTES } from '../shared/editor-limits.ts'
+import { isoInstantOf } from './resource-info.ts'
 import {
   BUILTIN_SOURCE_IDS,
+
   ClueError,
-  type ClueAsset,
-  type ClueCandidate,
-  type ClueEditDocument,
-  type ClueListResult,
-  type ClueLocatorContext,
-  type ClueOperationContext,
-  type CluePortableRef,
-  type ClueReadResult,
-  type ClueResourceInfo,
-  type ClueSaveEditResult,
-  type ClueSourceDescriptor,
-  type ClueTypeDescriptor,
-  type JsonObject,
-  type JsonValue,
-  type Locator,
+
 } from './types.ts'
-import { isoInstantOf } from './resource-info.ts'
-import type {
-  ClueResolveInput,
-  ClueSourceListInput,
-  ClueSourceOperations,
-  ClueSourceReadInput,
-  ClueSourceRegistration,
-  ClueSourceSaveInput,
-  ClueSourceSearchInput,
-} from './service.ts'
 
 /** Built-in source id (`builtin.files`). */
 export const LOCAL_FILE_SOURCE_ID = BUILTIN_SOURCE_IDS.files
@@ -92,9 +80,9 @@ export type LocalFileTypeId = (typeof LOCAL_FILE_TYPE_IDS)[keyof typeof LOCAL_FI
 export type LocalFileDialect = 'posix' | 'win32'
 
 /** The resolution root of a local file reference. */
-export type LocalFileRoot =
-  | { readonly kind: 'workspace'; readonly workspaceId: string }
-  | { readonly kind: 'external' }
+export type LocalFileRoot
+  = | { readonly kind: 'workspace', readonly workspaceId: string }
+    | { readonly kind: 'external' }
 
 /** The source-owned stable address of one local file. */
 export interface LocalFileLocator {
@@ -105,17 +93,23 @@ export interface LocalFileLocator {
 }
 
 /** Caller-supplied scope of one list/search (a directory). */
-export type LocalFileScope =
-  | string
-  | { readonly path?: string; readonly locator?: Locator }
-  | null
-  | undefined
+export type LocalFileScope
+  = | string
+    | { readonly path?: string, readonly locator?: Locator }
+    | null
+    | undefined
 
 /** The host platform's own dialect: what a bare relative input means here. */
-const HOST_DIALECT: LocalFileDialect = process.platform === 'win32' ? 'win32' : 'posix'
+const HOST_DIALECT: LocalFileDialect = process.platform === 'win32'
+  ? 'win32'
+  : 'posix'
 
 /** The `node:path` flavour a locator's dialect must be handled with. */
-const dialectPath = (dialect: LocalFileDialect): typeof posix => (dialect === 'win32' ? win32 : posix)
+function dialectPath(dialect: LocalFileDialect): typeof posix {
+  return dialect === 'win32'
+    ? win32
+    : posix
+}
 
 /**
  * Trim trailing separators while keeping a filesystem root intact (`/`,
@@ -129,7 +123,9 @@ function withoutTrailingSeparator(value: string, dialect: LocalFileDialect): str
   while (end > rootLength && (value[end - 1] === '/' || (dialect === 'win32' && value[end - 1] === '\\'))) {
     end -= 1
   }
-  return end === value.length ? value : value.slice(0, end)
+  return end === value.length
+    ? value
+    : value.slice(0, end)
 }
 
 /** Extensions rendered through the markdown type (everything else text is plain). */
@@ -141,22 +137,85 @@ const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown'])
  * only keeps browsing/resolution from having to open every file.
  */
 const BINARY_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg', '.bmp', '.ico', '.avif', '.tif', '.tiff', '.heic', '.psd',
-  '.pdf', '.zip', '.gz', '.tgz', '.tar', '.bz2', '.xz', '.7z', '.rar',
-  '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.ods', '.odp',
-  '.mp3', '.wav', '.flac', '.ogg', '.m4a', '.mp4', '.mov', '.webm', '.mkv', '.avi',
-  '.woff', '.woff2', '.ttf', '.otf', '.eot',
-  '.exe', '.dll', '.so', '.dylib', '.bin', '.wasm', '.class', '.o', '.a', '.lib',
-  '.sqlite', '.sqlite3', '.db',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.svg',
+  '.bmp',
+  '.ico',
+  '.avif',
+  '.tif',
+  '.tiff',
+  '.heic',
+  '.psd',
+  '.pdf',
+  '.zip',
+  '.gz',
+  '.tgz',
+  '.tar',
+  '.bz2',
+  '.xz',
+  '.7z',
+  '.rar',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.odt',
+  '.ods',
+  '.odp',
+  '.mp3',
+  '.wav',
+  '.flac',
+  '.ogg',
+  '.m4a',
+  '.mp4',
+  '.mov',
+  '.webm',
+  '.mkv',
+  '.avi',
+  '.woff',
+  '.woff2',
+  '.ttf',
+  '.otf',
+  '.eot',
+  '.exe',
+  '.dll',
+  '.so',
+  '.dylib',
+  '.bin',
+  '.wasm',
+  '.class',
+  '.o',
+  '.a',
+  '.lib',
+  '.sqlite',
+  '.sqlite3',
+  '.db',
 ])
 
 /** MIME hints for the asset entry of a binary read (optional metadata). */
 const MIME_TYPES: Record<string, string> = {
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.bmp': 'image/bmp', '.ico': 'image/x-icon',
-  '.avif': 'image/avif', '.pdf': 'application/pdf', '.zip': 'application/zip',
-  '.gz': 'application/gzip', '.tar': 'application/x-tar', '.7z': 'application/x-7z-compressed',
-  '.wasm': 'application/wasm', '.json': 'application/json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.bmp': 'image/bmp',
+  '.ico': 'image/x-icon',
+  '.avif': 'image/avif',
+  '.pdf': 'application/pdf',
+  '.zip': 'application/zip',
+  '.gz': 'application/gzip',
+  '.tar': 'application/x-tar',
+  '.7z': 'application/x-7z-compressed',
+  '.wasm': 'application/wasm',
+  '.json': 'application/json',
 }
 
 /** Format of each editable type. */
@@ -253,12 +312,18 @@ export function dialectOfText(text: string): LocalFileDialect {
   // A drive-letter or UNC path is unambiguously Windows, wherever the host
   // runs; a rooted slash path is POSIX. A bare relative path means "the
   // platform the user is on" (the host), which is the only sensible default.
-  if (/^[A-Za-z]:[\\/]/.test(text) || text.startsWith('\\\\')) return 'win32'
+  if (/^[A-Z]:[\\/]/i.test(text) || text.startsWith('\\\\'))
+    return 'win32'
   // `//server/share` (forward-slash UNC) is the native Windows spelling; on
   // POSIX the same leading `//` is just a rooted path. Classify it with the
   // host it was typed on instead of rejecting the form on win32.
-  if (text.startsWith('//')) return HOST_DIALECT === 'win32' ? 'win32' : 'posix'
-  if (text.startsWith('/')) return 'posix'
+  if (text.startsWith('//')) {
+    return HOST_DIALECT === 'win32'
+      ? 'win32'
+      : 'posix'
+  }
+  if (text.startsWith('/'))
+    return 'posix'
   return HOST_DIALECT
 }
 
@@ -275,7 +340,7 @@ export function dialectOfText(text: string): LocalFileDialect {
  * URL.
  */
 function isUrlText(text: string): boolean {
-  return /^[A-Za-z][A-Za-z0-9+.-]+:\/\//.test(text)
+  return /^[A-Z][A-Z0-9+.-]+:\/\//i.test(text)
 }
 
 /**
@@ -285,8 +350,10 @@ function isUrlText(text: string): boolean {
  * but malformed still fails loudly below.
  */
 function isLocalFileLocatorShape(value: unknown): boolean {
-  if (!isRecord(value) || !isRecord(value.root)) return false
-  if (value.root.kind !== 'workspace' && value.root.kind !== 'external') return false
+  if (!isRecord(value) || !isRecord(value.root))
+    return false
+  if (value.root.kind !== 'workspace' && value.root.kind !== 'external')
+    return false
   return typeof value.path === 'string' && (value.dialect === 'posix' || value.dialect === 'win32')
 }
 
@@ -300,14 +367,18 @@ function isLocalFileLocatorShape(value: unknown): boolean {
  * `~/` / `~\` spellings expand; `~user` is intentionally not a thing here.
  */
 function expandHome(text: string): string {
-  if (text === '~') return homedir()
-  if (text.startsWith('~/') || text.startsWith('~\\')) return join(homedir(), text.slice(2))
+  if (text === '~')
+    return homedir()
+  if (text.startsWith('~/') || text.startsWith('~\\'))
+    return join(homedir(), text.slice(2))
   return text
 }
 
 /** Whether `path` is absolute in `dialect` (never the host's own guess). */
 export function isAbsoluteIn(dialect: LocalFileDialect, path: string): boolean {
-  return dialect === 'win32' ? win32.isAbsolute(path) : posix.isAbsolute(path)
+  return dialect === 'win32'
+    ? win32.isAbsolute(path)
+    : posix.isAbsolute(path)
 }
 
 /**
@@ -323,9 +394,14 @@ function normalizePath(path: string, dialect: LocalFileDialect, kind: 'workspace
     }
     return withoutTrailingSeparator(flavour.normalize(path), dialect)
   }
-  const normalized = flavour.normalize(path === '' ? '.' : path)
-  const rootless = withoutTrailingSeparator(normalized === '.' ? '' : normalized, dialect)
-  if (rootless === '' || rootless === '.') return ''
+  const normalized = flavour.normalize(path === ''
+    ? '.'
+    : path)
+  const rootless = withoutTrailingSeparator(normalized === '.'
+    ? ''
+    : normalized, dialect)
+  if (rootless === '' || rootless === '.')
+    return ''
   if (flavour.isAbsolute(rootless) || rootless === '..' || rootless.startsWith(`..${flavour.sep}`)) {
     throw new ClueError('invalid-request', 'a workspace-local file path must stay inside its workspace')
   }
@@ -359,27 +435,44 @@ export function normalizeLocalFileLocator(locator: Locator): LocalFileLocator {
     }
   }
   if (root.kind === 'external') {
-    if (rawPath === '') throw new ClueError('invalid-request', 'an external local file locator needs a path')
-    return { root: { kind: 'external' }, path: normalizePath(rawPath, dialect, 'external'), dialect }
+    if (rawPath === '')
+      throw new ClueError('invalid-request', 'an external local file locator needs a path')
+    return {
+      root: { kind: 'external' },
+      path: normalizePath(rawPath, dialect, 'external'),
+      dialect,
+    }
   }
   throw new ClueError('invalid-request', 'a local file locator root must be a workspace or external root')
 }
 
 /** Stable equality key of a normalized locator (win32 paths fold case). */
 export function localFileLocatorKey(locator: LocalFileLocator): string {
-  const path = locator.dialect === 'win32' ? locator.path.toLowerCase() : locator.path
-  const root = locator.root.kind === 'workspace' ? `workspace:${locator.root.workspaceId}` : 'external'
+  const path = locator.dialect === 'win32'
+    ? locator.path.toLowerCase()
+    : locator.path
+  const root = locator.root.kind === 'workspace'
+    ? `workspace:${locator.root.workspaceId}`
+    : 'external'
   return `${root}\u0000${locator.dialect}\u0000${path}`
 }
 
 /** Build a workspace-root locator for an id + relative path. */
 function workspaceLocator(workspaceId: string, path: string, dialect: LocalFileDialect = HOST_DIALECT): LocalFileLocator {
-  return { root: { kind: 'workspace', workspaceId }, path, dialect }
+  return {
+    root: { kind: 'workspace', workspaceId },
+    path,
+    dialect,
+  }
 }
 
 /** Build an external locator for an absolute path. */
 function externalLocator(path: string, dialect: LocalFileDialect = HOST_DIALECT): LocalFileLocator {
-  return { root: { kind: 'external' }, path, dialect }
+  return {
+    root: { kind: 'external' },
+    path,
+    dialect,
+  }
 }
 
 /**
@@ -391,13 +484,17 @@ function scopeLocator(scope: JsonValue | undefined, context: ClueOperationContex
   if (scope === undefined || scope === null) {
     return workspaceLocator(context.workspaceId, '', HOST_DIALECT)
   }
-  if (typeof scope === 'string') return locatorOfText(scope, context)
+  if (typeof scope === 'string')
+    return locatorOfText(scope, context)
   if (isRecord(scope)) {
-    if (scope.locator !== undefined) return normalizeLocalFileLocator(scope.locator as Locator)
-    if (typeof scope.path === 'string') return locatorOfText(scope.path, context)
+    if (scope.locator !== undefined)
+      return normalizeLocalFileLocator(scope.locator as Locator)
+    if (typeof scope.path === 'string')
+      return locatorOfText(scope.path, context)
     // An empty object is the workspace root (the caller wanted the default
     // scope and spread nothing onto it).
-    if (Object.keys(scope).length === 0) return workspaceLocator(context.workspaceId, '', HOST_DIALECT)
+    if (Object.keys(scope).length === 0)
+      return workspaceLocator(context.workspaceId, '', HOST_DIALECT)
   }
   throw new ClueError('invalid-request', 'a local file scope must be a path, a locator or an object carrying one')
 }
@@ -405,7 +502,8 @@ function scopeLocator(scope: JsonValue | undefined, context: ClueOperationContex
 /** Parse user text into a locator (absolute = external, relative = workspace). */
 function locatorOfText(text: string, context: ClueOperationContext): LocalFileLocator {
   const trimmed = text.trim()
-  if (trimmed === '') throw new ClueError('invalid-request', 'a local file path is required')
+  if (trimmed === '')
+    throw new ClueError('invalid-request', 'a local file path is required')
   const expanded = expandHome(trimmed)
   const dialect = dialectOfText(expanded)
   if (isAbsoluteIn(dialect, expanded)) {
@@ -444,26 +542,35 @@ function absolutePathOf(locator: LocalFileLocator, context: ClueOperationContext
       `a ${locator.dialect} file reference cannot be read on a ${HOST_DIALECT} host`,
     )
   }
-  if (locator.root.kind === 'external') return locator.path
+  if (locator.root.kind === 'external')
+    return locator.path
   requireOwnWorkspace(locator, context)
   if (context.workspacePath === undefined || context.workspacePath === '') {
     throw new ClueError('dependency-missing', 'the workspace directory is unknown to the host registry')
   }
-  return locator.path === '' ? context.workspacePath : join(context.workspacePath, locator.path)
+  return locator.path === ''
+    ? context.workspacePath
+    : join(context.workspacePath, locator.path)
 }
 
 /** The type a path is listed/resolved as (extension heuristic, read sniffs). */
 export function localFileTypeOf(path: string, dialect: LocalFileDialect = HOST_DIALECT): LocalFileTypeId {
   const ext = dialectPath(dialect).extname(path).toLowerCase()
-  if (MARKDOWN_EXTENSIONS.has(ext)) return LOCAL_FILE_TYPE_IDS.markdown
-  if (BINARY_EXTENSIONS.has(ext)) return LOCAL_FILE_TYPE_IDS.binary
+  if (MARKDOWN_EXTENSIONS.has(ext))
+    return LOCAL_FILE_TYPE_IDS.markdown
+  if (BINARY_EXTENSIONS.has(ext))
+    return LOCAL_FILE_TYPE_IDS.binary
   return LOCAL_FILE_TYPE_IDS.text
 }
 
 /** Display title of a path in its own dialect. */
 function titleOf(locator: LocalFileLocator): string {
   const name = dialectPath(locator.dialect).basename(locator.path)
-  return name === '' || name === '.' ? locator.root.kind === 'workspace' ? 'Workspace' : locator.path : name
+  return name === '' || name === '.'
+    ? locator.root.kind === 'workspace'
+      ? 'Workspace'
+      : locator.path
+    : name
 }
 
 /** MIME hint of a path (only used to describe binary assets). */
@@ -473,7 +580,7 @@ function mimeOf(path: string): string {
 }
 
 /** The opaque baseline a loadEdit hands back and a saveEdit compares. */
-function revisionOf(info: { mtimeMs: number; size: number }): string {
+function revisionOf(info: { mtimeMs: number, size: number }): string {
   return `${info.mtimeMs}:${info.size}`
 }
 
@@ -486,15 +593,26 @@ function revisionOf(info: { mtimeMs: number; size: number }): string {
  */
 function fileInfoOf(
   locator: LocalFileLocator,
-  stat?: { readonly mtimeMs: number; readonly size: number },
+  stat?: { readonly mtimeMs: number, readonly size: number },
 ): ClueResourceInfo | undefined {
-  const path = locator.path === '' ? undefined : locator.path
-  const updatedAt = stat === undefined ? undefined : isoInstantOf(stat.mtimeMs, 'ms')
-  if (path === undefined && stat === undefined) return undefined
+  const path = locator.path === ''
+    ? undefined
+    : locator.path
+  const updatedAt = stat === undefined
+    ? undefined
+    : isoInstantOf(stat.mtimeMs, 'ms')
+  if (path === undefined && stat === undefined)
+    return undefined
   return {
-    ...(path === undefined ? {} : { path }),
-    ...(stat === undefined ? {} : { sizeBytes: stat.size }),
-    ...(updatedAt === undefined ? {} : { updatedAt }),
+    ...(path === undefined
+      ? {}
+      : { path }),
+    ...(stat === undefined
+      ? {}
+      : { sizeBytes: stat.size }),
+    ...(updatedAt === undefined
+      ? {}
+      : { updatedAt }),
   }
 }
 
@@ -509,8 +627,10 @@ function pageLimitOf(input: { limit?: number }): number {
 
 /** The opaque offset a cursor carries (absent = 0). */
 function cursorOffsetOf(cursor: string | undefined): number {
-  if (cursor === undefined || cursor === '') return 0
-  if (!/^\d+$/.test(cursor)) throw new ClueError('invalid-request', 'the local file cursor is not valid')
+  if (cursor === undefined || cursor === '')
+    return 0
+  if (!/^\d+$/.test(cursor))
+    throw new ClueError('invalid-request', 'the local file cursor is not valid')
   const offset = Number(cursor)
   if (!Number.isSafeInteger(offset) || offset > MAX_PAGE_OFFSET) {
     throw new ClueError('invalid-request', 'the local file cursor is out of range')
@@ -524,16 +644,24 @@ function candidateOf(
   isDir: boolean,
   relativeTitle?: string,
 ): ClueCandidate {
-  const typeId = isDir ? LOCAL_FILE_TYPE_IDS.directory : localFileTypeOf(locator.path, locator.dialect)
-  const meta: JsonObject = isDir ? { kind: 'directory' } : { kind: 'file' }
+  const typeId = isDir
+    ? LOCAL_FILE_TYPE_IDS.directory
+    : localFileTypeOf(locator.path, locator.dialect)
+  const meta: JsonObject = isDir
+    ? { kind: 'directory' }
+    : { kind: 'file' }
   const info = fileInfoOf(locator)
   return {
     sourceId: LOCAL_FILE_SOURCE_ID,
     typeId,
     locator: locator as unknown as Locator,
     title: relativeTitle ?? titleOf(locator),
-    ...(locator.root.kind === 'workspace' && locator.path !== '' ? { subtitle: locator.path } : {}),
-    ...(info === undefined ? {} : { info }),
+    ...(locator.root.kind === 'workspace' && locator.path !== ''
+      ? { subtitle: locator.path }
+      : {}),
+    ...(info === undefined
+      ? {}
+      : { info }),
     meta,
   }
 }
@@ -541,7 +669,9 @@ function candidateOf(
 /** Child locator: workspace-relative joins keep the scope's dialect. */
 function childLocator(scope: LocalFileLocator, name: string): LocalFileLocator {
   const flavour = dialectPath(scope.dialect)
-  const path = flavour.join(scope.path === '' ? '.' : scope.path, name)
+  const path = flavour.join(scope.path === ''
+    ? '.'
+    : scope.path, name)
   return scope.root.kind === 'workspace'
     ? workspaceLocator(scope.root.workspaceId, normalizePath(path, scope.dialect, 'workspace'), scope.dialect)
     : externalLocator(flavour.normalize(path), scope.dialect)
@@ -576,20 +706,25 @@ function searchedLocator(
   const flavour = dialectPath(scope.dialect)
   if (isAbsoluteIn(scope.dialect, match)) {
     const absoluteMatch = flavour.normalize(match)
-    if (!isWithin(flavour, absoluteScope, absoluteMatch)) return undefined
-    if (scope.root.kind === 'external') return externalLocator(absoluteMatch, scope.dialect)
+    if (!isWithin(flavour, absoluteScope, absoluteMatch))
+      return undefined
+    if (scope.root.kind === 'external')
+      return externalLocator(absoluteMatch, scope.dialect)
     const workspacePath = context.workspacePath
     if (workspacePath === undefined || workspacePath === '') {
       throw new ClueError('dependency-missing', 'the workspace directory is unknown to the host registry')
     }
-    if (!isWithin(flavour, workspacePath, absoluteMatch)) return undefined
+    if (!isWithin(flavour, workspacePath, absoluteMatch))
+      return undefined
     return workspaceLocator(
       scope.root.workspaceId,
       normalizePath(flavour.relative(workspacePath, absoluteMatch), scope.dialect, 'workspace'),
       scope.dialect,
     )
   }
-  const joined = flavour.join(scope.path === '' ? '.' : scope.path, ...match.split('/'))
+  const joined = flavour.join(scope.path === ''
+    ? '.'
+    : scope.path, ...match.split('/'))
   return scope.root.kind === 'workspace'
     ? workspaceLocator(scope.root.workspaceId, normalizePath(joined, scope.dialect, 'workspace'), scope.dialect)
     : externalLocator(flavour.normalize(joined), scope.dialect)
@@ -606,7 +741,12 @@ function formatOf(typeId: string): string {
 
 /** Asset entry of one binary read. */
 function assetOf(absolute: string, size: number): ClueAsset {
-  return { kind: 'open', path: absolute, mime: mimeOf(absolute), size }
+  return {
+    kind: 'open',
+    path: absolute,
+    mime: mimeOf(absolute),
+    size,
+  }
 }
 
 /** Permission bits a directory needs for a listing / search walk. */
@@ -656,9 +796,12 @@ async function requireDirectoryScope(absolute: string): Promise<void> {
  * handing the caller an unusable cursor.
  */
 function nextCursorOf(offset: number, limit: number, hasMore: boolean): string | undefined {
-  if (!hasMore) return undefined
+  if (!hasMore)
+    return undefined
   const next = offset + limit
-  return next <= MAX_PAGE_OFFSET ? String(next) : undefined
+  return next <= MAX_PAGE_OFFSET
+    ? String(next)
+    : undefined
 }
 
 /** List one directory page. */
@@ -685,10 +828,16 @@ async function listDirectoryPage(
   const nextCursor = nextCursorOf(offset, limit, hasMore)
   return {
     items,
-    ...(nextCursor === undefined ? {} : { nextCursor }),
+    ...(nextCursor === undefined
+      ? {}
+      : { nextCursor }),
     // A capped listing cannot know how many rows the level really holds.
-    ...(listing.truncated ? {} : { total: listing.entries.length }),
-    ...(hasMore || listing.truncated ? { limited: true } : {}),
+    ...(listing.truncated
+      ? {}
+      : { total: listing.entries.length }),
+    ...(hasMore || listing.truncated
+      ? { limited: true }
+      : {}),
   }
 }
 
@@ -702,8 +851,11 @@ async function searchDirectoryPage(
   const absolute = absolutePathOf(scope, context)
   await requireDirectoryScope(absolute)
   throwIfAborted(context)
-  const query = typeof input.query === 'string' ? input.query : ''
-  if (query.trim() === '') return { items: [], total: 0 }
+  const query = typeof input.query === 'string'
+    ? input.query
+    : ''
+  if (query.trim() === '')
+    return { items: [], total: 0 }
   const offset = cursorOffsetOf(input.cursor)
   const limit = pageLimitOf(input)
   const result = await searchFiles(absolute, query, {
@@ -729,26 +881,35 @@ async function searchDirectoryPage(
   const nextCursor = nextCursorOf(offset, limit, hasMore)
   return {
     items,
-    ...(nextCursor === undefined ? {} : { nextCursor }),
-    ...(result.truncated ? {} : { total: result.matches.length - offScope }),
-    ...(hasMore || result.truncated ? { limited: true } : {}),
+    ...(nextCursor === undefined
+      ? {}
+      : { nextCursor }),
+    ...(result.truncated
+      ? {}
+      : { total: result.matches.length - offScope }),
+    ...(hasMore || result.truncated
+      ? { limited: true }
+      : {}),
   }
 }
 
 /** Normalize a filesystem failure without echoing raw transport output. */
 function normalizeFileError(error: unknown, path: string): ClueError {
-  if (error instanceof ClueError) return error
+  if (error instanceof ClueError)
+    return error
   // Shared helpers wrap the real failure (`SidebarError` from fs-tree /
   // fs-search / fs-read) but keep the original errno as the cause; the
   // category must come from the OS error, not from the wrapper.
   const cause = (error as { cause?: unknown } | null)?.cause
   const code = (error as { code?: unknown } | null)?.code
     ?? (cause as { code?: unknown } | null | undefined)?.code
-  if (code === 'ENOENT') return new ClueError('not-found', `"${path}" does not exist`)
+  if (code === 'ENOENT')
+    return new ClueError('not-found', `"${path}" does not exist`)
   if (code === 'EACCES' || code === 'EPERM') {
     return new ClueError('permission-denied', `"${path}" is not readable by the host user`)
   }
-  if (code === 'EISDIR') return new ClueError('unsupported', `"${path}" is a directory`)
+  if (code === 'EISDIR')
+    return new ClueError('unsupported', `"${path}" is a directory`)
   return new ClueError('failed', `the local file operation failed for "${path}"`)
 }
 
@@ -756,7 +917,7 @@ function normalizeFileError(error: unknown, path: string): ClueError {
 function binaryReadResult(
   locator: LocalFileLocator,
   absolute: string,
-  info: { size: number; mtimeMs: number },
+  info: { size: number, mtimeMs: number },
   fetchedAt: string,
   limited = false,
 ): ClueReadResult {
@@ -765,9 +926,13 @@ function binaryReadResult(
     data: { kind: 'binary', path: absolute, size: info.size },
     revision: revisionOf(info),
     fetchedAt,
-    assets: [assetOf(absolute, info.size)],
+    assets: [
+      assetOf(absolute, info.size),
+    ],
     info: fileInfoOf(locator, info),
-    ...(limited ? { limited: true } : {}),
+    ...(limited
+      ? { limited: true }
+      : {}),
   }
 }
 
@@ -788,7 +953,8 @@ async function readFileContent(
   const info = await stat(absolute).catch((error: unknown) => {
     throw normalizeFileError(error, absolute)
   })
-  if (info.isDirectory()) throw new ClueError('unsupported', `"${absolute}" is a directory`)
+  if (info.isDirectory())
+    throw new ClueError('unsupported', `"${absolute}" is a directory`)
   // `stat` succeeds on an unreadable entry; `readText` would report the
   // resulting EACCES as a generic fs-error, so probe first.
   await requireAccess(absolute, FILE_ACCESS)
@@ -802,9 +968,12 @@ async function readFileContent(
   const fetchedAt = new Date().toISOString()
   // The bytes decide binary-vs-text, never the extension that named the type:
   // a PNG renamed to `.md` still answers an asset, not mojibake.
-  if (result.kind === 'binary') return binaryReadResult(locator, absolute, result, fetchedAt)
+  if (result.kind === 'binary')
+    return binaryReadResult(locator, absolute, result, fetchedAt)
   if (result.kind === 'too-large' || offset !== undefined) {
-    const page = await readPage(absolute, offset !== undefined && offset > 0 ? offset : 0).catch((error: unknown) => {
+    const page = await readPage(absolute, offset !== undefined && offset > 0
+      ? offset
+      : 0).catch((error: unknown) => {
       throw normalizeFileError(error, absolute)
     })
     throwIfAborted(context)
@@ -816,7 +985,9 @@ async function readFileContent(
       text: page.text,
       info: fileInfoOf(locator, page),
       limited: !page.eof,
-      ...(page.eof ? {} : { nextOffset: page.nextOffset }),
+      ...(page.eof
+        ? {}
+        : { nextOffset: page.nextOffset }),
     }
   }
   return {
@@ -845,12 +1016,14 @@ async function loadEditDocument(
   const info = await stat(absolute).catch((error: unknown) => {
     throw normalizeFileError(error, absolute)
   })
-  if (info.isDirectory()) throw new ClueError('unsupported', `"${absolute}" is a directory`)
+  if (info.isDirectory())
+    throw new ClueError('unsupported', `"${absolute}" is a directory`)
   await requireAccess(absolute, FILE_ACCESS)
   const result = await readText(absolute).catch((error: unknown) => {
     throw normalizeFileError(error, absolute)
   })
-  if (result.kind === 'binary') throw new ClueError('unsupported', 'a binary local file cannot be edited')
+  if (result.kind === 'binary')
+    throw new ClueError('unsupported', 'a binary local file cannot be edited')
   if (result.kind === 'too-large') {
     throw new ClueError('unsupported', `"${absolute}" exceeds the editable size limit (${MAX_EDITABLE_BYTES} bytes)`)
   }
@@ -858,7 +1031,9 @@ async function loadEditDocument(
     format,
     // The edit document is LF-only (the client's editor has no other line
     // model); saveEdit restores the file's own EOL from disk.
-    data: { text: result.content.replaceAll('\r\n', '\n') },
+    data: {
+      text: result.content.replaceAll('\r\n', '\n'),
+    },
     baseRevision: revisionOf(result),
     info: fileInfoOf(locator, result),
   }
@@ -868,7 +1043,7 @@ async function loadEditDocument(
 async function saveEditDocument(
   typeId: string,
   locator: LocalFileLocator,
-  document: { format: string; data: JsonValue; baseRevision?: string },
+  document: { format: string, data: JsonValue, baseRevision?: string },
   context: ClueOperationContext,
 ): Promise<ClueSaveEditResult> {
   throwIfAborted(context)
@@ -899,7 +1074,8 @@ async function saveEditDocument(
     }
     throw normalizeFileError(error, absolute)
   })
-  if (before.isDirectory()) throw new ClueError('unsupported', `"${absolute}" is a directory`)
+  if (before.isDirectory())
+    throw new ClueError('unsupported', `"${absolute}" is a directory`)
   // A save reads the current format before writing, so it needs the same
   // read permission a load would (a mode-0 file must report permission-denied,
   // not "written" through a directory that happens to be writable).
@@ -926,16 +1102,25 @@ async function saveEditDocument(
   try {
     await writeFile(tmp, encoded, { flag: 'wx' })
     await rename(tmp, absolute)
-  } catch {
+  }
+  catch {
     await rm(tmp, { force: true }).catch(() => undefined)
     throw new ClueError('failed', `the local file could not be written: "${absolute}"`)
   }
   invalidateDirectoryCache(dirname(absolute))
   const after = await stat(absolute).catch(() => undefined)
   return {
-    ...(after === undefined ? {} : { revision: revisionOf(after) }),
+    ...(after === undefined
+      ? {}
+      : {
+          revision: revisionOf(after),
+        }),
     savedAt: new Date().toISOString(),
-    ...(after === undefined ? {} : { info: fileInfoOf(locator, after) }),
+    ...(after === undefined
+      ? {}
+      : {
+          info: fileInfoOf(locator, after),
+        }),
   }
 }
 
@@ -962,21 +1147,26 @@ export function createLocalFileSource(): ClueSourceRegistration {
         // another source: answer "no candidate" instead of failing the whole
         // resolve. An EXPLICIT builtin.files call still reports the malformed
         // locator, and a local-file-shaped but invalid one always throws.
-        if (!isLocalFileLocatorShape(input.locator) && input.explicit !== true) return undefined
+        if (!isLocalFileLocatorShape(input.locator) && input.explicit !== true)
+          return undefined
         locator = normalizeLocalFileLocator(input.locator)
-      } else if (input.text !== undefined) {
+      }
+      else if (input.text !== undefined) {
         // A URL is another source's resource; stat-ing it as
         // `<workspace>/https:/…` would produce a misleading not-found.
-        if (isUrlText(input.text.trim())) return undefined
+        if (isUrlText(input.text.trim()))
+          return undefined
         locator = locatorOfText(input.text, context)
-      } else {
+      }
+      else {
         return undefined
       }
       const typeId = input.typeId ?? localFileTypeOf(locator.path, locator.dialect)
       // A directory is a valid explicit type even though it has no content
       // format (`formats: []`): asking formatOf for it would misreport the
       // type as unsupported.
-      if (typeId !== LOCAL_FILE_TYPE_IDS.directory) formatOf(typeId)
+      if (typeId !== LOCAL_FILE_TYPE_IDS.directory)
+        formatOf(typeId)
       const absolute = absolutePathOf(locator, context)
       // resolve is a READ-side gesture (the caller pastes a path): verify the
       // resource exists so a typo is not pinned as a stable reference.
@@ -984,7 +1174,8 @@ export function createLocalFileSource(): ClueSourceRegistration {
         throw normalizeFileError(error, absolute)
       })
       throwIfAborted(context)
-      if (statInfo.isDirectory()) return candidateOf(locator, true)
+      if (statInfo.isDirectory())
+        return candidateOf(locator, true)
       // A caller that explicitly asked for the directory type named a type
       // that cannot describe this resource: answer unsupported rather than a
       // candidate whose type contradicts its `meta.kind`.
@@ -996,7 +1187,9 @@ export function createLocalFileSource(): ClueSourceRegistration {
         typeId,
         locator: locator as unknown as Locator,
         title: titleOf(locator),
-        ...(locator.root.kind === 'workspace' && locator.path !== '' ? { subtitle: locator.path } : {}),
+        ...(locator.root.kind === 'workspace' && locator.path !== ''
+          ? { subtitle: locator.path }
+          : {}),
         // The existence stat above is the read that already happened: reuse
         // it for size/mtime instead of issuing a second one.
         info: fileInfoOf(locator, statInfo),

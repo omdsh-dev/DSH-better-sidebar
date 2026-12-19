@@ -8,17 +8,17 @@
  */
 import { open } from 'node:fs/promises'
 
-export type TextEncoding =
-  | 'utf8'
-  | 'utf8-bom'
-  | 'utf16le'
-  | 'utf16le-bom'
-  | 'utf16be'
-  | 'utf16be-bom'
-  | 'utf32le-bom'
-  | 'utf32be-bom'
-  | 'gbk'
-  | 'gb18030'
+export type TextEncoding
+  = | 'utf8'
+    | 'utf8-bom'
+    | 'utf16le'
+    | 'utf16le-bom'
+    | 'utf16be'
+    | 'utf16be-bom'
+    | 'utf32le-bom'
+    | 'utf32be-bom'
+    | 'gbk'
+    | 'gb18030'
 
 export interface DecodedText {
   content: string
@@ -37,23 +37,27 @@ export interface DecodedText {
  */
 export type TextEol = 'lf' | 'crlf'
 
-/** The on-disk format of a file: how its bytes are encoded and how its lines
- *  end. Both are re-detected from disk before every save. */
+/**
+ * The on-disk format of a file: how its bytes are encoded and how its lines
+ *  end. Both are re-detected from disk before every save.
+ */
 export interface FileFormat {
   encoding: TextEncoding
   eol: TextEol
 }
 
-const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf])
-const UTF16LE_BOM = Buffer.from([0xff, 0xfe])
-const UTF16BE_BOM = Buffer.from([0xfe, 0xff])
-const UTF32LE_BOM = Buffer.from([0xff, 0xfe, 0x00, 0x00])
-const UTF32BE_BOM = Buffer.from([0x00, 0x00, 0xfe, 0xff])
+const UTF8_BOM = Buffer.from([0xEF, 0xBB, 0xBF])
+const UTF16LE_BOM = Buffer.from([0xFF, 0xFE])
+const UTF16BE_BOM = Buffer.from([0xFE, 0xFF])
+const UTF32LE_BOM = Buffer.from([0xFF, 0xFE, 0x00, 0x00])
+const UTF32BE_BOM = Buffer.from([0x00, 0x00, 0xFE, 0xFF])
 const ENCODING_SNIFF_LIMIT = 64 * 1024
 
-/** Sample the line-ending vote reads (characters, not bytes). Same window as
+/**
+ * Sample the line-ending vote reads (characters, not bytes). Same window as
  *  the host backend's `detectLineEndings`, so the plugin and the host reach the
- *  same verdict about the same file. */
+ *  same verdict about the same file.
+ */
 const EOL_SNIFF_LIMIT = 4096
 
 const UTF8_DECODER = new TextDecoder('utf-8', { fatal: true })
@@ -63,9 +67,11 @@ const GB18030_LOOSE_DECODER = new TextDecoder('gb18030')
 const GB18030_POINTERS = 126 * 10 * 126 * 10
 
 function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
-  if (bytes.length < prefix.length) return false
+  if (bytes.length < prefix.length)
+    return false
   for (let i = 0; i < prefix.length; i += 1) {
-    if (bytes[i] !== prefix[i]) return false
+    if (bytes[i] !== prefix[i])
+      return false
   }
   return true
 }
@@ -73,13 +79,15 @@ function startsWith(bytes: Uint8Array, prefix: Uint8Array): boolean {
 function decodeUtf16(bytes: Uint8Array, littleEndian: boolean): string {
   const length = bytes.length - (bytes.length % 2)
   const body = Buffer.from(bytes.subarray(0, length))
-  if (!littleEndian) body.swap16()
+  if (!littleEndian)
+    body.swap16()
   return body.toString('utf16le')
 }
 
 function encodeUtf16(text: string, littleEndian: boolean): Buffer {
   const body = Buffer.from(text, 'utf16le')
-  if (!littleEndian) body.swap16()
+  if (!littleEndian)
+    body.swap16()
   return body
 }
 
@@ -87,19 +95,22 @@ function decodeUtf32(bytes: Buffer, littleEndian: boolean): string {
   const length = bytes.length - (bytes.length % 4)
   let content = ''
   for (let offset = 0; offset < length; offset += 4) {
-    const codePoint = littleEndian ? bytes.readUInt32LE(offset) : bytes.readUInt32BE(offset)
-    content += codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff)
+    const codePoint = littleEndian
+      ? bytes.readUInt32LE(offset)
+      : bytes.readUInt32BE(offset)
+    content += codePoint <= 0x10FFFF && !(codePoint >= 0xD800 && codePoint <= 0xDFFF)
       ? String.fromCodePoint(codePoint)
-      : '\ufffd'
+      : '\uFFFD'
   }
   return content
 }
 
 function encodeUtf32(text: string, littleEndian: boolean): Buffer {
-  const codePoints = [...text].map(char => char.codePointAt(0) ?? 0xfffd)
+  const codePoints = [...text].map(char => char.codePointAt(0) ?? 0xFFFD)
   const body = Buffer.allocUnsafe(codePoints.length * 4)
   codePoints.forEach((codePoint, index) => {
-    if (littleEndian) body.writeUInt32LE(codePoint, index * 4)
+    if (littleEndian)
+      body.writeUInt32LE(codePoint, index * 4)
     else body.writeUInt32BE(codePoint, index * 4)
   })
   return body
@@ -113,10 +124,13 @@ function encodeUtf32(text: string, littleEndian: boolean): Buffer {
  * number stream spends a large share of its units exactly there.
  */
 function isUtf16TextUnit(unit: number): boolean {
-  if (unit === 0x09 || unit === 0x0a || unit === 0x0d) return true
-  if (unit >= 0x20 && unit <= 0x7e) return true
-  if (unit >= 0xa0 && unit <= 0xd7ff) return true
-  return unit >= 0xe000 && unit <= 0xfffd
+  if (unit === 0x09 || unit === 0x0A || unit === 0x0D)
+    return true
+  if (unit >= 0x20 && unit <= 0x7E)
+    return true
+  if (unit >= 0xA0 && unit <= 0xD7FF)
+    return true
+  return unit >= 0xE000 && unit <= 0xFFFD
 }
 
 /**
@@ -129,13 +143,15 @@ function isUtf16TextUnit(unit: number): boolean {
  * @param littleEndian - the byte order of the candidate lane.
  */
 function looksLikeUtf16Text(bytes: Uint8Array, pairs: number, littleEndian: boolean): boolean {
-  if (pairs === 0) return false
+  if (pairs === 0)
+    return false
   let text = 0
   for (let index = 0; index < pairs; index += 1) {
     const unit = littleEndian
       ? bytes[index * 2]! | (bytes[index * 2 + 1]! << 8)
       : (bytes[index * 2]! << 8) | bytes[index * 2 + 1]!
-    if (isUtf16TextUnit(unit)) text += 1
+    if (isUtf16TextUnit(unit))
+      text += 1
   }
   return text * 10 >= pairs * 9
 }
@@ -152,26 +168,34 @@ function looksLikeUtf16Text(bytes: Uint8Array, pairs: number, littleEndian: bool
  * odd-length file, which `decodeUtf16` truncates in the same way).
  */
 function bomlessUtf16(bytes: Uint8Array): 'utf16le' | 'utf16be' | undefined {
-  if (bytes.length < 4) return undefined
+  if (bytes.length < 4)
+    return undefined
   const pairs = Math.min(Math.floor(bytes.length / 2), 1024)
   let evenZeros = 0
   let oddZeros = 0
   for (let i = 0; i < pairs; i += 1) {
-    if (bytes[i * 2] === 0) evenZeros += 1
-    if (bytes[i * 2 + 1] === 0) oddZeros += 1
+    if (bytes[i * 2] === 0)
+      evenZeros += 1
+    if (bytes[i * 2 + 1] === 0)
+      oddZeros += 1
   }
   const minimumZeros = Math.max(2, Math.floor(pairs * 0.2))
   if (oddZeros >= minimumZeros && oddZeros >= evenZeros * 4
-    && looksLikeUtf16Text(bytes, pairs, true)) return 'utf16le'
+    && looksLikeUtf16Text(bytes, pairs, true)) {
+    return 'utf16le'
+  }
   if (evenZeros >= minimumZeros && evenZeros >= oddZeros * 4
-    && looksLikeUtf16Text(bytes, pairs, false)) return 'utf16be'
+    && looksLikeUtf16Text(bytes, pairs, false)) {
+    return 'utf16be'
+  }
   return undefined
 }
 
 function tryDecode(decoder: TextDecoder, bytes: Uint8Array): string | undefined {
   try {
     return decoder.decode(bytes)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -185,10 +209,10 @@ function hasGb18030FourByteSequence(bytes: Uint8Array): boolean {
     const b4 = bytes[i + 3]!
 
     if (
-      b1 >= 0x81 && b1 <= 0xfe &&
-      b2 >= 0x30 && b2 <= 0x39 &&
-      b3 >= 0x81 && b3 <= 0xfe &&
-      b4 >= 0x30 && b4 <= 0x39
+      b1 >= 0x81 && b1 <= 0xFE
+      && b2 >= 0x30 && b2 <= 0x39
+      && b3 >= 0x81 && b3 <= 0xFE
+      && b4 >= 0x30 && b4 <= 0x39
     ) {
       return true
     }
@@ -212,22 +236,27 @@ function hasGb18030FourByteSequence(bytes: Uint8Array): boolean {
 function hasIncompleteUtf8Tail(bytes: Uint8Array): boolean {
   for (let start = Math.max(0, bytes.length - 3); start < bytes.length; start += 1) {
     const lead = bytes[start]!
-    const size = lead >= 0xf0 && lead <= 0xf4 ? 4
-      : lead >= 0xe0 && lead <= 0xef ? 3
-        : lead >= 0xc2 && lead <= 0xdf ? 2
+    const size = lead >= 0xF0 && lead <= 0xF4
+      ? 4
+      : lead >= 0xE0 && lead <= 0xEF
+        ? 3
+        : lead >= 0xC2 && lead <= 0xDF
+          ? 2
           : 0
     // A sequence that fits entirely in the buffer is not a truncated tail:
     // its rejection is real evidence about the encoding.
-    if (size === 0 || start + size <= bytes.length) continue
+    if (size === 0 || start + size <= bytes.length)
+      continue
     let incomplete = true
     for (let i = start + 1; i < bytes.length; i += 1) {
       const trail = bytes[i]!
-      if (trail < 0x80 || trail > 0xbf) {
+      if (trail < 0x80 || trail > 0xBF) {
         incomplete = false
         break
       }
     }
-    if (incomplete && tryDecode(UTF8_DECODER, bytes.subarray(0, start)) !== undefined) return true
+    if (incomplete && tryDecode(UTF8_DECODER, bytes.subarray(0, start)) !== undefined)
+      return true
   }
   return false
 }
@@ -239,34 +268,57 @@ function hasIncompleteUtf8Tail(bytes: Uint8Array): boolean {
  */
 export function decodeTextBytes(bytes: Buffer, truncated = false): DecodedText | null {
   if (startsWith(bytes, UTF32LE_BOM)) {
-    return { content: decodeUtf32(bytes.subarray(4), true), encoding: 'utf32le-bom' }
+    return {
+      content: decodeUtf32(bytes.subarray(4), true),
+      encoding: 'utf32le-bom',
+    }
   }
   if (startsWith(bytes, UTF32BE_BOM)) {
-    return { content: decodeUtf32(bytes.subarray(4), false), encoding: 'utf32be-bom' }
+    return {
+      content: decodeUtf32(bytes.subarray(4), false),
+      encoding: 'utf32be-bom',
+    }
   }
   if (startsWith(bytes, UTF8_BOM)) {
-    return { content: bytes.subarray(3).toString('utf8'), encoding: 'utf8-bom' }
+    return {
+      content: bytes.subarray(3).toString('utf8'),
+      encoding: 'utf8-bom',
+    }
   }
   if (startsWith(bytes, UTF16LE_BOM)) {
-    return { content: decodeUtf16(bytes.subarray(2), true), encoding: 'utf16le-bom' }
+    return {
+      content: decodeUtf16(bytes.subarray(2), true),
+      encoding: 'utf16le-bom',
+    }
   }
   if (startsWith(bytes, UTF16BE_BOM)) {
-    return { content: decodeUtf16(bytes.subarray(2), false), encoding: 'utf16be-bom' }
+    return {
+      content: decodeUtf16(bytes.subarray(2), false),
+      encoding: 'utf16be-bom',
+    }
   }
 
   const utf16 = bomlessUtf16(bytes)
   if (utf16 !== undefined) {
-    return { content: decodeUtf16(bytes, utf16 === 'utf16le'), encoding: utf16 }
+    return {
+      content: decodeUtf16(bytes, utf16 === 'utf16le'),
+      encoding: utf16,
+    }
   }
-  if (bytes.includes(0)) return null
+  if (bytes.includes(0))
+    return null
 
   const utf8 = tryDecode(UTF8_DECODER, bytes)
-  if (utf8 !== undefined) return { content: utf8, encoding: 'utf8' }
+  if (utf8 !== undefined)
+    return { content: utf8, encoding: 'utf8' }
 
   if (truncated && hasIncompleteUtf8Tail(bytes)) {
     // Keep the previous replacement-character rendering of the partial tail
     // rather than dropping the bytes from the editor buffer.
-    return { content: bytes.toString('utf8'), encoding: 'utf8' }
+    return {
+      content: bytes.toString('utf8'),
+      encoding: 'utf8',
+    }
   }
 
   const gb18030 = tryDecode(GB18030_DECODER, bytes)
@@ -277,13 +329,18 @@ export function decodeTextBytes(bytes: Buffer, truncated = false): DecodedText |
   // WHATWG defines GBK as the GB18030 decoder, so a successful GBK decode
   // alone cannot distinguish ordinary CP936 data from GB18030's subset.
   const gbk = tryDecode(GBK_DECODER, bytes)
-  if (gbk !== undefined) return { content: gbk, encoding: 'gbk' }
+  if (gbk !== undefined)
+    return { content: gbk, encoding: 'gbk' }
 
-  if (gb18030 !== undefined) return { content: gb18030, encoding: 'gb18030' }
+  if (gb18030 !== undefined)
+    return { content: gb18030, encoding: 'gb18030' }
 
   // Keep the previous replacement-character behavior for unknown non-NUL
   // streams instead of newly classifying them as binary.
-  return { content: bytes.toString('utf8'), encoding: 'utf8' }
+  return {
+    content: bytes.toString('utf8'),
+    encoding: 'utf8',
+  }
 }
 
 /**
@@ -292,8 +349,10 @@ export function decodeTextBytes(bytes: Buffer, truncated = false): DecodedText |
  * (UTF-8, GBK, GB18030), where a `\n` byte is unambiguous.
  */
 export function unitWidth(encoding: TextEncoding): 1 | 2 | 4 {
-  if (encoding === 'utf16le' || encoding === 'utf16le-bom' || encoding === 'utf16be' || encoding === 'utf16be-bom') return 2
-  if (encoding === 'utf32le-bom' || encoding === 'utf32be-bom') return 4
+  if (encoding === 'utf16le' || encoding === 'utf16le-bom' || encoding === 'utf16be' || encoding === 'utf16be-bom')
+    return 2
+  if (encoding === 'utf32le-bom' || encoding === 'utf32be-bom')
+    return 4
   return 1
 }
 
@@ -336,11 +395,18 @@ export function lastLineBreakEnd(bytes: Buffer, encoding: TextEncoding): number 
   const width = unitWidth(encoding)
   const littleEndian = unitLittleEndian(encoding)
   for (let index = bytes.length - 1; index >= 0; index -= 1) {
-    if (bytes[index] !== 0x0A) continue
-    if (width === 1) return index + 1
-    const within = littleEndian ? index % width : width - 1 - (index % width)
-    if (within !== 0) continue
-    return littleEndian ? index + width : index + 1
+    if (bytes[index] !== 0x0A)
+      continue
+    if (width === 1)
+      return index + 1
+    const within = littleEndian
+      ? index % width
+      : width - 1 - (index % width)
+    if (within !== 0)
+      continue
+    return littleEndian
+      ? index + width
+      : index + 1
   }
   return -1
 }
@@ -387,16 +453,18 @@ export function decodeTextAs(bytes: Buffer, encoding: TextEncoding): string {
 
 let gbkEncodeMap: Map<string, number> | undefined
 function getGbkEncodeMap(): Map<string, number> {
-  if (gbkEncodeMap !== undefined) return gbkEncodeMap
+  if (gbkEncodeMap !== undefined)
+    return gbkEncodeMap
   const map = new Map<string, number>()
-  for (let byte = 0; byte <= 0x7f; byte += 1) map.set(String.fromCharCode(byte), byte)
+  for (let byte = 0; byte <= 0x7F; byte += 1) map.set(String.fromCharCode(byte), byte)
   // GBK has a legacy single-byte euro at 0x80, but WHATWG/ICU (Node 24.21's
   // ICU 78, and current Chromium) reject it as invalid under `fatal: true`.
   // The canonical two-byte GBK spelling decodes everywhere.
-  map.set('€', 0xa2e3)
-  for (let lead = 0x81; lead <= 0xfe; lead += 1) {
-    for (let trail = 0x40; trail <= 0xfe; trail += 1) {
-      if (trail === 0x7f) continue
+  map.set('€', 0xA2E3)
+  for (let lead = 0x81; lead <= 0xFE; lead += 1) {
+    for (let trail = 0x40; trail <= 0xFE; trail += 1) {
+      if (trail === 0x7F)
+        continue
       const char = tryDecode(GBK_DECODER, Uint8Array.of(lead, trail))
       if (char !== undefined && [...char].length === 1 && !map.has(char)) {
         map.set(char, (lead << 8) | trail)
@@ -415,14 +483,20 @@ function gb18030PointerBytes(pointer: number): readonly [number, number, number,
   value = Math.floor(value / 126)
   const second = value % 10
   value = Math.floor(value / 10)
-  return [value + 0x81, second + 0x30, third + 0x81, fourth + 0x30]
+  return [
+    value + 0x81,
+    second + 0x30,
+    third + 0x81,
+    fourth + 0x30,
+  ]
 }
 
 const gb18030PointerCache = new Map<string, number>()
 
 function resolveGb18030Pointers(chars: Set<string>): void {
   const pending = new Set([...chars].filter(char => !gb18030PointerCache.has(char)))
-  if (pending.size === 0) return
+  if (pending.size === 0)
+    return
 
   // WHATWG exposes decoders but not encoders. Materialize the compact
   // algorithmic four-byte space once, decode it in order, and retain only
@@ -434,10 +508,11 @@ function resolveGb18030Pointers(chars: Set<string>): void {
   const decoded = GB18030_LOOSE_DECODER.decode(bytes)
   let pointer = 0
   for (const char of decoded) {
-    if (char !== '\ufffd' && pending.has(char)) {
+    if (char !== '\uFFFD' && pending.has(char)) {
       gb18030PointerCache.set(char, pointer)
       pending.delete(char)
-      if (pending.size === 0) break
+      if (pending.size === 0)
+        break
     }
     pointer += 1
   }
@@ -456,8 +531,9 @@ function encodeLegacy(text: string, gb18030: boolean): Buffer {
   for (const char of chars) {
     const gbk = map.get(char)
     if (gbk !== undefined) {
-      if (gbk <= 0xff) bytes.push(gbk)
-      else bytes.push(gbk >> 8, gbk & 0xff)
+      if (gbk <= 0xFF)
+        bytes.push(gbk)
+      else bytes.push(gbk >> 8, gbk & 0xFF)
       continue
     }
     if (!gb18030) {
@@ -475,13 +551,28 @@ function encodeLegacy(text: string, gb18030: boolean): Buffer {
 export function encodeText(text: string, encoding: TextEncoding): Buffer {
   switch (encoding) {
     case 'utf8': return Buffer.from(text, 'utf8')
-    case 'utf8-bom': return Buffer.concat([UTF8_BOM, Buffer.from(text, 'utf8')])
+    case 'utf8-bom': return Buffer.concat([
+      UTF8_BOM,
+      Buffer.from(text, 'utf8'),
+    ])
     case 'utf16le': return encodeUtf16(text, true)
-    case 'utf16le-bom': return Buffer.concat([UTF16LE_BOM, encodeUtf16(text, true)])
+    case 'utf16le-bom': return Buffer.concat([
+      UTF16LE_BOM,
+      encodeUtf16(text, true),
+    ])
     case 'utf16be': return encodeUtf16(text, false)
-    case 'utf16be-bom': return Buffer.concat([UTF16BE_BOM, encodeUtf16(text, false)])
-    case 'utf32le-bom': return Buffer.concat([UTF32LE_BOM, encodeUtf32(text, true)])
-    case 'utf32be-bom': return Buffer.concat([UTF32BE_BOM, encodeUtf32(text, false)])
+    case 'utf16be-bom': return Buffer.concat([
+      UTF16BE_BOM,
+      encodeUtf16(text, false),
+    ])
+    case 'utf32le-bom': return Buffer.concat([
+      UTF32LE_BOM,
+      encodeUtf32(text, true),
+    ])
+    case 'utf32be-bom': return Buffer.concat([
+      UTF32BE_BOM,
+      encodeUtf32(text, false),
+    ])
     case 'gbk': return encodeLegacy(text, false)
     case 'gb18030': return encodeLegacy(text, true)
   }
@@ -498,7 +589,9 @@ export function detectEol(text: string): TextEol {
   const sample = text.slice(0, EOL_SNIFF_LIMIT)
   const crlf = sample.split('\r\n').length - 1
   const lines = sample.split('\n').length - 1
-  return crlf > lines - crlf ? 'crlf' : 'lf'
+  return crlf > lines - crlf
+    ? 'crlf'
+    : 'lf'
 }
 
 /**
@@ -509,7 +602,8 @@ export function detectEol(text: string): TextEol {
  * `\r`, is passed through untouched.
  */
 export function restoreEol(text: string, eol: TextEol): string {
-  if (eol === 'lf') return text
+  if (eol === 'lf')
+    return text
   return text.replaceAll('\r\n', '\n').split('\n').join('\r\n')
 }
 
@@ -524,13 +618,15 @@ export async function fileFormatOf(path: string): Promise<FileFormat> {
   let handle
   try {
     handle = await open(path, 'r')
-  } catch (error) {
+  }
+  catch (error) {
     // A file that does not exist yet has no format to preserve. New files are
     // written as UTF-8 + LF; deriving a project-wide convention (a sibling
     // majority, a `.gitattributes` read, a preference) is a separate decision,
     // deliberately not taken here — this batch only stops CHANGING a format a
     // file already has.
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { encoding: 'utf8', eol: 'lf' }
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return { encoding: 'utf8', eol: 'lf' }
     throw error
   }
   try {
@@ -544,9 +640,12 @@ export async function fileFormatOf(path: string): Promise<FileFormat> {
       encoding: decoded?.encoding ?? 'utf8',
       // A binary read has no line structure to preserve; the editor cannot be
       // showing one anyway (it falls back to the download pane).
-      eol: decoded === null ? 'lf' : detectEol(decoded.content),
+      eol: decoded === null
+        ? 'lf'
+        : detectEol(decoded.content),
     }
-  } finally {
+  }
+  finally {
     await handle.close()
   }
 }

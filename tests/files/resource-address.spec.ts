@@ -16,44 +16,59 @@ import {
 describe('parseFileAddress', () => {
   it('reads a session-scoped address', () => {
     expect(parseFileAddress('dsh-resource://file/session/s1/src/a.ts')).toEqual({
-      scope: 'session', sessionId: 's1', path: 'src/a.ts',
+      scope: 'session',
+      sessionId: 's1',
+      path: 'src/a.ts',
     })
   })
 
   it('reads a session-scoped address whose path is absolute inside the scope', () => {
     expect(parseFileAddress('dsh-resource://file/session/s1//outside/a.ts')).toEqual({
-      scope: 'session', sessionId: 's1', path: '/outside/a.ts',
+      scope: 'session',
+      sessionId: 's1',
+      path: '/outside/a.ts',
     })
   })
 
   it('reads an absolute address (POSIX, drive, UNC)', () => {
     expect(parseFileAddress('dsh-resource://file/absolute/home/me/notes.txt')).toEqual({
-      scope: 'absolute', path: '/home/me/notes.txt',
+      scope: 'absolute',
+      path: '/home/me/notes.txt',
     })
     expect(parseFileAddress('dsh-resource://file/absolute/C:/x/y.txt')).toEqual({
-      scope: 'absolute', path: 'C:/x/y.txt',
+      scope: 'absolute',
+      path: 'C:/x/y.txt',
     })
     expect(parseFileAddress('dsh-resource://file/absolute//server/share/x.txt')).toEqual({
-      scope: 'absolute', path: '//server/share/x.txt',
+      scope: 'absolute',
+      path: '//server/share/x.txt',
     })
   })
 
   it('decodes per segment so #, ? and spaces survive', () => {
     expect(parseFileAddress('dsh-resource://file/session/s1/a%20b/c%23d.txt')).toEqual({
-      scope: 'session', sessionId: 's1', path: 'a b/c#d.txt',
+      scope: 'session',
+      sessionId: 's1',
+      path: 'a b/c#d.txt',
     })
   })
 
   it('strips a query or fragment suffix', () => {
     expect(parseFileAddress('dsh-resource://file/session/s1/src/a.ts? freshness=2')).toEqual({
-      scope: 'session', sessionId: 's1', path: 'src/a.ts',
+      scope: 'session',
+      sessionId: 's1',
+      path: 'src/a.ts',
     })
     expect(parseFileAddress('dsh-resource://file/session/s1/src/a.ts#L12')).toEqual({
-      scope: 'session', sessionId: 's1', path: 'src/a.ts',
+      scope: 'session',
+      sessionId: 's1',
+      path: 'src/a.ts',
     })
     // The first `?` or `#` ends the path; everything after is ignored.
     expect(parseFileAddress('dsh-resource://file/session/s1/src/a%3Fb.ts#c%3Fd')).toEqual({
-      scope: 'session', sessionId: 's1', path: 'src/a?b.ts',
+      scope: 'session',
+      sessionId: 's1',
+      path: 'src/a?b.ts',
     })
   })
 

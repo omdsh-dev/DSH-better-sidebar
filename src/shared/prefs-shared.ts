@@ -2,7 +2,7 @@
  * Shared "Side card" preference vocabulary (types + constants), consumed by
  * BOTH halves: the host registers the schemastery schema over these values
  * (config.ts) and the client reads/writes them through the settings RPC
- * (client/prefs.ts, client/SideCardSection.tsx). Kept free of schemastery so
+ * (client/prefs.ts, client/side-card-section.tsx). Kept free of schemastery so
  * the browser bundle never pulls the schema runtime in.
  */
 
@@ -230,7 +230,9 @@ export const CLUE_WINDOW_SURFACE_DEFAULT: ClueWindowSurface = 'sidebar'
 
 /** Normalize a stored clue window surface preference. */
 export function parseClueWindowSurface(value: unknown): ClueWindowSurface {
-  return value === 'floating' ? 'floating' : CLUE_WINDOW_SURFACE_DEFAULT
+  return value === 'floating'
+    ? 'floating'
+    : CLUE_WINDOW_SURFACE_DEFAULT
 }
 
 // ── Timeline official-tab takeover preferences ──────────────────────────────
@@ -253,7 +255,8 @@ export function parseTimelineTakeover(value: unknown): boolean {
 
 /** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
 export function parseTimelineFoldLevel(value: unknown): TimelineFoldLevel {
-  if (value === 'stage' || value === 'leaf' || value === 'none') return value
+  if (value === 'stage' || value === 'leaf' || value === 'none')
+    return value
   return TIMELINE_FOLD_LEVEL_DEFAULT
 }
 

@@ -5,7 +5,7 @@
  *
  * The workbench squeezes only the conversation column. The anchor is the
  * [data-dsh-center-col] tag the Sidebar shell's locator writes on the
- * frame's measured center grid item (Sidebar.tsx locate — not a positional
+ * frame's measured center grid item (sidebar.tsx locate — not a positional
  * path: the frame also contains an overlay layer and drag handles). A
  * stretched grid item shrinks by its bottom margin, so the conversation
  * output and composer lift without touching either sidebar.
@@ -14,7 +14,7 @@
  * collapsed). Expand/collapse uses the host theme duration; drags disable
  * transitions so the reserved edge tracks the pointer.
  */
-/* The AppFrame's center column. The Sidebar shell's locator (Sidebar.tsx
+/* The AppFrame's center column. The Sidebar shell's locator (sidebar.tsx
    locate/measureCenter, resolving via center-column.ts) tags the measured
    column node with [data-dsh-center-col] — one attribute write per node
    lifetime. The locator anchors on the conversation slot host

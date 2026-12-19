@@ -1,3 +1,6 @@
+import type { ClueToken } from './context/tokens.ts'
+import type { ClueCallOptions, CluesService } from './service.ts'
+import type { Clue, ClueAsset, ClueCommentsListParams, ClueDiscussionPage, ClueSnapshotMeta, ClueSnapshotRecord, JsonValue } from './types.ts'
 /**
  * The local read seam of the clue reference protocol (S5, post-tool revision).
  *
@@ -31,18 +34,12 @@
  * `failed`; raw stdout/stderr, credentials or environment values never enter
  * the value.
  */
-import { parseClueToken, parseClueTokens, serializeClueToken, type ClueToken } from './context/tokens.ts'
+import { parseClueToken, parseClueTokens, serializeClueToken } from './context/tokens.ts'
 import {
+
   ClueError,
-  type Clue,
-  type ClueAsset,
-  type ClueDiscussionPage,
-  type ClueSnapshotMeta,
-  type ClueSnapshotRecord,
-  type ClueCommentsListParams,
-  type JsonValue,
+
 } from './types.ts'
-import type { ClueCallOptions, CluesService } from './service.ts'
 
 /** Hard bound of workspaces one read may inspect (primary first). */
 export const MAX_AGENT_READ_WORKSPACES = 64
@@ -56,12 +53,15 @@ export const CLUE_AGENT_READ_ROUTE_PATH = '/sidebar/agent/clues/read'
 /** Parse an IPv4 dotted quad, with every octet range-checked. */
 function parseIpv4(value: string): number[] | undefined {
   const parts = value.split('.')
-  if (parts.length !== 4) return undefined
+  if (parts.length !== 4)
+    return undefined
   const octets: number[] = []
   for (const part of parts) {
-    if (!/^\d{1,3}$/u.test(part)) return undefined
+    if (!/^\d{1,3}$/u.test(part))
+      return undefined
     const octet = Number(part)
-    if (octet > 255) return undefined
+    if (octet > 255)
+      return undefined
     octets.push(octet)
   }
   return octets
@@ -73,24 +73,29 @@ function parseIpv4(value: string): number[] | undefined {
  * (real peer socket) and the prompt origin check.
  */
 export function isLoopbackAddress(address: string): boolean {
-  if (typeof address !== 'string') return false
+  if (typeof address !== 'string')
+    return false
   const value = address.trim().toLowerCase().replace(/%.*$/u, '')
   const ipv4 = parseIpv4(value)
-  if (ipv4 !== undefined) return ipv4[0] === 127
-  if (value === '::1' || value === '0:0:0:0:0:0:0:1') return true
+  if (ipv4 !== undefined)
+    return ipv4[0] === 127
+  if (value === '::1' || value === '0:0:0:0:0:0:0:1')
+    return true
   const mappedDotted = /^::ffff:(.+)$/u.exec(value)
   if (mappedDotted !== null) {
     const mapped = parseIpv4(mappedDotted[1]!)
-    if (mapped !== undefined) return mapped[0] === 127
+    if (mapped !== undefined)
+      return mapped[0] === 127
   }
   const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/u.exec(value)
   if (mappedHex !== null) {
-    return (Number.parseInt(mappedHex[1]!, 16) & 0xff00) === 0x7f00
+    return (Number.parseInt(mappedHex[1]!, 16) & 0xFF00) === 0x7F00
   }
   const expandedMapped = /^0:0:0:0:0:ffff:(.+)$/u.exec(value)
   if (expandedMapped !== null) {
     const mapped = parseIpv4(expandedMapped[1]!)
-    if (mapped !== undefined) return mapped[0] === 127
+    if (mapped !== undefined)
+      return mapped[0] === 127
   }
   return false
 }
@@ -109,8 +114,8 @@ export interface ClueReaderWorkspace {
 
 /** The host workspace-registry slice this reader consumes (structural). */
 export interface ClueReaderRegistry {
-  get?(id: string): { readonly id?: unknown; readonly path?: unknown } | undefined
-  list?(): readonly { readonly id?: unknown; readonly path?: unknown }[]
+  get?: (id: string) => { readonly id?: unknown, readonly path?: unknown } | undefined
+  list?: () => readonly { readonly id?: unknown, readonly path?: unknown }[]
 }
 
 /** One snapshot metadata row (no body). */
@@ -246,12 +251,18 @@ export function parseReaderReference(reference: string): ClueToken {
 }
 
 /** One registration row, when it carries a usable id. */
-function workspaceOf(value: { readonly id?: unknown; readonly path?: unknown } | undefined): ClueReaderWorkspace | undefined {
-  if (value === undefined) return undefined
+function workspaceOf(value: { readonly id?: unknown, readonly path?: unknown } | undefined): ClueReaderWorkspace | undefined {
+  if (value === undefined)
+    return undefined
   const id = value.id
-  if (typeof id !== 'string' || id === '') return undefined
-  const path = typeof value.path === 'string' && value.path !== '' ? value.path : undefined
-  return path === undefined ? { id } : { id, path }
+  if (typeof id !== 'string' || id === '')
+    return undefined
+  const path = typeof value.path === 'string' && value.path !== ''
+    ? value.path
+    : undefined
+  return path === undefined
+    ? { id }
+    : { id, path }
 }
 
 /**
@@ -259,21 +270,25 @@ function workspaceOf(value: { readonly id?: unknown; readonly path?: unknown } |
  * Exported so the bound itself is directly testable.
  */
 export function boundedWorkspaceScopes(registry?: ClueReaderRegistry): ClueReaderWorkspace[] {
-  if (registry?.list === undefined) return []
-  let listed: readonly { readonly id?: unknown; readonly path?: unknown }[]
+  if (registry?.list === undefined)
+    return []
+  let listed: readonly { readonly id?: unknown, readonly path?: unknown }[]
   try {
     listed = registry.list() ?? []
-  } catch {
+  }
+  catch {
     return []
   }
   const scopes: ClueReaderWorkspace[] = []
   const seen = new Set<string>()
   for (const row of listed) {
     const scope = workspaceOf(row)
-    if (scope === undefined || seen.has(scope.id)) continue
+    if (scope === undefined || seen.has(scope.id))
+      continue
     seen.add(scope.id)
     scopes.push(scope)
-    if (scopes.length >= MAX_AGENT_READ_WORKSPACES) break
+    if (scopes.length >= MAX_AGENT_READ_WORKSPACES)
+      break
   }
   return scopes
 }
@@ -286,11 +301,13 @@ export function requestedWorkspaceScope(
   registry: ClueReaderRegistry | undefined,
   workspaceId: string,
 ): ClueReaderWorkspace | undefined {
-  if (registry === undefined || typeof workspaceId !== 'string' || workspaceId === '') return undefined
+  if (registry === undefined || typeof workspaceId !== 'string' || workspaceId === '')
+    return undefined
   if (typeof registry.get === 'function') {
     try {
       return workspaceOf(registry.get(workspaceId))
-    } catch {
+    }
+    catch {
       return undefined
     }
   }
@@ -302,17 +319,20 @@ function candidateScopes(primary: ClueReaderWorkspace, registry?: ClueReaderRegi
   const scopes = [primary]
   const seen = new Set([primary.id])
   for (const scope of boundedWorkspaceScopes(registry)) {
-    if (seen.has(scope.id)) continue
+    if (seen.has(scope.id))
+      continue
     seen.add(scope.id)
     scopes.push(scope)
-    if (scopes.length >= MAX_AGENT_READ_WORKSPACES) break
+    if (scopes.length >= MAX_AGENT_READ_WORKSPACES)
+      break
   }
   return scopes
 }
 
 /** The safe fixed projection of any thrown value. */
 function safeErrorOf(error: unknown): ClueReaderError {
-  if (error instanceof ClueError) return { category: error.category, message: error.message }
+  if (error instanceof ClueError)
+    return { category: error.category, message: error.message }
   return { category: 'failed', message: 'the clue operation failed' }
 }
 
@@ -330,14 +350,16 @@ function invalidRequestValue(token: ClueToken, message: string): ClueReaderValue
 function tokenOrUndefined(kind: ClueToken['kind'], id: string): string | undefined {
   try {
     return serializeClueToken(kind, id)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
 
 /** Refuse an already-aborted read before touching the service. */
 function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted === true) throw new ClueError('cancelled', 'the clue read was cancelled')
+  if (signal?.aborted === true)
+    throw new ClueError('cancelled', 'the clue read was cancelled')
 }
 
 /** Project one stored snapshot metadata row (no content). */
@@ -348,8 +370,12 @@ function snapshotMetaOf(meta: ClueSnapshotMeta): ClueReaderSnapshotMeta {
     format: meta.format,
     fetchedAt: meta.fetchedAt,
     createdAt: meta.createdAt,
-    ...(meta.integrity === undefined ? {} : { integrity: meta.integrity }),
-    ...(meta.sourceVersion === undefined ? {} : { sourceVersion: meta.sourceVersion }),
+    ...(meta.integrity === undefined
+      ? {}
+      : { integrity: meta.integrity }),
+    ...(meta.sourceVersion === undefined
+      ? {}
+      : { sourceVersion: meta.sourceVersion }),
   }
 }
 
@@ -380,12 +406,16 @@ interface SnapshotPage {
 function snapshotPageOf(rows: readonly ClueReaderSnapshotMeta[], offset: number): SnapshotPage {
   const start = Math.min(offset, rows.length)
   const page = rows.slice(start, start + MAX_AGENT_READ_SNAPSHOTS)
-  const nextOffset = start + page.length < rows.length ? start + page.length : undefined
+  const nextOffset = start + page.length < rows.length
+    ? start + page.length
+    : undefined
   return {
     rows: page,
     total: rows.length,
     offset,
-    ...(nextOffset === undefined ? {} : { nextOffset }),
+    ...(nextOffset === undefined
+      ? {}
+      : { nextOffset }),
   }
 }
 
@@ -398,9 +428,15 @@ interface SnapshotIndex {
 /** Read the owner workspace's snapshot index; a failure is explicit, never 0. */
 async function snapshotIndexOf(options: ClueReaderOptions, workspaceId: string): Promise<SnapshotIndex> {
   try {
-    return { byClue: groupSnapshotMetas(await options.clues.listSnapshots(workspaceId)) }
-  } catch (error) {
-    return { byClue: new Map(), error: safeErrorOf(error) }
+    return {
+      byClue: groupSnapshotMetas(await options.clues.listSnapshots(workspaceId)),
+    }
+  }
+  catch (error) {
+    return {
+      byClue: new Map(),
+      error: safeErrorOf(error),
+    }
   }
 }
 
@@ -410,7 +446,9 @@ function withSnapshotPage(value: ClueReaderValue, page: SnapshotPage): ClueReade
     ...value,
     snapshotOffset: page.offset,
     snapshotCount: page.total,
-    ...(page.rows.length === 0 ? {} : { snapshots: page.rows }),
+    ...(page.rows.length === 0
+      ? {}
+      : { snapshots: page.rows }),
     ...(page.nextOffset === undefined
       ? {}
       : { snapshotsLimited: true, snapshotNextOffset: page.nextOffset }),
@@ -439,7 +477,7 @@ interface LocatedClue {
 /** One located pack and its workspace. */
 interface LocatedPack {
   readonly workspace: ClueReaderWorkspace
-  readonly pack: { readonly id: string; readonly name: string; readonly revision: number; readonly members: readonly string[] }
+  readonly pack: { readonly id: string, readonly name: string, readonly revision: number, readonly members: readonly string[] }
 }
 
 /** Locate a clue by stable id across the bounded candidate scopes. */
@@ -447,18 +485,25 @@ async function locateClue(
   clues: CluesService,
   scopes: readonly ClueReaderWorkspace[],
   clueId: string,
-): Promise<{ readonly found?: LocatedClue; readonly error?: ClueReaderError }> {
+): Promise<{ readonly found?: LocatedClue, readonly error?: ClueReaderError }> {
   let failure: ClueReaderError | undefined
   for (const workspace of scopes) {
     try {
       const library = await clues.listClues(workspace.id)
       const clue = library.clues.find(candidate => candidate.id === clueId)
-      if (clue !== undefined) return { found: { workspace, clue } }
-    } catch (error) {
+      if (clue !== undefined) {
+        return {
+          found: { workspace, clue },
+        }
+      }
+    }
+    catch (error) {
       failure ??= safeErrorOf(error)
     }
   }
-  return failure === undefined ? {} : { error: failure }
+  return failure === undefined
+    ? {}
+    : { error: failure }
 }
 
 /** Locate a pack by stable id across the bounded candidate scopes. */
@@ -466,18 +511,25 @@ async function locatePack(
   clues: CluesService,
   scopes: readonly ClueReaderWorkspace[],
   packId: string,
-): Promise<{ readonly found?: LocatedPack; readonly error?: ClueReaderError }> {
+): Promise<{ readonly found?: LocatedPack, readonly error?: ClueReaderError }> {
   let failure: ClueReaderError | undefined
   for (const workspace of scopes) {
     try {
       const result = await clues.listPacks(workspace.id)
       const pack = result.packs.find(candidate => candidate.id === packId)
-      if (pack !== undefined) return { found: { workspace, pack } }
-    } catch (error) {
+      if (pack !== undefined) {
+        return {
+          found: { workspace, pack },
+        }
+      }
+    }
+    catch (error) {
       failure ??= safeErrorOf(error)
     }
   }
-  return failure === undefined ? {} : { error: failure }
+  return failure === undefined
+    ? {}
+    : { error: failure }
 }
 
 /**
@@ -498,12 +550,16 @@ async function readClueComments(
     status: 'ok' as const,
     kind: 'clue' as const,
     id: clue.id,
-    ...(tokenText === undefined ? {} : { token: tokenText }),
+    ...(tokenText === undefined
+      ? {}
+      : { token: tokenText }),
     workspaceId: workspace.id,
     title: clue.title,
     sourceId: clue.sourceId,
     typeId: clue.typeId,
-    ...(clue.unresolved === undefined ? {} : { unresolved: true as const }),
+    ...(clue.unresolved === undefined
+      ? {}
+      : { unresolved: true as const }),
   }
   const comments = options.clues as CluesService & ClueCommentsReader
   if (typeof comments.commentsList !== 'function') {
@@ -518,16 +574,25 @@ async function readClueComments(
     const discussion = await comments.commentsList({
       workspaceId: workspace.id,
       clueId: clue.id,
-      ...(request.commentsCursor === undefined ? {} : { cursor: request.commentsCursor }),
-      ...(request.parentId === undefined ? {} : { parentId: request.parentId }),
+      ...(request.commentsCursor === undefined
+        ? {}
+        : { cursor: request.commentsCursor }),
+      ...(request.parentId === undefined
+        ? {}
+        : { parentId: request.parentId }),
     }, {
       caller: 'agent',
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-      ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
+      ...(options.signal === undefined
+        ? {}
+        : { signal: options.signal }),
+      ...(options.sessionId === undefined
+        ? {}
+        : { sessionId: options.sessionId }),
     })
     throwIfAborted(options.signal)
     return { ...base, discussion }
-  } catch (error) {
+  }
+  catch (error) {
     return {
       ...base,
       status: 'error',
@@ -547,13 +612,27 @@ function contentFields(result: {
   readonly discussion?: ClueDiscussionPage
 }): Pick<ClueReaderValue, 'format' | 'text' | 'data' | 'assets' | 'limited' | 'nextOffset' | 'discussion'> {
   return {
-    ...(result.format === undefined ? {} : { format: result.format }),
-    ...(result.text === undefined ? {} : { text: result.text }),
-    ...(result.text === undefined && result.data !== undefined ? { data: result.data } : {}),
-    ...(result.assets === undefined ? {} : { assets: result.assets }),
-    ...(result.limited === undefined ? {} : { limited: result.limited }),
-    ...(result.nextOffset === undefined ? {} : { nextOffset: result.nextOffset }),
-    ...(result.discussion === undefined ? {} : { discussion: result.discussion }),
+    ...(result.format === undefined
+      ? {}
+      : { format: result.format }),
+    ...(result.text === undefined
+      ? {}
+      : { text: result.text }),
+    ...(result.text === undefined && result.data !== undefined
+      ? { data: result.data }
+      : {}),
+    ...(result.assets === undefined
+      ? {}
+      : { assets: result.assets }),
+    ...(result.limited === undefined
+      ? {}
+      : { limited: result.limited }),
+    ...(result.nextOffset === undefined
+      ? {}
+      : { nextOffset: result.nextOffset }),
+    ...(result.discussion === undefined
+      ? {}
+      : { discussion: result.discussion }),
   }
 }
 
@@ -577,18 +656,26 @@ function snapshotValue(workspaceId: string, record: ClueSnapshotRecord): ClueRea
     id: meta.snapshotId,
     ...(tokenOrUndefined('snapshot', meta.snapshotId) === undefined
       ? {}
-      : { token: tokenOrUndefined('snapshot', meta.snapshotId)! }),
+      : {
+          token: tokenOrUndefined('snapshot', meta.snapshotId)!,
+        }),
     workspaceId,
     clueId: meta.clueId,
     freshness: 'snapshot',
     fetchedAt: meta.fetchedAt,
     createdAt: meta.createdAt,
     integrity: meta.integrity ?? 'unknown',
-    ...(meta.sourceVersion === undefined ? {} : { sourceVersion: meta.sourceVersion }),
+    ...(meta.sourceVersion === undefined
+      ? {}
+      : { sourceVersion: meta.sourceVersion }),
     ...contentFields(content),
     // A legacy snapshot never captured discussion: say so explicitly instead
     // of leaving the field absent (which a caller could read as "no comments").
-    ...(content.discussion === undefined ? { discussion: notCapturedDiscussion(meta.fetchedAt) } : {}),
+    ...(content.discussion === undefined
+      ? {
+          discussion: notCapturedDiscussion(meta.fetchedAt),
+        }
+      : {}),
   }
 }
 
@@ -606,12 +693,18 @@ async function readSnapshotValue(
         snapshotId: token.id,
       })
       return snapshotValue(workspace.id, record)
-    } catch (error) {
+    }
+    catch (error) {
       const safe = safeErrorOf(error)
       // A snapshot id is a global-local identity here: a miss in this
       // workspace is not a failure of the scan, so keep looking.
       if (safe.category !== 'not-found') {
-        return { status: 'error', kind: 'snapshot', id: token.id, error: safe }
+        return {
+          status: 'error',
+          kind: 'snapshot',
+          id: token.id,
+          error: safe,
+        }
       }
     }
   }
@@ -629,10 +722,13 @@ function memberSnapshotFields(
   index: SnapshotIndex,
   snapshotOffset: number,
 ): Pick<ClueReaderMember, 'snapshots' | 'snapshotCount' | 'snapshotsLimited' | 'snapshotNextOffset'> {
-  if (index.error !== undefined) return {}
+  if (index.error !== undefined)
+    return {}
   const page = snapshotPageOf(index.byClue.get(clueId) ?? [], snapshotOffset)
   return {
-    ...(page.rows.length === 0 ? {} : { snapshots: page.rows }),
+    ...(page.rows.length === 0
+      ? {}
+      : { snapshots: page.rows }),
     snapshotCount: page.total,
     ...(page.nextOffset === undefined
       ? {}
@@ -659,15 +755,20 @@ function packValue(
   const members: ClueReaderMember[] = pageIds.map((clueId) => {
     const snapshotFields = memberSnapshotFields(clueId, index, snapshotOffset)
     const clue = clueById.get(clueId)
-    if (clue === undefined) return { clueId, missing: true, ...snapshotFields }
+    if (clue === undefined)
+      return { clueId, missing: true, ...snapshotFields }
     const token = tokenOrUndefined('clue', clue.id)
     return {
       clueId: clue.id,
-      ...(token === undefined ? {} : { token }),
+      ...(token === undefined
+        ? {}
+        : { token }),
       title: clue.title,
       sourceId: clue.sourceId,
       typeId: clue.typeId,
-      ...(clue.unresolved === undefined ? {} : { unresolved: true }),
+      ...(clue.unresolved === undefined
+        ? {}
+        : { unresolved: true }),
       ...snapshotFields,
     }
   })
@@ -677,7 +778,9 @@ function packValue(
     id: pack.id,
     ...(tokenOrUndefined('pack', pack.id) === undefined
       ? {}
-      : { token: tokenOrUndefined('pack', pack.id)! }),
+      : {
+          token: tokenOrUndefined('pack', pack.id)!,
+        }),
     workspaceId: workspace.id,
     name: pack.name,
     packRevision: pack.revision,
@@ -685,9 +788,13 @@ function packValue(
     offset: start,
     limit: MAX_AGENT_READ_PACK_MEMBERS,
     snapshotOffset,
-    ...(index.error === undefined ? {} : { snapshotsUnavailable: index.error }),
+    ...(index.error === undefined
+      ? {}
+      : { snapshotsUnavailable: index.error }),
     members,
-    ...(nextOffset === undefined ? {} : { limited: true, nextOffset }),
+    ...(nextOffset === undefined
+      ? {}
+      : { limited: true, nextOffset }),
   }
 }
 
@@ -745,7 +852,8 @@ export async function readClueReference(
   const snapshotOffset = request.snapshotOffset ?? 0
   const scopes = candidateScopes(primary, options.registry)
   throwIfAborted(options.signal)
-  if (token.kind === 'snapshot') return readSnapshotValue(options, scopes, token)
+  if (token.kind === 'snapshot')
+    return readSnapshotValue(options, scopes, token)
 
   if (token.kind === 'pack') {
     const located = await locatePack(options.clues, scopes, token.id)
@@ -766,8 +874,14 @@ export async function readClueReference(
         snapshotIndexOf(options, located.found.workspace.id),
       ])
       return packValue(located.found, library.clues, request.offset ?? 0, index, snapshotOffset)
-    } catch (error) {
-      return { status: 'error', kind: 'pack', id: token.id, error: safeErrorOf(error) }
+    }
+    catch (error) {
+      return {
+        status: 'error',
+        kind: 'pack',
+        id: token.id,
+        error: safeErrorOf(error),
+      }
     }
   }
 
@@ -786,24 +900,33 @@ export async function readClueReference(
   const { workspace, clue } = located.found
   // A comments follow-up is a discussion-only read: dispatch to the comments
   // reader BEFORE touching `clues.read`, so paging never refetches the body.
-  if (commentsFollowup) return readClueComments(options, workspace, clue, request)
+  if (commentsFollowup)
+    return readClueComments(options, workspace, clue, request)
   const tokenText = tokenOrUndefined('clue', clue.id)
   const index = await snapshotIndexOf(options, workspace.id)
   try {
     const result = await options.clues.read({
       workspaceId: workspace.id,
       clueId: clue.id,
-      ...(request.offset === undefined ? {} : { offset: request.offset }),
+      ...(request.offset === undefined
+        ? {}
+        : { offset: request.offset }),
     }, {
       caller: 'agent',
-      ...(options.signal === undefined ? {} : { signal: options.signal }),
-      ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
+      ...(options.signal === undefined
+        ? {}
+        : { signal: options.signal }),
+      ...(options.sessionId === undefined
+        ? {}
+        : { sessionId: options.sessionId }),
     })
     return withSnapshotIndex({
       status: 'ok',
       kind: 'clue',
       id: clue.id,
-      ...(tokenText === undefined ? {} : { token: tokenText }),
+      ...(tokenText === undefined
+        ? {}
+        : { token: tokenText }),
       workspaceId: workspace.id,
       title: clue.title,
       sourceId: clue.sourceId,
@@ -812,11 +935,16 @@ export async function readClueReference(
       // answer with a hard-coded "live".
       freshness: result.freshness ?? 'live',
       fetchedAt: result.fetchedAt,
-      ...(result.revision === undefined ? {} : { revision: result.revision }),
+      ...(result.revision === undefined
+        ? {}
+        : { revision: result.revision }),
       ...contentFields(result),
-      ...(clue.unresolved === undefined ? {} : { unresolved: true }),
+      ...(clue.unresolved === undefined
+        ? {}
+        : { unresolved: true }),
     }, clue.id, index, snapshotOffset)
-  } catch (error) {
+  }
+  catch (error) {
     // No automatic fallback: an explicit snapshot token is the only history
     // read. The fixed category/message is safe by construction. Available
     // snapshot id METADATA is still attached so the agent can choose history.
@@ -824,12 +952,16 @@ export async function readClueReference(
       status: 'error',
       kind: 'clue',
       id: clue.id,
-      ...(tokenText === undefined ? {} : { token: tokenText }),
+      ...(tokenText === undefined
+        ? {}
+        : { token: tokenText }),
       workspaceId: workspace.id,
       sourceId: clue.sourceId,
       typeId: clue.typeId,
       title: clue.title,
-      ...(clue.unresolved === undefined ? {} : { unresolved: true }),
+      ...(clue.unresolved === undefined
+        ? {}
+        : { unresolved: true }),
       error: safeErrorOf(error),
     }, clue.id, index, snapshotOffset)
   }

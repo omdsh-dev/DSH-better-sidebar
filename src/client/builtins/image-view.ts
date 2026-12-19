@@ -84,7 +84,8 @@ function hasSize(size: ImageSize | StageSize): boolean {
  * @returns the fit transform.
  */
 export function fitTransform(image: ImageSize, stage: StageSize): ViewTransform {
-  if (!hasSize(image) || !hasSize(stage)) return { scale: 1, tx: 0, ty: 0 }
+  if (!hasSize(image) || !hasSize(stage))
+    return { scale: 1, tx: 0, ty: 0 }
   const availableWidth = Math.max(1, stage.width - FIT_PADDING * 2)
   const availableHeight = Math.max(1, stage.height - FIT_PADDING * 2)
   const scale = clamp(
@@ -120,7 +121,8 @@ export function centerTransform(scale: number, image: ImageSize, stage: StageSiz
  * @returns the clamped transform (the input object when it already fits).
  */
 export function clampTransform(view: ViewTransform, image: ImageSize, stage: StageSize): ViewTransform {
-  if (!hasSize(image) || !hasSize(stage)) return view
+  if (!hasSize(image) || !hasSize(stage))
+    return view
   const scaledWidth = image.width * view.scale
   const scaledHeight = image.height * view.scale
   const overscrollX = stage.width * OVERSCROLL_RATIO
@@ -131,7 +133,8 @@ export function clampTransform(view: ViewTransform, image: ImageSize, stage: Sta
   const ty = scaledHeight <= stage.height
     ? (stage.height - scaledHeight) / 2
     : clamp(view.ty, stage.height - scaledHeight - overscrollY, overscrollY)
-  if (tx === view.tx && ty === view.ty) return view
+  if (tx === view.tx && ty === view.ty)
+    return view
   return { scale: view.scale, tx, ty }
 }
 
@@ -144,7 +147,8 @@ export function clampTransform(view: ViewTransform, image: ImageSize, stage: Sta
  * @returns the anchored transform.
  */
 export function zoomAt(view: ViewTransform, scale: number, anchor: StagePoint): ViewTransform {
-  if (view.scale <= 0) return { scale, tx: 0, ty: 0 }
+  if (view.scale <= 0)
+    return { scale, tx: 0, ty: 0 }
   const ratio = scale / view.scale
   return {
     scale,
@@ -163,8 +167,10 @@ export function zoomAt(view: ViewTransform, scale: number, anchor: StagePoint): 
  */
 export function formatZoom(scale: number): string {
   const percent = scale * 100
-  if (percent >= 1) return `${Math.round(percent)}%`
-  if (percent >= 0.1) return `${percent.toFixed(1)}%`
+  if (percent >= 1)
+    return `${Math.round(percent)}%`
+  if (percent >= 0.1)
+    return `${percent.toFixed(1)}%`
   return `${percent.toFixed(2)}%`
 }
 
@@ -177,6 +183,7 @@ export function formatZoom(scale: number): string {
  */
 export function quantizeZoom(scale: number): number {
   const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale))
-  if (clamped >= 0.01) return Math.round(clamped * 100) / 100
+  if (clamped >= 0.01)
+    return Math.round(clamped * 100) / 100
   return Math.round(clamped * 1000) / 1000
 }

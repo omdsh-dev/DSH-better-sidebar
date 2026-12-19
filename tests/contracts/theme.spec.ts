@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve, sep } from 'node:path'
 /**
  * Live theme-token access tests — issue #90's guard.
  *
@@ -13,8 +15,6 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
-import { resolve, sep } from 'node:path'
 import { colorAlpha, effectiveTokenValue, tokenValue } from '../../src/client/shell/theme.ts'
 
 afterEach(() => {
@@ -57,7 +57,12 @@ describe('effectiveTokenValue', () => {
   })
 
   it('treats transparent and CSS reset keywords as unset', () => {
-    for (const inert of ['transparent', 'initial', 'inherit', 'unset']) {
+    for (const inert of [
+      'transparent',
+      'initial',
+      'inherit',
+      'unset',
+    ]) {
       document.body.style.setProperty('--probe', inert)
       expect(effectiveTokenValue('--probe'), inert).toBe('')
     }
@@ -143,7 +148,9 @@ describe('skin contract: the plugin owns no color of its own', () => {
     expect(source).toContain('var(--dsw-alias-state-warn-primary)')
     expect(source).toContain('calc(100vw - 24px)')
     expect(source).toContain('overflow-wrap: anywhere')
-    const tokens = [...source.matchAll(/var\((--[\w-]+)/g)].map(match => match[1])
+    const tokens = [
+      ...source.matchAll(/var\((--[\w-]+)/g),
+    ].map(match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(token).toMatch(/^--(?:dsw-alias-|dsw-font-|ds-)/)
   })
@@ -174,7 +181,8 @@ describe('skin contract: the plugin owns no color of its own', () => {
         for (const rule of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
           if (/\[(?:aria-(?:selected|pressed)|data-selected)=|:has\(input:checked\)|\.pack(?:Card|Row)\b/.test(rule[1]!)) {
             expect(rule[2]).not.toMatch(/box-shadow|border-(?:left|inline-start)/)
-            if (!rule[1]!.includes('.sourceNavItem')) expect(rule[2]).not.toMatch(/brand-primary|state-business-primary/)
+            if (!rule[1]!.includes('.sourceNavItem'))
+              expect(rule[2]).not.toMatch(/brand-primary|state-business-primary/)
           }
         }
       }
@@ -230,7 +238,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     expect(settings).toMatch(/@container sidebar-settings \(max-width:\s*639px\)/)
     expect(settings).toContain('.navSelect')
     expect(settings).toContain('.groupIcon')
-    expect(settings).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(settings).not.toMatch(/#[0-9a-f]{3,8}\b/i)
     expect(settings).not.toMatch(/\brgba?\(/)
     for (const match of settings.matchAll(/var\((--[\w-]+)/g)) expect(match[1]).toMatch(/^--(?:dsw-|ds-)/)
   })
@@ -239,23 +247,25 @@ describe('skin contract: the plugin owns no color of its own', () => {
     for (const file of [
       'src/client/explorer/file-icons.tsx',
       'src/client/shell/icons.tsx',
-      'src/client/clues/Artwork.tsx',
+      'src/client/clues/artwork.tsx',
       'src/client/clues/sources/github/icons.tsx',
       'src/client/clues/sources/feishu/icons.tsx',
     ]) {
       const source = readFileSync(resolve(ROOT, file), 'utf8')
-      expect(source, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+      expect(source, file).not.toMatch(/#[0-9a-f]{3,8}\b/i)
       expect(source, file).not.toMatch(/\brgba?\(/)
     }
   })
 
   it('the colored tab glyphs take their color from theme tokens, never from a literal', () => {
     const module = readFileSync(resolve(ROOT, 'src/client/builtins/tab-icons.tsx'), 'utf8')
-    expect(module).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(module).not.toMatch(/#[0-9a-f]{3,8}\b/i)
     expect(module).not.toMatch(/\brgba?\(/)
     // Each glyph is wrapped in a themed class, which is how the color arrives.
     const styles = readFileSync(resolve(ROOT, 'src/client/builtins/tab-icons.module.css'), 'utf8')
-    const classes = [...module.matchAll(/css\.([a-zA-Z]+)/g)].map(m => m[1])
+    const classes = [
+      ...module.matchAll(/css\.([a-zA-Z]+)/g),
+    ].map(m => m[1])
     expect(classes.length).toBeGreaterThan(0)
     for (const name of new Set(classes)) expect(styles, name).toContain(`.${name}`)
     // Every declaration that paints a color resolves to a token.
@@ -275,10 +285,13 @@ describe('skin contract: the plugin owns no color of its own', () => {
         const value = declaration[1]!.trim()
         // `color: inherit` / `currentcolor` / `transparent` is the plugin
         // deliberately taking the surrounding color, not painting one.
-        if (INERT_COLOR.test(value)) continue
+        if (INERT_COLOR.test(value))
+          continue
         // Dereference every var() — `color-mix()` chains are fine as long as
         // the whole expression bottoms out in theme tokens.
-        const tokens = [...value.matchAll(/var\(--([a-z0-9-]+)/gi)].map(match => match[1]!)
+        const tokens = [
+          ...value.matchAll(/var\(--([a-z0-9-]+)/gi),
+        ].map(match => match[1]!)
         expect(tokens.length, `${file}: color: ${value}`).toBeGreaterThan(0)
         for (const name of tokens) expect(isThemeToken(name), `${file}: color: ${value}`).toBe(true)
       }
@@ -293,7 +306,8 @@ describe('skin contract: the plugin owns no color of its own', () => {
     const styles = readFileSync(resolve(ROOT, 'src/client/changes/graph.module.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
     const block = /\.ref\[data-tone="tag"\] \{([^}]*)\}/.exec(styles)?.[1]
-    if (block === undefined) throw new Error('the tag ref pill rule must exist in graph.module.css')
+    if (block === undefined)
+      throw new Error('the tag ref pill rule must exist in graph.module.css')
     expect(block).toContain('color: var(--dsw-alias-label-secondary)')
     expect(styles).toContain('border: 1px solid currentColor')
   })
@@ -314,7 +328,8 @@ describe('skin contract: the plugin owns no color of its own', () => {
       // workbench-bar calc() gave way to it in the merge.
       expect(section.getPropertyValue('min-height')).toBe('248px')
       expect(section.getPropertyValue('max-height')).toBe('')
-    } finally {
+    }
+    finally {
       sheet.remove()
     }
   })
@@ -343,7 +358,8 @@ describe('skin contract: the plugin owns no color of its own', () => {
       const guide = rules.find(rule => rule.selectorText === '.guide')!
       expect(guide.style.getPropertyValue('position')).toBe('absolute')
       expect(guide.style.getPropertyValue('border-left')).toBe('1px solid var(--dsw-alias-border-l1)')
-    } finally {
+    }
+    finally {
       sheet.remove()
     }
   })
@@ -356,14 +372,16 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // mid-flight, gone past the right edge.
     const styles = readFileSync(resolve(ROOT, 'src/client/tasks/task-card.module.css'), 'utf8')
     const block = /\.cardBar\[data-running='true'\]::after \{([\s\S]*?)\n\}/.exec(styles)?.[1]
-    if (block === undefined) throw new Error('the running bar sweep rule must exist')
+    if (block === undefined)
+      throw new Error('the running bar sweep rule must exist')
     expect(block).toContain('width: 100%')
     expect(block).toContain('transform: translateX(-100%)')
     // No residual background-position travel (the partial-sweep mechanism).
     expect(block).not.toContain('background-position')
     expect(block).not.toContain('background-size')
     const frames = /@keyframes dsh-tasks-bar-sweep \{([\s\S]*?)\n\}/.exec(styles)?.[1]
-    if (frames === undefined) throw new Error('the sweep keyframes must exist')
+    if (frames === undefined)
+      throw new Error('the sweep keyframes must exist')
     expect(frames).toContain('transform: translateX(-100%)')
     expect(frames).toContain('transform: translateX(100%)')
   })
@@ -375,7 +393,8 @@ describe('skin contract: the plugin owns no color of its own', () => {
     // lower. Both texts must therefore inherit the bar's own font.
     const styles = readFileSync(resolve(ROOT, 'src/client/tasks/task-card.module.css'), 'utf8')
     const block = /\.barActivity \{([\s\S]*?)\n\}/.exec(styles)?.[1]
-    if (block === undefined) throw new Error('the .barActivity rule must exist')
+    if (block === undefined)
+      throw new Error('the .barActivity rule must exist')
     expect(block).not.toContain('font-family')
     expect(block).not.toContain('--ds-font-family-code')
   })
@@ -408,7 +427,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
 
       // Either selector alone would let a later plain :hover rule override
       // the pair, so accept both spellings only when they share one rule.
-      const hover = rules.filter(rule => {
+      const hover = rules.filter((rule) => {
         const selectors = rule.selectorText.split(',').map(selector => selector.trim())
         return selectors.includes('.selectionPopup:hover') || selectors.includes('.selectionPopup:focus-visible')
       })
@@ -418,7 +437,8 @@ describe('skin contract: the plugin owns no color of its own', () => {
         '.selectionPopup:hover',
       ])
       expect(hover[0]!.style.getPropertyValue('background')).toBe('var(--dsw-alias-button-floating-hover)')
-    } finally {
+    }
+    finally {
       sheet.remove()
     }
   })
@@ -428,7 +448,7 @@ describe('skin contract: the plugin owns no color of its own', () => {
     const chunks = readdirSync(chunkDir).filter(name => /\.tsx?$/.test(name))
     for (const name of chunks) {
       const source = readFileSync(resolve(chunkDir, name), 'utf8')
-      expect(source, name).not.toMatch(/#[0-9a-fA-F]{6}\b/)
+      expect(source, name).not.toMatch(/#[0-9a-f]{6}\b/i)
     }
   })
 })

@@ -1,3 +1,5 @@
+import type { APIRequestContext, Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 /**
  * Cross-conversation state retention, on a REAL host — the comparison the
  * review asked for: build state in conversation A, switch to conversation B,
@@ -15,11 +17,10 @@
  * every wait is on a DOM/poll marker; the suite is serial.
  */
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
 /** Git must not pick up the developer's identity/config inside the lane. */
 const GIT_ENV = {
@@ -79,13 +80,15 @@ async function seedSessions(): Promise<void> {
   // An explicitly supplied debug workspace may persist across runs; keep its
   // repository and history instead of deleting or resetting its .git directory.
   const git = (...args: string[]): void => { execFileSync('git', args, { cwd: WORKSPACE_PATH, env: GIT_ENV }) }
-  if (!existsSync(join(WORKSPACE_PATH, '.git'))) git('init', '-q')
+  if (!existsSync(join(WORKSPACE_PATH, '.git')))
+    git('init', '-q')
   git('config', 'user.email', 'lane@example.test')
   git('config', 'user.name', 'retention lane')
   git('add', '-A')
   // The first commit may have nothing to record (a re-run of a clean repo).
   const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: WORKSPACE_PATH, env: GIT_ENV }).toString()
-  if (dirty.trim() !== '') git('commit', '-qm', 'seed', '--no-verify')
+  if (dirty.trim() !== '')
+    git('commit', '-qm', 'seed', '--no-verify')
   appendFileSync(join(WORKSPACE_PATH, 'seed-000.txt'), 'staged change\n')
   git('add', 'seed-000.txt')
 
@@ -93,7 +96,8 @@ async function seedSessions(): Promise<void> {
   // from, which is the state #712 parked in a module-level map. Created last so
   // the staged change above belongs to the primary checkout only.
   const linkedPath = join(WORKSPACE_PATH, 'linked-checkout')
-  if (!existsSync(linkedPath)) git('worktree', 'add', '-q', '-b', 'lane-linked', linkedPath)
+  if (!existsSync(linkedPath))
+    git('worktree', 'add', '-q', '-b', 'lane-linked', linkedPath)
 
   const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: WORKSPACE_PATH })
   const workspaceId = workspace.value.workspace.workspaceId
@@ -112,14 +116,15 @@ test.afterAll(async () => {
   await api?.dispose()
 })
 
-
 /** Open the native Sidebar, then the plugin's Files page inside it. */
 async function openFiles(page: Page): Promise<void> {
   const pane = page.locator('[data-sidebar-right-panel]:visible')
   const expand = page.locator('[data-sidebar-right-expand]:visible')
-  if (await expand.count() > 0) await expand.first().click()
+  if (await expand.count() > 0)
+    await expand.first().click()
   await expect(pane).toBeVisible({ timeout: 30_000 })
-  if (await page.locator(GUIDE).count() > 0) await page.locator(GUIDE_FILES).click()
+  if (await page.locator(GUIDE).count() > 0)
+    await page.locator(GUIDE_FILES).click()
   await expect(
     page.locator(`${TREE_BODY} [role="button"][title$="seed-000.txt"]:visible`),
     'the plugin explorer must render the seeded rows',
@@ -202,7 +207,8 @@ async function newConversation(page: Page, from: string | undefined): Promise<st
   await page.getByRole('button', { name: /^(New session|新建会话)$/ }).first().click()
   await expect.poll(() => onScreenSession(page), { timeout: 60_000 }).not.toBe(from)
   const now = await onScreenSession(page)
-  if (now === undefined) throw new Error('the new conversation did not take the right sidebar seat')
+  if (now === undefined)
+    throw new Error('the new conversation did not take the right sidebar seat')
   return now
 }
 
@@ -228,26 +234,30 @@ const REPEATABLE_READS = ['/sidebar/api/fs.tree', '/sidebar/api/fs.read']
 
 test('the explorer keeps its state across a tab switch and a conversation round trip', async ({ page }) => {
   const pageErrors: string[] = []
-  page.on('pageerror', (error) => pageErrors.push(String(error)))
+  page.on('pageerror', error => pageErrors.push(String(error)))
   page.on('console', (message) => { console.log('[page]', message.text()) })
 
   // Count the plugin's own reads so "state survived" is not confused with
   // "everything was silently reloaded". These routes are POSTs — the path
   // being listed or read travels in the BODY, not the URL — so the body is
   // what tells one level/file from another.
-  const reads: Array<{ url: string; path: string; at: number }> = []
+  const reads: Array<{ url: string, path: string, at: number }> = []
   page.on('request', (request) => {
     const url = request.url()
-    if (!REPEATABLE_READS.some(fragment => url.includes(fragment))) return
+    if (!REPEATABLE_READS.some(fragment => url.includes(fragment)))
+      return
     const body = request.postData() ?? ''
     const path = /"path"\s*:\s*"([^"]*)"/.exec(body)?.[1] ?? ''
-    reads.push({ url, path: decodeURIComponent(path), at: Date.now() })
+    reads.push({
+      url,
+      path: decodeURIComponent(path),
+      at: Date.now(),
+    })
   })
   const readsSince = (mark: number, match?: string): string[] =>
     reads
       .filter(entry => entry.at >= mark && (match === undefined || entry.path.includes(match)))
       .map(entry => entry.path)
-
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
   await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
@@ -291,7 +301,9 @@ test('the explorer keeps its state across a tab switch and a conversation round 
   // did). What must survive a CONVERSATION switch is the file itself: it stays
   // open, and its bytes are not read again.
   const fileMark = Date.now()
-  await page.locator(innerRow('alpha')).first().click({ position: { x: 8, y: 8 } })
+  await page.locator(innerRow('alpha')).first().click({
+    position: { x: 8, y: 8 },
+  })
   await expect(
     page.locator('[data-sidebar-right-panel]:visible .cm-editor').first(),
     'the file must open in the plugin editor',
@@ -320,7 +332,8 @@ test('the explorer keeps its state across a tab switch and a conversation round 
   await expect(page.locator(GUIDE)).toBeVisible({ timeout: 30_000 })
   await page.locator('[data-sidebar-right-panel]:visible [data-sidebar-right-guide-entry="git"]').click()
   const commitBox = page.locator('[data-sidebar-right-panel]:visible')
-    .locator('[data-message-box] textarea').first()
+    .locator('[data-message-box] textarea')
+    .first()
   await expect(commitBox, 'the changes tab must render its commit box').toBeVisible({ timeout: 30_000 })
   await commitBox.fill(COMMIT_MSG)
   await expect(commitBox).toHaveValue(COMMIT_MSG)
@@ -393,7 +406,8 @@ test('the explorer keeps its state across a tab switch and a conversation round 
   await expect(changesTab, 'the changes tab survives the round trip').toHaveCount(1, { timeout: 30_000 })
   await changesTab.first().click()
   const backCommitBox = page.locator('[data-sidebar-right-panel]:visible')
-    .locator('[data-message-box] textarea').first()
+    .locator('[data-message-box] textarea')
+    .first()
   await expect(backCommitBox, 'the changes tab still renders its commit box').toBeVisible({ timeout: 30_000 })
   await expect(
     backCommitBox,
@@ -474,8 +488,10 @@ test('the explorer collapses to the visible parent without closing sibling folde
   await sendFirstMessage(page)
   await openFiles(page)
 
-  if (await page.locator(innerRow('alpha')).count() === 0) await expandDir(page, 'alpha')
-  if (await page.locator(innerRow('beta')).count() === 0) await expandDir(page, 'beta')
+  if (await page.locator(innerRow('alpha')).count() === 0)
+    await expandDir(page, 'alpha')
+  if (await page.locator(innerRow('beta')).count() === 0)
+    await expandDir(page, 'beta')
   const nested = page.locator(dirRow('nested')).first()
   await expect(nested).toBeVisible()
   await nested.click({ button: 'right' })

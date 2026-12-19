@@ -34,7 +34,7 @@ const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
   name: string
   version: string
-  repository?: { type?: string; url?: string }
+  repository?: { type?: string, url?: string }
   engines?: { node?: string }
   dsh?: { bundle?: { patch?: string } }
   scripts?: Record<string, string>
@@ -46,10 +46,17 @@ const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as {
 }
 
 /** The market's lifecycle-script reject list (install-and-uninstall.zh.md). */
-const LIFECYCLE_SCRIPTS = ['preinstall', 'install', 'postinstall', 'prepare'] as const
+const LIFECYCLE_SCRIPTS = [
+  'preinstall',
+  'install',
+  'postinstall',
+  'prepare',
+] as const
 
-/** Exact SemVer: exactly three numeric segments, optional prerelease suffix
- *  (no range / tag — prerelease cuts publish under the npm `alpha` dist-tag). */
+/**
+ * Exact SemVer: exactly three numeric segments, optional prerelease suffix
+ *  (no range / tag — prerelease cuts publish under the npm `alpha` dist-tag).
+ */
 const EXACT_SEMVER = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u
 
 /** Read `package.json` from a fresh `pnpm pack` tarball (the publish surface). */
@@ -65,16 +72,18 @@ function packedManifest(): Record<string, unknown> {
     // Run it from the pack dir with the bare tarball name instead.
     execFileSync('tar', ['-xzf', `${pkg.name}-${pkg.version}.tgz`, 'package/package.json'], { cwd: dir, stdio: 'pipe' })
     return JSON.parse(readFileSync(join(dir, 'package/package.json'), 'utf8')) as Record<string, unknown>
-  } finally {
+  }
+  finally {
     removeTree(dir)
   }
 }
 
-describe('DSH community-market manifest compatibility', () => {
+describe('dSH community-market manifest compatibility', () => {
   it('declares no cordis entry in any dependency field (dependencies / peerDependencies / optionalDependencies)', () => {
     for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies'] as const) {
       const deps = pkg[field]
-      if (deps === undefined) continue
+      if (deps === undefined)
+        continue
       expect(Object.keys(deps), field).not.toContain('cordis')
     }
   })

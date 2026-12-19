@@ -34,7 +34,16 @@ export type ComposerSpan = Parameters<NonNullable<SidebarSessionInput['insertRef
 
 /** Fold a draft end using the same command/reference logic as every insert. */
 export function detectOffsetOfDraftEnd(draft: string, occurrences: readonly SidebarSessionOccurrence[] = [], commandToken?: string): number {
-  return appendOffset({ draft, occurrences, ...(commandToken === undefined ? {} : { phase: 'claimed' as const, claim: { token: commandToken } }) }) ?? 0
+  return appendOffset({
+    draft,
+    occurrences,
+    ...(commandToken === undefined
+      ? {}
+      : {
+          phase: 'claimed' as const,
+          claim: { token: commandToken },
+        }),
+  }) ?? 0
 }
 
 /**
@@ -91,8 +100,11 @@ export interface PendingReference {
  * blank draft takes no separator: it is replaced outright.
  */
 function leadFor(draft: string): string {
-  if (draft.trim() === '') return ''
-  return /\s$/.test(draft) ? '' : ' '
+  if (draft.trim() === '')
+    return ''
+  return /\s$/.test(draft)
+    ? ''
+    : ' '
 }
 
 /** `draft` with `text` appended behind one separating space when needed. */
@@ -160,7 +172,8 @@ function appendOffset(snapshot: ReturnType<SidebarSessionInput['state']['getSnap
   const token = snapshot.phase === 'claimed' && claim !== undefined && draft.startsWith(claim.token.trimEnd())
     ? claim.token.trimEnd()
     : ''
-  if (token === '') return foldClipboardOffset(draft, occurrences, draft.length)
+  if (token === '')
+    return foldClipboardOffset(draft, occurrences, draft.length)
   // Fold the arguments behind the token, then add the command chip's one
   // detect character in front.
   const rest = draft.slice(token.length)
@@ -191,19 +204,24 @@ export function insertDraftReference(
   let before: number | undefined
   try {
     const actx = ctx.sessions.scope(sessionId)
-    if (actx === undefined) return false
+    if (actx === undefined)
+      return false
     const conversation = ctx.get('conversation') as SidebarConversation | undefined
-    if (conversation === undefined) return false
+    if (conversation === undefined)
+      return false
     const input = conversation.input.for(actx)
     const snapshot = input.state.getSnapshot()
-    if (input.insertReference === undefined || snapshot.draftRev === undefined) return false
-    if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting') return false
+    if (input.insertReference === undefined || snapshot.draftRev === undefined)
+      return false
+    if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting')
+      return false
     // Only the chip write is a successful reference insertion. Reserving a
     // separator may change the revision but must not masquerade as a chip.
     // The public contenteditable face has no caret API; every insert uses
     // the one coordinate it exposes: the folded document end.
     const at = appendOffset(snapshot)
-    if (at === undefined) return false
+    if (at === undefined)
+      return false
     // The host's insertReference adds a space AFTER the chip but never before
     // it (client.js:14758), so a chip appended to `hello` would read
     // `hello[chip]`. Reserve the separator first through the same span
@@ -211,13 +229,14 @@ export function insertDraftReference(
     let rev = snapshot.draftRev
     let start = at
     if (leadFor(snapshot.draft) !== '') {
-      const actxEmit = actx as unknown as { emit(name: string, payload: unknown): void }
+      const actxEmit = actx as unknown as { emit: (name: string, payload: unknown) => void }
       actxEmit.emit('slash/input-insert-text', {
         text: ' ',
         span: { draftRev: rev, start: at, end: at },
       })
       const afterSpace = input.state.getSnapshot()
-      if (afterSpace.draftRev === rev) return false
+      if (afterSpace.draftRev === rev)
+        return false
       rev = afterSpace.draftRev ?? rev
       start = at + 1
     }
@@ -226,18 +245,23 @@ export function insertDraftReference(
       source: reference.source ?? 'reference',
       // A plain pending selection carries its payload in `text`; a plugin
       // insert (which always has `ref`) keeps its own short reference id.
-      ref: reference.ref ?? ('text' in reference ? reference.text : reference.label),
+      ref: reference.ref ?? ('text' in reference
+        ? reference.text
+        : reference.label),
       label: reference.label,
       // The built-in source's `ref` is a fenced block, not a path: leaving
       // `appearance` unset on such a chip keeps the host from marking it
       // openable (a click would feed that block to the file opener). A
       // plugin-owned source answers its own clicks, so its chips may declare
       // one.
-      ...reference.appearance === undefined ? {} : { appearance: reference.appearance },
+      ...reference.appearance === undefined
+        ? {}
+        : { appearance: reference.appearance },
       clipboardText: reference.clipboardText ?? reference.label,
     }
     return input.insertReference(chip, { draftRev: rev, start, end: start })
-  } catch (error) {
+  }
+  catch (error) {
     // The host may have applied the edit and THEN thrown from its own update
     // listeners — reporting false would make the caller insert the same
     // reference a second time as plain text. A changed revision means the
@@ -255,13 +279,16 @@ export function insertDraftReference(
 function revisionChanged(ctx: Context, sessionId: string, revision?: number): boolean {
   try {
     const actx = ctx.sessions.scope(sessionId)
-    if (actx === undefined) return false
+    if (actx === undefined)
+      return false
     const conversation = ctx.get('conversation') as SidebarConversation | undefined
     const input = conversation?.input.for(actx)
     const now = input?.state.getSnapshot().draftRev
-    if (now === undefined || revision === undefined) return false
+    if (now === undefined || revision === undefined)
+      return false
     return now !== revision
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -289,7 +316,8 @@ export function appendToDraft(ctx: Context, sessionId: string, text: string): bo
     }
     const input = conversation.input.for(actx)
     const snapshot = input.state.getSnapshot()
-    if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting') return false
+    if (snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting')
+      return false
     before = snapshot.draftRev
     const draft = snapshot.draft
     const occurrences = snapshot.occurrences ?? []
@@ -314,7 +342,7 @@ export function appendToDraft(ctx: Context, sessionId: string, text: string): bo
       }
       // The session-scope Context's typed `emit` is keyed to DSH's closed
       // event map; this internal composer event is string-loose at runtime.
-      const actxEmit = actx as unknown as { emit(name: string, payload: unknown): void }
+      const actxEmit = actx as unknown as { emit: (name: string, payload: unknown) => void }
       actxEmit.emit('slash/input-insert-text', {
         text: `${leadFor(draft)}${text}`,
         span: { draftRev: snapshot.draftRev, start: at, end: at },
@@ -323,7 +351,8 @@ export function appendToDraft(ctx: Context, sessionId: string, text: string): bo
     }
     input.setDraft(appendText(draft, text))
     return true
-  } catch (error) {
+  }
+  catch (error) {
     console.warn('[dsh-better-sidebar] draft insert failed:', error)
     return revisionChanged(ctx, sessionId, before)
   }
@@ -364,13 +393,21 @@ export function insertReferenceOrText(
 export function mentionFor(
   relativePath: string,
   kind: 'file' | 'folder',
-): { mention: string; label: string } | undefined {
+): { mention: string, label: string } | undefined {
   const path = relativePath.replace(/[\\/]+$/, '')
   // eslint-disable-next-line no-control-regex -- rejecting control characters is the point of this guard
-  if (/[\u0000-\u001f\u007f-\u009f"]/u.test(path)) return undefined
-  const target = kind === 'folder' ? `${path}/` : path
-  const mention = /\s/u.test(target) ? `@"${target}"` : `@${target}`
-  return { mention, label: baseName(path) }
+  if (/[\u0000-\u001F\u007F-\u009F"]/u.test(path))
+    return undefined
+  const target = kind === 'folder'
+    ? `${path}/`
+    : path
+  const mention = /\s/u.test(target)
+    ? `@"${target}"`
+    : `@${target}`
+  return {
+    mention,
+    label: baseName(path),
+  }
 }
 
 /**
@@ -395,9 +432,12 @@ function focusComposer(ctx: Context, sessionId: string): void {
   try {
     const actx = ctx.sessions.scope(sessionId)
     const conversation = ctx.get('conversation') as SidebarConversation | undefined
-    const input = actx === undefined ? undefined : conversation?.input.for(actx)
-    ;(input as { focus?(): void } | undefined)?.focus?.()
-  } catch { /* focus does not change a successful insertion */ }
+    const input = actx === undefined
+      ? undefined
+      : conversation?.input.for(actx)
+    ;(input as { focus?: () => void } | undefined)?.focus?.()
+  }
+  catch { /* focus does not change a successful insertion */ }
 }
 
 export function insertWorkspaceReference(ctx: Context, sessionId: string, path: string, isDir: boolean): boolean {
@@ -420,7 +460,8 @@ export function insertWorkspaceReference(ctx: Context, sessionId: string, path: 
       // The host adds space after a file chip, but not before it. Complete
       // directory inserts need their own separator for the next @ click.
       const inserted = appendToDraft(ctx, sessionId, `${mention} `)
-      if (inserted) focusComposer(ctx, sessionId)
+      if (inserted)
+        focusComposer(ctx, sessionId)
       return inserted
     }
     const file = mentionFor(relative, 'file')
@@ -434,9 +475,11 @@ export function insertWorkspaceReference(ctx: Context, sessionId: string, path: 
       clipboardText: file.mention,
       appearance: 'file',
     })
-    if (inserted) focusComposer(ctx, sessionId)
+    if (inserted)
+      focusComposer(ctx, sessionId)
     return inserted
-  } catch (error) {
+  }
+  catch (error) {
     console.warn('[dsh-better-sidebar] workspace-reference insert failed:', error)
     return false
   }

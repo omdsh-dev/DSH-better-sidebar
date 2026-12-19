@@ -96,8 +96,11 @@ export function resolveCenterColumn(
 
   const query = options.query ?? (() => doc.querySelector(CENTER_COLUMN_SELECTOR))
   const host = query()
-  const col = host === null || host === undefined ? null : columnOfSlotHost(host)
-  if (col === null || col === undefined || !col.isConnected) return undefined
+  const col = host === null || host === undefined
+    ? null
+    : columnOfSlotHost(host)
+  if (col === null || col === undefined || !col.isConnected)
+    return undefined
 
   validatedAt.set(col, now)
   return col

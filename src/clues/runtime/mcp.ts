@@ -1,3 +1,5 @@
+import type { SidebarAgentsService, SidebarToolsService } from '../../shared/context-types.ts'
+import type { JsonValue } from '../types.ts'
 /**
  * The DSH-internal MCP boundary.
  *
@@ -20,10 +22,9 @@
  * - failures are normalized to fixed clue categories and never copy the host's
  *   raw failure text, content blocks or diagnostics.
  */
-import { ClueError, isClueError } from '../types.ts'
-import type { SidebarAgentsService, SidebarToolsService } from '../../shared/context-types.ts'
-import type { JsonValue } from '../types.ts'
+import type { ClueCaller } from '../types.ts'
 import type { ClueMcpBridge, McpCallRequest, McpCallResult } from './types.ts'
+import { ClueError, isClueError } from '../types.ts'
 
 /** Options of {@link createMcpBridge}. */
 export interface McpBridgeOptions {
@@ -42,8 +43,10 @@ function isAborted(signal: AbortSignal | undefined): boolean {
 /** Sanitized mapping of a host tool failure to a fixed category. */
 function toolFailureCategory(result: { error?: { info?: { code?: string } } }): 'cancelled' | 'unsupported' | 'failed' {
   const code = result.error?.info?.code
-  if (code === 'ABORTED' || code === 'ABORTED_BEFORE_DISPATCH') return 'cancelled'
-  if (code === 'UNKNOWN_TOOL') return 'unsupported'
+  if (code === 'ABORTED' || code === 'ABORTED_BEFORE_DISPATCH')
+    return 'cancelled'
+  if (code === 'UNKNOWN_TOOL')
+    return 'unsupported'
   return 'failed'
 }
 
@@ -54,16 +57,18 @@ function toolFailureCategory(result: { error?: { info?: { code?: string } } }): 
  * everything else stays a sanitized `failed`.
  */
 function structuredDenial(
-  result: { error?: { info?: { code?: string; name?: string; reason?: string } } },
+  result: { error?: { info?: { code?: string, name?: string, reason?: string } } },
 ): 'approval-required' | 'operation-unavailable' | undefined {
   const info = result.error?.info
-  if (info === undefined) return undefined
+  if (info === undefined)
+    return undefined
   const markers = [info.code, info.name, info.reason]
     .filter((value): value is string => typeof value === 'string')
     .join(' ')
     .toLowerCase()
-  if (markers.includes('approval')) return 'approval-required'
-  if (/(?:operation[-_ ]?unavailable|not[-_ ]?available|no[-_ ]?(?:active|live)[-_ ]?(?:agent|turn)|inactive)/.test(markers)) {
+  if (markers.includes('approval'))
+    return 'approval-required'
+  if (/operation[-_ ]?unavailable|not[-_ ]?available|no[-_ ]?(?:active|live)[-_ ]?(?:agent|turn)|inactive/.test(markers)) {
     return 'operation-unavailable'
   }
   return undefined
@@ -80,9 +85,11 @@ export function createMcpBridge(options: McpBridgeOptions = {}): ClueMcpBridge {
   return {
     async callTool(
       request: McpCallRequest,
-      context: { readonly caller: 'ui' | 'agent'; readonly sessionId?: string; readonly signal?: AbortSignal },
+      context: { readonly caller: ClueCaller, readonly sessionId?: string, readonly signal?: AbortSignal },
     ): Promise<McpCallResult> {
-      const toolName = typeof request.toolName === 'string' ? request.toolName.trim() : ''
+      const toolName = typeof request.toolName === 'string'
+        ? request.toolName.trim()
+        : ''
       if (toolName === '') {
         throw new ClueError('invalid-request', 'an MCP tool call needs a non-empty tool name')
       }
@@ -91,7 +98,8 @@ export function createMcpBridge(options: McpBridgeOptions = {}): ClueMcpBridge {
       }
       try {
         JSON.stringify(request.arguments)
-      } catch {
+      }
+      catch {
         throw new ClueError('invalid-request', 'MCP tool arguments must be JSON-serializable')
       }
       const signal = context.signal ?? request.signal
@@ -106,7 +114,9 @@ export function createMcpBridge(options: McpBridgeOptions = {}): ClueMcpBridge {
         }
       }
       const sessionId = request.sessionId ?? context.sessionId
-      const agent = sessionId === undefined ? undefined : options.getAgents?.()?.get(sessionId)
+      const agent = sessionId === undefined
+        ? undefined
+        : options.getAgents?.()?.get(sessionId)
       if (agent === undefined) {
         if (context.caller === 'agent') {
           // Never drop the session context of an agent-scoped call.
@@ -131,12 +141,17 @@ export function createMcpBridge(options: McpBridgeOptions = {}): ClueMcpBridge {
           callId: `clue-mcp-${newId()}`,
           name: toolName,
           arguments: request.arguments,
-          ...(agent === undefined ? {} : { agent }),
+          ...(agent === undefined
+            ? {}
+            : { agent }),
           signal: effectiveSignal,
         })
-      } catch (error) {
-        if (isAborted(signal)) throw new ClueError('cancelled', 'the MCP tool call was cancelled')
-        if (isClueError(error)) throw error
+      }
+      catch (error) {
+        if (isAborted(signal))
+          throw new ClueError('cancelled', 'the MCP tool call was cancelled')
+        if (isClueError(error))
+          throw error
         throw new ClueError('failed', 'the DSH tool call failed', { tool: toolName })
       }
       if (result.isError) {
@@ -164,10 +179,12 @@ export function createMcpBridge(options: McpBridgeOptions = {}): ClueMcpBridge {
         throw new ClueError(category, message, { tool: toolName })
       }
       let value = result.value
-      if (value === undefined) value = null
+      if (value === undefined)
+        value = null
       try {
         JSON.stringify(value)
-      } catch {
+      }
+      catch {
         throw new ClueError('failed', 'the DSH tool returned a non-JSON value', { tool: toolName })
       }
       return { status: 'completed', value: value as JsonValue }

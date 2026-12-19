@@ -16,12 +16,15 @@ export interface BottomPushInput {
 }
 
 function finiteNonNegative(value: number): number {
-  return Number.isFinite(value) ? Math.max(0, value) : 0
+  return Number.isFinite(value)
+    ? Math.max(0, value)
+    : 0
 }
 
 /** Compute the live layout-push height for the bottom workbench. */
 export function bottomPushHeight(input: BottomPushInput): number {
-  if (!input.open) return 0
+  if (!input.open)
+    return 0
   const viewportHeight = finiteNonNegative(input.viewportHeight)
   const maxHeight = Math.max(0, viewportHeight - Math.min(CONVERSATION_MIN, viewportHeight))
   return Math.min(finiteNonNegative(input.height), maxHeight)

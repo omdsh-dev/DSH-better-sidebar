@@ -1,3 +1,20 @@
+import type { ArchiveSpawn, ArchiveToolSpec } from '../../src/host/archive/archive-tools.ts'
+import { EventEmitter } from 'node:events'
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+
+  statSync,
+  symlinkSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, parse } from 'node:path'
+import { PassThrough } from 'node:stream'
 /**
  * archive-tools: the system's own zip/tar behind the file tree's archive action.
  *
@@ -16,34 +33,18 @@
  * it self-probes and returns early when neither tool is installed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
-import {
-  closeSync,
-  mkdirSync,
-  mkdtempSync,
-  openSync,
-  readFileSync,
-  
-  statSync,
-  symlinkSync,
-  writeFileSync,
-  writeSync,
-} from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, parse } from 'node:path'
-import { PassThrough } from 'node:stream'
 import {
   ARCHIVE_STDERR_LIMIT,
   ARCHIVE_STEM_MAX,
   archiveFileName,
+
   archiveTempName,
+
   planArchive,
   resetArchiveToolCache,
   resolveArchiveTool,
   runArchiveTool,
   tryTools,
-  type ArchiveSpawn,
-  type ArchiveToolSpec,
 } from '../../src/host/archive/archive-tools.ts'
 import { SidebarError } from '../../src/host/wire.ts'
 import { removeTree } from '../temp-tree.ts'
@@ -69,7 +70,7 @@ interface RunAnswer {
 }
 
 /** The minimum of a ChildProcess the two consumers here touch. */
-type FakeChild = EventEmitter & { stderr: PassThrough; kill: ReturnType<typeof vi.fn> }
+type FakeChild = EventEmitter & { stderr: PassThrough, kill: ReturnType<typeof vi.fn> }
 
 /** One recorded spawn, for argv/cwd/descriptor assertions. */
 interface SpawnCall {
@@ -85,26 +86,37 @@ interface SpawnCall {
  * The probe is told apart from the run the way the module does it: a probe is
  * spawned with `stdio: 'ignore'`, a run with the caller's descriptor.
  */
-function scriptedSpawn(script: Script): { spawner: ArchiveSpawn; calls: SpawnCall[]; children: FakeChild[] } {
+function scriptedSpawn(script: Script): { spawner: ArchiveSpawn, calls: SpawnCall[], children: FakeChild[] } {
   const calls: SpawnCall[] = []
   const children: FakeChild[] = []
   const spawner = ((bin: string, args: readonly string[], options: { stdio?: unknown }): FakeChild => {
     const child = new EventEmitter() as FakeChild
     child.stderr = new PassThrough()
-    const fd = Array.isArray(options.stdio) ? options.stdio[1] : undefined
-    calls.push({ bin, args: [...args], stdio: options.stdio, ...(typeof fd === 'number' ? { fd } : {}) })
+    const fd = Array.isArray(options.stdio)
+      ? options.stdio[1]
+      : undefined
+    calls.push({
+      bin,
+      args: [...args],
+      stdio: options.stdio,
+      ...(typeof fd === 'number'
+        ? { fd }
+        : {}),
+    })
     children.push(child)
     // A killed child is one that exits BY SIGNAL: 'close' with no exit code,
     // which is exactly what a real SIGTERM/SIGKILL looks like from here.
     let hangs = false
     child.kill = vi.fn(() => {
-      if (hangs) child.emit('close', null)
+      if (hangs)
+        child.emit('close', null)
       return true
     })
     if (options.stdio === 'ignore') {
       const answer = script.probe?.(bin) ?? 0
       process.nextTick(() => {
-        if (answer === 'hang') return
+        if (answer === 'hang')
+          return
         if (answer === 'error') {
           child.emit('error', new Error(`spawn ${bin} ENOENT`))
           return
@@ -116,10 +128,15 @@ function scriptedSpawn(script: Script): { spawner: ArchiveSpawn; calls: SpawnCal
     const run = script.run?.() ?? {}
     hangs = run.hang === true
     process.nextTick(() => {
-      if (hangs) return
-      if (run.stderr !== undefined) child.stderr.write(run.stderr)
-      if (run.bytes !== undefined && typeof fd === 'number') writeSync(fd, run.bytes)
-      const code = run.code === undefined ? 0 : run.code
+      if (hangs)
+        return
+      if (run.stderr !== undefined)
+        child.stderr.write(run.stderr)
+      if (run.bytes !== undefined && typeof fd === 'number')
+        writeSync(fd, run.bytes)
+      const code = run.code === undefined
+        ? 0
+        : run.code
       if (code === 'error') {
         child.emit('error', new Error(`spawn ${bin} ENOENT`))
         return
@@ -136,7 +153,8 @@ function capture(fn: () => unknown): unknown {
   try {
     fn()
     return undefined
-  } catch (error: unknown) {
+  }
+  catch (error: unknown) {
     return error
   }
 }
@@ -149,8 +167,11 @@ const PLAN_ROOT = join(parse(tmpdir()).root, 'dsh-archive-plan')
  * argv assertions below pin the real flags instead of a copy of them.
  */
 async function specOf(tool: 'zip' | 'tar'): Promise<ArchiveToolSpec> {
-  const spec = await tryTools([tool], scriptedSpawn({ probe: () => 0 }).spawner)
-  if (spec === undefined) throw new Error(`test setup: no ${tool} spec`)
+  const spec = await tryTools([tool], scriptedSpawn({
+    probe: () => 0,
+  }).spawner)
+  if (spec === undefined)
+    throw new Error(`test setup: no ${tool} spec`)
   return spec
 }
 
@@ -190,7 +211,10 @@ describe('planArchive', () => {
   it('plans several selections from their deepest common ancestor, "/"-separated', async () => {
     const spec = await specOf('zip')
     const ws = join(PLAN_ROOT, 'ws')
-    const plan = planArchive([join(ws, 'src', 'index.ts'), join(ws, 'lib', 'util.ts')], spec)
+    const plan = planArchive([
+      join(ws, 'src', 'index.ts'),
+      join(ws, 'lib', 'util.ts'),
+    ], spec)
     expect(plan.cwd).toBe(ws)
     expect(plan.args.slice(0, spec.flags.length)).toEqual([...spec.flags])
     expect(plan.args).not.toContain('--')
@@ -207,7 +231,10 @@ describe('planArchive', () => {
     const ws = join(PLAN_ROOT, 'ws')
     // Selecting a folder AND something inside it would name the folder '' from
     // its own directory, so the base moves up and both keep a component.
-    const plan = planArchive([join(ws, 'src'), join(ws, 'src', 'index.ts')], spec)
+    const plan = planArchive([
+      join(ws, 'src'),
+      join(ws, 'src', 'index.ts'),
+    ], spec)
     expect(plan.cwd).toBe(ws)
     const names = plan.args.slice(spec.flags.length)
     expect(names).toEqual(['./src', './src/index.ts'])
@@ -216,7 +243,9 @@ describe('planArchive', () => {
 
   it('uses the tar invocation for a tar-only host', async () => {
     const spec = await specOf('tar')
-    const plan = planArchive([join(PLAN_ROOT, 'ws', 'notes.md')], spec)
+    const plan = planArchive([
+      join(PLAN_ROOT, 'ws', 'notes.md'),
+    ], spec)
     expect(plan.args).toEqual(['-czf', '-', '--', 'notes.md'])
     expect(plan.args.indexOf('--')).toBe(spec.flags.length)
     expect(plan.spec.ext).toBe('.tar.gz')
@@ -246,7 +275,9 @@ describe('planArchive', () => {
       const spec = await specOf(tool)
       const ws = join(PLAN_ROOT, 'ws')
       for (const name of ['-dash.txt', '--long.txt']) {
-        const thrown = capture(() => planArchive([join(ws, name)], spec))
+        const thrown = capture(() => planArchive([
+          join(ws, name),
+        ], spec))
         expect(thrown).toBeInstanceOf(SidebarError)
         expect(thrown).toMatchObject({ code: 'bad-request' })
         expect((thrown as Error).message).toMatch(/start with/)
@@ -257,11 +288,13 @@ describe('planArchive', () => {
   it('refuses a leading-dash entry in a multi-selection too', async () => {
     const spec = await specOf('tar')
     const ws = join(PLAN_ROOT, 'ws')
-    const thrown = capture(() => planArchive([join(ws, '-dash.txt'), join(ws, 'ok.txt')], spec))
+    const thrown = capture(() => planArchive([
+      join(ws, '-dash.txt'),
+      join(ws, 'ok.txt'),
+    ], spec))
     expect(thrown).toBeInstanceOf(SidebarError)
     expect(thrown).toMatchObject({ code: 'bad-request' })
   })
-
 })
 
 describe('archiveFileName', () => {
@@ -282,7 +315,7 @@ describe('archiveFileName', () => {
   it('strips separators, quotes and control characters — a name is never a path', () => {
     expect(archiveFileName('../../etc/passwd', '.zip')).toBe('etcpasswd.zip')
     expect(archiveFileName('a\\b".zip', '.zip')).toBe('ab.zip')
-    expect(archiveFileName("it's.zip", '.zip')).toBe('its.zip')
+    expect(archiveFileName('it\'s.zip', '.zip')).toBe('its.zip')
     expect(archiveFileName('bad\u0000name\u001F.zip', '.zip')).toBe('badname.zip')
     expect(archiveFileName('del\u007Fete', '.zip')).toBe('delete.zip')
     // Kept: non-latin1 is the header encoder's problem (see contentDispositionOf).
@@ -310,7 +343,9 @@ describe('archiveFileName', () => {
 
 describe('tool probing (injected spawn)', () => {
   it('takes zip when zip answers exit 0 — tar is never spawned', async () => {
-    const { spawner, calls } = scriptedSpawn({ probe: () => 0 })
+    const { spawner, calls } = scriptedSpawn({
+      probe: () => 0,
+    })
     const spec = await tryTools(['zip', 'tar'], spawner)
     expect(spec?.tool).toBe('zip')
     expect(spec?.bin).toBe('zip')
@@ -318,11 +353,19 @@ describe('tool probing (injected spawn)', () => {
     expect(spec?.flags).toEqual(['-r', '-q', '-X', '-y', '-'])
     // `--version`, not `--help`: bsdtar's help exits non-zero on some builds.
     expect(calls).toHaveLength(1)
-    expect(calls[0]).toMatchObject({ bin: 'zip', args: ['--version'], stdio: 'ignore' })
+    expect(calls[0]).toMatchObject({
+      bin: 'zip',
+      args: ['--version'],
+      stdio: 'ignore',
+    })
   })
 
   it('falls through to tar when zip cannot be started at all', async () => {
-    const { spawner, calls } = scriptedSpawn({ probe: bin => (bin === 'zip' ? 'error' : 0) })
+    const { spawner, calls } = scriptedSpawn({
+      probe: bin => (bin === 'zip'
+        ? 'error'
+        : 0),
+    })
     const spec = await tryTools(['zip', 'tar'], spawner)
     expect(spec?.tool).toBe('tar')
     expect(spec?.flags).toEqual(['-czf', '-'])
@@ -331,28 +374,40 @@ describe('tool probing (injected spawn)', () => {
   })
 
   it('falls through to tar when zip answers with a non-zero exit', async () => {
-    const { spawner, calls } = scriptedSpawn({ probe: bin => (bin === 'zip' ? 127 : 0) })
+    const { spawner, calls } = scriptedSpawn({
+      probe: bin => (bin === 'zip'
+        ? 127
+        : 0),
+    })
     const spec = await tryTools(['zip', 'tar'], spawner)
     expect(spec?.tool).toBe('tar')
     expect(calls.map(call => call.bin)).toEqual(['zip', 'tar'])
   })
 
   it('returns undefined when neither tool answers', async () => {
-    const broken = scriptedSpawn({ probe: () => 'error' })
+    const broken = scriptedSpawn({
+      probe: () => 'error',
+    })
     expect(await tryTools(['zip', 'tar'], broken.spawner)).toBeUndefined()
     expect(broken.calls.map(call => call.bin)).toEqual(['zip', 'tar'])
     resetArchiveToolCache()
-    const nonZero = scriptedSpawn({ probe: () => 1 })
+    const nonZero = scriptedSpawn({
+      probe: () => 1,
+    })
     expect(await tryTools(['zip', 'tar'], nonZero.spawner)).toBeUndefined()
     expect(nonZero.calls.map(call => call.bin)).toEqual(['zip', 'tar'])
   })
 
   it('memoizes the probe for the process, and resetArchiveToolCache re-probes', async () => {
-    const first = scriptedSpawn({ probe: () => 0 })
+    const first = scriptedSpawn({
+      probe: () => 0,
+    })
     expect((await tryTools(['zip'], first.spawner))?.tool).toBe('zip')
     expect(first.calls).toHaveLength(1)
     // The second ask is answered from the memo: no second process.
-    const second = scriptedSpawn({ probe: () => 0 })
+    const second = scriptedSpawn({
+      probe: () => 0,
+    })
     expect((await tryTools(['zip'], second.spawner))?.tool).toBe('zip')
     expect(second.calls).toHaveLength(0)
     resetArchiveToolCache()
@@ -362,7 +417,9 @@ describe('tool probing (injected spawn)', () => {
 
   it('gives up on a probe that never answers, and kills it', async () => {
     vi.useFakeTimers()
-    const { spawner, children } = scriptedSpawn({ probe: () => 'hang' })
+    const { spawner, children } = scriptedSpawn({
+      probe: () => 'hang',
+    })
     const pending = tryTools(['zip'], spawner)
     // Well past any sane probe budget: the timer, not the child, ends this.
     await vi.advanceTimersByTimeAsync(60_000)
@@ -375,9 +432,13 @@ describe('runArchiveTool (injected spawn)', () => {
   it('resolves with the exit code and the stderr tail for a tool that RAN and failed', async () => {
     const root = tempRoot()
     const spec = await specOf('zip')
-    const plan = planArchive([join(root, 'src')], spec)
+    const plan = planArchive([
+      join(root, 'src'),
+    ], spec)
     const out = join(root, 'out.zip')
-    const { spawner } = scriptedSpawn({ run: () => ({ code: 2, stderr: 'zip error: nothing to do\n' }) })
+    const { spawner } = scriptedSpawn({
+      run: () => ({ code: 2, stderr: 'zip error: nothing to do\n' }),
+    })
     const fd = openSync(out, 'w')
     try {
       // A non-zero exit is a RESULT: the route turns it into an `error` task
@@ -387,7 +448,8 @@ describe('runArchiveTool (injected spawn)', () => {
         code: 2,
         stderr: 'zip error: nothing to do',
       })
-    } finally {
+    }
+    finally {
       closeSync(fd)
     }
   })
@@ -395,16 +457,21 @@ describe('runArchiveTool (injected spawn)', () => {
   it('rejects with a SidebarError when the child cannot be started', async () => {
     const root = tempRoot()
     const spec = await specOf('zip')
-    const plan = planArchive([join(root, 'src')], spec)
+    const plan = planArchive([
+      join(root, 'src'),
+    ], spec)
     const out = join(root, 'out.zip')
-    const { spawner } = scriptedSpawn({ run: () => ({ code: 'error' }) })
+    const { spawner } = scriptedSpawn({
+      run: () => ({ code: 'error' }),
+    })
     const fd = openSync(out, 'w')
     try {
       const thrown = await runArchiveTool(plan, fd, spawner).catch((error: unknown) => error)
       expect(thrown).toBeInstanceOf(SidebarError)
       expect(thrown).toMatchObject({ code: 'fs-error' })
       expect((thrown as Error).message).toMatch(/cannot run zip/)
-    } finally {
+    }
+    finally {
       closeSync(fd)
     }
   })
@@ -412,13 +479,18 @@ describe('runArchiveTool (injected spawn)', () => {
   it('reports code 1 for a child killed by a signal (no exit code at all)', async () => {
     const root = tempRoot()
     const spec = await specOf('zip')
-    const plan = planArchive([join(root, 'src')], spec)
+    const plan = planArchive([
+      join(root, 'src'),
+    ], spec)
     const out = join(root, 'out.zip')
-    const { spawner } = scriptedSpawn({ run: () => ({ code: null }) })
+    const { spawner } = scriptedSpawn({
+      run: () => ({ code: null }),
+    })
     const fd = openSync(out, 'w')
     try {
       await expect(runArchiveTool(plan, fd, spawner)).resolves.toEqual({ code: 1, stderr: '' })
-    } finally {
+    }
+    finally {
       closeSync(fd)
     }
   })
@@ -426,7 +498,9 @@ describe('runArchiveTool (injected spawn)', () => {
   it('keeps a bounded TAIL of stderr, not the whole log', async () => {
     const root = tempRoot()
     const spec = await specOf('zip')
-    const plan = planArchive([join(root, 'src')], spec)
+    const plan = planArchive([
+      join(root, 'src'),
+    ], spec)
     const out = join(root, 'out.zip')
     // Three budgets of noise with a distinct head and tail: the last lines are
     // the ones that name the actual problem.
@@ -442,7 +516,8 @@ describe('runArchiveTool (injected spawn)', () => {
       expect(result.stderr.length).toBeLessThanOrEqual(ARCHIVE_STDERR_LIMIT)
       expect(result.stderr.endsWith(tail)).toBe(true)
       expect(result.stderr.includes(head)).toBe(false)
-    } finally {
+    }
+    finally {
       closeSync(fd)
     }
   })
@@ -450,16 +525,22 @@ describe('runArchiveTool (injected spawn)', () => {
   it('hands the spawn the plan, the caller\'s descriptor and the child', async () => {
     const root = tempRoot()
     const spec = await specOf('zip')
-    const plan = planArchive([join(root, 'src')], spec)
+    const plan = planArchive([
+      join(root, 'src'),
+    ], spec)
     const out = join(root, 'out.zip')
     const payload = Buffer.from('PK\u0003\u0004 not really a zip\n')
-    const { spawner, calls, children } = scriptedSpawn({ run: () => ({ bytes: payload }) })
+    const { spawner, calls, children } = scriptedSpawn({
+      run: () => ({ bytes: payload }),
+    })
     const fd = openSync(out, 'w')
     const spawned: unknown[] = []
     try {
       await expect(runArchiveTool(plan, fd, spawner, child => spawned.push(child)))
-        .resolves.toEqual({ code: 0, stderr: '' })
-    } finally {
+        .resolves
+        .toEqual({ code: 0, stderr: '' })
+    }
+    finally {
       closeSync(fd)
     }
     // The TOOL wrote the file, through the descriptor we opened: the route
@@ -480,7 +561,8 @@ describe('real tool (only when one is installed)', () => {
   it('packs a tree that contains a symlink loop, and the loop does not recurse', async () => {
     resetArchiveToolCache()
     const spec = await resolveArchiveTool()
-    if (spec === undefined) return // no zip and no tar: nothing to verify here
+    if (spec === undefined)
+      return // no zip and no tar: nothing to verify here
     const root = mkdtempSync(join(tmpdir(), 'dsh-archive-real-'))
     try {
       const ws = join(root, 'ws')
@@ -494,7 +576,8 @@ describe('real tool (only when one is installed)', () => {
       try {
         symlinkSync('.', join(ws, 'loop'), 'dir')
         looped = true
-      } catch {
+      }
+      catch {
         looped = false
       }
       const plan = planArchive([ws], spec)
@@ -507,8 +590,9 @@ describe('real tool (only when one is installed)', () => {
       // instead of timing the case out.
       const deadline = setTimeout(() => { child?.kill('SIGKILL') }, 8_000)
       try {
-        result = await runArchiveTool(plan, fd, undefined, spawned => { child = spawned })
-      } finally {
+        result = await runArchiveTool(plan, fd, undefined, (spawned) => { child = spawned })
+      }
+      finally {
         clearTimeout(deadline)
         closeSync(fd)
       }
@@ -523,7 +607,8 @@ describe('real tool (only when one is installed)', () => {
         // visible as `loop/loop/…` in the bytes.
         expect(readFileSync(out).includes('loop/loop')).toBe(false)
       }
-    } finally {
+    }
+    finally {
       removeTree(root)
     }
   }, 30_000)

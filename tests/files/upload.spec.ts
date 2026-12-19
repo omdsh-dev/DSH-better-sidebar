@@ -1,25 +1,37 @@
+import type { UploadItem } from '../../src/client/explorer/upload.ts'
+import type { SessionScope } from '../../src/client/shell/api.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, SidebarApiError, type SessionScope } from '../../src/client/shell/api.ts'
 import {
-  summarizeResults, uploadHintText, uploadItemsFromDrop, uploadItemsFromFiles,
-  uploadToDir, type UploadItem,
+  summarizeResults,
+  uploadHintText,
+  uploadItemsFromDrop,
+  uploadItemsFromFiles,
+  uploadToDir,
 } from '../../src/client/explorer/upload.ts'
+import { api, SidebarApiError } from '../../src/client/shell/api.ts'
 
 /** Fake t(): returns the key (and params) so assertions see which copy fired. */
 const t: Parameters<typeof summarizeResults>[1] = (key, params) =>
-  params === undefined ? key : `${key}:${JSON.stringify(params)}`
+  params === undefined
+    ? key
+    : `${key}:${JSON.stringify(params)}`
 
 const scope: SessionScope = { sessionId: 's', cwd: '/ws' }
 
 /** A File with an optional webkitRelativePath (folder entries). */
 function fileOf(name: string, rel?: string): File {
   const file = new File(['x'], name)
-  if (rel !== undefined) Object.defineProperty(file, 'webkitRelativePath', { value: rel })
+  if (rel !== undefined)
+    Object.defineProperty(file, 'webkitRelativePath', { value: rel })
   return file
 }
 
-const items = (names: string[]): UploadItem[] =>
-  names.map(name => ({ file: fileOf(name), relativePath: name }))
+function items(names: string[]): UploadItem[] {
+  return names.map(name => ({
+    file: fileOf(name),
+    relativePath: name,
+  }))
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -27,12 +39,26 @@ afterEach(() => {
 
 describe('uploadItemsFromFiles', () => {
   it('keeps plain file names as their relative path', () => {
-    expect(uploadItemsFromFiles([fileOf('a.txt')])).toEqual([{ file: expect.any(File), relativePath: 'a.txt' }])
+    expect(uploadItemsFromFiles([
+      fileOf('a.txt'),
+    ])).toEqual([
+      {
+        file: expect.any(File),
+        relativePath: 'a.txt',
+      },
+    ])
   })
 
   it('keeps the directory structure of folder entries', () => {
-    expect(uploadItemsFromFiles([fileOf('a.txt', 'docs/nested/a.txt')]))
-      .toEqual([{ file: expect.any(File), relativePath: 'docs/nested/a.txt' }])
+    expect(uploadItemsFromFiles([
+      fileOf('a.txt', 'docs/nested/a.txt'),
+    ]))
+      .toEqual([
+        {
+          file: expect.any(File),
+          relativePath: 'docs/nested/a.txt',
+        },
+      ])
   })
 
   it('rejects absolute paths (POSIX, Windows separators, drive letters)', () => {
@@ -59,27 +85,39 @@ describe('uploadItemsFromDrop', () => {
   /** A dropped file entry stub (webkitGetAsEntry world). */
   const fileEntryOf = (name: string): FileSystemEntry =>
     ({
-      isFile: true, isDirectory: false, name,
+      isFile: true,
+      isDirectory: false,
+      name,
       file: (ok: (file: File) => void) => { ok(new File(['x'], name)) },
     }) as unknown as FileSystemEntry
   /** A dropped directory entry stub: readEntries serves one batch, then empty. */
   const dirEntryOf = (name: string, children: FileSystemEntry[]): FileSystemEntry =>
     ({
-      isFile: false, isDirectory: true, name,
+      isFile: false,
+      isDirectory: true,
+      name,
       createReader: () => {
         let drained = false
         return {
           readEntries: (ok: (entries: FileSystemEntry[]) => void) => {
-            ok(drained ? [] : children)
+            ok(drained
+              ? []
+              : children)
             drained = true
           },
         }
       },
     }) as unknown as FileSystemEntry
-  const itemOf = (entry: FileSystemEntry): unknown => ({ kind: 'file', webkitGetAsEntry: () => entry })
+  const itemOf = (entry: FileSystemEntry): unknown => ({
+    kind: 'file',
+    webkitGetAsEntry: () => entry,
+  })
 
   it('falls back to the flat file list when the entry API is unavailable', async () => {
-    const data = dataOf([fileOf('a.txt'), fileOf('b.txt', 'dir/b.txt')])
+    const data = dataOf([
+      fileOf('a.txt'),
+      fileOf('b.txt', 'dir/b.txt'),
+    ])
     const items = await uploadItemsFromDrop(data)
     expect(items.map(item => item.relativePath)).toEqual(['a.txt', 'dir/b.txt'])
   })
@@ -91,25 +129,39 @@ describe('uploadItemsFromDrop', () => {
   it('traverses dropped directories, keeping every nested relative path', async () => {
     const tree = dirEntryOf('docs', [
       fileEntryOf('a.txt'),
-      dirEntryOf('nested', [fileEntryOf('b.txt')]),
+      dirEntryOf('nested', [
+        fileEntryOf('b.txt'),
+      ]),
     ])
-    const data = dataOf([], [itemOf(fileEntryOf('top.txt')), itemOf(tree)])
+    const data = dataOf([], [
+      itemOf(fileEntryOf('top.txt')),
+      itemOf(tree),
+    ])
     const items = await uploadItemsFromDrop(data)
     expect(items.map(item => item.relativePath)).toEqual(['top.txt', 'docs/a.txt', 'docs/nested/b.txt'])
   })
 
   it('skips an unreadable entry instead of failing the whole drop', async () => {
     const broken = {
-      isFile: true, isDirectory: false, name: 'bad.txt',
+      isFile: true,
+      isDirectory: false,
+      name: 'bad.txt',
       file: (_ok: unknown, fail: (error: Error) => void) => { fail(new Error('denied')) },
     } as unknown as FileSystemEntry
-    const data = dataOf([], [itemOf(broken), itemOf(fileEntryOf('good.txt'))])
+    const data = dataOf([], [
+      itemOf(broken),
+      itemOf(fileEntryOf('good.txt')),
+    ])
     const items = await uploadItemsFromDrop(data)
     expect(items.map(item => item.relativePath)).toEqual(['good.txt'])
   })
 
   it('sanitizes entry-derived paths (absolute and traversal segments rejected)', async () => {
-    const data = dataOf([], [itemOf(dirEntryOf('..', [fileEntryOf('evil.txt')]))])
+    const data = dataOf([], [
+      itemOf(dirEntryOf('..', [
+        fileEntryOf('evil.txt'),
+      ])),
+    ])
     expect(await uploadItemsFromDrop(data)).toEqual([])
   })
 })
@@ -134,7 +186,12 @@ describe('summarizeResults', () => {
 
   it('localizes the too-large wire code instead of showing the raw message', () => {
     expect(summarizeResults([
-      { relativePath: 'big.bin', ok: false, code: 'too-large', error: 'upload exceeds the 134217728 byte limit' },
+      {
+        relativePath: 'big.bin',
+        ok: false,
+        code: 'too-large',
+        error: 'upload exceeds the 134217728 byte limit',
+      },
     ], t)).toBe('uploadFailed:{"error":"uploadTooLarge"}')
   })
 
@@ -176,8 +233,12 @@ describe('uploadToDir', () => {
     // route is the only size authority now, so the File goes over as-is.
     Object.defineProperty(big, 'size', { value: 512 * 1024 * 1024 })
     expect(big.size).toBe(512 * 1024 * 1024)
-    const results = await uploadToDir(scope, '/ws', [{ file: big, relativePath: 'big.bin' }])
-    expect(results).toEqual([{ relativePath: 'big.bin', ok: true, path: '/ws/big.bin' }])
+    const results = await uploadToDir(scope, '/ws', [
+      { file: big, relativePath: 'big.bin' },
+    ])
+    expect(results).toEqual([
+      { relativePath: 'big.bin', ok: true, path: '/ws/big.bin' },
+    ])
     expect(spy).toHaveBeenCalledTimes(1)
     expect(spy).toHaveBeenCalledWith(scope, '/ws', 'big.bin', big, undefined)
   })
@@ -185,9 +246,14 @@ describe('uploadToDir', () => {
   it('keeps the wire error code from the route', async () => {
     vi.spyOn(api, 'uploadFile').mockRejectedValueOnce(new SidebarApiError('forbidden', 'target escapes the session workspace'))
     const results = await uploadToDir(scope, '/ws', items(['a.txt']))
-    expect(results).toEqual([{
-      relativePath: 'a.txt', ok: false, code: 'forbidden', error: 'target escapes the session workspace',
-    }])
+    expect(results).toEqual([
+      {
+        relativePath: 'a.txt',
+        ok: false,
+        code: 'forbidden',
+        error: 'target escapes the session workspace',
+      },
+    ])
   })
 
   it('an already-aborted signal uploads nothing', async () => {
@@ -205,7 +271,9 @@ describe('uploadToDir', () => {
       .mockRejectedValueOnce(new DOMException('aborted', 'AbortError'))
     const controller = new AbortController()
     const results = await uploadToDir(scope, '/ws', items(['a.txt', 'b.txt', 'c.txt']), undefined, controller.signal)
-    expect(results).toEqual([{ relativePath: 'a.txt', ok: true, path: '/ws/a.txt' }])
+    expect(results).toEqual([
+      { relativePath: 'a.txt', ok: true, path: '/ws/a.txt' },
+    ])
     // a resolved, b was aborted mid-flight, c never started.
     expect(spy).toHaveBeenCalledTimes(2)
   })

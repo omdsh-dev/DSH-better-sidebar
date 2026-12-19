@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The plugin's Side chat hub around the official backend: the three plugin
@@ -5,11 +7,9 @@
  * cause-specific failure notice when starting a conversation fails.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { OFFICIAL_SIDECHAT_PLUGIN_ID } from '../../src/client/sidechat/SidechatOfficial.tsx'
-import { SideChatHome } from '../../src/client/sidechat/SideChatHome.tsx'
 import { t } from '../../src/client/locales/index.ts'
+import { SideChatHome } from '../../src/client/sidechat/side-chat-home.tsx'
+import { OFFICIAL_SIDECHAT_PLUGIN_ID } from '../../src/client/sidechat/sidechat-official.tsx'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -25,33 +25,56 @@ function homeCtx(options: {
 }) {
   const calls = {
     fork: [] as unknown[],
-    open: [] as Array<{ sessionId: string; address: string }>,
+    open: [] as Array<{ sessionId: string, address: string }>,
     openList: 0,
   }
-  const tabs = { get: (kind: string) => (kind === 'sidechat' ? { id: OFFICIAL_SIDECHAT_PLUGIN_ID } : undefined) }
+  const tabs = {
+    get: (kind: string) => (kind === 'sidechat'
+      ? { id: OFFICIAL_SIDECHAT_PLUGIN_ID }
+      : undefined),
+  }
   const remote = options.state === 'ready'
     ? {
         fork: (request: { sessionId: string }) => {
           calls.fork.push(request)
-          return (options.fork ?? (async () => ({ ok: true, value: { sessionId: 'child-1' } })))(request)
+          return (options.fork ?? (async () => ({
+            ok: true,
+            value: { sessionId: 'child-1' },
+          })))(request)
         },
       }
     : undefined
   const snapshot = { byId: {} }
-  const list = { byId: snapshot.byId, getSnapshot: () => snapshot, subscribe: () => () => {} }
+  const list = {
+    byId: snapshot.byId,
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+  }
   const ctx = {
     get(key: string) {
-      if (key === 'remote.sidechat') return remote
-      if (key === 'sidebarRightTabs') return options.state === 'missing' ? undefined : tabs
-      if (key === 'sessions') return { list }
+      if (key === 'remote.sidechat')
+        return remote
+      if (key === 'sidebarRightTabs') {
+        return options.state === 'missing'
+          ? undefined
+          : tabs
+      }
+      if (key === 'sessions')
+        return { list }
       if (key === 'sidebarRight') {
         return {
-          mounted: { getSnapshot: () => 'main-1' },
+          mounted: {
+            getSnapshot: () => 'main-1',
+          },
           openResourceIn: (sessionId: string, address: string) => { calls.open.push({ sessionId, address }) },
         }
       }
       if (key === 'pluginNavigation') {
-        return options.pluginNav === false ? undefined : { openList: () => { calls.openList += 1 } }
+        return options.pluginNav === false
+          ? undefined
+          : {
+              openList: () => { calls.openList += 1 },
+            }
       }
       return undefined
     },
@@ -59,7 +82,7 @@ function homeCtx(options: {
   return { ctx: ctx as never, calls }
 }
 
-describe('SideChatHome official plugin states', () => {
+describe('sideChatHome official plugin states', () => {
   it('shows an actionable outdated state for the legacy tab-only plugin, with a plugin-manager action', () => {
     const h = homeCtx({ state: 'outdated' })
     const mounted = renderRoot(createElement(SideChatHome, { ctx: h.ctx, sessionId: 'main-1' }))
@@ -105,8 +128,12 @@ describe('SideChatHome official plugin states', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    expect(h.calls.fork).toEqual([{ sessionId: 'main-1' }])
-    expect(h.calls.open).toEqual([{ sessionId: 'main-1', address: 'dsh-resource://sidechat/session/child-1' }])
+    expect(h.calls.fork).toEqual([
+      { sessionId: 'main-1' },
+    ])
+    expect(h.calls.open).toEqual([
+      { sessionId: 'main-1', address: 'dsh-resource://sidechat/session/child-1' },
+    ])
     mounted.unmount()
   })
 
@@ -117,7 +144,13 @@ describe('SideChatHome official plugin states', () => {
   ] as const)('shows the cause-specific notice when the fork fails with %s', async (message, key) => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const h = homeCtx({ state: 'ready', fork: async () => ({ ok: false, error: { code: message } }) })
+      const h = homeCtx({
+        state: 'ready',
+        fork: async () => ({
+          ok: false,
+          error: { code: message },
+        }),
+      })
       const mounted = renderRoot(createElement(SideChatHome, { ctx: h.ctx, sessionId: 'main-1' }))
       const button = mounted.container.querySelector('[data-better-sidechat-new]') as HTMLButtonElement | null
       expect(button).not.toBeNull()
@@ -131,7 +164,8 @@ describe('SideChatHome official plugin states', () => {
       expect(notice?.getAttribute('data-better-sidechat-failure')).toBe(key)
       expect(notice?.textContent).toBe(t(key))
       mounted.unmount()
-    } finally {
+    }
+    finally {
       errorSpy.mockRestore()
     }
   })

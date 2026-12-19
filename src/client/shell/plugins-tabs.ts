@@ -1,3 +1,4 @@
+import type { PluginEntry } from './plugins-shared.ts'
 /**
  * The built-in catalog of TAB-registration plugins (sidebar pages),
  * shown in the "add tab plugin" modal (Side card settings → 侧边栏内容 grid
@@ -9,7 +10,6 @@
  * integrity is guarded by `tests/plugin-list.spec.ts`.
  */
 import { t } from '../locales/index.ts'
-import type { PluginEntry } from './plugins-shared.ts'
 
 /** Tab-registration plugins (alphabetical order). */
 export const builtinTabPlugins: readonly PluginEntry[] = [
@@ -146,7 +146,7 @@ export const builtinTabPlugins: readonly PluginEntry[] = [
     // is present (optional peer), standalone floating window otherwise.
     // GitHub-sourced with committed lib/ — the pinned github: tag installs
     // without a local build.
-    install: "cd ~/.dsh && dsh plugin --profile web add dsh-better-sidebar && dsh plugin --profile web add '@dsh-external/dsh-file-trace@github:lhh010/dsh-file-trace#v0.3.24'",
+    install: 'cd ~/.dsh && dsh plugin --profile web add dsh-better-sidebar && dsh plugin --profile web add \'@dsh-external/dsh-file-trace@github:lhh010/dsh-file-trace#v0.3.24\'',
   },
   {
     id: 'dsh-tylina',

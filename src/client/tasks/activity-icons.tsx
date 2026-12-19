@@ -14,6 +14,7 @@
  * the theme contract stays intact).
  */
 import type { ReactNode } from 'react'
+import type { ProcessActivity } from '../../shared/process-activity.ts'
 import {
   IconCodeOutlineRegular,
   IconEditOutlineRegular,
@@ -26,7 +27,6 @@ import {
   IconThinkOutlineRegular,
   IconUsersOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { ProcessActivity } from '../../shared/process-activity.ts'
 
 /** One glyph renderer (host icon components accept a pixel size). */
 type Glyph = (size: number) => ReactNode
@@ -56,6 +56,7 @@ const ACTIVITY_GLYPHS: Record<ProcessActivity, Glyph> = {
  *   live line prints in that case).
  */
 export function activityGlyph(kind: ProcessActivity | undefined): Glyph {
-  if (kind === undefined) return size => <IconThinkOutlineRegular size={size} />
+  if (kind === undefined)
+    return size => <IconThinkOutlineRegular size={size} />
   return ACTIVITY_GLYPHS[kind]
 }

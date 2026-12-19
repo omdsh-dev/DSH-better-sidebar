@@ -19,8 +19,8 @@
  * the host owns all of that; this module only moves bytes and reports state.
  */
 import { call } from '../shell/api.ts'
-import { invalidateClueRequests } from './request-cache.ts'
 import { hostRouteUrl } from '../shell/host-route-url.ts'
+import { invalidateClueRequests } from './request-cache.ts'
 
 /** The two archive modes (mirrors the S7 protocol; no node import). */
 export type CluepackMode = 'snapshot' | 'references'
@@ -40,9 +40,9 @@ export interface ShareExportPreview {
   readonly mode: CluepackMode
   readonly fileName: string
   readonly items: readonly ShareExportItemPreview[]
-  readonly packs: readonly { readonly packId: string; readonly name: string; readonly members: number }[]
+  readonly packs: readonly { readonly packId: string, readonly name: string, readonly members: number }[]
   readonly warnings: readonly string[]
-  readonly totals: { readonly clues: number; readonly packs: number; readonly sources: number }
+  readonly totals: { readonly clues: number, readonly packs: number, readonly sources: number }
 }
 
 /** One portable-reference row of the export confirmation. */
@@ -51,7 +51,7 @@ export interface ShareExportSharedItem {
   readonly title: string
   readonly sourceId: string
   readonly typeId: string
-  readonly portable: { readonly portable: boolean; readonly reason?: string }
+  readonly portable: { readonly portable: boolean, readonly reason?: string }
   readonly unresolved?: string
   readonly snapshotMode: boolean
 }
@@ -83,7 +83,7 @@ export interface ShareImportPreview {
   readonly mode: CluepackMode
   readonly exportedAt: string
   readonly packNames: readonly string[]
-  readonly packs: readonly { readonly key: string; readonly name: string; readonly members: number }[]
+  readonly packs: readonly { readonly key: string, readonly name: string, readonly members: number }[]
   readonly items: readonly ShareImportItemPreview[]
   readonly missingSources: readonly string[]
   readonly snapshotCount: number
@@ -95,9 +95,9 @@ export interface ShareImportPreview {
 export interface ShareImportResult {
   readonly workspaceId: string
   readonly mode: CluepackMode
-  readonly clues: readonly { readonly clueId: string; readonly title: string; readonly unresolved: boolean }[]
-  readonly packs: readonly { readonly packId: string; readonly name: string; readonly members: number }[]
-  readonly snapshots: readonly { readonly snapshotId: string; readonly clueKey: string }[]
+  readonly clues: readonly { readonly clueId: string, readonly title: string, readonly unresolved: boolean }[]
+  readonly packs: readonly { readonly packId: string, readonly name: string, readonly members: number }[]
+  readonly snapshots: readonly { readonly snapshotId: string, readonly clueKey: string }[]
   readonly complete: boolean
   readonly partial: boolean
   readonly cancelled: boolean
@@ -141,11 +141,14 @@ async function rawJson<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(hostRouteUrl(path.slice(1)).href, init)
-  } catch (error) {
-    throw new ShareClientError('network', error instanceof Error ? error.message : String(error))
+  }
+  catch (error) {
+    throw new ShareClientError('network', error instanceof Error
+      ? error.message
+      : String(error))
   }
   const parsed = await response.json().catch(() => null) as
-    | { ok?: boolean; value?: unknown; error?: { code?: string; message?: string } }
+    | { ok?: boolean, value?: unknown, error?: { code?: string, message?: string } }
     | null
   if (!response.ok || parsed === null || parsed.ok !== true || parsed.value === undefined) {
     throw new ShareClientError(
@@ -171,22 +174,27 @@ function pollProgress(
   onProgress: ((progress: ShareProgress) => void) | undefined,
   isDone: () => boolean,
 ): () => void {
-  if (onProgress === undefined) return () => undefined
+  if (onProgress === undefined)
+    return () => undefined
   let stopped = false
   let timer: number | undefined
   const tick = (): void => {
-    if (stopped || isDone()) return
+    if (stopped || isDone())
+      return
     void call<ShareProgress | null>(method, payload).then((progress) => {
-      if (stopped || progress === null) return
+      if (stopped || progress === null)
+        return
       onProgress(progress)
     }).catch(() => { /* progress is observability only */ }).finally(() => {
-      if (!stopped && !isDone()) timer = window.setTimeout(tick, 500)
+      if (!stopped && !isDone())
+        timer = window.setTimeout(tick, 500)
     })
   }
   tick()
   return () => {
     stopped = true
-    if (timer !== undefined) window.clearTimeout(timer)
+    if (timer !== undefined)
+      window.clearTimeout(timer)
   }
 }
 
@@ -220,12 +228,14 @@ export function inspectShareExport(input: {
 
 /** The download name of a `content-disposition` header (best effort). */
 function fileNameOf(disposition: string | null, fallback: string): string {
-  if (disposition === null) return fallback
+  if (disposition === null)
+    return fallback
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
   if (encoded?.[1] !== undefined) {
     try {
       return decodeURIComponent(encoded[1])
-    } catch {
+    }
+    catch {
       return fallback
     }
   }
@@ -257,11 +267,13 @@ export async function exportShareArchive(input: {
         packIds: [...input.packIds],
         exportId,
       }),
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
+      ...(input.signal === undefined
+        ? {}
+        : { signal: input.signal }),
     })
     if (!response.ok) {
       const parsed = await response.json().catch(() => null) as
-        | { error?: { code?: string; message?: string } }
+        | { error?: { code?: string, message?: string } }
         | null
       throw new ShareClientError(
         parsed?.error?.code ?? 'http',
@@ -275,11 +287,17 @@ export async function exportShareArchive(input: {
       complete: response.headers.get('x-cluepack-complete') !== 'false',
       issues: Number(response.headers.get('x-cluepack-issues') ?? '0') || 0,
     }
-  } catch (error) {
-    if (error instanceof ShareClientError) throw error
-    if ((error as { name?: string } | undefined)?.name === 'AbortError') throw error
-    throw new ShareClientError('network', error instanceof Error ? error.message : String(error))
-  } finally {
+  }
+  catch (error) {
+    if (error instanceof ShareClientError)
+      throw error
+    if ((error as { name?: string } | undefined)?.name === 'AbortError')
+      throw error
+    throw new ShareClientError('network', error instanceof Error
+      ? error.message
+      : String(error))
+  }
+  finally {
     done = true
     stop()
   }
@@ -296,7 +314,8 @@ export function downloadShareArchive(result: ShareExportResult): void {
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
-  } finally {
+  }
+  finally {
     // The click reads the URL synchronously; revoke on the next turn so the
     // download has definitely started.
     window.setTimeout(() => { URL.revokeObjectURL(url) }, 1_000)
@@ -314,7 +333,9 @@ export function previewShareImport(input: {
     method: 'POST',
     headers: { 'content-type': 'application/octet-stream' },
     body: input.bytes as unknown as BodyInit,
-    ...(input.signal === undefined ? {} : { signal: input.signal }),
+    ...(input.signal === undefined
+      ? {}
+      : { signal: input.signal }),
   })
 }
 
@@ -337,9 +358,12 @@ export async function importShareArchive(input: {
       method: 'POST',
       headers: { 'content-type': 'application/octet-stream' },
       body: input.bytes as unknown as BodyInit,
-      ...(input.signal === undefined ? {} : { signal: input.signal }),
+      ...(input.signal === undefined
+        ? {}
+        : { signal: input.signal }),
     })
-  } finally {
+  }
+  finally {
     done = true
     stop()
     // An import adds clues, packs, snapshots and bindings for THIS workspace;

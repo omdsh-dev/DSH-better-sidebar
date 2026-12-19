@@ -1,3 +1,5 @@
+import type { SessionId, SessionStore as SessionStoreInterface } from '@deepseek-ai/dsh-session'
+import type { SessionDataService } from '@deepseek-ai/dsh-session-data'
 /**
  * One detached session for route specs (the retired `ctx.sessions.create()`
  * without storage).
@@ -12,11 +14,11 @@ import { randomUUID } from 'node:crypto'
 import {
   buildSessionHeader,
   checkSessionLog,
+
   SessionLogOffset,
-  type SessionId,
-  type SessionStore as SessionStoreInterface,
+
 } from '@deepseek-ai/dsh-session'
-import { ArraySessionData, type SessionDataService } from '@deepseek-ai/dsh-session-data'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { Session } from '@deepseek-ai/dsh-session-store'
 
 export { Session }
@@ -28,9 +30,9 @@ const DETACHED_DATA_SERVICE = {
 
 /** The slice of the store service that constructs, enters and announces one session. */
 interface PreparedStore {
-  prepare(data: ArraySessionData, options: { mode: 'create' | 'restore' }): Session
-  enter(session: Session): () => void
-  announce(session: Session): void
+  prepare: (data: ArraySessionData, options: { mode: 'create' | 'restore' }) => Session
+  enter: (session: Session) => () => void
+  announce: (session: Session) => void
 }
 
 /**

@@ -42,9 +42,9 @@ export interface HtmlRouteRef {
 }
 
 /** Decode outcome: the reference, or a client-error description. */
-export type HtmlDecodeResult =
-  | { ok: true; ref: HtmlRouteRef }
-  | { ok: false; status: 400 | 404; message: string }
+export type HtmlDecodeResult
+  = | { ok: true, ref: HtmlRouteRef }
+    | { ok: false, status: 400 | 404, message: string }
 
 /** The route prefix both encoders/decoders agree on. */
 export const HTML_ROUTE_PREFIX = '/sidebar/html/'
@@ -74,7 +74,8 @@ export function decodeHtmlUrl(pathname: string): HtmlDecodeResult {
   let segments: string[]
   try {
     segments = rest.split('/').map(segment => decodeURIComponent(segment))
-  } catch {
+  }
+  catch {
     return { ok: false, status: 400, message: 'malformed URL encoding' }
   }
   const [sessionId, ...pathSegments] = segments
@@ -86,8 +87,10 @@ export function decodeHtmlUrl(pathname: string): HtmlDecodeResult {
   // segments everywhere else, so an empty segment can only be the marker or
   // a malformed URL — both handled here.
   const unc = pathSegments[0] === ''
-  const tail = unc ? pathSegments.slice(1) : pathSegments
-  if (tail.length === 0 || tail.some(segment => segment === '')) {
+  const tail = unc
+    ? pathSegments.slice(1)
+    : pathSegments
+  if (tail.length === 0 || tail.includes('')) {
     return { ok: false, status: 400, message: 'sessionId and file path are required' }
   }
   let path: string
@@ -95,20 +98,26 @@ export function decodeHtmlUrl(pathname: string): HtmlDecodeResult {
     // Rebuild the platform-neutral forward-slash form `//server/share/...`;
     // requireAbsolute() resolves it to the platform's own UNC/POSIX spelling.
     path = `//${tail.join('/')}`
-  } else if (tail[0] === '~') {
+  }
+  else if (tail[0] === '~') {
     // A home-relative path ('~/notes/x.html', #713): keep it VERBATIM. Adding
     // the leading slash would produce the absolute '/~/notes/...' and the
     // route's shared resolver would never expand the '~' against the home.
     path = tail.join('/')
-  } else if (/^[A-Za-z]:$/.test(tail[0] ?? '')) {
+  }
+  else if (/^[A-Z]:$/i.test(tail[0] ?? '')) {
     // A Windows drive segment ('D:') is the FIRST path segment of an encoded
     // drive path. Rejoining it with a leading slash would yield '/D:/work/...'
     // which node's path.resolve() mangles into 'D:\D:\work\...' on Windows —
     // the route would then fail to resolve the intended drive path.
     // Keep the drive form slash-free so requireAbsolute() resolves it verbatim.
     path = tail.join('/')
-  } else {
+  }
+  else {
     path = `/${tail.join('/')}`
   }
-  return { ok: true, ref: { sessionId, path } }
+  return {
+    ok: true,
+    ref: { sessionId, path },
+  }
 }

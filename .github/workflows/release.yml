@@ -38,7 +38,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write  # mint the OIDC token npm Trusted Publishing exchanges
+  id-token: write # mint the OIDC token npm Trusted Publishing exchanges
 
 concurrency:
   group: npm-release

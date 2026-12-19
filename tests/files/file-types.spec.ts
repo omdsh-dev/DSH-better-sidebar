@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { LanguageSupport } from '@codemirror/language'
+import { describe, expect, it } from 'vitest'
 import { extOf, languageForPath, languageKeyForExt, supportedLanguageKeys } from '../../src/client/editor/lang.ts'
 
 describe('editor language mapping', () => {
@@ -74,31 +74,91 @@ describe('editor language mapping', () => {
   // ④每个已映射扩展都能构造出语言（「factory 构造期抛错」在此暴露）。
   it('every mapped extension resolves without throwing and no language key is unreachable', () => {
     const pairs: Array<[string, string]> = [
-      ['js', 'js'], ['mjs', 'js'], ['cjs', 'js'], ['jsx', 'jsx'],
-      ['ts', 'ts'], ['mts', 'ts'], ['cts', 'ts'], ['tsx', 'tsx'],
-      ['json', 'json'], ['jsonc', 'json'], ['md', 'md'], ['markdown', 'md'], ['mdx', 'md'],
+      ['js', 'js'],
+      ['mjs', 'js'],
+      ['cjs', 'js'],
+      ['jsx', 'jsx'],
+      ['ts', 'ts'],
+      ['mts', 'ts'],
+      ['cts', 'ts'],
+      ['tsx', 'tsx'],
+      ['json', 'json'],
+      ['jsonc', 'json'],
+      ['md', 'md'],
+      ['markdown', 'md'],
+      ['mdx', 'md'],
       // Newline-delimited JSON has its own per-line language (a `json()` mapping
       // would report every record after the first as a parse error).
-      ['jsonl', 'jsonl'], ['ndjson', 'jsonl'],
-      ['py', 'python'], ['pyw', 'python'], ['html', 'html'], ['htm', 'html'],
-      ['css', 'css'], ['xml', 'xml'], ['xsl', 'xml'], ['yaml', 'yaml'],
-      ['yml', 'yaml'], ['sql', 'sql'], ['java', 'java'], ['cs', 'csharp'],
-      ['kt', 'kotlin'], ['kts', 'kotlin'], ['swift', 'swift'],
-      ['c', 'c'], ['h', 'c'], ['cc', 'cpp'], ['cpp', 'cpp'], ['cxx', 'cpp'],
-      ['hpp', 'cpp'], ['hh', 'cpp'], ['hxx', 'cpp'], ['rs', 'rust'],
-      ['go', 'go'], ['php', 'php'], ['sh', 'shell'], ['bash', 'shell'],
-      ['zsh', 'shell'], ['toml', 'toml'], ['nginx', 'nginx'], ['conf', 'nginx'],
-      ['dockerfile', 'dockerfile'], ['docker', 'dockerfile'],
-      ['properties', 'properties'], ['env', 'properties'],
-      ['vue', 'vue'], ['scss', 'scss'], ['sass', 'sass'], ['less', 'less'],
-      ['styl', 'stylus'], ['rb', 'ruby'], ['lua', 'lua'], ['pl', 'perl'],
-      ['pm', 'perl'], ['r', 'r'], ['dart', 'dart'], ['scala', 'scala'],
-      ['sc', 'scala'], ['groovy', 'groovy'], ['ps1', 'powershell'],
-      ['psm1', 'powershell'], ['diff', 'diff'], ['patch', 'diff'],
-      ['proto', 'protobuf'], ['cmake', 'cmake'], ['pug', 'pug'], ['tcl', 'tcl'],
-      ['hs', 'haskell'], ['clj', 'clojure'], ['cljs', 'clojure'],
-      ['erl', 'erlang'], ['jl', 'julia'], ['pas', 'pascal'], ['vb', 'vb'],
-      ['vhd', 'vhdl'], ['tex', 'stex'], ['mm', 'objectivecpp'],
+      ['jsonl', 'jsonl'],
+      ['ndjson', 'jsonl'],
+      ['py', 'python'],
+      ['pyw', 'python'],
+      ['html', 'html'],
+      ['htm', 'html'],
+      ['css', 'css'],
+      ['xml', 'xml'],
+      ['xsl', 'xml'],
+      ['yaml', 'yaml'],
+      ['yml', 'yaml'],
+      ['sql', 'sql'],
+      ['java', 'java'],
+      ['cs', 'csharp'],
+      ['kt', 'kotlin'],
+      ['kts', 'kotlin'],
+      ['swift', 'swift'],
+      ['c', 'c'],
+      ['h', 'c'],
+      ['cc', 'cpp'],
+      ['cpp', 'cpp'],
+      ['cxx', 'cpp'],
+      ['hpp', 'cpp'],
+      ['hh', 'cpp'],
+      ['hxx', 'cpp'],
+      ['rs', 'rust'],
+      ['go', 'go'],
+      ['php', 'php'],
+      ['sh', 'shell'],
+      ['bash', 'shell'],
+      ['zsh', 'shell'],
+      ['toml', 'toml'],
+      ['nginx', 'nginx'],
+      ['conf', 'nginx'],
+      ['dockerfile', 'dockerfile'],
+      ['docker', 'dockerfile'],
+      ['properties', 'properties'],
+      ['env', 'properties'],
+      ['vue', 'vue'],
+      ['scss', 'scss'],
+      ['sass', 'sass'],
+      ['less', 'less'],
+      ['styl', 'stylus'],
+      ['rb', 'ruby'],
+      ['lua', 'lua'],
+      ['pl', 'perl'],
+      ['pm', 'perl'],
+      ['r', 'r'],
+      ['dart', 'dart'],
+      ['scala', 'scala'],
+      ['sc', 'scala'],
+      ['groovy', 'groovy'],
+      ['ps1', 'powershell'],
+      ['psm1', 'powershell'],
+      ['diff', 'diff'],
+      ['patch', 'diff'],
+      ['proto', 'protobuf'],
+      ['cmake', 'cmake'],
+      ['pug', 'pug'],
+      ['tcl', 'tcl'],
+      ['hs', 'haskell'],
+      ['clj', 'clojure'],
+      ['cljs', 'clojure'],
+      ['erl', 'erlang'],
+      ['jl', 'julia'],
+      ['pas', 'pascal'],
+      ['vb', 'vb'],
+      ['vhd', 'vhdl'],
+      ['tex', 'stex'],
+      ['mm', 'objectivecpp'],
     ]
     const mappedKeys = new Set(pairs.map(([, key]) => key))
     const supported = supportedLanguageKeys()
@@ -108,7 +168,9 @@ describe('editor language mapping', () => {
     const source = readFileSync(new URL('../../src/client/editor/lang.ts', import.meta.url), 'utf8')
     const switchExts = new Set<string>()
     for (const match of source.matchAll(/case\s+'([a-z0-9]+)'/g)) switchExts.add(match[1]!)
-    expect([...switchExts].sort()).toEqual([...pairs.map(([ext]) => ext)].sort())
+    expect([...switchExts].sort()).toEqual([
+      ...pairs.map(([ext]) => ext),
+    ].sort())
     // 每个 ext 的 key 逐条断言 + 都能构造出语言。
     for (const [ext, key] of pairs) {
       expect(languageKeyForExt(ext), ext).toBe(key)
@@ -134,7 +196,12 @@ describe('editor language mapping', () => {
     )
     const names = new Set<string>()
     let hasError = false
-    tree.iterate({ enter: (node) => { if (node.type.isError) hasError = true; names.add(node.name) } })
+    tree.iterate({
+      enter: (node) => {
+        if (node.type.isError)
+          hasError = true; names.add(node.name)
+      },
+    })
     expect(hasError).toBe(false)
     expect(names.has('Script')).toBe(true)
     expect(names.has('StyleSheet')).toBe(true)
@@ -149,7 +216,12 @@ describe('editor language mapping', () => {
     const tree = lang.language.parser.parse('<style lang="scss">$c: red; .a { color: $c }</style>')
     const names = new Set<string>()
     let hasError = false
-    tree.iterate({ enter: (node) => { if (node.type.isError) hasError = true; names.add(node.name) } })
+    tree.iterate({
+      enter: (node) => {
+        if (node.type.isError)
+          hasError = true; names.add(node.name)
+      },
+    })
     expect(hasError).toBe(false)
     // 两条正向鉴别：无 StyleSheet = CSS parser 未接管；无 StyleText =
     // 内容确有 parser 接管（删掉 scss 条目时内容会退化回纯文本 StyleText）。

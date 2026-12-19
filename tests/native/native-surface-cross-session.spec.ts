@@ -15,7 +15,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
-import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
 
 describe('createNativeSurface cross-session opens', () => {
   /** Mount a surface over a recording controller + a switchable session list. */
@@ -66,7 +66,12 @@ describe('createNativeSurface cross-session opens', () => {
   it('queues a tab open for an off-screen session instead of handing it to openTabIn()', () => {
     const { surface, controller, switchTo } = mount('s1')
 
-    surface.openTab({ sessionId: 's2', kind: 'ego-browser:watch', params: {}, revealIfOpened: true })
+    surface.openTab({
+      sessionId: 's2',
+      kind: 'ego-browser:watch',
+      params: {},
+      revealIfOpened: true,
+    })
 
     expect(controller.openTabIn).not.toHaveBeenCalled()
     expect(controller.openTab).not.toHaveBeenCalled()
@@ -80,7 +85,12 @@ describe('createNativeSurface cross-session opens', () => {
   it('replays a queued tab open exactly once', () => {
     const { surface, controller, switchTo } = mount('s1')
 
-    surface.openTab({ sessionId: 's2', kind: 'files', params: {}, revealIfOpened: true })
+    surface.openTab({
+      sessionId: 's2',
+      kind: 'files',
+      params: {},
+      revealIfOpened: true,
+    })
     switchTo('s2')
     switchTo('s2')
 
@@ -91,7 +101,12 @@ describe('createNativeSurface cross-session opens', () => {
   it('keeps a queued tab open across an unrelated session switch', () => {
     const { surface, controller, switchTo } = mount('s1')
 
-    surface.openTab({ sessionId: 's2', kind: 'files', params: {}, revealIfOpened: false })
+    surface.openTab({
+      sessionId: 's2',
+      kind: 'files',
+      params: {},
+      revealIfOpened: false,
+    })
     switchTo('s3')
     expect(controller.openTab).not.toHaveBeenCalled()
 
@@ -125,7 +140,12 @@ describe('createNativeSurface cross-session opens', () => {
   it('still writes the on-screen session opens immediately', () => {
     const { surface, controller } = mount('s1')
 
-    surface.openTab({ sessionId: 's1', kind: 'browser', params: { url: 'https://example.com' }, revealIfOpened: true })
+    surface.openTab({
+      sessionId: 's1',
+      kind: 'browser',
+      params: { url: 'https://example.com' },
+      revealIfOpened: true,
+    })
     surface.openResource({ sessionId: 's1', address: 'dsh-resource://file/session/s1/a.ts', revealIfOpened: true })
 
     expect(controller.openTab).toHaveBeenCalledWith('browser', {

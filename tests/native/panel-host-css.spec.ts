@@ -67,13 +67,13 @@ describe('panel host layer css', () => {
     // is declared LAST and wins; `vh` stays FIRST as the no-dvh fallback
     // (those engines keep today's #616 fix and simply ignore the `dvh` line).
     expect(hostRule, 'the [data-dsh-panel-host] rule must exist').toBeDefined()
-    const heights = stripComments(hostRule!).match(/(?:^|[;{])\s*height\s*:\s*[^;}]+/g) ?? []
+    const heights = stripComments(hostRule!).match(/(?:^|[;{])\s*height\s*:[^;}]+/g) ?? []
     // Pin the WHOLE list, not the first hit: a later `height` (`auto` /
     // `100%`) would win the cascade and silently restore the collapse, and a
     // dropped `dvh` silently restores the mobile whole-page scroll.
     // Sub-properties (`max-height`, `line-height`) do not match.
     expect(
-      heights.map((declaration) => declaration.replace(/^[;{]\s*/, '').replace(/\s+/g, ' ').trim()),
+      heights.map(declaration => declaration.replace(/^[;{]\s*/, '').replace(/\s+/g, ' ').trim()),
     ).toEqual(['height: 100vh', 'height: 100dvh'])
   })
 
@@ -113,7 +113,9 @@ describe('panel host layer css', () => {
     // DECLARATION BLOCK, not per single-selector rule: a selector list
     // (`.selectionPopup, .other { … initial !important }`) would slip past a
     // simple "class immediately followed by {" pattern.
-    const resets = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    const resets = [
+      ...text.matchAll(/([^{}]+)\{([^{}]*)\}/g),
+    ]
       .filter(([, , body]) => /-webkit-app-region:\s*initial/.test(body ?? ''))
     expect(resets.length, 'the file must declare the app-region opt-out').toBeGreaterThan(0)
     const resetSelectors = resets.map(([, selector]) => selector ?? '').join(',')
@@ -173,7 +175,7 @@ describe('bottom workbench vs host right-panel fullscreen', () => {
   /** 把宿主的 `data-sidebar-right-panel` 搬成 body 标签的唯一搬运工。 */
   const flagModule = readFileSync('src/client/shell/right-panel-fullscreen.ts', 'utf8')
   /** 装它/卸它的那一侧：侧栏外壳。 */
-  const shell = readFileSync('src/client/shell/Sidebar.tsx', 'utf8')
+  const shell = readFileSync('src/client/shell/sidebar.tsx', 'utf8')
 
   it('collapses the workbench while the host right panel is fullscreen', () => {
     expect(fullscreenRule, 'a fullscreen-collapse rule must exist').toBeDefined()
@@ -184,7 +186,7 @@ describe('bottom workbench vs host right-panel fullscreen', () => {
     // 都要重新求值（issue #1365）。标签只镜像当前会话的全屏态。
     expect(stripComments(css)).toContain('body[data-dsh-sidebar-fullscreen] .bottomPanel')
     expect(stripComments(css), 'the :has() form must not come back').not.toContain('body:has(')
-    expect(flagModule).toContain("data-sidebar-right-panel")
+    expect(flagModule).toContain('data-sidebar-right-panel')
     expect(flagModule).toContain('="fullscreen"')
     expect(shell).toContain('installRightPanelFullscreenFlag(() => store.getSnapshot().sessionId)')
     expect(shell).toContain('useEffect(() => { syncRightPanelFullscreen(sessionId) }, [sessionId])')

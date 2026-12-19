@@ -1,3 +1,4 @@
+import type { ClueContentReferenceErrorReason, ClueMentionsCopy } from './mentions.ts'
 /**
  * Localized copy handed to the S4/S5 client halves (S9 wiring).
  *
@@ -8,7 +9,6 @@
  * locale contract be tested without mounting the whole client plugin.
  */
 import type { FeishuClientLabels } from './sources/feishu/labels.ts'
-import type { ClueContentReferenceErrorReason, ClueMentionsCopy } from './mentions.ts'
 import { t } from '../locales/index.ts'
 
 /** A key of the sidebar dictionary. */
@@ -21,7 +21,7 @@ type MentionsCopyWithStale = Partial<ClueMentionsCopy> & {
 
 /** The content-reference error copy per stable reason code. */
 const REFERENCE_ERROR_KEYS: Readonly<Record<ClueContentReferenceErrorReason, CopyKey>> = {
-  malformed: 'clueMentionsRefMalformed',
+  'malformed': 'clueMentionsRefMalformed',
   'unknown-kind': 'clueMentionsRefUnknownKind',
   'unserializable-id': 'clueMentionsRefUnserializableId',
   'missing-workspace': 'clueMentionsRefMissingWorkspace',
@@ -105,17 +105,27 @@ export function clueMentionsCopy(): MentionsCopyWithStale {
     clueInsertStale: () => t('clueInsertStale'),
     packInsertFailed: () => t('cluePackInsertFailed'),
     contentFailure: (what, _category, detail) =>
-      t('clueMentionsContentFailure', { what, detail: detail === '' ? '' : `: ${detail}` }),
+      t('clueMentionsContentFailure', {
+        what,
+        detail: detail === ''
+          ? ''
+          : `: ${detail}`,
+      }),
     contentLimit: (size, max) => t('clueMentionsContentLimit', { size, max }),
     contentReferenceError: reason => t(REFERENCE_ERROR_KEYS[reason]),
     contentMissing: (kind, token) => t('clueMentionsContentMissing', {
-      kind: kind === 'clue' ? t('clueHelpClueLabel') : t('clueHelpPackLabel'),
+      kind: kind === 'clue'
+        ? t('clueHelpClueLabel')
+        : t('clueHelpPackLabel'),
       token,
     }),
     packMemberLimit: (token, count, max) => t('clueMentionsPackMemberLimit', { token, count, max }),
     packMemberMissing: (token, memberId) => t('clueMentionsPackMemberMissing', { token, memberId }),
     packMemberNotTokenSafe: token => t('clueMentionsPackMemberNotTokenSafe', { token }),
-    partialRead: (token, nextOffset) => t('clueMentionsPartialRead', { token, next: String(nextOffset) }),
+    partialRead: (token, nextOffset) => t('clueMentionsPartialRead', {
+      token,
+      next: String(nextOffset),
+    }),
   }
 }
 

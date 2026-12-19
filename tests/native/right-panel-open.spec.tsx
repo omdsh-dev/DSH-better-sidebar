@@ -1,8 +1,11 @@
+import type { ReactElement, ReactNode } from 'react'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * 宿主右侧面板展开态的共享轮询器（v0.25 稳态开销治理）。
  *
  * 早先每个 `useRightPanelOpen()` 消费者各建一条 500ms 的表、各做两趟全文档
- * `querySelectorAll`（本插件里有两个消费者：`Sidebar.tsx` 的会话头入口与
+ * `querySelectorAll`（本插件里有两个消费者：`sidebar.tsx` 的会话头入口与
  * `dock-fallback.tsx` 的空白会话入口）。这里钉住四件事：
  * 1. 两个消费者只建**一条**表；
  * 2. 页面隐藏时表**根本不存在**（不是 tick 进来再早退）、也不读布局，回到可见补读一次；
@@ -11,11 +14,9 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
-import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
 import { useRightPanelOpen } from '../../src/client/shell/right-panel-open.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+import '../browser-globals.ts'
 
 setupReactAct()
 
@@ -38,14 +39,15 @@ const cleanups: Array<() => void> = []
 function once(fn: () => void): () => void {
   let done = false
   return () => {
-    if (done) return
+    if (done)
+      return
     done = true
     fn()
   }
 }
 
 /** 挂载并登记清理；返回容器与幂等卸载。 */
-function mount(node: ReactNode): { container: HTMLDivElement; unmount: () => void } {
+function mount(node: ReactNode): { container: HTMLDivElement, unmount: () => void } {
   const view = renderRoot(node)
   const unmount = once(view.unmount)
   mounted.push(unmount)
@@ -54,13 +56,18 @@ function mount(node: ReactNode): { container: HTMLDivElement; unmount: () => voi
 
 /** 触发所有还活着的表（在 act 里调）。 */
 function runIntervals(): void {
-  for (const fn of [...intervals.values()]) fn()
+  for (const fn of [
+    ...intervals.values(),
+  ]) fn()
 }
 
 /** 一个真实消费者：把 hook 的答案渲染到 DOM 上。 */
 function Consumer({ label }: { label: string }): ReactElement {
   const open = useRightPanelOpen()
-  return createElement('span', { 'data-consumer': label, 'data-open': String(open) }, label)
+  return createElement('span', {
+    'data-consumer': label,
+    'data-open': String(open),
+  }, label)
 }
 
 function openOf(container: HTMLElement, label: string): string | null {
@@ -75,7 +82,14 @@ function openOf(container: HTMLElement, label: string): string | null {
 function hostRect(): DOMRect {
   layoutReads += 1
   return {
-    x: 2000, y: 10, left: 2000, top: 10, width: 28, height: 28, right: 2028, bottom: 38,
+    x: 2000,
+    y: 10,
+    left: 2000,
+    top: 10,
+    width: 28,
+    height: 28,
+    right: 2028,
+    bottom: 38,
     toJSON: () => ({}),
   } as DOMRect
 }
@@ -91,7 +105,10 @@ function appendExpandedToggle(): void {
 
 /** 隐藏/恢复页面：实现读 `document.visibilityState`。 */
 function setPageHidden(hidden: boolean): void {
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  })
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
     get: () => (hidden ? 'hidden' : 'visible'),
@@ -139,10 +156,7 @@ describe('useRightPanelOpen（共享 poller）', () => {
 
   it('creates exactly one interval for two mounted consumers', () => {
     appendExpandedToggle()
-    const view = mount(createElement('div', null,
-      createElement(Consumer, { label: 'header' }),
-      createElement(Consumer, { label: 'dock' }),
-    ))
+    const view = mount(createElement('div', null, createElement(Consumer, { label: 'header' }), createElement(Consumer, { label: 'dock' })))
     expect(intervals.size, '两个消费者共享一条表').toBe(1)
     // 起表时立刻读一次：两个消费者在首帧就拿到真答案（不是等 500ms 后才对）。
     expect(openOf(view.container, 'header')).toBe('true')

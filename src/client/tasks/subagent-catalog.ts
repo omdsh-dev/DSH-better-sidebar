@@ -38,7 +38,7 @@ import type { SidebarChildLiveView } from '../../shared/context-types.ts'
 export interface SubagentCatalogView {
   entries: readonly SidebarSubagentCatalogEntry[]
   state: 'loading' | 'ready' | 'error'
-  error: { code?: string; message?: string } | null
+  error: { code?: string, message?: string } | null
 }
 
 /**
@@ -62,7 +62,9 @@ export function subagentCatalogs(
     views[sessionId] = {
       entries: entries ?? [],
       state: snapshot.state === 'idle'
-        ? entries === undefined ? 'loading' : 'ready'
+        ? entries === undefined
+          ? 'loading'
+          : 'ready'
         : snapshot.state,
       error: snapshot.error ?? null,
     }

@@ -41,7 +41,8 @@ export function edgePath(segment: Pick<GraphSegment, 'fromLane' | 'toLane' | 'fr
   const x2 = laneX(segment.toLane)
   const y1 = segment.fromY * rowHeight
   const y2 = segment.toY * rowHeight
-  if (x1 === x2 || y1 === y2) return `M ${x1} ${y1} L ${x2} ${y2}`
+  if (x1 === x2 || y1 === y2)
+    return `M ${x1} ${y1} L ${x2} ${y2}`
   const dx = Math.sign(x2 - x1)
   const dy = Math.sign(y2 - y1)
   const r = Math.min(CORNER_RADIUS, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2)
@@ -62,7 +63,6 @@ export function edgePath(segment: Pick<GraphSegment, 'fromLane' | 'toLane' | 'fr
   return `M ${x1} ${y1} L ${x1} ${ym - dy * r} Q ${x1} ${ym} ${x1 + dx * r} ${ym} L ${x2 - dx * r} ${ym} Q ${x2} ${ym} ${x2} ${ym + dy * r} L ${x2} ${y2}`
 }
 
-
 /** Coordinates are lane indices horizontally and fractions of one row vertically. */
 export interface GraphSegment {
   readonly fromLane: number
@@ -70,12 +70,14 @@ export interface GraphSegment {
   readonly fromY: 0 | 0.5
   readonly toY: 0.5 | 1
   readonly colorIndex: number
-  /** True when this edge joins a line another child already claimed (a branch
+  /**
+   * True when this edge joins a line another child already claimed (a branch
    *  line ENDING at its fork point). A join stub wears the ENDING line's
    *  colour — the node's own — while the surviving line keeps its colour; the
    *  reverse convention would paint the first stretch of every fork in the
    *  colour of the line it joins. An edge that OPENS a parent's new line wears
-   *  that new line's colour instead. */
+   *  that new line's colour instead.
+   */
   readonly join: boolean
   /** The ancestor this line is travelling towards; not necessarily in this page. */
   readonly targetHash: string
@@ -124,12 +126,14 @@ export function layoutGraph(nodes: readonly GraphNode[]): GraphLayoutRow[] {
   for (const node of nodes) {
     // One forward scan per row, even for an octopus with many new parents.
     let freeCursor = 0
-    /** The next free lane, never the lane this row's node sits on: the node's
+    /**
+     * The next free lane, never the lane this row's node sits on: the node's
      *  consumed lane LOOKS free, but the row still draws strokes there (the
      *  node's own outgoing edges and its dot), so handing it to a new line
      *  would paint that line's colour over the node's line — the reported
      *  "there is still a green stretch on the red main line". `-1` means no
-     *  exclusion (the node has not picked its lane yet). */
+     *  exclusion (the node has not picked its lane yet).
+     */
     const freeLane = (exclude: number) => {
       while (lanes[freeCursor] !== undefined || freeCursor === exclude) freeCursor++
       return freeCursor++
@@ -141,12 +145,15 @@ export function layoutGraph(nodes: readonly GraphNode[]): GraphLayoutRow[] {
     let laneCount = Math.max(lanes.length, lane + 1)
 
     for (const reservation of lanes) {
-      if (!reservation) continue
+      if (!reservation)
+        continue
       segments.push({
         fromLane: reservation.lane,
         toLane: reservation.lane,
         fromY: 0,
-        toY: reservation === incoming ? 0.5 : 1,
+        toY: reservation === incoming
+          ? 0.5
+          : 1,
         colorIndex: reservation.colorIndex,
         join: false,
         targetHash: reservation.hash,
@@ -164,11 +171,15 @@ export function layoutGraph(nodes: readonly GraphNode[]): GraphLayoutRow[] {
       const opening = reservation === undefined
       if (!reservation) {
         // The consumed node's lane is available even if freeCursor passed it.
-        const parentLane = firstParent ? lane : freeLane(lane)
+        const parentLane = firstParent
+          ? lane
+          : freeLane(lane)
         reservation = {
           hash,
           lane: parentLane,
-          colorIndex: firstParent ? colorIndex : nextColor++,
+          colorIndex: firstParent
+            ? colorIndex
+            : nextColor++,
         }
         lanes[parentLane] = reservation
         targets.set(hash, reservation)
@@ -189,7 +200,13 @@ export function layoutGraph(nodes: readonly GraphNode[]): GraphLayoutRow[] {
       firstParent = false
     }
 
-    rows.push({ hashFull: node.hashFull, lane, colorIndex, laneCount, segments })
+    rows.push({
+      hashFull: node.hashFull,
+      lane,
+      colorIndex,
+      laneCount,
+      segments,
+    })
     while (lanes.length && lanes[lanes.length - 1] === undefined) lanes.pop()
   }
   return rows

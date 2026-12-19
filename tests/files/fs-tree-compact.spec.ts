@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * fs-tree compact marking: a directory row whose contents are EXACTLY one
  * real directory child gets `compact` so the explorer can fold singleton
@@ -6,9 +9,6 @@
  * otherwise fold forever).
  */
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -18,9 +18,11 @@ const canSymlink = (() => {
   try {
     symlinkSync('target', join(dir, 'link'))
     return true
-  } catch {
+  }
+  catch {
     return false
-  } finally {
+  }
+  finally {
     removeTree(dir)
   }
 })()
@@ -55,7 +57,8 @@ describe('fs-tree compact marking', () => {
       // The chain ends where the level stops being a dir singleton.
       const levelC = await listDirectory(join(dir, 'a', 'b', 'c'))
       expect(levelC.entries.find(entry => entry.name === 'leaf.txt')?.compact).toBeUndefined()
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -73,7 +76,8 @@ describe('fs-tree compact marking', () => {
       // File rows never carry the mark.
       const mixed = await listDirectory(join(dir, 'mixed'))
       expect(mixed.entries.find(entry => entry.name === 'note.txt')?.compact).toBeUndefined()
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -87,7 +91,8 @@ describe('fs-tree compact marking', () => {
       const listing = await listDirectory(join(dir, 'wrapper'))
       expect(listing.entries.find(entry => entry.name === 'link')).toMatchObject({ isDir: true, isSymlink: true })
       expect(listing.entries.find(entry => entry.name === 'link')?.compact).toBeUndefined()
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -121,7 +126,8 @@ describe('fs-tree compact marking', () => {
       // Hidden rows themselves still list (dimmed) and never carry the mark.
       const chain = await listDirectory(join(dir, 'chain'))
       expect(chain.entries.find(entry => entry.name === '.DS_Store')).toMatchObject({ isDir: false, hidden: true })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })

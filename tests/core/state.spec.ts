@@ -1,11 +1,30 @@
+import type { SidebarState, SidebarTab, SplitNode } from '../../src/client/shell/state.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  activateTab, allLeaves, ancestorDirs, BOTTOM_DEFAULT, BOTTOM_MIN, closeTab, CONVERSATION_MIN, createSidebarStore,
-  insertLeafAt, makeDefaultState, moveTab, moveTabToEdge, openDiffTab,
-  openTabInBottomPane, patchTab, resizeSplit,
-  resizeSplitIn, revealPaths, sanitizeState, setBottomHeight,
-  splitPane, tabOpenIn, toggleBottomPanel, toggleExpanded,
-  type SidebarState, type SidebarTab, type SplitNode,
+  activateTab,
+  allLeaves,
+  ancestorDirs,
+  BOTTOM_DEFAULT,
+  BOTTOM_MIN,
+  closeTab,
+  CONVERSATION_MIN,
+  createSidebarStore,
+  insertLeafAt,
+  makeDefaultState,
+  moveTab,
+  moveTabToEdge,
+  openDiffTab,
+  openTabInBottomPane,
+  patchTab,
+  resizeSplit,
+  resizeSplitIn,
+  revealPaths,
+  sanitizeState,
+  setBottomHeight,
+  splitPane,
+  tabOpenIn,
+  toggleBottomPanel,
+  toggleExpanded,
 } from '../../src/client/shell/state.ts'
 
 describe('sidebar state', () => {
@@ -20,13 +39,25 @@ describe('sidebar state', () => {
         kind: 'leaf',
         id: 'pane:1',
         active: 'ex-bottom',
-        tabs: [{ id: 'ex-bottom', type: 'explorer', title: 'Explorer', meta: { treeWidth: 300 } }],
+        tabs: [
+          {
+            id: 'ex-bottom',
+            type: 'explorer',
+            title: 'Explorer',
+            meta: { treeWidth: 300 },
+          },
+        ],
       },
     })
     const tabs = (valid?.bottomSplits as { tabs: SidebarTab[] }).tabs
     expect(tabs).toHaveLength(1)
     // Migrated: editor home tab (no path), tree pinned open, prior meta kept.
-    expect(tabs[0]).toMatchObject({ id: 'ex-bottom', type: 'editor', title: 'Files', meta: { treeOpen: true, treeWidth: 300 } })
+    expect(tabs[0]).toMatchObject({
+      id: 'ex-bottom',
+      type: 'editor',
+      title: 'Files',
+      meta: { treeOpen: true, treeWidth: 300 },
+    })
     expect(tabs[0]!.path).toBeUndefined()
   })
 
@@ -48,8 +79,18 @@ describe('sidebar state', () => {
 
   it('opens multiple editors with distinct ids (path-level dedupe is the service descriptor\'s job)', () => {
     let s = state()
-    s = openTabInBottomPane(s, { id: 'e1', type: 'editor', title: 'a.ts', path: '/p/a.ts' })
-    const after = openTabInBottomPane(s, { id: 'e2', type: 'editor', title: 'a.ts', path: '/p/a.ts' })
+    s = openTabInBottomPane(s, {
+      id: 'e1',
+      type: 'editor',
+      title: 'a.ts',
+      path: '/p/a.ts',
+    })
+    const after = openTabInBottomPane(s, {
+      id: 'e2',
+      type: 'editor',
+      title: 'a.ts',
+      path: '/p/a.ts',
+    })
     expect((after.bottomSplits as { tabs: { id: string }[] }).tabs.map(t => t.id)).toEqual(['e1', 'e2'])
   })
 
@@ -64,10 +105,10 @@ describe('sidebar state', () => {
     const s = state()
     const gitTab = { id: 'git', type: 'git' as const, title: 'Git' }
     const withGit = openTabInBottomPane(s, gitTab)
-    const sourcePane = (withGit.bottomSplits as { kind: 'leaf'; id: string }).id
+    const sourcePane = (withGit.bottomSplits as { kind: 'leaf', id: string }).id
     const after = openDiffTab(withGit, sourcePane, diffTab('diff:w:u:src/a.ts'))
     expect(after.bottomSplits.kind).toBe('split')
-    const split = after.bottomSplits as { dir: string; children: { kind: string; tabs?: SidebarTab[]; id: string }[] }
+    const split = after.bottomSplits as { dir: string, children: { kind: string, tabs?: SidebarTab[], id: string }[] }
     expect(split.dir).toBe('col')
     expect(split.children).toHaveLength(2)
     // The source stays on TOP (first child), the diff lands in the new bottom leaf.
@@ -80,12 +121,12 @@ describe('sidebar state', () => {
     const s = state()
     const gitTab = { id: 'git', type: 'git' as const, title: 'Git' }
     const withGit = openTabInBottomPane(s, gitTab)
-    const sourcePane = (withGit.bottomSplits as { kind: 'leaf'; id: string }).id
+    const sourcePane = (withGit.bottomSplits as { kind: 'leaf', id: string }).id
     const first = openDiffTab(withGit, sourcePane, diffTab('diff:w:u:src/a.ts'))
     const second = openDiffTab(first, sourcePane, diffTab('diff:w:u:src/a.ts'))
     // No new panes, no duplicate tabs.
     expect(second.bottomSplits.kind).toBe('split')
-    const split = second.bottomSplits as { children: { kind: string; tabs?: SidebarTab[] }[] }
+    const split = second.bottomSplits as { children: { kind: string, tabs?: SidebarTab[] }[] }
     const allTabs = split.children.flatMap(child => child.tabs ?? [])
     expect(allTabs.filter(tab => tab.type === 'diff')).toHaveLength(1)
   })
@@ -94,12 +135,12 @@ describe('sidebar state', () => {
     const s = state()
     const gitTab = { id: 'git', type: 'git' as const, title: 'Git' }
     const withGit = openTabInBottomPane(s, gitTab)
-    const sourcePane = (withGit.bottomSplits as { kind: 'leaf'; id: string }).id
+    const sourcePane = (withGit.bottomSplits as { kind: 'leaf', id: string }).id
     const first = openDiffTab(withGit, sourcePane, diffTab('diff:w:u:src/a.ts'))
     const second = openDiffTab(first, sourcePane, diffTab('diff:c:abc1234def5678abc1234def5678abc1234def5678'))
     // Still one split: the second diff joins the bottom leaf instead of splitting again.
     expect(second.bottomSplits.kind).toBe('split')
-    const split = second.bottomSplits as { children: { kind: string; tabs?: SidebarTab[] }[] }
+    const split = second.bottomSplits as { children: { kind: string, tabs?: SidebarTab[] }[] }
     const diffLeaves = split.children.filter(child => child.tabs?.some(tab => tab.type === 'diff'))
     expect(diffLeaves).toHaveLength(1)
     expect(diffLeaves[0]!.tabs?.map(tab => tab.id)).toEqual([
@@ -126,7 +167,12 @@ describe('sidebar state', () => {
         active: 'd1',
         tabs: [
           { id: 'explorer-tab', type: 'explorer', title: 'Explorer' },
-          { id: 'd1', type: 'diff', title: 'a.ts', diff: { kind: 'worktree', path: 'src/a.ts', staged: false } },
+          {
+            id: 'd1',
+            type: 'diff',
+            title: 'a.ts',
+            diff: { kind: 'worktree', path: 'src/a.ts', staged: false },
+          },
         ],
       },
     })
@@ -145,7 +191,9 @@ describe('sidebar state', () => {
         kind: 'leaf',
         id: 'pane:1',
         active: 'd1',
-        tabs: [{ id: 'd1', type: 'diff', title: 'a.ts' }],
+        tabs: [
+          { id: 'd1', type: 'diff', title: 'a.ts' },
+        ],
       },
     })
     expect(onlyDiff?.bottomSplits.kind).toBe('leaf')
@@ -163,13 +211,27 @@ describe('sidebar state', () => {
         dir: 'col',
         sizes: [0.5, 0.5],
         children: [
-          { kind: 'leaf', id: 'pane:git', active: 'git', tabs: [{ id: 'git', type: 'git', title: 'Git' }] },
-          { kind: 'leaf', id: 'pane:diff', active: 'd1', tabs: [{ id: 'd1', type: 'diff', title: 'a.ts' }] },
+          {
+            kind: 'leaf',
+            id: 'pane:git',
+            active: 'git',
+            tabs: [
+              { id: 'git', type: 'git', title: 'Git' },
+            ],
+          },
+          {
+            kind: 'leaf',
+            id: 'pane:diff',
+            active: 'd1',
+            tabs: [
+              { id: 'd1', type: 'diff', title: 'a.ts' },
+            ],
+          },
         ],
       },
     })
     expect(valid?.bottomSplits.kind).toBe('leaf')
-    expect((valid?.bottomSplits as { id: string; tabs: SidebarTab[] }).id).toBe('pane:git')
+    expect((valid?.bottomSplits as { id: string, tabs: SidebarTab[] }).id).toBe('pane:git')
     expect(valid?.activePane).toBe('pane:git')
   })
 
@@ -180,7 +242,7 @@ describe('sidebar state', () => {
     // Reopening (e.g. the auto-activation effect) focuses the existing tab.
     const after = openTabInBottomPane(s, { id: 'subagent', type: 'subagent', title: 'Subagents' })
     expect((after.bottomSplits as { tabs: unknown[] }).tabs).toHaveLength(1)
-    const tabs = (after.bottomSplits as { tabs: { type: string; id: string }[] }).tabs
+    const tabs = (after.bottomSplits as { tabs: { type: string, id: string }[] }).tabs
     expect(tabs.filter(tab => tab.type === 'subagent')).toHaveLength(1)
   })
 
@@ -206,8 +268,8 @@ describe('sidebar state', () => {
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
     s = splitPane(s, 'row')
     const split = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
-    const paneA = split.children[0] as { id: string; tabs: { id: string }[] }
-    const paneB = split.children[1] as { id: string; tabs: { id: string }[] }
+    const paneA = split.children[0] as { id: string, tabs: { id: string }[] }
+    const paneB = split.children[1] as { id: string, tabs: { id: string }[] }
     const tabId = paneA.tabs[0]!.id
     // 先给 paneB 一个 tab，然后拖 paneA 的 tab 到 paneB 的 right 边缘。
     s = openTabInBottomPane(s, { id: 't2', type: 'terminal', title: 'T2' })
@@ -226,8 +288,8 @@ describe('sidebar state', () => {
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
     s = splitPane(s, 'col')
     const split = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
-    const paneA = split.children[0] as { id: string; tabs: { id: string }[] }
-    const paneB = split.children[1] as { id: string; tabs: { id: string }[] }
+    const paneA = split.children[0] as { id: string, tabs: { id: string }[] }
+    const paneB = split.children[1] as { id: string, tabs: { id: string }[] }
     const tabId = paneA.tabs[0]!.id
     s = moveTabToEdge(s, paneA.id, tabId, paneB.id, 'center')
     // paneA 空了被移除，树退化为 paneB（含 tab）。
@@ -239,7 +301,7 @@ describe('sidebar state', () => {
     let s = state()
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
     s = openTabInBottomPane(s, { id: 't2', type: 'terminal', title: 'T2' })
-    const leaf = s.bottomSplits as { id: string; tabs: { id: string }[] }
+    const leaf = s.bottomSplits as { id: string, tabs: { id: string }[] }
     const first = leaf.tabs[0]!.id
     s = moveTabToEdge(s, leaf.id, first, leaf.id, 'center')
     const after = s.bottomSplits as { tabs: { id: string }[] }
@@ -258,7 +320,9 @@ describe('sidebar state', () => {
 
     const after = destination === 'center'
       ? moveTabToEdge(s, pane.id, 'draft', pane.id, 'center')
-      : moveTab(s, pane.id, 'draft', pane.id, destination === 'chip' ? 0 : -1)
+      : moveTab(s, pane.id, 'draft', pane.id, destination === 'chip'
+          ? 0
+          : -1)
 
     expect(after.bottomSplits).toEqual(s.bottomSplits)
     expect(after.activePane).toBe(pane.id)
@@ -284,7 +348,7 @@ describe('sidebar state', () => {
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
     s = splitPane(s, 'col')
     const split = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
-    const paneA = split.children[0] as { id: string; tabs: { id: string }[] }
+    const paneA = split.children[0] as { id: string, tabs: { id: string }[] }
     const paneB = split.children[1] as { id: string }
     const tabId = paneA.tabs[0]!.id
     s = moveTab(s, paneA.id, tabId, paneB.id)
@@ -301,7 +365,7 @@ describe('sidebar state', () => {
     let s = state()
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
     s = openTabInBottomPane(s, { id: 't2', type: 'terminal', title: 'T2' })
-    const leaf = s.bottomSplits as { id: string; tabs: { id: string }[] }
+    const leaf = s.bottomSplits as { id: string, tabs: { id: string }[] }
     const first = leaf.tabs[0]!.id
     s = moveTabToEdge(s, leaf.id, first, leaf.id, 'right')
     const leaves = allLeaves(s.bottomSplits)
@@ -318,7 +382,7 @@ describe('sidebar state', () => {
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
     s = splitPane(s, 'col')
     const split = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
-    const paneA = split.children[0] as { id: string; tabs: { id: string }[] }
+    const paneA = split.children[0] as { id: string, tabs: { id: string }[] }
     const paneB = split.children[1] as { id: string }
     // paneA gets a terminal; the git tab moves to paneB; closing the
     // terminal empties paneA, which is removed, promoting paneB.
@@ -335,7 +399,10 @@ describe('sidebar state', () => {
     s = splitPane(s, 'row')
     const split = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
     const id = split.id
-    s = { ...s, bottomSplits: resizeSplit(s.bottomSplits, id, 0, 0.2) }
+    s = {
+      ...s,
+      bottomSplits: resizeSplit(s.bottomSplits, id, 0, 0.2),
+    }
     const after = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
     expect(after.sizes[0]).toBeCloseTo(0.7)
     expect(after.sizes[1]).toBeCloseTo(0.3)
@@ -349,7 +416,7 @@ describe('sidebar state', () => {
     s = toggleExpanded(s, '/p/a')
     expect(s.expanded).toEqual(['/p/b'])
     s = openTabInBottomPane(s, { id: 'git', type: 'git', title: 'Git' })
-    const leaf = s.bottomSplits as { id: string; tabs: { id: string }[]; active: string | null }
+    const leaf = s.bottomSplits as { id: string, tabs: { id: string }[], active: string | null }
     const tabId = leaf.tabs[0]!.id
     const after = activateTab(s, leaf.id, tabId)
     expect((after.bottomSplits as { active: string | null }).active).toBe(tabId)
@@ -361,14 +428,14 @@ describe('sidebar state', () => {
     s = openTabInBottomPane(s, { id: 'browser:1', type: 'browser', title: 'Browser' })
     const browserId = 'browser:1'
     s = patchTab(s, browserId, { path: 'https://example.com/', title: 'example.com' })
-    const tab = (s.bottomSplits as { tabs: { id: string; title: string; path?: string }[] }).tabs.find(t => t.id === browserId)
+    const tab = (s.bottomSplits as { tabs: { id: string, title: string, path?: string }[] }).tabs.find(t => t.id === browserId)
     expect(tab).toMatchObject({ title: 'example.com', path: 'https://example.com/' })
     // A partial patch leaves the other field untouched.
     s = patchTab(s, browserId, { title: 'example.org' })
-    const again = (s.bottomSplits as { tabs: { id: string; title: string; path?: string }[] }).tabs.find(t => t.id === browserId)
+    const again = (s.bottomSplits as { tabs: { id: string, title: string, path?: string }[] }).tabs.find(t => t.id === browserId)
     expect(again).toMatchObject({ title: 'example.org', path: 'https://example.com/' })
     // Other tabs are untouched.
-    const git = (s.bottomSplits as { tabs: { id: string; title: string }[] }).tabs.find(t => t.id === 'git')
+    const git = (s.bottomSplits as { tabs: { id: string, title: string }[] }).tabs.find(t => t.id === 'git')
     expect(git?.title).toBe('Git')
   })
 
@@ -387,7 +454,9 @@ describe('sidebar state', () => {
         kind: 'leaf',
         id: 'pane:1',
         active: null,
-        tabs: [{ id: 't', type: 'explorer', title: 'Explorer' }],
+        tabs: [
+          { id: 't', type: 'explorer', title: 'Explorer' },
+        ],
       },
     }
     // Older persisted states lack the field: they must keep loading.
@@ -407,12 +476,12 @@ describe('sidebar state', () => {
     // Moving the tab to another pane keeps it open.
     s = splitPane(s, 'row')
     const split = s.bottomSplits as Extract<SplitNode, { kind: 'split' }>
-    const paneA = split.children[0] as { id: string; tabs: { id: string }[] }
+    const paneA = split.children[0] as { id: string, tabs: { id: string }[] }
     const paneB = split.children[1] as { id: string }
     s = moveTab(s, paneA.id, 'git', paneB.id)
     expect(tabOpenIn(s, 'git')).toBe(true)
     // Closing it removes it from the whole tree.
-    const target = s.bottomSplits as { id: string; tabs: { id: string }[] }
+    const target = s.bottomSplits as { id: string, tabs: { id: string }[] }
     s = closeTab(s, target.id, 'git')
     expect(tabOpenIn(s, 'git')).toBe(false)
     // A terminal tab added later is open too.
@@ -440,8 +509,10 @@ describe('sidebar state', () => {
       // The bottom panel must leave the conversation column at least
       // CONVERSATION_MIN tall (800 - 280).
       expect(setBottomHeight(state(), 9999).bottomHeight).toBe(800 - 280)
-    } finally {
-      if (previous === undefined) delete g.window
+    }
+    finally {
+      if (previous === undefined)
+        delete g.window
       else g.window = previous
     }
   })
@@ -480,7 +551,9 @@ describe('sidebar state', () => {
         kind: 'leaf',
         id: 'pane:9',
         active: 'b1',
-        tabs: [{ id: 'b1', type: 'terminal', title: 'T' }],
+        tabs: [
+          { id: 'b1', type: 'terminal', title: 'T' },
+        ],
       },
     })
     expect(withBottom?.bottomOpen).toBe(true)
@@ -497,8 +570,10 @@ describe('sidebar state', () => {
     g.window = { innerHeight: 800 }
     try {
       expect(sanitizeState({ ...base, bottomHeight: 9999 })?.bottomHeight).toBe(800 - CONVERSATION_MIN)
-    } finally {
-      if (previous === undefined) delete g.window
+    }
+    finally {
+      if (previous === undefined)
+        delete g.window
       else g.window = previous
     }
   })
@@ -507,7 +582,12 @@ describe('sidebar state', () => {
     let s = state()
     s = openTabInBottomPane(
       s,
-      { id: 'browser:1', type: 'browser', title: 'example.com', path: 'https://example.com' },
+      {
+        id: 'browser:1',
+        type: 'browser',
+        title: 'example.com',
+        path: 'https://example.com',
+      },
     )
     expect(tabOpenIn(s, 'browser:1')).toBe(true)
     s = patchTab(s, 'browser:1', { title: 'other.com', path: 'https://other.com' })
@@ -563,7 +643,13 @@ describe('persisted state sanitization', () => {
     // A split whose sizes do not match its children is repaired into a fresh
     // empty pane (workbench fields degrade instead of resetting the state).
     const withSplit = JSON.parse(JSON.stringify(makeDefaultState()))
-    withSplit.bottomSplits = { kind: 'split', id: 's1', dir: 'row', sizes: [0.5], children: [] }
+    withSplit.bottomSplits = {
+      kind: 'split',
+      id: 's1',
+      dir: 'row',
+      sizes: [0.5],
+      children: [],
+    }
     expect(sanitizeState(withSplit)?.bottomSplits.kind).toBe('leaf')
     // Unknown tab types (external plugins not yet loaded) are accepted —
     // they render as <OrphanedTab/> at view time and recover if the plugin
@@ -597,8 +683,20 @@ describe('persisted state sanitization', () => {
       dir: 'col',
       sizes: [0.5, 0.5],
       children: [
-        { kind: 'leaf', id: 'pane:1', tabs: [], active: null },
-        { kind: 'leaf', id: 'pane:1', tabs: [{ id: 'tab:1', type: 'explorer', title: 'Explorer' }], active: 'tab:1' },
+        {
+          kind: 'leaf',
+          id: 'pane:1',
+          tabs: [],
+          active: null,
+        },
+        {
+          kind: 'leaf',
+          id: 'pane:1',
+          tabs: [
+            { id: 'tab:1', type: 'explorer', title: 'Explorer' },
+          ],
+          active: 'tab:1',
+        },
       ],
     }
     const clean = sanitizeState(corrupted)
@@ -610,7 +708,12 @@ describe('persisted state sanitization', () => {
     expect(leaves[0]!.id).not.toBe('pane:1')
     expect(clean!.activePane).toBe(leaves[0]!.id)
     // And an open must land in exactly one pane of the healed tree.
-    const opened = openTabInBottomPane(clean!, { id: 'editor:/a.ts', type: 'editor', title: 'a.ts', path: '/a.ts' })
+    const opened = openTabInBottomPane(clean!, {
+      id: 'editor:/a.ts',
+      type: 'editor',
+      title: 'a.ts',
+      path: '/a.ts',
+    })
     const owners = allLeaves(opened.bottomSplits).filter(leaf => leaf.tabs.some(tab => tab.path === '/a.ts'))
     expect(owners).toHaveLength(1)
   })
@@ -618,13 +721,23 @@ describe('persisted state sanitization', () => {
   it('falls back from a stale active pane instead of dropping the open', () => {
     let s = makeDefaultState()
     const paneA = allLeaves(s.bottomSplits)[0]!.id
-    s = openTabInBottomPane(s, { id: 'editor:/a.ts', type: 'editor', title: 'a.ts', path: '/a.ts' })
+    s = openTabInBottomPane(s, {
+      id: 'editor:/a.ts',
+      type: 'editor',
+      title: 'a.ts',
+      path: '/a.ts',
+    })
     const split = insertLeafAt(s.bottomSplits, paneA, 'col', { id: 'terminal:1', type: 'terminal', title: 'Terminal 1' }, false)
     s = { ...s, bottomSplits: split.node, activePane: paneA }
     // Closing the editor empties paneA; the pane is removed but activePane
     // still points at it. The next open must land in the surviving pane.
     s = closeTab(s, paneA, 'editor:/a.ts')
-    s = openTabInBottomPane(s, { id: 'editor:/b.ts', type: 'editor', title: 'b.ts', path: '/b.ts' })
+    s = openTabInBottomPane(s, {
+      id: 'editor:/b.ts',
+      type: 'editor',
+      title: 'b.ts',
+      path: '/b.ts',
+    })
     const owners = allLeaves(s.bottomSplits).filter(leaf => leaf.tabs.some(tab => tab.path === '/b.ts'))
     expect(owners).toHaveLength(1)
     expect(owners[0]!.tabs.some(tab => tab.type === 'terminal')).toBe(true)
@@ -639,8 +752,20 @@ describe('persisted state sanitization', () => {
         dir: 'row',
         sizes: [0.5, 0.5],
         children: [
-          { kind: 'leaf', id: 'pane:1', tabs: null, active: null },
-          { kind: 'leaf', id: 'pane:2', tabs: [{ id: 'tab:1', type: 'explorer', title: 'Explorer' }], active: 'tab:1' },
+          {
+            kind: 'leaf',
+            id: 'pane:1',
+            tabs: null,
+            active: null,
+          },
+          {
+            kind: 'leaf',
+            id: 'pane:2',
+            tabs: [
+              { id: 'tab:1', type: 'explorer', title: 'Explorer' },
+            ],
+            active: 'tab:1',
+          },
         ],
       },
     }
@@ -660,8 +785,16 @@ describe('v0.12.0 store additions', () => {
   // scope so the earlier describes keep their window-less environment.
   beforeEach(() => {
     const g = globalThis as Record<string, unknown>
-    g.window = { clearTimeout: () => {}, setTimeout: () => 0, innerWidth: 1024, innerHeight: 800 }
-    g.localStorage = { getItem: () => null, setItem: () => {} }
+    g.window = {
+      clearTimeout: () => {},
+      setTimeout: () => 0,
+      innerWidth: 1024,
+      innerHeight: 800,
+    }
+    g.localStorage = {
+      getItem: () => null,
+      setItem: () => {},
+    }
   })
   afterEach(() => {
     const g = globalThis as Record<string, unknown>
@@ -675,7 +808,10 @@ describe('v0.12.0 store additions', () => {
       store.setSession('s1')
       let calls = 0
       store.subscribe(() => { calls++ })
-      store.reduceFor('s2', (state) => ({ ...state, expanded: ['/x'] }))
+      store.reduceFor('s2', state => ({
+        ...state,
+        expanded: ['/x'],
+      }))
       // No notify, no snapshot switch.
       expect(calls).toBe(0)
       expect(store.getSnapshot().sessionId).toBe('s1')
@@ -687,7 +823,7 @@ describe('v0.12.0 store additions', () => {
     it('loads a fresh state for a never-visited target session', () => {
       const store = createSidebarStore()
       store.setSession('s1')
-      store.reduceFor('brand-new', (state) => ({ ...state, bottomOpen: true }))
+      store.reduceFor('brand-new', state => ({ ...state, bottomOpen: true }))
       store.setSession('brand-new')
       expect(store.getSnapshot().state?.bottomOpen).toBe(true)
       expect(store.getSnapshot().state?.bottomSplits).toBeDefined()
@@ -705,7 +841,7 @@ describe('v0.12.0 store additions', () => {
       // A targeted reduce into the OLD, low-id session must not lower the
       // counter: the next split in the ACTIVE session would otherwise mint
       // an id that already exists (mapLeaf visits both leaves → corruption).
-      store.reduceFor('b', (state) => state)
+      store.reduceFor('b', state => state)
       store.reduce(s => splitPane(s, 'row'))
       const after = allLeaves(store.getSnapshot().state!.bottomSplits).map(leaf => leaf.id)
       expect(new Set(after).size).toBe(after.length)
@@ -731,14 +867,21 @@ describe('v0.12.0 store additions', () => {
       try {
         const store = createSidebarStore()
         store.setSession('a')
-        store.reduce(s => ({ ...s, expanded: ['/a'] })) // schedules persist(a)
-        store.reduceFor('b', s => ({ ...s, expanded: ['/b'] })) // schedules persist(b)
+        store.reduce(s => ({
+          ...s,
+          expanded: ['/a'],
+        })) // schedules persist(a)
+        store.reduceFor('b', s => ({
+          ...s,
+          expanded: ['/b'],
+        })) // schedules persist(b)
         // A shared timer would have cancelled persist(a) — with per-session
         // timers BOTH writes are pending and both land when they fire.
         expect(timers.size).toBe(2)
         for (const [, fn] of [...timers]) fn()
         expect(writes).toEqual(['dsh-sidebar:v1:a', 'dsh-sidebar:v1:b'])
-      } finally {
+      }
+      finally {
         delete g.window
         delete g.localStorage
       }
@@ -754,13 +897,26 @@ describe('v0.12.0 store additions', () => {
         bottomSplits: {
           kind: 'leaf' as const,
           id: 'pane:1',
-          tabs: [{ id: 'tab:1', type: 'db', title: 'DB', meta: { q: [1, 2], n: 0 } }],
+          tabs: [
+            {
+              id: 'tab:1',
+              type: 'db',
+              title: 'DB',
+              meta: {
+                q: [1, 2],
+                n: 0,
+              },
+            },
+          ],
           active: 'tab:1',
         },
       }))
       const sanitized = sanitizeState(JSON.parse(JSON.stringify(store.getSnapshot().state!)))
       const tabs = allLeaves(sanitized!.bottomSplits).flatMap(leaf => leaf.tabs)
-      expect(tabs[0]?.meta).toEqual({ q: [1, 2], n: 0 })
+      expect(tabs[0]?.meta).toEqual({
+        q: [1, 2],
+        n: 0,
+      })
     })
   })
 })
@@ -797,7 +953,8 @@ describe('unread mark persistence (v0.25.0)', () => {
       const reloaded = createSidebarStore()
       reloaded.setSession('s1')
       expect(reloaded.getSnapshot().state!.unread).toEqual(['subagent'])
-    } finally {
+    }
+    finally {
       delete g.window
       delete g.localStorage
     }
@@ -852,13 +1009,23 @@ describe('ancestorDirs (the levels a lazy tree must expand)', () => {
   })
 })
 
-describe('URL reset escape hatch (issue #369)', () => {
+describe('uRL reset escape hatch (issue #369)', () => {
   // Same browser-global stubs as the v0.12.0 block above; loadState reads
   // window.location.search (reset param) and localStorage (persisted state).
   beforeEach(() => {
     const g = globalThis as Record<string, unknown>
-    g.window = { clearTimeout: () => {}, setTimeout: () => 0, innerWidth: 1024, innerHeight: 800, location: { search: '' } }
-    g.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+    g.window = {
+      clearTimeout: () => {},
+      setTimeout: () => 0,
+      innerWidth: 1024,
+      innerHeight: 800,
+      location: { search: '' },
+    }
+    g.localStorage = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    }
   })
   afterEach(() => {
     const g = globalThis as Record<string, unknown>
@@ -871,7 +1038,14 @@ describe('URL reset escape hatch (issue #369)', () => {
     nextBrowser: 1,
     activePane: 'pane:1',
     expanded: [],
-    bottomSplits: { kind: 'leaf', id: 'pane:1', active: 'g1', tabs: [{ id: 'g1', type: 'git', title: 'Git' }] },
+    bottomSplits: {
+      kind: 'leaf',
+      id: 'pane:1',
+      active: 'g1',
+      tabs: [
+        { id: 'g1', type: 'git', title: 'Git' },
+      ],
+    },
   })
 
   const searchOf = (): { search: string } =>
@@ -880,7 +1054,9 @@ describe('URL reset escape hatch (issue #369)', () => {
   it('restores the persisted layout when the param is absent', () => {
     const g = globalThis as Record<string, unknown>
     g.localStorage = {
-      getItem: (key: string) => (key === 'dsh-sidebar:v1:s1' ? frozenState : null),
+      getItem: (key: string) => (key === 'dsh-sidebar:v1:s1'
+        ? frozenState
+        : null),
       setItem: () => {},
       removeItem: () => {},
     }
@@ -894,7 +1070,9 @@ describe('URL reset escape hatch (issue #369)', () => {
     const g = globalThis as Record<string, unknown>
     const removed: string[] = []
     g.localStorage = {
-      getItem: (key: string) => (key === 'dsh-sidebar:v1:s1' ? frozenState : null),
+      getItem: (key: string) => (key === 'dsh-sidebar:v1:s1'
+        ? frozenState
+        : null),
       setItem: () => {},
       removeItem: (key: string) => { removed.push(key) },
     }
@@ -931,8 +1109,18 @@ describe('store listener isolation', () => {
   // reads window.location.search and localStorage.
   beforeEach(() => {
     const g = globalThis as Record<string, unknown>
-    g.window = { clearTimeout: () => {}, setTimeout: () => 0, innerWidth: 1024, innerHeight: 800, location: { search: '' } }
-    g.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+    g.window = {
+      clearTimeout: () => {},
+      setTimeout: () => 0,
+      innerWidth: 1024,
+      innerHeight: 800,
+      location: { search: '' },
+    }
+    g.localStorage = {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    }
   })
   afterEach(() => {
     const g = globalThis as Record<string, unknown>
@@ -1043,7 +1231,10 @@ describe('session-state retention (v0.26.x)', () => {
     // Targeted writes touch OTHER sessions only: 'keep' stays the oldest entry
     // and would be the first casualty of a plain LRU.
     for (let i = 0; i < 40; i += 1) {
-      store.reduceFor(`t${i}`, state => ({ ...state, expanded: [`/${i}`] }))
+      store.reduceFor(`t${i}`, state => ({
+        ...state,
+        expanded: [`/${i}`],
+      }))
     }
     expect(store.getSessionState('keep')).toBeDefined()
     expect(store.getSessionState('t39')).toBeDefined()
@@ -1054,7 +1245,10 @@ describe('session-state retention (v0.26.x)', () => {
   it('flushes a pending write before eviction, so the session reloads intact', () => {
     const store = createSidebarStore()
     store.setSession('old')
-    store.reduce(state => ({ ...state, expanded: ['/old'] }))
+    store.reduce(state => ({
+      ...state,
+      expanded: ['/old'],
+    }))
     // The debounced write has not landed yet (the timers never fire here).
     expect(storage.has('dsh-sidebar:v1:old')).toBe(false)
     for (let i = 0; i < 40; i += 1) store.setSession(`n${i}`)
@@ -1085,7 +1279,10 @@ describe('session-state retention (v0.26.x)', () => {
 
     // A real write to another session replaces the snapshot, and only that
     // session's state object.
-    store.reduceFor('s2', state => ({ ...state, expanded: ['/x'] }))
+    store.reduceFor('s2', state => ({
+      ...state,
+      expanded: ['/x'],
+    }))
     expect(store.getSessionState('s1')).toBe(one)
     expect(store.getSessionStates()).not.toBe(all)
     const after = store.getSessionStates()

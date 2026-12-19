@@ -39,8 +39,10 @@
  */
 import { hostHttpBase, hostTransportBase } from './desktop-env.ts'
 
-/** Placeholder origin for the non-DOM case (specs / SSR): resolution needs an
- *  absolute base, but the caller never issues the resulting request. */
+/**
+ * Placeholder origin for the non-DOM case (specs / SSR): resolution needs an
+ *  absolute base, but the caller never issues the resulting request.
+ */
 const PLACEHOLDER_ORIGIN = 'http://dsh.internal/'
 
 /** The page global the remote channel publishes while it is installed. */
@@ -72,7 +74,9 @@ const CHANNEL_PREFIX = '/remote'
  * @returns `/remote` while the channel seat is installed, otherwise ''.
  */
 export function channelRoutePrefix(): string {
-  return (globalThis as RemoteChannelPage).__DSH_REMOTE_CHANNEL_BOOT__ === undefined ? '' : CHANNEL_PREFIX
+  return (globalThis as RemoteChannelPage).__DSH_REMOTE_CHANNEL_BOOT__ === undefined
+    ? ''
+    : CHANNEL_PREFIX
 }
 
 /**
@@ -123,7 +127,8 @@ export function hostRouteUrl(path: string, baseUrl: string = hostHttpBase()): UR
 export function hostNavigationUrl(path: string, baseUrl: string = hostHttpBase()): URL {
   const relative = path.replace(/^\/+/, '')
   const prefix = channelRoutePrefix()
-  if (prefix === '' || relative.startsWith(`${prefix.slice(1)}/`)) return resolveRoute(relative, baseUrl)
+  if (prefix === '' || relative.startsWith(`${prefix.slice(1)}/`))
+    return resolveRoute(relative, baseUrl)
   return resolveRoute(`${prefix.slice(1)}/${relative}`, baseUrl)
 }
 
@@ -139,7 +144,9 @@ export function hostNavigationUrl(path: string, baseUrl: string = hostHttpBase()
  */
 export function hostWebSocketUrl(path: string, baseUrl: string = hostTransportBase()): URL {
   const url = resolveRoute(path, baseUrl)
-  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.protocol = url.protocol === 'https:'
+    ? 'wss:'
+    : 'ws:'
   return url
 }
 
@@ -151,9 +158,12 @@ export function hostWebSocketUrl(path: string, baseUrl: string = hostTransportBa
  * verbatim would replace its last segment instead of appending to it.
  */
 function directoryBase(baseUrl: string): string {
-  const url = new URL(baseUrl === '' ? PLACEHOLDER_ORIGIN : baseUrl, PLACEHOLDER_ORIGIN)
+  const url = new URL(baseUrl === ''
+    ? PLACEHOLDER_ORIGIN
+    : baseUrl, PLACEHOLDER_ORIGIN)
   url.search = ''
   url.hash = ''
-  if (!url.pathname.endsWith('/')) url.pathname += '/'
+  if (!url.pathname.endsWith('/'))
+    url.pathname += '/'
   return url.href
 }

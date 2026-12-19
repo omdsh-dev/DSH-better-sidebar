@@ -1,3 +1,10 @@
+import type {
+  ClueFetch,
+  ClueFetchResponse,
+  ClueHttpClient,
+  ClueHttpRequest,
+  ClueHttpResult,
+} from './types.ts'
 /**
  * The S2 HTTP boundary.
  *
@@ -17,13 +24,6 @@
  *   headers, tokens, raw bodies or provider diagnostics.
  */
 import { ClueError, isClueError } from '../types.ts'
-import type {
-  ClueFetch,
-  ClueFetchResponse,
-  ClueHttpClient,
-  ClueHttpRequest,
-  ClueHttpResult,
-} from './types.ts'
 
 /** Default per-request budget. */
 export const DEFAULT_HTTP_TIMEOUT_MS = 20_000
@@ -88,7 +88,8 @@ function parseTarget(url: string): URL {
   let parsed: URL
   try {
     parsed = new URL(url)
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', 'the HTTP request needs an absolute URL')
   }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
@@ -126,8 +127,11 @@ function sameOrigin(left: URL, right: URL): boolean {
 
 /** Effective port of a URL (explicit, or the scheme default). */
 function effectivePort(url: URL): string {
-  if (url.port !== '') return url.port
-  return url.protocol === 'https:' ? '443' : '80'
+  if (url.port !== '')
+    return url.port
+  return url.protocol === 'https:'
+    ? '443'
+    : '80'
 }
 
 /**
@@ -147,18 +151,27 @@ function explicitPortOf(entry: string): string | undefined {
 }
 
 /** One allowlist entry (`host` or `host:port`, an optional scheme is ignored). */
-function hostEntry(value: string): { hostname: string; port?: string } | undefined {
+function hostEntry(value: string): { hostname: string, port?: string } | undefined {
   const trimmed = value.trim().toLowerCase()
-  if (trimmed === '') return undefined
+  if (trimmed === '')
+    return undefined
   try {
-    const parsed = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
-    if (parsed.hostname === '') return undefined
-    const port = parsed.port !== '' ? parsed.port : explicitPortOf(trimmed)
+    const parsed = new URL(trimmed.includes('://')
+      ? trimmed
+      : `https://${trimmed}`)
+    if (parsed.hostname === '')
+      return undefined
+    const port = parsed.port !== ''
+      ? parsed.port
+      : explicitPortOf(trimmed)
     return {
       hostname: parsed.hostname.toLowerCase(),
-      ...(port === undefined ? {} : { port }),
+      ...(port === undefined
+        ? {}
+        : { port }),
     }
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -171,11 +184,14 @@ function hostEntry(value: string): { hostname: string; port?: string } | undefin
  * effective ports exactly and never covers the other scheme's default.
  */
 function hostAllowed(url: URL, allowedHosts: readonly string[] | undefined): boolean {
-  if (allowedHosts === undefined || allowedHosts.length === 0) return true
+  if (allowedHosts === undefined || allowedHosts.length === 0)
+    return true
   return allowedHosts.some((entry) => {
     const parsed = hostEntry(entry)
-    if (parsed === undefined || parsed.hostname !== url.hostname.toLowerCase()) return false
-    if (parsed.port !== undefined) return parsed.port === effectivePort(url)
+    if (parsed === undefined || parsed.hostname !== url.hostname.toLowerCase())
+      return false
+    if (parsed.port !== undefined)
+      return parsed.port === effectivePort(url)
     return url.port === ''
   })
 }
@@ -188,8 +204,10 @@ async function discardResponseBody(response: ClueFetchResponse): Promise<void> {
       await reader.cancel()
       return
     }
-    if (response.text !== undefined) await response.text()
-  } catch {
+    if (response.text !== undefined)
+      await response.text()
+  }
+  catch {
     // Best effort: the redirect outcome is decided by the headers alone.
   }
 }
@@ -198,7 +216,7 @@ async function discardResponseBody(response: ClueFetchResponse): Promise<void> {
 async function readResponseText(
   response: ClueFetchResponse,
   limit: number,
-): Promise<{ text: string; truncated: boolean }> {
+): Promise<{ text: string, truncated: boolean }> {
   if (response.body !== undefined && response.body !== null) {
     const chunks: Buffer[] = []
     let total = 0
@@ -206,28 +224,37 @@ async function readResponseText(
     const reader = response.body.getReader()
     while (true) {
       const { done, value } = await reader.read()
-      if (done) break
-      if (value === undefined) continue
+      if (done)
+        break
+      if (value === undefined)
+        continue
       const remaining = limit - total
       if (value.byteLength <= remaining) {
         chunks.push(Buffer.from(value))
         total += value.byteLength
         continue
       }
-      if (remaining > 0) chunks.push(Buffer.from(value.subarray(0, remaining)))
+      if (remaining > 0)
+        chunks.push(Buffer.from(value.subarray(0, remaining)))
       truncated = true
       await reader.cancel().catch(() => undefined)
       break
     }
-    return { text: Buffer.concat(chunks).toString('utf8'), truncated }
+    return {
+      text: Buffer.concat(chunks).toString('utf8'),
+      truncated,
+    }
   }
   if (response.text !== undefined) {
     const text = await response.text()
     const buffer = Buffer.from(text, 'utf8')
-    if (buffer.length <= limit) return { text, truncated: false }
+    if (buffer.length <= limit)
+      return { text, truncated: false }
     const slice = buffer.subarray(0, limit).toString('utf8')
     return {
-      text: slice.endsWith('\uFFFD') ? slice.slice(0, -1) : slice,
+      text: slice.endsWith('\uFFFD')
+        ? slice.slice(0, -1)
+        : slice,
       truncated: true,
     }
   }
@@ -239,7 +266,8 @@ function safeHeaders(response: ClueFetchResponse): Record<string, string> {
   const out: Record<string, string> = {}
   for (const name of SAFE_RESPONSE_HEADERS) {
     const value = response.headers.get(name)
-    if (value !== null) out[name] = value
+    if (value !== null)
+      out[name] = value
   }
   return out
 }
@@ -250,13 +278,20 @@ function safeHeaders(response: ClueFetchResponse): Record<string, string> {
  */
 export function requireHttpOk(result: ClueHttpResult): ClueHttpResult {
   const status = result.status
-  if (status >= 200 && status < 300) return result
-  if (status === 401) throw new ClueError('auth-required', 'the remote service requires authorization')
-  if (status === 403) throw new ClueError('permission-denied', 'the remote service denied this operation')
-  if (status === 404) throw new ClueError('not-found', 'the remote resource does not exist')
-  if (status === 409) throw new ClueError('conflict', 'the remote resource changed')
-  if (status === 429) throw new ClueError('rate-limited', 'the remote service asked the caller to slow down')
-  if (status >= 500) throw new ClueError('failed', `the remote service failed (HTTP ${status})`)
+  if (status >= 200 && status < 300)
+    return result
+  if (status === 401)
+    throw new ClueError('auth-required', 'the remote service requires authorization')
+  if (status === 403)
+    throw new ClueError('permission-denied', 'the remote service denied this operation')
+  if (status === 404)
+    throw new ClueError('not-found', 'the remote resource does not exist')
+  if (status === 409)
+    throw new ClueError('conflict', 'the remote resource changed')
+  if (status === 429)
+    throw new ClueError('rate-limited', 'the remote service asked the caller to slow down')
+  if (status >= 500)
+    throw new ClueError('failed', `the remote service failed (HTTP ${status})`)
   throw new ClueError('invalid-request', `the remote service rejected the request (HTTP ${status})`)
 }
 
@@ -289,7 +324,8 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
         }
       }
       const externalSignal = callOptions.signal ?? request.signal
-      if (isAborted(externalSignal)) throw new ClueError('cancelled', 'the HTTP request was cancelled')
+      if (isAborted(externalSignal))
+        throw new ClueError('cancelled', 'the HTTP request was cancelled')
       const timeoutMs = request.timeoutMs ?? defaultTimeout
       const maxBytes = request.maxResponseBytes ?? defaultMaxBytes
       const maxRedirects = request.maxRedirects ?? defaultMaxRedirects
@@ -338,8 +374,10 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
       let redirects = 0
       try {
         while (true) {
-          if (isAborted(externalSignal)) throw new ClueError('cancelled', 'the HTTP request was cancelled')
-          if (timedOut) throw new ClueError('timeout', 'the HTTP request timed out')
+          if (isAborted(externalSignal))
+            throw new ClueError('cancelled', 'the HTTP request was cancelled')
+          if (timedOut)
+            throw new ClueError('timeout', 'the HTTP request timed out')
           const outboundHeaders: Record<string, string> = { ...headers }
           if (request.credential !== undefined && secret !== undefined) {
             const header = (request.credential.header ?? 'authorization').toLowerCase()
@@ -351,14 +389,20 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
             response = await options.fetch(current.toString(), {
               method,
               headers: outboundHeaders,
-              ...(body === undefined ? {} : { body }),
+              ...(body === undefined
+                ? {}
+                : { body }),
               redirect: 'manual',
               signal: controller.signal,
             })
-          } catch (error) {
-            if (isAborted(externalSignal)) throw new ClueError('cancelled', 'the HTTP request was cancelled')
-            if (timedOut) throw new ClueError('timeout', 'the HTTP request timed out')
-            if (isClueError(error)) throw error
+          }
+          catch (error) {
+            if (isAborted(externalSignal))
+              throw new ClueError('cancelled', 'the HTTP request was cancelled')
+            if (timedOut)
+              throw new ClueError('timeout', 'the HTTP request timed out')
+            if (isClueError(error))
+              throw error
             throw new ClueError('failed', 'the HTTP request failed')
           }
           if (REDIRECT_STATUSES.has(response.status)) {
@@ -373,7 +417,8 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
               let next: URL
               try {
                 next = new URL(location, current)
-              } catch {
+              }
+              catch {
                 throw new ClueError('failed', 'the remote service answered an invalid redirect location')
               }
               // Same-origin only: never forward an authorization header to a
@@ -396,7 +441,8 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
               }
               current = next
               redirects += 1
-            } finally {
+            }
+            finally {
               // A manual redirect response still owns its body. Release it
               // before the next request (or before throwing) so a long-lived
               // connection is not stuck on an unread stream.
@@ -404,13 +450,17 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
             }
             continue
           }
-          let bodyResult: { text: string; truncated: boolean }
+          let bodyResult: { text: string, truncated: boolean }
           try {
             bodyResult = await readResponseText(response, maxBytes)
-          } catch (error) {
-            if (isAborted(externalSignal)) throw new ClueError('cancelled', 'the HTTP request was cancelled')
-            if (timedOut) throw new ClueError('timeout', 'the HTTP request timed out')
-            if (isClueError(error)) throw error
+          }
+          catch (error) {
+            if (isAborted(externalSignal))
+              throw new ClueError('cancelled', 'the HTTP request was cancelled')
+            if (timedOut)
+              throw new ClueError('timeout', 'the HTTP request timed out')
+            if (isClueError(error))
+              throw error
             throw new ClueError('failed', 'the HTTP response could not be read')
           }
           const { text, truncated } = bodyResult
@@ -423,11 +473,15 @@ export function createHttpClient(options: HttpClientOptions): ClueHttpClient {
             redirects,
           }
         }
-      } catch (error) {
-        if (isAborted(externalSignal)) throw new ClueError('cancelled', 'the HTTP request was cancelled')
-        if (timedOut) throw new ClueError('timeout', 'the HTTP request timed out')
+      }
+      catch (error) {
+        if (isAborted(externalSignal))
+          throw new ClueError('cancelled', 'the HTTP request was cancelled')
+        if (timedOut)
+          throw new ClueError('timeout', 'the HTTP request timed out')
         throw error
-      } finally {
+      }
+      finally {
         clearTimeout(timer)
         externalSignal?.removeEventListener('abort', onAbort)
       }

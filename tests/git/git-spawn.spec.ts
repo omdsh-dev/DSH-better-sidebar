@@ -5,14 +5,26 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
+import { resolveStatusPath } from '../../src/host/git/git-suggest.ts'
+import {
+  currentBranch,
+  diff,
+  isGitRepo,
+  refusedRepository,
+  repoRoots,
+  resolveWorktree,
+  runGit,
+  status,
+  worktrees,
+  wslLaunch,
+  wslRootSpelling,
+} from '../../src/host/git/git.ts'
+
+const { spawnMock } = vi.hoisted(() => ({
+  spawnMock: vi.fn(),
+}))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
-
-import {
-  currentBranch, diff, isGitRepo, refusedRepository, repoRoots, resolveWorktree, runGit, status, worktrees, wslLaunch, wslRootSpelling,
-} from '../../src/host/git/git.ts'
-import { resolveStatusPath } from '../../src/host/git/git-suggest.ts'
 
 afterEach(() => {
   spawnMock.mockReset()
@@ -23,7 +35,11 @@ function fakeGit(stdoutText = '', stderrText = '', code = 0): EventEmitter {
   const child = new EventEmitter()
   const stdout = new PassThrough()
   const stderr = new PassThrough()
-  Object.assign(child, { stdout, stderr, kill: vi.fn() })
+  Object.assign(child, {
+    stdout,
+    stderr,
+    kill: vi.fn(),
+  })
   queueMicrotask(() => {
     stdout.end(stdoutText)
     stderr.end(stderrText)
@@ -32,20 +48,23 @@ function fakeGit(stdoutText = '', stderrText = '', code = 0): EventEmitter {
   return child
 }
 
-/** The `-c key=value` overrides runGit put in front of the subcommand.
+/**
+ * The `-c key=value` overrides runGit put in front of the subcommand.
  *  Collected by name rather than by index: the flag set grows whenever a new
  *  global `-c` lands (color.ui, core.quotePath, the per-invocation
- *  safe.directory…), so a positional slice pins a shape nothing depends on. */
+ *  safe.directory…), so a positional slice pins a shape nothing depends on.
+ */
 function configFlagsOf(args: string[] | undefined): string[] {
   const flags: string[] = []
   for (let at = 0; at < (args?.length ?? 0); at += 1) {
-    if (args?.[at] === '-c') flags.push(args[at + 1] ?? '')
+    if (args?.[at] === '-c')
+      flags.push(args[at + 1] ?? '')
   }
   return flags
 }
 
 /** git ≥ 2.35.2's refusal, verbatim (the hint text included). */
-const DUBIOUS = "fatal: detected dubious ownership in repository at '/srv/site'\n"
+const DUBIOUS = 'fatal: detected dubious ownership in repository at \'/srv/site\'\n'
   + 'To add an exception for this directory, call:\n\n'
   + '\tgit config --global --add safe.directory /srv/site\n'
 
@@ -54,7 +73,9 @@ describe('dubious-ownership retry (issue #690)', () => {
     const calls: string[][] = []
     spawnMock.mockImplementation((_file: string, args: string[]) => {
       calls.push(args)
-      return calls.length === 1 ? fakeGit('', DUBIOUS, 128) : fakeGit('true\n')
+      return calls.length === 1
+        ? fakeGit('', DUBIOUS, 128)
+        : fakeGit('true\n')
     })
 
     await expect(isGitRepo('/srv/site/wp-content')).resolves.toBe(true)
@@ -62,18 +83,32 @@ describe('dubious-ownership retry (issue #690)', () => {
     expect(calls).toHaveLength(2)
     // The first attempt is the argv a healthy repository always got...
     expect(calls[0]).toEqual([
-      '-C', '/srv/site/wp-content', '--no-pager', '-c', 'color.ui=false',
-      '-c', 'core.quotePath=false',
-      'rev-parse', '--is-inside-work-tree',
+      '-C',
+      '/srv/site/wp-content',
+      '--no-pager',
+      '-c',
+      'color.ui=false',
+      '-c',
+      'core.quotePath=false',
+      'rev-parse',
+      '--is-inside-work-tree',
     ])
     // ...and the retry trusts exactly what git named (the repository ROOT, not
     // the cwd — the refusal names the root) plus the cwd, and never '*'.
     expect(calls[1]).toEqual([
-      '-C', '/srv/site/wp-content', '--no-pager', '-c', 'color.ui=false',
-      '-c', 'core.quotePath=false',
-      '-c', 'safe.directory=/srv/site',
-      '-c', 'safe.directory=/srv/site/wp-content',
-      'rev-parse', '--is-inside-work-tree',
+      '-C',
+      '/srv/site/wp-content',
+      '--no-pager',
+      '-c',
+      'color.ui=false',
+      '-c',
+      'core.quotePath=false',
+      '-c',
+      'safe.directory=/srv/site',
+      '-c',
+      'safe.directory=/srv/site/wp-content',
+      'rev-parse',
+      '--is-inside-work-tree',
     ])
   })
 
@@ -103,7 +138,9 @@ describe('dubious-ownership retry (issue #690)', () => {
     const calls: string[][] = []
     spawnMock.mockImplementation((_file: string, args: string[]) => {
       calls.push(args)
-      return calls.length === 1 ? fakeGit('', 'fatal: detected dubious ownership\n', 128) : fakeGit('true\n')
+      return calls.length === 1
+        ? fakeGit('', 'fatal: detected dubious ownership\n', 128)
+        : fakeGit('true\n')
     })
 
     await expect(isGitRepo('/srv/site')).resolves.toBe(true)
@@ -140,14 +177,18 @@ describe('git subprocess spawning', () => {
       await writeFile(join(gitDir, 'MERGE_HEAD'), 'synthetic\n')
       const msysRoot = `/${root[0]!.toLowerCase()}${root.slice(2).replaceAll('\\', '/')}`
       spawnMock.mockImplementation((_file: string, args: string[]) => {
-        if (args.includes('--show-toplevel')) return fakeGit(`${msysRoot}\n`)
-        if (args.includes('--absolute-git-dir')) return fakeGit(`${msysRoot}/.git\n`)
-        if (args.includes('status')) return fakeGit('')
+        if (args.includes('--show-toplevel'))
+          return fakeGit(`${msysRoot}\n`)
+        if (args.includes('--absolute-git-dir'))
+          return fakeGit(`${msysRoot}/.git\n`)
+        if (args.includes('status'))
+          return fakeGit('')
         throw new Error(`Unexpected Git command: ${args.join(' ')}`)
       })
 
       await expect(status(root)).resolves.toMatchObject({ operation: 'merge' })
-    } finally {
+    }
+    finally {
       await rm(root, { recursive: true, force: true })
     }
   })
@@ -157,10 +198,13 @@ describe('git subprocess spawning', () => {
     const cwd = `${root}\\subdir`
     const patch = 'diff --git a/file.txt b/file.txt\n-old\n+new\n'
     spawnMock.mockImplementation((_file: string, args: string[]) => {
-      if (args.includes('--show-toplevel')) return fakeGit('/d/msys-repo\n')
-      if (args.includes('worktree')) return fakeGit('worktree /d/msys-repo\0HEAD abc\0branch refs/heads/main\0\0')
-      if (args.includes('diff') && args.at(-1) === `${root}\\file.txt`) return fakeGit(patch)
-      return fakeGit('', "fatal: Invalid path '/c/d': No such file or directory\n", 128)
+      if (args.includes('--show-toplevel'))
+        return fakeGit('/d/msys-repo\n')
+      if (args.includes('worktree'))
+        return fakeGit('worktree /d/msys-repo\0HEAD abc\0branch refs/heads/main\0\0')
+      if (args.includes('diff') && args.at(-1) === `${root}\\file.txt`)
+        return fakeGit(patch)
+      return fakeGit('', 'fatal: Invalid path \'/c/d\': No such file or directory\n', 128)
     })
 
     const file = await resolveStatusPath(cwd, 'file.txt')
@@ -173,7 +217,11 @@ describe('git subprocess spawning', () => {
       const child = new EventEmitter()
       const stdout = new PassThrough()
       const stderr = new PassThrough()
-      Object.assign(child, { stdout, stderr, kill: vi.fn() })
+      Object.assign(child, {
+        stdout,
+        stderr,
+        kill: vi.fn(),
+      })
 
       queueMicrotask(() => {
         stdout.end('true\n')
@@ -189,7 +237,17 @@ describe('git subprocess spawning', () => {
     expect(spawnMock).toHaveBeenCalledTimes(1)
     expect(spawnMock).toHaveBeenCalledWith(
       'git',
-      ['-C', 'C:\\repo', '--no-pager', '-c', 'color.ui=false', '-c', 'core.quotePath=false', 'rev-parse', '--is-inside-work-tree'],
+      [
+        '-C',
+        'C:\\repo',
+        '--no-pager',
+        '-c',
+        'color.ui=false',
+        '-c',
+        'core.quotePath=false',
+        'rev-parse',
+        '--is-inside-work-tree',
+      ],
       expect.objectContaining({ windowsHide: true }),
     )
   })
@@ -212,7 +270,11 @@ describe('git subprocess spawning', () => {
       const child = new EventEmitter()
       const stdout = new PassThrough()
       const stderr = new PassThrough()
-      Object.assign(child, { stdout, stderr, kill: vi.fn() })
+      Object.assign(child, {
+        stdout,
+        stderr,
+        kill: vi.fn(),
+      })
       queueMicrotask(() => {
         stdout.end(stdoutText)
         stderr.end(stderrText)
@@ -223,12 +285,16 @@ describe('git subprocess spawning', () => {
 
     spawnMock.mockImplementation((_file: string, args: string[]) => {
       const command = subcommandOf(args)
-      if (command[0] === 'rev-parse' && command[1] === '--is-inside-work-tree') return gitChild('true\n')
-      if (command[0] === 'rev-parse' && command[1] === '--show-toplevel') return gitChild('C:\\repo\n')
-      if (command[0] === 'rev-parse' && command[1] === '--abbrev-ref') return gitChild('main\n')
-      if (command[0] === 'status') return gitChild('')
+      if (command[0] === 'rev-parse' && command[1] === '--is-inside-work-tree')
+        return gitChild('true\n')
+      if (command[0] === 'rev-parse' && command[1] === '--show-toplevel')
+        return gitChild('C:\\repo\n')
+      if (command[0] === 'rev-parse' && command[1] === '--abbrev-ref')
+        return gitChild('main\n')
+      if (command[0] === 'status')
+        return gitChild('')
       if (command[0] === 'worktree' && command.includes('-z')) {
-        return gitChild('', "error: unknown switch `z'\n", 129)
+        return gitChild('', 'error: unknown switch `z\'\n', 129)
       }
       if (command[0] === 'worktree') {
         return gitChild([
@@ -242,10 +308,20 @@ describe('git subprocess spawning', () => {
     })
 
     await expect(worktrees('C:\\repo')).resolves.toEqual([
-      { path: 'C:\\repo', branch: 'main', current: true, changes: 0 },
+      {
+        path: 'C:\\repo',
+        branch: 'main',
+        current: true,
+        changes: 0,
+      },
     ])
     await expect(worktrees('C:\\repo')).resolves.toEqual([
-      { path: 'C:\\repo', branch: 'main', current: true, changes: 0 },
+      {
+        path: 'C:\\repo',
+        branch: 'main',
+        current: true,
+        changes: 0,
+      },
     ])
 
     const nulAttempts = spawnMock.mock.calls.filter((call) => {
@@ -313,7 +389,8 @@ describe('git output caps', () => {
     spawnMock.mockImplementation(child.spawn)
 
     await expect(runGit('/repo', ['log'], 30_000, { maxBytes: 32 }))
-      .rejects.toThrow(/output exceeded 32 bytes/)
+      .rejects
+      .toThrow(/output exceeded 32 bytes/)
     expect(child.kill).toHaveBeenCalledTimes(1)
   })
 })
@@ -354,9 +431,19 @@ describe('git inside a WSL distribution', () => {
     expect(spawnMock).toHaveBeenCalledWith(
       'wsl.exe',
       [
-        '-d', 'Ubuntu', '--cd', '/home/me/repo', '-e', 'git',
-        '--no-pager', '-c', 'color.ui=false', '-c', 'core.quotePath=false',
-        'rev-parse', '--is-inside-work-tree',
+        '-d',
+        'Ubuntu',
+        '--cd',
+        '/home/me/repo',
+        '-e',
+        'git',
+        '--no-pager',
+        '-c',
+        'color.ui=false',
+        '-c',
+        'core.quotePath=false',
+        'rev-parse',
+        '--is-inside-work-tree',
       ],
       expect.objectContaining({ windowsHide: true }),
     )
@@ -404,11 +491,14 @@ describe('a repository root reported from inside a WSL distribution (issue #1189
   /** The UNC spelling of one distribution-side path. */
   const unc = (distroPath: string): string => `\\\\wsl.localhost\\Ubuntu${distroPath.replace(/\//g, '\\')}`
 
-  /** The subcommand, skipping the global `-C`/`--no-pager`/`-c` prefix that
-   *  differs between the plain and the `wsl.exe` argv shapes. */
+  /**
+   * The subcommand, skipping the global `-C`/`--no-pager`/`-c` prefix that
+   *  differs between the plain and the `wsl.exe` argv shapes.
+   */
   function subcommandOf(args: string[]): string[] {
     let at = args.indexOf('--no-pager')
-    if (at === -1) return args
+    if (at === -1)
+      return args
     at += 1
     while (args[at] === '-c') at += 2
     return args.slice(at)
@@ -418,11 +508,16 @@ describe('a repository root reported from inside a WSL distribution (issue #1189
   function distributionGit(reportedRoot: string): void {
     spawnMock.mockImplementation((_file: string, args: string[]) => {
       const command = subcommandOf(args)
-      if (command[0] === 'rev-parse' && command[1] === '--show-toplevel') return fakeGit(`${reportedRoot}\n`)
-      if (command[0] === 'rev-parse' && command[1] === '--is-inside-work-tree') return fakeGit('true\n')
-      if (command[0] === 'rev-parse' && command[1] === '--absolute-git-dir') return fakeGit(`${reportedRoot}/.git\n`)
-      if (command[0] === 'status') return fakeGit('')
-      if (command[0] === 'worktree') return fakeGit('')
+      if (command[0] === 'rev-parse' && command[1] === '--show-toplevel')
+        return fakeGit(`${reportedRoot}\n`)
+      if (command[0] === 'rev-parse' && command[1] === '--is-inside-work-tree')
+        return fakeGit('true\n')
+      if (command[0] === 'rev-parse' && command[1] === '--absolute-git-dir')
+        return fakeGit(`${reportedRoot}/.git\n`)
+      if (command[0] === 'status')
+        return fakeGit('')
+      if (command[0] === 'worktree')
+        return fakeGit('')
       throw new Error(`unexpected git command: ${command.join(' ')}`)
     })
   }
@@ -450,7 +545,9 @@ describe('a repository root reported from inside a WSL distribution (issue #1189
   it('keeps the UNC spelling of the root it discovers', async () => {
     distributionGit('/home/me/discovered')
 
-    await expect(repoRoots(unc('/home/me/discovered'))).resolves.toEqual([unc('/home/me/discovered')])
+    await expect(repoRoots(unc('/home/me/discovered'))).resolves.toEqual([
+      unc('/home/me/discovered'),
+    ])
   })
 
   it('runs every later command inside the distribution, not through the Windows git', async () => {
@@ -482,15 +579,24 @@ describe('a repository root reported from inside a WSL distribution (issue #1189
   it('re-spells every linked checkout the distribution listed', async () => {
     spawnMock.mockImplementation((_file: string, args: string[]) => {
       const command = subcommandOf(args)
-      if (command[0] === 'rev-parse' && command[1] === '--is-inside-work-tree') return fakeGit('true\n')
-      if (command[0] === 'rev-parse' && command[1] === '--show-toplevel') return fakeGit('/home/me/linked\n')
+      if (command[0] === 'rev-parse' && command[1] === '--is-inside-work-tree')
+        return fakeGit('true\n')
+      if (command[0] === 'rev-parse' && command[1] === '--show-toplevel')
+        return fakeGit('/home/me/linked\n')
       if (command[0] === 'worktree') {
         return fakeGit([
-          'worktree /home/me/linked', 'HEAD abc', 'branch refs/heads/main', '',
-          'worktree /home/me/linked-feature', 'HEAD def', 'branch refs/heads/feature', '',
+          'worktree /home/me/linked',
+          'HEAD abc',
+          'branch refs/heads/main',
+          '',
+          'worktree /home/me/linked-feature',
+          'HEAD def',
+          'branch refs/heads/feature',
+          '',
         ].join('\n'))
       }
-      if (command[0] === 'status') return fakeGit('')
+      if (command[0] === 'status')
+        return fakeGit('')
       throw new Error(`unexpected git command: ${command.join(' ')}`)
     })
 
@@ -498,8 +604,18 @@ describe('a repository root reported from inside a WSL distribution (issue #1189
     // current one must still be recognised as current (it drives the selector)
     // and every entry must be a path this host can run git in.
     await expect(worktrees(unc('/home/me/linked'))).resolves.toEqual([
-      { path: unc('/home/me/linked'), branch: 'main', current: true, changes: 0 },
-      { path: unc('/home/me/linked-feature'), branch: 'feature', current: false, changes: 0 },
+      {
+        path: unc('/home/me/linked'),
+        branch: 'main',
+        current: true,
+        changes: 0,
+      },
+      {
+        path: unc('/home/me/linked-feature'),
+        branch: 'feature',
+        current: false,
+        changes: 0,
+      },
     ])
   })
 })

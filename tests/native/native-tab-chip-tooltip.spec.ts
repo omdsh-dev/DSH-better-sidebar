@@ -1,3 +1,7 @@
+import type { NativeTabInfo, NativeTabParams } from '../../src/client/native/tab-adapter.tsx'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The native chip's hover text names the FILE, not only its basename. The
@@ -5,19 +9,16 @@
  * only place a path can reach the reader.
  */
 import { describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
 import {
-  NativeTabTitle,
   createNativeTabRecords,
-  type NativeTabInfo,
-  type NativeTabParams,
-} from '../../src/client/native/TabAdapter.tsx'
+
+  NativeTabTitle,
+} from '../../src/client/native/tab-adapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { setupReactAct } from '../test-utils.ts'
+
+setupReactAct()
 
 function nativeInfo(id: string, kind: string, title: string): NativeTabInfo {
   return {
@@ -54,7 +55,7 @@ function renderTitle(props: {
   service: ReturnType<typeof createBetterSidebarService>
   info: NativeTabInfo
   paramsOf?: (info: NativeTabInfo) => NativeTabParams | undefined
-}): { host: HTMLDivElement; unmount: () => void } {
+}): { host: HTMLDivElement, unmount: () => void } {
   const host = document.createElement('div')
   document.body.appendChild(host)
   let root: ReturnType<typeof createRoot> | undefined
@@ -77,7 +78,7 @@ function renderTitle(props: {
   }
 }
 
-describe('NativeTabTitle file tooltip', () => {
+describe('nativeTabTitle file tooltip', () => {
   it('uses the file path as the chip tooltip while the label stays the basename', () => {
     const records = createNativeTabRecords()
     const service = createService()
@@ -93,7 +94,8 @@ describe('NativeTabTitle file tooltip', () => {
       expect(chip, 'the chip title node carries the absolute path').not.toBeNull()
       expect(chip!.textContent, 'the visible label stays the basename').toBe('notes.md')
       expect(host.textContent).toBe('notes.md')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -111,7 +113,8 @@ describe('NativeTabTitle file tooltip', () => {
     try {
       expect(host.querySelector('[title="Files"]'), 'a path-less page still gets a tooltip').not.toBeNull()
       expect(host.textContent).toBe('Files')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

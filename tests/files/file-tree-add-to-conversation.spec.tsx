@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree's row-menu "add to conversation" entry: the caller hands down
  * `onAddToConversation`, the menu offers one row for both files and
@@ -7,10 +11,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -59,7 +60,9 @@ async function mountTree(withCallback: boolean): Promise<Harness> {
       onToggle: () => {},
       onOpenFile: () => {},
       onReferenceFile: () => {},
-      ...(withCallback ? { onAddToConversation } : {}),
+      ...(withCallback
+        ? { onAddToConversation }
+        : {}),
       refreshTick: 0,
       onUploadRequest: () => {},
       busy: false,
@@ -75,33 +78,46 @@ async function mountTree(withCallback: boolean): Promise<Harness> {
 
 /** One row of the mounted tree, matched by its displayed name. */
 function row(container: HTMLDivElement, name: string): HTMLElement {
-  const found = [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  const found = [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (found === undefined) throw new Error(`row not found: ${name}`)
+  if (found === undefined)
+    throw new Error(`row not found: ${name}`)
   return found
 }
 
 /** Open a row's context menu at a fixed cursor position. */
 function openMenu(container: HTMLDivElement, name: string): void {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 30,
+  })
   act(() => { row(container, name).dispatchEvent(event) })
 }
 
 /** The visible menu rows, in DOM order. */
 function menuLabels(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
     .map(item => item.textContent?.trim() ?? '')
 }
 
 /** Click the row whose label matches exactly. */
 function clickRow(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
     .find(el => el.textContent?.trim() === label)
-  if (item === undefined) throw new Error(`menu row not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`menu row not found: ${label}`)
   act(() => { item.click() })
 }
 
-describe('FileTree add-to-conversation row', () => {
+describe('fileTree add-to-conversation row', () => {
   let harness: Harness
 
   afterEach(() => {

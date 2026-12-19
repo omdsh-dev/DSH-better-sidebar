@@ -1,3 +1,6 @@
+import type { AnalyzedMarkdownHtml, MdHtmlSegment } from '../../src/client/editor/markdown-html.ts'
+import type { MdBlock } from '../../src/client/editor/mermaid-blocks.ts'
+import type { SessionScope } from '../../src/client/shell/api.ts'
 /**
  * Line endings are not content: every line-based scanner in the markdown
  * pipeline must read a CRLF document exactly like the same document with LF
@@ -24,16 +27,15 @@
  * only the CRLF half of each pair was ever exercised there.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  analyzeMarkdownHtml,
-  splitHtmlBlocks,
-  type AnalyzedMarkdownHtml,
-  type MdHtmlSegment,
-} from '../../src/client/editor/markdown-html.ts'
-import { splitMermaidBlocks, type MdBlock } from '../../src/client/editor/mermaid-blocks.ts'
 import { maskCodeRegions } from '../../src/client/editor/markdown-code.ts'
+import {
+
+  analyzeMarkdownHtml,
+
+  splitHtmlBlocks,
+} from '../../src/client/editor/markdown-html.ts'
 import { rewriteLocalMarkdownLinks } from '../../src/client/editor/markdown-navigation.ts'
-import type { SessionScope } from '../../src/client/shell/api.ts'
+import { splitMermaidBlocks } from '../../src/client/editor/mermaid-blocks.ts'
 
 /** One document, both spellings — every case below compares the two. */
 const LF = [
@@ -67,7 +69,10 @@ const stripCr = (value: string): string => value.replace(/\r/g, '')
 
 /** The CRLF spelling of a split document, reduced to the LF one. */
 function segmentsLf(segments: readonly MdHtmlSegment[]): MdHtmlSegment[] {
-  return segments.map(segment => ({ kind: segment.kind, text: stripCr(segment.text) }))
+  return segments.map(segment => ({
+    kind: segment.kind,
+    text: stripCr(segment.text),
+  }))
 }
 
 /** The CRLF spelling of a whole-document analysis, reduced to the LF one. */
@@ -82,8 +87,14 @@ function analysisLf(info: AnalyzedMarkdownHtml): AnalyzedMarkdownHtml {
 /** The CRLF spelling of a mermaid split, reduced to the LF one. */
 function blocksLf(blocks: readonly MdBlock[]): MdBlock[] {
   return blocks.map(block => block.kind === 'mermaid'
-    ? { kind: 'mermaid' as const, code: stripCr(block.code) }
-    : { kind: 'markdown' as const, text: stripCr(block.text) })
+    ? {
+        kind: 'mermaid' as const,
+        code: stripCr(block.code),
+      }
+    : {
+        kind: 'markdown' as const,
+        text: stripCr(block.text),
+      })
 }
 
 const SCOPE: SessionScope = { sessionId: 's1', cwd: '/p' }

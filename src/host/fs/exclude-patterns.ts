@@ -40,10 +40,12 @@ export interface ExcludeMatcher extends ExcludeTest {
 
 /** One compiled pattern and the surface it claims. */
 interface CompiledPattern {
-  /** 'name' tests the base name anywhere; 'path' tests the cwd-relative
+  /**
+   * 'name' tests the base name anywhere; 'path' tests the cwd-relative
    *  path anchored at the root; 'suffix' (a doublestar-slash head shape) tests
    *  the name
-   *  OR any trailing segment run of the relative path. */
+   *  OR any trailing segment run of the relative path.
+   */
   kind: 'name' | 'path' | 'suffix'
   regex: RegExp
 }
@@ -53,10 +55,12 @@ interface CompiledPattern {
  * separators, drop the doublestar-slash head (remembered as a suffix kind) and the
  * `./` and trailing-/ decorations. Returns undefined for empty/invalid input.
  */
-function normalizePattern(raw: unknown): { kind: CompiledPattern['kind']; body: string } | undefined {
-  if (typeof raw !== 'string') return undefined
+function normalizePattern(raw: unknown): { kind: CompiledPattern['kind'], body: string } | undefined {
+  if (typeof raw !== 'string')
+    return undefined
   let pattern = raw.trim().replace(/\\/g, '/')
-  if (pattern.length > EXCLUDE_PATTERN_MAX_LENGTH) return undefined
+  if (pattern.length > EXCLUDE_PATTERN_MAX_LENGTH)
+    return undefined
   while (pattern.startsWith('./')) pattern = pattern.slice(2)
   while (pattern.startsWith('/')) pattern = pattern.slice(1)
   while (pattern.endsWith('/')) pattern = pattern.slice(0, -1)
@@ -70,7 +74,8 @@ function normalizePattern(raw: unknown): { kind: CompiledPattern['kind']; body: 
     // tree — refuse it instead of hiding everything.
     return undefined
   }
-  if (kind === 'name' && pattern.includes('/')) kind = 'path'
+  if (kind === 'name' && pattern.includes('/'))
+    kind = 'path'
   return { kind, body: pattern }
 }
 
@@ -83,7 +88,8 @@ function globToRegExp(body: string, insensitive: boolean): RegExp {
       if (body[i + 1] === '*') {
         out += '.*'
         i += 1
-      } else {
+      }
+      else {
         out += '[^/]*'
       }
       continue
@@ -100,7 +106,9 @@ function globToRegExp(body: string, insensitive: boolean): RegExp {
 /** The cwd-relative '/' path of `entryPath` (undefined when outside `root`). */
 function relativeToRoot(root: string, entryPath: string): string | undefined {
   const rel = relative(root, entryPath).split(sep).join('/')
-  return rel.startsWith('..') ? undefined : rel
+  return rel.startsWith('..')
+    ? undefined
+    : rel
 }
 
 /**
@@ -117,37 +125,49 @@ export function compileExcludePatterns(
   root: string,
   platform: NodeJS.Platform | 'posix' = process.platform,
 ): ExcludeMatcher | undefined {
-  if (!Array.isArray(raw)) return undefined
+  if (!Array.isArray(raw))
+    return undefined
   const compiled: CompiledPattern[] = []
   for (const item of raw) {
-    if (compiled.length >= EXCLUDE_PATTERN_LIMIT) break
+    if (compiled.length >= EXCLUDE_PATTERN_LIMIT)
+      break
     const normalized = normalizePattern(item)
-    if (normalized === undefined) continue
-    compiled.push({ kind: normalized.kind, regex: globToRegExp(normalized.body, platform === 'win32') })
+    if (normalized === undefined)
+      continue
+    compiled.push({
+      kind: normalized.kind,
+      regex: globToRegExp(normalized.body, platform === 'win32'),
+    })
   }
-  if (compiled.length === 0) return undefined
+  if (compiled.length === 0)
+    return undefined
   const needsRel = compiled.some(pattern => pattern.kind !== 'name')
   const probe = (entryPath: string, name: string): boolean => {
     let rel: string | undefined
     for (const pattern of compiled) {
       if (pattern.kind === 'name') {
-        if (pattern.regex.test(name)) return true
+        if (pattern.regex.test(name))
+          return true
         continue
       }
       if (rel === undefined) {
-        if (!needsRel) continue
+        if (!needsRel)
+          continue
         rel = relativeToRoot(root, entryPath) ?? ''
       }
       if (pattern.kind === 'path') {
-        if (rel !== '' && pattern.regex.test(rel)) return true
+        if (rel !== '' && pattern.regex.test(rel))
+          return true
         continue
       }
       // Suffix kind: the name itself or any trailing segment run of rel.
-      if (pattern.regex.test(name)) return true
+      if (pattern.regex.test(name))
+        return true
       if (rel !== '') {
         const segments = rel.split('/')
         for (let start = 0; start < segments.length - 1; start += 1) {
-          if (pattern.regex.test(segments.slice(start).join('/'))) return true
+          if (pattern.regex.test(segments.slice(start).join('/')))
+            return true
         }
       }
     }

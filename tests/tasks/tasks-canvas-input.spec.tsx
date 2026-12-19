@@ -1,13 +1,17 @@
-/** The built-in graph's input contract: drive the mounted component and read the
- * painted transform. Only its viewport measurements and frame clock are supplied. */
-// @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TasksGraphProps } from '../../src/client/tasks/tasks-graph.tsx'
+import type { TasksAgentNode } from '../../src/client/tasks/tasks-model.ts'
+import type { RenderedRoot } from '../test-utils.ts'
 import { createElement } from 'react'
 import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
-import { TasksGraph, type TasksGraphProps } from '../../src/client/tasks/TasksGraph.tsx'
-import type { TasksAgentNode } from '../../src/client/tasks/tasks-model.ts'
+/**
+ * The built-in graph's input contract: drive the mounted component and read the
+ * painted transform. Only its viewport measurements and frame clock are supplied.
+ */
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { t } from '../../src/client/locales/index.ts'
+import { TasksGraph } from '../../src/client/tasks/tasks-graph.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 let mounted: RenderedRoot | undefined
@@ -17,7 +21,9 @@ function unmount(): void {
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+  })
   vi.stubGlobal('matchMedia', () => ({ matches: true })) // reduced motion: refit snaps
 })
 afterEach(() => {
@@ -29,7 +35,8 @@ afterEach(() => {
 
 function element(parent: ParentNode, selector: string): HTMLElement {
   const found = parent.querySelector<HTMLElement>(selector)
-  if (found === null) throw new Error(`Missing graph element: ${selector}`)
+  if (found === null)
+    throw new Error(`Missing graph element: ${selector}`)
   return found
 }
 
@@ -40,7 +47,12 @@ function wheel(target: Element, init: WheelEventInit): boolean {
 }
 
 function pointer(target: EventTarget, type: string, x: number, y: number): void {
-  target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: x, clientY: y }))
+  target.dispatchEvent(new PointerEvent(type, {
+    bubbles: true,
+    pointerId: 1,
+    clientX: x,
+    clientY: y,
+  }))
 }
 
 function frame(): void {
@@ -48,15 +60,43 @@ function frame(): void {
 }
 
 function nodes(id: string): TasksAgentNode[] {
-  const root: TasksAgentNode = { kind: 'agent', id, label: id, depth: 0, state: 'running', activity: 'running', current: true }
-  return [root, { ...root, id: 'child', label: 'Child', parentId: id, depth: 1, state: 'done', activity: 'inactive', current: false }]
+  const root: TasksAgentNode = {
+    kind: 'agent',
+    id,
+    label: id,
+    depth: 0,
+    state: 'running',
+    activity: 'running',
+    current: true,
+  }
+  return [
+    root,
+    {
+      ...root,
+      id: 'child',
+      label: 'Child',
+      parentId: id,
+      depth: 1,
+      state: 'done',
+      activity: 'inactive',
+      current: false,
+    },
+  ]
 }
 
 function mount() {
   const props: TasksGraphProps = {
-    nodes: nodes('root'), rootId: 'root', mode: 'graph', folded: false,
-    onNodeInfo: vi.fn(), onWorkflowInfo: vi.fn(), onOpenTask: vi.fn(), onModeChange: vi.fn(),
-    onExpandGroup: vi.fn(), onFoldNode: vi.fn(), onToggleFold: vi.fn(),
+    nodes: nodes('root'),
+    rootId: 'root',
+    mode: 'graph',
+    folded: false,
+    onNodeInfo: vi.fn(),
+    onWorkflowInfo: vi.fn(),
+    onOpenTask: vi.fn(),
+    onModeChange: vi.fn(),
+    onExpandGroup: vi.fn(),
+    onFoldNode: vi.fn(),
+    onToggleFold: vi.fn(),
   }
   const view = renderRoot(createElement(TasksGraph, props))
   mounted = view
@@ -66,15 +106,43 @@ function mount() {
   const layer = element(canvas, 'div[style*="transform"]')
   const pose = () => {
     const match = /^translate\(([^,]+)px, ([^)]+)px\) scale\(([^)]+)\)$/.exec(layer.style.transform)
-    if (!match) throw new Error(`Unexpected transform: ${layer.style.transform}`)
-    return { x: Number(match[1]), y: Number(match[2]), k: Number(match[3]) }
+    if (!match)
+      throw new Error(`Unexpected transform: ${layer.style.transform}`)
+    return {
+      x: Number(match[1]),
+      y: Number(match[2]),
+      k: Number(match[3]),
+    }
   }
-  const box = { width: 400, height: 300, left: 53, top: 37 }
-  Object.defineProperties(canvas, { clientWidth: { get: () => box.width }, clientHeight: { get: () => box.height } })
+  const box = {
+    width: 400,
+    height: 300,
+    left: 53,
+    top: 37,
+  }
+  Object.defineProperties(canvas, {
+    clientWidth: {
+      get: () => box.width,
+    },
+    clientHeight: {
+      get: () => box.height,
+    },
+  })
   vi.spyOn(canvas, 'getBoundingClientRect').mockImplementation(() => new DOMRect(box.left, box.top, box.width, box.height))
   act(() => { button('tasksZoomFit').click() })
-  const reroot = (id: string) => view.rerender(createElement(TasksGraph, { ...props, rootId: id, nodes: nodes(id) }))
-  return { canvas, controls, button, box, pose, reroot }
+  const reroot = (id: string) => view.rerender(createElement(TasksGraph, {
+    ...props,
+    rootId: id,
+    nodes: nodes(id),
+  }))
+  return {
+    canvas,
+    controls,
+    button,
+    box,
+    pose,
+    reroot,
+  }
 }
 
 describe('built-in Tasks canvas input', () => {
@@ -92,18 +160,25 @@ describe('built-in Tasks canvas input', () => {
     expect(pose().k).toBe(start.k)
   })
 
-  it.each([-1, 1])('limits a pinch burst to a factor of 1.06 per frame, anchored at the cursor (direction %i)', direction => {
+  it.each([-1, 1])('limits a pinch burst to a factor of 1.06 per frame, anchored at the cursor (direction %i)', (direction) => {
     const { canvas, pose, box } = mount()
     const [mx, my] = [90, 80] // local cursor; the sidebar is not at the window origin
     for (let f = 0; f < 2; f++) {
       const start = pose()
       for (let i = 0; i < 5; i++) {
-        wheel(canvas, { ctrlKey: true, deltaY: direction * 1e4, clientX: box.left + mx, clientY: box.top + my })
+        wheel(canvas, {
+          ctrlKey: true,
+          deltaY: direction * 1e4,
+          clientX: box.left + mx,
+          clientY: box.top + my,
+        })
       }
       expect(pose()).toEqual(start)
       frame()
       const end = pose()
-      expect(end.k).toBeCloseTo(start.k * (direction < 0 ? 1.06 : 1 / 1.06), 8)
+      expect(end.k).toBeCloseTo(start.k * (direction < 0
+        ? 1.06
+        : 1 / 1.06), 8)
       expect((mx - end.x) / end.k).toBeCloseTo((mx - start.x) / start.k, 8)
       expect((my - end.y) / end.k).toBeCloseTo((my - start.y) / start.k, 8)
     }
@@ -114,7 +189,11 @@ describe('built-in Tasks canvas input', () => {
     const start = pose()
     expect(canvas.getAttribute('aria-description')).toBe(t('tasksCanvasHint'))
     expect(controls.title).toBe(t('tasksCanvasHint'))
-    for (const target of [controls, element(controls, 'button'), element(canvas, '[data-graph-node="child"] button')]) {
+    for (const target of [
+      controls,
+      element(controls, 'button'),
+      element(canvas, '[data-graph-node="child"] button'),
+    ]) {
       expect(wheel(target, { deltaY: 40 })).toBe(false)
     }
     frame()
@@ -177,16 +256,18 @@ describe('built-in Tasks canvas input', () => {
     expect(pose().x).toBeCloseTo(fit.x - 8)
   })
 
-  it.each(['drag', 'wheel', 'glide'])('disposes a pending %s on unmount without leaking listeners or frames', gesture => {
+  it.each(['drag', 'wheel', 'glide'])('disposes a pending %s on unmount without leaking listeners or frames', (gesture) => {
     const { canvas, button } = mount()
     // The host's running-state dot can own a frame before the gesture begins.
     const framesBeforeGesture = vi.getTimerCount()
     act(() => {
       if (gesture === 'drag') {
         pointer(canvas, 'pointerdown', 1, 1); pointer(window, 'pointermove', 55, 60)
-      } else if (gesture === 'wheel') {
+      }
+      else if (gesture === 'wheel') {
         wheel(canvas, { deltaY: 10 })
-      } else {
+      }
+      else {
         vi.stubGlobal('matchMedia', () => ({ matches: false }))
         button('tasksZoomFit').click()
       }

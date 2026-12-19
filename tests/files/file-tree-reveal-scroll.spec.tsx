@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * "Show in folder" reveal scrolling: the tree body is the ONLY thing that
  * may scroll. The reveal used native scrollIntoView, which scrolls every
@@ -10,12 +14,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // jsdom defines no scrollIntoView; counting calls needs a real function.
@@ -28,11 +30,15 @@ afterEach(() => { scrollIntoView.mockClear() })
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'src', path: '/tmp/src', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-        { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'src', path: '/tmp/src', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+          { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
     // every row plain (this spec is about the reveal scroll).
@@ -51,7 +57,7 @@ interface TreeHarness {
   unmount: () => void
 }
 
-async function mountTree(bodyScroll: { top: number; client: number; height: number }): Promise<TreeHarness> {
+async function mountTree(bodyScroll: { top: number, client: number, height: number }): Promise<TreeHarness> {
   const container = document.createElement('div')
   document.body.append(container)
   const root: Root = createRoot(container)
@@ -73,7 +79,9 @@ async function mountTree(bodyScroll: { top: number; client: number; height: numb
   const body = container.firstElementChild as HTMLElement
   const scrollTo = vi.fn()
   Object.defineProperty(body, 'scrollTo', { value: scrollTo })
-  Object.defineProperty(body, 'getBoundingClientRect', { value: () => ({ top: 100, height: bodyScroll.client }) })
+  Object.defineProperty(body, 'getBoundingClientRect', {
+    value: () => ({ top: 100, height: bodyScroll.client }),
+  })
   Object.defineProperty(body, 'clientHeight', { value: bodyScroll.client })
   Object.defineProperty(body, 'scrollHeight', { value: bodyScroll.height })
   Object.defineProperty(body, 'scrollTop', { value: bodyScroll.top, writable: true })
@@ -83,7 +91,9 @@ async function mountTree(bodyScroll: { top: number; client: number; height: numb
     layoutRow: (top, height) => {
       const row = body.querySelector('[data-dsh-revealed]')
       expect(row).not.toBeNull()
-      Object.defineProperty(row as Element, 'getBoundingClientRect', { value: () => ({ top, height }) })
+      Object.defineProperty(row as Element, 'getBoundingClientRect', {
+        value: () => ({ top, height }),
+      })
     },
     scrollTo,
     unmount: () => { act(() => { root.unmount() }); container.remove() },
@@ -92,7 +102,7 @@ async function mountTree(bodyScroll: { top: number; client: number; height: numb
 
 afterEach(() => { document.body.innerHTML = '' })
 
-describe('FileTree reveal scrolling (show in folder)', () => {
+describe('fileTree reveal scrolling (show in folder)', () => {
   it('centers the revealed row in the tree body only', async () => {
     // Body: top 100, 300 tall, scrolled 40; row lands at 400, 20 tall →
     // target = 40 + (400 + 10) − (100 + 150) = 200.
@@ -129,9 +139,11 @@ describe('FileTree reveal scrolling (show in folder)', () => {
  * 文件树的每次更新都要重算那条规则（issue #1365）。现在由 `renderLevel` 在渲染时
  * 算好（`revealedNext`），这里钉住它算出来的结果。
  */
-describe('FileTree revealed-row merging', () => {
+describe('fileTree revealed-row merging', () => {
   const revealedRows = (body: HTMLElement): HTMLElement[] =>
-    [...body.querySelectorAll<HTMLElement>('[data-dsh-revealed]')]
+    [
+      ...body.querySelectorAll<HTMLElement>('[data-dsh-revealed]'),
+    ]
 
   it('marks only the rows followed by another revealed row', async () => {
     const tree = await mountTree({ top: 0, client: 300, height: 1000 })

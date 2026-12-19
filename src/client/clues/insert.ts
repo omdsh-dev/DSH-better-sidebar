@@ -26,14 +26,14 @@
  * field. Failures are reported and leave the draft untouched.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { CLUE_CODEC_SOURCE, PACK_CODEC_SOURCE } from '../../clues/types.ts'
+import type { ComposerReference, ComposerSpan } from '../sidechat/conversation-draft.ts'
 import { escapeClueTitle, serializeClueToken } from '../../clues/context/tokens.ts'
+import { CLUE_CODEC_SOURCE, PACK_CODEC_SOURCE } from '../../clues/types.ts'
 import { t } from '../locales/index.ts'
 import {
+
   insertDraftReference,
   insertReferenceOrText,
-  type ComposerReference,
-  type ComposerSpan,
 } from '../sidechat/conversation-draft.ts'
 
 /** One chip insertion request. */
@@ -54,40 +54,44 @@ export type ClueChipInsertOutcome = 'inserted' | 'stale' | 'failed'
 /** The conversation/input machine slice this module touches. */
 interface DraftContext {
   sessions?: {
-    scope?(sessionId: string): unknown
+    scope?: (sessionId: string) => unknown
   }
-  get?(name: string): unknown
+  get?: (name: string) => unknown
 }
 
 /** The composer input face (structural mirror of the public `SessionInput`). */
 interface ComposerInput {
   state: {
-    getSnapshot(): {
+    getSnapshot: () => {
       readonly draft: string
       readonly draftRev?: number
       readonly phase?: 'plain' | 'adjudicating' | 'claimed' | 'submitting'
-      readonly occurrences?: readonly { readonly offset: number; readonly length: number }[]
+      readonly occurrences?: readonly { readonly offset: number, readonly length: number }[]
       readonly claim?: { readonly token: string }
     }
   }
-  insertReference(reference: ClueChipReference, span: ComposerSpan): boolean
-  focus?(): void
+  insertReference: (reference: ClueChipReference, span: ComposerSpan) => boolean
+  focus?: () => void
 }
 
 /** Resolve the host composer input for one session, or undefined. */
 function composerOf(ctx: Context, sessionId: string): ComposerInput | undefined {
   const context = ctx as unknown as DraftContext
   const scope = context.sessions?.scope?.(sessionId)
-  if (scope === undefined) return undefined
+  if (scope === undefined)
+    return undefined
   const conversation = context.get?.('conversation') as
-    | { input?: { for(actx: unknown): ComposerInput } }
+    | { input?: { for: (actx: unknown) => ComposerInput } }
     | undefined
-  if (conversation?.input === undefined || typeof conversation.input.for !== 'function') return undefined
+  if (conversation?.input === undefined || typeof conversation.input.for !== 'function')
+    return undefined
   try {
     const input = conversation.input.for(scope)
-    if (input === null || typeof input !== 'object' || typeof input.insertReference !== 'function') return undefined
+    if (input === null || typeof input !== 'object' || typeof input.insertReference !== 'function')
+      return undefined
     return input
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -96,7 +100,8 @@ function composerOf(ctx: Context, sessionId: string): ComposerInput | undefined 
 function focusComposer(input: ComposerInput): void {
   try {
     input.focus?.()
-  } catch {
+  }
+  catch {
     // Focus is a convenience, never part of the insert's success contract.
   }
 }
@@ -110,7 +115,8 @@ function focusComposer(input: ComposerInput): void {
  */
 function insertAtEnd(ctx: Context, sessionId: string, input: ComposerInput, reference: ClueChipReference): boolean {
   const inserted = insertDraftReference(ctx, sessionId, reference)
-  if (inserted) focusComposer(input)
+  if (inserted)
+    focusComposer(input)
   return inserted
 }
 
@@ -133,33 +139,43 @@ export function insertClueReferenceSpan(
   reference: ClueChipReference,
   span: ComposerSpan,
 ): ClueChipInsertOutcome {
-  if (sessionId === '') return 'failed'
+  if (sessionId === '')
+    return 'failed'
   try {
     // Navigation identity comes from the host's public mounted-session store.
     // A retained background composer may still exist with the same revision;
     // it must not receive an asynchronous pick after the reader navigated away.
     const sidebar = ctx.get('sidebarRight') as {
-      mounted?: { getSnapshot(): string | undefined }
+      mounted?: { getSnapshot: () => string | undefined }
     } | undefined
-    if (sidebar?.mounted !== undefined && sidebar.mounted.getSnapshot() !== sessionId) return 'stale'
-  } catch {
+    if (sidebar?.mounted !== undefined && sidebar.mounted.getSnapshot() !== sessionId)
+      return 'stale'
+  }
+  catch {
     return 'failed'
   }
   const input = composerOf(ctx, sessionId)
-  if (input === undefined) return 'failed'
+  if (input === undefined)
+    return 'failed'
   let phase: string | undefined
   try {
     const before = input.state.getSnapshot()
-    if (before.draftRev === undefined) return 'failed'
-    if (before.draftRev !== span.draftRev) return 'stale'
+    if (before.draftRev === undefined)
+      return 'failed'
+    if (before.draftRev !== span.draftRev)
+      return 'stale'
     phase = before.phase
-  } catch {
+  }
+  catch {
     return 'failed'
   }
-  if (phase !== undefined && phase !== 'plain' && phase !== 'claimed') return 'stale'
+  if (phase !== undefined && phase !== 'plain' && phase !== 'claimed')
+    return 'stale'
   try {
-    if (!input.insertReference(reference, span)) return 'stale'
-  } catch {
+    if (!input.insertReference(reference, span))
+      return 'stale'
+  }
+  catch {
     return 'failed'
   }
   focusComposer(input)
@@ -175,13 +191,16 @@ export function insertClueReferenceSpan(
  * @returns whether the draft changed (false = nothing was inserted).
  */
 export function insertClueReference(ctx: Context, sessionId: string, request: ClueInsertRequest): boolean {
-  if (sessionId === '') return false
+  if (sessionId === '')
+    return false
   const input = composerOf(ctx, sessionId)
-  if (input === undefined) return false
+  if (input === undefined)
+    return false
   let token: string
   try {
     token = serializeClueToken(request.kind, request.id)
-  } catch {
+  }
+  catch {
     return false
   }
   const label = request.title === undefined || request.title.trim() === ''
@@ -189,13 +208,16 @@ export function insertClueReference(ctx: Context, sessionId: string, request: Cl
     : escapeClueTitle(request.title)
   try {
     return insertAtEnd(ctx, sessionId, input, {
-      source: request.kind === 'clue' ? CLUE_CODEC_SOURCE : PACK_CODEC_SOURCE,
+      source: request.kind === 'clue'
+        ? CLUE_CODEC_SOURCE
+        : PACK_CODEC_SOURCE,
       ref: request.id,
       label,
       appearance: 'file',
       clipboardText: token,
     })
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -206,14 +228,16 @@ export function insertClueSelectionReference(ctx: Context, sessionId: string, re
   readonly selection: string
   readonly label?: string
 }): boolean {
-  if (sessionId === '' || request.selection.trim() === '') return false
+  if (sessionId === '' || request.selection.trim() === '')
+    return false
   let token: string
-  try { token = serializeClueToken('clue', request.clueId) } catch { return false }
+  try { token = serializeClueToken('clue', request.clueId) }
+  catch { return false }
   // The built-in reference codec sends this payload verbatim; the clue codec
   // sends only the source token and would discard the selected excerpt.
   return insertReferenceOrText(ctx, sessionId, {
     label: request.label ?? request.selection.trim().split('\n')[0]!.slice(0, 80),
-    text: token + '\n\n' + request.selection,
+    text: `${token}\n\n${request.selection}`,
     clipboardText: token,
   })
 }
@@ -229,7 +253,8 @@ export function insertPackReference(
   packName: string,
 ): boolean {
   const inserted = insertClueReference(ctx, sessionId, { kind: 'pack', id: packId, title: packName })
-  if (!inserted) notify(t('clueInsertFailed'))
+  if (!inserted)
+    notify(t('clueInsertFailed'))
   return inserted
 }
 
