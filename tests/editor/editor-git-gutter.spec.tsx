@@ -22,7 +22,7 @@ import type { GitStatusResult, SessionScope } from '../../src/client/shell/api.t
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { EditorState } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { EditorView, lineNumbers } from '@codemirror/view'
 import { createElement } from 'react'
 
 import { act } from 'react-dom/test-utils'
@@ -239,6 +239,54 @@ describe('the gutter gate (setting off / other viewers)', () => {
       expect(sheet, source).toContain(`.${source}`)
     }
     for (const cls of Object.values(GIT_LINE_CLASS)) expect(cls).not.toBe('')
+  })
+
+  it('keeps line-number ink aligned with the bar across edits without a new Git snapshot', () => {
+    const view = new EditorView({
+      doc: 'unchanged\nchanged',
+      extensions: [
+gitGutterExtensions({
+scope: { sessionId: 's1', cwd: '/p' },
+path: '/p/a.ts',
+}),
+lineNumbers(),
+],
+      parent: document.body,
+    })
+    try {
+      applyGitLineKinds(view, new Map([
+[2, 'mod'],
+]))
+      const expectAligned = (): void => {
+        const ink = view.dom.querySelectorAll(`.cm-lineNumbers .${GIT_LINE_CLASS.mod}`)
+        expect(Array.from(ink, element => element.textContent)).toEqual(['2'])
+        expect(view.dom.querySelector(`.${GIT_BAR_GUTTER_CLASS} .${GIT_LINE_CLASS.mod} > div`)).not.toBeNull()
+      }
+      expectAligned()
+      view.dispatch({
+changes: { from: 0, insert: 'abc' },
+})
+      expectAligned()
+      view.dispatch({
+changes: { from: 0, insert: 'new\n' },
+})
+      expectAligned()
+      view.dispatch({
+changes: { from: 0, to: 4 },
+})
+      expectAligned()
+      view.dispatch({
+changes: { from: 0, to: view.state.doc.length, insert: 'only' },
+})
+      expect(view.dom.querySelector(`.${GIT_LINE_CLASS.mod}`)).toBeNull()
+      view.dispatch({
+changes: { from: 4, insert: '\nrestored' },
+})
+      expectAligned()
+    }
+ finally {
+      view.destroy()
+    }
   })
 
   it('applies a change set to an equipped view and is a no-op on a bare one', () => {
