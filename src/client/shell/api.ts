@@ -749,8 +749,25 @@ export const api = {
   openExternal,
 }
 
-/** Absolute URL of the media route for one path (images only). */
+/**
+ * Absolute URL of the media route for one path (images, PDF fetches, and
+ * viewer `mediaUrl` props). Keeps the bare `/sidebar/file` path while the
+ * remote channel is installed: the channel's fetch patch rewrites a bare
+ * route and attaches the cookieless device credential, and its `<img>` `src`
+ * patch covers image previews. A URL that already carries `/remote` skips
+ * both branches.
+ */
 export function mediaUrl(scope: SessionScope, path: string): string {
+  return fileUrl(scope, path, false, hostRouteUrl)
+}
+
+/**
+ * Absolute URL of the media route for a media element `src` (`<audio>` /
+ * `<video>`). The remote channel does not patch `HTMLMediaElement.src`, so a
+ * navigation-style `/remote` prefix is the only way a paired remote page can
+ * stream these files; without the channel seat this equals {@link mediaUrl}.
+ */
+export function mediaSrcUrl(scope: SessionScope, path: string): string {
   return fileUrl(scope, path, false)
 }
 
@@ -810,7 +827,7 @@ export function archiveDownloadUrl(scope: SessionScope, id: string): string {
 }
 
 /** Shared URL builder for the /sidebar/file route (media vs download). */
-function fileUrl(scope: SessionScope, path: string, download: boolean): string {
+function fileUrl(scope: SessionScope, path: string, download: boolean, resolve: (route: string) => URL = hostNavigationUrl): string {
   const params = new URLSearchParams({
     sessionId: scope.sessionId,
     path: resolveSidebarPath(scope.cwd, path),
@@ -819,7 +836,7 @@ function fileUrl(scope: SessionScope, path: string, download: boolean): string {
     params.set('cwd', scope.cwd)
   if (download)
     params.set('download', '1')
-  return hostNavigationUrl(`sidebar/file?${params.toString()}`).href
+  return resolve(`sidebar/file?${params.toString()}`).href
 }
 
 /**
