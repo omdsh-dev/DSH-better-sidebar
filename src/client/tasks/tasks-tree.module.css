@@ -8,6 +8,7 @@
 .treeView {
   --ds-sidebar-tree-row-padding: 3px;
   --ds-sidebar-tree-line-gap: 2px;
+  --ds-sidebar-tree-row-gap: 4px;
   --ds-sidebar-tree-summary-height: calc(18px + var(--ds-sidebar-tree-line-gap) + 14px);
   flex: 1;
   min-height: 0;
@@ -82,8 +83,17 @@
 /* Children hang on a hairline thread, never a box. The indent is what the
    CHILD rows measure their elbow against (see .treeChild). */
 .treeKids {
+  margin-top: var(--ds-sidebar-tree-row-gap);
   margin-left: 11px;
   padding-left: 14px;
+}
+
+/* Sibling subtrees get their own vertical lane. Without this the transparent
+   rows share one flush stack; with it the tree reads as separate cards while
+   the connector threads still hang from the row markers. */
+.treeView > .treeChild + .treeChild,
+.treeKids > .treeChild + .treeChild {
+  margin-top: var(--ds-sidebar-tree-row-gap);
 }
 
 /* The row's own disclosure control: at the row's END, the same 16px cell and
