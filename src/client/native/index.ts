@@ -77,11 +77,30 @@ const HOST_OWNED_EXTS: ReadonlySet<string> = new Set([
   'xlsx', 'xls', 'csv', 'tsv', 'fods',
   // PDF: the built-in viewer pages and zooms.
   'pdf',
-  // Images: the built-in viewer adds a zoom viewport.
-  'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico',
+  // Vector images: SVG has no fixed pixel grid, so the host zoom viewport owns it.
+  // Raster formats belong to the plugin's built-in `image` viewer (when enabled).
+  'svg',
   // Office documents: the built-in converts them to PDF host-side.
   'doc', 'docx', 'ppt', 'pptx',
 ])
+
+/**
+ * Raster image extensions the built-in `image` viewer owns. They are not in
+ * {@link HOST_OWNED_EXTS}, so the editor claims them — but only while a
+ * plugin viewer actually renders them. With the viewer disabled, the address
+ * must fall back to the host preview instead of the code catch-all's download
+ * pane (see the `canOpen` check below).
+ */
+const IMAGE_VIEWER_EXTS: ReadonlySet<string> = new Set([
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico',
+])
+
+/** Lowercase extension without its dot, or `''` for a dotfile / no extension. */
+function extensionOf(path: string): string {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+}
 
 /**
  * Whether DSH's own preview owns one path.
@@ -89,9 +108,7 @@ const HOST_OWNED_EXTS: ReadonlySet<string> = new Set([
  * @returns true for a {@link HOST_OWNED_EXTS} extension (a dotfile is not one).
  */
 function hostOwnedPath(path: string): boolean {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  return dot > 0 && HOST_OWNED_EXTS.has(name.slice(dot + 1).toLowerCase())
+  return HOST_OWNED_EXTS.has(extensionOf(path))
 }
 
 /**
@@ -510,7 +527,16 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
               const file = parseFileAddress(address)
               // A non-file address, or one of the formats the built-in
               // previews own, leaves the address to DSH's own `text` type.
-              return file !== undefined && !hostOwnedPath(file.path)
+              if (file === undefined || hostOwnedPath(file.path)) return false
+              // Raster images have a plugin viewer, but the reader can switch
+              // it off. With no enabled plugin owner (only the code catch-all,
+              // or nothing at all), the host's preview is still better than
+              // this plugin's binary-download pane — hand the address back.
+              if (IMAGE_VIEWER_EXTS.has(extensionOf(file.path))) {
+                const owner = service.matchFileViewer(file.path)
+                return owner !== undefined && owner.id !== 'code'
+              }
+              return true
             },
           }
           : {}),
