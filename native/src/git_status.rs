@@ -204,11 +204,7 @@ fn find_enclosing_repo_root(cwd: &Path) -> Option<String> {
 /// Native implementation of `discoverRepoRoots` from `src/host/git/git.ts`.
 /// Returns `None` when `cwd` does not exist on disk or Git environment overrides are active,
 /// signalling the caller to fall back to the Node implementation.
-pub fn discover_repo_roots_sync(
-    cwd: &str,
-    max_depth: usize,
-    limit: usize,
-) -> Option<Vec<String>> {
+pub fn discover_repo_roots_sync(cwd: &str, max_depth: usize, limit: usize) -> Option<Vec<String>> {
     if has_git_env_overrides() {
         return None;
     }
@@ -430,7 +426,10 @@ fn has_filter_directive_in_text(text: &str) -> bool {
 }
 
 fn has_filter_attributes(root: &Path, git_dir: &Path) -> bool {
-    for path in [root.join(".gitattributes"), git_dir.join("info").join("attributes")] {
+    for path in [
+        root.join(".gitattributes"),
+        git_dir.join("info").join("attributes"),
+    ] {
         let Ok(meta) = fs::metadata(&path) else {
             continue;
         };
@@ -655,7 +654,11 @@ fn git_status_via_git2(
 
     // libgit2 caps status rename detection at 200 candidates and skips exact-OID pairing
     // past that cap; delegate mass add+delete batches to the Rust CLI path for exact parity.
-    if renames_enabled && index_new_count > 0 && index_deleted_count > 0 && index_new_count + index_deleted_count > 180 {
+    if renames_enabled
+        && index_new_count > 0
+        && index_deleted_count > 0
+        && index_new_count + index_deleted_count > 180
+    {
         return None;
     }
 
@@ -675,7 +678,8 @@ fn git_status_via_git2(
     let staged_counts = if has_staged {
         let head_tree = repo.head().ok().and_then(|h| h.peel_to_tree().ok());
         let mut diff_opts = git2::DiffOptions::new();
-        if let Ok(mut diff) = repo.diff_tree_to_index(head_tree.as_ref(), None, Some(&mut diff_opts))
+        if let Ok(mut diff) =
+            repo.diff_tree_to_index(head_tree.as_ref(), None, Some(&mut diff_opts))
         {
             if renames_enabled {
                 let mut find_opts = git2::DiffFindOptions::new();
@@ -878,8 +882,14 @@ fn run_git_bytes(
         let _ = child.kill();
     }
     let status = child.wait().map_err(|e| e.to_string())?;
-    let (out, field_capped, byte_capped, read_err) =
-        stdout_handle.join().unwrap_or_else(|_| (Vec::new(), false, false, Some("stdout thread panicked".to_owned())));
+    let (out, field_capped, byte_capped, read_err) = stdout_handle.join().unwrap_or_else(|_| {
+        (
+            Vec::new(),
+            false,
+            false,
+            Some("stdout thread panicked".to_owned()),
+        )
+    });
     let (stderr_bytes, stderr_capped) = stderr_handle.join().unwrap_or_default();
 
     if timed_out {
@@ -997,8 +1007,7 @@ fn parse_porcelain_v2_z(raw: &[u8]) -> ParsedPorcelainV2 {
                 upstream = Some(up.to_owned());
             } else if let Some(ab) = line.strip_prefix("# branch.ab ") {
                 let mut parts = ab.split(' ');
-                if let (Some(a_str), Some(b_str), None) =
-                    (parts.next(), parts.next(), parts.next())
+                if let (Some(a_str), Some(b_str), None) = (parts.next(), parts.next(), parts.next())
                 {
                     if let (Some(a_num), Some(b_num)) = (
                         a_str.strip_prefix('+').and_then(|s| s.parse::<u32>().ok()),
@@ -1042,8 +1051,16 @@ fn parse_porcelain_v2_z(raw: &[u8]) -> ParsedPorcelainV2 {
         if path_bytes.is_empty() {
             continue;
         }
-        let x = if field[2] == b'.' { ' ' } else { field[2] as char };
-        let y = if field[3] == b'.' { ' ' } else { field[3] as char };
+        let x = if field[2] == b'.' {
+            ' '
+        } else {
+            field[2] as char
+        };
+        let y = if field[3] == b'.' {
+            ' '
+        } else {
+            field[3] as char
+        };
         let mut xy = String::with_capacity(2);
         xy.push(x);
         xy.push(y);
@@ -1325,7 +1342,8 @@ mod tests {
             ])
         );
 
-        let numstat = "12\t4\tsrc/a.ts\x00-\t-\tassets/logo.png\x000\t0\t\x00src/old.ts\x00src/new.ts\x00";
+        let numstat =
+            "12\t4\tsrc/a.ts\x00-\t-\tassets/logo.png\x000\t0\t\x00src/old.ts\x00src/new.ts\x00";
         let counts = parse_numstat_z(numstat.as_bytes());
         assert_eq!(
             counts.get("src/a.ts"),
@@ -1375,7 +1393,11 @@ mod tests {
 
     #[test]
     fn detects_filter_directives_in_gitattributes() {
-        assert!(has_filter_directive_in_text("*.bin filter=lfs diff=lfs merge=lfs -text\n"));
-        assert!(!has_filter_directive_in_text("# *.bin filter=lfs\n* text=auto\n*.png binary\n*.txt -filter\n"));
+        assert!(has_filter_directive_in_text(
+            "*.bin filter=lfs diff=lfs merge=lfs -text\n"
+        ));
+        assert!(!has_filter_directive_in_text(
+            "# *.bin filter=lfs\n* text=auto\n*.png binary\n*.txt -filter\n"
+        ));
     }
 }

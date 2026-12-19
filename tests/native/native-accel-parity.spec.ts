@@ -79,7 +79,13 @@ delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
   }
 })()
 
+const requireNative = process.env.DSH_BETTER_SIDEBAR_REQUIRE_NATIVE === '1'
+
 describe('native addon bridge gating', () => {
+  it.runIf(requireNative)('loads the compiled native addon when DSH_BETTER_SIDEBAR_REQUIRE_NATIVE=1', () => {
+    expect(nativeAvailable, 'native addon was not loaded; build it with `pnpm build:native` before running the strict parity gate').toBe(true)
+  })
+
   it('returns undefined whenever DSH_BETTER_SIDEBAR_DISABLE_NATIVE=1', async () => {
     await withNativeMode(false, async () => {
       expect(getNativeAddon()).toBeUndefined()
