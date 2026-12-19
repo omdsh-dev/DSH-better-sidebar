@@ -63,11 +63,11 @@ describe.skipIf(!chunksBuilt)('built chunk artifacts', () => {
     }
     const table = new Map<string, unknown>(CHUNK_EXTERNALS.map(spec => [spec, callable[spec] ?? { spec }]))
     for (const name of CHUNKS) {
-      const factory = registry[name] as (require: (spec: string) => unknown) => Record<string, unknown>
+      const factory = registry[name] as (require: (spec: string) => unknown, collectStyle: (id: string, css: string) => void) => Record<string, unknown>
       expect(() => factory((spec) => {
         if (!table.has(spec)) throw new Error(`require("${spec}") missed the module table`)
         return table.get(spec)
-      }), name).not.toThrow()
+      }, () => {}), name).not.toThrow()
     }
   })
 

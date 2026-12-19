@@ -12,8 +12,7 @@
  * - everything else is inlined into the bundle (xterm, clsx, ...),
  * - the purity gate rejects any other @deepseek-ai value import: cross-plugin
  *   collaboration goes through cordis services, never value imports,
- * - CSS Modules compile to hashed class maps and inject <style data-plugin>
- *   tags at factory execution,
+ * - CSS Modules compile to hashed class maps and register CSS for activation,
  * - each artifact registers itself via window.__ModuleLoader__.load({id,
  *   factory}) with the (require) => exports CJS closure shape.
  *
@@ -85,22 +84,6 @@ const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('.', import.meta.url))
-
-/** The style-injection prologue shared by module css and plain css loads. */
-function injectTag(pluginId: string, fileId: string, cssText: string): string {
-  const tagId = `${pluginId}/${basename(fileId)}`
-  return [
-    `const css = ${JSON.stringify(cssText)};`,
-    `const tagId = ${JSON.stringify(tagId)};`,
-    `if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') === null) {`,
-    `  const tag = document.createElement('style');`,
-    `  tag.dataset.plugin = ${JSON.stringify(pluginId)};`,
-    `  tag.dataset.pluginCss = tagId;`,
-    `  tag.textContent = css;`,
-    `  document.head.appendChild(tag);`,
-    `}`,
-  ].join('\n')
-}
 
 /** Rebase a physical lib-relative source onto the repository-shaped URL tree. */
 function browserSourcePath(source: string, sourcemapPath: string): string {
@@ -210,13 +193,13 @@ function chunkBundle(name: string): UserConfig {
     noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id) ? undefined : true),
     plugins: [
       purityGatePlugin(),
-      makeCssPlugin('dsh-better-sidebar'),
+      makeCssPlugin('dsh-better-sidebar', true),
       ...(name === 'mermaid' ? [mermaidChunkAliases()] : []),
     ],
     outputOptions: {
       entryFileNames: `client-${name}.js`,
       sourcemapPathTransform: browserSourcePath,
-      banner: `globalThis.__dshChunks__ = globalThis.__dshChunks__ || {}; globalThis.__dshChunks__[${JSON.stringify(name)}] = (require) => {`,
+      banner: `globalThis.__dshChunks__ = globalThis.__dshChunks__ || {}; globalThis.__dshChunks__[${JSON.stringify(name)}] = (require, collectStyle) => {`,
       footer: 'return module.exports; };',
       intro: 'var module = { exports: {} }; var exports = module.exports;',
       codeSplitting: false,
@@ -309,11 +292,16 @@ function purityGatePlugin(): BuildPlugin {
   }
 }
 
-/** The shared CSS-inline virtual-module plugin (one <style data-plugin> per file). */
-function makeCssPlugin(pluginId: string): BuildPlugin {
+/** The shared CSS-inline virtual-module plugin. */
+function makeCssPlugin(pluginId: string, chunk = false): BuildPlugin {
+  const emitStyle = (fileId: string, css: string): string => [
+    ...(chunk ? [] : ['import { collectStyle } from "dsh-sidebar:styles";']),
+    `collectStyle(${JSON.stringify(`${pluginId}/${basename(fileId)}`)}, ${JSON.stringify(css)});`,
+  ].join('\n')
   return {
     name: 'dsh-css-inline',
     resolveId(source: string, importer: string | undefined) {
+      if (source === 'dsh-sidebar:styles') return join(REPOSITORY_ROOT, 'src/client/shell/styles.ts')
       if (!source.endsWith('.css')) return null
       // Relative/absolute paths resolve against the importer; bare
       // specifiers (e.g. '@xterm/xterm/css/xterm.css') resolve from the package.
@@ -359,12 +347,12 @@ function makeCssPlugin(pluginId: string): BuildPlugin {
         })
         return [
           ...[...dependencies].map(([specifier, name]) => `import ${name} from ${JSON.stringify(specifier)};`),
-          injectTag(pluginId, fileId, code.toString()),
+          emitStyle(fileId, code.toString()),
           `export default {${entries.join(', ')}};`,
         ].join('\n')
       }
       return [
-        injectTag(pluginId, fileId, source.toString('utf8')),
+        emitStyle(fileId, source.toString('utf8')),
         'export default "";',
       ].join('\n')
     },

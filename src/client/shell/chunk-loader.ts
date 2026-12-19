@@ -10,7 +10,7 @@
  * How a chunk script works (see tsdown.config.ts chunkBundle):
  *
  *   globalThis.__dshChunks__ = globalThis.__dshChunks__ || {};
- *   globalThis.__dshChunks__["editor"] = (require) => { ...exports };
+ *   globalThis.__dshChunks__["editor"] = (require, collectStyle) => { ...exports };
  *
  * The script registers its factory on a plugin-owned global registry (NOT
  * through window.__ModuleLoader__.load — the module loader's import() only
@@ -51,14 +51,15 @@
  * the ETag comparison on the next activation.
  */
 import { hostRouteUrl } from './host-route-url.ts'
+import { activeStyleMount } from './styles.ts'
 
 export type ChunkName = 'editor' | 'mermaid' | 'locale' | 'terminal'
 
 /** The module exports a chunk factory provides (namespace-ish record). */
 export type ChunkExports = Record<string, unknown>
 
-/** A chunk factory: (require) => exports (the chunk's CJS closure shape). */
-type ChunkFactory = (require: (spec: string) => unknown) => ChunkExports
+/** A chunk factory returns exports and reports its CSS to the loader. */
+type ChunkFactory = (require: (spec: string) => unknown, collectStyle: (id: string, css: string) => void) => ChunkExports
 
 /**
  * The platform externals a chunk bundle may require (mirror of
@@ -203,7 +204,8 @@ async function buildExternalsRequire(modules: ChunkModuleSystem): Promise<(spec:
 }
 
 /** In-flight/memoized chunk loads; a failure removes its entry so a retry re-fetches. */
-const cache = new Map<ChunkName, Promise<ChunkExports>>()
+type LoadedChunk = { exports: ChunkExports; styles: Map<string, string> }
+const cache = new Map<ChunkName, Promise<LoadedChunk>>()
 
 /** Chunk names whose exports are currently cached (loaded successfully). */
 const loadedChunks = new Set<ChunkName>()
@@ -242,14 +244,23 @@ async function recordEtag(name: ChunkName): Promise<void> {
  * @param name - the chunk to load.
  */
 export async function loadChunk(name: ChunkName): Promise<ChunkExports> {
+  const mount = activeStyleMount()
+  const chunk = await cacheChunk(name)
+  // Cached exports survive reactivation. Their DOM styles belong to each activation.
+  if (mount) chunk.styles.forEach((css, id) => mount(id, css))
+  return chunk.exports
+}
+
+async function cacheChunk(name: ChunkName): Promise<LoadedChunk> {
   // Barrier: never serve a cache entry that a pending revalidation is about
   // to inspect — a stale chunk could otherwise render mid-HMR (CR #232 P1).
   if (revalidation !== null) await revalidation
   const cached = cache.get(name)
   if (cached !== undefined) return cached
-  const task: Promise<ChunkExports> = (async (): Promise<ChunkExports> => {
+  const task: Promise<LoadedChunk> = (async () => {
+    const styles = new Map<string, string>()
     const test = testLoaders.get(name)
-    if (test !== undefined) return test()
+    if (test !== undefined) return { exports: await test(), styles }
     const modules = moduleSystem()
     if (modules === undefined) {
       throw new Error(`[dsh-better-sidebar] chunk "${name}": client module system unavailable`)
@@ -260,7 +271,7 @@ export async function loadChunk(name: ChunkName): Promise<ChunkExports> {
       throw new Error(`[dsh-better-sidebar] chunk "${name}" script did not register its factory`)
     }
     const require = await buildExternalsRequire(modules)
-    const exports = factory(require)
+    const exports = factory(require, (id, css) => { styles.set(id, css) })
     // Only track production loads whose cache entry survived (a revalidation
     // sweep may have dropped it mid-flight; the caller still gets these
     // exports, they just are not memoized for the next open). Test-registry
@@ -269,7 +280,7 @@ export async function loadChunk(name: ChunkName): Promise<ChunkExports> {
       loadedChunks.add(name)
       void recordEtag(name)
     }
-    return exports
+    return { exports, styles }
   })()
   cache.set(name, task)
   void task.catch(() => {
