@@ -19,6 +19,7 @@
 import { opendir, readdir, stat } from 'node:fs/promises'
 import type { Dir, Dirent } from 'node:fs'
 import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
+import { DIRECTORY_CACHE_TTL_MS } from '../../shared/fs-batch.ts'
 import { SidebarError } from '../wire.ts'
 import type { ExcludeMatcher } from './exclude-patterns.ts'
 
@@ -75,7 +76,7 @@ const SYMLINK_PROBE_CONCURRENCY = 32
  * changes for perceptibly long, and every writer invalidates it explicitly
  * anyway (see {@link invalidateDirectoryCache}).
  */
-export const DIRECTORY_CACHE_TTL_MS = 1_500
+export { DIRECTORY_CACHE_TTL_MS }
 
 /**
  * The level cache, keyed by `"<absoluteDir>\0<cap>\0<excludeKey>"`.
