@@ -2,7 +2,7 @@
 # =============================================================================
 # dsh-better-sidebar 双插件 Context 诊断 e2e（真实 dsh-context + 本插件）：
 #
-#   1. 全新 scratch profile（骨架复用 scripts/e2e-common.sh，不改该文件）；
+#   1. 全新 scratch profile（骨架复用 scripts/e2e-common.sh）；
 #   2. 真实安装：本仓库 tarball；dual / tab-only 变体再加 dsh-context@<钉版>；
 #      - dual      双插件齐全（三个入口都可用：当前会话 / 子代理详情 / 后台任务）；
 #      - tab-only  dsh-context 在，但用**它自己的公开设置** defaultPlacement=tab
@@ -29,7 +29,7 @@
 # 退出码 = 0 全部通过；非 0 失败。服务与 scratch 由 trap 兜底清理。
 #
 # 清理安全性（本脚本的硬约束，见用户/父代理要求）：
-#   - 只定向 kill 本脚本自己启动的 $SERVER_PID（e2e_cleanup），**没有 pkill/killall**；
+#   - 只定向结束本脚本自己启动的 $SERVER_PID 进程树（e2e_cleanup），**没有 pkill/killall**；
 #   - 只删 e2e_make_scratch（mktemp -d）产出的 $SCRATCH 与本脚本 mktemp -d 的 $TMP_DIR，
 #     两者都在挂 trap 之前由 assert_mktemp_product 校验过形状，未通过即 die（不清理）。
 # =============================================================================
@@ -104,7 +104,7 @@ run_variant() {
   mkdir -p "$profile" "$workspace"
   SERVER_PID=""
   TMP_DIR=""
-  trap e2e_cleanup EXIT
+  e2e_install_cleanup_traps
   say "[$variant] scratch：$SCRATCH"
 
   # 步骤 1：引导 scratch profile（三件套 heredoc 及 minimumReleaseAgeExclude 的
@@ -155,8 +155,7 @@ EOF
   # 步骤 4：启动真实 dsh web（--port 0 = OS 分配；keyless 可起）
   say "[$variant] 启动 dsh web（port=${PORT}）…"
   export DSH_E2E_CONTEXT_WORKSPACE="$workspace"
-  $DSH_CMD web --port "$PORT" --no-open >"$web_log" 2>&1 &
-  SERVER_PID=$!
+  e2e_start_dsh_web "$web_log"
 
   # 就绪行解析：带一次性 token 的鉴权 URL（理由见 e2e-mount.sh 的同名注释）
   E2E_READY_RE='dsh web: http://127\.0\.0\.1:[0-9]+[^ ]*'
@@ -292,6 +291,9 @@ assert_profile_installed() {
 }
 
 cd "$ROOT"
+# 顶层也挂同一套 trap：被中断时父 shell 等当前变体子 shell 完成进程树清理
+# 再退出，避免脚本先返回而清理仍在后台跑。
+e2e_install_cleanup_traps
 for one in $VARIANTS; do
   say "==== 变体 $one ===="
   # Keep this outside a conditional: Bash otherwise disables errexit inside
