@@ -81,8 +81,18 @@ export interface NativeGitStatus {
   truncated: boolean
 }
 
+/**
+ * Contract signature that the compiled Rust N-API addon must return from
+ * `nativeContractSignature()`. Any mismatch (e.g. a stale `.node` left over
+ * after updating TypeScript) causes {@link getNativeAddon} to reject the binary
+ * before any native call and fall back cleanly to the pure-Node path.
+ */
+export const EXPECTED_NATIVE_CONTRACT_SIGNATURE =
+  'dsh-better-sidebar-native:v1:listDirectory|searchFiles|discoverRepoRoots|gitStatus'
+
 /** Runtime surface exported by `native/dsh_better_sidebar_native.node`. */
 export interface SidebarNativeAddon {
+  nativeContractSignature(): string
   listDirectoryNative(path: string, maxEntries: number, exclude?: NativeExcludeSpec): Promise<NativeFsListing>
   searchFilesNative(options: NativeSearchOptions): Promise<NativeSearchResult>
   discoverRepoRootsNative(cwd: string, maxDepth: number, limit: number): Promise<string[] | null>
@@ -95,9 +105,18 @@ const requireFromHere = createRequire(import.meta.url)
 /** `undefined` = not attempted yet; `null` = attempted and unavailable. */
 let cachedAddon: SidebarNativeAddon | null | undefined
 
-function isAddonShape(candidate: unknown): candidate is SidebarNativeAddon {
+/** Validate that a loaded module matches the expected contract signature and exports. */
+export function isAddonShape(candidate: unknown): candidate is SidebarNativeAddon {
   if (candidate === null || typeof candidate !== 'object') return false
   const record = candidate as Record<string, unknown>
+  if (typeof record.nativeContractSignature !== 'function') return false
+  try {
+    if ((record.nativeContractSignature as () => unknown)() !== EXPECTED_NATIVE_CONTRACT_SIGNATURE) {
+      return false
+    }
+  } catch {
+    return false
+  }
   return typeof record.listDirectoryNative === 'function'
     && typeof record.searchFilesNative === 'function'
     && typeof record.discoverRepoRootsNative === 'function'

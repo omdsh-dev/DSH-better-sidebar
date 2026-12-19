@@ -13,7 +13,11 @@ import { searchFiles, searchFilesPlain } from '../../src/host/fs/fs-search.ts'
 import { invalidateDirectoryCache, listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { resetEngines, setEngineHooks } from '../../src/host/fs/search-engines.ts'
 import { repoRoots, status } from '../../src/host/git/git.ts'
-import { getNativeAddon } from '../../src/host/native.ts'
+import {
+  EXPECTED_NATIVE_CONTRACT_SIGNATURE,
+  getNativeAddon,
+  isAddonShape,
+} from '../../src/host/native.ts'
 import { removeTree } from '../temp-tree.ts'
 
 const canSymlink = (() => {
@@ -73,6 +77,25 @@ describe('native addon bridge gating', () => {
     await withNativeMode(false, async () => {
       expect(getNativeAddon()).toBeUndefined()
     })
+  })
+
+  it('rejects stale or mismatched contract signatures before calling native exports', () => {
+    const valid = {
+      nativeContractSignature: () => EXPECTED_NATIVE_CONTRACT_SIGNATURE,
+      listDirectoryNative: () => {},
+      searchFilesNative: () => {},
+      discoverRepoRootsNative: () => {},
+      gitStatusNative: () => {},
+    }
+    expect(isAddonShape(valid)).toBe(true)
+    expect(isAddonShape({ ...valid, nativeContractSignature: () => 'dsh-better-sidebar-native:v0:stale' })).toBe(false)
+    expect(isAddonShape({ ...valid, nativeContractSignature: undefined })).toBe(false)
+    expect(isAddonShape({
+      ...valid,
+      nativeContractSignature: () => {
+        throw new Error('corrupt')
+      },
+    })).toBe(false)
   })
 })
 
