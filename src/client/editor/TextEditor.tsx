@@ -53,6 +53,7 @@ import { useSelectionPopup } from '../sidechat/selection-popup.ts'
 import { buildSelectionInsert, linesOfSelection, type SelectionLines } from '../sidechat/selection-payload.ts'
 import { insertQuoteChip, type QuoteSelection } from '../sidechat/selection-quote.ts'
 import { analyzeMarkdownHtml } from './markdown-html.ts'
+import { markdownSelectionText } from './markdown-selection.ts'
 import { LazyMermaidMarkdown, MarkdownDocument, type MarkdownHtmlMedia } from './MarkdownHtml.tsx'
 import { MAX_EDITABLE_BYTES } from '../../shared/editor-limits.ts'
 import { LargeFileView } from './LargeFileView.tsx'
@@ -1175,7 +1176,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       selectionPopup.hide()
       return
     }
-    const text = sel.toString()
+    const text = markdownSelectionText(sel, host)
     if (text.trim() === '') {
       selectionPopup.hide()
       return
