@@ -156,6 +156,8 @@ function createHarness(options: HarnessOptions = {}) {
   }
   const workspaces = {
     list: createSource({
+      phase: 'ready',
+      state: 'idle',
       items: [
         {
           workspaceId: 'w1',
@@ -238,13 +240,89 @@ function createHarness(options: HarnessOptions = {}) {
       value = {
         isRepo: true,
         branch: 'main',
-        changes: [],
-        staged: [],
-        unstaged: [],
+        upstream: 'origin/main',
+        ahead: 0,
+        behind: 0,
+        entries: [],
+        truncated: false,
+        root: '/work/proj',
+        repositories: ['/work/proj'],
       }
     }
     else if (method === 'git.repositories') {
-      value = { repos: [] }
+      value = []
+    }
+    else if (method === 'git.worktrees') {
+      value = [
+{
+path: '/work/proj',
+branch: 'main',
+current: true,
+changes: 0,
+},
+]
+    }
+    else if (method === 'git.branch') {
+      value = {
+current: 'main',
+names: ['main'],
+}
+    }
+    else if (method === 'git.models') {
+      value = { llm: true, providers: [], recent: [] }
+    }
+    else if (method === 'git.graph') {
+      value = {
+isRepo: true,
+root: '/work/proj',
+entries: [],
+hasMore: false,
+snapshot: 's1',
+head: null,
+branches: [],
+}
+    }
+    else if (method === 'git.history') {
+      value = {
+isRepo: true,
+root: '/work/proj',
+entries: [],
+hasMore: false,
+snapshot: 's1',
+}
+    }
+    else if (method === 'git.log') {
+      value = []
+    }
+    else if (method === 'git.diff') {
+      value = { diff: '' }
+    }
+    else if (method === 'changes.ops') {
+      value = { events: [], lastSeq: -1 }
+    }
+    else if (method === 'subagents.live') {
+      value = { live: {} }
+    }
+    else if (method === 'workflows.list') {
+      value = { runs: [] }
+    }
+    else if (method === 'clues.sources') {
+      value = { sources: [], types: [] }
+    }
+    else if (method === 'clues.clues') {
+      value = { clues: [], revision: 1 }
+    }
+    else if (method === 'clues.pins.list') {
+      value = { pins: [], revision: 1 }
+    }
+    else if (method === 'clues.packs.list') {
+      value = { packs: [], revision: 1 }
+    }
+    else if (method === 'clues.bindings.list') {
+      value = { bindings: [], revision: 1 }
+    }
+    else if (method === 'clues.snapshots.list') {
+      value = { snapshots: [] }
     }
     const response = {
       ok: true,
@@ -334,19 +412,6 @@ function mountSlot(slot: SlotEntry, props: Record<string, unknown>) {
   }
 }
 
-function clickButton(container: HTMLElement, text: string): boolean {
-  const candidates = [
-    ...container.querySelectorAll('button'),
-  ]
-  const button = candidates.find(el => el.textContent?.includes(text) === true)
-  if (button === undefined)
-    return false
-  act(() => {
-    (button as HTMLButtonElement).click()
-  })
-  return true
-}
-
 const mountedCleanups: Array<() => void> = []
 let globalsStubbed = false
 const actEnv = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -385,7 +450,13 @@ describe('ds-bot desktop manifest', () => {
 })
 
 describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
-  it('registers the right-pane workbench tab, settings section and icon', async () => {
+  function tabEntry(harness: ReturnType<typeof createHarness>, id: string): SlotEntry {
+    const entry = harness.slots.find(slot => slot.spec.name === 'sidebar.right.pane.tab' && slot.spec.id === id)
+    expect(entry, `missing native tab slot ${id}`).toBeDefined()
+    return entry!
+  }
+
+  it('registers each plugin page as a native right-pane tab plus the settings section and icon', async () => {
     const mod = await loadDesktop()
     expect(typeof mod.apply).toBe('function')
     expect(mod.default).toBe(mod.apply)
@@ -399,36 +470,47 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
     })
 
     expect(harness.slots.map(entry => [entry.spec.name, entry.spec.id])).toEqual([
-      ['sidebar.right.pane.tab', 'better-sidebar'],
+      ['sidebar.right.pane.tab', 'better-sidebar-files'],
+      ['sidebar.right.pane.tab', 'better-sidebar-changes'],
+      ['sidebar.right.pane.tab', 'better-sidebar-clues'],
+      ['sidebar.right.pane.tab', 'better-sidebar-tasks'],
       ['settings.section', 'better-sidebar'],
       ['settings.section.icon', 'better-sidebar'],
     ])
-    const panel = harness.slots[0]!
-    const settings = harness.slots[1]!
-    const icon = harness.slots[2]!
-    expect(panel.spec.meta?.label?.()).toBe('侧边卡片')
-    expect(settings.spec.meta?.label?.()).toBe('侧边卡片')
-    expect(typeof panel.spec.meta?.icon).toBe('function')
-    expect(panel.component).not.toBe(settings.component)
-    expect(typeof icon.component).toBe('function')
+    const tabs = harness.slots.filter(entry => entry.spec.name === 'sidebar.right.pane.tab')
+    expect(tabs.map(entry => entry.spec.meta?.label?.())).toEqual(['文件', 'Git', '线索收集(beta)', '任务管理'])
+    for (const entry of tabs) {
+      expect(typeof entry.spec.meta?.icon).toBe('function')
+      const iconContainer = document.createElement('div')
+      document.body.appendChild(iconContainer)
+      const iconRoot = createRoot(iconContainer)
+      act(() => {
+        iconRoot.render(React.createElement(entry.spec.meta!.icon as React.ComponentType<{ size?: number }>, { size: 16 }))
+      })
+      expect(iconContainer.querySelector('svg')).not.toBeNull()
+      act(() => {
+        iconRoot.unmount()
+      })
+      iconContainer.remove()
+    }
 
-    const iconContainer = document.createElement('div')
-    document.body.appendChild(iconContainer)
-    const iconRoot = createRoot(iconContainer)
-    act(() => {
-      iconRoot.render(React.createElement(icon.component, { size: 16, active: true }))
-    })
-    expect(iconContainer.querySelector('svg')).not.toBeNull()
-    act(() => {
-      iconRoot.unmount()
-    })
+    const settings = harness.slots.find(entry => entry.spec.name === 'settings.section')!
+    const icon = harness.slots.find(entry => entry.spec.name === 'settings.section.icon')!
+    expect(settings.spec.meta?.label?.()).toBe('侧边卡片')
+    expect(typeof icon.component).toBe('function')
+    expect(tabs[0]!.component).not.toBe(tabs[1]!.component)
 
     harness.locale.setActive('en')
-    expect(panel.spec.meta?.label?.()).toBe('Side card')
+    expect(tabs.map(entry => entry.spec.meta?.label?.())).toEqual([
+'Files',
+'Git',
+'Clues (beta)',
+'Tasks',
+])
     expect(settings.spec.meta?.label?.()).toBe('Side card')
   })
 
-  it('mounts the workbench, renders the files tab, and opens the settings page', async () => {
+  it('mounts the files tab as a native tab, opens a file, and reveals the DS Bot files tab', async () => {
     const mod = await loadDesktop()
     const harness = createHarness()
     vi.stubGlobal('fetch', harness.fetchStub)
@@ -437,43 +519,108 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
     mountedCleanups.push(() => {
       dispose?.()
     })
-    const panelEntry = harness.slots.find(entry => entry.spec.name === 'sidebar.right.pane.tab')!
-    const settingsEntry = harness.slots.find(entry => entry.spec.name === 'settings.section')!
+    const filesEntry = tabEntry(harness, 'better-sidebar-files')
+    const actions = {
+setRightPanelTab: vi.fn(),
+}
 
-    const panel = mountSlot(panelEntry, { sessionId: 's1', visible: true })
-    mountedCleanups.push(panel.unmount)
+    const files = mountSlot(filesEntry, { sessionId: 's1', visible: true, actions })
+    mountedCleanups.push(files.unmount)
     await vi.waitFor(() => {
-      expect(panel.container.textContent).toContain('文件')
-      expect(panel.container.querySelector('[data-better-sidebar-desktop="panel"]')).not.toBeNull()
+      expect(files.container.textContent).toContain('README.md')
+      expect(files.container.textContent).toContain('src')
+      expect(files.container.querySelector('[data-better-sidebar-desktop="tab"][data-desktop-tab="files"]')).not.toBeNull()
     })
-    expect(panel.container.querySelector('.dsb-better-sidebar-desktop-host')).not.toBeNull()
+    expect(files.container.querySelector('.dsb-better-sidebar-desktop-host')).not.toBeNull()
     expect(document.head.querySelector('style[data-plugin^="dsh-better-sidebar"]')).not.toBeNull()
-
-    expect(clickButton(panel.container, '文件')).toBe(true)
+    // The files native tab opens with its path-less editor home already seeded.
+    expect(files.container.querySelector('[role="tablist"]')).not.toBeNull()
     await vi.waitFor(() => {
-      expect(panel.container.textContent).toContain('README.md')
-      expect(panel.container.textContent).toContain('src')
+      expect(actions.setRightPanelTab).toHaveBeenCalledWith('plugin:better-sidebar-files')
     })
     const treeRequest = harness.requests.find(request => request.method === 'fs.trees')
     expect(treeRequest?.body.sessionId).toBe('s1')
     expect(treeRequest?.body.cwd).toBe('/work/proj')
 
-    const rowCandidates = [
-      ...panel.container.querySelectorAll('[role="button"], button'),
-    ]
-    const readme = rowCandidates.find(row => row.textContent?.includes('README.md') === true)
+    const readme = [
+...files.container.querySelectorAll('[role="button"], button'),
+]
+      .find(row => row.textContent?.includes('README.md') === true)
     expect(readme).toBeDefined()
     act(() => {
       (readme as HTMLElement).click()
     })
     await vi.waitFor(() => {
       const tabs = [
-        ...panel.container.querySelectorAll('[role="tab"]'),
-      ]
-      const hasReadmeTab = tabs.some(tab => tab.textContent?.includes('README.md') === true)
-      expect(hasReadmeTab).toBe(true)
+...files.container.querySelectorAll('[role="tab"]'),
+]
+      expect(tabs.some(tab => tab.textContent?.includes('README.md') === true)).toBe(true)
     })
+  })
 
+  it('keeps hidden native tabs inert without seeding a file tab or switching the panel', async () => {
+    const mod = await loadDesktop()
+    const harness = createHarness()
+    vi.stubGlobal('fetch', harness.fetchStub)
+    globalsStubbed = true
+    const dispose = mod.apply(harness.ctx)
+    mountedCleanups.push(() => {
+      dispose?.()
+    })
+    const actions = {
+      setRightPanelTab: vi.fn(),
+    }
+    const files = mountSlot(tabEntry(harness, 'better-sidebar-files'), { sessionId: 's1', visible: false, actions })
+    mountedCleanups.push(files.unmount)
+    await vi.waitFor(() => {
+      expect(files.container.querySelector('[data-better-sidebar-desktop="loading"], [data-better-sidebar-desktop="tab"]')).not.toBeNull()
+    })
+    await new Promise(resolve => setTimeout(resolve, 150))
+    expect(actions.setRightPanelTab).not.toHaveBeenCalled()
+    expect(harness.requests.some(request => request.method === 'fs.trees')).toBe(false)
+  })
+
+  it('renders changes, clues and tasks pages directly inside their native DS Bot tabs', async () => {
+    const mod = await loadDesktop()
+    const harness = createHarness()
+    vi.stubGlobal('fetch', harness.fetchStub)
+    globalsStubbed = true
+    const dispose = mod.apply(harness.ctx)
+    mountedCleanups.push(() => {
+      dispose?.()
+    })
+    const actions = {
+setRightPanelTab: vi.fn(),
+}
+    for (const [id, kind, expectedText] of [
+      ['better-sidebar-changes', 'changes', 'Git'],
+      ['better-sidebar-clues', 'clues', '资料还没有启用的来源'],
+      ['better-sidebar-tasks', 'tasks', '任务管理'],
+    ] as const) {
+      const entry = tabEntry(harness, id)
+      const mounted = mountSlot(entry, { sessionId: 's1', visible: true, actions })
+      mountedCleanups.push(mounted.unmount)
+      await vi.waitFor(() => {
+        expect(mounted.container.querySelector(`[data-better-sidebar-desktop="tab"][data-desktop-tab="${kind}"]`)).not.toBeNull()
+        expect(mounted.container.textContent).toContain(expectedText)
+      })
+      // Native DS Bot owns page switching here; the plugin must not render its
+      // own workbench tab strip with a nested + menu.
+      expect(mounted.container.querySelector('button[aria-label="新建标签页"]')).toBeNull()
+      expect(mounted.container.textContent).not.toContain('请选择一个会话')
+    }
+  })
+
+  it('mounts the side-card settings page and re-renders on locale switches', async () => {
+    const mod = await loadDesktop()
+    const harness = createHarness()
+    vi.stubGlobal('fetch', harness.fetchStub)
+    globalsStubbed = true
+    const dispose = mod.apply(harness.ctx)
+    mountedCleanups.push(() => {
+      dispose?.()
+    })
+    const settingsEntry = harness.slots.find(entry => entry.spec.name === 'settings.section')!
     const settings = mountSlot(settingsEntry, {})
     mountedCleanups.push(settings.unmount)
     await vi.waitFor(() => {
@@ -482,7 +629,6 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
     })
     expect(harness.requests.some(request => request.method === 'settings.get')).toBe(true)
 
-    // Locale switches re-render both roots.
     act(() => {
       harness.locale.setActive('en')
     })
@@ -490,8 +636,6 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
       expect(settings.container.textContent).toContain('General')
     })
 
-    // Disposing removes registrations, styles and the window host root.
-    panel.unmount()
     settings.unmount()
     dispose?.()
     expect(harness.slots).toHaveLength(0)
@@ -499,7 +643,7 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
     expect(document.querySelector('[data-better-sidebar-desktop="windows"]')).toBeNull()
   })
 
-  it('honours the saved side-card settings from the plugin settings route', async () => {
+  it('removes a native tab when its page is disabled in saved side-card settings', async () => {
     const mod = await loadDesktop()
     const harness = createHarness({
       customPrefs: {
@@ -512,18 +656,14 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
     mountedCleanups.push(() => {
       dispose?.()
     })
-    const panelEntry = harness.slots.find(entry => entry.spec.name === 'sidebar.right.pane.tab')!
-    const panel = mountSlot(panelEntry, { sessionId: 's1', visible: true })
-    mountedCleanups.push(panel.unmount)
     await vi.waitFor(() => {
-      expect(panel.container.textContent).toContain('文件')
+      expect(harness.slots.some(entry => entry.spec.id === 'better-sidebar-tasks' && entry.spec.name === 'sidebar.right.pane.tab')).toBe(false)
     })
-    await vi.waitFor(() => {
-      expect(panel.container.textContent).not.toContain('任务管理')
-    })
+    expect(harness.slots.some(entry => entry.spec.id === 'better-sidebar-files' && entry.spec.name === 'sidebar.right.pane.tab')).toBe(true)
+    expect(harness.slots.some(entry => entry.spec.id === 'better-sidebar-settings')).toBe(false)
   })
 
-  it('renders a session prompt when the host has no active session', async () => {
+  it('renders a session prompt on native tabs when the host has no active session', async () => {
     const mod = await loadDesktop()
     const harness = createHarness()
     vi.stubGlobal('fetch', harness.fetchStub)
@@ -532,11 +672,13 @@ describe.skipIf(!desktopBuilt)('built DS Bot desktop entry', () => {
     mountedCleanups.push(() => {
       dispose?.()
     })
-    const panelEntry = harness.slots.find(entry => entry.spec.name === 'sidebar.right.pane.tab')!
-    const panel = mountSlot(panelEntry, { visible: true })
-    mountedCleanups.push(panel.unmount)
-    await vi.waitFor(() => {
-      expect(panel.container.textContent).toContain('请选择一个会话')
-    })
+    for (const id of ['better-sidebar-files', 'better-sidebar-changes']) {
+      const entry = tabEntry(harness, id)
+      const mounted = mountSlot(entry, { visible: true })
+      mountedCleanups.push(mounted.unmount)
+      await vi.waitFor(() => {
+        expect(mounted.container.textContent).toContain('请选择一个会话')
+      })
+    }
   })
 })

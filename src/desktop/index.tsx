@@ -7,8 +7,10 @@
  *
  * - bridges DS Bot's prepared `sessions` / `workspaces` / `locale` services
  *   into the sidebar client runtime;
- * - registers one right-pane tab (`sidebar.right.pane.tab`) hosting the full
- *   workbench (files/editor, changes, tasks, side chat, clues, terminal);
+ * - registers each plugin page (files/editor, changes, clues, tasks) directly
+ *   on `sidebar.right.pane.tab`, so they appear as native DS Bot tabs in the
+ *   right panel's + menu and tab strip (Side Chat and the terminal stay
+ *   DS Bot's own native tabs, with no duplicate plugin entries);
  * - registers the Side card settings page + icon (`settings.section` /
  *   `settings.section.icon`).
  *
@@ -18,12 +20,14 @@
  */
 import type { ReactElement } from 'react'
 import type { DsBotHostContext } from './adapter.ts'
+import type { DesktopTabKind } from './native-tabs.ts'
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { t } from '../client/locales/index.ts'
 import { createDesktopBackend } from './backend.ts'
 import { desktopModuleSystem } from './modules.ts'
-import { DesktopPanel, DesktopSettings, DesktopWindows } from './shell.tsx'
+import { DESKTOP_TABS } from './native-tabs.ts'
+import { DesktopFeatureTab, DesktopFilesTab, DesktopSettings, DesktopWindows } from './shell.tsx'
 
 interface HostReact {
   createElement: typeof createElement
@@ -39,8 +43,8 @@ interface HostSlotProps {
   [key: string]: unknown
 }
 
-function createPanelSlot(hostReact: HostReact, backend: ReturnType<typeof createDesktopBackend>) {
-  return function BetterSidebarPanelSlot(props: HostSlotProps) {
+function createTabSlot(hostReact: HostReact, backend: ReturnType<typeof createDesktopBackend>, kind: DesktopTabKind) {
+  return function BetterSidebarDesktopTabSlot(props: HostSlotProps) {
     const hostRef = hostReact.useRef<HTMLDivElement | null>(null)
     const renderRef = hostReact.useRef<((next: HostSlotProps) => void) | null>(null)
     hostReact.useEffect(() => {
@@ -49,11 +53,15 @@ function createPanelSlot(hostReact: HostReact, backend: ReturnType<typeof create
         return
       const root = createRoot(el)
       const render = (next: HostSlotProps): void => {
-        root.render(createElement(DesktopPanel, {
+        const component = kind === 'files'
+? DesktopFilesTab
+: DesktopFeatureTab
+        root.render(createElement(component, {
           ctx: backend.ctx,
           store: backend.store,
           service: backend.service,
           locale: backend.locale,
+          kind,
           sessionId: next.sessionId,
           visible: next.visible !== false,
           actions: next.actions,
@@ -69,6 +77,9 @@ function createPanelSlot(hostReact: HostReact, backend: ReturnType<typeof create
     hostReact.useEffect(() => {
       renderRef.current?.(props)
     })
+    hostReact.useEffect(() => {
+      return backend.attachHostActions(props.actions)
+    }, [props.actions])
     const hostStyle = {
       display: 'flex',
       flexDirection: 'column',
@@ -83,6 +94,7 @@ function createPanelSlot(hostReact: HostReact, backend: ReturnType<typeof create
       'ref': hostRef,
       'className': 'dsb-better-sidebar-desktop-host',
       'data-better-sidebar-desktop': 'host',
+      'data-desktop-tab': kind,
       'style': hostStyle,
     })
   }
@@ -159,6 +171,79 @@ function createSideCardIcon(hostReact: HostReact) {
   }
 }
 
+function svgStrokePath(hostReact: HostReact, key: string, d: string): ReactElement {
+  return hostReact.createElement('path', {
+    key,
+    d,
+    stroke: 'currentColor',
+    strokeWidth: 1.6,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  })
+}
+
+function createTabIcon(hostReact: HostReact, kind: DesktopTabKind) {
+  return function DesktopTabIcon(props: { size?: number } | undefined) {
+    let size = 16
+    if (props !== undefined && typeof props.size === 'number' && props.size > 0)
+      size = props.size
+    const children = kind === 'files'
+      ? [
+          svgStrokePath(hostReact, 'folder', 'M3 6.5A1.5 1.5 0 0 1 4.5 5h3.2l1.5 1.8h6.3A1.5 1.5 0 0 1 17 8.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.5z'),
+        ]
+      : kind === 'changes'
+        ? [
+            hostReact.createElement('circle', {
+              key: 'commit',
+              cx: 10,
+              cy: 10,
+              r: 3,
+              stroke: 'currentColor',
+              strokeWidth: 1.6,
+            }),
+            svgStrokePath(hostReact, 'top', 'M10 3v4'),
+            svgStrokePath(hostReact, 'bottom', 'M10 13v4'),
+          ]
+        : kind === 'clues'
+          ? [
+              hostReact.createElement('rect', {
+                key: 'back',
+                x: 3,
+                y: 4,
+                width: 9,
+                height: 10,
+                rx: 2,
+                stroke: 'currentColor',
+                strokeWidth: 1.6,
+              }),
+              hostReact.createElement('rect', {
+                key: 'front',
+                x: 7,
+                y: 7,
+                width: 10,
+                height: 9,
+                rx: 2,
+                stroke: 'currentColor',
+                strokeWidth: 1.6,
+              }),
+              svgStrokePath(hostReact, 'bookmark', 'M11 7v5l2-1.4 2 1.4V7'),
+            ]
+          : [
+              svgStrokePath(hostReact, 'top', 'M10 3l7 4-7 4-7-4z'),
+              svgStrokePath(hostReact, 'mid', 'M3 11l7 4 7-4'),
+              svgStrokePath(hostReact, 'bottom', 'M3 15l7 4 7-4'),
+            ]
+    return hostReact.createElement('svg', {
+      'width': size,
+      'height': size,
+      'viewBox': '0 0 20 20',
+      'fill': 'none',
+      'xmlns': 'http://www.w3.org/2000/svg',
+      'aria-hidden': 'true',
+    }, children)
+  }
+}
+
 /**
  * DS Bot UI plugin entry. Returns the disposer DS Bot tracks for activation.
  * @param ctx - DS Bot desktop UI plugin context.
@@ -171,19 +256,31 @@ export function apply(ctx: DsBotHostContext): (() => void) | undefined {
   catch {
     hostReact = undefined
   }
+  const registerSlot = ctx.slot
   if (
     hostReact === undefined
     || hostReact === null
     || typeof hostReact.createElement !== 'function'
     || typeof hostReact.useEffect !== 'function'
-    || typeof ctx.slot !== 'function'
+    || typeof registerSlot !== 'function'
   ) {
     console.error('[dsh-better-sidebar] DS Bot desktop context is missing react/slot; UI will not mount')
     return undefined
   }
 
   const backend = createDesktopBackend(ctx, desktopModuleSystem)
-  const PanelSlot = createPanelSlot(hostReact, backend)
+  const tabComponents = Object.fromEntries(
+    DESKTOP_TABS.map(definition => [
+definition.kind,
+createTabSlot(hostReact, backend, definition.kind),
+]),
+  ) as Record<DesktopTabKind, ReturnType<typeof createTabSlot>>
+  const tabIcons = Object.fromEntries(
+    DESKTOP_TABS.map(definition => [
+definition.kind,
+createTabIcon(hostReact, definition.kind),
+]),
+  ) as Record<DesktopTabKind, ReturnType<typeof createTabIcon>>
   const SettingsSlot = createSettingsSlot(hostReact, backend)
   const SideCardIcon = createSideCardIcon(hostReact)
 
@@ -205,32 +302,96 @@ export function apply(ctx: DsBotHostContext): (() => void) | undefined {
       disposers.push(disposer as () => void)
   }
 
-  track(ctx.slot({
-    name: 'sidebar.right.pane.tab',
-    id: 'better-sidebar',
-    order: 60,
-    priority: 60,
-    meta: {
-      label,
-      icon: SideCardIcon,
-    },
-  }, PanelSlot))
-  track(ctx.slot({
-    name: 'settings.section',
-    id: 'better-sidebar',
-    order: 100,
-    priority: 100,
-    meta: {
-      label,
-    },
-  }, SettingsSlot))
-  track(ctx.slot({
-    name: 'settings.section.icon',
-    id: 'better-sidebar',
-    priority: 100,
-  }, SideCardIcon))
+  // Register each enabled plugin page directly as a DS Bot right-panel tab.
+  // Preferences load asynchronously from the settings route, so mirror the
+  // enabled set into the slot registry as they change.
+  const registeredTabs = new Map<DesktopTabKind, { dispose?: () => void }>()
+  const syncTabs = (): void => {
+    for (const definition of DESKTOP_TABS) {
+      const enabled = backend.service.isTabEnabled(definition.type)
+      const current = registeredTabs.get(definition.kind)
+      if (enabled && current === undefined) {
+        let dispose: unknown
+        try {
+          dispose = registerSlot({
+            name: 'sidebar.right.pane.tab',
+            id: definition.id,
+            order: definition.order,
+            priority: definition.order,
+            meta: {
+              label: () => t(definition.labelKey),
+              icon: tabIcons[definition.kind],
+            },
+          }, tabComponents[definition.kind])
+        }
+        catch (error) {
+          console.error(`[dsh-better-sidebar] ${definition.kind} tab registration failed`, error)
+          continue
+        }
+        registeredTabs.set(definition.kind, {
+          ...(typeof dispose === 'function'
+? { dispose: dispose as () => void }
+: {}),
+        })
+      }
+      else if (!enabled && current !== undefined) {
+        registeredTabs.delete(definition.kind)
+        try {
+          current.dispose?.()
+        }
+        catch (error) {
+          console.error(`[dsh-better-sidebar] ${definition.kind} tab disposal failed`, error)
+        }
+      }
+    }
+  }
+  const unsubscribeStore = backend.store.subscribe(syncTabs)
+  const unsubscribeService = backend.service.subscribe(syncTabs)
+  try {
+    syncTabs()
+    track(registerSlot({
+      name: 'settings.section',
+      id: 'better-sidebar',
+      order: 100,
+      priority: 100,
+      meta: {
+        label,
+      },
+    }, SettingsSlot))
+    track(registerSlot({
+      name: 'settings.section.icon',
+      id: 'better-sidebar',
+      priority: 100,
+    }, SideCardIcon))
+  }
+  catch (error) {
+    unsubscribeStore()
+    unsubscribeService()
+    for (const entry of registeredTabs.values()) {
+      try {
+        entry.dispose?.()
+      }
+      catch {
+        // best effort during failed activation
+      }
+    }
+    registeredTabs.clear()
+    backend.dispose()
+    throw error
+  }
 
   return () => {
+    unsubscribeStore()
+    unsubscribeService()
+    for (const entry of registeredTabs.values()) {
+      try {
+        entry.dispose?.()
+      }
+      catch (error) {
+        console.error('[dsh-better-sidebar] desktop tab dispose failed', error)
+      }
+    }
+    registeredTabs.clear()
     for (const dispose of disposers.splice(0).reverse()) {
       try {
         dispose()

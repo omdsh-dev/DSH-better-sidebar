@@ -1,5 +1,6 @@
 import type { Context } from '../shared/context-types.ts'
 import type { DesktopModuleSystem, DsBotHostContext, DsBotLocaleLike } from './adapter.ts'
+import type { DesktopTabKind } from './native-tabs.ts'
 import { registerBuiltins } from '../client/builtins/index.ts'
 import { setClueNoticeSink } from '../client/clues/insert.ts'
 import { feishuClientLabels } from '../client/clues/locale-copy.ts'
@@ -16,6 +17,7 @@ import { awaitBootDecision } from '../client/shell/prefs.ts'
 import { createSidebarStore } from '../client/shell/state.ts'
 import { mountStyles } from '../client/shell/styles.ts'
 import { createDesktopContext, resolveHostLocale } from './adapter.ts'
+import { dsBotTabId, NATIVE_TAB_KIND_BY_TYPE } from './native-tabs.ts'
 
 const LAZY_LOCALES = new Set(['ja', 'de', 'es', 'fr', 'pt', 'ru'])
 
@@ -24,7 +26,13 @@ export interface DesktopBackend {
   store: ReturnType<typeof createSidebarStore>
   service: ReturnType<typeof createBetterSidebarService>
   locale: DsBotLocaleLike
+  /** Track the DS Bot actions object supplied to mounted right-panel tabs. */
+  attachHostActions: (actions: unknown) => () => void
   dispose: () => void
+}
+
+interface DsBotHostActions {
+  setRightPanelTab?: (tabId: string) => void
 }
 
 function safeDispose(fn: unknown): void {
@@ -56,6 +64,61 @@ export function createDesktopBackend(hostCtx: DsBotHostContext, modules: Desktop
   push(mountStyles())
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
+
+  // DS Bot's native tabs own the top-level pages. Route plugin opens for those
+  // pages to the matching DS Bot tab (and file opens to the files tab) instead
+  // of opening a second, nested tab strip inside the plugin's own workbench.
+  const attachedActions = new Map<symbol, DsBotHostActions | undefined>()
+  let currentActions: DsBotHostActions | undefined
+  const attachHostActions = (actions: unknown): (() => void) => {
+    const owner = Symbol('ds-bot-actions')
+    attachedActions.set(owner, actions as DsBotHostActions | undefined)
+    currentActions = actions as DsBotHostActions | undefined
+    return () => {
+      attachedActions.delete(owner)
+      if (attachedActions.size === 0) {
+        currentActions = undefined
+        return
+      }
+      currentActions = [
+...attachedActions.values(),
+].at(-1)
+    }
+  }
+  const revealDesktopTab = (kind: DesktopTabKind): boolean => {
+    const setTab = currentActions?.setRightPanelTab
+    if (typeof setTab !== 'function')
+      return false
+    try {
+      setTab(dsBotTabId(kind))
+      return true
+    }
+    catch (error) {
+      console.error('[dsh-better-sidebar] DS Bot tab switch failed:', error)
+      return false
+    }
+  }
+  const originalOpenTab = service.openTab
+  service.openTab = (seed, scope) => {
+    const nativeKind = NATIVE_TAB_KIND_BY_TYPE[seed.type]
+    if (nativeKind !== undefined) {
+      if (!service.isTabEnabled(seed.type))
+        return
+      if (seed.reveal !== false)
+        revealDesktopTab(nativeKind)
+      return
+    }
+    if (seed.type === 'sidechat' || seed.type === 'terminal-bottom')
+      return
+    originalOpenTab(seed, scope)
+    if ((seed.type === 'editor' || seed.type === 'diff') && seed.reveal !== false)
+      revealDesktopTab('files')
+  }
+  const originalOpenFile = service.openFile
+  service.openFile = (scope, path, title, options) => {
+    originalOpenFile(scope, path, title, options)
+    revealDesktopTab('files')
+  }
   const { ctx, dispose: disposeContext } = createDesktopContext({
     hostCtx,
     locale,
@@ -169,5 +232,12 @@ export function createDesktopBackend(hostCtx: DsBotHostContext, modules: Desktop
     disposed = true
     for (const disposer of disposers.splice(0).reverse()) safeDispose(disposer)
   }
-  return { ctx, store, service, locale, dispose }
+  return {
+ctx,
+store,
+service,
+locale,
+attachHostActions,
+dispose,
+}
 }

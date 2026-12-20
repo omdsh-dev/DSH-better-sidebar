@@ -160,9 +160,10 @@ function createServices(hostCtx: DsBotHostContext, locale: DsBotLocaleLike, modu
   })
   if (uiSession !== undefined)
     services.set('uiSession', uiSession)
-  // DSH's Sidebar right controller is intentionally absent: the desktop
-  // adapter owns one self-contained workbench tab in DS Bot's right panel,
-  // so service.openTab lands in the plugin's own workbench store instead.
+  // DSH's Sidebar right controller is intentionally absent: DS Bot's own
+  // right-panel tab strip owns the plugin pages (registered on
+  // sidebar.right.pane.tab), and the desktop backend routes plugin page opens
+  // there. Only file/editor workbench tabs land in the plugin store.
   const remote = {
     $on: () => () => {},
   }
