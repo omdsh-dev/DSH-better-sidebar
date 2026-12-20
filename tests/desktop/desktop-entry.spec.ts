@@ -533,8 +533,11 @@ setRightPanelTab: vi.fn(),
     })
     expect(files.container.querySelector('.dsb-better-sidebar-desktop-host')).not.toBeNull()
     expect(document.head.querySelector('style[data-plugin^="dsh-better-sidebar"]')).not.toBeNull()
-    // The files native tab opens with its path-less editor home already seeded.
-    expect(files.container.querySelector('[role="tablist"]')).not.toBeNull()
+    // The Files native tab opens full-width on its path-less tree; DS Bot's
+    // native tab strip is the only tab chrome (no nested workbench strip).
+    expect(files.container.querySelector('[role="tablist"]')).toBeNull()
+    expect(files.container.querySelector('button[aria-label="新建标签页"]')).toBeNull()
+    expect(files.container.querySelector('[data-better-sidebar-tree-search]')).not.toBeNull()
     await vi.waitFor(() => {
       expect(actions.setRightPanelTab).toHaveBeenCalledWith('plugin:better-sidebar-files')
     })
@@ -551,10 +554,17 @@ setRightPanelTab: vi.fn(),
       (readme as HTMLElement).click()
     })
     await vi.waitFor(() => {
-      const tabs = [
-...files.container.querySelectorAll('[role="tab"]'),
-]
-      expect(tabs.some(tab => tab.textContent?.includes('README.md') === true)).toBe(true)
+      const pathInput = files.container.querySelector('[data-better-sidebar-editor-header] input') as HTMLInputElement | null
+      expect(pathInput?.value).toContain('README.md')
+      expect(files.container.querySelector('[data-better-sidebar-editor-header] button[aria-label="返回文件树"]')).not.toBeNull()
+    })
+    const back = files.container.querySelector('[data-better-sidebar-editor-header] button[aria-label="返回文件树"]')
+    act(() => {
+      (back as HTMLButtonElement).click()
+    })
+    await vi.waitFor(() => {
+      expect(files.container.querySelector('[data-better-sidebar-tree-search]')).not.toBeNull()
+      expect(files.container.querySelector('[data-better-sidebar-editor-header]')).toBeNull()
     })
   })
 

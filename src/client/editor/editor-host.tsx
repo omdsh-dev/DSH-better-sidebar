@@ -1049,7 +1049,7 @@ export function EditorHost(props: {
 
   return (
     <div className={css.editor} data-sidebar-surface="editor">
-      <div className={css.editorHeader}>
+      <div className={css.editorHeader} data-better-sidebar-editor-header>
         <EditorPathInput key={path} path={path} cwd={scope.cwd} onOpen={openFile} />
         {toolbar?.live === true && (
           <MarkdownFontStepper

@@ -1546,6 +1546,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       {markdown && mode === 'preview' && (
         <div
           className={css.editorMd}
+          data-better-sidebar-markdown-preview
           ref={previewRef}
           onMouseUp={handlePreviewMouseUp}
           onScroll={(event) => {

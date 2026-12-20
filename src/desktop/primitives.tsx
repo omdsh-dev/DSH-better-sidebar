@@ -77,6 +77,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
       {...rest}
       ref={ref}
       type={type}
+      data-control="button"
+      data-variant={variant}
+      data-size={size}
       className={clsx(css.button, variantClass, sizeClass, className)}
     >
       {icon === null || icon === undefined
@@ -117,7 +120,7 @@ export function FileTypeIcon(props: { path?: string, kind?: string, size?: numbe
 }
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { noDrag?: boolean }>(({ className, ...rest }, ref) => {
-  return <input {...rest} ref={ref} className={clsx(css.input, className)} />
+  return <input {...rest} ref={ref} data-control="input" className={clsx(css.input, className)} />
 })
 
 export function StateDot({ state, size, className, appearance = 'dot' }: {

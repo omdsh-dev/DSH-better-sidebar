@@ -86,10 +86,10 @@
   max-width: 340px;
   max-height: min(60vh, 420px);
   overflow: auto;
-  padding: 4px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  padding: 5px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-lg, 12px);
-  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base));
+  background: var(--bt-card, var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base)));
   box-shadow: var(--dsw-shadow-lv3, 0 12px 32px rgba(0, 0, 0, 0.18));
 }
 .menuCompact { padding: 3px; }
@@ -101,14 +101,14 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 28px;
-  padding: 4px 8px;
+  min-height: 32px;
+  padding: 5px 10px;
   border: 0;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dsw-radius-sm, 8px);
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: var(--dsw-font-xs-13, 13px);
+  font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
@@ -136,20 +136,20 @@
   max-width: min(92vw, 560px);
   max-height: 86vh;
   overflow: hidden;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-lg, 12px);
-  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base));
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--bt-main, var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-base)));
   color: var(--dsw-alias-label-primary);
   box-shadow: var(--dsw-shadow-lv3, 0 16px 40px rgba(0, 0, 0, 0.2));
 }
 .modalWarning { border-color: var(--dsw-alias-state-warn-primary); }
-.modalContent { padding: 16px 18px; overflow: auto; }
+.modalContent { padding: 20px; overflow: auto; }
 .modalHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modalTitle { margin: 0; font-size: var(--dsw-font-s-strong-14, 15px); font-weight: 600; }
 .modalClose { border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 18px; line-height: 1; cursor: pointer; }
 .modalDescription { margin: 8px 0 0; color: var(--dsw-alias-label-secondary); font-size: var(--dsw-font-xs-13, 13px); }
 .modalBody { margin-top: 10px; }
-.modalFooter { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--dsw-alias-border-l1); }
+.modalFooter { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--dsw-alias-border-l1); }
 .jsonTree { margin: 0; padding: 10px; overflow: auto; font-family: var(--dsw-font-mono); font-size: var(--dsw-font-xxs-12, 12px); color: var(--dsw-alias-label-primary); }
 .terminalBlock { border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md, 8px); background: var(--dsw-alias-markdown-code-block); overflow: hidden; }
 .terminalCommand { padding: 6px 10px; font-family: var(--dsw-font-mono); font-size: var(--dsw-font-xxs-12, 12px); color: var(--dsw-alias-label-secondary); border-bottom: 1px solid var(--dsw-alias-border-l1); }

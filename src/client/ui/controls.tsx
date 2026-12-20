@@ -30,6 +30,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(({
         : {})}
       ref={ref}
       type={type}
+      data-control="input"
       data-size={size}
       className={clsx(kit.input, size === 'sm' && css.inputSm, className)}
     />
@@ -80,6 +81,7 @@ export const ToggleSwitch = forwardRef<HTMLButtonElement, Omit<ButtonHTMLAttribu
       type={type}
       role="switch"
       aria-checked={checked}
+      data-control="switch"
       className={clsx(css.switch, className)}
       onClick={(event) => {
         onClick?.(event); if (!event.defaultPrevented)
@@ -126,6 +128,7 @@ export function Tabs({ value, options, onChange, ariaLabel, className, variant =
       aria-orientation="horizontal"
       role="tablist"
       aria-label={ariaLabel}
+      data-control="tabs"
       data-variant={variant}
       className={clsx(css.tabs, segmented && css.tabsSegmented, underline && css.tabsUnderline, className)}
     >

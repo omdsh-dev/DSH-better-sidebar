@@ -1,6 +1,7 @@
 import type { Context } from '../shared/context-types.ts'
 import type { DesktopModuleSystem, DsBotHostContext, DsBotLocaleLike } from './adapter.ts'
 import type { DesktopTabKind } from './native-tabs.ts'
+import { createElement } from 'react'
 import { registerBuiltins } from '../client/builtins/index.ts'
 import { setClueNoticeSink } from '../client/clues/insert.ts'
 import { feishuClientLabels } from '../client/clues/locale-copy.ts'
@@ -8,15 +9,16 @@ import { notifyClue } from '../client/clues/notify.ts'
 import { registerFeishuSourceClient } from '../client/clues/sources/feishu/index.tsx'
 import { appDateTime } from '../client/clues/sources/feishu/time.ts'
 import { registerGithubSourceClient } from '../client/clues/sources/github/index.tsx'
-import { attachLocale, attachLocaleDicts, en, LOCALE_NS, zh } from '../client/locales/index.ts'
+import { attachLocale, attachLocaleDicts, en, isZh, LOCALE_NS, t, zh } from '../client/locales/index.ts'
 import { createBetterSidebarService } from '../client/service.ts'
 import { api } from '../client/shell/api.ts'
 import { loadChunk, revalidateChunksOnReactivate, setChunkModuleSystem } from '../client/shell/chunk-loader.ts'
 import { registerImeGuard } from '../client/shell/ime-guard.ts'
 import { awaitBootDecision } from '../client/shell/prefs.ts'
-import { createSidebarStore } from '../client/shell/state.ts'
+import { allLeaves, createSidebarStore } from '../client/shell/state.ts'
 import { mountStyles } from '../client/shell/styles.ts'
 import { createDesktopContext, resolveHostLocale } from './adapter.ts'
+import { IconChevronLeftOutlineRegular } from './icons.generated.tsx'
 import { dsBotTabId, NATIVE_TAB_KIND_BY_TYPE } from './native-tabs.ts'
 
 const LAZY_LOCALES = new Set(['ja', 'de', 'es', 'fr', 'pt', 'ru'])
@@ -99,6 +101,49 @@ export function createDesktopBackend(hostCtx: DsBotHostContext, modules: Desktop
     }
   }
   const originalOpenTab = service.openTab
+  const fileNameOf = (path: string): string => {
+    const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
+    return at === -1
+? path
+: path.slice(at + 1)
+  }
+  const editorTabOf = (sessionId: string) => {
+    const state = store.getSessionState(sessionId)
+    if (state === undefined)
+      return undefined
+    return allLeaves(state.bottomSplits)
+      .flatMap(leaf => leaf.tabs)
+      .find(tab => tab.type === 'editor')
+  }
+  /**
+   * DS Bot's Files native tab is one in-place file window: opening a file
+   * switches that window's path instead of spawning extra tabs/workbenches.
+   * Ensure the path-less editor tab exists, then patch its path/title.
+   */
+  const openEditorInPlace = (sessionId: string | undefined, path: string | undefined, title?: string): void => {
+    const targetSessionId = sessionId ?? store.getSnapshot().sessionId
+    if (targetSessionId === undefined)
+      return
+    let tabId = editorTabOf(targetSessionId)?.id
+    if (tabId === undefined) {
+      originalOpenTab({
+        type: 'editor',
+        title: t('files'),
+        target: 'bottom',
+        meta: { treeOpen: false },
+      }, { sessionId: targetSessionId })
+      tabId = editorTabOf(targetSessionId)?.id ?? 'editor'
+    }
+    if (path === undefined || path === '') {
+      service.updateTab(tabId, {
+path: '',
+title: title ?? t('files'),
+meta: { treeOpen: false },
+}, targetSessionId)
+      return
+    }
+    service.updateTab(tabId, { path, title: title ?? fileNameOf(path) }, targetSessionId)
+  }
   service.openTab = (seed, scope) => {
     const nativeKind = NATIVE_TAB_KIND_BY_TYPE[seed.type]
     if (nativeKind !== undefined) {
@@ -110,13 +155,20 @@ export function createDesktopBackend(hostCtx: DsBotHostContext, modules: Desktop
     }
     if (seed.type === 'sidechat' || seed.type === 'terminal-bottom')
       return
+    if (seed.type === 'editor') {
+      if (!service.isTabEnabled('editor'))
+        return
+      openEditorInPlace(scope?.sessionId, seed.path, seed.title)
+      if (seed.reveal !== false)
+        revealDesktopTab('files')
+      return
+    }
     originalOpenTab(seed, scope)
-    if ((seed.type === 'editor' || seed.type === 'diff') && seed.reveal !== false)
+    if (seed.type === 'diff' && seed.reveal !== false)
       revealDesktopTab('files')
   }
-  const originalOpenFile = service.openFile
-  service.openFile = (scope, path, title, options) => {
-    originalOpenFile(scope, path, title, options)
+  service.openFile = (scope, path, title, _options) => {
+    openEditorInPlace(scope.sessionId, path, title)
     revealDesktopTab('files')
   }
   const { ctx, dispose: disposeContext } = createDesktopContext({
@@ -180,6 +232,23 @@ export function createDesktopBackend(hostCtx: DsBotHostContext, modules: Desktop
   // its own disposer just like the DSH Web client activation.
   push(service.agentCardBadges.dispose)
   push(registerBuiltins(ctx, service, service.agentCardBadges.Badges))
+  push(service.registerTabAction({
+    id: 'dsh-better-sidebar:desktop-files-home',
+    label: '',
+    title: () => isZh()
+? '返回文件树'
+: 'Back to files',
+    icon: size => createElement(IconChevronLeftOutlineRegular, { size }),
+    order: -10,
+    when: context => context.tabType === 'editor' && context.path !== '',
+    run: (context) => {
+      service.updateTab(context.tabId, {
+        path: '',
+        title: t('files'),
+        meta: { treeOpen: false },
+      }, context.sessionId)
+    },
+  }))
   setClueNoticeSink(notifyClue)
   push(() => {
     setClueNoticeSink(undefined)

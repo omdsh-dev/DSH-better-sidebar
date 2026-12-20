@@ -1,27 +1,25 @@
 import type { ReactNode } from 'react'
-import type { DropZone, SidebarStore, SidebarTab } from '../client/shell/state.ts'
-import type { TabDragPayload } from '../client/shell/tab-bar.tsx'
-import type { WorkbenchActions } from '../client/shell/workbench.tsx'
+import type { SidebarStore, SidebarTab } from '../client/shell/state.ts'
 import type { Context } from '../shared/context-types.ts'
 import type { DsBotLocaleLike } from './adapter.ts'
 import type { DesktopBackend } from './backend.ts'
 import type { DesktopTabKind } from './native-tabs.ts'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { confirmDiscardDraft } from '../client/editor/editor-dirty.ts'
+import { DiffTab } from '../client/changes/diff-tab.tsx'
 import { createOpenInApp } from '../client/explorer/open-in-app.ts'
 import { isZh, localeSignature, t } from '../client/locales/index.ts'
 import { RenderBoundary } from '../client/shell/render-boundary.tsx'
 import { useSessionScope } from '../client/shell/session-scope.ts'
 import { SideCardSection } from '../client/shell/side-card-section.tsx'
-import { allLeaves, isUnread, leafWithTab, moveTab, moveTabToEdge, openDiffTab, resizeSplitIn, toggleExpanded } from '../client/shell/state.ts'
+import { allLeaves, toggleExpanded } from '../client/shell/state.ts'
 import { TabContent } from '../client/shell/tab-content.tsx'
 import { useSessionRoot } from '../client/shell/use-session-root.ts'
-import { Workbench } from '../client/shell/workbench.tsx'
 import { appendPathToConversation } from '../client/sidechat/path-in-chat.ts'
 import { referenceInChat as referenceInChatShared } from '../client/sidechat/reference-in-chat.ts'
 import { WindowHost } from '../client/windows/index.ts'
 import css from './desktop.module.css'
-import { DESKTOP_TAB_BY_KIND, dsBotTabId } from './native-tabs.ts'
+import { DESKTOP_TAB_BY_KIND } from './native-tabs.ts'
+import './native.css'
 import './tokens.css'
 
 function injectUserCss(attr: string, id: string, cssText: string): HTMLStyleElement {
@@ -36,18 +34,6 @@ function useLocaleRevision(locale: DsBotLocaleLike): string {
   const subscribe = useCallback((callback: () => void) => locale.subscribe(callback), [locale])
   const getSnapshot = useCallback(() => `${locale.getSnapshot().active}:${localeSignature()}`, [locale])
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-}
-
-function revealDesktopTab(actions: unknown, kind: DesktopTabKind): void {
-  const setTab = (actions as { setRightPanelTab?: (tabId: string) => void } | undefined)?.setRightPanelTab
-  if (typeof setTab !== 'function')
-    return
-  try {
-    setTab(dsBotTabId(kind))
-  }
-  catch (error) {
-    console.error('[dsh-better-sidebar] DS Bot tab switch failed:', error)
-  }
 }
 
 interface DesktopTabProps {
@@ -172,7 +158,7 @@ function emptyMessage(): string {
  * this view renders the page body only (no nested + menu or tab strip).
  */
 export function DesktopFeatureTab(props: DesktopTabProps): ReactNode {
-  const { ctx, store, kind, actions } = props
+  const { ctx, store, service, kind } = props
   const shell = useDesktopSession(props)
   const definition = DESKTOP_TAB_BY_KIND[kind]
   const tab = useMemo<SidebarTab>(() => {
@@ -185,13 +171,21 @@ export function DesktopFeatureTab(props: DesktopTabProps): ReactNode {
   }, [definition, kind, shell.localeRevision])
 
   const onOpenDiff = useCallback((diffTab: SidebarTab): void => {
-    const current = store.getSnapshot().state
-    if (current !== undefined) {
-      const paneId = current.activePane ?? allLeaves(current.bottomSplits)[0]?.id ?? ''
-      store.reduce(state => openDiffTab(state, paneId, diffTab))
-    }
-    revealDesktopTab(actions, 'files')
-  }, [store, actions])
+    const scope = shell.shellScope
+    if (scope === undefined || diffTab.diff === undefined)
+      return
+    const diff = diffTab.diff
+    const title = diff.kind === 'worktree'
+      ? diff.path
+      : `${diff.hash} ${diff.subject}`.trim()
+    service.windows.open({
+      id: `desktop-diff:${scope.sessionId}:${title}`,
+      sessionId: scope.sessionId,
+      title: title || t('changes'),
+      content: <DiffTab scope={scope} diff={diff} />,
+      size: 'document',
+    })
+  }, [service, shell.shellScope])
 
   if (!shell.hasSession) {
     return (
@@ -239,21 +233,26 @@ export function DesktopFeatureTab(props: DesktopTabProps): ReactNode {
 }
 
 /**
- * The Files page as a DS Bot native tab: the plugin's own editor workbench
- * (file explorer + open file/preview tabs) seeded with its path-less home tab
- * so opening the tab immediately shows the workspace tree. Other plugin pages
- * are native DS Bot tabs, not nested tabs here.
+ * The Files page as a DS Bot native tab: one in-place file window.
+ * The path-less editor tab renders the full-width workspace tree; opening a
+ * file switches that same window's path (through the desktop backend), and a
+ * header action returns to the tree. DS Bot's native tab strip is the only
+ * outer tab chrome; there is no nested plugin workbench tab bar.
  */
 export function DesktopFilesTab(props: DesktopTabProps): ReactNode {
   const { ctx, store, service } = props
   const shell = useDesktopSession(props)
 
-  const hasFileTab = shell.state === undefined
-    ? false
-    : allLeaves(shell.state.bottomSplits).some(leaf => leaf.tabs.some(tab => tab.type === 'editor' || tab.type === 'diff'))
+  const editorTab = useMemo<SidebarTab | undefined>(() => {
+    if (shell.state === undefined)
+      return undefined
+    return allLeaves(shell.state.bottomSplits)
+      .flatMap(leaf => leaf.tabs)
+      .find(tab => tab.type === 'editor')
+  }, [shell.state])
 
   useEffect(() => {
-    if (!shell.panelVisible || !shell.sessionReady || shell.state === undefined || shell.shellScope === undefined || hasFileTab)
+    if (!shell.panelVisible || !shell.sessionReady || shell.state === undefined || shell.shellScope === undefined || editorTab !== undefined)
       return
     if (!service.isTabEnabled('editor'))
       return
@@ -261,76 +260,21 @@ export function DesktopFilesTab(props: DesktopTabProps): ReactNode {
     const title = descriptor === undefined
       ? t('files')
       : (typeof descriptor.title === 'function'
-? descriptor.title()
-: descriptor.title)
-    service.openTab({ type: 'editor', title, target: 'bottom' }, shell.shellScope)
+          ? descriptor.title()
+          : descriptor.title)
+    service.openTab({
+type: 'editor',
+title,
+target: 'bottom',
+meta: { treeOpen: false },
+}, shell.shellScope)
   }, [
     shell.panelVisible,
     shell.sessionReady,
     shell.state,
     shell.shellScope,
-    hasFileTab,
+    editorTab,
     service,
-  ])
-
-  const newTabOptions = useMemo(() => {
-    void shell.localeRevision
-    if (shell.state === undefined || shell.shellScope === undefined)
-      return []
-    const descriptor = service.getTab('editor')
-    if (descriptor === undefined || !service.isTabEnabled('editor'))
-      return []
-    const title = typeof descriptor.title === 'function'
-? descriptor.title()
-: descriptor.title
-    return [
-{
-      id: 'editor',
-      label: title,
-      icon: typeof descriptor.icon === 'function'
-? descriptor.icon(14)
-: descriptor.icon,
-    },
-]
-  }, [
-shell.state,
-shell.shellScope,
-shell.localeRevision,
-service,
-])
-
-  const actionsMemo: WorkbenchActions = useMemo(() => ({
-    closeTab: (_paneId, tabId) => {
-      if (!confirmDiscardDraft(tabId, t('closeUnsavedConfirm'), shell.activeSessionId))
-        return
-      ctx.get('betterSidebar')?.closeTab(tabId, shell.shellScope)
-    },
-    activateTab: (_paneId, tabId) => {
-      ctx.get('betterSidebar')?.activateTab(tabId, shell.shellScope)
-    },
-    focusPane: (paneId) => {
-      store.reduce(s => ({ ...s, activePane: paneId }))
-    },
-    moveTabToEdge: (payload: TabDragPayload, toPane: string, zone: DropZone) => {
-      store.reduce(s => moveTabToEdge(s, payload.paneId, payload.tabId, toPane, zone))
-    },
-    moveTabBefore: (payload: TabDragPayload, toPane: string, beforeTabId: string) => {
-      store.reduce((s) => {
-        let index = -1
-        const source = leafWithTab(s.bottomSplits, beforeTabId)
-        if (source !== undefined && source.id === toPane)
-          index = source.tabs.findIndex(tab => tab.id === beforeTabId)
-        return moveTab(s, payload.paneId, payload.tabId, toPane, index)
-      })
-    },
-    resizeSplit: (splitId, index, deltaFrac) => {
-      store.reduce(s => resizeSplitIn(s, splitId, index, deltaFrac))
-    },
-  }), [
-    store,
-    ctx,
-    shell.activeSessionId,
-    shell.shellScope,
   ])
 
   if (!shell.hasSession) {
@@ -340,116 +284,39 @@ service,
       </div>
     )
   }
-  if (!shell.sessionReady || shell.state === undefined || shell.activeSessionId === undefined || shell.shellScope === undefined || shell.cwd === undefined)
+  if (!shell.sessionReady || shell.state === undefined || shell.activeSessionId === undefined || shell.shellScope === undefined || shell.cwd === undefined || editorTab === undefined)
     return <div className={css.shell} data-better-sidebar-desktop="loading" data-desktop-tab="files" />
-
-  const state = shell.state
-  const activeSessionId = shell.activeSessionId
-  const cwd = shell.cwd
-  const panelVisible = shell.panelVisible
-  const shellScope = shell.shellScope
-
-  const onNewTab = (optionId: string): void => {
-    const descriptor = service.getTab(optionId)
-    if (descriptor === undefined)
-      return
-    const title = typeof descriptor.title === 'function'
-? descriptor.title()
-: descriptor.title
-    service.openTab({ type: optionId, title, target: 'bottom' }, shellScope)
-  }
-
-  const tabIconOf = (tab: SidebarTab): ReactNode => {
-    const meta = tab.meta as { dir?: boolean } | undefined
-    if (tab.type === 'editor' && tab.path !== undefined && meta?.dir !== true)
-      return service.fileIcon(tab.path, 14)
-    const descriptor = service.getTab(tab.type)
-    if (descriptor === undefined)
-      return null
-    if (typeof descriptor.icon === 'function')
-      return descriptor.icon(14)
-    return descriptor.icon
-  }
-
-  const tabBadgeOf = (tab: SidebarTab): ReactNode => {
-    const descriptor = service.getTab(tab.type)
-    if (descriptor?.badge === undefined)
-      return null
-    let value: string | number | null | undefined
-    try {
-      value = descriptor.badge(ctx, shellScope, state)
-    }
-    catch (error) {
-      console.error('[dsh-better-sidebar] tab badge error:', error)
-      return null
-    }
-    if (value === null || value === undefined || value === '')
-      return null
-    const text = typeof value === 'number' && value > 99
-? '99+'
-: String(value)
-    return <span className={css.tabBadge}>{text}</span>
-  }
-
-  const tabRightActionsOf = (tab: SidebarTab, paneId: string): ReactNode => {
-    const descriptor = service.getTab(tab.type)
-    if (descriptor?.rightActions === undefined)
-      return null
-    try {
-      return descriptor.rightActions(ctx, shellScope, state, tab, paneId)
-    }
-    catch (error) {
-      console.error('[dsh-better-sidebar] tab rightActions error:', error)
-      return null
-    }
-  }
-
-  const renderTab = (tab: SidebarTab, active: boolean, paneId: string): ReactNode => (
-    <TabContent
-      tab={tab}
-      paneId={paneId}
-      sessionId={activeSessionId}
-      cwd={cwd}
-      expanded={state.expanded}
-      revealed={state.revealed ?? []}
-      onToggleDir={(path) => {
-        store.reduce(s => toggleExpanded(s, path))
-      }}
-      onReferenceFile={shell.referenceInChat}
-      onAddToConversation={shell.addToConversation}
-      ctx={ctx}
-      store={store}
-      visible={panelVisible && active}
-      onSubagentJump={shell.jumpToChild}
-      onOpenDiff={(diffTab) => {
-        store.reduce(s => openDiffTab(s, paneId, diffTab))
-      }}
-      localeRevision={shell.localeRevision}
-      tabsVersion={shell.tabsVersion}
-    />
-  )
 
   return (
     <div
       className={css.shell}
       data-better-sidebar-desktop="tab"
       data-desktop-tab="files"
-      data-visible={panelVisible ? 'true' : 'false'}
+      data-visible={shell.panelVisible ? 'true' : 'false'}
     >
       <div className={css.shellBody}>
         <RenderBoundary className={css.boundaryError}>
-          <Workbench
-            state={state}
-            tree={state.bottomSplits}
-            newTabOptions={newTabOptions}
-            actions={actionsMemo}
-            onNewTab={onNewTab}
-            renderTab={renderTab}
-            getTabIcon={tabIconOf}
-            getTabBadge={tabBadgeOf}
-            isTabUnread={tab => isUnread(state, tab.type)}
-            getTabRightActions={tabRightActionsOf}
-            onRevealInFileManager={shell.revealTabFile}
+          <TabContent
+            tab={editorTab}
+            paneId="desktop-files"
+            sessionId={shell.activeSessionId}
+            cwd={shell.cwd}
+            expanded={shell.state.expanded}
+            revealed={shell.state.revealed ?? []}
+            onToggleDir={(path) => {
+              store.reduce(state => toggleExpanded(state, path))
+            }}
+            onReferenceFile={shell.referenceInChat}
+            onAddToConversation={shell.addToConversation}
+            ctx={ctx}
+            store={store}
+            visible={shell.panelVisible}
+            onSubagentJump={shell.jumpToChild}
+            onOpenDiff={() => {
+              // The editor tab does not expand diffs; its handler is unused.
+            }}
+            localeRevision={shell.localeRevision}
+            tabsVersion={shell.tabsVersion}
           />
         </RenderBoundary>
       </div>
