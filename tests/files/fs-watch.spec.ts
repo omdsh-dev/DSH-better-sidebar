@@ -1,3 +1,7 @@
+import type { DirectoryWatchEvent } from '../../src/host/fs/fs-watch.ts'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * Directory-watch spec: the file tree's live refresh rests on this module, so
  * the tests use real directories and the real `fs.watch` rather than a stub —
@@ -13,11 +17,8 @@
  * debounce.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { listDirectory } from '../../src/host/fs/fs-tree.ts'
-import { createDirectoryWatchers, type DirectoryWatchEvent } from '../../src/host/fs/fs-watch.ts'
+import { createDirectoryWatchers } from '../../src/host/fs/fs-watch.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /**
@@ -34,7 +35,7 @@ const DELIVERY_TIMEOUT_MS = 22_000
 const SETTLE_MS = 1_000
 
 /** One scratch tree with a directory to watch. */
-const withScratch = (run: (dir: string) => Promise<void> | void): Promise<void> => {
+function withScratch(run: (dir: string) => Promise<void> | void): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), 'dsh-sidebar-watch-'))
   const dir = join(root, 'watched')
   mkdirSync(dir)
@@ -71,7 +72,8 @@ describe('directory watchers', () => {
         const after = await listDirectory(dir, 100)
         expect(after).not.toBe(before)
         expect(after.entries.map(entry => entry.name)).toEqual(['new.txt'])
-      } finally {
+      }
+      finally {
         watchers.close()
       }
     })
@@ -92,7 +94,8 @@ describe('directory watchers', () => {
         await settle(SETTLE_MS)
         expect(events.length).toBeLessThanOrEqual(2)
         for (const event of events) expect(event).toEqual({ dir })
-      } finally {
+      }
+      finally {
         watchers.close()
       }
     })
@@ -131,7 +134,8 @@ describe('directory watchers', () => {
         await vi.waitFor(() => { expect(events.length).toBeGreaterThan(0) }, { timeout: DELIVERY_TIMEOUT_MS })
         await settle(SETTLE_MS)
         expect(events.length).toBeLessThanOrEqual(2)
-      } finally {
+      }
+      finally {
         watchers.close()
       }
     })
@@ -148,10 +152,12 @@ describe('directory watchers', () => {
         for (let index = 0; index < 70; index++) {
           const child = join(root, `child-${index}`)
           mkdirSync(child)
-          if (watchers.add(child)) accepted += 1
+          if (watchers.add(child))
+            accepted += 1
         }
         expect(accepted).toBe(64)
-      } finally {
+      }
+      finally {
         watchers.close()
       }
     })
@@ -164,7 +170,8 @@ describe('directory watchers', () => {
       const missing = join(tmpdir(), 'dsh-sidebar-watch-does-not-exist-42')
       expect(watchers.add(missing)).toBe(false)
       expect(failures).toEqual([missing])
-    } finally {
+    }
+    finally {
       watchers.close()
     }
   })

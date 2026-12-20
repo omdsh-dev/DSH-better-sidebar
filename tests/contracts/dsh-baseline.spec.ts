@@ -6,9 +6,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const baseline = '0.3.0-rc.1'
-/** The host runtime the mount lane and the standalone installers pin. It follows
+/**
+ * The host runtime the mount lane and the standalone installers pin. It follows
  *  `package.json#engines.dsh`, which is stricter than the peer floor: the plugin
- *  installs on this line or newer, so every place that actually runs it moves. */
+ *  installs on this line or newer, so every place that actually runs it moves.
+ */
 const hostBaseline = '0.3.0-rc.1'
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
 const bash = readFileSync(new URL('../../scripts/install.sh', import.meta.url), 'utf8')
@@ -16,9 +18,12 @@ const powershell = readFileSync(new URL('../../scripts/install.ps1', import.meta
 const e2e = readFileSync(new URL('../../scripts/e2e-common.sh', import.meta.url), 'utf8')
 const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
 
-describe('DSH host baseline', () => {
+describe('dSH host baseline', () => {
   it('keeps all DSH package peers and dev pins on the exact baseline', () => {
-    for (const [section, prefix] of [['peerDependencies', '^'], ['devDependencies', '']] as const) {
+    for (const [section, prefix] of [
+      ['peerDependencies', '^'],
+      ['devDependencies', ''],
+    ] as const) {
       const entries = Object.entries(pkg[section]).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
       expect(entries.length, section).toBeGreaterThan(0)
       for (const [name, version] of entries) {
@@ -39,13 +44,13 @@ describe('DSH host baseline', () => {
     expect(bash).toContain(`printf 'npx -y --package @deepseek-ai/dsh@${hostBaseline} dsh'`)
     expect(powershell).toContain(`$cliArgs = @('-y', '--package', '@deepseek-ai/dsh@${hostBaseline}', 'dsh', 'plugin'`)
     for (const source of [bash, powershell]) {
-      expect(source).not.toMatch(/^\s*(?:source|\.)\s+[^\r\n]*e2e-common/m)
+      expect(source).not.toMatch(/^\s*(?:source|\.)\s+(?:\S[^\r\n]*)?e2e-common/m)
     }
   })
 
   it('pins the e2e fallback and expected version to the same baseline', () => {
-    expect(e2e).toContain('DSH_NPX_SPEC="${DSH_NPX_SPEC:-@deepseek-ai/dsh@' + hostBaseline + '}"')
-    expect(e2e).toContain('expected="${DSH_EXPECT_VERSION:-' + hostBaseline + '}"')
+    expect(e2e).toContain(`DSH_NPX_SPEC="\${DSH_NPX_SPEC:-@deepseek-ai/dsh@${hostBaseline}}"`)
+    expect(e2e).toContain(`expected="\${DSH_EXPECT_VERSION:-${hostBaseline}}"`)
   })
 
   it.each(['\n', '\r\n'])('pins CI with its heap budget and peer resolution intact (%j)', (eol) => {

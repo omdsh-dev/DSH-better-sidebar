@@ -14,7 +14,6 @@
  *   `new Date()` fallback, no empty author).
  */
 import { describe, expect, it } from 'vitest'
-import { ClueError } from '../../src/clues/types.ts'
 import {
   isoInstantOf,
   normalizeClueResourceInfo,
@@ -22,26 +21,37 @@ import {
   optionalClueResourceInfo,
   sameClueResourceInfo,
 } from '../../src/clues/resource-info.ts'
+import { ClueError } from '../../src/clues/types.ts'
 
 function failureOf(run: () => unknown): ClueError {
   try {
     run()
-  } catch (error) {
+  }
+  catch (error) {
     expect(error).toBeInstanceOf(ClueError)
     return error as ClueError
   }
   throw new Error('expected a ClueError')
 }
 
-describe('ClueResourceInfo validation', () => {
+describe('clueResourceInfo validation', () => {
   it('accepts the full public shape and keeps only the contract fields', () => {
     const info = normalizeClueResourceInfo({
       state: 'draft',
       number: 14727,
       repository: 'cli/cli',
-      author: { id: 'u1', name: 'Octo Cat', handle: 'octocat', url: 'https://github.com/octocat' },
-      assignees: [{ handle: 'ada' }],
-      followers: [{ id: 'u2' }],
+      author: {
+        id: 'u1',
+        name: 'Octo Cat',
+        handle: 'octocat',
+        url: 'https://github.com/octocat',
+      },
+      assignees: [
+        { handle: 'ada' },
+      ],
+      followers: [
+        { id: 'u2' },
+      ],
       labels: ['bug', 'release'],
       createdAt: '2026-10-17T00:00:00Z',
       updatedAt: '2026-10-17T01:00:00.000Z',
@@ -54,7 +64,13 @@ describe('ClueResourceInfo validation', () => {
         headRepository: 'fork/cli',
         baseRepository: 'cli/cli',
       },
-      counts: { comments: 3, commits: 12, changedFiles: 4, additions: 40, deletions: 2 },
+      counts: {
+        comments: 3,
+        commits: 12,
+        changedFiles: 4,
+        additions: 40,
+        deletions: 2,
+      },
       sizeBytes: 1234,
       path: 'docs/readme.md',
       // Unknown extension keys are not part of the persisted snapshot.
@@ -64,9 +80,18 @@ describe('ClueResourceInfo validation', () => {
       state: 'draft',
       number: 14727,
       repository: 'cli/cli',
-      author: { id: 'u1', name: 'Octo Cat', handle: 'octocat', url: 'https://github.com/octocat' },
-      assignees: [{ handle: 'ada' }],
-      followers: [{ id: 'u2' }],
+      author: {
+        id: 'u1',
+        name: 'Octo Cat',
+        handle: 'octocat',
+        url: 'https://github.com/octocat',
+      },
+      assignees: [
+        { handle: 'ada' },
+      ],
+      followers: [
+        { id: 'u2' },
+      ],
       labels: ['bug', 'release'],
       createdAt: '2026-10-17T00:00:00.000Z',
       updatedAt: '2026-10-17T01:00:00.000Z',
@@ -79,7 +104,13 @@ describe('ClueResourceInfo validation', () => {
         headRepository: 'fork/cli',
         baseRepository: 'cli/cli',
       },
-      counts: { comments: 3, commits: 12, changedFiles: 4, additions: 40, deletions: 2 },
+      counts: {
+        comments: 3,
+        commits: 12,
+        changedFiles: 4,
+        additions: 40,
+        deletions: 2,
+      },
       sizeBytes: 1234,
       path: 'docs/readme.md',
     })
@@ -103,16 +134,32 @@ describe('ClueResourceInfo validation', () => {
       { number: 1.5 },
       { repository: '' },
       { author: {} },
-      { author: { url: 'javascript:alert(1)' } },
-      { author: { handle: 'x'.repeat(500) } },
+      {
+        author: { url: 'javascript:alert(1)' },
+      },
+      {
+        author: {
+          handle: 'x'.repeat(500),
+        },
+      },
       { assignees: {} },
       { labels: 'bug' },
-      { labels: [''] },
-      { labels: ['bug', 'bug'] },
+      {
+        labels: [''],
+      },
+      {
+        labels: ['bug', 'bug'],
+      },
       { createdAt: 'not-a-date' },
-      { start: { at: 'not-a-date' } },
-      { counts: { comments: -1 } },
-      { counts: { changedFiles: 1.5 } },
+      {
+        start: { at: 'not-a-date' },
+      },
+      {
+        counts: { comments: -1 },
+      },
+      {
+        counts: { changedFiles: 1.5 },
+      },
       { sizeBytes: -1 },
       { path: 'bad\u0000path' },
     ]
@@ -182,12 +229,15 @@ describe('subtitle normalization', () => {
   })
 })
 
-
 describe('change-request facts', () => {
   it('keeps review, mergeability and checks through the whitelist', () => {
     const info = normalizeClueResourceInfo({
-      state: 'open', number: 1147, repository: 'omdsh-dev/DSH-better-sidebar',
-      review: 'approved', mergeable: 'conflicting', checks: 'failure',
+      state: 'open',
+      number: 1147,
+      repository: 'omdsh-dev/DSH-better-sidebar',
+      review: 'approved',
+      mergeable: 'conflicting',
+      checks: 'failure',
     })
     expect(info.review).toBe('approved')
     expect(info.mergeable).toBe('conflicting')
@@ -215,17 +265,35 @@ describe('change-request facts', () => {
       { name: 'docs', state: 'expected' },
     ])
     expect(failureOf(() => normalizeClueResourceInfo({ checkRuns: 'build' })).category).toBe('invalid-request')
-    expect(failureOf(() => normalizeClueResourceInfo({ checkRuns: [{ name: 'build' }] })).category).toBe('invalid-request')
-    expect(failureOf(() => normalizeClueResourceInfo({ checkRuns: [{ name: 'build', state: 'green' }] })).category)
+    expect(failureOf(() => normalizeClueResourceInfo({
+      checkRuns: [
+        { name: 'build' },
+      ],
+    })).category).toBe('invalid-request')
+    expect(failureOf(() => normalizeClueResourceInfo({
+      checkRuns: [
+        { name: 'build', state: 'green' },
+      ],
+    })).category)
       .toBe('invalid-request')
-    expect(failureOf(() => normalizeClueResourceInfo({ checkRuns: [{ name: '', state: 'success' }] })).category)
+    expect(failureOf(() => normalizeClueResourceInfo({
+      checkRuns: [
+        { name: '', state: 'success' },
+      ],
+    })).category)
       .toBe('invalid-request')
-    expect(failureOf(() => normalizeClueResourceInfo({ checkRuns: [{ name: 'a', state: 'success', url: 'ftp://x' }] })).category)
+    expect(failureOf(() => normalizeClueResourceInfo({
+      checkRuns: [
+        { name: 'a', state: 'success', url: 'ftp://x' },
+      ],
+    })).category)
       .toBe('invalid-request')
     // The bound is a request budget: 20 is the contract's ceiling.
     const many = Array.from({ length: 21 }, (_unused, index) => ({ name: `job-${index}`, state: 'success' }))
     expect(failureOf(() => normalizeClueResourceInfo({ checkRuns: many })).category).toBe('invalid-request')
-    expect(normalizeClueResourceInfo({ checkRuns: many.slice(0, 20) }).checkRuns).toHaveLength(20)
+    expect(normalizeClueResourceInfo({
+      checkRuns: many.slice(0, 20),
+    }).checkRuns).toHaveLength(20)
   })
 
   it('omits the facts when the provider did not report them', () => {

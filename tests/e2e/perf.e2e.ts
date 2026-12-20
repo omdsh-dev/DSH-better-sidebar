@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * Perf lane: a MEASUREMENT harness, not a pass/fail gate (beyond the mount
  * sanity it shares with the other lanes).
@@ -37,11 +38,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
-/** This lane's own workspace (lanes run serially against one server — never
- *  share seed paths with mount/drag). */
+/**
+ * This lane's own workspace (lanes run serially against one server — never
+ *  share seed paths with mount/drag).
+ */
 const WORKSPACE_PATH = process.env.DSH_E2E_PERF_WORKSPACE ?? join(tmpdir(), 'dsh-e2e-perf-workspace')
 
 /**
@@ -55,7 +58,13 @@ const WORKSPACE_PATH = process.env.DSH_E2E_PERF_WORKSPACE ?? join(tmpdir(), 'dsh
  * something the host itself stopped offering. mount.e2e.ts asserts the absence
  * explicitly. The ids are the guides' `data-sidebar-right-guide-entry` keys.
  */
-const NATIVE_TABS = ['files', 'git', 'subagent', 'dsh-better-sidebar:sidechat', 'terminal'] as const
+const NATIVE_TABS = [
+  'files',
+  'git',
+  'subagent',
+  'dsh-better-sidebar:sidechat',
+  'terminal',
+] as const
 
 let api: APIRequestContext
 
@@ -75,8 +84,10 @@ test.afterAll(async () => {
   await api?.dispose()
 })
 
-/** The longtask collector + mount-attach probe, injected before ANY page
- *  script runs (longtasks observed late are gone forever). */
+/**
+ * The longtask collector + mount-attach probe, injected before ANY page
+ *  script runs (longtasks observed late are gone forever).
+ */
 const PERF_PROBE = `(() => {
   const perf = { mountAt: null, longtasks: [] }
   window.__perfProbe = perf
@@ -91,7 +102,8 @@ const PERF_PROBE = `(() => {
 })()`
 
 function percentile(values: number[], p: number): number {
-  if (values.length === 0) return 0
+  if (values.length === 0)
+    return 0
   const sorted = [...values].sort((a, b) => a - b)
   const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
   return sorted[index]!
@@ -103,7 +115,6 @@ interface ResourceStat {
   decodedBodySize: number
   duration: number
 }
-
 
 test('measure: mount latency, longtasks and bundle cost through a full tab sweep', async ({ page }) => {
   await page.addInitScript(PERF_PROBE)
@@ -131,7 +142,8 @@ test('measure: mount latency, longtasks and bundle cost through a full tab sweep
   await expect(pane).toBeVisible({ timeout: 90_000 })
   const addTab = page.locator('[data-dockkit-add-tab]').first()
   for (const kind of NATIVE_TABS) {
-    if (await page.locator('[data-sidebar-right-guide]').count() === 0) await addTab.click()
+    if (await page.locator('[data-sidebar-right-guide]').count() === 0)
+      await addTab.click()
     const entry = page.locator(`[data-sidebar-right-guide-entry="${kind}"]`)
     await expect(entry, `native tab type "${kind}" must be offered by the guide`).toHaveCount(1)
     await entry.click()
@@ -140,11 +152,11 @@ test('measure: mount latency, longtasks and bundle cost through a full tab sweep
 
   // Let the last tab settle (lazy chunks + first render) before reading.
   await page.waitForTimeout(2_000)
-  const probe = await page.evaluate(() => (window as unknown as { __perfProbe: { mountAt: number | null; longtasks: Array<{ start: number; duration: number }> } }).__perfProbe)
+  const probe = await page.evaluate(() => (window as unknown as { __perfProbe: { mountAt: number | null, longtasks: Array<{ start: number, duration: number }> } }).__perfProbe)
   const resources = await page.evaluate(() =>
     performance.getEntriesByType('resource')
       .filter(entry => /sidebar/.test(entry.name))
-      .map(entry => {
+      .map((entry) => {
         const resource = entry as PerformanceResourceTiming
         return {
           name: entry.name.replace(/^https?:\/\/[^/]+/, ''),
@@ -197,7 +209,7 @@ test('measure: bottom-strip drag frame pacing', async ({ page }) => {
   await bottomExpand.click()
   await expect
     .poll(async () => {
-      const value = await page.evaluate(() => parseFloat(document.documentElement.style.getPropertyValue('--dsh-sidebar-height')) || 0)
+      const value = await page.evaluate(() => Number.parseFloat(document.documentElement.style.getPropertyValue('--dsh-sidebar-height')) || 0)
       return value
     }, { timeout: 90_000 })
     .toBeGreaterThan(0)
@@ -208,12 +220,14 @@ test('measure: bottom-strip drag frame pacing', async ({ page }) => {
     const pushWidths: number[] = []
     const loop = (): void => {
       frames.push(performance.now())
-      const width = parseFloat(document.documentElement.style.getPropertyValue('--dsh-sidebar-width'))
-      pushWidths.push(Number.isNaN(width) ? 0 : width)
+      const width = Number.parseFloat(document.documentElement.style.getPropertyValue('--dsh-sidebar-width'))
+      pushWidths.push(Number.isNaN(width)
+        ? 0
+        : width)
       requestAnimationFrame(loop)
     }
     requestAnimationFrame(loop)
-    ;(window as unknown as { __dragFrames: number[]; __dragPushWidths: number[] }).__dragFrames = frames
+    ;(window as unknown as { __dragFrames: number[], __dragPushWidths: number[] }).__dragFrames = frames
     ;(window as unknown as { __dragPushWidths: number[] }).__dragPushWidths = pushWidths
   })
 
@@ -224,21 +238,31 @@ test('measure: bottom-strip drag frame pacing', async ({ page }) => {
     .poll(async () => {
       const probe = await page.evaluate(() => {
         const bottom = document.querySelector('[data-dsh-better-sidebar] [data-dsh-bottom-panel]')
-        if (bottom === null) return null
-        const strip = [...bottom.querySelectorAll<HTMLElement>('*')].find(el => getComputedStyle(el).cursor === 'row-resize')
-        if (strip === undefined) return null
+        if (bottom === null)
+          return null
+        const strip = [
+          ...bottom.querySelectorAll<HTMLElement>('*'),
+        ].find(el => getComputedStyle(el).cursor === 'row-resize')
+        if (strip === undefined)
+          return null
         const r = strip.getBoundingClientRect()
-        const heightVar = parseFloat(document.documentElement.style.getPropertyValue('--dsh-sidebar-height')) || 0
+        const heightVar = Number.parseFloat(document.documentElement.style.getPropertyValue('--dsh-sidebar-height')) || 0
         return Math.abs((r.y + r.height / 2) - (window.innerHeight - heightVar))
       })
-      return probe === null ? Number.NaN : probe
+      return probe === null
+        ? Number.NaN
+        : probe
     }, { timeout: 30_000 })
     .toBeLessThanOrEqual(8)
   const stripPoint = await page.evaluate(() => {
     const bottom = document.querySelector('[data-dsh-better-sidebar] [data-dsh-bottom-panel]')
-    if (bottom === null) return null
-    const strip = [...bottom.querySelectorAll<HTMLElement>('*')].find(el => getComputedStyle(el).cursor === 'row-resize')
-    if (strip === undefined) return null
+    if (bottom === null)
+      return null
+    const strip = [
+      ...bottom.querySelectorAll<HTMLElement>('*'),
+    ].find(el => getComputedStyle(el).cursor === 'row-resize')
+    if (strip === undefined)
+      return null
     const r = strip.getBoundingClientRect()
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
   })
@@ -348,10 +372,12 @@ test('measure: steady-state recurring work while the visited session is parked',
   const idleRouteCounts = new Map<string, number>()
   page.on('request', (request) => {
     const url = request.url()
-    if (!url.includes('/sidebar/api/')) return
+    if (!url.includes('/sidebar/api/'))
+      return
     const route = url.split('/sidebar/api/')[1]?.split('?')[0] ?? 'unknown'
     routeCounts.set(route, (routeCounts.get(route) ?? 0) + 1)
-    if (idleStart !== 0) idleRouteCounts.set(route, (idleRouteCounts.get(route) ?? 0) + 1)
+    if (idleStart !== 0)
+      idleRouteCounts.set(route, (idleRouteCounts.get(route) ?? 0) + 1)
   })
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
@@ -367,8 +393,10 @@ test('measure: steady-state recurring work while the visited session is parked',
   await expect(page.locator('[data-sidebar-right-panel]')).toBeVisible({ timeout: 90_000 })
   const addTab = page.locator('[data-dockkit-add-tab]').first()
   for (const kind of NATIVE_TABS) {
-    if (kind === 'terminal') continue // the host's own tab, not part of this measurement
-    if (await page.locator('[data-sidebar-right-guide]').count() === 0) await addTab.click()
+    if (kind === 'terminal')
+      continue // the host's own tab, not part of this measurement
+    if (await page.locator('[data-sidebar-right-guide]').count() === 0)
+      await addTab.click()
     const entry = page.locator(`[data-sidebar-right-guide-entry="${kind}"]`)
     await expect(entry, `native tab type "${kind}" must be offered by the guide`).toHaveCount(1)
     await entry.click()
@@ -386,7 +414,7 @@ test('measure: steady-state recurring work while the visited session is parked',
 
   const steady = await page.evaluate(() =>
     (window as unknown as { __steady: { snapshot: () => unknown } }).__steady.snapshot(),
-  ) as { counts: { rect: number; style: number; hit: number }; createdByDelay: Record<string, number>; liveByDelay: Record<string, number>; liveTotal: number }
+  ) as { counts: { rect: number, style: number, hit: number }, createdByDelay: Record<string, number>, liveByDelay: Record<string, number>, liveTotal: number }
   const idleRoutes = Object.fromEntries(idleRouteCounts)
   const sessionCwdIdle = idleRouteCounts.get('session.cwd') ?? 0
 
@@ -434,4 +462,3 @@ test('measure: steady-state recurring work while the visited session is parked',
     // per tab" without depending on that visual state.
   ).toBeLessThan(visited * 2)
 })
-

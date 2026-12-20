@@ -34,23 +34,30 @@ export interface ViewportSize {
  */
 export function useViewportSize(): ViewportSize {
   const [size, setSize] = useState<ViewportSize>(() => ({
-    width: typeof window === 'undefined' ? 0 : window.innerWidth,
-    height: typeof window === 'undefined' ? 0 : window.innerHeight,
+    width: typeof window === 'undefined'
+      ? 0
+      : window.innerWidth,
+    height: typeof window === 'undefined'
+      ? 0
+      : window.innerHeight,
   }))
   useEffect(() => {
-    if (typeof window === 'undefined') return
+    if (typeof window === 'undefined')
+      return
     let frame: number | null = null
     const measure = (): void => {
       frame = null
       setSize({ width: window.innerWidth, height: window.innerHeight })
     }
     const onResize = (): void => {
-      if (frame === null) frame = requestAnimationFrame(measure)
+      if (frame === null)
+        frame = requestAnimationFrame(measure)
     }
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
-      if (frame !== null) cancelAnimationFrame(frame)
+      if (frame !== null)
+        cancelAnimationFrame(frame)
     }
   }, [])
   return size

@@ -1,5 +1,5 @@
 /**
- * Graph-only styles of the workflow graph (TasksGraph.tsx) — the two pieces
+ * Graph-only styles of the workflow graph (tasks-graph.tsx) — the two pieces
  * tasks-graph.module.css does not carry:
  *
  *  - the card title, clamped to TWO lines (the card reserve in

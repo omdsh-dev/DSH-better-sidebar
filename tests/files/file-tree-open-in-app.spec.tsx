@@ -1,3 +1,9 @@
+import type { Root } from 'react-dom/client'
+import type { OpenInApp, OpenInAppEntry } from '../../src/client/explorer/open-in-app.ts'
+import type { OpenWithTarget } from '../../src/client/explorer/open-with.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree's host "open in app" rows, arranged by round three's menu
  * hierarchy: the host's DEFAULT handler stays one click away at level 1, and
@@ -14,15 +20,12 @@
  *     targets show (the file manager target included, so reveal is never lost).
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import { createOpenInApp, type OpenInApp, type OpenInAppEntry } from '../../src/client/explorer/open-in-app.ts'
-import type { OpenWithTarget } from '../../src/client/explorer/open-with.ts'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
+import { createOpenInApp } from '../../src/client/explorer/open-in-app.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so menu copy is English.
@@ -33,14 +36,22 @@ beforeAll(() => {
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'sub', path: '/tmp/sub', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'sub', path: '/tmp/sub', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
     // every row plain (this spec is about the open-in-app rows).
     gitStatus: async () => ({ isRepo: false, entries: [] }),
+    // Rows here already carry absolute paths, so the Host canonicalization is
+    // the identity: this spec pins the MENU wiring, not the path repair (see
+    // file-tree-open-in-app-path.spec.tsx for that).
+    fsRealpath: async (_scope: unknown, path: string) => path,
   },
   downloadUrl: () => '/sidebar/file',
   isOutsideWorkspaceMessage: () => false,
@@ -48,20 +59,54 @@ vi.mock('../../src/client/shell/api.ts', () => ({
 
 /** What the host reports for a file (the default entry first). */
 const FILE_APPS: readonly OpenInAppEntry[] = [
-  { id: 'textedit', name: 'TextEdit', icon: null, isDefault: true },
-  { id: 'preview', name: 'Preview', icon: 'data:image/svg+xml,%3Csvg/%3E', isDefault: false },
+  {
+    id: 'textedit',
+    name: 'TextEdit',
+    icon: null,
+    isDefault: true,
+  },
+  {
+    id: 'preview',
+    name: 'Preview',
+    icon: 'data:image/svg+xml,%3Csvg/%3E',
+    isDefault: false,
+  },
 ]
 
 /** What the host reports for a directory (no default concept). */
 const DIRECTORY_APPS: readonly OpenInAppEntry[] = [
-  { id: 'vscode', name: 'VS Code', icon: null, isDefault: false },
-  { id: 'finder', name: 'Finder', icon: null, isDefault: false },
+  {
+    id: 'vscode',
+    name: 'VS Code',
+    icon: null,
+    isDefault: false,
+  },
+  {
+    id: 'finder',
+    name: 'Finder',
+    icon: null,
+    isDefault: false,
+  },
 ]
 
 /** The plugin's own targets a caller (EditorHost) may hand FileTree. */
 const PLUGIN_TARGETS: OpenWithTarget[] = [
-  { id: 'explorer', nameKey: 'openWithExplorer', name: '', kind: 'reveal', isVscodeFamily: false, localOnly: true },
-  { id: 'custom:w', name: 'Windsurf', kind: 'url', urlTemplate: 'windsurf://file/{path}', isVscodeFamily: false, localOnly: false },
+  {
+    id: 'explorer',
+    nameKey: 'openWithExplorer',
+    name: '',
+    kind: 'reveal',
+    isVscodeFamily: false,
+    localOnly: true,
+  },
+  {
+    id: 'custom:w',
+    name: 'Windsurf',
+    kind: 'url',
+    urlTemplate: 'windsurf://file/{path}',
+    isVscodeFamily: false,
+    localOnly: false,
+  },
 ]
 
 interface Handle {
@@ -86,7 +131,13 @@ function makeHandle(overrides: Partial<OpenInApp> = {}): Handle {
     reveal,
     ...overrides,
   }
-  return { openInApp, open, reveal, fileApps, directoryApps }
+  return {
+    openInApp,
+    open,
+    reveal,
+    fileApps,
+    directoryApps,
+  }
 }
 
 interface Harness {
@@ -117,15 +168,21 @@ async function mountTree(handle?: Handle, plugin: {
       onOpenFile: () => {},
       onOpenFileNewTab: () => {},
       onOpenFileSide: () => {},
-      ...(handle !== undefined ? { openInApp: handle.openInApp } : {}),
-      ...(plugin.targets !== undefined ? {
-        openWithTargets: plugin.targets,
-        openWithPinned: plugin.pinned ?? [],
-        openWithSsh: plugin.ssh ?? false,
-        onOpenWith,
-        onToggleOpenWithPin,
-      } : {}),
-      ...(plugin.showPluginTargets !== undefined ? { openWithShowPluginTargets: plugin.showPluginTargets } : {}),
+      ...(handle !== undefined
+        ? { openInApp: handle.openInApp }
+        : {}),
+      ...(plugin.targets !== undefined
+        ? {
+            openWithTargets: plugin.targets,
+            openWithPinned: plugin.pinned ?? [],
+            openWithSsh: plugin.ssh ?? false,
+            onOpenWith,
+            onToggleOpenWithPin,
+          }
+        : {}),
+      ...(plugin.showPluginTargets !== undefined
+        ? { openWithShowPluginTargets: plugin.showPluginTargets }
+        : {}),
       onReferenceFile: () => {},
       refreshTick: 0,
       onUploadRequest: () => {},
@@ -145,9 +202,12 @@ async function mountTree(handle?: Handle, plugin: {
 
 /** The row whose label text matches (rows are role="button" divs). */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
@@ -155,7 +215,12 @@ function rowByName(container: HTMLElement, name: string): HTMLElement {
 async function openMenu(container: HTMLElement, name: string): Promise<void> {
   await act(async () => {
     rowByName(container, name).dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }),
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 30,
+      }),
     )
     await Promise.resolve()
     await Promise.resolve()
@@ -163,7 +228,9 @@ async function openMenu(container: HTMLElement, name: string): Promise<void> {
 }
 
 function menuItems(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
 }
 
 function menuLabels(): string[] {
@@ -173,7 +240,8 @@ function menuLabels(): string[] {
 /** The level-1 submenu parent row (the only one with aria-haspopup). */
 function submenuParent(): HTMLElement {
   const parent = menuItems().find(item => item.getAttribute('aria-haspopup') === 'menu')
-  if (parent === undefined) throw new Error('open-with submenu parent not found')
+  if (parent === undefined)
+    throw new Error('open-with submenu parent not found')
   return parent
 }
 
@@ -186,7 +254,9 @@ async function openSubmenu(): Promise<void> {
 }
 
 function submenuRows(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menu"][data-submenu-layout] [role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menu"][data-submenu-layout] [role="menuitem"]'),
+  ]
 }
 
 function submenuLabels(): string[] {
@@ -195,13 +265,15 @@ function submenuLabels(): string[] {
 
 function clickMenuitem(label: string): void {
   const item = menuItems().find(el => el.textContent === label)
-  if (item === undefined) throw new Error(`menuitem not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`menuitem not found: ${label}`)
   act(() => { item.click() })
 }
 
 function clickSubmenuRow(label: string): void {
   const item = submenuRows().find(el => el.textContent?.trim() === label)
-  if (item === undefined) throw new Error(`submenu row not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`submenu row not found: ${label}`)
   act(() => { item.click() })
 }
 
@@ -211,7 +283,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('FileTree open-in-app rows in the menu hierarchy', () => {
+describe('fileTree open-in-app rows in the menu hierarchy', () => {
   it('hoists the default application to level 1 and keeps every other app in the submenu', async () => {
     const handle = makeHandle()
     harness = await mountTree(handle)
@@ -227,6 +299,11 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     expect(
       submenuParent().querySelectorAll('svg[data-icon="dsw-icon-chevron-right-outline-regular"]'),
     ).toHaveLength(1)
+    // The default handler's null icon renders the official native-open glyph,
+    // never the generic code mark (#).
+    const defaultRow = menuItems().find(item => item.textContent === 'Open with default app')!
+    expect(defaultRow.querySelector('svg[data-icon="dsw-icon-right-up-outline-regular"]')).not.toBeNull()
+    expect(defaultRow.querySelector('svg[data-icon*="code-outline"]')).toBeNull()
     // No application NAME sits at level 1 any more.
     expect(level1).not.toContain('TextEdit')
     expect(level1).not.toContain('Preview')
@@ -236,8 +313,62 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     expect(submenuRows()[0]!.querySelector('img[class*="explorerAppIcon"]')).not.toBeNull()
     // No heading rows anywhere (the primitive's leaf label row is gone).
     const menu = document.querySelector('[role="menuitem"]')!.closest('[role="menu"]')
-    expect([...(menu?.querySelectorAll('[role="presentation"]') ?? [])]
+    expect([
+      ...(menu?.querySelectorAll('[role="presentation"]') ?? []),
+    ]
       .filter(row => row.children.length === 0)).toEqual([])
+  })
+
+  it('renders host app icons and uses the official native-open glyph when the host has no icon', async () => {
+    const handle = makeHandle({
+      fileApps: async () => [
+        {
+          id: 'plain',
+          name: 'Plain App',
+          icon: null,
+          isDefault: false,
+        },
+        {
+          id: 'pictured',
+          name: 'Pictured App',
+          icon: 'data:image/png;base64,AAAA',
+          isDefault: false,
+        },
+      ] as readonly OpenInAppEntry[],
+    })
+    harness = await mountTree(handle)
+    await openMenu(harness.container, 'a.ts')
+    // No default handler was reported: both host entries live in the submenu.
+    await openSubmenu()
+    const rows = submenuRows()
+    const plain = rows.find(item => item.textContent?.trim() === 'Plain App')!
+    expect(plain.querySelector('img')).toBeNull()
+    expect(plain.querySelector('svg[data-icon="dsw-icon-right-up-outline-regular"]')).not.toBeNull()
+    expect(plain.querySelector('svg[data-icon*="code-outline"]')).toBeNull()
+    const pictured = rows.find(item => item.textContent?.trim() === 'Pictured App')!
+    expect(pictured.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+  })
+
+  it('falls back to the official native-open glyph when a host icon fails to load', async () => {
+    const handle = makeHandle({
+      fileApps: async () => [
+        {
+          id: 'broken',
+          name: 'Broken Icon App',
+          icon: 'data:image/png;base64,AAAA',
+          isDefault: false,
+        },
+      ] as readonly OpenInAppEntry[],
+    })
+    harness = await mountTree(handle)
+    await openMenu(harness.container, 'a.ts')
+    await openSubmenu()
+    const row = submenuRows().find(item => item.textContent?.trim() === 'Broken Icon App')!
+    const img = row.querySelector('img')!
+    expect(img).not.toBeNull()
+    await act(async () => { img.dispatchEvent(new Event('error', { bubbles: true })) })
+    expect(row.querySelector('img')).toBeNull()
+    expect(row.querySelector('svg[data-icon="dsw-icon-right-up-outline-regular"]')).not.toBeNull()
   })
 
   it('keeps the frozen level-1 order: open-with group, open escapes, zip, copy, mutations', async () => {
@@ -267,16 +398,18 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     const handle = makeHandle()
     harness = await mountTree(handle)
     await openMenu(harness.container, 'a.ts')
-    clickMenuitem('Open with default app')
+    // The hand-off first asks the Host for the canonical spelling, so the
+    // handle is reached one microtask later than the click.
+    await act(async () => { clickMenuitem('Open with default app'); await Promise.resolve(); await Promise.resolve() })
     expect(handle.open).toHaveBeenCalledWith('/tmp/a.ts')
     // Selecting closes the menu entirely.
     expect(menuItems()).toHaveLength(0)
     await openMenu(harness.container, 'a.ts')
     await openSubmenu()
-    clickSubmenuRow('Preview')
+    await act(async () => { clickSubmenuRow('Preview'); await Promise.resolve(); await Promise.resolve() })
     expect(handle.open).toHaveBeenCalledWith('/tmp/a.ts', 'preview')
     await openMenu(harness.container, 'a.ts')
-    clickMenuitem('Reveal in File Manager')
+    await act(async () => { clickMenuitem('Reveal in File Manager'); await Promise.resolve(); await Promise.resolve() })
     expect(handle.reveal).toHaveBeenCalledWith('/tmp/a.ts')
   })
 
@@ -290,12 +423,14 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     expect(menuLabels()).toContain('Reveal in File Manager')
     await openSubmenu()
     expect(submenuLabels()).toEqual(['VS Code', 'Finder'])
-    clickSubmenuRow('Finder')
+    await act(async () => { clickSubmenuRow('Finder'); await Promise.resolve(); await Promise.resolve() })
     expect(handle.open).toHaveBeenCalledWith('/tmp/sub', 'finder')
   })
 
   it('degrades to one DISABLED submenu row when the host knows no application', async () => {
-    const handle = makeHandle({ fileApps: async () => [] })
+    const handle = makeHandle({
+      fileApps: async () => [],
+    })
     harness = await mountTree(handle)
     await openMenu(harness.container, 'a.ts')
     // No default handler to hoist.
@@ -307,7 +442,9 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
   })
 
   it('reports a failed hand-off in the error strip', async () => {
-    const handle = makeHandle({ fileApps: async () => null })
+    const handle = makeHandle({
+      fileApps: async () => null,
+    })
     harness = await mountTree(handle)
     await openMenu(harness.container, 'a.ts')
     expect(harness.container.querySelector('[role="alert"]')?.textContent).toContain('Could not open: /tmp/a.ts')
@@ -323,7 +460,9 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
   })
 
   it('hides the whole section when the host cannot open desktop paths', async () => {
-    const handle = makeHandle({ available: () => false })
+    const handle = makeHandle({
+      available: () => false,
+    })
     harness = await mountTree(handle)
     await openMenu(harness.container, 'a.ts')
     expect(handle.fileApps).not.toHaveBeenCalled()
@@ -360,19 +499,36 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
   it('drives the real host adapter end to end: probe, list, open, reveal', async () => {
     // No hand-written handle here — the production adapter over a fake Host
     // Remote, so the wiring (probe → fileApps → open/reveal) cannot drift.
-    const calls = { canOpen: 0, applications: [] as string[], open: [] as { path: string; application?: string }[] }
+    const calls = { canOpen: 0, applications: [] as string[], open: [] as { path: string, application?: string }[] }
     const openInApp = createOpenInApp({
-      get: (name) => name !== 'remote.desktopFiles' ? undefined : {
-        canOpen: async () => { calls.canOpen += 1; return { ok: true, value: true } },
-        applications: async (request: { path: string }) => {
-          calls.applications.push(request.path)
-          return { ok: true, value: [{ id: 'textedit', name: 'TextEdit', default: true, icon: null }] }
-        },
-        open: async (request: { path: string; application?: string }) => {
-          calls.open.push({ path: request.path, ...(request.application !== undefined ? { application: request.application } : {}) })
-          return { ok: true }
-        },
-      },
+      get: name => name !== 'remote.desktopFiles'
+        ? undefined
+        : {
+            canOpen: async () => { calls.canOpen += 1; return { ok: true, value: true } },
+            applications: async (request: { path: string }) => {
+              calls.applications.push(request.path)
+              return {
+                ok: true,
+                value: [
+                  {
+                    id: 'textedit',
+                    name: 'TextEdit',
+                    default: true,
+                    icon: null,
+                  },
+                ],
+              }
+            },
+            open: async (request: { path: string, application?: string }) => {
+              calls.open.push({
+                path: request.path,
+                ...(request.application !== undefined
+                  ? { application: request.application }
+                  : {}),
+              })
+              return { ok: true }
+            },
+          },
     })
     expect(openInApp.available()).toBeNull()
     harness = await mountTree({ openInApp } as Handle)
@@ -381,11 +537,13 @@ describe('FileTree open-in-app rows in the menu hierarchy', () => {
     expect(calls.applications).toEqual(['/tmp/a.ts'])
     expect(menuLabels()).toContain('Open with default app')
     await act(async () => { clickMenuitem('Open with default app'); await Promise.resolve() })
-    expect(calls.open).toEqual([{ path: '/tmp/a.ts' }])
+    expect(calls.open).toEqual([
+      { path: '/tmp/a.ts' },
+    ])
   })
 })
 
-describe('FileTree host apps vs plugin open-with targets', () => {
+describe('fileTree host apps vs plugin open-with targets', () => {
   it('hides the plugin targets while the host lists applications (the default)', async () => {
     const handle = makeHandle()
     harness = await mountTree(handle, { targets: PLUGIN_TARGETS })
@@ -407,7 +565,9 @@ describe('FileTree host apps vs plugin open-with targets', () => {
   })
 
   it('shows the plugin targets — explorer included — when the host cannot open desktop paths', async () => {
-    const handle = makeHandle({ available: () => false })
+    const handle = makeHandle({
+      available: () => false,
+    })
     harness = await mountTree(handle, { targets: PLUGIN_TARGETS })
     await openMenu(harness.container, 'a.ts')
     // No host rows at all…
@@ -419,7 +579,9 @@ describe('FileTree host apps vs plugin open-with targets', () => {
   })
 
   it('shows the plugin targets when the host listing is empty', async () => {
-    const handle = makeHandle({ fileApps: async () => [] })
+    const handle = makeHandle({
+      fileApps: async () => [],
+    })
     harness = await mountTree(handle, { targets: PLUGIN_TARGETS })
     await openMenu(harness.container, 'a.ts')
     await openSubmenu()
@@ -439,7 +601,9 @@ describe('FileTree host apps vs plugin open-with targets', () => {
   })
 
   it('routes a plugin row click from inside the submenu', async () => {
-    const handle = makeHandle({ available: () => false })
+    const handle = makeHandle({
+      available: () => false,
+    })
     harness = await mountTree(handle, { targets: PLUGIN_TARGETS })
     await openMenu(harness.container, 'a.ts')
     await openSubmenu()
@@ -449,12 +613,16 @@ describe('FileTree host apps vs plugin open-with targets', () => {
   })
 
   it('toggles a plugin pin without selecting the row', async () => {
-    const handle = makeHandle({ available: () => false })
-    harness = await mountTree(handle, { targets: PLUGIN_TARGETS, pinned: ['custom:w'] })
+    const handle = makeHandle({
+      available: () => false,
+    })
+    harness = await mountTree(handle, {
+      targets: PLUGIN_TARGETS,
+      pinned: ['custom:w'],
+    })
     await openMenu(harness.container, 'a.ts')
     await openSubmenu()
-    const pin = submenuRows().find(row => row.textContent?.trim() === 'Windsurf')!
-      .querySelector<HTMLElement>('[class*="openWithPin"]')!
+    const pin = submenuRows().find(row => row.textContent?.trim() === 'Windsurf')!.querySelector<HTMLElement>('[class*="openWithPin"]')!
     expect(pin.getAttribute('title')).toBe('Unpin')
     act(() => { pin.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
     expect(harness.onToggleOpenWithPin).toHaveBeenCalledWith('custom:w')

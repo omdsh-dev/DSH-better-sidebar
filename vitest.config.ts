@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 /**
  * Vitest config: inline the npm-published `@deepseek-ai/*` packages whose
  * BUILT lib bundles css side-effect imports (e.g. `dsh-client-ui-primitives`
@@ -11,15 +12,17 @@
  * outside `node_modules` and are transformed by default.
  */
 import { defineConfig } from 'vitest/config'
-import { fileURLToPath } from 'node:url'
 
-/** DSH 0.2.3-alpha.3 split every Client package into a host root entry and a
+/**
+ * DSH 0.2.3-alpha.3 split every Client package into a host root entry and a
  *  browser `/client` bundle. The bundle is a `window.__ModuleLoader__.load(...)`
  *  chunk program, not an ESM module, so unit tests resolve the `/client`
  *  specifier to the package's own TypeScript source instead (Vite transforms
- *  it; production builds leave the specifier external for the DSH loader). */
-const hostClientSource = (name: string, entry: string): string =>
-  fileURLToPath(new URL(`./node_modules/@deepseek-ai/${name}/${entry}`, import.meta.url))
+ *  it; production builds leave the specifier external for the DSH loader).
+ */
+function hostClientSource(name: string, entry: string): string {
+  return fileURLToPath(new URL(`./node_modules/@deepseek-ai/${name}/${entry}`, import.meta.url))
+}
 
 export default defineConfig({
   resolve: {

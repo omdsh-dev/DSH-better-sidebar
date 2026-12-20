@@ -1,3 +1,4 @@
+import type { SelectionSettings } from '../../src/shared/selection-settings.ts'
 /**
  * The selection-settings document's pure contract: one unknown persisted
  * record becomes a complete, bounded settings value with the documented
@@ -13,8 +14,8 @@ import {
   REWRITE_ACTIONS,
   REWRITE_PROMPTS,
   selectionPrompt,
+
   selectionSettingsOf,
-  type SelectionSettings,
 } from '../../src/shared/selection-settings.ts'
 
 /** The defaults a missing or malformed record must produce. */
@@ -22,7 +23,7 @@ const DEFAULTS: SelectionSettings = {
   enabled: true,
   autoRun: true,
   disabled: {},
-  menuOrder: ['rewrite', 'translate'],
+  menuOrder: ['translate', 'rewrite'],
   rewriteOrder: [...REWRITE_ACTIONS],
   prompts: {},
   customActions: [],
@@ -33,7 +34,9 @@ const DEFAULTS: SelectionSettings = {
 /** Run the real normalizer over one raw `clues.selection` value. */
 function settingsOf(selection: unknown): SelectionSettings {
   return selectionSettingsOf({
-    pluginSettings: { clues: { selection: selection as Record<string, unknown> } },
+    pluginSettings: {
+      clues: { selection: selection as Record<string, unknown> },
+    },
   })
 }
 
@@ -42,10 +45,26 @@ describe('selectionSettingsOf', () => {
     const malformed: Parameters<typeof selectionSettingsOf>[0][] = [
       {},
       { pluginSettings: {} },
-      { pluginSettings: { clues: {} } },
-      { pluginSettings: { clues: { selection: null } } },
-      { pluginSettings: { clues: { selection: ['not', 'a', 'record'] } } },
-      { pluginSettings: { clues: { selection: 'not a record' } } },
+      {
+        pluginSettings: { clues: {} },
+      },
+      {
+        pluginSettings: {
+          clues: { selection: null },
+        },
+      },
+      {
+        pluginSettings: {
+          clues: {
+            selection: ['not', 'a', 'record'],
+          },
+        },
+      },
+      {
+        pluginSettings: {
+          clues: { selection: 'not a record' },
+        },
+      },
       {
         pluginSettings: {
           clues: {
@@ -70,9 +89,22 @@ describe('selectionSettingsOf', () => {
     const settings = settingsOf({
       enabled: false,
       autoRun: false,
-      menuOrder: ['translate', 'translate', 'bogus', 'rewrite'],
-      rewriteOrder: ['shorten', 'removed-action', 'shorten', 'custom-a', 'custom-a'],
-      customActions: [{ id: 'custom-a', name: 'Formal', prompt: 'Rewrite formally' }],
+      menuOrder: [
+        'translate',
+        'translate',
+        'bogus',
+        'rewrite',
+      ],
+      rewriteOrder: [
+        'shorten',
+        'removed-action',
+        'shorten',
+        'custom-a',
+        'custom-a',
+      ],
+      customActions: [
+        { id: 'custom-a', name: 'Formal', prompt: 'Rewrite formally' },
+      ],
       prompts: { expand: 'Expand carefully', translate: 'not a rewrite action', broken: 7 },
       disabled: { expand: true, translate: false, broken: 'yes' },
       translationLanguage: 'ja',
@@ -85,7 +117,13 @@ describe('selectionSettingsOf', () => {
     // Duplicates and unknown ids are dropped; every default follows in its
     // canonical order, and an accepted custom id rides at the end.
     expect(settings.menuOrder).toEqual(['translate', 'rewrite'])
-    expect(settings.rewriteOrder).toEqual(['shorten', 'custom-a', 'expand', 'humanize', 'continue'])
+    expect(settings.rewriteOrder).toEqual([
+      'shorten',
+      'custom-a',
+      'expand',
+      'humanize',
+      'continue',
+    ])
     expect(settings.prompts).toEqual({ expand: 'Expand carefully' })
     expect(settings.disabled).toEqual({ expand: true })
     expect(settings.translationLanguage).toBe('ja')
@@ -117,7 +155,11 @@ describe('selectionSettingsOf', () => {
   it('bounds the custom-action list and each persisted name and prompt', () => {
     const settings = settingsOf({
       customActions: [
-        { id: 'custom-long', name: 'n'.repeat(150), prompt: 'p'.repeat(9_000) },
+        {
+          id: 'custom-long',
+          name: 'n'.repeat(150),
+          prompt: 'p'.repeat(9_000),
+        },
         ...Array.from({ length: 25 }, (_, index) => ({
           id: `custom-${String(index)}`,
           name: `Name ${String(index)}`,
@@ -139,7 +181,9 @@ describe('selectionPrompt', () => {
   it('prefers a custom action, then a stored rewrite prompt, then the built-in default', () => {
     const settings = settingsOf({
       prompts: { expand: 'Expand with context', shorten: 'Shorten aggressively' },
-      customActions: [{ id: 'custom-formal', name: 'Formal', prompt: 'Use a formal register' }],
+      customActions: [
+        { id: 'custom-formal', name: 'Formal', prompt: 'Use a formal register' },
+      ],
     })
 
     expect(selectionPrompt(settings, 'custom-formal')).toBe('Use a formal register')

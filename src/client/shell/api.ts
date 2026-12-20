@@ -1,3 +1,10 @@
+import type {
+  SidebarChildLiveView,
+  SidebarCreateTeamTaskRequest,
+  SidebarSessionEvent,
+  SidebarTeamTaskView,
+  SidebarUpdateTeamTaskRequest,
+} from '../../shared/context-types.ts'
 /**
  * Typed fetch wrapper over the /sidebar JSON API. Every call posts through
  * {@link hostRouteUrl} to `/sidebar/api/<method>` with the sessionId and —
@@ -8,19 +15,13 @@
  * request). Failures surface as {@link SidebarApiError} with the wire code.
  */
 import type { EditLimitReason } from '../../shared/editor-limits.ts'
-import { encodeHtmlUrl } from '../../shared/html-route.ts'
-import { hostRouteUrl } from './host-route-url.ts'
-import { resolveSidebarPath } from '../explorer/paths.ts'
-import type {
-  SidebarCreateTeamTaskRequest,
-  SidebarChildLiveView,
-  SidebarSessionEvent,
-  SidebarTeamTaskView,
-  SidebarUpdateTeamTaskRequest,
-} from '../../shared/context-types.ts'
+import type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitRepository } from '../../shared/git-types.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
-import type { GitCommitInfo, GitGraphOptions, GitGraphResult } from '../../shared/git-types.ts'
-export type { GitCommitInfo, GitGraphOptions, GitGraphResult, GitGraphEntry, GitGraphBranch } from '../../shared/git-types.ts'
+import { encodeHtmlUrl } from '../../shared/html-route.ts'
+import { resolveSidebarPath } from '../explorer/paths.ts'
+import { hostNavigationUrl, hostRouteUrl } from './host-route-url.ts'
+
+export type { GitCommitInfo, GitGraphAuthor, GitGraphBranch, GitGraphEntry, GitGraphOptions, GitGraphResult, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
 
 /** One wire failure. */
 export class SidebarApiError extends Error {
@@ -42,8 +43,10 @@ export interface FsEntry {
   isSymlink: boolean
   /** For symlinks: the target is missing or unreadable (stat failed). */
   broken: boolean
-  /** Directory rows only: the contents are exactly one non-symlink child
-   *  — the explorer folds such chains into one breadcrumb row. */
+  /**
+   * Directory rows only: the contents are exactly one non-symlink child
+   *  — the explorer folds such chains into one breadcrumb row.
+   */
   compact?: boolean
 }
 
@@ -56,21 +59,27 @@ export interface FsLevel {
   error?: string
 }
 
-/** One changed path's line-count summary (host git shape, mirroring
+/**
+ * One changed path's line-count summary (host git shape, mirroring
  *  `GitLineCounts` in `src/git.ts`). A binary change is its own variant: git
- *  reports `-`/`-` for it, so there are no counts to show. */
-export type GitLineCounts = { additions: number; deletions: number } | { binary: true }
+ *  reports `-`/`-` for it, so there are no counts to show.
+ */
+export type GitLineCounts = { additions: number, deletions: number } | { binary: true }
 
 /** Git status entry (host git shape). */
 export interface GitStatusEntry {
   path: string
   xy: string
-  /** Lines gained/lost on the INDEX side (index vs HEAD). ABSENT when git has
+  /**
+   * Lines gained/lost on the INDEX side (index vs HEAD). ABSENT when git has
    *  no numstat row for the path on that side — an untracked file has none — so
-   *  the row must not read that absence as `0`. */
+   *  the row must not read that absence as `0`.
+   */
   staged?: GitLineCounts
-  /** Lines gained/lost on the WORKTREE side (worktree vs index) — a separate
-   *  reading, never one summed number. */
+  /**
+   * Lines gained/lost on the WORKTREE side (worktree vs index) — a separate
+   *  reading, never one summed number.
+   */
   unstaged?: GitLineCounts
 }
 
@@ -87,8 +96,10 @@ export interface GitStatusResult {
   detached?: boolean
   operation?: 'merge' | 'rebase'
   entries: GitStatusEntry[]
-  /** True when the host capped `entries` (huge untracked set); the panel
-   *  shows a truncation notice instead of freezing (#369). */
+  /**
+   * True when the host capped `entries` (huge untracked set); the panel
+   *  shows a truncation notice instead of freezing (#369).
+   */
   truncated?: boolean
   root?: string
   repositories?: string[]
@@ -117,14 +128,16 @@ export interface GitModelProvider {
   models: GitModelInfo[]
 }
 
-/** The model catalog `git.models` answers with. It merges three sources so
+/**
+ * The model catalog `git.models` answers with. It merges three sources so
  *  the picker is usable even before a conversation has run:
  *  - `providers`: the adapters' own catalog (`llm.listModels`),
  *  - `recent`: routes THIS session already used (newest first),
  *  - `default`: the harness default selection (`agent-default-model`), which
  *    exists without any session at all.
  *  `llm` says whether the harness exposes an LLM surface: an empty catalog is
- *  then "no adapters registered", not "the route failed". */
+ *  then "no adapters registered", not "the route failed".
+ */
 export interface GitModelCatalog {
   llm: boolean
   providers: GitModelProvider[]
@@ -168,10 +181,12 @@ export interface GitBlameLine {
 }
 
 /** Text read result. `mtimeMs` is the save route's conflict baseline. */
-export interface FsTextResult { kind: 'text'; content: string; size: number; mtimeMs?: number }
-/** Binary read result (no content; images load through the media route).
- *  `head` carries the first bytes (base64) for viewer detect sniffing. */
-export interface FsBinaryResult { kind: 'binary'; size: number; mtimeMs?: number; head: string }
+export interface FsTextResult { kind: 'text', content: string, size: number, mtimeMs?: number }
+/**
+ * Binary read result (no content; images load through the media route).
+ *  `head` carries the first bytes (base64) for viewer detect sniffing.
+ */
+export interface FsBinaryResult { kind: 'binary', size: number, mtimeMs?: number, head: string }
 /**
  * The host refused the document: above the editable byte threshold, or with a
  * line above the edit buffer's line limit (#1165). It sends no document, only
@@ -179,7 +194,7 @@ export interface FsBinaryResult { kind: 'binary'; size: number; mtimeMs?: number
  * The viewer answers with a read-only paged preview, and the head still lets a
  * `detect`-based viewer claim the file.
  */
-export interface FsTooLargeResult { kind: 'too-large'; size: number; mtimeMs?: number; head: string; reason?: EditLimitReason }
+export interface FsTooLargeResult { kind: 'too-large', size: number, mtimeMs?: number, head: string, reason?: EditLimitReason }
 /** One `fs.read` outcome. */
 export type FsReadResult = FsTextResult | FsBinaryResult | FsTooLargeResult
 
@@ -201,10 +216,10 @@ export interface FsPageResult {
 }
 
 /** The `subagents.live` response: one row per tree child (and the root). */
-export type SubagentLiveResult = { live: Record<string, SidebarChildLiveView> }
+export interface SubagentLiveResult { live: Record<string, SidebarChildLiveView> }
 
 /** The `workflows.list` response: the tree's folded workflow runs. */
-export type WorkflowsListResult = { runs: WorkflowRunView[] }
+export interface WorkflowsListResult { runs: WorkflowRunView[] }
 
 /** The `teams.taskCreate` request payload (minus the rootSessionId). */
 export type TeamsTaskCreateRequest = SidebarCreateTeamTaskRequest
@@ -221,9 +236,9 @@ export type TeamsTaskUpdateRequest = SidebarUpdateTeamTaskRequest
  * back into `{ok:false, code, message}`, and the task window routes on the
  * code (a stale revision deserves its own wording, not "operation failed").
  */
-export type TeamsTaskMutationResult =
-  | { ok: true; value: SidebarTeamTaskView }
-  | { ok: false; code?: string; message: string }
+export type TeamsTaskMutationResult
+  = | { ok: true, value: SidebarTeamTaskView }
+    | { ok: false, code?: string, message: string }
 
 /**
  * Parse one `/sidebar` JSON response envelope into its value. A non-ok
@@ -233,7 +248,7 @@ export type TeamsTaskMutationResult =
  * route, whose envelopes are identical.
  */
 async function readEnvelope<T>(response: Response): Promise<T> {
-  const parsed: { ok?: boolean; value?: unknown; error?: { code?: string; message?: string } } | null
+  const parsed: { ok?: boolean, value?: unknown, error?: { code?: string, message?: string } } | null
     = await response.json().catch(() => null)
   if (!response.ok || parsed === null || parsed.ok !== true || parsed.value === undefined) {
     throw new SidebarApiError(
@@ -258,8 +273,11 @@ export async function call<T>(method: string, payload: Record<string, unknown>, 
       body: JSON.stringify(payload),
       signal,
     })
-  } catch (error) {
-    throw new SidebarApiError('network', error instanceof Error ? error.message : String(error))
+  }
+  catch (error) {
+    throw new SidebarApiError('network', error instanceof Error
+      ? error.message
+      : String(error))
   }
   return readEnvelope<T>(response)
 }
@@ -279,7 +297,8 @@ async function writeTask(
 ): Promise<TeamsTaskMutationResult> {
   try {
     return { ok: true, value: await call<SidebarTeamTaskView>(method, payload) }
-  } catch (error) {
+  }
+  catch (error) {
     if (error instanceof SidebarApiError) {
       return { ok: false, code: error.code, message: error.message }
     }
@@ -302,7 +321,8 @@ async function fetchUpload<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const params = new URLSearchParams({ sessionId: scope.sessionId, dir, relativePath })
-  if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
+  if (scope.cwd !== undefined && scope.cwd !== '')
+    params.set('cwd', scope.cwd)
   let response: Response
   try {
     response = await fetch(hostRouteUrl(`sidebar/upload?${params.toString()}`).href, {
@@ -311,9 +331,13 @@ async function fetchUpload<T>(
       body,
       signal,
     })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
-    throw new SidebarApiError('network', error instanceof Error ? error.message : String(error))
+  }
+  catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError')
+      throw error
+    throw new SidebarApiError('network', error instanceof Error
+      ? error.message
+      : String(error))
   }
   return readEnvelope<T>(response)
 }
@@ -339,10 +363,12 @@ async function fetchWrite(
   path: string,
   content: string,
   expectedMtimeMs?: number,
-): Promise<{ ok: true; mtimeMs?: number }> {
+): Promise<{ ok: true, mtimeMs?: number }> {
   const params = new URLSearchParams({ sessionId: scope.sessionId, path })
-  if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
-  if (expectedMtimeMs !== undefined) params.set('expectedMtimeMs', String(expectedMtimeMs))
+  if (scope.cwd !== undefined && scope.cwd !== '')
+    params.set('cwd', scope.cwd)
+  if (expectedMtimeMs !== undefined)
+    params.set('expectedMtimeMs', String(expectedMtimeMs))
   let response: Response
   try {
     response = await fetch(hostRouteUrl(`sidebar/write?${params.toString()}`).href, {
@@ -350,10 +376,13 @@ async function fetchWrite(
       headers: { 'content-type': 'text/plain; charset=utf-8' },
       body: content,
     })
-  } catch (error) {
-    throw new SidebarApiError('network', error instanceof Error ? error.message : String(error))
   }
-  return readEnvelope<{ ok: true; mtimeMs?: number }>(response)
+  catch (error) {
+    throw new SidebarApiError('network', error instanceof Error
+      ? error.message
+      : String(error))
+  }
+  return readEnvelope<{ ok: true, mtimeMs?: number }>(response)
 }
 
 /** One request's session scope: the conversation id plus its cwd when known. */export interface SessionScope {
@@ -368,37 +397,50 @@ async function fetchWrite(
 function scopePayload(scope: SessionScope, extra: Record<string, unknown>): Record<string, unknown> {
   return {
     sessionId: scope.sessionId,
-    ...(scope.cwd !== undefined && scope.cwd !== '' ? { cwd: scope.cwd } : {}),
-    ...(scope.repoRoot !== undefined && scope.repoRoot !== '' ? { repoRoot: scope.repoRoot } : {}),
+    ...(scope.cwd !== undefined && scope.cwd !== ''
+      ? { cwd: scope.cwd }
+      : {}),
+    ...(scope.repoRoot !== undefined && scope.repoRoot !== ''
+      ? { repoRoot: scope.repoRoot }
+      : {}),
     ...extra,
   }
 }
 
-/** Add a linked-worktree selection to a scoped Git request. The host validates
- * membership before using it as a command cwd. */
+/**
+ * Add a linked-worktree selection to a scoped Git request. The host validates
+ * membership before using it as a command cwd.
+ */
 function gitPayload(scope: SessionScope, worktree: string | undefined, extra: Record<string, unknown>): Record<string, unknown> {
-  return scopePayload(scope, { ...(worktree !== undefined && worktree !== '' ? { worktree } : {}), ...extra })
+  return scopePayload(scope, {
+    ...(worktree !== undefined && worktree !== ''
+      ? { worktree }
+      : {}),
+    ...extra,
+  })
 }
 
 /** One external-open request from the file tree. */
-type OpenExternalPayload =
-  | { action: 'reveal'; path: string }
-  | { action: 'url'; url: string }
+type OpenExternalPayload
+  = | { action: 'reveal', path: string }
+    | { action: 'url', url: string }
 
 /** The host route's success shape. */
-type OpenExternalResult = { started: boolean }
+interface OpenExternalResult { started: boolean }
 
 /**
  * Remote VSCode-family URLs must be consumed on the browser/client machine:
  * the DSH host can be a headless remote server with no editor or DISPLAY.
  * Local editor URLs and reveal actions still belong to the host opener.
  */
-function shouldOpenExternalOnClient(payload: OpenExternalPayload): payload is { action: 'url'; url: string } {
-  if (payload.action !== 'url') return false
+function shouldOpenExternalOnClient(payload: OpenExternalPayload): payload is { action: 'url', url: string } {
+  if (payload.action !== 'url')
+    return false
   let parsed: URL
   try {
     parsed = new URL(payload.url)
-  } catch {
+  }
+  catch {
     return false
   }
   return parsed.protocol !== 'http:'
@@ -420,7 +462,8 @@ function openExternal(payload: OpenExternalPayload): Promise<OpenExternalResult>
   try {
     window.location.assign(payload.url)
     return Promise.resolve({ started: true })
-  } catch (error) {
+  }
+  catch (error) {
     return Promise.reject(error)
   }
 }
@@ -428,9 +471,22 @@ function openExternal(payload: OpenExternalPayload): Promise<OpenExternalResult>
 /** The sidebar API surface (session scope threaded through every call). */
 export const api = {
   sessionCwd: (scope: SessionScope, signal?: AbortSignal) =>
-    call<{ sessionId: string; cwd: string; root: string; parent: string | null }>('session.cwd', scopePayload(scope, {}), signal),
+    call<{ sessionId: string, cwd: string, root: string, parent: string | null }>('session.cwd', scopePayload(scope, {}), signal),
   fsTree: (scope: SessionScope, path: string, exclude?: readonly string[], signal?: AbortSignal) =>
-    call<{ path: string; entries: FsEntry[]; truncated: boolean }>('fs.tree', scopePayload(scope, { path, exclude }), signal),
+    call<{ path: string, entries: FsEntry[], truncated: boolean }>('fs.tree', scopePayload(scope, { path, exclude }), signal),
+  /**
+   * The real (canonical) spelling of one path, for handing it to the Host
+   * desktop.
+   *
+   * The Host verifies that `path.resolve()` of the string it is given equals
+   * the filesystem backend's realpath, so a path reaching through a junction or
+   * symlink is refused ("Path has no verified Host path") even when it names a
+   * real file. The browser half cannot compute one, so this asks the Host.
+   * A failed canonicalization degrades to the input, letting the caller keep
+   * its existing failure path.
+   */
+  fsRealpath: (scope: SessionScope, path: string, signal?: AbortSignal) =>
+    call<{ path: string }>('fs.realpath', scopePayload(scope, { path }), signal).then(result => result.path).catch(() => path),
   /**
    * Batch listing: every requested level in ONE request (the tree's mount and
    * refresh send the expanded set instead of N `fsTree` calls). A level that
@@ -439,8 +495,12 @@ export const api = {
    * (the host filters, so no client-side pass is needed).
    */
   fsTrees: (scope: SessionScope, paths: readonly string[], exclude?: readonly string[], signal?: AbortSignal) =>
-    call<{ levels: FsLevel[] }>('fs.trees', scopePayload(scope, { paths: [...paths], exclude }), signal),
-  /** Global recursive file search rooted at the session cwd (the editor
+    call<{ levels: FsLevel[] }>('fs.trees', scopePayload(scope, {
+      paths: [...paths],
+      exclude,
+    }), signal),
+  /**
+   * Global recursive file search rooted at the session cwd (the editor
    *  side panel's search box). A name query matches cwd-relative
    *  '/'-separated paths; a separator-carrying fragment matches by PATH;
    *  a query naming one path (absolute, `~/…`, `./x`, `../x`) is stat'ed
@@ -449,17 +509,21 @@ export const api = {
    *  directory (the list navigates the tree for those — `fs.read` refuses a
    *  directory). `exclude` carries the explorerExclude pref: matched entries
    *  never match and are never descended (host-side, in lockstep with the
-   *  tree; a pasted direct-open path is explicit intent and skips it). */
+   *  tree; a pasted direct-open path is explicit intent and skips it).
+   */
   fsSearch: (scope: SessionScope, query: string, exclude?: readonly string[], signal?: AbortSignal) =>
-    call<{ matches: string[]; dirs: string[]; truncated: boolean }>('fs.search', scopePayload(scope, { query, exclude }), signal),
+    call<{ matches: string[], dirs: string[], truncated: boolean }>('fs.search', scopePayload(scope, { query, exclude }), signal),
   fsRead: (scope: SessionScope, path: string, signal?: AbortSignal) =>
     call<FsReadResult>('fs.read', scopePayload(scope, { path }), signal),
-  /** One page of a large text file, for the read-only paged preview.
+  /**
+   * One page of a large text file, for the read-only paged preview.
    *  `offset` is the byte position to start at (0 for the first page); the
-   *  response carries where to continue. */
+   *  response carries where to continue.
+   */
   fsReadPage: (scope: SessionScope, path: string, offset: number, signal?: AbortSignal) =>
     call<FsPageResult>('fs.readPage', scopePayload(scope, { path, offset }), signal),
-  /** Save a file through the raw `/sidebar/write` route (the document IS the
+  /**
+   * Save a file through the raw `/sidebar/write` route (the document IS the
    *  request body — no JSON escaping, so nothing caps the saved size).
    *  `expectedMtimeMs` is the mtime the draft was based on: a file that
    *  changed on disk since refuses with code `fs-conflict` (the editor then
@@ -467,32 +531,43 @@ export const api = {
    *  that is no longer there at all, because a numeric baseline proves it was
    *  read from an existing file. `null` (the file did not exist yet) and
    *  omitted (older callers) both mean no gate. The response carries the
-   *  fresh baseline. */
+   *  fresh baseline.
+   */
   fsWrite: (scope: SessionScope, path: string, content: string, expectedMtimeMs?: number | null) =>
     fetchWrite(scope, path, content, expectedMtimeMs ?? undefined),
-  /** Rename one tree row within its directory (single-segment name; the
+  /**
+   * Rename one tree row within its directory (single-segment name; the
    *  server refuses existing destinations, the workspace root, and — while
-   *  the fence is armed — anything resolving outside the workspace). */
+   *  the fence is armed — anything resolving outside the workspace).
+   */
   fsRename: (scope: SessionScope, path: string, name: string) =>
     call<{ path: string }>('fs.rename', scopePayload(scope, { path, name })),
-  /** Permanently delete one tree row (recursive for directories; a symlink
-   *  row unlinks the link only). The UI confirms before calling this. */
+  /**
+   * Permanently delete one tree row (recursive for directories; a symlink
+   *  row unlinks the link only). The UI confirms before calling this.
+   */
   fsRemove: (scope: SessionScope, path: string) =>
     call<{ path: string }>('fs.remove', scopePayload(scope, { path })),
-  /** Create one directory row inside `path` (single-segment name; the server
+  /**
+   * Create one directory row inside `path` (single-segment name; the server
    *  refuses existing destinations, the workspace root, and — while the fence
-   *  is armed — anything resolving outside the workspace). */
+   *  is armed — anything resolving outside the workspace).
+   */
   fsMkdir: (scope: SessionScope, path: string, name: string) =>
     call<{ path: string }>('fs.mkdir', scopePayload(scope, { path, name })),
-  /** Create one EMPTY file row inside `path` (single-segment name; the server
+  /**
+   * Create one EMPTY file row inside `path` (single-segment name; the server
    *  refuses existing destinations — without truncating them — plus the
-   *  characters and Windows device names a file name may not use). */
+   *  characters and Windows device names a file name may not use).
+   */
   fsCreateFile: (scope: SessionScope, path: string, name: string) =>
     call<{ path: string }>('fs.createFile', scopePayload(scope, { path, name })),
-  /** Upload one file's raw bytes into `dir` (keeps the folder tree via
-   *  `relativePath`); the host streams it under the session workspace. */
+  /**
+   * Upload one file's raw bytes into `dir` (keeps the folder tree via
+   *  `relativePath`); the host streams it under the session workspace.
+   */
   uploadFile: (scope: SessionScope, dir: string, relativePath: string, body: Blob, signal?: AbortSignal) =>
-    fetchUpload<{ path: string; size: number }>(scope, dir, relativePath, body, signal),
+    fetchUpload<{ path: string, size: number }>(scope, dir, relativePath, body, signal),
   gitWorktrees: (scope: SessionScope, signal?: AbortSignal) =>
     call<GitWorktree[]>('git.worktrees', scopePayload(scope, {}), signal),
   gitInit: (scope: SessionScope) =>
@@ -500,84 +575,129 @@ export const api = {
   gitStatus: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
     call<GitStatusResult>('git.status', gitPayload(scope, worktree, {}), signal),
   gitDiff: (scope: SessionScope, path: string | undefined, staged: boolean, worktree?: string, signal?: AbortSignal) =>
-    call<{ diff: string }>('git.diff', gitPayload(scope, worktree, { ...(path !== undefined ? { path } : {}), staged }), signal),
+    call<{ diff: string }>('git.diff', gitPayload(scope, worktree, {
+      ...(path !== undefined
+        ? { path }
+        : {}),
+      staged,
+    }), signal),
   gitStage: (scope: SessionScope, path?: string, worktree?: string) =>
-    call<{ ok: true }>('git.stage', gitPayload(scope, worktree, { ...(path !== undefined ? { path } : {}) })),
+    call<{ ok: true }>('git.stage', gitPayload(scope, worktree, {
+      ...(path !== undefined
+        ? { path }
+        : {}),
+    })),
   gitUnstage: (scope: SessionScope, path?: string, worktree?: string) =>
-    call<{ ok: true }>('git.unstage', gitPayload(scope, worktree, { ...(path !== undefined ? { path } : {}) })),
+    call<{ ok: true }>('git.unstage', gitPayload(scope, worktree, {
+      ...(path !== undefined
+        ? { path }
+        : {}),
+    })),
   gitCommit: (scope: SessionScope, message: string, worktree?: string) =>
     call<{ ok: true }>('git.commit', gitPayload(scope, worktree, { message })),
-  /** Push the selected checkout's branch to its upstream; git's own failure
-   *  message (no upstream, auth, non-fast-forward) crosses the wire as-is. */
+  /**
+   * Push the selected checkout's branch to its upstream; git's own failure
+   *  message (no upstream, auth, non-fast-forward) crosses the wire as-is.
+   */
   gitPush: (scope: SessionScope, worktree?: string) =>
     call<{ ok: true }>('git.push', gitPayload(scope, worktree, {})),
-  /** Pull into the selected checkout (`--ff-only` host-side: a diverged branch
-   *  fails loudly rather than opening a merge editor nobody can answer). */
+  /**
+   * Pull into the selected checkout (`--ff-only` host-side: a diverged branch
+   *  fails loudly rather than opening a merge editor nobody can answer).
+   */
   gitPull: (scope: SessionScope, worktree?: string) =>
     call<{ ok: true }>('git.pull', gitPayload(scope, worktree, {})),
-  /** Ask the host to generate a commit message from the pending changes: it
+  /**
+   * Ask the host to generate a commit message from the pending changes: it
    *  streams the diff through the harness LLM on the pinned route (or the
    *  conversation's own) and answers with the route actually used.
-   *  `language` follows the sidebar's active locale ('zh' | 'en'). */
+   *  `language` follows the sidebar's active locale ('zh' | 'en').
+   */
   gitSuggestMessage: (scope: SessionScope, language: 'zh' | 'en', worktree?: string) =>
-    call<{ message: string; provider: string; model: string }>('git.suggest-message', gitPayload(scope, worktree, { language })),
-  /** The discoverable provider/model catalog for the Git card's pinned-route
-   *  setting (advisory; empty when the harness exposes no LLM service). */
+    call<{ message: string, provider: string, model: string }>('git.suggest-message', gitPayload(scope, worktree, { language })),
+  /**
+   * The discoverable provider/model catalog for the Git card's pinned-route
+   *  setting (advisory; empty when the harness exposes no LLM service).
+   */
   gitModels: (scope: SessionScope, signal?: AbortSignal) =>
     call<GitModelCatalog>('git.models', scopePayload(scope, {}), signal),
-  /** The route the NEXT commit-message suggestion would use (pinned → the
+  /**
+   * The route the NEXT commit-message suggestion would use (pinned → the
    *  conversation's own → the harness default); absent when none resolves.
-   *  Cheaper than `gitModels`: no catalog discovery. */
+   *  Cheaper than `gitModels`: no catalog discovery.
+   */
   gitCommitModel: (scope: SessionScope, signal?: AbortSignal) =>
-    call<{ route?: GitModelRoute; pinned: boolean }>('git.commit-model', scopePayload(scope, {}), signal),
+    call<{ route?: GitModelRoute, pinned: boolean }>('git.commit-model', scopePayload(scope, {}), signal),
   gitBranch: (scope: SessionScope, worktree?: string, signal?: AbortSignal) =>
-    call<{ current: string; names: string[] }>('git.branch', gitPayload(scope, worktree, {}), signal),
+    call<{ current: string, names: string[] }>('git.branch', gitPayload(scope, worktree, {}), signal),
+  gitRepositories: (scope: SessionScope, signal?: AbortSignal) =>
+    call<GitRepository[]>('git.repositories', scopePayload(scope, {}), signal),
+  gitPublish: (scope: SessionScope, worktree?: string) =>
+    call<{ ok: true }>('git.publish', gitPayload(scope, worktree, {})),
   gitCheckout: (scope: SessionScope, branch: string, worktree?: string) =>
     call<{ ok: true }>('git.checkout', gitPayload(scope, worktree, { branch })),
   /** Read-only topological history; stale cursors require a fresh first page. */
   gitGraph: (scope: SessionScope, options: GitGraphOptions = {}, worktree?: string, signal?: AbortSignal) =>
     call<GitGraphResult>('git.graph', gitPayload(scope, worktree, { ...options }), signal),
   /** 图形界面超过分支上限时读取经状态指纹校验的分页历史。 */
-  gitHistory: (scope: SessionScope, options: { count?: number; cursor?: string } = {}, worktree?: string, signal?: AbortSignal) =>
-    call<{ isRepo: boolean; root?: string; entries: GitGraphResult['entries']; hasMore: boolean; nextCursor?: string; snapshot: string }>('git.history', gitPayload(scope, worktree, options), signal),
+  gitHistory: (scope: SessionScope, options: { count?: number, cursor?: string } = {}, worktree?: string, signal?: AbortSignal) =>
+    call<{ isRepo: boolean, root?: string, entries: GitGraphResult['entries'], hasMore: boolean, nextCursor?: string, snapshot: string }>('git.history', gitPayload(scope, worktree, options), signal),
   /** Recent commit history, lazily pageable (skip/count; defaults 0/30). */
   gitLog: (scope: SessionScope, count?: number, skip?: number, worktree?: string, signal?: AbortSignal) =>
     call<GitLogEntry[]>('git.log', gitPayload(scope, worktree, {
-      ...(count !== undefined ? { count } : {}),
-      ...(skip !== undefined ? { skip } : {}),
+      ...(count !== undefined
+        ? { count }
+        : {}),
+      ...(skip !== undefined
+        ? { skip }
+        : {}),
     }), signal),
   /** Full patch text of one commit (diff display for the history rows). */
   gitCommitDiff: (scope: SessionScope, hash: string, worktree?: string, signal?: AbortSignal) =>
     call<{ diff: string }>('git.commit-diff', gitPayload(scope, worktree, { hash }), signal),
-  /** Metadata of ONE commit (message, author, parents, refs), the shape the
+  /**
+   * Metadata of ONE commit (message, author, parents, refs), the shape the
    *  details card renders. The graph page carries it for its own rows; a
-   *  history row asks the host for it. */
+   *  history row asks the host for it.
+   */
   gitCommitInfo: (scope: SessionScope, hash: string, worktree?: string, signal?: AbortSignal) =>
     call<GitCommitInfo>('git.commit-info', gitPayload(scope, worktree, { hash }), signal),
-  /** One file's content at a revision (`git show <rev>:<path>`); null when the
+  /**
+   * One file's content at a revision (`git show <rev>:<path>`); null when the
    *  revision has no such path. The diff views' on-demand hunk-fold expansion
-   *  reads both sides' full contents through this. */
+   *  reads both sides' full contents through this.
+   */
   gitShow: (scope: SessionScope, rev: string, path: string, worktree?: string, signal?: AbortSignal) =>
     call<{ content: string | null }>('git.show', gitPayload(scope, worktree, { rev, path }), signal),
-  /** ONE file's whole uncommitted change (worktree against HEAD, staged and
+  /**
+   * ONE file's whole uncommitted change (worktree against HEAD, staged and
    *  unstaged in one patch). The editor's change gutter maps this onto the
    *  buffer's line numbers; untracked files are marked from the status store
-   *  instead, because no diff side ever lists them. */
+   *  instead, because no diff side ever lists them.
+   */
   gitDiffHead: (scope: SessionScope, path: string, worktree?: string, signal?: AbortSignal) =>
     call<{ diff: string }>('git.diff-head', gitPayload(scope, worktree, { path }), signal),
-  /** Blame ONE line range (`git blame --porcelain -L`). Never throws: every
+  /**
+   * Blame ONE line range (`git blame --porcelain -L`). Never throws: every
    *  failure (untracked file, not a repository, command failure) answers with
-   *  an empty list. Called on hover only — a file is never prefetched. */
+   *  an empty list. Called on hover only — a file is never prefetched.
+   */
   gitBlame: (scope: SessionScope, path: string, startLine: number, endLine: number, worktree?: string, signal?: AbortSignal) =>
     call<{ lines: GitBlameLine[] }>('git.blame', gitPayload(scope, worktree, { path, startLine, endLine }), signal),
-  /** The session's file-tool events past `afterSeq` (absent = whole window,
+  /**
+   * The session's file-tool events past `afterSeq` (absent = whole window,
    *  floored at -1 host-side so a log opening on seq 0 is not dropped). With
    *  `wait` the host parks the request until the next tool event (or 25 s)
-   *  instead of re-reading an unchanged window. */
+   *  instead of re-reading an unchanged window.
+   */
   changesOps: (scope: SessionScope, afterSeq?: number, signal?: AbortSignal, wait = false) =>
-    call<{ events: SidebarSessionEvent[]; lastSeq: number }>('changes.ops', scopePayload(scope, {
-      ...(afterSeq !== undefined ? { afterSeq } : {}),
-      ...(wait ? { wait: true } : {}),
+    call<{ events: SidebarSessionEvent[], lastSeq: number }>('changes.ops', scopePayload(scope, {
+      ...(afterSeq !== undefined
+        ? { afterSeq }
+        : {}),
+      ...(wait
+        ? { wait: true }
+        : {}),
     }), signal),
   /** Discard the worktree changes of one file (the index is untouched). */
   gitDiscard: (scope: SessionScope, path: string, worktree?: string) =>
@@ -612,16 +732,20 @@ export const api = {
     writeTask('teams.taskUpdate', { rootSessionId, ...req }),
   /** Read the side card preferences (plugin-global, no session scope). */
   settingsGet: () =>
-    call<{ value?: unknown; revision?: number; externalDisable?: boolean }>('settings.get', {}),
+    call<{ value?: unknown, revision?: number, externalDisable?: boolean }>('settings.get', {}),
   /** Merge a patch into the side card preferences (revision-guarded). */
   settingsUpdate: (patch: Record<string, unknown>, expectedRevision?: number) =>
-    call<{ value?: unknown; revision?: number }>('settings.update', {
+    call<{ value?: unknown, revision?: number }>('settings.update', {
       patch,
-      ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+      ...(expectedRevision !== undefined
+        ? { expectedRevision }
+        : {}),
     }),
-  /** External open for the file tree's "open with" menu. Remote SSH editor
+  /**
+   * External open for the file tree's "open with" menu. Remote SSH editor
    *  URLs are launched on the browser/client machine; reveal and local URLs
-   *  keep using the host's platform opener. */
+   *  keep using the host's platform opener.
+   */
   openExternal,
 }
 
@@ -630,8 +754,10 @@ export function mediaUrl(scope: SessionScope, path: string): string {
   return fileUrl(scope, path, false)
 }
 
-/** Absolute URL of the download route: serves raw bytes (binary-safe) with
- *  `Content-Disposition: attachment`, so the browser saves the file. */
+/**
+ * Absolute URL of the download route: serves raw bytes (binary-safe) with
+ *  `Content-Disposition: attachment`, so the browser saves the file.
+ */
 export function downloadUrl(scope: SessionScope, path: string): string {
   return fileUrl(scope, path, true)
 }
@@ -648,8 +774,11 @@ export function archiveBuild(
   scope: SessionScope,
   paths: readonly string[],
   name: string,
-): Promise<{ id: string; name: string; entries: number }> {
-  return call<{ id: string; name: string; entries: number }>('archive.build', scopePayload(scope, { paths: [...paths], name }))
+): Promise<{ id: string, name: string, entries: number }> {
+  return call<{ id: string, name: string, entries: number }>('archive.build', scopePayload(scope, {
+    paths: [...paths],
+    name,
+  }))
 }
 
 /** One archive build's state (the shape `archive.status` returns). */
@@ -661,10 +790,12 @@ export interface ArchiveBuildStatus {
   error?: string
 }
 
-/** Poll one archive build (its id came from {@link archiveBuild}). The session
+/**
+ * Poll one archive build (its id came from {@link archiveBuild}). The session
  *  scope rides along exactly like `archive.build`: the host requires BOTH keys
  *  (`requireString(payload, 'id')` + `requireString(payload, 'sessionId')`), so
- *  a bare `{ id }` payload is refused with a 400 and the status is never read. */
+ *  a bare `{ id }` payload is refused with a 400 and the status is never read.
+ */
 export function archiveStatus(scope: SessionScope, id: string): Promise<ArchiveBuildStatus> {
   return call<ArchiveBuildStatus>('archive.status', scopePayload(scope, { id }))
 }
@@ -675,15 +806,20 @@ export function archiveStatus(scope: SessionScope, id: string): Promise<ArchiveB
  * scope rides along because the host answers only the session that built it.
  */
 export function archiveDownloadUrl(scope: SessionScope, id: string): string {
-  return hostRouteUrl(`sidebar/archive?${new URLSearchParams({ sessionId: scope.sessionId, id }).toString()}`).href
+  return hostNavigationUrl(`sidebar/archive?${new URLSearchParams({ sessionId: scope.sessionId, id }).toString()}`).href
 }
 
 /** Shared URL builder for the /sidebar/file route (media vs download). */
 function fileUrl(scope: SessionScope, path: string, download: boolean): string {
-  const params = new URLSearchParams({ sessionId: scope.sessionId, path: resolveSidebarPath(scope.cwd, path) })
-  if (scope.cwd !== undefined && scope.cwd !== '') params.set('cwd', scope.cwd)
-  if (download) params.set('download', '1')
-  return hostRouteUrl(`sidebar/file?${params.toString()}`).href
+  const params = new URLSearchParams({
+    sessionId: scope.sessionId,
+    path: resolveSidebarPath(scope.cwd, path),
+  })
+  if (scope.cwd !== undefined && scope.cwd !== '')
+    params.set('cwd', scope.cwd)
+  if (download)
+    params.set('download', '1')
+  return hostNavigationUrl(`sidebar/file?${params.toString()}`).href
 }
 
 /**
@@ -695,7 +831,7 @@ function fileUrl(scope: SessionScope, path: string, download: boolean): string {
  * client-side platform signal is needed.
  */
 export function htmlUrl(scope: SessionScope, path: string): string {
-  return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
+  return hostNavigationUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
 }
 
 /** One session-phase read: whether the session is still blank (no messages). */

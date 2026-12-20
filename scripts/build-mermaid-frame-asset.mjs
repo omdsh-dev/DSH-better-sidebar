@@ -33,17 +33,23 @@ const bundle = await rolldown({
 let mermaidSource
 try {
   const { output } = await bundle.generate({
-    format: 'iife', name: 'mermaid', exports: 'default',
-    codeSplitting: false, minify: true,
+    format: 'iife',
+    name: 'mermaid',
+    exports: 'default',
+    codeSplitting: false,
+    minify: true,
   })
   if (output.length !== 1 || output[0].type !== 'chunk') {
     throw new Error('Mermaid frame must be a self-contained script')
   }
   mermaidSource = output[0].code
-} finally { await bundle.close() }
+}
+finally { await bundle.close() }
 
-/** The frame protocol. Runs inside the iframe (window.mermaid is the inlined
- * UMD bundle) and posts exactly one result/error per render request. */
+/**
+ * The frame protocol. Runs inside the iframe (window.mermaid is the inlined
+ * UMD bundle) and posts exactly one result/error per render request.
+ */
 const FRAME_API = `(function () {
   'use strict';
   var seq = 0;

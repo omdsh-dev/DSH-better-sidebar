@@ -170,6 +170,10 @@
   opacity: 0.62;
 }
 
+.nodeSettled:has([data-model]) {
+  opacity: 0.85;
+}
+
 .nodeError {
   border-color: var(--dsw-alias-state-error-primary);
 }

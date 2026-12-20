@@ -27,7 +27,7 @@
 | 去重 | 原生页面默认每个 pane 同 kind 单实例，`createTab` / `revealIfOpened: false` 不能覆盖这条宿主规则。声明 `multiple: true`（或返回 boolean 的谓词）才会创建独立原生 occurrence，谓词翻转会重注册该原生类型。多实例类型的 `dedupeKey` 在原生打开时参与查找；显式 `seed.meta` 的打开同时检查底部与原生栏，已有实例只聚焦其所属面。底部工厂返回值也会合并显式 `seed.meta` 再去重。 |
 | 布局持久化 | 原生宿主持久化布局及 contentId，但不持久化 navigation.params。需要按 occurrence 记住内容的类型（如一个页签绑定一个资源 id）必须自己落绑定表，并按 `(sessionId, contentId)` 精确恢复；缺失/损坏绑定的页签显示空态，不自动猜测或创建替代资源。底部工作台继续保存 tab.meta。 |
 | 跨会话打开 | 目标会话的右侧栏 store 未挂载时，打开会排队到该会话上屏后重放 |
-| 内置类型接管 | 插件的 `editor` 类型以 `extension` 优先级认领 `dsh-resource://file/**`（压过内置 `ui-sidebar-documentpreview` 的 `text` 预览——即 `fallback` 带），并接管内置 `files` 页面 kind（`openTab('files')` 打开插件的文件树）；插件卸载/禁用时内置实现自动复位。**但认领是有选择的**：宿主自己的文档预览已经覆盖的格式（表格 / PDF / 图片 / Office，清单见 §5.4）由 `editor.canOpen` 主动**拒绝**，地址交回内置 `text` 档 |
+| 内置类型接管 | 插件的 `editor` 类型以 `extension` 优先级认领 `dsh-resource://file/**`（压过内置 `ui-sidebar-documentpreview` 的 `text` 预览——即 `fallback` 带），并接管内置 `files` 页面 kind（`openTab('files')` 打开插件的文件树）；插件卸载/禁用时内置实现自动复位。**但认领是有选择的**：宿主自己的文档预览已经覆盖的格式（表格 / PDF / SVG / Office，清单见 §5.4）由 `editor.canOpen` 主动**拒绝**，地址交回内置 `text` 档；常见光栅图片由内置 `image` viewer 认领，在设置中关闭该查看器后 `canOpen` 也把地址交回宿主 |
 | 文件树实时刷新（v0.21.1+） | 插件接管了内置 `files` 页，所以宿主自己的按目录 watch 覆盖不到这棵树——插件自带一条 `/sidebar/ws/fs-watch` socket：客户端上报**已展开**的目录集，宿主侧按目录 `fs.watch`（150ms 去抖、每连接上限 64 个句柄），变动后只让那一层缓存失效并重列；目录折叠即退订。路径仍走 `fs.tree` 同一套词法解析 |
 | 编辑器预览自动刷新（#855） | 模型在会话里改完文件后，**正在看的那个预览**自己刷新，不必再手点刷新或重开文件。信号是插件自有的会话事件增量流 `changes.ops`（宿主 `src/index.ts` 路由），**每会话一个共享轮询器**（N 个编辑器 tab 每 tick 仍只有 1 个请求，全部隐藏即停；**叠加口径**：Git 页的会话透镜有它自己的轮询器（primed 之后改用 `wait` 长轮询等宿主事件，不再是固定间隔重放整窗），两者同开时该会话每 tick 至多 **2 个** `changes.ops` 请求，「1 个」只算编辑器这一份），**不新增 fs.watch / fsRead 指纹轮询**。只有 `write` / `edit` **结算成功**且路径命中本页文件的那些调用会触发重载（走既有的 `fsRead`/`load` 路径），未命中的文件零重读；**dirty 草稿与编辑态一律跳过**（脏态优先）。第三方 viewer 要保住自己的草稿就必须如实上报 `onToolbarState.dirty` / `mode`，见 §5.2 |
 | 地址里的行号（#826） | 宿主的 markdown 链接语法只认 GitHub 的 `#L131` 片段，`path:131` 形式（编译器诊断 / `grep` 的写法，模型输出很常见）会被当成**文件名的一部分**送进地址。插件的 `editor` 类型在把地址转成合成记录时把尾部行号规格（`:行` / `:起-止` / `:行:列`）切掉，tab 标题同样按切完的文件名给——否则点开就是一个报「文件不存在」的 `x.c:131`。切分只在这一步发生（`src/client/explorer/path-line.ts`），文件树 / 搜索 / 插件自有流程的路径不经过它；代价是**从聊天链接**打开一个真名以 `:数字` 结尾的文件会丢掉后缀（Windows 上 `:` 本就不是合法文件名字符）。行号随后顺着记录一路走到 viewer：两种写法落到**同一行**（`#L131` 由宿主解析成 `navigation.params.line`，`path:131` 由插件切出来，两者合流到 `SidebarTab.line`），文本编辑器在**到达时定位一次**并高亮该行，越界行号钳到最后一行。区间只取起始行、列号丢弃——编辑器只有一处光标。`line` 是**瞬态**：`sanitizePersistedTab` 的白名单不含它，刷新后不会把读者拽回几天前的那一行。markdown / html 收到行号时会**强制切到编辑态**再定位（预览里没有源码行号可放，而它自己的挂载滚动恢复也会和跳转打架）——引用要的是源码。这条强制是**一次性导航、不是文件的模式**：viewer 定位完成后回调 `onLineConsumed?.()`，宿主（`EditorHost`，它比 viewer 活得久——一次 reload 会把 viewer 整个重建）就停止再下发同一个 `line`；不这样做的话，读者点「预览」触发的 reload 会让重建出来的 viewer 重新强制切回编辑态，永远回不去。不消费 `line` 的 viewer（如按扩展名认领、只渲染图片的）与本行为无关。**两条入口现在一致**：聊天正文由宿主解析出 `navigation.params.line`；插件自绘的 markdown 预览（编辑器预览 / 侧边对话转录 / 变更阅读窗 / 任务窗口）在 `MarkdownDelegate.openFile(path, { line })` 里收到同一个数字，转成 seed 的 `line` 再走同一条链路——所以预览里点 `#L42` 与聊天里点 `#L42` 行为相同（跳到第 42 行 + 切到编辑态）|
@@ -44,7 +44,7 @@
 | 新建面板的种子（alpha.2） | 在新会话打开原生新面板时，宿主从已注册的 guide 条目里播种：恰好 1 个条目 → 直接打开那一页；0 或 ≥2 个条目 → 打开指南。`revealIfOpened` 打开的「页面」在**同一 pane 内**强制去重（已在该 pane 就不再新建）；由已有 tab 地址驱动的打开不受该去重影响 |
 | alpha.2 全局面板（不接入） | 插件**不采用** alpha.2 引入的全局主面板模型——根级 keyed `main` 槽（预留 key `conversation`，由 ui-conversation 注册为 `main.conversation`）、根级 `sidebar.panellist` 列表槽（`SidebarPanelMetadata` / `SidebarPanelIconOwnerProps`）、`ctx.layout.selectPanel(MainPanelId|null)` / `beginNavigation()` / `dispose()`、全局标准 prop `usePanelInfo`，以及改根级并新增会话级 `rightbar.session` 子槽的 `rightbar`——这些只作兼容保留，不向其迁移 |
 | dsh-context 可选联动（开发线） | 通过 Cordis 子作用域等待宿主服务，并订阅原生类型及内容槽注册；仅当 Context 侧栏可用时显示 Agent 详情、后台任务真实属主与当前会话标题栏的诊断入口。跨会话先导航到目标再打开 Context，复用该会话其他分栏已有标签；发起导航即关闭来源详情/输出浮层，插件级请求不随浮层卸载取消；导航最多等待 10 秒，用户继续导航或依赖消失即结束。后台任务没有真实 `job.owner` 或可靠子代理地址时不提供诊断，不回退到观察会话。只借用 `ctx.layout.beginNavigation()` 的取消语义，不贡献全局主面板；不扩展 `ctx.betterSidebar` 公共 API，也不要求消费插件改代码或安装 dsh-context。 |
-| 已移除 | 插件自绘右侧面板（含宽度拖拽 / 新会话默认宽度）与**自由窗口**（`features` 里的 `'floatWindows'` 已删除，v0.18.x 及更早版本的消费者请勿再 gate 该能力）；`openByDefault` / `defaultWidthPercent` / `changesDiffFloat` 三个设置项同步删除（旧文档里的键会被忽略）；**插件自带的终端与浏览器 tab 类型**（宿主 0.1.6/0.1.7 自带两者）与**只读文件预览**（image / pdf / Office / 表格，宿主 0.1.7 的 `ui-sidebar-documentpreview` 接手）同样不再内置，详见 §4.4 与 §5.4 |
+| 已移除 | 插件自绘右侧面板（含宽度拖拽 / 新会话默认宽度）与**自由窗口**（`features` 里的 `'floatWindows'` 已删除，v0.18.x 及更早版本的消费者请勿再 gate 该能力）；`openByDefault` / `defaultWidthPercent` / `changesDiffFloat` 三个设置项同步删除（旧文档里的键会被忽略）；**插件自带的终端与浏览器 tab 类型**（宿主 0.1.6/0.1.7 自带两者）与 `pdf` / `binary-download` 两个只读预览描述符不再内置；常见光栅图片由 Phase 1 的内置 `image` viewer 重新接管，SVG、PDF、Office 与表格仍交给宿主 `ui-sidebar-documentpreview`，详见 §4.4 与 §5.4 |
 
 ---
 
@@ -54,13 +54,46 @@ better-sidebar 从 v0.4.0 起把自己改造成一个**注册表服务**：
 
 - **新页面（tab）**：注册一种新的侧边栏 tab 类型，出现在侧边栏 `+` 菜单里，用户点击后在自己的分栏里打开你的 React 页面；
 - **文件树行内动作（file action，v0.31.0+）**：往文件树的右键菜单里加一项（可选再加一个行内悬停按钮），拿到的是行的**绝对路径**——适合「上传到云端」「在 X 里打开」这类由你的插件自己完成动作的入口；
-- **文件预览器（file viewer）**：注册一种文件类型预览器，让用户在侧边栏打开文件时走你的渲染组件（覆盖或补充内置的 markdown/html/code）。**宿主自己也有文档预览**——DSH 0.1.7 的 `ui-sidebar-documentpreview` 拿走了表格 / PDF / 图片 / Office 等只读格式，本插件因此**拒绝**认领那些扩展名，你的 viewer 也接不到它们（清单与原因见 §5.4）。
+- **文件预览器（file viewer）**：注册一种文件类型预览器，让用户在侧边栏打开文件时走你的渲染组件（覆盖或补充内置的 markdown/html/code）。**宿主自己也有文档预览**——DSH 0.1.7 的 `ui-sidebar-documentpreview` 提供表格 / PDF / SVG / Office 等只读格式，本插件因此**拒绝**认领那些扩展名，你的 viewer 也接不到它们；常见光栅图片（png / jpg / jpeg / gif / webp / bmp / ico）由本插件内置的 `image` viewer 接管，可在设置中关闭并回退到宿主（清单与原因见 §5.4）。
 
-内置的 7 个 tab（editor / git——「Git」统一 tab（Source Control 视角 + 本轮文件视角，Git 视角内含只读提交图）/ subagent / sidechat / clues / terminal-bottom / diff）和 5 个 viewer（markdown / html / jsonl / media / code）**自己也是通过同一套 API 注册的**（吃自己的狗粮），所以外部插件的能力与内置功能完全对等。**不再内置 terminal / browser 两个 tab 类型**：DSH 0.1.6 自带右列终端（`ui-sidebar-terminal`、kind `terminal`），浏览器是 0.1.6 的 `ui-sidebar-browser`（kind `browser`，**0.1.7 起只在 desktop profile 挂载**，Web profile 没有这个 kind）；插件的同名类型会让读者看到两份实现。同理，0.1.7 的 `ui-sidebar-documentpreview` 让插件的 image / pdf / Office / 表格预览失去意义，那三个 viewer 描述符（image / pdf / binary-download）已删除。
+内置的 7 个 tab（editor / git——「Git」统一 tab（Source Control 视角 + 本轮文件视角，Git 视角内含只读提交图）/ subagent / sidechat / clues / terminal-bottom / diff）和 6 个 viewer（markdown / html / jsonl / image / media / code）**自己也是通过同一套 API 注册的**（吃自己的狗粮），所以外部插件的能力与内置功能完全对等。**不再内置 terminal / browser 两个 tab 类型**：DSH 0.1.6 自带右列终端（`ui-sidebar-terminal`、kind `terminal`），浏览器是 0.1.6 的 `ui-sidebar-browser`（kind `browser`，**0.1.7 起只在 desktop profile 挂载**，Web profile 没有这个 kind）；插件的同名类型会让读者看到两份实现。同理，0.1.7 的 `ui-sidebar-documentpreview` 让插件的 PDF / Office / 表格与 SVG 预览继续交给宿主，`pdf` / `binary-download` 两个 viewer 描述符已删除；常见光栅图片由 Phase 1 的内置 `image` viewer 重新接管。
 
 关键机制一句话：better-sidebar 的 client half 在 `apply()` 开头执行 `ctx.provide('betterSidebar', service)`（`src/client/index.tsx`），消费插件在 `inject` 里声明 `'betterSidebar'`，Cordis 保证服务就绪后才激活你的插件，然后你调用 `ctx.betterSidebar.registerTab(...)` / `registerFileViewer(...)` 完成注册，返回的 disposer 由 Cordis fiber 在卸载（HMR / 禁用）时自动调用。
 
 > ⚠️ **服务只在 client half**：`ctx.betterSidebar` 只存在于浏览器侧。你的插件 **host 半没有这个服务**；host 半需要读 better-sidebar 状态时，走它自己的 HTTP/WS 路由（`/sidebar/api/*`、`/sidebar/file`、`/sidebar/ws/*`），不走服务。
+
+---
+
+### 1.1 任务管理的 Agent 卡片徽标
+
+`ctx.betterSidebar.features.includes('agentCardBadges')` 表示支持
+`registerAgentCardBadge({ id, Component })`。在消费插件的客户端使用独立的
+Cordis 注入作用域；这样侧栏未安装时，不影响消费插件的其他功能。
+
+```tsx
+import type { Context } from '@deepseek-ai/cordis'
+import type { AgentCardBadgeProps } from 'dsh-better-sidebar/client/service'
+
+function ExampleBadge({ sessionId }: AgentCardBadgeProps) {
+  return isManagedSession(sessionId) ? <span>Managed</span> : null
+}
+
+function apply(ctx: Context): void {
+  ctx.inject(['betterSidebar'], scope => {
+    if (!scope.betterSidebar.features.includes('agentCardBadges')) return
+    scope.effect(() => scope.betterSidebar.registerAgentCardBadge({
+      id: 'my-plugin:managed',
+      Component: ExampleBadge,
+    }), 'my-plugin: Tasks agent card badge')
+  })
+}
+```
+
+工作流图和树共用这一注册；只有真实会话卡片能收到 `sessionId`，聚合、
+工作流标题和没有会话的待执行占位节点不参与。组件应为非交互、紧凑的
+行内内容，不显示时返回 `null`；从自有数据判断身份，不修改任务卡片状态。
+同名 ID 不能重复注册；按注册顺序渲染，返回的清理函数可重复调用。
+插件卸载或该界面不可见时组件卸载；单个徽标的渲染错误不会破坏任务页。
 
 ---
 
@@ -491,7 +524,7 @@ ctx.effect(() => {
 | `editor` | 10 | 否（按 path 去重） | 否 | 唯一「文件窗口」（编辑/预览 + 资源管理）。chrome 恒合并形态：路径输入框 + 编辑器控件 + 可开关内嵌文件树（全局搜索 `fs.search`；状态存 `tab.meta.treeOpen/treeWidth`）。`editorExplorer`：关（默认）= 按 path 新开，无路径窗口 = 纯资源管理器；开 = 树点击/Enter 经 `updateTab` 原地切换（id/meta 不变），无路径窗口 = 带 chrome 空窗口。树右键「在新 Tab 中打开」「在侧边打开」（pane 右侧 split）。新会话**不 seed 任何页签**（右侧栏归宿主，插件只投 tab 类型；首开落在宿主开始页，即本插件接管的 `guideTakeover` 页面）；旧 `explorer` tab 经 `sanitizeState` 迁移为无路径的 `editor` 页签（`title:'Files'`、`meta.treeOpen:true`）。树 listing 与文件名搜索应用 `explorerExclude` 排除模式（editor 卡片齿轮弹窗可编辑；host 侧过滤，匹配条目彻底移除且永不阻塞折叠）；单目录链折叠为 `a/b/c` 面包屑行（POSIX 隐藏与排除条目不计入唯一子项判定） |
 | `git` | 16 | 是 | 是（本轮文件操作数） | 「Git」统一 tab（id 保留 `git` 以兼容持久化布局）：**Git 视角**（Source Control：独立折叠的 Changes / Graph；Changes 内为多行 Message + 仅填草稿的 Generate、Merge Changes → Staged Changes → Changes（资源组也独立折叠，计数常驻标题最右，文件行整行 hover）；Git 刷新仅留在 Changes 标题，外层本轮文件刷新保留；真实 parent hashes 泳道图；常驻底栏为可点击分支 + `*`/`+`/`!` 标记、upstream 的 behind↓ / ahead↑ 及安全 Pull-then-Push 同步；Push/Pull 与 worktree·子仓库选择移入 More Actions；提交只消费已暂存项，冲突/空消息/无暂存时禁止，草稿按会话·仓库·worktree 隔离）+ **本轮文件视角**（原 file-trace：模型读/写/编辑实时折叠，按操作时间倒序平铺、不按文件分组，每行「操作 → 文件路径 → 大小/时间」，支持类型筛选）；会话事件经插件自有宿主路由 `changes.ops` 供给（live 日志优先、冷会话回放持久化记录，`afterSeq` 增量），primed 后用 `wait` 挂在宿主侧等下一个工具事件而不是重放整窗），badge 读 tab 轮询写入的同步缓存。页头是插件自绘的下划线 Tabs（与宿主会话页同一视觉：13px/500、未选中三级文字、选中态品牌色 + 2px 下划线压在页头分隔线上、24px 间距；`role="tablist"` + `aria-selected`/`aria-controls` 关联、左右方向键与 Home/End 漫游焦点）。宿主没有公开的下划线 Tabs 组件，早期复用的宿主私有哈希类名会随宿主升级失效（#1098），所以样式只落在 `changes.module.css` 的主题 Token 上。两视角共用底部可拖拽预览面板（`tab.meta.lens/previewH` 持久化），diff 渲染统一走 `src/client/diff/`（`DiffRows`/`DiffFiles`：mod 配对 + 行内高亮 + 语法着色 + 上下文折叠）；Git 目标可展开为独立 diff tab（落进工作台的 diff 分栏） |
 | `subagent` | 18 | 是 | 否 | 任务管理（工作流图/树、团队任务板、后台任务抽屉） |
-| `sidechat` | 15 | 是 | 否 | 侧边对话的**中枢页**：列出当前会话的侧边对话（宿主 `sideConversations` 投影）、新建（宿主官方插件的 `sidechat.fork`）与安装入口。对话本身由官方 `@deepseek-ai/dsh-client-ui-sidechat` 插件渲染（每个侧边对话一个官方 Tab：宿主转录 + 宿主 composer，打开/切换/保存走宿主资源地址与 `sessions.fork`）；官方插件缺失时本页给出「安装并启用」按钮，不再提供插件自建的 subagent 后端。[设计文档](plans/2026-08-20-sidechat-tab-design.md) |
+| `sidechat` | 15 | 是 | 否 | 侧边对话的**中枢页**：列出当前会话的侧边对话（宿主 `sideConversations` 投影）、新建（宿主官方插件的 `sidechat.fork`）与安装入口。对话本身由官方 `@deepseek-ai/dsh-client-ui-sidechat` 插件渲染（每个侧边对话一个官方 Tab：宿主转录 + 宿主 composer，打开/切换/保存走宿主资源地址与 `sessions.fork`）；官方插件缺失时本页给出「安装并启用」按钮，只注册了旧版 `sidechat` tab 而缺少 `remote.sidechat.fork` 时给出「版本过旧」升级引导与「打开插件管理」动作，不再提供插件自建的 subagent 后端。[设计文档](plans/2026-08-20-sidechat-tab-design.md) |
 | `diff` | -1 | 否（按 id 去重） | 是 | 差异查看（changes tab 的预览面板「展开为独立页签」触发，同一渲染栈） |
 | `terminal-bottom` | 40 | 否（`createTab` 每次铸新 id） | 否 | 底部工作台的终端（#774）。**`bottomOnly`**（见 §4 与「原生承载面」表的说明）：没有原生 tab 类型、不占 guide 条目，只在底部 `+` 菜单里。页面是插件自绘的 xterm（`lib/client-terminal.js` chunk），**进程由宿主的会话级终端服务 `ctx.webTerminals` 供给**（结构化探测，不写进 `dsh.client.inject`——缺服务只会让这一行置灰，不会把整行拖成 `pending`）。恢复靠宿主持久化的 `(sessionId, contentId) → 终端 id` 绑定（`contentId` 形如 `dsh-better-sidebar:terminal-bottom:<instance>`，**每个页签一个实例**，#926），关页签走 `onClose` → `webTerminals.close()` 结束进程（卸载**不**关：宿主的契约是「视图跨 DOM 卸载存活」，刷新要能认回同一个 shell），`tab.meta.terminalRun`（默认 0）是「新建终端」换代号用的代号位。[设计文档](plans/2026-10-05-bottom-terminal-tab.md) |
 
@@ -572,6 +605,8 @@ interface FileViewerProps {
 
 > **页头查找（#1214）**：当 viewer 以 `toolbar: 'host'` 运行（本插件的合并式编辑器页头），查找按钮由宿主页头渲染，而命令来自 viewer 注册的 `EditorToolbarControls.search`。**不注册 `search` 就没有查找按钮**，第三方 viewer 无需改动。内置文本编辑器的 `search()` 与自带工具条的查找按钮同一套逻辑：markdown / html / jsonl 在预览态会先切到编辑，再打开 CodeMirror 的查找面板（含替换行）；纯代码文件直接打开。
 >
+> **Markdown 实时渲染与字号（#863 / #1390 / #1153）**：内置 markdown viewer（`.md` / `.markdown` / `.mdx`）的模式条多出「实时」一态（预览 / 实时 / 编辑）：标题、粗体 / 斜体 / 删除线 / 行内代码、引用、列表、任务框、分隔线、GFM 表格、图片、链接与围栏代码块在 CodeMirror 编辑面内按预览的排版就地渲染（无行号与源码字体），光标 / 选区所在行仍显示 Markdown 源码；点击渲染后的表格落回该段源码，勾选任务框把 `[x]` / `[ ]` 写回文档，超过 5000 行的文档自动退回源码。保存、草稿、冲突与 git/搜索链路不变，仍然只经既有 `fs.write` 落盘。`EditorToolbarState.mode` 扩展为 `'preview' | 'edit' | 'live'`，并新增可选 `live?: boolean`（markdown 可编辑时为 true）；沿用两态的外部 viewer / 自绘工具栏无需改动，`setMode('live')` 只在 `live === true` 时有意义。editable markdown 的页头还提供 − / + 字号控制（10–32px，默认 13px），预览面与编辑面各自独立记忆并持久化在 `pluginSettings.markdown`（`previewFontPx` / `editFontPx`），同一窗口的多个 markdown 标签共享；非 markdown 文件看不到该控件也不受影响。
+>
 > **超大文件（v0.26.0 起，`truncated` 已被取代）**：文件超过编辑上限（5 MiB，见 `src/shared/editor-limits.ts` 的 `MAX_EDITABLE_BYTES`），**或文件头 64 K 字符内出现单行 ≥ 20,000 字符**（#1165：压缩成单行的 HTML/JS 远低于字节上限，却会让 CodeMirror 的单行虚拟化在首帧卡死）时，`fs.read` 不再回一份被截断的文档，而是 `{ kind: 'too-large', size, mtimeMs, head, reason }` —— **不带 `content`**；`reason` 为 `'size'` 或 `'line'`，让 UI 能说清是哪个上限。宿主把这个结果交给命中的 viewer 时，`content` 缺席、`largeFile: { size, reason? }` 到位（见 `planFsReadOutcome`）。内置的文本 viewer 据此渲染只读分页预览（`LargeFileView`），并提供下载出口；**你的 viewer 必须容忍 `content === undefined`**：要么自己处理 `largeFile`（分页预览 / 提示），要么把状态回给 `onToolbarState` 让宿主收起保存按钮。旧的 `truncated` 布尔字段与 `EditorToolbarState.truncated` 都已删除——「拿到半份文档但看起来能编辑」这个状态本身没有了，这正是它被删掉的原因（#732：保存半份文档会毁掉文件尾部）。
 >
 > **分页读取**：`fs.readPage({ sessionId, cwd?, path, offset })` 按字节窗口返回一页文本（宿主按行对齐，并在同一个文件内锁定宽字符编码），返回 `{ kind:'text', text, offset, nextOffset, eof, size, mtimeMs, encoding }`。消费方式就是**只向前追加**：把每页的 `text` 接到一起，下一次请求用上一页的 `nextOffset` 作为 `offset`，直到 `eof`。因此**必须串行**（下一页的偏移就是上一页的响应），也**不能跳到末尾**——随机访问需要打开时先扫全文件建索引，而那正是分页要避免的开销。内置预览在这之上加了两个策略：滚到底自动追加下一页，以及一条按**渲染行数**设的上限（`LargeFileView` 的 `MAX_PREVIEW_ROWS`），到顶后停止追加并提示下载。
@@ -599,16 +634,18 @@ interface FileViewerProps {
 
 > **head 字节从哪来**：第一次匹配（纯扩展名）没有 head。`fsRead` 策略读取后若文件为二进制，host 的 `fs.read` 响应会带 `head` 字段（base64，前 4KB，`src/index.ts` 的 `READ_HEAD_LIMIT`），编辑器会用它对 `detect` viewer **重匹配一次**——所以 detect 型 viewer 的实际触发场景是"扩展名匹配落空/二进制文件"。文本文件的 detect 嗅探不在内置流程内（用 `exts` 或 `custom` 策略替代）。
 
-> **内置 viewer**（不可重复注册，全部 5 个）：markdown(0, fsRead；内嵌 HTML 支持：DOMPurify 白名单消毒、`<details>` 跨段嵌套、本地媒体走页面 base（markdown 语法的图片经 `pathImages` 解析：浏览器用页面 base 的 `/sidebar/file`，桌面壳用 `dsh-app://app/api/file`；`data:image/*` 同样经该词表放行，`data:text/html` 等仍拒绝；`file://` 会还原成绝对本地路径后走同一媒体路由（Windows 盘符 / UNC / 百分号编码均支持）；内嵌 HTML 的 `<img src>` 直接重写为页面 base 的 `/sidebar/file`）；≥3 标题时浮动目录大纲。实现 `markdown-html.ts` / `MarkdownHtml.tsx` / `md-toc.tsx`，[设计文档](plans/2026-08-24-markdown-html-toc-design.md)；桌面壳媒体基址的修复见 [2026-10-23 记录](plans/2026-10-23-desktop-markdown-media-base.md)) / html(0, fsRead, 沙箱 iframe 预览 + `htmlViewerNoSandbox` / `htmlViewerDefaultUnsafe` 两个宿主没有的逃生门；桌面壳沙箱下由顶层帧取回文档与同源资源、内联成自包含 Blob 后交给 sandboxed iframe，仍不含 `allow-same-origin`) / jsonl(0, fsRead, 一条记录一行的预览 + 编辑器模式) / media(0, **mediaUrl**, `.mp4/.webm/.mov/.mp3/…` 用裸 `<video>` / `<audio>` 直接吃 `/sidebar/file` 的 206 + `content-range`：可拖动时间轴、`preload="metadata"` 不预下全片，解码失败或地址缺失时保留「下载」链接；实现 `src/client/builtins/media-preview.tsx`) / code(-100, catch-all, fsRead, **可编辑** CodeMirror + 保存 + 未提交变更提示（行号着色 / 左侧细色条 / hover blame，一个 `editorGitGutter` 开关，[设计文档](plans/2026-10-05-editor-git-gutter.md)）)。
+> **内置 viewer**（不可重复注册，全部 6 个）：markdown(0, fsRead；内嵌 HTML 支持：DOMPurify 白名单消毒、`<details>` 跨段嵌套、本地媒体走页面 base（markdown 语法的图片经 `pathImages` 解析：浏览器用页面 base 的 `/sidebar/file`，桌面壳用 `dsh-app://app/api/file`；`data:image/*` 同样经该词表放行，`data:text/html` 等仍拒绝；`file://` 会还原成绝对本地路径后走同一媒体路由（Windows 盘符 / UNC / 百分号编码均支持）；内嵌 HTML 的 `<img src>` 直接重写为页面 base 的 `/sidebar/file`）；≥3 标题时浮动目录大纲。实现 `markdown-html-parser.ts` / `markdown-html.tsx` / `md-toc.tsx`，[设计文档](plans/2026-08-24-markdown-html-toc-design.md)；桌面壳媒体基址的修复见 [2026-10-23 记录](plans/2026-10-23-desktop-markdown-media-base.md)) / html(0, fsRead, 沙箱 iframe 预览 + `htmlViewerNoSandbox` / `htmlViewerDefaultUnsafe` 两个宿主没有的逃生门；桌面壳沙箱下由顶层帧取回文档与同源资源、内联成自包含 Blob 后交给 sandboxed iframe，仍不含 `allow-same-origin`) / jsonl(0, fsRead, 一条记录一行的预览 + 编辑器模式) / image(0, **mediaUrl**, `.png/.jpg/.jpeg/.gif/.webp/.bmp/.ico` 使用内置像素查看器：画布保持与宿主预览一致的简洁外观，缩放 / 100% / 适应窗口控件收进底部左右两侧的悬浮胶囊（参考官方引用文本样式），不额外显示底部信息条；支持滚轮按光标连续缩放、≥100% 最近邻渲染、≥600% 像素网格与对齐透明棋盘格、拖拽平移、右键透传宿主图片菜单，设置关闭后回退宿主预览；实现 `src/client/builtins/image-preview.tsx` / `image-view.ts`) / media(0, **mediaUrl**, `.mp4/.webm/.mov/.mp3/…` 用裸 `<video>` / `<audio>` 直接吃 `/sidebar/file` 的 206 + `content-range`：可拖动时间轴、`preload="metadata"` 不预下全片，解码失败或地址缺失时保留「下载」链接；实现 `src/client/builtins/media-preview.tsx`) / code(-100, catch-all, fsRead, **可编辑** CodeMirror + 保存 + 未提交变更提示（行号着色 / 左侧细色条 / hover blame，一个 `editorGitGutter` 开关，[设计文档](plans/2026-10-05-editor-git-gutter.md)）)。
 > code 是兜底 viewer：任何其他 viewer 未认领的文件都会落到 code（CodeMirror 文本编辑）；二进制文件经 head 重匹配找不到 sniffer，落到编辑器的下载面板。外部 viewer 注册同扩展名 + 更高 priority 即可覆盖内置的那几个。
 >
-> ⚠️ **让给宿主的格式（重要，影响你的 viewer 能不能被调用）**：DSH 0.1.7 的 `ui-sidebar-documentpreview` 自带 code / excel(xlsx,xls,csv,tsv) / office（宿主侧转 PDF）/ pdf / image / html / markdown / text 预览，并带缩放与**按目录自动刷新**——本插件原有的 image / pdf / binary-download 三个 viewer 描述符因此删除。更重要的是**路由**：插件的 `editor` 类型在 `canOpen` 里对下列扩展名一律返回 false（`src/client/native/index.ts` 的 `HOST_OWNED_EXTS`），把地址让给内置 `text` 档，**根本不会进入本插件的 `matchFileViewer`**：
+> ⚠️ **让给宿主的格式（重要，影响你的 viewer 能不能被调用）**：DSH 0.1.7 的 `ui-sidebar-documentpreview` 自带 code / excel(xlsx,xls,csv,tsv) / office（宿主侧转 PDF）/ pdf / image（含 SVG）/ html / markdown / text 预览，并带缩放与**按目录自动刷新**——本插件的 `pdf` / `binary-download` 两个 viewer 描述符因此删除，SVG、PDF、Office 与表格仍交给宿主；常见光栅图片由 Phase 1 的内置 `image` viewer 接管，设置关闭后回退宿主。更重要的是**路由**：插件的 `editor` 类型在 `canOpen` 里对下列扩展名一律返回 false（`src/client/native/index.ts` 的 `HOST_OWNED_EXTS`），把地址让给内置 `text` 档，**根本不会进入本插件的 `matchFileViewer`**：
 >
-> `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx`
+> `xlsx xls csv tsv fods pdf svg doc docx ppt pptx`
+>
+> **光栅图片（png jpg jpeg gif webp bmp ico）不在 `HOST_OWNED_EXTS` 中**：`editor.canOpen` 会检查 `service.matchFileViewer`，只有当插件内存在非 `code` 的渲染器（默认内置 `image` viewer，或优先级更高的第三方 viewer）时才认领；`image` viewer 被关闭或禁用时返回 false，把地址交回宿主默认预览，而不是落到 `code` 的二进制下载面板。
 >
 > **这份清单现在是「宿主渲染器实际覆盖的集合」，不多不少**：`v0.21.1` 收回了 9 个宿主其实**没有渲染器**的扩展名（`xlsb` / `xlt` / `xltx` / `xltm` / `ots` / `dot` / `dotx` / `avif` / `ods`——前两个落在宿主的 `document/unviewable.ts`「已知二进制、无渲染器」表里，其余落回 text 兜底后按二进制判定失败，一律只有「暂不支持预览」），它们重新由插件的 `code` catch-all 认领并落到下载面板。`fods` 保留让出：宿主会用纯文本显示那段扁平 XML，比下载面板有用。`tests/native/native-surface.spec.ts` 双向钉住这条边界（宿主能渲染的必须拒绝、宿主不能渲染的必须认领）。
 >
-> 后果：**你注册这些扩展名的 viewer 仍然合法（注册表不冻结 id，`matchFileViewer` 也会命中），但通过聊天 / 文件树 / 编辑器的正常文件打开路径拿不到它们**——那是宿主的文档预览。要在这些格式上做文章，只能自己在页面里渲染（或像 [Office 预览插件](https://github.com/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office) 那样在宿主接管前的旧版本上生效）。**可用的是 md/markdown / html/htm 与 code catch-all 三类**（外加任何不在上表里的扩展名）。未知二进制（`.zip` / `.wasm`）仍走 code 认领 → `fs.read` 判 binary → head 重匹配无 sniffer → 编辑器渲染下载面板，功能不回归。
+> 后果：**你注册这些扩展名的 viewer 仍然合法（注册表不冻结 id，`matchFileViewer` 也会命中），但通过聊天 / 文件树 / 编辑器的正常文件打开路径拿不到它们**——那是宿主的文档预览。要在这些格式上做文章，只能自己在页面里渲染（或像 [Office 预览插件](https://github.com/HuanLinOTO/dsh-plugin-better-sidebar-plugin-office) 那样在宿主接管前的旧版本上生效）。**可用的是 md/markdown/mdx、html/htm、常见光栅图片（`image` viewer 启用时，也可用更高优先级 viewer 覆盖），以及 code catch-all 接的其它扩展名**（外加任何不在上表里的扩展名）。未知二进制（`.zip` / `.wasm`）仍走 code 认领 → `fs.read` 判 binary → head 重匹配无 sniffer → 编辑器渲染下载面板，功能不回归。
 
 ### 5.5 注册示例
 
@@ -643,7 +680,7 @@ ctx.effect(() =>
 )
 ```
 
-> ⚠️ 只有内置仍认领的格式能被这样覆盖（md/markdown、html/htm，以及 code catch-all 接的其它扩展名）。`.svg` / `.png` / `.pdf` / `.docx` 之类**不要**照这个例子注册——地址在 `canOpen` 就被让给宿主的文档预览了，你的 viewer 永远不会被调用（原因与完整清单见 §5.4）。
+> ⚠️ 只有内置仍认领的格式能被这样覆盖（md/markdown/mdx、html/htm、常见光栅图片，以及 code catch-all 接的其它扩展名）。`.svg` / `.pdf` / `.docx` 之类**不要**照这个例子注册——地址在 `canOpen` 就被让给宿主的文档预览了，你的 viewer 永远不会被调用（原因与完整清单见 §5.4）。
 
 **内容嗅探**（按 magic bytes 路由，忽略扩展名）：
 
@@ -681,6 +718,8 @@ const { value } = await res.json()   // 错误时 { ok: false, error: { code, me
 ```
 
 > **绝不写前导斜杠**（v0.25.0+，issue #753）：`fetch('/sidebar/api/…')` 与 `new URL('/sidebar/ws/…', base)` 会把请求钉在**源站根**。反代把 GUI 挂在子路径时（如 `https://host/dataops/proxy/3080/`），请求会甩掉前缀 → JSON API 404、懒加载 chunk 加载不出来、媒体/HTML 预览空白、WebSocket 1006；桌面壳下 `dsh-app://app/` 更是直接不可达。`hostRouteUrl()` 用宿主同款的传输基底（壳注入的 `__DSH_TRANSPORT__.streamBaseUrl` 优先，回落 `document.baseURI`）解析相对路径，并把前缀原样保留；`features` 含 `'hostRouteUrl'` 时可用，旧版本回退到自查 `document.baseURI`（但拿不到桌面壳的真实基底）。你自己的 HTTP/WS 路由同理：一律**相对路径 + 页面前缀**。
+
+> **远端配对页面：下载/预览这类「导航」URL 会自动带上 `/remote`**（尚未发布）：手机经 `@linxin666/dsh-remote-web-ui` 配对后，页面只有走它的 `/remote` 网关才能到达宿主——宿主的浏览器认证 cookie 与 authority 绑定，手机手里没有，裸 `/sidebar/*` 一律被插件自己的围栏（`connection.admit`）拒成 403。fetch / WebSocket / 资源 `src` 由该插件自行改写，但**导航**（下载锚点、`window.open`、预览 iframe）带不上设备凭据，只能靠 URL 自己点名通道。所以插件内置的导航类 URL（`downloadUrl`/`mediaUrl`、`archiveDownloadUrl`、`htmlUrl`）在该通道安装期间（页面存在 `__DSH_REMOTE_CHANNEL_BOOT__` 这个全局）会自动补 `/remote` 且不叠加；**`hostRouteUrl()` 刻意不加前缀**——被 fetch 的路由必须留在裸路径上，否则通道的 fetch 补丁既不会重写、也不会附上无 cookie 模式所需的 `x-dsh-remote-device`。`hostWebSocketUrl()` 同样不加：通道只注册了固定几条升级路由，名单外的 socket 加前缀只会把 403 换成 404。**结论不变：永远经这些助手拼路由，不要手写 `/sidebar/...`。**
 
 常用方法（完整清单见 `src/client/shell/api.ts`）：
 
@@ -745,6 +784,31 @@ const url = ctx.betterSidebar.hostRouteUrl(
 ```
 
 > 注：内置的 `api.ts` 是 better-sidebar 内部模块，外部插件 **不要** value-import 它（构建纯度门会挡）；按上表模式自己 fetch 即可，路由一律经 `hostRouteUrl()`（或等价的「相对路径 + 页面前缀」解析）。所有 HTTP/WS 路由复用宿主 `ctx.connection.requestRejection(req)`：Host/Origin 与浏览器认证均由宿主裁决，只有返回 `undefined` 才准入；同源页面也必须先完成宿主登录。
+
+### 6.2 会话媒体目录（`media.list`，尚未发布）
+
+把**一个会话**日志里出现过的图片、视频、音频与文档折叠成目录，供「会话媒体」页和外部插件读取。宿主自己只按聊天位置渲染媒体，没有「这个会话看过哪些媒体」的入口。
+
+```ts
+const res = await fetch(route('sidebar/api/media.list'), {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ sessionId }),
+})
+const { value } = await res.json()
+// value = { rows: SessionMediaItem[] }
+// row = { id, kind, source, block?, mediaType?, name?, bytes?, width?, height?, path?, seq, time, turn? }
+```
+
+| 字段 | 说明 |
+|---|---|
+| `rows[].id` | 身份：附件行是内容地址 `sha256:<64 hex>`；交付文件行是**绝对路径** |
+| `rows[].kind` | `image` / `video` / `audio` / `document` / `other`，由媒体类型或扩展名判定 |
+| `rows[].source` | 来源：`user`、`tool`、`inbox`（PTC / 子代理回放）、`presented`（`present` 交付的工作区文件） |
+| `rows[].block` | 附件行带 `image` / `file`；交付文件行没有 |
+| `rows[].seq` / `time` / `turn?` | 最早出现这条媒体的会话事件位置 |
+
+目录覆盖四类会话事件：`user/message`、`tool/result`、`agent/inbox/spliced`、`deliverables/presented`；同一媒体被回放多次只占一行（按 `id` 去重，最早 `seq` 定案），日志超过 200,000 条事件时只读最新一段。附件行按 `attachmentId` 去重，交付文件行按绝对路径识别。折叠结果按会话缓存 **5 s**，实时会话以自身 `seq` 失效；缓存由每次挂载持有、卸载时清空（`src/host/media/media-cache.ts`）。
 
 ---
 
@@ -902,7 +966,8 @@ interface BetterSidebarService {
   /** 把插件自有 host 路由（如 `'sidebar/api/fs.read'`）解析成绝对 URL，
    *  保留反代子路径前缀（v0.25.0+，features 含 'hostRouteUrl'）。前导斜杠会被
    *  去掉——带着它就会甩掉前缀、钉到源站根；桌面壳的真实基底也由它给出。
-   *  详见 §6 的前缀安全说明。 */
+   *  这是 FETCH 用的解析；下载/预览等「导航」URL 走 `hostNavigationUrl()`，
+   *  它在远端配对页面上会自动补通道前缀 `/remote`。详见 §6 的前缀安全说明。 */
   hostRouteUrl(path: string): string
 }
 
@@ -1064,13 +1129,13 @@ ctx.effect(() =>
 
 ### 7.2 划选「添加到对话」的引用 chip（v0.30.0+）
 
-内置编辑器（`code` / `markdown` / `jsonl` 的 CodeMirror 面，以及 markdown 预览）、线索正文和评论共用划选浮层。底部「插入主会话 / 插入到侧边」只写草稿，不发送：主会话 composer 使用引用 chip，侧边 composer 使用保留来源的原文。其他动作与设置见下。此处记录引用 chip 的契约与降级，第三方插件可复用。
+内置编辑器（`code` / `markdown` / `jsonl` 的 CodeMirror 面，以及 markdown 预览）、线索正文和评论共用划选控件：官方引用文本 pill 风格的横向条，顺序为「引用 | 侧栏引用 | 翻译 | 编辑」。CodeMirror 面在划选后保持编辑器焦点（不自动把焦点移入控件），因此 Backspace / Delete 直接删除选区并隐藏控件；「引用 / 侧栏引用」只写草稿，不发送：主会话 composer 使用引用 chip，侧边 composer 使用保留来源的原文。其他动作与设置见下。此处记录引用 chip 的契约与降级，第三方插件可复用。
 
-设置页「划选操作」复用原设置文档，配置存入 `pluginSettings.clues.selection`：`enabled`、`autoRun`、`disabled`（逐项禁用 map）、`menuOrder`（rewrite / translate）、`rewriteOrder`、`prompts`、`customActions`（id / name / prompt）、`translationLanguage`、`translationModel`（provider/model；空为跟随主会话）。两级排序独立，插入保留底部一组；空目标语言跟随实际 UI locale（由 page bridge 跨 lazy editor bundle 传递），不是浏览器语言。
+设置页「划选操作」复用原设置文档，配置存入 `pluginSettings.clues.selection`：`enabled`、`autoRun`、`disabled`（逐项禁用 map）、`menuOrder`（translate / rewrite，默认 translate 在前）、`rewriteOrder`、`prompts`、`customActions`（id / name / prompt）、`translationLanguage`、`translationModel`（provider/model；空为跟随主会话）。引用两项固定排在最前；空目标语言跟随实际 UI locale（由 page bridge 跨 lazy editor bundle 传递），不是浏览器语言。
 
-改写（扩写 / 去 AI 味 / 缩短 / 续写 / 自定义）固定进入新的**官方**侧边会话：客户端调用官方插件的 `sidechat.fork` 在当前进度分叉并打开官方 Tab，产物写进宿主 composer 的草稿；关闭 `autoRun` 只准备指令不发送。本地文件直接操作原路径；远程正文仍用来源已有的草稿提交与并发保存流程。只读正文、评论和当前存在未保存编辑的表面不提供改写。官方插件缺失时入口不建会话、报错返回，用户可在侧边对话中枢页一键安装并启用后再试。
+「编辑」打开输入面板：官方组件输入框（占位「描述编辑内容...」）+「确认」按钮，下方快捷 Chip（扩写 / 去 AI 味 / 缩写 / 续写，按 `rewriteOrder` 与 `disabled` 过滤，自定义动作也作为 Chip 出现）。输入框为空且未选 Chip 时确认禁用。CodeMirror 面确认后走 `selection.rewrite` 直接改写路由并在返回后切换为可滚动的 diff 弹层（原选区 `-` / 改写结果 `+`），右下角小号「拒绝 / 接受」按钮；接受只把结果写回当前编辑器缓冲区（可撤销，仍需保存），不写盘、不建草稿。`selection.rewrite` 与翻译共用宿主 LLM service 与模型路由，只传 `sessionId`、选区和 `instruction`；选区是数据不是指令；失败 / 截断 / 空结果不当作成功，关闭取消请求。预览与线索表面（没有 `applyRewrite`）的编辑仍走原有侧边会话路径：客户端调用官方插件的 `sidechat.fork` 在当前进度分叉并打开官方 Tab，产物写进宿主 composer 的草稿；关闭 `autoRun` 只准备指令不发送（`clues.actions.start`）。本地文件直接操作原路径；远程正文仍用来源已有的草稿提交与并发保存流程。只读正文、评论和当前存在未保存编辑的表面不提供编辑。官方插件缺失时入口不建会话、报错返回，用户可在侧边对话中枢页一键安装并启用后再试。
 
-翻译走正常认证的 `selection.translate` 路由和宿主 LLM service；仅传选区、目标语言、会话模型路由及可选独立模型，不建立 Agent、侧边会话、资源草稿或写盘。译文在原浮层显示；失败/截断不当作成功，关闭取消请求。没有独立 API Key 配置或流式新通道。
+翻译走正常认证的 `selection.translate` 路由和宿主 LLM service；仅传选区、目标语言、会话模型路由及可选独立模型，不建立 Agent、侧边会话、资源草稿或写盘。译文显示在 320px 弹层（可滚动）中，底部右对齐小号官方「返回 / 复制」按钮；翻译与编辑的加载反馈使用操作按钮内联 spinner，不再使用居中加载蒙版；失败/截断不当作成功，关闭取消请求。没有独立 API Key 配置或流式新通道。
 
 线索详情的正文和评论选区另有来源要求：显式插入前，未持久化的候选先调用 `clues.ensure` 取得稳定 ID；已存线索复用现有 ID。随后用内置 `reference` chip 携带 `[[dsh-clue:<id>]]`、空行和选区原文，发送时两者一起展开；不改用只序列化 token 的线索 codec，以免丢失选区。纯文本降级也保留两者。失败时保留菜单，插入本身不发送消息。
 
@@ -1404,7 +1469,9 @@ ctx.effect(() =>
 )
 ```
 
-> ⚠️ **`toggles` 的 key 必须是本插件 `PrefsSchema` 的字段**（`PrefsSchema` 已并入本插件 Loader 行的 `Config`；内置键：`autoOpenSubagent` / `autoOpenJobs` / `tasksViewMode` / `tasksAutoFoldSettled` / `tasksAutoFoldBranches` / `tasksAutoFoldIdle` / `jobsAutoCollapse` / `mobileNoAutoOpen` / `mobileDefaultTree` / `agentOpenTools` / `editorExplorer` / `editorGitGutter` / `explorerExclude` / `customCss` / `htmlViewerNoSandbox` / `htmlViewerDefaultUnsafe` / `tabsEnabled` / `viewersEnabled` / `pluginSettings`；**已删除**：`workspaceFence`（v0.23.0，围栏整体移除，见 §8.1）/ `titleBarScheme` / `titleBarPresetId` / `titleBarCompat` / `titleBarStripPx`（titleBar 让位机制整体移除，见 §12.1）/ `agentTerminalTools` / `terminalShell` / `terminalShellArgs` / `terminalFontFamily` / `terminalFontSize` / `bottomPanelAutoTerminal` / `browserNoSandbox` / `browserAllowedLoopback` / 三个按协议分流的旧外链接管键）。**v0.12.0 起设置 seam 已开放**：你自己的设置走 `pluginToggles`（声明式行）或 `render`（自定义面板），值持久化在 `pluginSettings[id]`——不再需要本插件的 schema 字段，也不再被 seam 丢弃。值须 JSON 可序列化（行控件只产出 string/number/boolean；自定义面板自行负责）。
+> ⚠️ **`toggles` 的 key 必须是本插件 `PrefsSchema` 的字段**（`PrefsSchema` 已并入本插件 Loader 行的 `Config`；内置键：`autoOpenSubagent` / `autoOpenJobs` / `autoCollapseAfterIdle` / `tasksViewMode` / `tasksAutoFoldSettled` / `tasksAutoFoldBranches` / `tasksAutoFoldIdle` / `jobsAutoCollapse` / `mobileNoAutoOpen` / `mobileDefaultTree` / `agentOpenTools` / `editorExplorer` / `editorGitGutter` / `explorerExclude` / `customCss` / `htmlViewerNoSandbox` / `htmlViewerDefaultUnsafe` / `tabsEnabled` / `viewersEnabled` / `pluginSettings`；**已删除**：`workspaceFence`（v0.23.0，围栏整体移除，见 §8.1）/ `titleBarScheme` / `titleBarPresetId` / `titleBarCompat` / `titleBarStripPx`（titleBar 让位机制整体移除，见 §12.1）/ `agentTerminalTools` / `terminalShell` / `terminalShellArgs` / `terminalFontFamily` / `terminalFontSize` / `bottomPanelAutoTerminal` / `browserNoSandbox` / `browserAllowedLoopback` / 三个按协议分流的旧外链接管键）。**v0.12.0 起设置 seam 已开放**：你自己的设置走 `pluginToggles`（声明式行）或 `render`（自定义面板），值持久化在 `pluginSettings[id]`——不再需要本插件的 schema 字段，也不再被 seam 丢弃。值须 JSON 可序列化（行控件只产出 string/number/boolean；自定义面板自行负责）。
+
+「设置 → 侧边卡片 → 常规」提供默认关闭的 `autoCollapseAfterIdle`：仅当自动激活展开了原本折叠的当前会话侧栏时，在其子代理和后台任务全部结束并连续空闲 3 秒后收起侧栏，保留标签页；用户原本已展开的侧栏、窄屏停放、显式跳转均不会触发自动收起，宽限期内切到其他页面也不会收起；任务页移成浮窗或替换后也不收起原侧栏。空闲等待只跟随当前会话的活动状态，其他会话的推送不重置 3 秒计时。关闭开关、切换会话或卸载会取消等待；使用宿主现有 jobs 推送和会话快照，不增加轮询。
 
 任务管理卡片的原有齿轮还提供四个默认开启的布尔偏好：`tasksAutoFoldSettled` 仅自动折叠已结束且无子 Agent 的叶子任务；`tasksAutoFoldBranches` 仅在整条分支全部结束时聚合（含运行中后代的分支不自动折叠），此开关独立于叶子开关，关闭叶子折叠不影响全结束分支聚合；`tasksAutoFoldIdle` 在同一父级至少 3 个队友空闲时聚合（workflow 内沿用原有不设数量阈值的聚合规则，也受此开关控制）；`jobsAutoCollapse` 在 Agent 总数达到 8 时自动收起后台任务抽屉，仍保留手动展开/收起。它们沿用 `PrefsSchema` → Loader `Config` 的 volatile 设置路径，修改实时生效、不重挂插件；旧文档缺字段或客户端读到非布尔值时回退 `true`，显式 `false` 保留。
 
@@ -1527,7 +1594,7 @@ interface SettingsDescriptor {
 - **面板表面**：右/底面板背景 = `var(--dsw-alias-bg-layer-1)`。**绝不消费 `--dsw-specific-sidebar-fill`**（宿主左导航专属，皮肤按左导航语义覆盖它，面板消费会失去填充）。换面板表面 = 覆写 `--dsw-alias-bg-layer-1`。
 - **终端/编辑器表面**：`effectiveTokenValue` 读 `--dsw-alias-bg-base`——`transparent` 与 alpha < 0.9 的半透明值回退不透明底色（文字不叠背景画，issue #90）；≥ 0.9 放行。
 - **根锚点**：宿主 div 带 `data-dsh-better-sidebar`（append 到 body）；其内**面板宿主层** `[data-dsh-panel-host]`（`fixed; inset:0; height:100vh 兜底 + 100dvh; z-25; pointer-events:none; overflow:hidden+clip`，v0.13.1+），面板/开关簇 absolute 定位，免疫中间层 transform 劫持；页面级 transform 触发 `data-dsh-panel-host-degraded` 降级。显式高度同样**契约**（`tests/native/panel-host-css.spec.ts` 守护）：不得依赖包含块（`100%` / `auto`，issue #616）；`dvh` 必须排在 `vh` 之后——`vh` 取的是大视口，手机地址栏展开时该层高于布局视口，会误触发挂载自检、把宿主降级成 `absolute` 并撑高文档（issue #1014）。`overflow` 级联是**契约**（`hidden` 兜底 + `clip` 收尾，`tests/native/panel-host-css.spec.ts` 守护）：`hidden` 盒子仍是滚动容器，脚本滚动或浏览器 scroll-into-view 修正（焦点移入视口外区域、嵌套 iframe/工作台加载时抢焦点、面板滑出动画中 focus() 落点）会沿最近可滚祖先滚走整层——面板与开关簇集体偏离视口角（computed left/right 仍"正确"，偏移藏在盒子自身 scroll offset 里）；`clip` 裁剪语义相同但不产生滚动盒，任何路径都滚不动这层。皮肤作用域覆盖限定在 `[data-dsh-better-sidebar]` 内。
-- **布局变量**（`<html>` 上，面板打开时有效）：`--dsh-sidebar-width` / `--dsh-sidebar-height`。右面板宽度 = AppFrame 的 `padding-right` 预留（新版 `#root [data-dsh-frame]` / rc.8 `#root > [data-slot="root"] > div` 双锚点），AppFrame border box 保持完整桌面视口宽度（Harness 以此判定桌面/窄屏布局，避免插件面板展开误入窄屏）；AppFrame 的 details 拖拽手柄按同一变量向左平移贴合列边缘。底部面板仍走 centerCol `margin-bottom`；centerCol 锚点 = **JS 标注**（禁止 `nth-child`）：侧栏 shell 的定位器给测得的 centerCol 节点打 `[data-dsh-center-col]` 标签（`Sidebar.tsx` locate，节点更换/HMR 时随 ref 迁移），`layout.css` 用 `#root [data-dsh-center-col]` 选中（`drag-layout.e2e.ts` 断言恰一节点且为对话槽宿主的父级——alpha.2 起 shell 把 `#root [data-slot="main.conversation"]` 解析进列并跳过 `display: contents` 祖先（`center-column.ts` 的 `CENTER_COLUMN_SELECTOR` 同时认 `main.conversation` 与 alpha.1 的 `conversation`），定位器从槽宿主向上取第一个非 `contents` 的祖先；frame 宽度与桌面 Session Log 由 `desktop-layout.e2e.ts` 断言）。
+- **布局变量**（`<html>` 上，面板打开时有效）：`--dsh-sidebar-width` / `--dsh-sidebar-height`。右面板宽度 = AppFrame 的 `padding-right` 预留（新版 `#root [data-dsh-frame]` / rc.8 `#root > [data-slot="root"] > div` 双锚点），AppFrame border box 保持完整桌面视口宽度（Harness 以此判定桌面/窄屏布局，避免插件面板展开误入窄屏）；AppFrame 的 details 拖拽手柄按同一变量向左平移贴合列边缘。底部面板仍走 centerCol `margin-bottom`；centerCol 锚点 = **JS 标注**（禁止 `nth-child`）：侧栏 shell 的定位器给测得的 centerCol 节点打 `[data-dsh-center-col]` 标签（`sidebar.tsx` locate，节点更换/HMR 时随 ref 迁移），`layout.css` 用 `#root [data-dsh-center-col]` 选中（`drag-layout.e2e.ts` 断言恰一节点且为对话槽宿主的父级——alpha.2 起 shell 把 `#root [data-slot="main.conversation"]` 解析进列并跳过 `display: contents` 祖先（`center-column.ts` 的 `CENTER_COLUMN_SELECTOR` 同时认 `main.conversation` 与 alpha.1 的 `conversation`），定位器从槽宿主向上取第一个非 `contents` 的祖先；frame 宽度与桌面 Session Log 由 `desktop-layout.e2e.ts` 断言）。
 - **用户空间 CSS（v0.14.1+；titleBar 让位机制移除后只剩它）**：`SidebarPrefs.customCss`（设置页「自定义 CSS」分组）注入 `<style data-dsh-custom-css="custom">` 到 head 末尾（后写胜出；覆盖 JS 内联需 `!important`），fiber 卸载即移除，**非空即生效**（不再有方案门控）。稳定寻址面：`[data-dsh-toggle-cluster]` / `[data-dsh-panel]` / `[data-dsh-bottom-panel]`。
   - **已移除：位置兼容模式 / titleBar 让位机制**（v0.14.1 引入，本次整体删除，见 [docs/plans/2026-10-05-remove-titlebar-compat-strip.md](plans/2026-10-05-remove-titlebar-compat-strip.md)）。历史模型是四方案 `titleBarScheme`（`auto` / `web` / 壳预设 / `custom`），由 `src/client/titlebar-strip.ts` 的纯函数按「壳自带 `ctx.desktopWindow` 契约 → `navigator.windowControlsOverlay` 真实几何 → URL `dsh-desktop-titlebar-inset` → 壳预设 → 手动 px」求出顶栏让位高度，写 `body[data-dsh-title-bar-compat]` + `--dsh-title-bar-strip`。删除原因：插件自 v0.19.0 起不再自绘顶部 chrome，**CSS 里没有任何规则读这两个值**，宿主也不读这条契约（用户想移动的侧边栏按钮是宿主原生控件，插件没有它的位置 API），于是改设置只写变量、什么都不动；而设置项描述与现实不符。
   - **对消费插件的影响**：不要引用 `SidebarPrefs.titleBarScheme` / `titleBarPresetId` / `titleBarCompat` / `titleBarStripPx`（`toggles` 里声明它们会被当成未知键），也不要写 `--dsh-title-bar-strip` / `body[data-dsh-title-bar-compat]`（无人消费）。桌面壳仍会戳 URL（`dsh-desktop-mode` / `-platform` / `-titlebar-inset`）并暴露 `ctx.desktopWindow` / `navigator.windowControlsOverlay`；**URL 戳记与 `ctx.desktopWindow` 本插件仍不读**（注意后者是可选客户端服务，**绝不能写进 `dsh.client.inject`**——普通浏览器没有它，注入会让插件永远 pending）。
@@ -1538,6 +1605,7 @@ interface SettingsDescriptor {
 - **z-index**：面板宿主层 25、按钮簇 45——低于 DSH ui-cordis 插件面板（30）与浮层栈（100/1000+），浮层天然盖住侧边栏。
 - **更改行选中态**：Git 文件行和本轮操作行保持原有布局；选中只绘制 `--dsw-alias-interactive-bg-active` 背景，以及行内 inset 4px、宽 2px 的 `--dsw-alias-state-business-primary` 标记。选中规则与缩进参考线的绝对定位规则必须分开；`tests/contracts/theme.spec.ts` 解析实际 CSS 规则守护，挂载测试验证点击后文件行仍在原分组内。
 - **提交图高度**：更改区保持自然高度，提交图区填满固定底栏上方的剩余空间，不设 `vh` 或固定最大高度。展开的图谱分区以 248px（28px 标题 + 220px 视口）为最小高度参与 flex 分配，避免自动最小内容高度把长历史撑到外层；折叠后只保留标题，长历史在内部滚动；更改列表过长时仍由原外层滚动容器承载。预览区展开或窗口缩放后随可用空间调整，无需额外尺寸观察器。
+- **提交图的提交人筛选**：提交图区右侧头部在分支选择器旁提供提交人选择器（`GraphAuthorPicker`，与分支选择器共用 `ActionButton + AnchoredPopover + SearchField + Checkbox` 的宿主风格面板，可按姓名或邮箱片段过滤候选）。候选来自服务端 `git.graph` 的 `authors`：按当前分支范围收敛、mailmap 归一、按提交数从多到少排序，上限 1000 项；选项值与标签都是 `姓名 <邮箱>` 身份本身。选中后服务端以 `-E --use-mailmap --author=^转义身份$` 做整条身份的精确匹配（身份里的正则元字符按字面处理），空身份表示全部提交人。`authors` 只在第一页返回，追加分页返回空数组且不覆盖已有清单；响应缺少该字段时客户端按空清单容忍。切换仓库 / 工作树 / 会话时重置为全部提交人；选择只重置分页，从不切换分支或改变 checkout。`tests/git/git-graph.spec.ts` 钉住服务端清单与匹配语义，`tests/git/graph-author-picker.spec.tsx` 与 `tests/git/git-view-worktree.spec.tsx` 钉住面板与作用域重置。
 - **提交图的 ref pills（含 tag）**：分支/远端/HEAD 按 lane 调色板上色（五个 `--dsw-alias-state-*`）；tag 是装饰而非 lane，使用中性 `--dsw-alias-label-secondary` + 虚线边框，不占 `data-color` 槽位，并以服务端返回的 `tag: ` 名称前缀作为文字 kind 标记（不新增图标/文案）。HEAD 只折叠进本地分支，tag 永不成为 current（detached HEAD 场景同样）；`tests/contracts/theme.spec.ts` 钉住 tag 的 CSS 规则，`tests/git/git-graph-ui.spec.tsx` 钉住 tone / current / 无调色板槽位。
 
 - **Context 诊断入口与提示**：图标沿用宿主 `Button` 与 `IconContextInjectionOutlineRegular`，标题栏为固定宽度按钮。跨会话错误通过 `shell.overlay` 展示一条可关闭提示，背景取 `--dsw-alias-bg-layer-3`、边框与图标取 `--dsw-alias-state-warn-primary`、正文取 label 令牌；宽度受视口约束，目标名与错误文案允许任意位置换行。能力中途消失时仍保留本次错误，不依赖来源弹层继续挂载。
@@ -1635,18 +1703,18 @@ function parseCsv(text: string): string[][] { /* ... */ }
 
 better-sidebar 的内置 tab 和 viewer 就是参考实现（"吃狗粮"），调试时直接读：
 
-- **`src/client/builtins/`**：6 个内置 tab（tabs.tsx）+ 3 个内置 viewer（viewers.tsx）的注册代码 + 聚合与 disposer 生命周期（index.ts）；Office / 表格 / 图片 / PDF 预览**不在插件里**（宿主的 `ui-sidebar-documentpreview` 负责，见 §5.4）
+- **`src/client/builtins/`**：7 个内置 tab（tabs.tsx）+ 6 个内置 viewer（viewers.tsx）的注册代码 + 聚合与 disposer 生命周期（index.ts）；PDF / Office / 表格与 SVG 预览**不在插件里**（宿主的 `ui-sidebar-documentpreview` 负责），常见光栅图片由 `image` viewer（`image-preview.tsx` / `image-view.ts`）接管，见 §5.4
 - **`src/client/service.ts`**：`BetterSidebarService` 接口 + `createBetterSidebarService` 工厂实现（含匹配算法、dedupe、createTab、启用态 gating）
-- **`src/client/shell/Sidebar.tsx`**：底部工作台外壳 + `TabContent` 分发（查 `getTab` → 调 descriptor.component；未注册 → `<OrphanedTab/>`）、`+` 菜单构建（order 排序 + available disabled + 禁用过滤）
+- **`src/client/shell/sidebar.tsx`**：底部工作台外壳 + `TabContent` 分发（查 `getTab` → 调 descriptor.component；未注册 → `<OrphanedTab/>`）、`+` 菜单构建（order 排序 + available disabled + 禁用过滤）
 - **`src/client/native/`**：原生右侧栏接入（tab 类型注册、合成 `SidebarTab` 适配、资源地址、跨会话打开排队）
-- **`src/client/shell/BottomToggle.tsx`**：底部工作台开合按钮（注册进 DSH 会话头 utilities 槽）
-- **`src/client/shell/SideCardSection.tsx`**：声明式设置页（注册表驱动清单 + 嵌套设置行 + 开关持久化）
+- **`src/client/shell/bottom-toggle.tsx`**：底部工作台开合按钮（注册进 DSH 会话头 utilities 槽）
+- **`src/client/shell/side-card-section.tsx`**：声明式设置页（注册表驱动清单 + 嵌套设置行 + 开关持久化）
 - **`src/client/shell/api.ts`**：`/sidebar` API 的封装（复制其 fetch 模式到你的插件）
 - **`src/client/shell/plugins-tabs.ts`** / **`plugins-viewers.ts`**：推荐插件目录（「添加插件」弹窗数据源；加一条数据即上架，`tests/contracts/plugin-list.spec.ts` 守护）
-- **`src/client/explorer/FileTree.tsx`** / **`TreePanel.tsx`** / **`src/host/fs/fs-search.ts`** / **`src/host/fs/search-engines.ts`**：文件树 / 树面板 / host 文件搜索（`fs.search`）。查询分三态（#879）：**普通名字**走引擎链——优先探测本机 fd / rg（DSH 自带 ripgrep 优先），缺失或运行失败回退 JS 遍历，两条路径共用同一份 `exclude` 探针（引擎侧是输出后置过滤：匹配条目不出现、被排除目录不下钻）；**带分隔符的相对片段**（如 `records/exp1`，名字永不包含分隔符）由 JS 遍历按根相对路径匹配、不进引擎；**指名单一目标的查询**（绝对路径、`~/…`、`./x`、`../x`）经 `resolveTarget`（与 fs.read 同一解析原语：`~` 展开、会话 cwd 拼接、win32 WSL/dsh-remote 命名空间改写、词法 resolve）stat 直取，命中返回解析后的绝对路径、目标缺失立即空结果（不烧遍历预算，exclude 不作用于显式路径意图）。`dirs` 让目录命中行导航文件树而不是当文件打开；调试插桩 `DSH_SEARCH_DEBUG=1` 写 `$DSH_HOME/search-debug.log`，缺省 `~/.dsh`。host 的 `listDirectory` 给目录行标记 `compact`（仅一个非 symlink 有效子项；POSIX 隐藏与 `explorerExclude` 排除条目不计入），client 的 `file-tree-compact.ts` 把单目录链折叠成 `a/b/c` 面包屑行并整链展开/折叠；`explorerExclude`（VS Code `files.exclude` 风格 glob 子集，见 `exclude-patterns.ts`；editor 卡片的声明式 patterns 行可编辑）把匹配条目从树与搜索中彻底移除，两个界面共用同一 host 侧编译好的 matcher；host 侧目录缓存按「路径 + 行额 + 模式集身份」分键，改排除列表即换键。测试：`tests/files/fs-tree-compact.spec.ts` / `file-tree-compact.spec.ts` / `fs-tree-exclude.spec.ts` / `exclude-patterns.spec.ts` / `fs-search.spec.ts` / `search-engines.spec.ts`
-- **`src/client/editor/markdown-html.ts`** / **`MarkdownHtml.tsx`** / **`MdToc.tsx`**：markdown 内嵌 HTML 管线与目录大纲（注意 `MdToc.tsx` 头注释的「子组件读父 ref 为 null」时序陷阱）
+- **`src/client/explorer/file-tree.tsx`** / **`tree-panel.tsx`** / **`src/host/fs/fs-search.ts`** / **`src/host/fs/search-engines.ts`**：文件树 / 树面板 / host 文件搜索（`fs.search`）。查询分三态（#879）：**普通名字**走引擎链——优先探测本机 fd / rg（DSH 自带 ripgrep 优先），缺失或运行失败回退 JS 遍历，两条路径共用同一份 `exclude` 探针（引擎侧是输出后置过滤：匹配条目不出现、被排除目录不下钻）；**带分隔符的相对片段**（如 `records/exp1`，名字永不包含分隔符）由 JS 遍历按根相对路径匹配、不进引擎；**指名单一目标的查询**（绝对路径、`~/…`、`./x`、`../x`）经 `resolveTarget`（与 fs.read 同一解析原语：`~` 展开、会话 cwd 拼接、win32 WSL/dsh-remote 命名空间改写、词法 resolve）stat 直取，命中返回解析后的绝对路径、目标缺失立即空结果（不烧遍历预算，exclude 不作用于显式路径意图）。`dirs` 让目录命中行导航文件树而不是当文件打开；调试插桩 `DSH_SEARCH_DEBUG=1` 写 `$DSH_HOME/search-debug.log`，缺省 `~/.dsh`。host 的 `listDirectory` 给目录行标记 `compact`（仅一个非 symlink 有效子项；POSIX 隐藏与 `explorerExclude` 排除条目不计入），client 的 `file-tree-compact.ts` 把单目录链折叠成 `a/b/c` 面包屑行并整链展开/折叠；`explorerExclude`（VS Code `files.exclude` 风格 glob 子集，见 `exclude-patterns.ts`；editor 卡片的声明式 patterns 行可编辑）把匹配条目从树与搜索中彻底移除，两个界面共用同一 host 侧编译好的 matcher；host 侧目录缓存按「路径 + 行额 + 模式集身份」分键，改排除列表即换键。测试：`tests/files/fs-tree-compact.spec.ts` / `file-tree-compact.spec.ts` / `fs-tree-exclude.spec.ts` / `exclude-patterns.spec.ts` / `fs-search.spec.ts` / `search-engines.spec.ts`
+- **`src/client/editor/markdown-html-parser.ts`** / **`markdown-html.tsx`** / **`md-toc.tsx`**：markdown 内嵌 HTML 管线与目录大纲（注意 `md-toc.tsx` 头注释的「子组件读父 ref 为 null」时序陷阱）
 - **`src/host/routes/agent-opens.ts`** / **`/sidebar/ws/agent-opens`**：模型主动打开（`sidebar_open` 工具 + `agentOpenTools` 设置，默认关闭）；文件夹窗口 = `meta.dir: true` 的 editor tab（[设计文档](plans/2026-08-23-agent-open-tools-design.md)）。文件夹窗口的 `path` 必须是**平台原生绝对路径**（`resolveNativeSidebarPath`）：`FileTree` 按请求的根路径缓存层级，host 返回的是 `path.resolve` 后的绝对路径，相对路径或混合斜杠会让树永远停在「加载中」
-- **`tests/core/service.spec.ts`** / **`tests/core/builtins.spec.ts`**：注册表生命周期 / 匹配算法 / dedupe / createTab / 启用态 gating；内置清单断言（6 tab + 3 viewer + 声明式元数据，并显式断言 image / pdf / binary-download **不在**内置清单里、但作为公开契约仍可被第三方注册）
+- **`tests/core/service.spec.ts`** / **`tests/core/builtins.spec.ts`**：注册表生命周期 / 匹配算法 / dedupe / createTab / 启用态 gating；内置清单断言（7 tab + 6 viewer + 声明式元数据，并显式断言 pdf / binary-download **不在**内置清单里、但作为公开契约仍可被第三方注册）
 - **`src/host/fs/fs-watch.ts`** / **`src/client/explorer/use-dir-watch.ts`**：文件树实时刷新（按展开目录 watch，150ms 去抖、每连接 64 个句柄上限；`tests/files/fs-watch.spec.ts` 守护）
 - **`docs/plans/`**：逐特性设计文档（含实施偏差记录，以现状为准）；入口如 `2026-08-11-service-registry-design.md` / `2026-08-11-declarative-sidebar-settings-design.md`
 
@@ -1664,4 +1732,3 @@ better-sidebar 的内置 tab 和 viewer 就是参考实现（"吃狗粮"），�
 通过 `ctx.betterSidebar` 的三方插件 [dsh-sidebar-qa](https://github.com/ChenRuoT/dsh-sidebar-qa) —— 基于 better-sidebar 的划选提问：对话划选 → 右侧面板提问 → 同工作区独立追问会话（❓追问·主题）；快速无思考模型压缩主对话上下文后与引文一起注入，不打断主对话；追问可嵌套、可继续、可归档。
 
 更多插件接入后欢迎在此登记（一句话 + 链接）。
-

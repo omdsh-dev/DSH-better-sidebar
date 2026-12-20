@@ -1,3 +1,5 @@
+import type { Locator, Page, TestInfo } from '@playwright/test'
+import type { WorkflowRunView } from '../../src/shared/workflow-runs.ts'
 /**
  * Acceptance against the officially installed candidate, never a component mock.
  * A private local repository supplies Files/editor/Git; Tasks shows its real root
@@ -9,60 +11,86 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host'
-import type { WorkflowRunView } from '../../src/shared/workflow-runs'
-import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, setTheme } from './ui-helpers'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage } from './host.ts'
+import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, setTheme } from './ui-helpers.ts'
 
 async function openGuide(page: Page, kind: string): Promise<void> {
   const panel = page.locator('[data-sidebar-right-panel]:visible')
-  if (await panel.locator('[data-sidebar-right-guide]').count() === 0) await panel.locator('[data-dockkit-add-tab]').first().click()
-  await panel.locator('[data-sidebar-right-guide-entry="' + kind + '"]').click()
+  if (await panel.locator('[data-sidebar-right-guide]').count() === 0)
+    await panel.locator('[data-dockkit-add-tab]').first().click()
+  await panel.locator(`[data-sidebar-right-guide-entry="${kind}"]`).click()
 }
 
 async function controlStyle(control: Locator) {
-  return control.evaluate(node => {
+  return control.evaluate((node) => {
     const s = getComputedStyle(node)
-    return { fontSize: s.fontSize, lineHeight: s.lineHeight, minHeight: s.minHeight,
-      borderWidth: s.borderWidth, borderStyle: s.borderStyle, borderRadius: s.borderRadius,
-      boxShadow: s.boxShadow, backgroundImage: s.backgroundImage, padding: s.padding,
-      color: s.color, backgroundColor: s.backgroundColor }
+    return {
+      fontSize: s.fontSize,
+      lineHeight: s.lineHeight,
+      minHeight: s.minHeight,
+      borderWidth: s.borderWidth,
+      borderStyle: s.borderStyle,
+      borderRadius: s.borderRadius,
+      boxShadow: s.boxShadow,
+      backgroundImage: s.backgroundImage,
+      padding: s.padding,
+      color: s.color,
+      backgroundColor: s.backgroundColor,
+    }
   })
 }
 
 async function screenshotMatrix(page: Page, surface: Locator, name: string, info: TestInfo): Promise<void> {
   const layouts: unknown[] = []
   const recordLayout = async (theme: 'light' | 'dark'): Promise<void> => {
-    layouts.push({ theme, viewport: page.viewportSize(), surface: await surface.evaluate(node => {
-      const rect = node.getBoundingClientRect()
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height,
-        clientWidth: node.clientWidth, scrollWidth: node.scrollWidth }
-    }) })
+    layouts.push({
+      theme,
+      viewport: page.viewportSize(),
+      surface: await surface.evaluate((node) => {
+        const rect = node.getBoundingClientRect()
+        return {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+          clientWidth: node.clientWidth,
+          scrollWidth: node.scrollWidth,
+        }
+      }),
+    })
   }
   try {
-  for (const theme of ['light', 'dark'] as const) {
-    await setTheme(page, theme)
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(page, theme)
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await recordLayout(theme)
+      await expectNoOverflow(surface)
+      await surface.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(`${name}-${theme}.png`),
+      })
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(page, theme)
+      await recordLayout(theme)
+      await expectNoOverflow(surface)
+      const box = (await surface.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(-1)
+      expect(box.x + box.width).toBeLessThanOrEqual(391)
+      await surface.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(`${name}-${theme}-390.png`),
+      })
+    }
     await page.setViewportSize({ width: 1440, height: 900 })
-    await recordLayout(theme)
-    await expectNoOverflow(surface)
-    await surface.screenshot({ animations: 'disabled', path: info.outputPath(name + '-' + theme + '.png') })
+    await setTheme(page, 'light')
   }
-  await page.setViewportSize({ width: 390, height: 844 })
-  for (const theme of ['light', 'dark'] as const) {
-    await setTheme(page, theme)
-    await recordLayout(theme)
-    await expectNoOverflow(surface)
-    const box = (await surface.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(-1)
-    expect(box.x + box.width).toBeLessThanOrEqual(391)
-    await surface.screenshot({ animations: 'disabled', path: info.outputPath(name + '-' + theme + '-390.png') })
-  }
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await setTheme(page, 'light')
-  } finally {
-    const path = info.outputPath(name + '-layout.json')
+  finally {
+    const path = info.outputPath(`${name}-layout.json`)
     writeFileSync(path, JSON.stringify(layouts, null, 2))
-    await info.attach(name + '-layout.json', { path, contentType: 'application/json' })
+    await info.attach(`${name}-layout.json`, { path, contentType: 'application/json' })
   }
 }
 
@@ -71,17 +99,23 @@ async function keyboardFocus(page: Page, control: Locator): Promise<void> {
   await page.keyboard.press('Tab')
   await page.keyboard.press('Shift+Tab')
   await expect(control).toBeFocused()
-  const focus = await control.evaluate(node => ({ visible: node.matches(':focus-visible'), width: getComputedStyle(node).outlineWidth, style: getComputedStyle(node).outlineStyle }))
+  const focus = await control.evaluate(node => ({
+    visible: node.matches(':focus-visible'),
+    width: getComputedStyle(node).outlineWidth,
+    style: getComputedStyle(node).outlineStyle,
+  }))
   expect(focus.visible).toBe(true)
   expect(Number.parseFloat(focus.width)).toBeGreaterThanOrEqual(1)
   expect(focus.style).toBe('solid')
 }
 
-
 for (const touch of [false, true]) {
-  test('all main surfaces share controls and fit themes and mobile' + (touch ? ' with touch' : ''), async ({ browser }, info) => {
+  test(`all main surfaces share controls and fit themes and mobile${touch ? ' with touch' : ''}`, async ({ browser }, info) => {
     test.setTimeout(240_000)
-    const context = await browser.newContext({ hasTouch: touch, viewport: { width: 1440, height: 900 } })
+    const context = await browser.newContext({
+      hasTouch: touch,
+      viewport: { width: 1440, height: 900 },
+    })
     const page = await context.newPage()
     page.setDefaultTimeout(15_000)
     const api = await createHostApi()
@@ -101,7 +135,11 @@ for (const touch of [false, true]) {
     git('commit', '-m', 'Acceptance baseline')
     git('branch', 'review')
     writeFileSync(join(root, 'sample.ts'), 'export const value = 2\n')
-    const before = { head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }
+    const before = {
+      head: git('rev-parse', 'HEAD'),
+      refs: git('show-ref'),
+      status: git('status', '--porcelain'),
+    }
     const metrics: Record<string, unknown> = { touch }
     try {
       const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: root })
@@ -118,13 +156,18 @@ for (const touch of [false, true]) {
       const row = panel.locator('[role="button"][title$="acceptance.md"]:visible')
       await expect(row).toBeVisible()
       await screenshotMatrix(page, files, 'files', info)
-      await row.click({ position: { x: 8, y: 8 } })
+      await row.click({
+        position: { x: 8, y: 8 },
+      })
       const editor = panel.locator('[data-sidebar-surface="editor"]:visible')
-      const modes = editor.getByRole('tablist', { name: 'Preview / Edit', exact: true })
+      const modes = editor.getByRole('tablist', { name: 'Preview / Live / Edit', exact: true })
       const previewTab = modes.getByRole('tab', { name: 'Preview', exact: true })
+      const liveTab = modes.getByRole('tab', { name: 'Live', exact: true })
       const editTab = modes.getByRole('tab', { name: 'Edit', exact: true })
       await expect(editor.getByRole('heading', { name: 'Browser acceptance', exact: true })).toBeVisible()
       await keyboardFocus(page, previewTab)
+      await page.keyboard.press('ArrowRight')
+      await expect(liveTab).toBeFocused()
       await page.keyboard.press('ArrowRight')
       await expect(editTab).toBeFocused()
       await expect(editTab).toHaveAttribute('aria-selected', 'true')
@@ -135,11 +178,18 @@ for (const touch of [false, true]) {
       await expect(previewTab).toBeFocused()
       await screenshotMatrix(page, editor, 'markdown-preview', info)
       metrics.editorTab = await controlStyle(previewTab)
-      for (const [filename, name] of [['sample.ts', 'code-editor'], ['acceptance.html', 'html-preview']] as const) {
+      for (const [filename, name] of [
+        ['sample.ts', 'code-editor'],
+        ['acceptance.html', 'html-preview'],
+      ] as const) {
         await openGuide(page, 'files')
-        await panel.locator('[role="button"][title$="' + filename + '"]:visible').click({ position: { x: 8, y: 8 } })
+        await panel.locator(`[role="button"][title$="${filename}"]:visible`).click({
+          position: { x: 8, y: 8 },
+        })
         await expect(editor).toBeVisible()
-        await expect(editor.locator(filename.endsWith('.html') ? 'iframe' : '.cm-editor')).toBeVisible()
+        await expect(editor.locator(filename.endsWith('.html')
+          ? 'iframe'
+          : '.cm-editor')).toBeVisible()
         await screenshotMatrix(page, editor, name, info)
       }
 
@@ -186,10 +236,16 @@ for (const touch of [false, true]) {
 
       // Hold a real user action at its response boundary, without calling a model.
       let release!: () => void
-      const gate = new Promise<void>(resolve => { release = resolve })
-      await page.route('**/sidebar/api/git.suggest-message', async route => {
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      await page.route('**/sidebar/api/git.suggest-message', async (route) => {
         await gate
-        await route.fulfill({ status: 500, json: { ok: false, error: { code: 'request-failed', message: 'Acceptance fixture: model unavailable' } } })
+        await route.fulfill({
+          status: 500,
+          json: {
+            ok: false,
+            error: { code: 'request-failed', message: 'Acceptance fixture: model unavailable' },
+          },
+        })
       })
       const generate = gitRoot.getByRole('button', { name: /^Generate commit message/ })
       await generate.click()
@@ -197,38 +253,84 @@ for (const touch of [false, true]) {
       await expect(generate).toBeDisabled()
       await expect(gitRoot.locator('[data-message-box] textarea')).toHaveAttribute('aria-busy', 'true')
       await expect(gitRoot.getByRole('status').filter({ hasText: 'Generating commit message…' })).toBeVisible()
-      await gitRoot.screenshot({ path: info.outputPath('git-busy.png') })
+      await gitRoot.screenshot({
+        path: info.outputPath('git-busy.png'),
+      })
       release()
       await expect(gitRoot.getByRole('alert')).toContainText('Acceptance fixture: model unavailable')
-      await gitRoot.screenshot({ path: info.outputPath('git-error.png') })
+      await gitRoot.screenshot({
+        path: info.outputPath('git-error.png'),
+      })
       await expect(generate).toBeEnabled()
       await page.unroute('**/sidebar/api/git.suggest-message')
 
       // A completed readonly DTO drives the actual Tasks graph/tree without
       // starting subagents or asking a model. The normal keyless session is empty.
       let workflowReads = 0
-      await page.route('**/sidebar/api/workflows.list', async route => {
+      await page.route('**/sidebar/api/workflows.list', async (route) => {
         const { rootSessionId } = route.request().postDataJSON() as { rootSessionId: string }
-        const run: WorkflowRunView = { runId: 'uiux-review', name: 'Local UI review',
-          originSessionId: rootSessionId, status: 'completed', stopReason: 'completed',
-          startedSeq: 1, startedAt: 1_793_894_400_000, finishedAt: 1_793_894_410_000,
-          phases: [{ title: 'Review', members: [
-            { seq: 1, label: 'Inspect controls', childId: 'uiux-controls', outcome: 'completed' },
-            { seq: 2, label: 'Check keyboard access', childId: 'uiux-keyboard', outcome: 'failed' },
-          ] }] }
+        const run: WorkflowRunView = {
+          runId: 'uiux-review',
+          name: 'Local UI review',
+          originSessionId: rootSessionId,
+          status: 'completed',
+          stopReason: 'completed',
+          startedSeq: 1,
+          startedAt: 1_793_894_400_000,
+          finishedAt: 1_793_894_410_000,
+          phases: [
+            {
+              title: 'Review',
+              members: [
+                {
+                  seq: 1,
+                  label: 'Inspect controls',
+                  childId: 'uiux-controls',
+                  outcome: 'completed',
+                },
+                {
+                  seq: 2,
+                  label: 'Check keyboard access',
+                  childId: 'uiux-keyboard',
+                  outcome: 'failed',
+                },
+              ],
+            },
+          ],
+        }
         workflowReads += 1
-        await route.fulfill({ json: { ok: true, value: { runs: [run] } } })
+        await route.fulfill({
+          json: {
+            ok: true,
+            value: {
+              runs: [run],
+            },
+          },
+        })
       })
       await openGuide(page, 'subagent')
       const tasks = panel.locator('[data-sidebar-surface="tasks"]:visible')
       await expect(tasks).toBeVisible()
       const graphSwitch = tasks.getByRole('button', { name: 'Switch to the workflow graph', exact: true })
-      if (await graphSwitch.isVisible()) await graphSwitch.click()
+      if (await graphSwitch.isVisible())
+        await graphSwitch.click()
       await expect(tasks.getByRole('group', { name: 'Workflow graph', exact: true })).toBeVisible()
       await screenshotMatrix(page, tasks, 'tasks-graph', info)
       await tasks.getByRole('button', { name: 'Switch to the tree', exact: true }).click()
       await expect(tasks.locator('[data-tasks-row]').first()).toBeVisible()
       await screenshotMatrix(page, tasks, 'tasks-tree', info)
+      // Measure the two text lines, not the full row height: running tasks
+      // can have additional activity lines, and touch controls may be taller.
+      const workflow = tasks.locator('[data-tree-node="run:uiux-review"]')
+      const spacing = await workflow.getByText('Local UI review', { exact: true }).evaluate((title) => {
+        const row = title.closest('[data-tasks-row]')!.getBoundingClientRect()
+        const label = title.getBoundingClientRect()
+        const status = title.nextElementSibling!.getBoundingClientRect()
+        return { above: label.top - row.top, between: status.top - label.bottom, below: row.bottom - status.bottom }
+      })
+      expect(spacing.above).toBeGreaterThanOrEqual(3)
+      expect(spacing.between).toBeGreaterThanOrEqual(2)
+      expect(spacing.below).toBeGreaterThanOrEqual(3)
       expect(workflowReads).toBeGreaterThan(0)
       metrics.workflowFixtureReads = workflowReads
 
@@ -249,7 +351,7 @@ for (const touch of [false, true]) {
       await expect(sourceNavigation).toBeVisible({ timeout: 30_000 })
       // Exercise the compact menu in a narrow column regardless of the
       // native panel's starting width.
-      await clues.evaluate(node => { node.style.maxWidth = '390px' })
+      await clues.evaluate((node) => { node.style.maxWidth = '390px' })
       const sourceSelect = sourceNavigation.getByRole('button', { name: 'Source', exact: true })
       await expect(sourceSelect).toBeVisible()
       // The host remembers the last source. This fixture uses acceptance.md.
@@ -263,59 +365,88 @@ for (const touch of [false, true]) {
       await expect(page.getByRole('menu')).toHaveCount(0)
       await expect(sourceSelect).toBeFocused()
       await expect(sourceNavigation).toHaveAttribute('data-clue-active-source', 'builtin.files')
-      await clues.evaluate(node => { node.style.maxWidth = '' })
-      const resourceRow = clues.locator('[data-clue-browser-state="page"] li').filter({ has: page.getByRole('button', { name: 'acceptance.md', exact: true }) }).first()
+      await clues.evaluate((node) => { node.style.maxWidth = '' })
+      const resourceRow = clues.locator('[data-clue-browser-state="page"] li').filter({
+        has: page.getByRole('button', { name: 'acceptance.md', exact: true }),
+      }).first()
       await expect(resourceRow).toBeVisible()
       // The actual context handler receives four viewport corners; placement may
       // flip but every menu item must remain visible and hit-testable.
       for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 844 })
-      for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-        await page.emulateMedia({ reducedMotion })
-        const viewport = page.viewportSize()!
-        for (const [corner, x, y] of [['tl', 1, 1], ['tr', viewport.width - 1, 1], ['bl', 1, viewport.height - 1], ['br', viewport.width - 1, viewport.height - 1]] as const) {
-          await resourceRow.evaluate(node => {
-            node.addEventListener('contextmenu', event => {
-              const pointer = event as MouseEvent
+        await page.setViewportSize({ width, height: 844 })
+        for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+          await page.emulateMedia({ reducedMotion })
+          const viewport = page.viewportSize()!
+          for (const [corner, x, y] of [
+            ['tl', 1, 1],
+            ['tr', viewport.width - 1, 1],
+            ['bl', 1, viewport.height - 1],
+            ['br', viewport.width - 1, viewport.height - 1],
+          ] as const) {
+            await resourceRow.evaluate((node) => {
+              node.addEventListener('contextmenu', (event) => {
+                const pointer = event as MouseEvent
               ;(node as HTMLElement).dataset.e2eMenuPoint = JSON.stringify({ constructor: event.constructor.name, x: pointer.clientX, y: pointer.clientY })
-            }, { once: true })
-          })
-          // contextmenu needs MouseEvent coordinates; Playwright's generic
-          // dispatchEvent constructor does not provide clientX/clientY here.
-          await resourceRow.evaluate((node, point) => {
-            node.dispatchEvent(new MouseEvent('contextmenu', { button: 2, clientX: point.x, clientY: point.y, bubbles: true, cancelable: true }))
-          }, { x, y })
-          const menu = page.getByRole('menu')
-          await expect(menu).toBeVisible()
-          const bounds = (await menu.boundingBox())!
-          metrics[width + '-' + reducedMotion + '-' + corner] = { requested: { x, y },
-            event: JSON.parse((await resourceRow.getAttribute('data-e2e-menu-point'))!), bounds,
-            placement: await menu.evaluate(node => {
-              const chain = []
-              for (let current: Element | null = node; current !== null && chain.length < 4; current = current.parentElement) {
-                const style = getComputedStyle(current)
-                chain.push({ className: current.className, position: style.position, left: style.left, top: style.top, transform: style.transform })
-              }
-              return chain
-            }), style: await controlStyle(menu) }
-          expect(bounds.x).toBeGreaterThanOrEqual(0)
-          expect(bounds.y).toBeGreaterThanOrEqual(0)
-          expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
-          expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height)
-          await expect.poll(async () => {
-            const placed = (await menu.boundingBox())!
-            const horizontalGap = corner.endsWith('r') ? viewport.width - placed.x - placed.width : placed.x
-            const verticalGap = corner.startsWith('b') ? viewport.height - placed.y - placed.height : placed.y
-            return Math.max(horizontalGap, verticalGap)
-          }, { message: 'the menu must remain anchored near the requested ' + corner + ' corner' }).toBeLessThanOrEqual(24)
-          for (const item of await menu.getByRole('menuitem').all()) {
-            expect(await item.evaluate(node => { const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })).toBe(true)
+              }, { once: true })
+            })
+            // contextmenu needs MouseEvent coordinates; Playwright's generic
+            // dispatchEvent constructor does not provide clientX/clientY here.
+            await resourceRow.evaluate((node, point) => {
+              node.dispatchEvent(new MouseEvent('contextmenu', {
+                button: 2,
+                clientX: point.x,
+                clientY: point.y,
+                bubbles: true,
+                cancelable: true,
+              }))
+            }, { x, y })
+            const menu = page.getByRole('menu')
+            await expect(menu).toBeVisible()
+            const bounds = (await menu.boundingBox())!
+            metrics[`${width}-${reducedMotion}-${corner}`] = {
+              requested: { x, y },
+              event: JSON.parse((await resourceRow.getAttribute('data-e2e-menu-point'))!),
+              bounds,
+              placement: await menu.evaluate((node) => {
+                const chain = []
+                for (let current: Element | null = node; current !== null && chain.length < 4; current = current.parentElement) {
+                  const style = getComputedStyle(current)
+                  chain.push({
+                    className: current.className,
+                    position: style.position,
+                    left: style.left,
+                    top: style.top,
+                    transform: style.transform,
+                  })
+                }
+                return chain
+              }),
+              style: await controlStyle(menu),
+            }
+            expect(bounds.x).toBeGreaterThanOrEqual(0)
+            expect(bounds.y).toBeGreaterThanOrEqual(0)
+            expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
+            expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height)
+            await expect.poll(async () => {
+              const placed = (await menu.boundingBox())!
+              const horizontalGap = corner.endsWith('r')
+                ? viewport.width - placed.x - placed.width
+                : placed.x
+              const verticalGap = corner.startsWith('b')
+                ? viewport.height - placed.y - placed.height
+                : placed.y
+              return Math.max(horizontalGap, verticalGap)
+            }, { message: `the menu must remain anchored near the requested ${corner} corner` }).toBeLessThanOrEqual(24)
+            for (const item of await menu.getByRole('menuitem').all()) {
+              expect(await item.evaluate((node) => { const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })).toBe(true)
+            }
+            await page.screenshot({
+              path: info.outputPath(`menu-${width}-${reducedMotion}-${corner}.png`),
+            })
+            await page.keyboard.press('Escape')
+            await expect(menu).toHaveCount(0)
           }
-          await page.screenshot({ path: info.outputPath('menu-' + width + '-' + reducedMotion + '-' + corner + '.png') })
-          await page.keyboard.press('Escape')
-          await expect(menu).toHaveCount(0)
         }
-      }
       }
       await page.setViewportSize({ width: 1440, height: 900 })
       await resourceRow.getByRole('button', { name: 'acceptance.md', exact: true }).click()
@@ -334,7 +465,8 @@ for (const touch of [false, true]) {
       if (await sourceSettingsRail.count() > 0) {
         await expect(sourceSettingsRail).toHaveCount(7)
         await expect(sourceSettingsTabs.getByRole('tab', { name: 'Clue sources', exact: true })).toHaveAttribute('aria-selected', 'true')
-      } else {
+      }
+      else {
         // A narrow settings window replaces the rail with one group select.
         const groupSelect = sourceSettings.getByRole('button', { name: 'Settings groups', exact: true })
         await expect(groupSelect).toBeVisible()
@@ -356,29 +488,54 @@ for (const touch of [false, true]) {
         await expect(settingsRail).toHaveCount(7)
         const firstSettingsTab = settingsTabs.getByRole('tab', { name: 'General', exact: true })
         metrics.settingsTab = await controlStyle(firstSettingsTab)
-        for (const group of ['General', 'Tabs', 'Start page', 'Selection actions', 'File viewers', 'Clue sources', 'Appearance']) {
+        for (const group of [
+          'General',
+          'Tabs',
+          'Start page',
+          'Selection actions',
+          'File viewers',
+          'Clue sources',
+          'Appearance',
+        ]) {
           const groupTab = settingsTabs.getByRole('tab', { name: group, exact: true })
           await groupTab.click()
           await expect(groupTab).toHaveAttribute('aria-selected', 'true')
           await expect(settings.locator('select')).toHaveCount(0)
-          if (group === 'Clue sources') await settings.locator('[data-clue-advanced] > summary').click()
-          await screenshotMatrix(page, settings, 'settings-' + group.toLowerCase().replaceAll(' ', '-'), info)
+          if (group === 'Clue sources')
+            await settings.locator('[data-clue-advanced] > summary').click()
+          await screenshotMatrix(page, settings, `settings-${group.toLowerCase().replaceAll(' ', '-')}`, info)
         }
-      } else {
+      }
+      else {
         // Narrow form: one select at the top of the same continuous rows.
         const groupSelect = settings.getByRole('button', { name: 'Settings groups', exact: true })
         await expect(groupSelect).toBeVisible()
         metrics.settingsTab = await controlStyle(groupSelect)
-        for (const group of ['General', 'Tabs', 'Start page', 'Selection actions', 'File viewers', 'Clue sources', 'Appearance']) {
+        for (const group of [
+          'General',
+          'Tabs',
+          'Start page',
+          'Selection actions',
+          'File viewers',
+          'Clue sources',
+          'Appearance',
+        ]) {
           await groupSelect.click()
           await page.getByRole('menuitem', { name: group, exact: true }).click()
           await expect(groupSelect).toContainText(group)
           await expect(settings.locator('select')).toHaveCount(0)
-          if (group === 'Clue sources') await settings.locator('[data-clue-advanced] > summary').click()
-          await screenshotMatrix(page, settings, 'settings-' + group.toLowerCase().replaceAll(' ', '-'), info)
+          if (group === 'Clue sources')
+            await settings.locator('[data-clue-advanced] > summary').click()
+          await screenshotMatrix(page, settings, `settings-${group.toLowerCase().replaceAll(' ', '-')}`, info)
         }
       }
-      expect(metrics.gitSelect).toMatchObject({ minHeight: touch ? '44px' : '22px', borderWidth: '1px', borderStyle: 'solid', boxShadow: 'none', backgroundImage: 'none' })
+      expect(metrics.gitSelect).toMatchObject({
+        minHeight: touch ? '44px' : '22px',
+        borderWidth: '1px',
+        borderStyle: 'solid',
+        boxShadow: 'none',
+        backgroundImage: 'none',
+      })
       // The plugin's own tab strips share ONE control; the changes lens's Git /
       // session switch is upstream's conversation-page underline strip (#1236)
       // and deliberately keeps its own shape, so it is held to the invariants
@@ -386,16 +543,25 @@ for (const touch of [false, true]) {
       const tabStyles = [metrics.editorTab, metrics.windowTab]
       for (const style of tabStyles) {
         expect(style).toEqual(tabStyles[0])
-        expect(style).toMatchObject({ minHeight: touch ? '44px' : '26px', boxShadow: 'none', backgroundImage: 'none' })
+        expect(style).toMatchObject({
+          minHeight: touch ? '44px' : '26px',
+          boxShadow: 'none',
+          backgroundImage: 'none',
+        })
       }
       expect(metrics.gitTab).toMatchObject({ boxShadow: 'none', backgroundImage: 'none' })
       for (const style of [metrics.cluesTab, metrics.settingsTab]) {
         expect(Number.parseFloat((style as { minHeight: string }).minHeight)).toBeGreaterThanOrEqual(touch ? 44 : 26)
         expect(style).toMatchObject({ boxShadow: 'none', backgroundImage: 'none' })
       }
-      expect({ head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }).toEqual(before)
+      expect({
+        head: git('rev-parse', 'HEAD'),
+        refs: git('show-ref'),
+        status: git('status', '--porcelain'),
+      }).toEqual(before)
       expect(errors).toEqual([])
-    } finally {
+    }
+    finally {
       const measurements = info.outputPath('computed-controls.json')
       writeFileSync(measurements, JSON.stringify(metrics, null, 2))
       await info.attach('computed-controls.json', { path: measurements, contentType: 'application/json' })

@@ -14,7 +14,9 @@
  * (no jsdom global) keep Node's accessor untouched.
  */
 const jsdomWindow = (globalThis as { jsdom?: { window?: Window } }).jsdom?.window
-const storage = jsdomWindow?.localStorage ?? (typeof window === 'undefined' ? undefined : window.localStorage)
+const storage = jsdomWindow?.localStorage ?? (typeof window === 'undefined'
+  ? undefined
+  : window.localStorage)
 if (storage !== undefined) {
   Object.defineProperty(globalThis, 'localStorage', {
     value: storage,

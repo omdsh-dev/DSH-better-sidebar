@@ -1,3 +1,4 @@
+import type { Range } from '@codemirror/state'
 /**
  * The landing flash: when a navigation lands the editor on a source range
  * (a quote chip's lines), those lines wash in the theme's hover-accent color
@@ -9,7 +10,7 @@
  * decoration class must be a literal name, so the rule lives outside the CSS
  * module and is injected once per document on the first flash.
  */
-import { StateEffect, StateField, type Range } from '@codemirror/state'
+import { StateEffect, StateField } from '@codemirror/state'
 import { Decoration, EditorView } from '@codemirror/view'
 
 /** The injected stylesheet's element id (one per document). */
@@ -28,8 +29,10 @@ export const QUOTE_FLASH_MS = 2400
  * motion reader gets a static tint (the flash still clears on its timer).
  */
 export function ensureQuoteFlashStyle(): void {
-  if (typeof document === 'undefined') return
-  if (document.getElementById(QUOTE_FLASH_STYLE_ID) !== null) return
+  if (typeof document === 'undefined')
+    return
+  if (document.getElementById(QUOTE_FLASH_STYLE_ID) !== null)
+    return
   // One token-derived tint at three strengths: the resting wash, the flash
   // frame, and the reduced-motion static tint.
   const tint = (percent: number): string =>
@@ -59,31 +62,41 @@ export function clampQuoteRange(
   docLines: number,
   line: number,
   lineEnd: number | undefined,
-): { first: number; last: number } | undefined {
-  if (!(line >= 1) || line > docLines) return undefined
-  return { first: line, last: Math.min(Math.max(lineEnd ?? line, line), docLines) }
+): { first: number, last: number } | undefined {
+  if (!(line >= 1) || line > docLines)
+    return undefined
+  return {
+    first: line,
+    last: Math.min(Math.max(lineEnd ?? line, line), docLines),
+  }
 }
 
 /** The flash a viewer owes: a doc range, or `undefined` to clear. */
-export const quoteFlashEffect = StateEffect.define<{ from: number; to: number } | undefined>()
+export const quoteFlashEffect = StateEffect.define<{ from: number, to: number } | undefined>()
 
 /** The flash's live range, mapped through document edits between flashes. */
-export const quoteFlashField = StateField.define<{ from: number; to: number } | null>({
+export const quoteFlashField = StateField.define<{ from: number, to: number } | null>({
   create: () => null,
   update(value, tr) {
-    let next: { from: number; to: number } | null = value
+    let next: { from: number, to: number } | null = value
     for (const effect of tr.effects) {
-      if (effect.is(quoteFlashEffect)) next = effect.value ?? null
+      if (effect.is(quoteFlashEffect))
+        next = effect.value ?? null
     }
-    if (next === null) return null
-    return { from: tr.changes.mapPos(next.from, -1), to: tr.changes.mapPos(next.to, 1) }
+    if (next === null)
+      return null
+    return {
+      from: tr.changes.mapPos(next.from, -1),
+      to: tr.changes.mapPos(next.to, 1),
+    }
   },
 })
 
 /** Renders the flash as one line decoration per line of the range. */
 export const quoteFlashHighlight = EditorView.decorations.compute([quoteFlashField], (state) => {
   const range = state.field(quoteFlashField)
-  if (range === null) return Decoration.none
+  if (range === null)
+    return Decoration.none
   const marks: Range<Decoration>[] = []
   const first = state.doc.lineAt(range.from).number
   const last = state.doc.lineAt(range.to).number
@@ -107,7 +120,8 @@ export function flashQuoteLines(
   lineEnd: number | undefined,
 ): ReturnType<typeof setTimeout> | undefined {
   const range = clampQuoteRange(view.state.doc.lines, line, lineEnd)
-  if (range === undefined) return undefined
+  if (range === undefined)
+    return undefined
   ensureQuoteFlashStyle()
   const doc = view.state.doc
   view.dispatch({
@@ -117,9 +131,13 @@ export function flashQuoteLines(
     // The view may be gone by the time the timer fires (chunk unload, file
     // switch); an idle clear on a destroyed view throws, so guard on it.
     try {
-      if (viewDestroyed(view)) return
-      view.dispatch({ effects: quoteFlashEffect.of(undefined) })
-    } catch {
+      if (viewDestroyed(view))
+        return
+      view.dispatch({
+        effects: quoteFlashEffect.of(undefined),
+      })
+    }
+    catch {
       // Nothing to clear.
     }
   }, QUOTE_FLASH_MS)

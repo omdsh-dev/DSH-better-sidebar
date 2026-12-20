@@ -18,8 +18,8 @@
  */
 import { homedir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
-import { requireAbsolute } from './fs-tree.ts'
 import { resolveSessionPath } from '../session-path.ts'
+import { requireAbsolute } from './fs-tree.ts'
 
 /**
  * The single resolution primitive: session-relative targets resolve under the
@@ -36,6 +36,8 @@ export function resolveTarget(cwd: string, target: string): string {
   // 'pastes/x.txt')` keeps `pastes/x.txt` in the tab). Join them onto the
   // session cwd before the absolute check so every entry point (fs.read /
   // write / rename / remove / upload, media, html) shares ONE contract.
-  const joined = isAbsolute(homeExpanded) ? homeExpanded : join(cwd, homeExpanded)
+  const joined = isAbsolute(homeExpanded)
+    ? homeExpanded
+    : join(cwd, homeExpanded)
   return requireAbsolute(resolveSessionPath(cwd, joined))
 }

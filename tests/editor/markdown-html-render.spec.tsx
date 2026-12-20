@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { MarkdownHtmlMedia } from '../../src/client/editor/markdown-html.tsx'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * MarkdownDocument spec: the split-document renderer — sanitized HTML leaves
  * (denylist + anchor hardening + local media rewrite), `<details>` nesting of
@@ -7,16 +12,14 @@
  * tests/mermaid-markdown.spec.tsx).
  */
 // @vitest-environment jsdom
-import { describe, expect, it, beforeEach } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { MarkdownDocument, type MarkdownHtmlMedia } from '../../src/client/editor/MarkdownHtml.tsx'
-import { analyzeMarkdownHtml } from '../../src/client/editor/markdown-html.ts'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { analyzeMarkdownHtml } from '../../src/client/editor/markdown-html-parser.ts'
+import { MarkdownDocument } from '../../src/client/editor/markdown-html.tsx'
 import { createMarkdownPathImages } from '../../src/client/editor/markdown-images.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const media: MarkdownHtmlMedia = {
@@ -31,7 +34,11 @@ const desktopMedia: MarkdownHtmlMedia = {
   baseUrl: 'dsh-app://app/',
 }
 const codeLabels = {
-  copyLabel: 'Copy', copiedLabel: 'Copied', codeLabel: 'Code block', wrapLabel: 'Wrap lines', unwrapLabel: 'Do not wrap lines',
+  copyLabel: 'Copy',
+  copiedLabel: 'Copied',
+  codeLabel: 'Code block',
+  wrapLabel: 'Wrap lines',
+  unwrapLabel: 'Do not wrap lines',
 }
 
 /**
@@ -43,7 +50,7 @@ const codeLabels = {
 async function renderDocument(
   text: string,
   renderMedia: MarkdownHtmlMedia = media,
-): Promise<{ container: HTMLElement; root: Root }> {
+): Promise<{ container: HTMLElement, root: Root }> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -72,7 +79,7 @@ beforeEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('MarkdownDocument (HTML leaves)', () => {
+describe('markdownDocument (HTML leaves)', () => {
   it('renders a balanced HTML block as sanitized DOM, not literal text', async () => {
     const { container, root } = await renderDocument([
       '# Title',
@@ -131,7 +138,7 @@ describe('MarkdownDocument (HTML leaves)', () => {
   })
 })
 
-describe('MarkdownDocument (nesting + markdown runs)', () => {
+describe('markdownDocument (nesting + markdown runs)', () => {
   it('nests markdown runs inside an unclosed <details> element', async () => {
     const { container, root } = await renderDocument([
       '<details>',
@@ -178,8 +185,10 @@ describe('MarkdownDocument (nesting + markdown runs)', () => {
     // The leaf wrapper must not sit between the details and its summary.
     expect(details?.firstElementChild?.tagName).toBe('SUMMARY')
     expect(details?.querySelector('[data-dsh-html-segment]'), 'no leaf wrapper around the summary').toBeNull()
-    const paragraph = [...(details?.querySelectorAll('p') ?? [])]
-      .find((node) => node.textContent?.includes('The bundle is a static patch document.'))
+    const paragraph = [
+      ...(details?.querySelectorAll('p') ?? []),
+    ]
+      .find(node => node.textContent?.includes('The bundle is a static patch document.'))
     expect(paragraph, 'the following markdown run must stay inside the details').not.toBeUndefined()
     expect(details?.textContent).not.toContain('outside the fold')
     await unmount(root)
@@ -253,14 +262,16 @@ describe('MarkdownDocument (nesting + markdown runs)', () => {
   })
 })
 
-describe('MarkdownDocument (inline pass)', () => {
+describe('markdownDocument (inline pass)', () => {
   it('turns tag text in table cells back into elements', async () => {
     const { container, root } = await renderDocument([
       '| feature | notes |',
       '|---|---|',
       '| alpha | line one<br/>line two |',
     ].join('\n'))
-    const cell = [...container.querySelectorAll('td')].find((td) => td.textContent?.includes('line one'))
+    const cell = [
+      ...container.querySelectorAll('td'),
+    ].find(td => td.textContent?.includes('line one'))
     expect(cell?.querySelector('[data-html-inline] br'), 'the <br/> must render as a real element').not.toBeNull()
     await unmount(root)
   })
@@ -288,7 +299,7 @@ describe('MarkdownDocument (inline pass)', () => {
   })
 })
 
-describe('MarkdownDocument (isolated close tags)', () => {
+describe('markdownDocument (isolated close tags)', () => {
   // The host renderer emits one text node per raw-HTML token, so a README's
   // `<a id="x"></a>` arrives as two siblings: the open tag (sanitized into a
   // real element) and a lone `</a>` that DOMPurify can only drop. That stray
@@ -361,7 +372,7 @@ describe('MarkdownDocument (isolated close tags)', () => {
   })
 })
 
-describe('MarkdownDocument (local markdown images)', () => {
+describe('markdownDocument (local markdown images)', () => {
   it('renders markdown-syntax local images through the /sidebar/file route', async () => {
     const { container, root } = await renderDocument([
       '# Title',
@@ -372,7 +383,9 @@ describe('MarkdownDocument (local markdown images)', () => {
       '',
       '[logo]: ./logo.png',
     ].join('\n'))
-    const imgs = [...container.querySelectorAll('img')]
+    const imgs = [
+      ...container.querySelectorAll('img'),
+    ]
     expect(imgs.length, 'both local images must render as <img>, not alt fallback').toBe(2)
     expect(imgs[0]?.getAttribute('src')).toBe('http://gui.origin/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fdocs%2Fassets%2Ficon.svg&cwd=%2Fws')
     expect(imgs[0]?.getAttribute('alt')).toBe('icon')
@@ -390,6 +403,33 @@ describe('MarkdownDocument (local markdown images)', () => {
     const img = container.querySelector('img')
     expect(img, 'the markdown-syntax image after an HTML run must render').not.toBeNull()
     expect(img?.getAttribute('src')).toBe('http://gui.origin/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fdocs%2Fimg.png&cwd=%2Fws')
+    await unmount(root)
+  })
+
+  it.each([
+    {
+      label: 'browser behind a reverse proxy',
+      renderMedia: media,
+      expectedMarkdownSrc: 'http://gui.origin/proxy/3080/sidebar/file?sessionId=s1&path=images%2Fexample.png&cwd=%2Fws',
+    },
+    {
+      label: 'desktop shell',
+      renderMedia: desktopMedia,
+      expectedMarkdownSrc: 'dsh-app://app/api/file?path=%2Fws%2Fimages%2Fexample.png',
+    },
+  ])('renders markdown and raw HTML images from a bare document ($label)', async ({ renderMedia, expectedMarkdownSrc }) => {
+    const { container, root } = await renderDocument([
+      '<picture><img src="./images/raw.png" alt="raw"/></picture>',
+      '',
+      '![markdown](./images/example.png)',
+    ].join('\n'), { ...renderMedia, path: 'README.md' })
+    const markdown = container.querySelector('img[alt="markdown"]')
+    expect(markdown, 'the root-document image must render as <img>, not alt fallback').not.toBeNull()
+    // The desktop host appends a freshness counter to its authenticated URL.
+    expect(markdown?.getAttribute('src')?.split('&load=')[0]).toBe(expectedMarkdownSrc)
+    expect(container.querySelector('img[alt="raw"]')?.getAttribute('src')).toBe(
+      `${renderMedia.baseUrl}sidebar/file?sessionId=s1&path=images%2Fraw.png&cwd=%2Fws`,
+    )
     await unmount(root)
   })
 
@@ -441,7 +481,7 @@ describe('MarkdownDocument (local markdown images)', () => {
   })
 })
 
-describe('MarkdownDocument (desktop shell page origin)', () => {
+describe('markdownDocument (desktop shell page origin)', () => {
   // Regression: the desktop shell serves the GUI from `dsh-app://app/` and the
   // Host listens on another origin (`__DSH_TRANSPORT__.streamBaseUrl`). A
   // transport-origin http media URL is therefore a CROSS-SITE subresource, the
@@ -457,7 +497,9 @@ describe('MarkdownDocument (desktop shell page origin)', () => {
       '',
       '[logo]: ./logo.png',
     ].join('\n'), desktopMedia)
-    const imgs = [...container.querySelectorAll('img')]
+    const imgs = [
+      ...container.querySelectorAll('img'),
+    ]
     expect(imgs.length, 'both local images must render as <img>, not alt fallback').toBe(2)
     // The host appends its own freshness counter to /api/file URLs; the path is
     // the contract, the counter is render-time bookkeeping.

@@ -61,7 +61,7 @@ mkdir -p "$DSH_HOME/profiles/web" "$WORKSPACE_DIR"
 say "scratch home: ${DSH_HOME}（DSH_HOME=${DSH_HOME}）"
 
 SERVER_PID=""
-trap e2e_cleanup EXIT
+e2e_install_cleanup_traps
 
 # 步骤 1：引导 scratch profile（三件套 heredoc 及其理由见 e2e-common.sh
 # 的 e2e_write_profile）

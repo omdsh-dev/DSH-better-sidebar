@@ -1,3 +1,4 @@
+import type { JsonValue } from '../../types.ts'
 /**
  * Scope-bound opaque cursors (S4).
  *
@@ -11,12 +12,13 @@
  * from the provider plus a signature derived from the canonical scope JSON.
  */
 import { ClueError } from '../../types.ts'
-import type { JsonValue } from '../../types.ts'
 
 /** A stable JSON text (object keys sorted) used only for cursor signatures. */
 export function stableJson(value: JsonValue): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value)
-  if (Array.isArray(value)) return `[${value.map(item => stableJson(item)).join(',')}]`
+  if (value === null || typeof value !== 'object')
+    return JSON.stringify(value)
+  if (Array.isArray(value))
+    return `[${value.map(item => stableJson(item)).join(',')}]`
   const keys = Object.keys(value).sort()
   return `{${keys.map(key => `${JSON.stringify(key)}:${stableJson(value[key]!)}`).join(',')}}`
 }
@@ -45,13 +47,14 @@ export function decodeCursor(scopeSignature: string, cursor: string): CursorPage
   let decoded: unknown
   try {
     decoded = JSON.parse(decodeURIComponent(cursor.slice(CURSOR_PREFIX.length)))
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', 'the page cursor is malformed')
   }
   if (decoded === null || typeof decoded !== 'object' || Array.isArray(decoded)) {
     throw new ClueError('invalid-request', 'the page cursor is malformed')
   }
-  const record = decoded as { s?: unknown; t?: unknown }
+  const record = decoded as { s?: unknown, t?: unknown }
   if (record.s !== scopeSignature) {
     throw new ClueError('invalid-request', 'the page cursor belongs to a different Feishu range; reset the range and browse again')
   }

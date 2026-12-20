@@ -47,8 +47,11 @@ export class FakeLarkRuntime {
   async runCli(request: CliRunRequest): Promise<CliResult> {
     this.requests.push(request)
     const answer = this.answers.shift()
-    if (answer === undefined) throw new Error('[fake-lark] no queued CLI answer')
-    return typeof answer === 'function' ? await answer(request) : answer
+    if (answer === undefined)
+      throw new Error('[fake-lark] no queued CLI answer')
+    return typeof answer === 'function'
+      ? await answer(request)
+      : answer
   }
 
   async runCliJson(): Promise<never> {
@@ -82,7 +85,14 @@ export function cliResult(overrides: Partial<CliResult> = {}): CliResult {
 
 /** A successful lark-cli envelope on stdout. */
 export function okResult(data: JsonValue, extra: Record<string, JsonValue> = {}): CliResult {
-  return cliResult({ stdout: JSON.stringify({ ok: true, identity: 'user', data, ...extra }) })
+  return cliResult({
+    stdout: JSON.stringify({
+      ok: true,
+      identity: 'user',
+      data,
+      ...extra,
+    }),
+  })
 }
 
 /**
@@ -90,7 +100,9 @@ export function okResult(data: JsonValue, extra: Record<string, JsonValue> = {})
  * `appId`/`brand`/`identities`/`identity`/`note` (no `ok`, no `data`).
  */
 export function bareResult(value: Record<string, JsonValue>): CliResult {
-  return cliResult({ stdout: JSON.stringify(value) })
+  return cliResult({
+    stdout: JSON.stringify(value),
+  })
 }
 
 /** A bare auth-status answer with the given identities. */
@@ -109,7 +121,10 @@ export function statusResult(
 
 /** A failed lark-cli envelope on stderr (non-zero exit). */
 export function failResult(error: Record<string, JsonValue>, exitCode = 1): CliResult {
-  return cliResult({ exitCode, stderr: JSON.stringify({ ok: false, identity: 'user', error }) })
+  return cliResult({
+    exitCode,
+    stderr: JSON.stringify({ ok: false, identity: 'user', error }),
+  })
 }
 
 /** One UI operation context. */

@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * Unit tests for the e2e lanes' host-transport contracts (tests/e2e/
  * host-protocol.ts + host.ts), locking in the DSH 0.1.2-alpha web dialect
@@ -16,19 +17,18 @@
  * packages/api/gateway, packages/bundle/web-app).
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import type { APIRequestContext } from '@playwright/test'
-import { parseLaunchUrl, pageUrlWith, rpcAttempt } from '../e2e/host-protocol'
+import { pageUrlWith, parseLaunchUrl, rpcAttempt } from '../e2e/host-protocol.ts'
 
 const BARE_URL = 'http://127.0.0.1:4199'
 const TOKEN_URL = 'http://127.0.0.1:4199/?token=AbCdEf0123456789_-AbCdEf0123456789_-AbCd'
 
 // host.ts validates DSH_E2E_URL at module load; stub the env BEFORE the
 // dynamic import so the glue module can load in the unit environment.
-let host: typeof import('../e2e/host')
+let host: typeof import('../e2e/host.ts')
 
 beforeAll(async () => {
   vi.stubEnv('DSH_E2E_URL', TOKEN_URL)
-  host = await import('../e2e/host')
+  host = await import('../e2e/host.ts')
 })
 
 describe('host-protocol: launch URL parsing', () => {
@@ -61,7 +61,9 @@ describe('host-protocol: slash RPC attempts', () => {
     expect(rpcAttempt('workspace.create', args)).toEqual({
       path: '/api/workspace/create',
       method: 'workspace/create',
-      payload: { args: { request: args } },
+      payload: {
+        args: { request: args },
+      },
     })
   })
 
@@ -71,12 +73,18 @@ describe('host-protocol: slash RPC attempts', () => {
     expect(rpcAttempt('session.list', {})).toEqual({
       path: '/api/session/list',
       method: 'session/list',
-      payload: { args: { _request: {} } },
+      payload: {
+        args: { _request: {} },
+      },
     })
     expect(rpcAttempt('session.create', { workspaceId: 'w' })).toEqual({
       path: '/api/session/create',
       method: 'session/create',
-      payload: { args: { request: { workspaceId: 'w' } } },
+      payload: {
+        args: {
+          request: { workspaceId: 'w' },
+        },
+      },
     })
   })
 
@@ -85,11 +93,13 @@ describe('host-protocol: slash RPC attempts', () => {
   })
 })
 
-/** A scripted APIRequestContext stand-in: records request paths/bodies and
- *  replays the queued responses (the last one repeats). */
-interface StubResponse { status: number; body: unknown }
+/**
+ * A scripted APIRequestContext stand-in: records request paths/bodies and
+ *  replays the queued responses (the last one repeats).
+ */
+interface StubResponse { status: number, body: unknown }
 
-function stubApi(responses: StubResponse[]): APIRequestContext & { paths: string[]; bodies: unknown[] } {
+function stubApi(responses: StubResponse[]): APIRequestContext & { paths: string[], bodies: unknown[] } {
   const paths: string[] = []
   const bodies: unknown[] = []
   let cursor = 0
@@ -113,33 +123,67 @@ function stubApi(responses: StubResponse[]): APIRequestContext & { paths: string
       }
     },
   }
-  return api as unknown as APIRequestContext & { paths: string[]; bodies: unknown[] }
+  return api as unknown as APIRequestContext & { paths: string[], bodies: unknown[] }
 }
 
 describe('host glue: hostRpc', () => {
   it('posts the Remote-gateway envelope to the slash endpoint and unwraps the result', async () => {
-    const api = stubApi([{ status: 200, body: { type: 'server-response', rpcId: 'x', result: { ok: true, value: { sessionId: 'session-1' } } } }])
+    const api = stubApi([
+      {
+        status: 200,
+        body: {
+          type: 'server-response',
+          rpcId: 'x',
+          result: {
+            ok: true,
+            value: { sessionId: 'session-1' },
+          },
+        },
+      },
+    ])
     const seeded = await host.hostRpc<{ sessionId: string }>(api, 'session.create', { workspaceId: 'w' })
     expect(seeded.value.sessionId).toBe('session-1')
     expect(api.paths).toEqual(['/api/session/create'])
-    const envelope = api.bodies[0] as { type: string; method: string; payload: Record<string, unknown> }
+    const envelope = api.bodies[0] as { type: string, method: string, payload: Record<string, unknown> }
     expect(envelope.type).toBe('client-request')
     expect(envelope.method).toBe('session/create')
-    expect(envelope.payload).toEqual({ args: { request: { workspaceId: 'w' } } })
+    expect(envelope.payload).toEqual({
+      args: {
+        request: { workspaceId: 'w' },
+      },
+    })
   })
 
   it('surfaces an envelope error instead of returning it', async () => {
-    const api = stubApi([{ status: 200, body: { type: 'server-response', rpcId: 'x', result: { ok: false, error: { message: 'boom' } } } }])
+    const api = stubApi([
+      {
+        status: 200,
+        body: {
+          type: 'server-response',
+          rpcId: 'x',
+          result: {
+            ok: false,
+            error: { message: 'boom' },
+          },
+        },
+      },
+    ])
     await expect(host.hostRpc(api, 'workspace.create', { path: '/tmp/w' })).rejects.toThrow(/envelope error/)
   })
 })
 
 describe('host glue: one-time-token cookie exchange', () => {
   it('follows the token URL with redirect manual and keeps only the cookie pair', async () => {
-    const calls: Array<{ url: string; init: RequestInit }> = []
+    const calls: Array<{ url: string, init: RequestInit }> = []
     const fetchImpl = (async (url: string | URL, init?: RequestInit) => {
-      calls.push({ url: String(url), init: init ?? {} })
-      return new Response(null, { status: 303, headers: { 'set-cookie': 'dsh-auth-abc=xyz; Path=/; HttpOnly; SameSite=Strict' } })
+      calls.push({
+        url: String(url),
+        init: init ?? {},
+      })
+      return new Response(null, {
+        status: 303,
+        headers: { 'set-cookie': 'dsh-auth-abc=xyz; Path=/; HttpOnly; SameSite=Strict' },
+      })
     }) as typeof fetch
     const cookie = await host.exchangeLaunchCookie(TOKEN_URL, fetchImpl)
     expect(cookie).toBe('dsh-auth-abc=xyz')

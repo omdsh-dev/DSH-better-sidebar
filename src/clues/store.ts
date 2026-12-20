@@ -1,3 +1,4 @@
+import type { Clue, ClueBinding, ClueDiscussionPage, CluePack, CluePin, ClueResourceInfo, ClueSnapshotContent, ClueSnapshotMeta } from './types.ts'
 /**
  * Durable clue storage (S1): one state file per host workspace plus one file
  * pair per imported snapshot.
@@ -32,24 +33,18 @@
  *   cache eviction can never touch it).
  */
 import { randomUUID } from 'node:crypto'
-import { parseClueDiscussion } from './discussion.ts'
-import { access, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import {
-  ClueError,
-  type Clue,
-  type ClueBinding,
-  type ClueDiscussionPage,
-  type ClueResourceInfo,
-  type CluePack,
-  type CluePin,
-  type ClueSnapshotContent,
-  type ClueSnapshotMeta,
-} from './types.ts'
+import { parseClueDiscussion } from './discussion.ts'
 import {
   MAX_CLUE_SUBTITLE_LENGTH,
   normalizeClueResourceInfo,
 } from './resource-info.ts'
+import {
+
+  ClueError,
+
+} from './types.ts'
 
 /** The authoritative in-memory shape of one workspace's clue library. */
 export interface WorkspaceState {
@@ -86,7 +81,13 @@ const CONTENT_SUFFIX = '.content.json'
 
 /** A fresh, empty workspace library. */
 export function emptyWorkspaceState(): WorkspaceState {
-  return { revision: 0, clues: [], packs: [], pins: [], bindings: [] }
+  return {
+    revision: 0,
+    clues: [],
+    packs: [],
+    pins: [],
+    bindings: [],
+  }
 }
 
 /** Whether a value is a plain JSON object (not null / array). */
@@ -139,7 +140,8 @@ function encodeStorageComponent(id: string, what: string): string {
   }
   try {
     return encodeURIComponent(id)
-  } catch {
+  }
+  catch {
     throw new ClueError('failed', `the ${what} is not a valid clue storage name`)
   }
 }
@@ -230,13 +232,16 @@ function parseClueRow(raw: unknown, workspaceId: string, index: number): Clue {
       // Store the NORMALIZED copy: unknown extension keys never leak back to
       // the client, and ISO times have exactly one spelling on every read.
       info = normalizeClueResourceInfo(raw.info, `clues[${index}].info`)
-    } catch {
+    }
+    catch {
       corrupt(workspaceId, `clues[${index}].info is not a valid resource metadata snapshot`)
     }
   }
   return {
     ...(raw as unknown as Clue),
-    ...(info === undefined ? {} : { info }),
+    ...(info === undefined
+      ? {}
+      : { info }),
   }
 }
 
@@ -281,7 +286,9 @@ function parsePinRow(raw: unknown, workspaceId: string, index: number): CluePin 
 
 /** Validate one stored binding row. */
 function parseBindingRow(raw: unknown, workspaceId: string, index: number): ClueBinding {
-  const target = isRecord(raw) ? raw.target : undefined
+  const target = isRecord(raw)
+    ? raw.target
+    : undefined
   const validTarget = isRecord(target) && (
     (target.kind === 'clue' && isNonEmptyString(target.clueId))
     || (target.kind === 'pack' && isNonEmptyString(target.packId))
@@ -308,7 +315,8 @@ function parseBindingRow(raw: unknown, workspaceId: string, index: number): Clue
 function requireUniqueIds(rows: readonly { readonly id: string }[], key: string, workspaceId: string): void {
   const seen = new Set<string>()
   for (const row of rows) {
-    if (seen.has(row.id)) corrupt(workspaceId, `${key} contains duplicate id "${row.id}"`)
+    if (seen.has(row.id))
+      corrupt(workspaceId, `${key} contains duplicate id "${row.id}"`)
     seen.add(row.id)
   }
 }
@@ -318,7 +326,8 @@ function parseState(text: string, workspaceId: string): WorkspaceState {
   let raw: unknown
   try {
     raw = JSON.parse(text)
-  } catch {
+  }
+  catch {
     throw new ClueError(
       'failed',
       `clue library for workspace "${workspaceId}" is corrupt: ${STATE_FILE} is not valid JSON`,
@@ -365,24 +374,29 @@ async function fileExists(path: string): Promise<boolean> {
   try {
     await access(path)
     return true
-  } catch {
+  }
+  catch {
     return false
   }
 }
 
 /** A missing entry is valid only if the nearest existing ancestor is a directory. */
 async function isMissingStoreEntry(path: string, error: unknown): Promise<boolean> {
-  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return false
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT')
+    return false
   // On Windows, looking below a regular file can also produce ENOENT.
   let parent = dirname(path)
   for (;;) {
     try {
       return (await stat(parent)).isDirectory()
-    } catch (statError) {
-      if ((statError as NodeJS.ErrnoException).code !== 'ENOENT') return false
+    }
+    catch (statError) {
+      if ((statError as NodeJS.ErrnoException).code !== 'ENOENT')
+        return false
     }
     const next = dirname(parent)
-    if (next === parent) return false
+    if (next === parent)
+      return false
     parent = next
   }
 }
@@ -392,13 +406,18 @@ async function readJsonFile(path: string): Promise<unknown | undefined> {
   let text: string
   try {
     text = await readFile(path, 'utf8')
-  } catch (error) {
-    if (await isMissingStoreEntry(path, error)) return undefined
-    throw new ClueError('failed', `clue storage is not readable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  catch (error) {
+    if (await isMissingStoreEntry(path, error))
+      return undefined
+    throw new ClueError('failed', `clue storage is not readable: ${error instanceof Error
+      ? error.message
+      : String(error)}`)
   }
   try {
     return JSON.parse(text)
-  } catch {
+  }
+  catch {
     throw new ClueError('failed', `clue storage file "${path}" is corrupt: not valid JSON`)
   }
 }
@@ -412,11 +431,14 @@ async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
     await mkdir(dirname(path), { recursive: true })
     await writeFile(tmp, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
     await rename(tmp, path)
-  } catch (error) {
+  }
+  catch (error) {
     await rm(tmp, { force: true }).catch(() => undefined)
     throw new ClueError(
       'failed',
-      `clue storage is not writable: ${error instanceof Error ? error.message : String(error)}`,
+      `clue storage is not writable: ${error instanceof Error
+        ? error.message
+        : String(error)}`,
     )
   }
 }
@@ -468,9 +490,13 @@ export class CluesStore {
     let text: string
     try {
       text = await readFile(path, 'utf8')
-    } catch (error) {
-      if (await isMissingStoreEntry(path, error)) return emptyWorkspaceState()
-      throw new ClueError('failed', `clue storage is not readable: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    catch (error) {
+      if (await isMissingStoreEntry(path, error))
+        return emptyWorkspaceState()
+      throw new ClueError('failed', `clue storage is not readable: ${error instanceof Error
+        ? error.message
+        : String(error)}`)
     }
     return parseState(text, workspaceId)
   }
@@ -508,11 +534,21 @@ export class CluesStore {
       }
       const result = mutate(state)
       if (options.writeIf !== undefined && !options.writeIf(result)) {
-        return { revision: state.revision, result: result === undefined ? result : cloneJson(result) }
+        return {
+          revision: state.revision,
+          result: result === undefined
+            ? result
+            : cloneJson(result),
+        }
       }
       state.revision += 1
       await writeJsonAtomic(workspaceStatePath(root, workspaceId), state)
-      return { revision: state.revision, result: result === undefined ? result : cloneJson(result) }
+      return {
+        revision: state.revision,
+        result: result === undefined
+          ? result
+          : cloneJson(result),
+      }
     })
   }
 
@@ -526,22 +562,29 @@ export class CluesStore {
     let names: string[]
     try {
       names = await readdir(dir)
-    } catch (error) {
-      if (await isMissingStoreEntry(dir, error)) return []
-      throw new ClueError('failed', `clue snapshots are not readable: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    catch (error) {
+      if (await isMissingStoreEntry(dir, error))
+        return []
+      throw new ClueError('failed', `clue snapshots are not readable: ${error instanceof Error
+        ? error.message
+        : String(error)}`)
     }
     const metas: ClueSnapshotMeta[] = []
     for (const name of names) {
-      if (!name.endsWith(META_SUFFIX)) continue
+      if (!name.endsWith(META_SUFFIX))
+        continue
       const parsed = await readJsonFile(join(dir, name))
-      if (parsed === undefined) continue
+      if (parsed === undefined)
+        continue
       // The filename IS the snapshot id (percent-encoded): a meta document
       // naming a different snapshot is corrupt, not a second row.
       const idPart = name.slice(0, -META_SUFFIX.length)
       let expectedId: string
       try {
         expectedId = decodeURIComponent(idPart)
-      } catch {
+      }
+      catch {
         throw new ClueError('failed', `clue snapshot metadata "${name}" is corrupt: unreadable snapshot id`)
       }
       metas.push(parseSnapshotMeta(parsed, workspaceId, name, expectedId))
@@ -580,7 +623,7 @@ export class CluesStore {
   }
 
   /** Read one snapshot (metadata + content). */
-  async readSnapshot(workspaceId: string, snapshotId: string): Promise<{ meta: ClueSnapshotMeta; content: ClueSnapshotContent }> {
+  async readSnapshot(workspaceId: string, snapshotId: string): Promise<{ meta: ClueSnapshotMeta, content: ClueSnapshotContent }> {
     const meta = await this.readSnapshotMeta(workspaceId, snapshotId)
     const content = await this.readSnapshotContent(workspaceId, snapshotId)
     return { meta, content }
@@ -621,10 +664,12 @@ export class CluesStore {
         await writeJsonAtomic(contentPath, content)
         contentWritten = true
         await writeJsonAtomic(metaPath, meta)
-      } catch (error) {
+      }
+      catch (error) {
         // The pair is one unit: a metadata failure must not leave orphan
         // content that makes this id conflict forever on retry.
-        if (contentWritten) await rm(contentPath, { force: true }).catch(() => undefined)
+        if (contentWritten)
+          await rm(contentPath, { force: true }).catch(() => undefined)
         throw error
       }
       return cloneJson(meta)
@@ -638,7 +683,8 @@ export class CluesStore {
     const settled = run.then(() => undefined, () => undefined)
     this.queues.set(workspaceId, settled)
     void settled.then(() => {
-      if (this.queues.get(workspaceId) === settled) this.queues.delete(workspaceId)
+      if (this.queues.get(workspaceId) === settled)
+        this.queues.delete(workspaceId)
     })
     return run
   }
@@ -677,23 +723,29 @@ function parseSnapshotMeta(
     format: raw.format,
     fetchedAt: raw.fetchedAt,
     createdAt: raw.createdAt,
-    ...(typeof raw.sourceVersion === 'string' ? { sourceVersion: raw.sourceVersion } : {}),
-    ...(raw.integrity === 'verified' || raw.integrity === 'unknown' ? { integrity: raw.integrity } : {}),
+    ...(typeof raw.sourceVersion === 'string'
+      ? { sourceVersion: raw.sourceVersion }
+      : {}),
+    ...(raw.integrity === 'verified' || raw.integrity === 'unknown'
+      ? { integrity: raw.integrity }
+      : {}),
   }
 }
 
-export { parseClueDiscussion, MAX_DISCUSSION_PAGE_ITEMS } from './discussion.ts'
+export { MAX_DISCUSSION_PAGE_ITEMS, parseClueDiscussion } from './discussion.ts'
 
 /** Validate one stored snapshot content document. */
 function parseSnapshotContent(raw: unknown, snapshotId: string, source: string): ClueSnapshotContent {
   if (!isRecord(raw) || typeof raw.format !== 'string' || !('data' in raw)) {
     throw new ClueError('failed', `clue snapshot content "${source}" is corrupt (snapshot ${snapshotId})`)
   }
-  if (raw.discussion === undefined) return raw as unknown as ClueSnapshotContent
+  if (raw.discussion === undefined)
+    return raw as unknown as ClueSnapshotContent
   let discussion: ClueDiscussionPage
   try {
     discussion = parseClueDiscussion(raw.discussion, `clue snapshot content "${source}" discussion`)
-  } catch {
+  }
+  catch {
     throw new ClueError(
       'failed',
       `clue snapshot content "${source}" is corrupt (snapshot ${snapshotId}): discussion is malformed`,

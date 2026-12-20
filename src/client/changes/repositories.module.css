@@ -1,0 +1,205 @@
+/* The Source Control Repositories disclosure: a compact repository tree between
+   Changes and Graph. Token-only by contract; row scale follows the plugin's
+   28px source-control bands. */
+
+.root {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0;
+  border-top: 0;
+}
+
+.header h3 button {
+  padding: 0 6px;
+  font: var(--dsw-font-xxs-strong-12);
+  color: var(--dsw-alias-label-primary);
+}
+
+.header h3 button:hover,
+.header h3 button:active {
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-bottom: 2px;
+}
+
+.repoRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding-right: 6px;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+}
+
+.repoRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.repoRow[data-active='true'] {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.repoDisclosure {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+button.repoDisclosure:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.repoChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.repoMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.repoMain:disabled {
+  cursor: default;
+}
+
+.repoIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.repoIcon[data-selected='true'] {
+  color: var(--dsw-alias-label-primary);
+}
+
+.repoName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repoBranch {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 70%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxxs-11);
+  cursor: pointer;
+}
+
+.repoBranch:hover:not(:disabled),
+.repoBranch[aria-expanded='true'] {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.repoBranch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.repoHeadIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.repoBranchName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repoAction {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.repoAction:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.repoAction:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.repoDisclosure:focus-visible,
+.repoMain:focus-visible,
+.repoBranch:focus-visible,
+.repoAction:focus-visible {
+  outline: 2px solid var(--dsw-alias-interactive-bg-hover-accent);
+  outline-offset: -1px;
+}

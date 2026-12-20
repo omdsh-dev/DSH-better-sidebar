@@ -1,3 +1,6 @@
+import type { SidebarSessionEvent } from '../../shared/context-types.ts'
+import type { FileOp } from '../changes/ops.ts'
+import type { SessionScope } from './api.ts'
 /**
  * The session's live FILE-OPERATION stream — the signal the editor's
  * auto-refresh rides (#855).
@@ -49,10 +52,9 @@
  * after the bound was actually reached.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
-import type { SidebarSessionEvent } from '../../shared/context-types.ts'
-import { api, type SessionScope } from './api.ts'
-import { extractFileOps, type FileOp } from '../changes/ops.ts'
+import { extractFileOps, fileOpId } from '../changes/ops.ts'
 import { resolveSidebarPath } from '../explorer/paths.ts'
+import { api } from './api.ts'
 import { usePolling } from './use-polling.ts'
 
 /** The delta cadence: the changes tab's session-lens poll of the same route. */
@@ -109,7 +111,10 @@ export interface FileOpStreamState {
 }
 
 /** The state every session starts from (a stable identity: the store contract). */
-const EMPTY_STATE: FileOpStreamState = { revision: 0, touched: new Map() }
+const EMPTY_STATE: FileOpStreamState = {
+  revision: 0,
+  touched: new Map(),
+}
 
 /**
  * The comparison key of one path, so a model-spelled path and an editor tab's
@@ -123,24 +128,29 @@ const EMPTY_STATE: FileOpStreamState = { revision: 0, touched: new Map() }
  */
 export function fileOpKey(cwd: string | undefined, path: string): string {
   const unified = resolveSidebarPath(cwd, path).replace(/\\/g, '/')
-  const windows = /^[A-Za-z]:\//.test(unified) || unified.startsWith('//')
+  const windows = /^[A-Z]:\//i.test(unified) || unified.startsWith('//')
   const segments: string[] = []
   for (const segment of unified.split('/')) {
-    if (segment === '' || segment === '.') continue
+    if (segment === '' || segment === '.')
+      continue
     if (segment === '..') {
       segments.pop()
       continue
     }
     segments.push(segment)
   }
-  const key = `${unified.startsWith('/') ? '/' : ''}${segments.join('/')}`
-  return windows ? key.toLowerCase() : key
+  const key = `${unified.startsWith('/')
+    ? '/'
+    : ''}${segments.join('/')}`
+  return windows
+    ? key.toLowerCase()
+    : key
 }
 
 /** One polling member: an editor tab, and the way to tell it it leads now. */
 interface Member {
   /** Become (true) or stop being (false) this session's poller. */
-  lead(leading: boolean): void
+  lead: (leading: boolean) => void
 }
 
 /** One session's stream: the shared cursor, the published state, the members. */
@@ -166,16 +176,19 @@ const streams = new Map<string, Stream>()
 /** The stream record of one session, created on first use. */
 function streamOf(sessionId: string): Stream {
   const existing = streams.get(sessionId)
-  if (existing !== undefined) return existing
+  if (existing !== undefined)
+    return existing
   // Bound the store before minting: a session nobody is watching is what goes.
   // A record WITH members is never evicted — it owns the leader election and
   // the members' published state — so the cap is soft while many sessions are
   // genuinely open.
   if (streams.size >= STREAM_CAP) {
     for (const [key, candidate] of streams) {
-      if (candidate.members.size > 0) continue
+      if (candidate.members.size > 0)
+        continue
       streams.delete(key)
-      if (streams.size < STREAM_CAP) break
+      if (streams.size < STREAM_CAP)
+        break
     }
   }
   const stream: Stream = {
@@ -195,7 +208,8 @@ function streamOf(sessionId: string): Stream {
 
 /** Move one session's record to the back of the eviction order (LRU). */
 function touchStream(sessionId: string, stream: Stream): void {
-  if (streams.get(sessionId) !== stream) return
+  if (streams.get(sessionId) !== stream)
+    return
   streams.delete(sessionId)
   streams.set(sessionId, stream)
 }
@@ -207,7 +221,7 @@ function publish(stream: Stream, ops: readonly FileOp[]): void {
   // `extractFileOps` orders newest first; walking it backwards leaves the
   // NEWEST op of this delta as the one recorded for a path touched twice.
   for (const op of [...ops].reverse()) {
-    stream.published.add(op.callId)
+    stream.published.add(fileOpId(op))
     touched.set(fileOpKey(stream.cwd, op.path), { kind: op.kind as FileOpTouchKind, revision, time: op.time })
   }
   // Bound the memory of a long session. Map iteration is insertion order, and
@@ -215,7 +229,8 @@ function publish(stream: Stream, ops: readonly FileOp[]): void {
   // strictly the oldest revision — a miss here only costs a stale preview
   // until the next write of that path, never wrong content.
   for (const key of touched.keys()) {
-    if (touched.size <= TOUCH_WINDOW) break
+    if (touched.size <= TOUCH_WINDOW)
+      break
     touched.delete(key)
   }
   stream.state = { revision, touched }
@@ -229,21 +244,29 @@ function publish(stream: Stream, ops: readonly FileOp[]): void {
  * publishing anything.
  */
 function fold(stream: Stream, events: readonly SidebarSessionEvent[], baseline: boolean): void {
-  const merged = [...stream.events, ...events]
-  stream.events = merged.length > EVENT_WINDOW ? merged.slice(merged.length - EVENT_WINDOW) : merged
+  const merged = [
+    ...stream.events,
+    ...events,
+  ]
+  stream.events = merged.length > EVENT_WINDOW
+    ? merged.slice(merged.length - EVENT_WINDOW)
+    : merged
   const ops = extractFileOps(stream.events)
   if (baseline) {
-    for (const op of ops) stream.published.add(op.callId)
-  } else {
+    for (const op of ops) stream.published.add(fileOpId(op))
+  }
+  else {
     const settled = ops.filter(op => (op.kind === 'write' || op.kind === 'edit')
-      && !op.running && !op.isError && !stream.published.has(op.callId))
-    if (settled.length > 0) publish(stream, settled)
+      && !op.running && !op.isError && !stream.published.has(fileOpId(op)))
+    if (settled.length > 0)
+      publish(stream, settled)
   }
   // Ops that scrolled out of the window cannot settle any more: drop their
   // marks so the set can never grow past what the window can hold.
-  const present = new Set(ops.map(op => op.callId))
+  const present = new Set(ops.map(op => fileOpId(op)))
   for (const callId of stream.published) {
-    if (!present.has(callId)) stream.published.delete(callId)
+    if (!present.has(callId))
+      stream.published.delete(callId)
   }
 }
 
@@ -252,12 +275,16 @@ async function pullStream(stream: Stream, scope: SessionScope, signal: AbortSign
   const { events, lastSeq } = await api.changesOps(scope, stream.primed ? stream.seq : undefined, signal, stream.primed)
   // A torn-down run's answer must never publish state: the transport may
   // deliver an aborted response anyway.
-  if (signal.aborted === true) return
-  if (scope.cwd !== undefined && scope.cwd !== '') stream.cwd = scope.cwd
-  if (lastSeq > stream.seq) stream.seq = lastSeq
+  if (signal.aborted === true)
+    return
+  if (scope.cwd !== undefined && scope.cwd !== '')
+    stream.cwd = scope.cwd
+  if (lastSeq > stream.seq)
+    stream.seq = lastSeq
   const baseline = !stream.primed
   stream.primed = true
-  if (events.length > 0) fold(stream, events, baseline)
+  if (events.length > 0)
+    fold(stream, events, baseline)
 }
 
 /**
@@ -283,7 +310,9 @@ export function useFileOpStream(scope: SessionScope, enabled: boolean): FileOpSt
     // The session that just joined is the most recently used, so an ACTIVE
     // session is never the record a later mint evicts.
     touchStream(sessionId, stream)
-    const member: Member = { lead: (value: boolean) => { setLeading(value) } }
+    const member: Member = {
+      lead: (value: boolean) => { setLeading(value) },
+    }
     stream.members.add(member)
     if (stream.leader === undefined) {
       stream.leader = member
@@ -297,7 +326,8 @@ export function useFileOpStream(scope: SessionScope, enabled: boolean): FileOpSt
         // so the missed delta is folded (and published) when a tab returns.
         stream.events = stream.events.slice(stream.events.length - IDLE_EVENT_WINDOW)
       }
-      if (stream.leader !== member) return
+      if (stream.leader !== member)
+        return
       stream.leader = undefined
       setLeading(false)
       // Hand the loop to whoever is left: only a member's own hook can run it.

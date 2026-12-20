@@ -28,10 +28,10 @@ function isFileToolEvent(event: SidebarSessionEvent): boolean {
  * @param ctx - host plugin context (sessions + sessionPersistence).
  * @returns the route handler.
  */
-export function createChangesOpsApi(ctx: Context): (payload: unknown, signal?: AbortSignal) => Promise<{ events: SidebarSessionEvent[]; lastSeq: number }> {
+export function createChangesOpsApi(ctx: Context): (payload: unknown, signal?: AbortSignal) => Promise<{ events: SidebarSessionEvent[], lastSeq: number }> {
   return async (payload, signal) => {
     const sessionId = requireString(payload, 'sessionId')
-    const record = payload as { afterSeq?: unknown; wait?: unknown }
+    const record = payload as { afterSeq?: unknown, wait?: unknown }
     const rawAfter = record.afterSeq
     // An absent cursor means "from the very first event": a session whose log
     // opens on a tool event (subagent seeds do) carries seq 0, which a literal
@@ -45,29 +45,33 @@ export function createChangesOpsApi(ctx: Context): (payload: unknown, signal?: A
     const afterSeq = rawAfter ?? -1
 
     /** Read the live or persisted log, keeping only the delta past the cursor. */
-    const readWindow = async (): Promise<{ events: SidebarSessionEvent[]; lastSeq: number }> => {
+    const readWindow = async (): Promise<{ events: SidebarSessionEvent[], lastSeq: number }> => {
       let events: readonly SidebarSessionEvent[] | undefined = ctx.sessions.get(sessionId)?.snapshotEvents()
       if (events === undefined) {
         const persistence = ctx.get('sessionPersistence')
         if (persistence !== undefined) {
           try {
             events = (await readPersistedSession(persistence, sessionId)).events
-          } catch {
+          }
+          catch {
             // Cold read unavailable (session never persisted): an empty window
             // is the honest answer, not a wire error.
           }
         }
       }
       const filtered = (events ?? []).filter(event => isFileToolEvent(event) && event.seq > afterSeq)
-      const window = filtered.length > EVENTS_CAP ? filtered.slice(-EVENTS_CAP) : filtered
+      const window = filtered.length > EVENTS_CAP
+        ? filtered.slice(-EVENTS_CAP)
+        : filtered
       return { events: window, lastSeq: window.at(-1)?.seq ?? afterSeq }
     }
 
-    if (record.wait !== true) return readWindow()
+    if (record.wait !== true)
+      return readWindow()
 
     const pending: SidebarSessionEvent[] = []
     let wake: (() => void) | undefined
-    const notified = new Promise<void>(resolve => { wake = resolve })
+    const notified = new Promise<void>((resolve) => { wake = resolve })
     // Subscribe BEFORE the read: an event appended while we read must still
     // wake this request (otherwise the poll would answer with nothing new).
     const dispose = ctx.on('session/event', (session, event) => {
@@ -82,9 +86,12 @@ export function createChangesOpsApi(ctx: Context): (payload: unknown, signal?: A
         data: event.data as Record<string, unknown>,
       }
       if ((session as { id?: unknown } | null)?.id !== sessionId
-        || !isFileToolEvent(minimal) || minimal.seq <= afterSeq) return
+        || !isFileToolEvent(minimal) || minimal.seq <= afterSeq) {
+        return
+      }
       pending.push(minimal)
-      if (pending.length > EVENTS_CAP) pending.shift()
+      if (pending.length > EVENTS_CAP)
+        pending.shift()
       wake?.()
     })
     const timer = setTimeout(() => wake?.(), WAIT_MS)
@@ -92,17 +99,22 @@ export function createChangesOpsApi(ctx: Context): (payload: unknown, signal?: A
     signal?.addEventListener('abort', abort, { once: true })
     try {
       const initial = await readWindow()
-      if (initial.events.length > 0 || signal?.aborted === true) return initial
+      if (initial.events.length > 0 || signal?.aborted === true)
+        return initial
       await notified
       const current = await readWindow()
-      if (pending.length === 0) return current
+      if (pending.length === 0)
+        return current
       // The notification can beat the snapshot refresh, so merge the events the
       // subscription already saw rather than answering "nothing happened".
       const merged = new Map(current.events.map(event => [event.seq, event]))
       for (const event of pending) merged.set(event.seq, event)
-      const events = [...merged.values()].sort((left, right) => left.seq - right.seq).slice(-EVENTS_CAP)
+      const events = [
+        ...merged.values(),
+      ].sort((left, right) => left.seq - right.seq).slice(-EVENTS_CAP)
       return { events, lastSeq: events.at(-1)?.seq ?? afterSeq }
-    } finally {
+    }
+    finally {
       clearTimeout(timer)
       signal?.removeEventListener('abort', abort)
       dispose()

@@ -35,8 +35,8 @@ export const FILE_ADDRESS_PREFIX = 'dsh-resource://file/'
 /**
  * A file resource address, in one of two scopes.
  */
-export type FileAddress =
-  | {
+export type FileAddress
+  = | {
     readonly scope: 'session'
     /** The session whose workspace root resolves the path. */
     readonly sessionId: string
@@ -61,7 +61,7 @@ function encodePath(path: string): string {
 
 /** Whether a decoded first path segment is a Windows drive (`C:`). */
 function isDriveSegment(segment: string | undefined): boolean {
-  return segment !== undefined && /^[A-Za-z]:$/.test(segment)
+  return segment !== undefined && /^[A-Z]:$/i.test(segment)
 }
 
 /**
@@ -100,24 +100,42 @@ export function absoluteFileAddress(path: string): string {
  */
 export function parseFileAddress(address: string): FileAddress | undefined {
   try {
-    if (!address.startsWith(FILE_ADDRESS_PREFIX)) return undefined
+    if (!address.startsWith(FILE_ADDRESS_PREFIX))
+      return undefined
     const end = address.search(/[?#]/)
-    const [scope, ...rest] = address.slice(FILE_ADDRESS_PREFIX.length, end === -1 ? undefined : end).split('/')
+    const [scope, ...rest] = address.slice(FILE_ADDRESS_PREFIX.length, end === -1
+      ? undefined
+      : end).split('/')
     if (scope === 'session') {
       const [id, ...segments] = rest
-      if (id === undefined || id === '' || segments.length === 0) return undefined
-      return { scope, sessionId: decodeURIComponent(id), path: segments.map(decodeURIComponent).join('/') }
+      if (id === undefined || id === '' || segments.length === 0)
+        return undefined
+      return {
+        scope,
+        sessionId: decodeURIComponent(id),
+        path: segments.map(decodeURIComponent).join('/'),
+      }
     }
     if (scope === 'absolute') {
       // An empty first segment with more behind it is a UNC path's `//`; alone it is no path.
       const unc = rest[0] === '' && rest.length > 1
-      const segments = (unc ? rest.slice(1) : rest).map(decodeURIComponent)
-      if (segments.length === 0 || segments[0] === '') return undefined
-      if (unc) return { scope, path: `//${segments.join('/')}` }
-      return { scope, path: isDriveSegment(segments[0]) ? segments.join('/') : `/${segments.join('/')}` }
+      const segments = (unc
+        ? rest.slice(1)
+        : rest).map(decodeURIComponent)
+      if (segments.length === 0 || segments[0] === '')
+        return undefined
+      if (unc)
+        return { scope, path: `//${segments.join('/')}` }
+      return {
+        scope,
+        path: isDriveSegment(segments[0])
+          ? segments.join('/')
+          : `/${segments.join('/')}`,
+      }
     }
     return undefined
-  } catch {
+  }
+  catch {
     // `decodeURIComponent` throws URIError on a malformed escape.
     return undefined
   }
@@ -125,7 +143,7 @@ export function parseFileAddress(address: string): FileAddress | undefined {
 
 /** Whether a path is absolute in either spelling the host accepts. */
 function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[A-Za-z]:[/\\]/.test(path) || path.startsWith('\\\\')
+  return path.startsWith('/') || /^[A-Z]:[/\\]/i.test(path) || path.startsWith('\\\\')
 }
 
 /**
@@ -142,9 +160,14 @@ function isAbsolutePath(path: string): boolean {
  */
 export function fileAddressFor(sessionId: string, cwd: string | undefined, path: string): string {
   const normalized = path.replace(/\\/g, '/')
-  if (!isAbsolutePath(normalized)) return sessionFileAddress(sessionId, normalized)
-  const root = cwd === undefined ? '' : cwd.replace(/\\/g, '/').replace(/\/+$/, '')
-  if (root !== '' && normalized === root) return sessionFileAddress(sessionId, '')
-  if (root !== '' && normalized.startsWith(`${root}/`)) return sessionFileAddress(sessionId, normalized.slice(root.length + 1))
+  if (!isAbsolutePath(normalized))
+    return sessionFileAddress(sessionId, normalized)
+  const root = cwd === undefined
+    ? ''
+    : cwd.replace(/\\/g, '/').replace(/\/+$/, '')
+  if (root !== '' && normalized === root)
+    return sessionFileAddress(sessionId, '')
+  if (root !== '' && normalized.startsWith(`${root}/`))
+    return sessionFileAddress(sessionId, normalized.slice(root.length + 1))
   return sessionFileAddress(sessionId, normalized)
 }

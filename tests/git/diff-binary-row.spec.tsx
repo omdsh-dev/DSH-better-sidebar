@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The rows git sends without `---`/`+++` (binary file, pure rename, mode-only
@@ -6,27 +10,30 @@
  * .md rows and reasonably concluded the .md files were the binary ones.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { DiffFiles } from '../../src/client/diff/DiffFiles.tsx'
+import { DiffFiles } from '../../src/client/diff/diff-files.tsx'
 import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 afterEach(() => { document.body.innerHTML = '' })
 
 /** Render one diff and return its container plus the file-header buttons. */
-function render(diff: string): { container: HTMLElement; rows: HTMLButtonElement[] } {
+function render(diff: string): { container: HTMLElement, rows: HTMLButtonElement[] } {
   const container = document.createElement('div')
   document.body.append(container)
   const root: Root = createRoot(container)
   act(() => { root.render(createElement(DiffFiles, { diff })) })
-  return { container, rows: [...container.querySelectorAll<HTMLButtonElement>('button')] }
+  return {
+    container,
+    rows: [
+      ...container.querySelectorAll<HTMLButtonElement>('button'),
+    ],
+  }
 }
 
-describe('DiffFiles rows without ---/+++', () => {
+describe('diffFiles rows without ---/+++', () => {
   it('names a binary row and keeps it unexpandable', () => {
     const { container, rows } = render([
       'diff --git a/docs/20_D2_Tree_current.jpg b/docs/20_D2_Tree_current.jpg',

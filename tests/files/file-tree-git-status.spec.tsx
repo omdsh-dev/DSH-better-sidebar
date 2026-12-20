@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { GitStatusResult } from '../../src/client/shell/api.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree git ink (VS Code style): the tree reads the plugin's SHARED
  * `useGitStatus` store — a changed file's name takes its tone class and a
@@ -6,14 +11,11 @@
  * a non-repo (or unavailable git) degrades silently to plain rows.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import type { GitStatusResult } from '../../src/client/shell/api.ts'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the badge tooltip is English.
@@ -21,16 +23,22 @@ beforeAll(() => {
   Object.defineProperty(window.navigator, 'language', { value: 'en-US', configurable: true })
 })
 
-const { gitStatus } = vi.hoisted(() => ({ gitStatus: vi.fn() }))
+const { gitStatus } = vi.hoisted(() => ({
+  gitStatus: vi.fn(),
+}))
 
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'sub', path: '/tmp/sub', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-        { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'sub', path: '/tmp/sub', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+          { name: 'b.ts', path: '/tmp/b.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     gitStatus,
   },
@@ -83,9 +91,12 @@ async function mountTree(): Promise<Harness> {
 
 /** One tree row by its displayed name. */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
@@ -100,7 +111,7 @@ afterEach(() => {
   gitStatus.mockReset()
 })
 
-describe('FileTree git ink', () => {
+describe('fileTree git ink', () => {
   it('tints a changed file name and badges its porcelain letter', async () => {
     gitStatus.mockResolvedValue(REPO)
     harness = await mountTree()

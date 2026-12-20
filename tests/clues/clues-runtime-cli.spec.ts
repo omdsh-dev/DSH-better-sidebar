@@ -1,3 +1,4 @@
+import type { CliChildProcess, CliCommandRequest, CliReadable, CliSpawn, CliSpawnOptions, CliWritable } from '../../src/clues/runtime/types.ts'
 /**
  * S2 CLI boundary contract.
  *
@@ -16,7 +17,6 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ClueError } from '../../src/clues/error.ts'
 import { buildCliEnv, createCliRunner, createNodeSpawn, redactCliOutput, windowsShimCommandLine } from '../../src/clues/runtime/cli.ts'
-import type { CliChildProcess, CliCommandRequest, CliReadable, CliSpawn, CliSpawnOptions, CliWritable } from '../../src/clues/runtime/types.ts'
 
 class FakeReadable extends EventEmitter implements CliReadable {
   emitData(chunk: string | Uint8Array): void { this.emit('data', chunk) }
@@ -25,52 +25,87 @@ class FakeReadable extends EventEmitter implements CliReadable {
 class FakeWritable extends EventEmitter implements CliWritable {
   data = ''; ended = false
   constructor(private readonly finishOnEnd = true) { super() }
-  write(chunk: string | Uint8Array): boolean { this.data += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'); return true }
-  end(): void { this.ended = true; if (this.finishOnEnd) this.emit('finish') }
+  write(chunk: string | Uint8Array): boolean {
+    this.data += typeof chunk === 'string'
+      ? chunk
+      : Buffer.from(chunk).toString('utf8'); return true
+  }
+
+  end(): void {
+    this.ended = true; if (this.finishOnEnd)
+      this.emit('finish')
+  }
+
   emitError(error: Error): void { this.emit('error', error) }
 }
 
 class FakeChild extends EventEmitter implements CliChildProcess {
   readonly stdout = new FakeReadable(); readonly stderr = new FakeReadable()
   readonly kills: Array<string | undefined> = []
-  constructor(readonly command: string, readonly args: readonly string[], readonly options: CliSpawnOptions,
-    private readonly autoCloseOnKill = true, readonly stdin: FakeWritable = new FakeWritable()) { super() }
+  constructor(readonly command: string, readonly args: readonly string[], readonly options: CliSpawnOptions, private readonly autoCloseOnKill = true, readonly stdin: FakeWritable = new FakeWritable()) { super() }
+
   kill(signal?: string): boolean {
     this.kills.push(signal)
-    if (this.autoCloseOnKill) queueMicrotask(() => this.close(null, signal ?? 'SIGKILL'))
+    if (this.autoCloseOnKill)
+      queueMicrotask(() => this.close(null, signal ?? 'SIGKILL'))
     return true
   }
+
   close(code: number | null, signal: string | null = null): void { this.emit('close', code, signal) }
   error(error: Error): void { this.emit('error', error) }
 }
 
-function harness(options: { autoCloseOnKill?: boolean; stdin?: FakeWritable } = {}): { spawn: CliSpawn; runs: FakeChild[] } {
+function harness(options: { autoCloseOnKill?: boolean, stdin?: FakeWritable } = {}): { spawn: CliSpawn, runs: FakeChild[] } {
   const runs: FakeChild[] = []
   const spawn: CliSpawn = (command, args, spawnOptions) => { const child = new FakeChild(command, args, spawnOptions, options.autoCloseOnKill ?? true, options.stdin); runs.push(child); return child }
   return { spawn, runs }
 }
 
-const CWD = process.platform === 'win32' ? 'C:\\tmp\\clue-work' : '/tmp/clue-work'
+const CWD = process.platform === 'win32'
+  ? 'C:\\tmp\\clue-work'
+  : '/tmp/clue-work'
 function request(overrides: Partial<CliCommandRequest> = {}): CliCommandRequest {
-  return { command: process.platform === 'win32' ? 'C:\\tools\\gh.exe' : '/opt/tools/gh', args: ['issue', 'list', '--json', 'number,title'], cwd: CWD, ...overrides }
+  return {
+    command: process.platform === 'win32'
+      ? 'C:\\tools\\gh.exe'
+      : '/opt/tools/gh',
+    args: [
+      'issue',
+      'list',
+      '--json',
+      'number,title',
+    ],
+    cwd: CWD,
+    ...overrides,
+  }
 }
 
 const ENV = {
-  PATH: '/usr/bin:/bin', HOME: '/home/tester', LANG: 'en_US.UTF-8', GITHUB_TOKEN: 'ghp_shouldneverleak',
-  DSH_HOME: '/home/tester/.dsh', GH_CONFIG_DIR: '/home/tester/.config/gh', SOME_UNLISTED: 'nope',
+  PATH: '/usr/bin:/bin',
+  HOME: '/home/tester',
+  LANG: 'en_US.UTF-8',
+  GITHUB_TOKEN: 'ghp_shouldneverleak',
+  DSH_HOME: '/home/tester/.dsh',
+  GH_CONFIG_DIR: '/home/tester/.config/gh',
+  SOME_UNLISTED: 'nope',
 }
 
 const roots: string[] = []
 afterEach(() => { vi.useRealTimers(); for (const path of roots.splice(0)) rmSync(path, { recursive: true, force: true }) })
 function tempDir(): string { const path = mkdtempSync(join(tmpdir(), 'dsh-clue-cli-')); roots.push(path); return path }
 
-describe('CLI boundary', () => {
+describe('cLI boundary', () => {
   it('passes argv as an array with shell:false, an absolute cwd and structured stdin', async () => {
     const { spawn, runs } = harness()
     const promise = createCliRunner({ spawn, env: ENV }).run(request({ stdin: '{"body":"hello"}' }))
     const child = runs[0]!
     expect(child.command).toBe(request().command)
-    expect(child.args).toEqual(['issue', 'list', '--json', 'number,title'])
+    expect(child.args).toEqual([
+      'issue',
+      'list',
+      '--json',
+      'number,title',
+    ])
     expect(child.options).toMatchObject({ shell: false, cwd: CWD })
     expect(child.stdin).toMatchObject({ data: '{"body":"hello"}', ended: true })
     child.close(0)
@@ -88,7 +123,9 @@ describe('CLI boundary', () => {
   it('only inherits allowlisted env names and refuses secrets in caller values', async () => {
     const { spawn, runs } = harness()
     const runner = createCliRunner({ spawn, env: ENV })
-    const promise = runner.run(request({ envAllowlist: ['GH_CONFIG_DIR', 'GITHUB_TOKEN'] }))
+    const promise = runner.run(request({
+      envAllowlist: ['GH_CONFIG_DIR', 'GITHUB_TOKEN'],
+    }))
     const env = runs[0]!.options.env
     expect(env).toMatchObject({ PATH: '/usr/bin:/bin', HOME: '/home/tester', GH_CONFIG_DIR: '/home/tester/.config/gh' })
     for (const name of ['GITHUB_TOKEN', 'DSH_HOME', 'SOME_UNLISTED']) expect(env[name]).toBeUndefined()
@@ -96,8 +133,22 @@ describe('CLI boundary', () => {
     expect(buildCliEnv({ PATH: '/bin' }, { GH_CONFIG_DIR: '/cfg', UNKNOWN: 'x', GITHUB_TOKEN: 'nope' }, ['GH_CONFIG_DIR', 'GITHUB_TOKEN']))
       .toEqual({ PATH: '/bin', GH_CONFIG_DIR: '/cfg' })
     expect(buildCliEnv(
-      { PATH: '/bin', GH_TOKENS: 'plural-token', AWS_CREDENTIALS: 'plural-credential', HTTP_AUTHORIZATION: 'authorization', SESSION_COOKIE: 'cookie', SAFE_CFG: 'keep' },
-      {}, ['GH_TOKENS', 'AWS_CREDENTIALS', 'HTTP_AUTHORIZATION', 'SESSION_COOKIE', 'SAFE_CFG'],
+      {
+        PATH: '/bin',
+        GH_TOKENS: 'plural-token',
+        AWS_CREDENTIALS: 'plural-credential',
+        HTTP_AUTHORIZATION: 'authorization',
+        SESSION_COOKIE: 'cookie',
+        SAFE_CFG: 'keep',
+      },
+      {},
+      [
+        'GH_TOKENS',
+        'AWS_CREDENTIALS',
+        'HTTP_AUTHORIZATION',
+        'SESSION_COOKIE',
+        'SAFE_CFG',
+      ],
     )).toEqual({ PATH: '/bin', SAFE_CFG: 'keep' })
   })
 
@@ -119,12 +170,13 @@ describe('CLI boundary', () => {
     alreadyAborted.abort()
     const abortedRun = harness()
     await expect(createCliRunner({ spawn: abortedRun.spawn, env: ENV }).run(request({ signal: alreadyAborted.signal })))
-      .rejects.toMatchObject({ category: 'cancelled' })
+      .rejects
+      .toMatchObject({ category: 'cancelled' })
     expect(abortedRun.runs).toHaveLength(0)
   })
 
   it('caps output explicitly, keeps draining and refuses runJson on truncation', async () => {
-    const { spawn, runs } = harness(), runner = createCliRunner({ spawn, env: ENV })
+    const { spawn, runs } = harness(); const runner = createCliRunner({ spawn, env: ENV })
     const promise = runner.run(request({ maxOutputBytes: 5 }))
     runs[0]!.stdout.emitData('1234567890')
     expect(runs[0]!.kills).toEqual([])
@@ -134,7 +186,10 @@ describe('CLI boundary', () => {
     const jsonPromise = createCliRunner({ spawn: jsonRun.spawn, env: ENV }).runJson(request({ maxOutputBytes: 5 }))
     jsonRun.runs[0]!.stdout.emitData('{"truncated":true}')
     jsonRun.runs[0]!.close(0)
-    await expect(jsonPromise).rejects.toMatchObject({ category: 'failed', message: expect.stringMatching(/capture limit/) })
+    await expect(jsonPromise).rejects.toMatchObject({
+      category: 'failed',
+      message: expect.stringMatching(/capture limit/),
+    })
   })
 
   it('settles stdin delivery states without an uncaught error', async () => {
@@ -147,25 +202,30 @@ describe('CLI boundary', () => {
     // A second event after settlement stays swallowed.
     runs[0]!.stdin.emitError(epipeError())
 
-    const early = harness({ stdin: new FakeWritable(false) })
+    const early = harness({
+      stdin: new FakeWritable(false),
+    })
     const earlyRun = createCliRunner({ spawn: early.spawn, env: ENV }).run(request({ stdin: 'payload' }))
     early.runs[0]!.close(0)
-    await expect(earlyRun).rejects.toMatchObject({ category: 'failed', message: expect.stringMatching(/input was fully written/) })
+    await expect(earlyRun).rejects.toMatchObject({
+      category: 'failed',
+      message: expect.stringMatching(/input was fully written/),
+    })
 
-    const eof = harness(), eofRun = createCliRunner({ spawn: eof.spawn, env: ENV }).run(request())
+    const eof = harness(); const eofRun = createCliRunner({ spawn: eof.spawn, env: ENV }).run(request())
     eof.runs[0]!.stdin.emitError(epipeError()); eof.runs[0]!.close(0)
     await expect(eofRun).resolves.toMatchObject({ exitCode: 0 })
   })
 
   it('redacts ANSI/token-shaped stderr and never copies output into a failure message', async () => {
-    const { spawn, runs } = harness(), runner = createCliRunner({ spawn, env: ENV })
+    const { spawn, runs } = harness(); const runner = createCliRunner({ spawn, env: ENV })
     const promise = runner.run(request())
-    runs[0]!.stderr.emitData('\u001b[31mAuthorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789\u001b[0m\ntoken=supersecretvalue\ncould not parse --json\n')
+    runs[0]!.stderr.emitData('\u001B[31mAuthorization: Bearer ghp_abcdefghijklmnopqrstuvwxyz0123456789\u001B[0m\ntoken=supersecretvalue\ncould not parse --json\n')
     runs[0]!.close(1)
     const result = await promise
     expect(result.exitCode).toBe(1)
     expect(result.stderr).toContain('could not parse --json')
-    for (const hidden of ['supersecretvalue', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', '\u001b[']) expect(result.stderr).not.toContain(hidden)
+    for (const hidden of ['supersecretvalue', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', '\u001B[']) expect(result.stderr).not.toContain(hidden)
 
     const failing = harness()
     const failed = createCliRunner({ spawn: failing.spawn, env: ENV }).runJson(request())
@@ -181,13 +241,16 @@ describe('CLI boundary', () => {
   })
 
   it('parses JSON only from a successful complete run and rejects bad output', async () => {
-    const ok = harness(), parsed = createCliRunner({ spawn: ok.spawn, env: ENV }).runJson<{ ok: boolean }>(request())
+    const ok = harness(); const parsed = createCliRunner({ spawn: ok.spawn, env: ENV }).runJson<{ ok: boolean }>(request())
     ok.runs[0]!.stdout.emitData('{"ok":true}')
     ok.runs[0]!.close(0)
     await expect(parsed).resolves.toEqual({ ok: true })
 
     const cases: Array<[string, string, number, number?]> = [
-      ['empty', '  \n', 0], ['malformed', '{nope', 0], ['truncated', '{"partial":true}', 0, 5], ['non-zero', '{"ok":false}', 1],
+      ['empty', '  \n', 0],
+      ['malformed', '{nope', 0],
+      ['truncated', '{"partial":true}', 0, 5],
+      ['non-zero', '{"ok":false}', 1],
     ]
     for (const [name, output, exitCode, max] of cases) {
       const run = harness()
@@ -207,13 +270,27 @@ describe('CLI boundary', () => {
 
   it('redacts header, key-value, cookie and well-known token shapes', () => {
     const redacted = redactCliOutput([
-      'Authorization: Bearer abcdefghijklmnop', '{"access_token":"abc123","safe":"keep"}',
-      'xoxb-123456789012-abcdefghij', 'AKIAABCDEFGHIJKLMNOP',
-      'Cookie: sessionid=abcdef123456', 'Set-Cookie: sid=zyx987654321; Path=/; HttpOnly',
-      '{"cookie":"ghi789"}', 'cookie=plainvalue', 'nothing to hide here',
+      'Authorization: Bearer abcdefghijklmnop',
+      '{"access_token":"abc123","safe":"keep"}',
+      'xoxb-123456789012-abcdefghij',
+      'AKIAABCDEFGHIJKLMNOP',
+      'Cookie: sessionid=abcdef123456',
+      'Set-Cookie: sid=zyx987654321; Path=/; HttpOnly',
+      '{"cookie":"ghi789"}',
+      'cookie=plainvalue',
+      'nothing to hide here',
     ].join('\n'))
     expect(redacted).toContain('nothing to hide here'); expect(redacted).toContain('"safe":"keep"')
-    for (const hidden of ['abcdefghijklmnop', 'abc123', 'xoxb-123456789012', 'AKIAABCDEFGHIJKLMNOP', 'abcdef123456', 'zyx987654321', 'ghi789', 'plainvalue']) {
+    for (const hidden of [
+      'abcdefghijklmnop',
+      'abc123',
+      'xoxb-123456789012',
+      'AKIAABCDEFGHIJKLMNOP',
+      'abcdef123456',
+      'zyx987654321',
+      'ghi789',
+      'plainvalue',
+    ]) {
       expect(redacted).not.toContain(hidden)
     }
   })
@@ -225,23 +302,41 @@ describe('CLI boundary', () => {
   })
 
   it.skipIf(process.platform !== 'win32')('executes a .cmd shim with shell:false', async () => {
-    const dir = tempDir(), script = join(dir, 'probe.cmd')
+    const dir = tempDir(); const script = join(dir, 'probe.cmd')
     writeFileSync(script, '@echo off\r\nif not "%2"=="" exit /b 1\r\necho {%~1}\r\n')
-    const result = await createCliRunner({ spawn: createNodeSpawn(), env: process.env }).run({ command: script, args: ['hello world'], cwd: dir })
+    const result = await createCliRunner({
+      spawn: createNodeSpawn(),
+      env: process.env,
+    }).run({
+      command: script,
+      args: ['hello world'],
+      cwd: dir,
+    })
     expect(result.exitCode).toBe(0)
     expect(result.stdout.trim()).toBe('{hello world}')
   })
 })
 describe('production spawn seam', () => {
   it('runs a real child with structured stdin and survives an early stdin close', async () => {
-    const runner = createCliRunner({ spawn: createNodeSpawn(), env: process.env })
-    const echoed = await runner.run({ command: process.execPath, args: ['-e', 'process.stdin.pipe(process.stdout)'], cwd: process.cwd(), stdin: 'hello-real-stdin' })
+    const runner = createCliRunner({
+      spawn: createNodeSpawn(),
+      env: process.env,
+    })
+    const echoed = await runner.run({
+      command: process.execPath,
+      args: ['-e', 'process.stdin.pipe(process.stdout)'],
+      cwd: process.cwd(),
+      stdin: 'hello-real-stdin',
+    })
     expect(echoed).toMatchObject({ exitCode: 0, stdout: 'hello-real-stdin' })
 
     // The child exits without reading stdin: the 2 MiB write cannot be delivered.
     const error = await runner.run({
-      command: process.execPath, args: ['-e', 'process.exit(0)'], cwd: process.cwd(),
-      stdin: 'x'.repeat(2 * 1024 * 1024), timeoutMs: 10_000,
+      command: process.execPath,
+      args: ['-e', 'process.exit(0)'],
+      cwd: process.cwd(),
+      stdin: 'x'.repeat(2 * 1024 * 1024),
+      timeoutMs: 10_000,
     }).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(ClueError)
     expect((error as ClueError).category).toBe('failed')

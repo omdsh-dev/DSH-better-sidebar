@@ -1,3 +1,12 @@
+import type { Stats } from 'node:fs'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
+import type { CluesService } from '../../clues/service.ts'
+import type { Context, SidebarHttpRequest } from '../../shared/context-types.ts'
+import type { ArchiveTasks } from '../archive/archive-route.ts'
+import type { DirectoryWatchers } from '../fs/fs-watch.ts'
+import type { AgentOpenRegistry, AgentOpenRequest } from './agent-opens.ts'
+import type { ApiMethod } from './api-dispatch.ts'
 /**
  * HTTP routes and WebSocket upgrade handlers for `dsh-better-sidebar`:
  * `/sidebar/api`, `/sidebar/upload`, `/sidebar/write`, `/sidebar/bundle`,
@@ -6,26 +15,19 @@
  */
 import { stat } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
-import type { Stats } from 'node:fs'
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer } from 'ws'
-import type { CluesService } from '../../clues/service.ts'
-import type { Context, SidebarHttpRequest } from '../../shared/context-types.ts'
 import { WRITE_BODY_GUARD_BYTES } from '../../shared/editor-limits.ts'
 import { decodeHtmlUrl } from '../../shared/html-route.ts'
-import { respondArchiveDownload, type ArchiveTasks } from '../archive/archive-route.ts'
+import { respondArchiveDownload } from '../archive/archive-route.ts'
 import { registerBundleRoute } from '../bundle-route.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { byteRangeOf, streamFileToResponse } from '../fs/file-stream.ts'
 import { writeWorkspaceText, writeWorkspaceUpload } from '../fs/fs-operations.ts'
 import { fileReadError } from '../fs/fs-read-error.ts'
-import { createDirectoryWatchers, type DirectoryWatchers } from '../fs/fs-watch.ts'
+import { createDirectoryWatchers } from '../fs/fs-watch.ts'
 import { resolveTarget } from '../fs/path-security.ts'
 import { sessionCwdOf } from '../session-cwd.ts'
 import { MAX_CLUE_SAVE_BODY_BYTES, readJsonBody, readTextBody, SidebarError, writeError, writeJson, writeOk } from '../wire.ts'
-import type { AgentOpenRegistry, AgentOpenRequest } from './agent-opens.ts'
-import type { ApiMethod } from './api-dispatch.ts'
 
 /** Content types for media files and HTML preview resources, by extension. */
 const MEDIA_TYPES: Record<string, string> = {
@@ -117,15 +119,23 @@ export function registerSidebarRoutes({
     path: '/sidebar/api',
     handler: async (req, res) => {
       if (!fence(req)) {
-        writeJson(res, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+        writeJson(res, 403, {
+          ok: false,
+          error: { code: 'forbidden', message: 'forbidden' },
+        })
         return
       }
       if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: { code: 'method-error', message: 'method not allowed' } })
+        writeJson(res, 405, {
+          ok: false,
+          error: { code: 'method-error', message: 'method not allowed' },
+        })
         return
       }
       const pathname = new URL(req.url ?? '/', 'http://dsh.internal').pathname
-      const method = pathname.startsWith('/sidebar/api/') ? pathname.slice('/sidebar/api/'.length) : undefined
+      const method = pathname.startsWith('/sidebar/api/')
+        ? pathname.slice('/sidebar/api/'.length)
+        : undefined
       if (method === undefined || method.includes('/')) {
         writeError(res, new SidebarError('not-found', 'unknown sidebar API method', 404))
         return
@@ -133,10 +143,12 @@ export function registerSidebarRoutes({
       // Clue methods are cancellable too: the dispatcher below is the one
       // route that serves them (no second route, no second fence).
       const clueService = ctx.get('betterSidebarClues') as CluesService | undefined
-      const controller = method === 'changes.ops' || method === 'selection.translate' || clueService?.hasApi(method) === true
+      const controller = method === 'changes.ops' || method === 'selection.translate' || method === 'selection.rewrite' || clueService?.hasApi(method) === true
         ? new AbortController()
         : undefined
-      const response = controller === undefined ? undefined : res as ServerResponse
+      const response = controller === undefined
+        ? undefined
+        : res as ServerResponse
       const abort = (): void => { controller?.abort() }
       response?.once('close', abort)
       try {
@@ -158,11 +170,15 @@ export function registerSidebarRoutes({
         // POST /sidebar/api/constructor answered 200 {}, toString answered
         // 200 "[object Undefined]", valueOf/hasOwnProperty answered 500.
         // The typeof guard also rejects a non-function own value.
-        const handler = Object.hasOwn(api, method) ? api[method] : undefined
+        const handler = Object.hasOwn(api, method)
+          ? api[method]
+          : undefined
         if (typeof handler === 'function') {
           const result = await handler(payload, controller?.signal)
-          if (controller?.signal.aborted !== true) writeOk(res, result)
-        } else if (clueService !== undefined && clueService.hasApi(method)) {
+          if (controller?.signal.aborted !== true)
+            writeOk(res, result)
+        }
+        else if (clueService !== undefined && clueService.hasApi(method)) {
           // The clue service's API seam: later specs (S2+) register their own
           // methods on it, so this is the only dispatcher fallback they need.
           // Caller is the interactive UI; the abort signal is forwarded.
@@ -175,16 +191,25 @@ export function registerSidebarRoutes({
           const payloadSessionId = payloadRecord?.sessionId
           const result = await clueService.invokeApi(method, payload, {
             caller: 'ui',
-            ...(typeof payloadSessionId === 'string' ? { sessionId: payloadSessionId } : {}),
-            ...(controller?.signal === undefined ? {} : { signal: controller.signal }),
+            ...(typeof payloadSessionId === 'string'
+              ? { sessionId: payloadSessionId }
+              : {}),
+            ...(controller?.signal === undefined
+              ? {}
+              : { signal: controller.signal }),
           })
-          if (controller?.signal.aborted !== true) writeOk(res, result)
-        } else {
+          if (controller?.signal.aborted !== true)
+            writeOk(res, result)
+        }
+        else {
           throw new SidebarError('not-found', `unknown sidebar API method "${method}"`, 404)
         }
-      } catch (error) {
-        if (controller?.signal.aborted !== true) writeError(res, error)
-      } finally {
+      }
+      catch (error) {
+        if (controller?.signal.aborted !== true)
+          writeError(res, error)
+      }
+      finally {
         response?.off('close', abort)
       }
     },
@@ -202,11 +227,17 @@ export function registerSidebarRoutes({
     path: '/sidebar/upload',
     handler: async (req, res) => {
       if (!fence(req)) {
-        writeJson(res, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+        writeJson(res, 403, {
+          ok: false,
+          error: { code: 'forbidden', message: 'forbidden' },
+        })
         return
       }
       if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: { code: 'method-error', message: 'method not allowed' } })
+        writeJson(res, 405, {
+          ok: false,
+          error: { code: 'method-error', message: 'method not allowed' },
+        })
         return
       }
       try {
@@ -225,7 +256,8 @@ export function registerSidebarRoutes({
           chunks: req,
         })
         writeOk(res, { path, size })
-      } catch (error) {
+      }
+      catch (error) {
         writeError(res, error)
       }
     },
@@ -241,11 +273,17 @@ export function registerSidebarRoutes({
     path: '/sidebar/write',
     handler: async (req, res) => {
       if (!fence(req)) {
-        writeJson(res, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+        writeJson(res, 403, {
+          ok: false,
+          error: { code: 'forbidden', message: 'forbidden' },
+        })
         return
       }
       if (req.method !== 'POST') {
-        writeJson(res, 405, { ok: false, error: { code: 'method-error', message: 'method not allowed' } })
+        writeJson(res, 405, {
+          ok: false,
+          error: { code: 'method-error', message: 'method not allowed' },
+        })
         return
       }
       try {
@@ -259,17 +297,24 @@ export function registerSidebarRoutes({
         // Optimistic concurrency: the client sends the mtime its draft was
         // based on. Absent = no gate (a brand-new file has no baseline).
         const raw = url.searchParams.get('expectedMtimeMs')
-        const parsed = raw === null ? Number.NaN : Number(raw)
-        const expectedMtimeMs = Number.isFinite(parsed) ? parsed : undefined
+        const parsed = raw === null
+          ? Number.NaN
+          : Number(raw)
+        const expectedMtimeMs = Number.isFinite(parsed)
+          ? parsed
+          : undefined
         const content = await readTextBody(req, WRITE_BODY_GUARD_BYTES)
         const result = await writeWorkspaceText({
           cwd,
           path,
           content,
-          ...(expectedMtimeMs === undefined ? {} : { expectedMtimeMs }),
+          ...(expectedMtimeMs === undefined
+            ? {}
+            : { expectedMtimeMs }),
         })
         writeOk(res, { ok: true, ...result })
-      } catch (error) {
+      }
+      catch (error) {
         writeError(res, error)
       }
     },
@@ -295,11 +340,17 @@ export function registerSidebarRoutes({
     path: '/sidebar/archive',
     handler: async (req, res) => {
       if (!fence(req)) {
-        writeJson(res, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+        writeJson(res, 403, {
+          ok: false,
+          error: { code: 'forbidden', message: 'forbidden' },
+        })
         return
       }
       if (req.method !== 'GET') {
-        writeJson(res, 405, { ok: false, error: { code: 'method-error', message: 'method not allowed' } })
+        writeJson(res, 405, {
+          ok: false,
+          error: { code: 'method-error', message: 'method not allowed' },
+        })
         return
       }
       try {
@@ -308,7 +359,8 @@ export function registerSidebarRoutes({
           sessionId: url.searchParams.get('sessionId'),
           id: url.searchParams.get('id'),
         }, res)
-      } catch (error) {
+      }
+      catch (error) {
         writeError(res, error)
       }
     },
@@ -334,7 +386,8 @@ export function registerSidebarRoutes({
         const url = new URL(req.url ?? '/', 'http://dsh.internal')
         const sessionId = url.searchParams.get('sessionId')
         const raw = url.searchParams.get('path')
-        if (sessionId === null || raw === null) throw new SidebarError('bad-request', 'sessionId and path are required')
+        if (sessionId === null || raw === null)
+          throw new SidebarError('bad-request', 'sessionId and path are required')
         const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId, url.searchParams.get('cwd') ?? undefined))
         // Resolution is the shared contract's alone: relative joins the
         // session cwd, absolute stays, `~` expands against the home (#713),
@@ -365,8 +418,8 @@ export function registerSidebarRoutes({
         }
         if (documentType) {
           headers['content-security-policy'] = type === 'image/svg+xml'
-            ? "sandbox; object-src 'none'"
-            : "sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'"
+            ? 'sandbox; object-src \'none\''
+            : 'sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src \'none\''
         }
         if (url.searchParams.get('download') === '1') {
           headers['content-disposition'] = `attachment; filename*=UTF-8''${encodeURIComponent(basename(path))}`
@@ -377,7 +430,9 @@ export function registerSidebarRoutes({
         // past EOF: 416 with `bytes */size` is the RFC 7233 answer, and the
         // response carries no body.
         const rawRange = req.headers.range
-        const range = byteRangeOf(typeof rawRange === 'string' ? rawRange : undefined, info.size)
+        const range = byteRangeOf(typeof rawRange === 'string'
+          ? rawRange
+          : undefined, info.size)
         if (range === 'unsatisfiable') {
           res.writeHead(416, { ...headers, 'content-range': `bytes */${info.size}` })
           res.end()
@@ -386,7 +441,8 @@ export function registerSidebarRoutes({
         // Streamed, not buffered: there is no size gate left, and the host's
         // memory stays flat whatever the file weighs (see file-stream.ts).
         await streamFileToResponse(path, info.size, res, headers, range)
-      } catch (error) {
+      }
+      catch (error) {
         writeError(res, error)
       }
     },
@@ -440,16 +496,19 @@ export function registerSidebarRoutes({
         // Streamed for the same reason as the media route: the previewed page
         // and every relative asset it pulls through here are unbounded now.
         await streamFileToResponse(absolute, info.size, res, {
-          'content-type': type === 'text/html' ? 'text/html; charset=utf-8' : type,
+          'content-type': type === 'text/html'
+            ? 'text/html; charset=utf-8'
+            : type,
           'cache-control': 'no-cache',
           'x-content-type-options': 'nosniff',
           'referrer-policy': 'no-referrer',
           // The sandbox directive (no allow-same-origin → opaque origin) is
           // the previewer's security boundary even for top-level loads;
           // object-src 'none' blocks plugin embeds.
-          'content-security-policy': "sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'",
+          'content-security-policy': 'sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src \'none\'',
         })
-      } catch (error) {
+      }
+      catch (error) {
         writeError(res, error)
       }
     },
@@ -547,12 +606,14 @@ async function attachFsWatch(
     }
     const watchers = createDirectoryWatchers(
       (event) => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ dir: event.dir }))
+        if (ws.readyState === WebSocket.OPEN)
+          ws.send(JSON.stringify({ dir: event.dir }))
       },
       (dir, error) => {
         ctx.logger.warn('dsh-better-sidebar: cannot watch %s', dir)
         ctx.logger.warn(error)
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ dir, ok: false }))
+        if (ws.readyState === WebSocket.OPEN)
+          ws.send(JSON.stringify({ dir, ok: false }))
       },
     )
     ws.on('close', () => { watchers.close() })
@@ -560,8 +621,11 @@ async function attachFsWatch(
     ws.on('message', (data) => {
       void handleFsWatchFrame(ctx, ws, watchers, sessionId, data)
     })
-  } catch (error) {
-    ws.close(1011, error instanceof Error ? error.message : String(error))
+  }
+  catch (error) {
+    ws.close(1011, error instanceof Error
+      ? error.message
+      : String(error))
   }
 }
 
@@ -582,12 +646,18 @@ async function handleFsWatchFrame(
 ): Promise<void> {
   let frame: FsWatchFrame
   try {
-    frame = JSON.parse(typeof data === 'string' ? data : String(data)) as FsWatchFrame
-  } catch {
+    frame = JSON.parse(typeof data === 'string'
+      ? data
+      : String(data)) as FsWatchFrame
+  }
+  catch {
     return
   }
-  const path = typeof frame.path === 'string' ? frame.path : undefined
-  if (path === undefined || path === '') return
+  const path = typeof frame.path === 'string'
+    ? frame.path
+    : undefined
+  if (path === undefined || path === '')
+    return
   try {
     const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
     const dir = resolveTarget(cwd, path)
@@ -595,14 +665,23 @@ async function handleFsWatchFrame(
       watchers.remove(dir)
       return
     }
-    if (frame.op !== 'watch') return
+    if (frame.op !== 'watch')
+      return
     const ok = watchers.add(dir)
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ dir, ok }))
-  } catch (error) {
+    if (ws.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ dir, ok }))
+  }
+  catch (error) {
     // The tree keeps working without live refresh; a refused path is reported
     // once so the client stops asking for it.
     if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ dir: path, ok: false, reason: error instanceof Error ? error.message : String(error) }))
+      ws.send(JSON.stringify({
+        dir: path,
+        ok: false,
+        reason: error instanceof Error
+          ? error.message
+          : String(error),
+      }))
     }
   }
 }
@@ -631,7 +710,10 @@ async function attachAgentOpen(
     const unsubscribe = registry.attach(sessionId, send)
     ws.on('close', () => { unsubscribe() })
     ws.on('error', () => { unsubscribe() })
-  } catch (error) {
-    ws.close(1011, error instanceof Error ? error.message : String(error))
+  }
+  catch (error) {
+    ws.close(1011, error instanceof Error
+      ? error.message
+      : String(error))
   }
 }

@@ -1,3 +1,9 @@
+import type { Root } from 'react-dom/client'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+
 /**
  * Tab-strip wheel-scroll tests: a plain mouse wheel over the tab row emits
  * deltaY, which a horizontal scrollport (`overflow-x: auto`) never consumes —
@@ -9,18 +15,14 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 
+import { TabBar } from '../../src/client/shell/tab-bar.tsx'
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
-import { TabBar } from '../../src/client/shell/TabBar.tsx'
-import type { SidebarTab } from '../../src/client/shell/state.ts'
-
-function mountBar(overflow: boolean): { list: HTMLElement; unmount: () => void } {
+function mountBar(overflow: boolean): { list: HTMLElement, unmount: () => void } {
   const container = document.createElement('div')
   document.body.append(container)
   const tabs: SidebarTab[] = [
@@ -43,7 +45,10 @@ function mountBar(overflow: boolean): { list: HTMLElement; unmount: () => void }
   const list = container.querySelector('[class*="tabList"]') as HTMLElement
   expect(list).not.toBeNull()
   // jsdom has no layout: stub the scrollport geometry to simulate overflow.
-  Object.defineProperty(list, 'scrollWidth', { value: overflow ? 600 : 200, configurable: true })
+  Object.defineProperty(list, 'scrollWidth', {
+    value: overflow ? 600 : 200,
+    configurable: true,
+  })
   Object.defineProperty(list, 'clientWidth', { value: 200, configurable: true })
   return {
     list,
@@ -65,7 +70,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('TabBar wheel → horizontal scroll', () => {
+describe('tabBar wheel → horizontal scroll', () => {
   it('translates a vertical wheel delta into scrollLeft when the strip overflows', () => {
     const { list, unmount } = mountBar(true)
     try {
@@ -73,7 +78,8 @@ describe('TabBar wheel → horizontal scroll', () => {
       const event = wheel(list, { deltaY: 120 })
       expect(event.defaultPrevented).toBe(true)
       expect(list.scrollLeft).toBe(120)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -85,7 +91,8 @@ describe('TabBar wheel → horizontal scroll', () => {
       const event = wheel(list, { deltaY: -80 })
       expect(event.defaultPrevented).toBe(true)
       expect(list.scrollLeft).toBe(420)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -97,7 +104,8 @@ describe('TabBar wheel → horizontal scroll', () => {
       const event = wheel(list, { deltaY: 120 })
       expect(event.defaultPrevented).toBe(false)
       expect(list.scrollLeft).toBe(0)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -113,7 +121,8 @@ describe('TabBar wheel → horizontal scroll', () => {
       expect(shift.defaultPrevented).toBe(false)
       expect(meta.defaultPrevented).toBe(false)
       expect(list.scrollLeft).toBe(0)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -125,7 +134,8 @@ describe('TabBar wheel → horizontal scroll', () => {
       const event = wheel(list, { deltaY: 3, deltaMode: 1 })
       expect(event.defaultPrevented).toBe(true)
       expect(list.scrollLeft).toBe(48)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -137,7 +147,8 @@ describe('TabBar wheel → horizontal scroll', () => {
       const event = wheel(list, { deltaX: 40 })
       expect(event.defaultPrevented).toBe(true)
       expect(list.scrollLeft).toBe(40)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

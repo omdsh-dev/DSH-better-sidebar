@@ -30,7 +30,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { registerNativeSurface } from '../../src/client/native/index.ts'
-import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 
@@ -40,19 +40,34 @@ import { createSidebarStore } from '../../src/client/shell/state.ts'
  */
 function createRegistry() {
   const registered = new Map<string, () => void>()
+  const kindOwner = new Map<string, string>()
   const events: string[] = []
   /** Every definition the plugin handed the host, guide rows included. */
-  const definitions: Array<{ id: string; kind: string; guide?: Array<{ id?: unknown }> }> = []
+  const definitions: Array<{ id: string, kind: string, guide?: Array<{ id?: unknown }> }> = []
   let failReleaseOf: string | undefined
   return {
     registered,
     events,
     definitions,
     failRelease(id: string): void { failReleaseOf = id },
-    register(definition: { id: string; kind: string; guide?: Array<{ id?: unknown }> }): () => void {
+    /** Pretend another plugin already owns a kind, as dsh-excalidraw-plus does. */
+    claim(kind: string, id: string): void {
+      kindOwner.set(kind, id)
+      definitions.push({ id, kind })
+    },
+    get(kind: string): { id: string, kind: string } | undefined {
+      const id = kindOwner.get(kind)
+      return id === undefined
+        ? undefined
+        : { id, kind }
+    },
+    register(definition: { id: string, kind: string, guide?: Array<{ id?: unknown }> }): () => void {
       definitions.push(definition)
       if (registered.has(definition.id)) {
         throw new Error(`sidebarRight: tab type id "${definition.id}" is already registered`)
+      }
+      if (kindOwner.has(definition.kind)) {
+        throw new Error(`sidebarRight: tab kind "${definition.kind}" is already registered (extension)`)
       }
       events.push(`register ${definition.id}`)
       // The host's disposer is IDEMPOTENT (a cordis effect disposer returns
@@ -60,12 +75,17 @@ function createRegistry() {
       // log again nor pretend to free something twice.
       let released = false
       const dispose = (): void => {
-        if (released) return
-        if (failReleaseOf === definition.id) throw new Error(`cannot release ${definition.id}`)
+        if (released)
+          return
+        if (failReleaseOf === definition.id)
+          throw new Error(`cannot release ${definition.id}`)
         released = true
         registered.delete(definition.id)
+        if (kindOwner.get(definition.kind) === definition.id)
+          kindOwner.delete(definition.kind)
         events.push(`release ${definition.id}`)
       }
+      kindOwner.set(definition.kind, definition.id)
       registered.set(definition.id, dispose)
       return dispose
     },
@@ -96,24 +116,35 @@ function createHost() {
     /** `name::key` slots whose registration throws. */
     failSlots: new Set<string>(),
   }
-  const slotId = (options: { name: string; key?: string }): string => `${options.name}::${options.key ?? ''}`
+  const slotId = (options: { name: string, key?: string }): string => `${options.name}::${options.key ?? ''}`
   const ctx = {
     inject: (
       _deps: readonly string[],
       callback: (injected: { get: (name: string) => unknown }) => (() => void) | void,
     ) => {
-      const teardown = callback({ get: () => registry })
-      return { dispose: () => { if (typeof teardown === 'function') teardown() } }
+      const teardown = callback({
+        get: () => registry,
+      })
+      return {
+        dispose: () => {
+          if (typeof teardown === 'function')
+            teardown()
+        },
+      }
     },
     get: () => registry,
     slots: {
       inject: (_name: string, callback: () => Array<() => void> | (() => void)) => {
-        if (state.inactive) throw new Error('cannot create effect on inactive context')
-        return typeof callback === 'function' ? callback() : () => {}
+        if (state.inactive)
+          throw new Error('cannot create effect on inactive context')
+        return typeof callback === 'function'
+          ? callback()
+          : () => {}
       },
-      register: (options: { name: string; key?: string }) => {
+      register: (options: { name: string, key?: string }) => {
         const id = slotId(options)
-        if (state.failSlots.has(id)) throw new Error(`slot registration for "${id}" failed`)
+        if (state.failSlots.has(id))
+          throw new Error(`slot registration for "${id}" failed`)
         slotEvents.push(`register ${id}`)
         return () => { slotEvents.push(`release ${id}`) }
       },
@@ -127,27 +158,46 @@ function createPlugins() {
   const store = createSidebarStore()
   store.setSession('s1')
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Files', component: () => null, icon: () => null })
-  service.registerTab({ id: 'git', title: 'Changes', component: () => null })
-  return { store, service, records: createNativeTabRecords() }
+  service.registerTab({
+    id: 'editor',
+    title: 'Files',
+    component: () => null,
+    icon: () => null,
+  })
+  service.registerTab({
+    id: 'git',
+    title: 'Changes',
+    component: () => null,
+  })
+  return {
+    store,
+    service,
+    records: createNativeTabRecords(),
+  }
 }
 
 /** Silence (and count) the failure logs the fixed code reports on purpose. */
-function silenceFailures(): { restore: () => void; messages: string[] } {
+function silenceFailures(): { restore: () => void, messages: string[] } {
   const messages: string[] = []
   const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     messages.push(args.map(String).join(' '))
   })
-  return { restore: () => { spy.mockRestore() }, messages }
+  return {
+    restore: () => { spy.mockRestore() },
+    messages,
+  }
 }
 
 /**
  * The phase labels a surface reports through the client's visible diagnostic
  * channel (`reportFailure` → `fail('native ' + phase, error)`).
  */
-function collectReports(): { phases: string[]; report: (phase: string) => void } {
+function collectReports(): { phases: string[], report: (phase: string) => void } {
   const phases: string[] = []
-  return { phases, report: (phase: string) => { phases.push(phase) } }
+  return {
+    phases,
+    report: (phase: string) => { phases.push(phase) },
+  }
 }
 
 describe('native tab registration lifecycle', () => {
@@ -159,9 +209,15 @@ describe('native tab registration lifecycle', () => {
     // arriving, so every slot registration fails after its type registered.
     host.state.inactive = true
     expect(() => registerNativeSurface({
-      ctx: host.ctx as never, store, service, records, reportFailure: reports.report,
+      ctx: host.ctx as never,
+      store,
+      service,
+      records,
+      reportFailure: reports.report,
     })).not.toThrow()
-    expect([...host.registry.registered.keys()], 'a failed registration leaves no type behind').toEqual([])
+    expect([
+      ...host.registry.registered.keys(),
+    ], 'a failed registration leaves no type behind').toEqual([])
     // Each of them is reported through the visible channel, not swallowed.
     expect(reports.phases.sort()).toEqual(['register editor', 'register files', 'register git'])
 
@@ -182,7 +238,12 @@ describe('native tab registration lifecycle', () => {
   it('never re-creates the "files" takeover on an unrelated notification', () => {
     const host = createHost()
     const { store, service, records } = createPlugins()
-    const dispose = registerNativeSurface({ ctx: host.ctx as never, store, service, records })
+    const dispose = registerNativeSurface({
+      ctx: host.ctx as never,
+      store,
+      service,
+      records,
+    })
     // The takeover is this module's own entry (never a descriptor), so no
     // store/service notification has any business touching it. Before the fix
     // every notification disposed and re-created it.
@@ -203,9 +264,15 @@ describe('native tab registration lifecycle', () => {
     const log = silenceFailures()
     try {
       expect(() => registerNativeSurface({
-        ctx: host.ctx as never, store, service, records, reportFailure: reports.report,
+        ctx: host.ctx as never,
+        store,
+        service,
+        records,
+        reportFailure: reports.report,
       })).not.toThrow()
-      expect([...host.registry.registered.keys()].sort()).toEqual([
+      expect([
+        ...host.registry.registered.keys(),
+      ].sort()).toEqual([
         'dsh-better-sidebar:editor',
         'dsh-better-sidebar:files',
       ])
@@ -224,7 +291,8 @@ describe('native tab registration lifecycle', () => {
       host.registry.events.length = 0
       store.setPrefs(store.getPrefs())
       expect(host.registry.events).toEqual(['register dsh-better-sidebar:git'])
-    } finally {
+    }
+    finally {
       log.restore()
     }
   })
@@ -234,11 +302,19 @@ describe('native tab registration lifecycle', () => {
     const { store, service, records } = createPlugins()
     const log = silenceFailures()
     try {
-      const dispose = registerNativeSurface({ ctx: host.ctx as never, store, service, records })
+      const dispose = registerNativeSurface({
+        ctx: host.ctx as never,
+        store,
+        service,
+        records,
+      })
       host.registry.failRelease('dsh-better-sidebar:editor')
       expect(() => dispose()).not.toThrow()
-      expect([...host.registry.registered.keys()]).toEqual(['dsh-better-sidebar:editor'])
-    } finally {
+      expect([
+        ...host.registry.registered.keys(),
+      ]).toEqual(['dsh-better-sidebar:editor'])
+    }
+    finally {
       log.restore()
     }
   })
@@ -268,7 +344,12 @@ describe('a bottomOnly descriptor never reaches the native surface', () => {
       single: true,
       component: () => null,
     })
-    const dispose = registerNativeSurface({ ctx: host.ctx as never, store, service, records })
+    const dispose = registerNativeSurface({
+      ctx: host.ctx as never,
+      store,
+      service,
+      records,
+    })
 
     // Positive control FIRST: the other descriptors did reach the host, and the
     // visible one did contribute its guide row — so the absences below cannot
@@ -292,6 +373,36 @@ describe('a bottomOnly descriptor never reaches the native surface', () => {
     // A notification re-runs `sync()`; the skip must survive it.
     store.setPrefs(store.getPrefs())
     expect(host.registry.events.filter(event => event.includes('terminal-bottom'))).toEqual([])
+    dispose()
+  })
+  it('skips a descriptor whose tab kind another plugin already owns', () => {
+    const host = createHost()
+    const { store, service, records } = createPlugins()
+    service.registerTab({
+      id: 'excalidraw',
+      title: 'Excalidraw',
+      component: () => null,
+    })
+    // dsh-excalidraw-plus registers the kind itself; DSH 0.3.0 rejects a
+    // second owner, so the mirror must not try (and must not report a strip).
+    host.registry.claim('excalidraw', 'dsh-excalidraw-plus')
+    const reports = collectReports()
+    const dispose = registerNativeSurface({
+      ctx: host.ctx as never,
+      store,
+      service,
+      records,
+      reportFailure: reports.report,
+    })
+    expect(reports.phases).toEqual([])
+    expect([
+      ...host.registry.registered.keys(),
+    ].sort()).toEqual([
+      'dsh-better-sidebar:editor',
+      'dsh-better-sidebar:files',
+      'dsh-better-sidebar:git',
+    ])
+    expect(host.registry.events).not.toContain('register dsh-better-sidebar:excalidraw')
     dispose()
   })
 })

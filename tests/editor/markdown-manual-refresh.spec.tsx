@@ -1,17 +1,19 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement, useEffect } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Markdown refresh behavior: external edits are picked up only when the user
  * explicitly clicks the refresh button, and unsaved drafts stay protected.
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useEffect } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
 import { api } from '../../src/client/shell/api.ts'
-import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -30,7 +32,10 @@ let markDirty: (() => void) | undefined
 /** A tiny viewer that exposes the host toolbar and renders the loaded source. */
 function FakeMarkdownViewer(props: FileViewerProps) {
   useEffect(() => {
-    props.onToolbarControls?.({ setMode: () => {}, save: () => {} })
+    props.onToolbarControls?.({
+      setMode: () => {},
+      save: () => {},
+    })
     props.onToolbarState?.(toolbar(false))
     markDirty = () => { props.onToolbarState?.(toolbar(true)) }
     return () => {
@@ -38,7 +43,6 @@ function FakeMarkdownViewer(props: FileViewerProps) {
       props.onToolbarControls?.(null)
     }
     // Only the callback identities must re-wire; content is read at render time.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.onToolbarControls, props.onToolbarState])
   return createElement('div', { 'data-testid': 'markdown-content' }, props.content ?? '')
 }
@@ -50,7 +54,11 @@ function setup(): {
 } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Editor', component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    component: () => null,
+  })
   service.registerFileViewer({
     id: 'markdown',
     exts: ['md'],
@@ -64,7 +72,9 @@ function setup(): {
   const tab: SidebarTab = { ...home, path: '/tmp/notes.md', title: 'notes.md' }
   const ctx = {
     betterSidebar: service,
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
   } as unknown as Context
   return { store, ctx, tab }
 }
@@ -95,12 +105,14 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('Markdown manual refresh', () => {
+describe('markdown manual refresh', () => {
   it('does not poll after an external edit and reloads only after clicking refresh', async () => {
     vi.useFakeTimers()
     let disk = 'before'
     const read = vi.spyOn(api, 'fsRead').mockImplementation(async () => ({
-      kind: 'text', content: disk, size: disk.length,
+      kind: 'text',
+      content: disk,
+      size: disk.length,
     }))
     const { store, ctx, tab } = setup()
     const view = mount(ctx, store, tab)
@@ -124,7 +136,8 @@ describe('Markdown manual refresh', () => {
       await flush()
       expect(read.mock.calls.length).toBeGreaterThan(initialReads)
       expect(view.container.querySelector('[data-testid="markdown-content"]')?.textContent).toBe('after')
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -132,7 +145,9 @@ describe('Markdown manual refresh', () => {
   it('protects dirty content until the user confirms manual refresh', async () => {
     let disk = 'before'
     const read = vi.spyOn(api, 'fsRead').mockImplementation(async () => ({
-      kind: 'text', content: disk, size: disk.length,
+      kind: 'text',
+      content: disk,
+      size: disk.length,
     }))
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { store, ctx, tab } = setup()
@@ -158,7 +173,8 @@ describe('Markdown manual refresh', () => {
       await flush()
       expect(read.mock.calls.length).toBeGreaterThan(before)
       expect(view.container.querySelector('[data-testid="markdown-content"]')?.textContent).toBe('external')
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })

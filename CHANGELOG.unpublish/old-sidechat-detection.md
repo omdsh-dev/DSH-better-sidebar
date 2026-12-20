@@ -1,0 +1,9 @@
+## zh
+
+- 🩹 **修复旧版官方侧边对话插件被误判可用并误报「先在主会话发一条消息」**（[#1431](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1431)）：兼容性探测现在同时确认官方插件注册的 `sidechat` tab 类型与 `remote.sidechat.fork`；仅注册旧版 tab、缺少 Remote 的插件会被判定为版本过旧，开始页卡片不再尝试必败的分叉，而是进入带「打开插件管理」按钮的升级引导页，官方自带的 guide 卡片也保留作回退。分叉失败提示按原因区分：`session/fork-unavailable` 才显示无轮次提示，接口不可用显示版本过旧，其他错误显示通用创建失败。
+  - 🧪 测试：`tests/sidechat/sidechat-official.spec.ts` 覆盖旧版 tab-only 插件、缺少 `fork` 的 namespace 与错误分类；`tests/sidechat/guide-sidechat.spec.tsx` 与 `tests/sidechat/sidechat-home.spec.tsx` 覆盖开始页分流、升级引导、插件管理动作与三类失败提示；另在真实 DSH 0.3.0-rc.4 + 旧版官方插件 0.2.3-alpha.3 下验证升级引导，并以新版官方插件跑通 `official-engine` 端到端流程。
+
+## en
+
+- 🩹 **Fixed the legacy official side chat plugin being mistaken for usable and misreporting "Send a message in the main conversation first"** ([#1431](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1431)): compatibility detection now confirms both the official plugin's `sidechat` tab type and `remote.sidechat.fork`; a plugin that only registers the legacy tab without the Remote is treated as outdated, so the start-page card no longer attempts a doomed fork and instead opens an upgrade guide with an "Open plugin manager" action, while the host's own guide card stays visible as a fallback. Fork failures now distinguish causes: only `session/fork-unavailable` shows the no-turn hint, an unavailable API shows the outdated-plugin message, and other errors show a generic creation failure.
+  - 🧪 Tests: `tests/sidechat/sidechat-official.spec.ts` covers the legacy tab-only plugin, a namespace without `fork`, and error classification; `tests/sidechat/guide-sidechat.spec.tsx` and `tests/sidechat/sidechat-home.spec.tsx` cover the start-page routing, upgrade guide, plugin-manager action, and the three failure notices; also verified on real DSH 0.3.0-rc.4 with legacy official plugin 0.2.3-alpha.3 for the upgrade guide, and ran the `official-engine` end-to-end flow with the new official plugin.

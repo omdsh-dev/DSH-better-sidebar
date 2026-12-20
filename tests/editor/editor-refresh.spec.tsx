@@ -1,3 +1,8 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement, useEffect, useState } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * EditorHost refresh behaviors (issue #167): the manual refresh button
  * re-runs the load (A), returning from edit to preview reloads unless the
@@ -9,13 +14,10 @@
  */
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useEffect, useState } from 'react'
-import { act } from 'react-dom/test-utils'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
-import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 setupReactAct()
@@ -27,7 +29,9 @@ vi.mock('../../src/client/shell/api.ts', () => {
     constructor(code: string, message: string) { super(message); this.name = 'SidebarApiError'; this.code = code }
   }
   return {
-    api: { fsRead: (...args: unknown[]) => fsRead(...args) },
+    api: {
+      fsRead: (...args: unknown[]) => fsRead(...args),
+    },
     mediaUrl: () => '',
     SidebarApiError,
   }
@@ -43,9 +47,7 @@ interface MockViewerProps {
   dirty?: boolean
   /** Report a hoisted toolbar (text-editor-like); false = pdf/image-like. */
   reportToolbar?: boolean
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onToolbarState?: (state: any) => void
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onToolbarControls?: (controls: any) => void
 }
 
@@ -54,8 +56,22 @@ function MockTextViewer({ initialMode = 'preview', dirty = false, reportToolbar 
   const [mode, setMode] = useState(initialMode)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   useEffect(() => {
-    if (reportToolbar) onToolbarState?.({ modes: true, mode, dirty, editable: true, saveState })
-  }, [mode, saveState, dirty, onToolbarState, reportToolbar])
+    if (reportToolbar) {
+      onToolbarState?.({
+        modes: true,
+        mode,
+        dirty,
+        editable: true,
+        saveState,
+      })
+    }
+  }, [
+    mode,
+    saveState,
+    dirty,
+    onToolbarState,
+    reportToolbar,
+  ])
   useEffect(() => {
     if (reportToolbar) {
       onToolbarControls?.({
@@ -75,7 +91,12 @@ function setup(initialMode: 'preview' | 'edit' = 'preview', dirty = false, repor
 } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    dedupeKey: tab => tab.path,
+    component: () => null,
+  })
   service.registerFileViewer({
     id: 'mock-text',
     exts: ['ts'],
@@ -90,23 +111,45 @@ function setup(initialMode: 'preview' | 'edit' = 'preview', dirty = false, repor
     }),
   })
   store.setSession('editor-home-session')
-  const sessionsSnapshot = { byId: { 'editor-home-session': { cwd: '/tmp' } }, current: 'editor-home-session' }
+  const sessionsSnapshot = {
+    byId: {
+      'editor-home-session': { cwd: '/tmp' },
+    },
+    current: 'editor-home-session',
+  }
   const ctx = {
     betterSidebar: service,
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => sessionsSnapshot } },
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => sessionsSnapshot,
+      },
+    },
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
   } as unknown as Context
-  ctx.betterSidebar.openTab({ type: 'editor', title: 'a.ts', path: '/tmp/a.ts', id: 'editor:/tmp/a.ts' })
+  ctx.betterSidebar.openTab({
+    type: 'editor',
+    title: 'a.ts',
+    path: '/tmp/a.ts',
+    id: 'editor:/tmp/a.ts',
+  })
   const fileTab = (): SidebarTab =>
-    allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
-      .find(tab => tab.path === '/tmp/a.ts')!
+    allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === '/tmp/a.ts')!
   return { ctx, fileTab }
 }
 
-function mount(ctx: Context, tab: () => SidebarTab): { container: HTMLDivElement; unmount: () => void } {
+function mount(ctx: Context, tab: () => SidebarTab): { container: HTMLDivElement, unmount: () => void } {
   return renderRoot(createElement(EditorHost, {
-    ctx, store: ctx.betterSidebar as never, scope: { sessionId: 'editor-home-session' },
-    tab: tab(), expanded: [], revealed: [], onToggleDir: () => {}, onReferenceFile: () => {},
+    ctx,
+    store: ctx.betterSidebar as never,
+    scope: { sessionId: 'editor-home-session' },
+    tab: tab(),
+    expanded: [],
+    revealed: [],
+    onToggleDir: () => {},
+    onReferenceFile: () => {},
   }))
 }
 
@@ -124,8 +167,8 @@ beforeEach(() => {
   fsRead.mockResolvedValue({ kind: 'text', content: 'hello', size: 5 })
 })
 
-describe('EditorHost refresh (issue #167)', () => {
-  it('A: the refresh button renders for a toolbar-reporting viewer and re-runs the load', async () => {
+describe('editorHost refresh (issue #167)', () => {
+  it('a: the refresh button renders for a toolbar-reporting viewer and re-runs the load', async () => {
     const { ctx, fileTab } = setup()
     const { container, unmount } = mount(ctx, fileTab)
     try {
@@ -137,12 +180,13 @@ describe('EditorHost refresh (issue #167)', () => {
       click(refresh!)
       await act(async () => { await Promise.resolve() })
       expect(reads()).toBe(2)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
-  it('B: returning from edit to preview reloads (fresh content shows after save)', async () => {
+  it('b: returning from edit to preview reloads (fresh content shows after save)', async () => {
     const { ctx, fileTab } = setup('edit')
     const { container, unmount } = mount(ctx, fileTab)
     try {
@@ -153,23 +197,26 @@ describe('EditorHost refresh (issue #167)', () => {
       click(preview)
       await act(async () => { await Promise.resolve() })
       expect(reads()).toBe(2)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
-  it('B: keyboard selection keeps focus on preview across its asynchronous reload', async () => {
+  it('b: keyboard selection keeps focus on preview across its asynchronous reload', async () => {
     const { ctx, fileTab } = setup('preview')
     const { container, unmount } = mount(ctx, fileTab)
     try {
       await act(async () => { await Promise.resolve() })
-      const [preview, edit] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      const [preview, edit] = [
+        ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+      ]
       preview!.focus()
       act(() => { preview!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
       expect(edit!.getAttribute('aria-selected')).toBe('true')
       expect(document.activeElement).toBe(edit)
-      let release: (value: { kind: string; content: string; size: number }) => void = () => {}
-      fsRead.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+      let release: (value: { kind: string, content: string, size: number }) => void = () => {}
+      fsRead.mockImplementationOnce(() => new Promise((resolve) => { release = resolve }))
       act(() => { edit!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })) })
       expect(reads()).toBe(2)
       expect(container.querySelector('[role="tab"][aria-selected="true"]')).toBe(preview)
@@ -178,7 +225,8 @@ describe('EditorHost refresh (issue #167)', () => {
       const selected = container.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')
       expect(selected?.textContent).toBe('Preview')
       expect(document.activeElement).toBe(selected)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -194,7 +242,8 @@ describe('EditorHost refresh (issue #167)', () => {
       expect(container.querySelector('[role="tablist"]')).toBeNull()
       expect(container.querySelector('button[aria-label="Save"]')).toBeNull()
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('read failed')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -205,7 +254,10 @@ describe('EditorHost refresh (issue #167)', () => {
     try {
       await act(async () => { await Promise.resolve() })
       ctx.betterSidebar.registerFileViewer({
-        id: 'plain', exts: ['ts'], priority: 100, fetchStrategy: 'none',
+        id: 'plain',
+        exts: ['ts'],
+        priority: 100,
+        fetchStrategy: 'none',
         component: () => createElement('div', null, 'plain viewer'),
       })
       click(refreshButton(container)!)
@@ -213,12 +265,13 @@ describe('EditorHost refresh (issue #167)', () => {
       expect(container.textContent).toContain('plain viewer')
       expect(container.querySelector('[role="tablist"]')).toBeNull()
       expect(container.querySelector('button[aria-label="Save"]')).toBeNull()
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
-  it('B: a dirty draft suppresses the edit→preview reload (the draft would be dropped)', async () => {
+  it('b: a dirty draft suppresses the edit→preview reload (the draft would be dropped)', async () => {
     const { ctx, fileTab } = setup('edit', true)
     const { container, unmount } = mount(ctx, fileTab)
     try {
@@ -229,12 +282,13 @@ describe('EditorHost refresh (issue #167)', () => {
       click(preview)
       await act(async () => { await Promise.resolve() })
       expect(reads()).toBe(1)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
-  it('C: a preview-mode save reloads on the saved edge', async () => {
+  it('c: a preview-mode save reloads on the saved edge', async () => {
     const { ctx, fileTab } = setup('preview')
     const { container, unmount } = mount(ctx, fileTab)
     try {
@@ -244,12 +298,13 @@ describe('EditorHost refresh (issue #167)', () => {
       click(save)
       await act(async () => { await Promise.resolve() })
       expect(reads()).toBe(2)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
-  it('D: the refresh button renders for a viewer without a toolbar (pdf/image-like) and re-runs the load', async () => {
+  it('d: the refresh button renders for a viewer without a toolbar (pdf/image-like) and re-runs the load', async () => {
     const { ctx, fileTab } = setup('preview', false, false)
     const { container, unmount } = mount(ctx, fileTab)
     try {
@@ -264,7 +319,8 @@ describe('EditorHost refresh (issue #167)', () => {
       click(refresh!)
       await act(async () => { await Promise.resolve() })
       expect(reads()).toBe(2)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

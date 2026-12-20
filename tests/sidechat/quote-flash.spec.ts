@@ -1,3 +1,7 @@
+import type { RangeSet } from '@codemirror/state'
+import type { Decoration } from '@codemirror/view'
+import { EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 // @vitest-environment jsdom
 /**
  * Unit tests for the quote-chip landing flash (src/client/quote-flash.ts):
@@ -7,15 +11,12 @@
  * self-clearing entry point the viewer calls on landing.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EditorState } from '@codemirror/state'
-import { Decoration, EditorView } from '@codemirror/view'
-import type { RangeSet } from '@codemirror/state'
 import {
-  QUOTE_FLASH_MS,
-  QUOTE_FLASH_STYLE_ID,
   clampQuoteRange,
   ensureQuoteFlashStyle,
   flashQuoteLines,
+  QUOTE_FLASH_MS,
+  QUOTE_FLASH_STYLE_ID,
   quoteFlashEffect,
   quoteFlashField,
   quoteFlashHighlight,
@@ -23,11 +24,16 @@ import {
 
 const DOC = 'l1\nl2\nl3\nl4\nl5'
 
-const flashedState = (doc = DOC): ReturnType<EditorState['update']>['state'] => {
-  const state = EditorState.create({ doc, extensions: [quoteFlashField, quoteFlashHighlight] })
+function flashedState(doc = DOC): ReturnType<EditorState['update']>['state'] {
+  const state = EditorState.create({
+    doc,
+    extensions: [quoteFlashField, quoteFlashHighlight],
+  })
   const from = state.doc.line(2).from
   const to = state.doc.line(3).to
-  return state.update({ effects: quoteFlashEffect.of({ from, to }) }).state
+  return state.update({
+    effects: quoteFlashEffect.of({ from, to }),
+  }).state
 }
 
 /** The literal line classes the flash facet currently renders, in order. */
@@ -38,7 +44,8 @@ function flashClasses(state: EditorState): string[] {
     const cursor = set.iter()
     while (cursor.value !== null) {
       const kind = cursor.value.spec as { class?: string }
-      if (kind.class === 'cm-quote-flash') classes.push(kind.class)
+      if (kind.class === 'cm-quote-flash')
+        classes.push(kind.class)
       cursor.next()
     }
   }
@@ -73,13 +80,17 @@ describe('quoteFlashField', () => {
   it('carries the flash range and clears on an undefined effect', () => {
     const flashed = flashedState()
     expect(flashClasses(flashed)).toEqual(['cm-quote-flash', 'cm-quote-flash'])
-    const cleared = flashed.update({ effects: quoteFlashEffect.of(undefined) }).state
+    const cleared = flashed.update({
+      effects: quoteFlashEffect.of(undefined),
+    }).state
     expect(flashClasses(cleared)).toEqual([])
   })
 
   it('maps the range through document edits (an inserted line shifts it down)', () => {
     const flashed = flashedState()
-    const edited = flashed.update({ changes: { insert: 'new\n', from: 0 } }).state
+    const edited = flashed.update({
+      changes: { insert: 'new\n', from: 0 },
+    }).state
     expect(flashClasses(edited)).toEqual(['cm-quote-flash', 'cm-quote-flash'])
     // The decorations moved from lines 2-3 to lines 3-4 (positions mapped).
     expect(edited.field(quoteFlashField)).toEqual({
@@ -89,7 +100,10 @@ describe('quoteFlashField', () => {
   })
 
   it('starts inert: no flash, no decorations', () => {
-    const state = EditorState.create({ doc: DOC, extensions: [quoteFlashField, quoteFlashHighlight] })
+    const state = EditorState.create({
+      doc: DOC,
+      extensions: [quoteFlashField, quoteFlashHighlight],
+    })
     expect(state.field(quoteFlashField)).toBeNull()
     expect(flashClasses(state)).toEqual([])
   })
@@ -131,7 +145,13 @@ describe('flashQuoteLines', () => {
     vi.useFakeTimers()
     const parent = document.createElement('div')
     document.body.appendChild(parent)
-    const view = new EditorView({ parent, state: EditorState.create({ doc: DOC, extensions: [quoteFlashField, quoteFlashHighlight] }) })
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: DOC,
+        extensions: [quoteFlashField, quoteFlashHighlight],
+      }),
+    })
 
     flashQuoteLines(view, 2, 3)
     expect(flashClasses(view.state)).toEqual(['cm-quote-flash', 'cm-quote-flash'])
@@ -147,7 +167,13 @@ describe('flashQuoteLines', () => {
     vi.useFakeTimers()
     const parent = document.createElement('div')
     document.body.appendChild(parent)
-    const view = new EditorView({ parent, state: EditorState.create({ doc: DOC, extensions: [quoteFlashField, quoteFlashHighlight] }) })
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: DOC,
+        extensions: [quoteFlashField, quoteFlashHighlight],
+      }),
+    })
 
     flashQuoteLines(view, 1, 1)
     flashQuoteLines(view, 4, 5)
@@ -164,7 +190,13 @@ describe('flashQuoteLines', () => {
   it('does nothing when the view is already torn down', () => {
     const parent = document.createElement('div')
     document.body.appendChild(parent)
-    const view = new EditorView({ parent, state: EditorState.create({ doc: DOC, extensions: [quoteFlashField, quoteFlashHighlight] }) })
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: DOC,
+        extensions: [quoteFlashField, quoteFlashHighlight],
+      }),
+    })
     view.destroy()
 
     expect(() => { flashQuoteLines(view, 1, 2) }).not.toThrow()

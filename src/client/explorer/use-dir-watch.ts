@@ -24,6 +24,7 @@
  * nobody.
  */
 import { useEffect, useMemo, useRef } from 'react'
+import { DIRECTORY_CACHE_TTL_MS } from '../../shared/fs-batch.ts'
 import { hostWebSocketUrl } from '../shell/host-route-url.ts'
 
 /** One server frame: a stale directory, a watch verdict, or a refusal. */
@@ -74,8 +75,12 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
   // rebuilds neither the wanted list nor the effect dependency.
   const dirsKey = dirs.join('\u0000')
   const wanted = useMemo(() => {
-    const listed = dirsKey === '' ? [] : dirsKey.split('\u0000')
-    return root === undefined ? listed : [root, ...listed]
+    const listed = dirsKey === ''
+      ? []
+      : dirsKey.split('\u0000')
+    return root === undefined
+      ? listed
+      : [root, ...listed]
   }, [root, dirsKey])
   const wantedRef = useRef(wanted)
   wantedRef.current = wanted
@@ -92,17 +97,20 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
   const armed = visible && sessionId !== undefined && wanted.length > 0
 
   useEffect(() => {
-    if (!armed || sessionId === undefined) return
+    if (!armed || sessionId === undefined)
+      return
     const session = sessionId
     let socket: WebSocket | null = null
     let retry: number | undefined
+    let catchUp: number | undefined
     let closed = false
     let failures = 0
     /** Directories the host confirmed it is watching (its own resolved paths). */
     const watching = new Set<string>()
 
     const send = (op: 'watch' | 'unwatch', path: string): void => {
-      if (socket !== null && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ op, path }))
+      if (socket !== null && socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify({ op, path }))
     }
 
     /**
@@ -114,7 +122,8 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
       const wanted = new Set(wantedRef.current)
       for (const path of wanted) send('watch', path)
       for (const dir of [...watching]) {
-        if (wanted.has(dir)) continue
+        if (wanted.has(dir))
+          continue
         send('unwatch', dir)
         watching.delete(dir)
       }
@@ -122,27 +131,44 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
     reconcileRef.current = reconcile
 
     const connect = (): void => {
-      if (closed) return
+      if (closed)
+        return
       const url = hostWebSocketUrl('sidebar/ws/fs-watch')
       url.search = new URLSearchParams({ sessionId: session }).toString()
-      socket = new WebSocket(url.toString())
+      const current = new WebSocket(url.toString())
+      socket = current
       socket.onopen = () => {
+        if (closed || current !== socket)
+          return
+        const recovering = failures > 0
         failures = 0
         watching.clear()
         reconcile()
+        // Resubscribing cannot replay missed notices. Let any pre-reconnect
+        // host cache entry expire, then refresh the latest expanded set once.
+        if (recovering) {
+          catchUp = window.setTimeout(() => {
+            if (!closed && current === socket)
+              staleRef.current(wantedRef.current)
+          }, DIRECTORY_CACHE_TTL_MS)
+        }
       }
       socket.onmessage = (event) => {
         // A frame that arrives after the teardown (or after the socket was
         // closed) must not re-list: the tree in question is parked or gone.
-        if (closed) return
-        if (typeof event.data !== 'string') return
+        if (closed || current !== socket)
+          return
+        if (typeof event.data !== 'string')
+          return
         let frame: FsWatchFrame
         try {
           frame = JSON.parse(event.data) as FsWatchFrame
-        } catch {
+        }
+        catch {
           return
         }
-        if (frame === null || typeof frame !== 'object' || typeof frame.dir !== 'string') return
+        if (frame === null || typeof frame !== 'object' || typeof frame.dir !== 'string')
+          return
         // `ok: true` confirms a watch; `ok: false` refuses one (fenced path,
         // watcher cap, unreadable directory) and must NOT re-list. A frame
         // carrying only `dir` is the stale notice.
@@ -150,10 +176,15 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
           watching.add(frame.dir)
           return
         }
-        if (frame.ok === undefined) staleRef.current([frame.dir])
+        if (frame.ok === undefined)
+          staleRef.current([frame.dir])
       }
       socket.onclose = () => {
-        if (closed) return
+        if (closed || current !== socket)
+          return
+        socket = null
+        if (catchUp !== undefined)
+          window.clearTimeout(catchUp)
         failures += 1
         retry = window.setTimeout(connect, Math.min(RETRY_BASE_MS * 2 ** (failures - 1), RETRY_MAX_MS))
       }
@@ -163,7 +194,10 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
     return () => {
       closed = true
       reconcileRef.current = () => {}
-      if (retry !== undefined) window.clearTimeout(retry)
+      if (retry !== undefined)
+        window.clearTimeout(retry)
+      if (catchUp !== undefined)
+        window.clearTimeout(catchUp)
       socket?.close()
     }
   }, [sessionId, armed])
@@ -186,7 +220,9 @@ export function useDirectoryWatch(options: DirectoryWatchOptions): void {
   useEffect(() => {
     const previous = wasArmedRef.current
     wasArmedRef.current = armed
-    if (!armed || previous) return
-    if (wantedRef.current.length > 0) staleRef.current(wantedRef.current)
+    if (!armed || previous)
+      return
+    if (wantedRef.current.length > 0)
+      staleRef.current(wantedRef.current)
   }, [armed])
 }

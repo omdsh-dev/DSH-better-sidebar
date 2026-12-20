@@ -1,3 +1,28 @@
+import type { ClueRuntime } from '../../runtime/types.ts'
+import type {
+  ClueSourceListInput,
+  ClueSourceReadInput,
+  ClueSourceRegistration,
+  ClueSourceSaveInput,
+  ClueSourceSearchInput,
+} from '../../service.ts'
+import type {
+  ClueCandidate,
+  ClueEditDocument,
+  ClueListResult,
+  ClueOperationContext,
+  CluePortableRef,
+  ClueReadResult,
+  ClueResourceInfo,
+  ClueSaveEditInput,
+  ClueSaveEditResult,
+  ClueTypeDescriptor,
+  JsonValue,
+  Locator,
+} from '../../types.ts'
+import type { FeishuDocEditBlock, FeishuDocEditData, FeishuDocLocator, FeishuDocProjection, FeishuDocReadData } from './format.ts'
+import type { LarkSuccess } from './lark.ts'
+import { isoInstantOf } from '../../resource-info.ts'
 /**
  * `builtin.feishu.docs`: paginated Docx / wiki browsing, latest XML/Markdown
  * reads and credential-free portable references.
@@ -44,50 +69,9 @@
  * input. See {@link DOCS_EDIT_SCOPE_NOTE}.
  */
 import { ClueError } from '../../types.ts'
-import type {
-  ClueCandidate,
-  ClueEditDocument,
-  ClueListResult,
-  ClueOperationContext,
-  CluePortableRef,
-  ClueReadResult,
-  ClueResourceInfo,
-  ClueSaveEditInput,
-  ClueSaveEditResult,
-  ClueTypeDescriptor,
-  JsonValue,
-  Locator,
-} from '../../types.ts'
-import { isoInstantOf } from '../../resource-info.ts'
-import type {
-  ClueSourceListInput,
-  ClueSourceReadInput,
-  ClueSourceRegistration,
-  ClueSourceSaveInput,
-  ClueSourceSearchInput,
-} from '../../service.ts'
-import type { ClueRuntime } from '../../runtime/types.ts'
+import { runFeishuCommand } from './auth.ts'
+import { createFeishuDocCommentOperations } from './comments.ts'
 import { decodeCursor, encodeCursor, stableJson } from './cursor.ts'
-import {
-  DOCS_EDIT_SCOPE_NOTE,
-  FEISHU_CONNECTION_ID,
-  FEISHU_DEPENDENCY_ID,
-  FEISHU_FORMATS,
-  FEISHU_PLUGIN_ID,
-  FEISHU_SCOPE_ROLE,
-  FEISHU_SOURCE_IDS,
-  FEISHU_TYPE_IDS,
-  fallbackTitle,
-  isRecord,
-  parseDocEditData,
-  stripHighlight,
-  stringOf,
-  type FeishuDocEditBlock,
-  type FeishuDocEditData,
-  type FeishuDocLocator,
-  type FeishuDocProjection,
-  type FeishuDocReadData,
-} from './format.ts'
 import {
   buildDocBlockXml,
   buildDocTitleXml,
@@ -98,18 +82,32 @@ import {
   topLevelSpans,
 } from './edit.ts'
 import {
+  DOCS_EDIT_SCOPE_NOTE,
+  fallbackTitle,
+  FEISHU_CONNECTION_ID,
+  FEISHU_DEPENDENCY_ID,
+  FEISHU_FORMATS,
+  FEISHU_PLUGIN_ID,
+  FEISHU_SCOPE_ROLE,
+  FEISHU_SOURCE_IDS,
+  FEISHU_TYPE_IDS,
+
+  isRecord,
+  parseDocEditData,
+  stringOf,
+  stripHighlight,
+} from './format.ts'
+import {
+  LARK_CLI_MAX_OUTPUT_BYTES,
+
   larkWorkingDirectory,
   recordField,
   stringField,
-  LARK_CLI_MAX_OUTPUT_BYTES,
-  type LarkSuccess,
 } from './lark.ts'
-import { runFeishuCommand } from './auth.ts'
-import { createFeishuDocCommentOperations } from './comments.ts'
 import {
   docLocatorKey,
-  docProjectionOf,
   docLocatorTitle,
+  docProjectionOf,
   hostOf,
   isDriveFolderLocator,
   isWikiLocator,
@@ -132,7 +130,12 @@ const MAX_EDIT_BLOCK_BYTES = 64 * 1024
 const MAX_EDIT_TOTAL_BYTES = 256 * 1024
 const MAX_EDIT_BLOCKS = 200
 /** The `docs +fetch --detail full` invocation shared by loadEdit/save re-reads. */
-const FETCH_FULL_ARGS = ['docs', '+fetch', '--api-version', 'v2'] as const
+const FETCH_FULL_ARGS = [
+  'docs',
+  '+fetch',
+  '--api-version',
+  'v2',
+] as const
 /** The native block update verb (one target block, no append/overwrite). */
 const UPDATE_BLOCK_COMMAND = 'block_replace'
 /** Locator kinds this source owns; anything else is another source's shape. */
@@ -144,20 +147,21 @@ const DOC_LOCATOR_KINDS: ReadonlySet<string> = new Set([
 ])
 
 /** The explicit browsing ranges of the docs source. */
-export type DocsListScope =
-  | { readonly kind: 'drive'; readonly folderToken: string }
-  | { readonly kind: 'drive-root' }
-  | { readonly kind: 'wiki'; readonly spaceId: string; readonly parentNodeToken?: string }
-  | { readonly kind: 'wiki-spaces' }
+export type DocsListScope
+  = | { readonly kind: 'drive', readonly folderToken: string }
+    | { readonly kind: 'drive-root' }
+    | { readonly kind: 'wiki', readonly spaceId: string, readonly parentNodeToken?: string }
+    | { readonly kind: 'wiki-spaces' }
 
 /** The range filter a document search may carry. */
-export type DocsSearchScope =
-  | { readonly kind: 'drive'; readonly folderToken: string }
-  | { readonly kind: 'wiki'; readonly spaceId: string }
+export type DocsSearchScope
+  = | { readonly kind: 'drive', readonly folderToken: string }
+    | { readonly kind: 'wiki', readonly spaceId: string }
 
 /** Page-size bound of one explicit page. */
 function pageLimitOf(limit: number | undefined, fallback: number, max: number): number {
-  if (limit === undefined) return fallback
+  if (limit === undefined)
+    return fallback
   if (!Number.isInteger(limit) || limit < 1) {
     throw new ClueError('invalid-request', 'the page size must be a positive integer')
   }
@@ -190,17 +194,26 @@ async function resolvedWikiSpaceId(
   spaceId: string,
   context: ClueOperationContext,
 ): Promise<string> {
-  if (spaceId !== 'my_library') return spaceId
+  if (spaceId !== 'my_library')
+    return spaceId
   const success = await runFeishuCommand(runtime, {
     args: [
-      'wiki', 'spaces', 'get',
+      'wiki',
+      'spaces',
+      'get',
       // Typed API flag: a JSON `--params` argv token cannot cross the Windows
       // managed `.cmd` shim (cmd.exe would reinterpret the double quotes).
-      '--space-id', spaceId,
-      '--as', 'user', '--format', 'json',
+      '--space-id',
+      spaceId,
+      '--as',
+      'user',
+      '--format',
+      'json',
     ],
     cwd: cwdOf(context),
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
   })
   const space = recordField(success.data, 'space') ?? success.data
   const resolved = stringField(space, 'space_id')
@@ -221,7 +234,8 @@ export function parseDocsListScope(value: JsonValue | undefined): DocsListScope 
     }
     return { kind: 'drive', folderToken }
   }
-  if (kind === 'drive-root') return { kind: 'drive-root' }
+  if (kind === 'drive-root')
+    return { kind: 'drive-root' }
   if (kind === 'wiki') {
     const spaceId = stringOf(record.spaceId)
     if (spaceId === undefined) {
@@ -230,16 +244,22 @@ export function parseDocsListScope(value: JsonValue | undefined): DocsListScope 
     return {
       kind: 'wiki',
       spaceId,
-      ...(stringOf(record.parentNodeToken) === undefined ? {} : { parentNodeToken: stringOf(record.parentNodeToken) }),
+      ...(stringOf(record.parentNodeToken) === undefined
+        ? {}
+        : {
+            parentNodeToken: stringOf(record.parentNodeToken),
+          }),
     }
   }
-  if (kind === 'wiki-spaces') return { kind: 'wiki-spaces' }
+  if (kind === 'wiki-spaces')
+    return { kind: 'wiki-spaces' }
   throw new ClueError('invalid-request', 'unknown Feishu document range')
 }
 
 /** Parse one optional search filter. */
 export function parseDocsSearchScope(value: JsonValue | undefined): DocsSearchScope | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   const record = scopeRecord(value, 'searching Feishu documents')
   if (record.kind === 'drive') {
     const folderToken = stringOf(record.folderToken)
@@ -261,7 +281,9 @@ export function parseDocsSearchScope(value: JsonValue | undefined): DocsSearchSc
 
 /** Decode a caller cursor against the exact range/query that minted it. */
 function pageTokenOf(signature: string, cursor: string | undefined): string | undefined {
-  return cursor === undefined ? undefined : decodeCursor(signature, cursor).pageToken
+  return cursor === undefined
+    ? undefined
+    : decodeCursor(signature, cursor).pageToken
 }
 
 /**
@@ -272,13 +294,19 @@ function pageTokenOf(signature: string, cursor: string | undefined): string | un
 function pageOf(
   success: LarkSuccess,
   signature: string,
-): { readonly nextCursor?: string; readonly limited?: boolean } {
-  const hasMore = typeof success.data.has_more === 'boolean' ? success.data.has_more : undefined
+): { readonly nextCursor?: string, readonly limited?: boolean } {
+  const hasMore = typeof success.data.has_more === 'boolean'
+    ? success.data.has_more
+    : undefined
   const token = stringField(success.data, 'next_page_token') ?? stringField(success.data, 'page_token')
   if (hasMore !== false && token !== undefined && token !== '') {
-    return { nextCursor: encodeCursor(signature, token) }
+    return {
+      nextCursor: encodeCursor(signature, token),
+    }
   }
-  return hasMore === true ? { limited: true } : {}
+  return hasMore === true
+    ? { limited: true }
+    : {}
 }
 
 /** The expected array of one page; a malformed success envelope is a failure, not an empty page. */
@@ -300,7 +328,8 @@ function requiredArrayField(success: LarkSuccess, key: string, what: string): Js
 function searchRowsOf(success: LarkSuccess): JsonValue[] {
   for (const key of ['results', 'res_units']) {
     const value = success.data[key]
-    if (Array.isArray(value)) return value
+    if (Array.isArray(value))
+      return value
   }
   throw new ClueError('failed', 'lark-cli returned no document search result list in its success payload')
 }
@@ -323,7 +352,9 @@ function driveFolderScopeCandidate(
     locator: {
       kind: 'drive-folder',
       folderToken,
-      ...(url === undefined ? {} : { url }),
+      ...(url === undefined
+        ? {}
+        : { url }),
     } as unknown as Locator,
     title: title ?? `Feishu folder ${folderToken.slice(-8)}`,
     subtitle: 'Folder',
@@ -334,7 +365,8 @@ function driveFolderScopeCandidate(
 /** Build one Drive folder candidate from a `drive files list` row. */
 function driveFolderCandidate(file: Record<string, JsonValue>): ClueCandidate | undefined {
   const token = stringOf(file.token)
-  if (token === undefined) return undefined
+  if (token === undefined)
+    return undefined
   return driveFolderScopeCandidate(token, stringOf(file.name), stringOf(file.url))
 }
 
@@ -349,39 +381,57 @@ function driveFolderCandidate(file: Record<string, JsonValue>): ClueCandidate | 
 function docsTimeInfoOf(updated: unknown, created?: unknown): ClueResourceInfo | undefined {
   const updatedAt = isoInstantOf(updated)
   const createdAt = isoInstantOf(created)
-  if (updatedAt === undefined && createdAt === undefined) return undefined
+  if (updatedAt === undefined && createdAt === undefined)
+    return undefined
   return {
-    ...(createdAt === undefined ? {} : { createdAt }),
-    ...(updatedAt === undefined ? {} : { updatedAt }),
+    ...(createdAt === undefined
+      ? {}
+      : { createdAt }),
+    ...(updatedAt === undefined
+      ? {}
+      : { updatedAt }),
   }
 }
 
 /** Build one Docx candidate from a Drive file row. */
 function driveDocCandidate(file: Record<string, JsonValue>): ClueCandidate | undefined {
   const type = stringOf(file.type)
-  if (type !== 'docx') return undefined
+  if (type !== 'docx')
+    return undefined
   const token = stringOf(file.token)
-  if (token === undefined) return undefined
+  if (token === undefined)
+    return undefined
   const title = stringOf(file.name) ?? fallbackTitle(token)
   const url = stringOf(file.url)
-  const modifiedTime = file.modified_time === undefined ? undefined : String(file.modified_time)
+  const modifiedTime = file.modified_time === undefined
+    ? undefined
+    : String(file.modified_time)
   return {
     sourceId: FEISHU_SOURCE_IDS.docs,
     typeId: FEISHU_TYPE_IDS.docx,
-    locator: { kind: 'docx', docToken: token, ...(url === undefined ? {} : { url }) } as unknown as Locator,
+    locator: {
+      kind: 'docx',
+      docToken: token,
+      ...(url === undefined
+        ? {}
+        : { url }),
+    } as unknown as Locator,
     title,
     subtitle: 'Docx',
     info: docsTimeInfoOf(file.modified_time, file.created_time),
     meta: {
       fileType: 'docx',
-      ...(modifiedTime === undefined ? {} : { modifiedTime }),
+      ...(modifiedTime === undefined
+        ? {}
+        : { modifiedTime }),
     },
   }
 }
 
 /** Map one Drive row to either a folder SCOPE candidate or a readable Docx. */
 function driveRowCandidate(file: Record<string, JsonValue>): ClueCandidate | undefined {
-  if (stringOf(file.type) === 'folder') return driveFolderCandidate(file)
+  if (stringOf(file.type) === 'folder')
+    return driveFolderCandidate(file)
   return driveDocCandidate(file)
 }
 
@@ -390,9 +440,11 @@ function wikiNodeCandidate(
   node: Record<string, JsonValue>,
   spaceId: string,
 ): ClueCandidate | undefined {
-  if (stringOf(node.obj_type) !== 'docx') return undefined
+  if (stringOf(node.obj_type) !== 'docx')
+    return undefined
   const wikiToken = stringOf(node.node_token) ?? stringOf(node.token)
-  if (wikiToken === undefined) return undefined
+  if (wikiToken === undefined)
+    return undefined
   const objToken = stringOf(node.obj_token)
   const title = stringOf(node.title) ?? fallbackTitle(wikiToken)
   const parentNodeToken = stringOf(node.parent_node_token)
@@ -403,7 +455,9 @@ function wikiNodeCandidate(
       kind: 'wiki',
       wikiToken,
       objType: 'docx',
-      ...(objToken === undefined ? {} : { objToken }),
+      ...(objToken === undefined
+        ? {}
+        : { objToken }),
       spaceId,
     } as unknown as Locator,
     title,
@@ -417,7 +471,9 @@ function wikiNodeCandidate(
       nodeType: stringOf(node.node_type) ?? 'origin',
       hasChild: node.has_child === true,
       spaceId,
-      ...(parentNodeToken === undefined ? {} : { parentNodeToken }),
+      ...(parentNodeToken === undefined
+        ? {}
+        : { parentNodeToken }),
     },
   }
 }
@@ -425,7 +481,8 @@ function wikiNodeCandidate(
 /** Build one wiki-space candidate (a scope picker row, not a document). */
 function wikiSpaceCandidate(space: Record<string, JsonValue>): ClueCandidate | undefined {
   const spaceId = stringOf(space.space_id)
-  if (spaceId === undefined) return undefined
+  if (spaceId === undefined)
+    return undefined
   return wikiSpaceScopeCandidate(spaceId, stringOf(space.name), {
     spaceType: stringOf(space.space_type) ?? 'team',
     visibility: stringOf(space.visibility) ?? 'unknown',
@@ -442,14 +499,18 @@ function wikiSpaceScopeCandidate(
     sourceId: FEISHU_SOURCE_IDS.docs,
     typeId: FEISHU_TYPE_IDS.wiki,
     locator: { kind: 'wiki-space', spaceId } as unknown as Locator,
-    title: name ?? (spaceId === 'my_library' ? 'My library' : `Feishu wiki space ${spaceId}`),
+    title: name ?? (spaceId === 'my_library'
+      ? 'My library'
+      : `Feishu wiki space ${spaceId}`),
     subtitle: 'Wiki space',
     meta: {
       role: FEISHU_SCOPE_ROLE,
       ...meta,
       // `wiki +space-list` never returns the personal library; the CLI
       // documents `my_library` as a user-identity alias for node-list.
-      ...(spaceId === 'my_library' ? { synthetic: true } : {}),
+      ...(spaceId === 'my_library'
+        ? { synthetic: true }
+        : {}),
     },
   }
 }
@@ -466,15 +527,20 @@ function wikiSpaceScopeCandidate(
 function searchTypeOf(types: readonly JsonValue[]): 'docx' | 'wiki' | undefined {
   const normalized: string[] = []
   for (const value of types) {
-    if (typeof value === 'string') normalized.push(value.trim().toLowerCase())
+    if (typeof value === 'string') {
+      normalized.push(value.trim().toLowerCase())
+    }
     else if (Array.isArray(value)) {
       for (const entry of value) {
-        if (typeof entry === 'string') normalized.push(entry.trim().toLowerCase())
+        if (typeof entry === 'string')
+          normalized.push(entry.trim().toLowerCase())
       }
     }
   }
-  if (normalized.includes('docx')) return 'docx'
-  if (normalized.includes('wiki')) return 'wiki'
+  if (normalized.includes('docx'))
+    return 'docx'
+  if (normalized.includes('wiki'))
+    return 'wiki'
   return undefined
 }
 
@@ -487,7 +553,9 @@ function searchTypeOf(types: readonly JsonValue[]): 'docx' | 'wiki' | undefined 
  * top-level fields silently produced an empty, "successful" search page.
  */
 function searchCandidate(row: Record<string, JsonValue>): ClueCandidate | undefined {
-  const resultMeta = isRecord(row.result_meta) ? row.result_meta : {}
+  const resultMeta = isRecord(row.result_meta)
+    ? row.result_meta
+    : {}
   const type = searchTypeOf([
     resultMeta.doc_types ?? null,
     row.entity_type ?? null,
@@ -495,37 +563,66 @@ function searchCandidate(row: Record<string, JsonValue>): ClueCandidate | undefi
     row.type ?? null,
   ])
   const token = stringOf(resultMeta.token) ?? stringOf(row.token) ?? stringOf(row.obj_token)
-  if (type === undefined || token === undefined) return undefined
+  if (type === undefined || token === undefined)
+    return undefined
   const title = stripHighlight(
     stringOf(row.title_highlighted)
-      ?? stringOf(row.title)
-      ?? stringOf(resultMeta.title)
-      ?? fallbackTitle(token),
+    ?? stringOf(row.title)
+    ?? stringOf(resultMeta.title)
+    ?? fallbackTitle(token),
   )
   const url = stringOf(resultMeta.url) ?? stringOf(row.url)
   const updateTime = resultMeta.update_time ?? row.edit_time
   const createTime = resultMeta.create_time ?? row.create_time
-  const editTime = updateTime === undefined ? undefined : String(updateTime)
+  const editTime = updateTime === undefined
+    ? undefined
+    : String(updateTime)
   const info = docsTimeInfoOf(updateTime, createTime)
   if (type === 'docx') {
     return {
       sourceId: FEISHU_SOURCE_IDS.docs,
       typeId: FEISHU_TYPE_IDS.docx,
-      locator: { kind: 'docx', docToken: token, ...(url === undefined ? {} : { url }) } as unknown as Locator,
+      locator: {
+        kind: 'docx',
+        docToken: token,
+        ...(url === undefined
+          ? {}
+          : { url }),
+      } as unknown as Locator,
       title,
       subtitle: 'Docx',
-      ...(info === undefined ? {} : { info }),
-      meta: { fileType: 'docx', ...(editTime === undefined ? {} : { editTime }) },
+      ...(info === undefined
+        ? {}
+        : { info }),
+      meta: {
+        fileType: 'docx',
+        ...(editTime === undefined
+          ? {}
+          : { editTime }),
+      },
     }
   }
   return {
     sourceId: FEISHU_SOURCE_IDS.docs,
     typeId: FEISHU_TYPE_IDS.wiki,
-    locator: { kind: 'wiki', wikiToken: token, ...(url === undefined ? {} : { url }) } as unknown as Locator,
+    locator: {
+      kind: 'wiki',
+      wikiToken: token,
+      ...(url === undefined
+        ? {}
+        : { url }),
+    } as unknown as Locator,
     title,
     subtitle: 'Wiki document',
-    ...(info === undefined ? {} : { info }),
-    meta: { objType: 'docx', ...(editTime === undefined ? {} : { editTime }) },
+    ...(info === undefined
+      ? {}
+      : { info }),
+    meta: {
+      objType: 'docx',
+      ...(editTime === undefined
+        ? {}
+        : { editTime }),
+    },
   }
 }
 
@@ -549,9 +646,20 @@ async function resolveWikiNode(
   context: ClueOperationContext,
 ): Promise<ResolvedWikiNode> {
   const success = await runFeishuCommand(runtime, {
-    args: ['wiki', '+node-get', '--node-token', url ?? wikiToken, '--as', 'user', '--format', 'json'],
+    args: [
+      'wiki',
+      '+node-get',
+      '--node-token',
+      url ?? wikiToken,
+      '--as',
+      'user',
+      '--format',
+      'json',
+    ],
     cwd: cwdOf(context),
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
   })
   const node = recordField(success.data, 'node') ?? success.data
   const objType = stringOf(node.obj_type) ?? stringOf(node.objType)
@@ -571,7 +679,11 @@ async function resolveWikiNode(
   return {
     wikiToken: nodeToken,
     objToken,
-    ...(stringOf(node.space_id) === undefined ? {} : { spaceId: stringOf(node.space_id) }),
+    ...(stringOf(node.space_id) === undefined
+      ? {}
+      : {
+          spaceId: stringOf(node.space_id),
+        }),
     title: stringOf(node.title) ?? fallbackTitle(nodeToken),
   }
 }
@@ -585,9 +697,12 @@ async function resolveWikiNode(
  */
 function titleOfContent(content: string): string | undefined {
   const match = /<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i.exec(content)
-  if (match === null) return undefined
+  if (match === null)
+    return undefined
   const title = decodeXmlEntities(match[1]!.replace(/<[^>]*>/g, '')).trim()
-  return title === '' ? undefined : title
+  return title === ''
+    ? undefined
+    : title
 }
 
 /**
@@ -599,12 +714,15 @@ function titleOfContent(content: string): string | undefined {
  */
 function titleOfMarkdown(content: string): string | undefined {
   const firstLine = content.split(/\r?\n/).find(line => line.trim() !== '')
-  if (firstLine === undefined) return undefined
+  if (firstLine === undefined)
+    return undefined
   // Only a LEVEL-1 ATX heading is a plausible document title; a `## Section`
   // opening line is a section, not the title, so do not claim it as one.
-  const match = /^#\s+(.+?)\s*#*\s*$/.exec(firstLine.trim())
+  const match = /^#\s+(.+?)\s*(?:#+\s*)?$/.exec(firstLine.trim())
   const title = match?.[1]?.trim()
-  return title === undefined || title === '' ? undefined : title
+  return title === undefined || title === ''
+    ? undefined
+    : title
 }
 
 /** One read window; `fragment` labels partial XML honestly. */
@@ -620,15 +738,20 @@ function byteWindowOf(content: string, offset: number): ContentFragment {
   const bytes = new TextEncoder().encode(content)
   let end = Math.min(offset + DOC_READ_MAX_BYTES, bytes.length)
   // Never split a UTF-8 code point: move the page boundary back to its start.
-  while (end < bytes.length && end > offset && (bytes[end]! & 0xc0) === 0x80) end -= 1
-  if (end === offset && end < bytes.length) end = Math.min(offset + DOC_READ_MAX_BYTES, bytes.length)
+  while (end < bytes.length && end > offset && (bytes[end]! & 0xC0) === 0x80) end -= 1
+  if (end === offset && end < bytes.length)
+    end = Math.min(offset + DOC_READ_MAX_BYTES, bytes.length)
   const limited = end < bytes.length
   return {
     text: new TextDecoder().decode(bytes.subarray(offset, end)),
     limited,
-    ...(limited ? { nextOffset: end } : {}),
+    ...(limited
+      ? { nextOffset: end }
+      : {}),
     // A partial byte slice is not a well-formed XML document; the data says so.
-    ...(limited || offset > 0 ? { fragment: 'bytes' as const } : {}),
+    ...(limited || offset > 0
+      ? { fragment: 'bytes' as const }
+      : {}),
   }
 }
 
@@ -651,11 +774,13 @@ function fragmentOf(content: string, offset: number, alignBlocks: boolean): Cont
   if (offset > totalBytes) {
     throw new ClueError('invalid-request', 'the document byte offset is past the end of the content')
   }
-  if (!alignBlocks) return byteWindowOf(content, offset)
+  if (!alignBlocks)
+    return byteWindowOf(content, offset)
   const spans = topLevelSpans(content)
-  if (spans === undefined || spans.length === 0) return byteWindowOf(content, offset)
+  if (spans === undefined || spans.length === 0)
+    return byteWindowOf(content, offset)
   // Character spans → byte spans in one pass (never O(n²)).
-  const byteSpans: Array<{ readonly start: number; readonly end: number }> = []
+  const byteSpans: Array<{ readonly start: number, readonly end: number }> = []
   let previous = 0
   let bytes = 0
   for (const span of spans) {
@@ -673,8 +798,10 @@ function fragmentOf(content: string, offset: number, alignBlocks: boolean): Cont
   }
   // Align forward: never start in the middle of a block.
   let first = byteSpans.findIndex(span => span.end > offset)
-  if (first < 0) return { text: '', limited: false, fragment: 'blocks' }
-  if (byteSpans[first]!.start < offset) first += 1
+  if (first < 0)
+    return { text: '', limited: false, fragment: 'blocks' }
+  if (byteSpans[first]!.start < offset)
+    first += 1
   if (first >= byteSpans.length) {
     // The offset points inside the LAST block: a whole-block window would be
     // empty, so return the raw remainder and label it as a byte slice.
@@ -695,7 +822,9 @@ function fragmentOf(content: string, offset: number, alignBlocks: boolean): Cont
   return {
     text: content.slice(startChar, endChar),
     limited,
-    ...(limited ? { nextOffset } : {}),
+    ...(limited
+      ? { nextOffset }
+      : {}),
     fragment: 'blocks',
   }
 }
@@ -727,8 +856,14 @@ function fetchedDocumentOf(success: LarkSuccess): FetchedDocument {
   const revision = document.revision_id
   return {
     content,
-    ...(title === undefined ? {} : { title }),
-    ...(revision === undefined ? {} : { revisionId: String(revision) }),
+    ...(title === undefined
+      ? {}
+      : { title }),
+    ...(revision === undefined
+      ? {}
+      : {
+          revisionId: String(revision),
+        }),
   }
 }
 
@@ -737,8 +872,9 @@ async function docArgumentOf(
   runtime: ClueRuntime,
   locator: FeishuDocLocator,
   context: ClueOperationContext,
-): Promise<{ readonly token: string; readonly title?: string }> {
-  if (locator.kind === 'docx') return { token: locator.docToken }
+): Promise<{ readonly token: string, readonly title?: string }> {
+  if (locator.kind === 'docx')
+    return { token: locator.docToken }
   if (locator.kind === 'wiki-space') {
     throw new ClueError('invalid-request', 'a wiki space is a browsing scope, not a document')
   }
@@ -753,7 +889,8 @@ async function docArgumentOf(
       'the wiki locator points at a non-document object; only Docx documents are supported',
     )
   }
-  if (locator.objToken !== undefined) return { token: locator.objToken }
+  if (locator.objToken !== undefined)
+    return { token: locator.objToken }
   const resolved = await resolveWikiNode(runtime, locator.wikiToken, locator.url, context)
   return { token: resolved.objToken, title: resolved.title }
 }
@@ -770,13 +907,21 @@ async function fetchFullDocument(
   const success = await runFeishuCommand(runtime, {
     args: [
       ...FETCH_FULL_ARGS,
-      '--doc', token,
-      '--doc-format', 'xml',
-      '--detail', 'full',
-      '--as', 'user', '--format', 'json',
+      '--doc',
+      token,
+      '--doc-format',
+      'xml',
+      '--detail',
+      'full',
+      '--as',
+      'user',
+      '--format',
+      'json',
     ],
     cwd: cwdOf(context),
-    ...(context.signal === undefined ? {} : { signal: context.signal }),
+    ...(context.signal === undefined
+      ? {}
+      : { signal: context.signal }),
   })
   return fetchedDocumentOf(success)
 }
@@ -803,17 +948,25 @@ function editDataOf(
     ? parsed.titleBlockId
     : undefined
   return {
-    kind: locator.kind === 'docx' ? 'docx' : 'wiki',
+    kind: locator.kind === 'docx'
+      ? 'docx'
+      : 'wiki',
     docToken,
     ...(locator.kind === 'wiki'
       ? { wikiToken: locator.wikiToken, objToken: docToken, objType: 'docx' }
       : {}),
-    ...(locator.url === undefined ? {} : { sourceUrl: locator.url }),
-    ...(fetched.revisionId === undefined ? {} : { revisionId: fetched.revisionId }),
+    ...(locator.url === undefined
+      ? {}
+      : { sourceUrl: locator.url }),
+    ...(fetched.revisionId === undefined
+      ? {}
+      : { revisionId: fetched.revisionId }),
     title,
     baselineTitle: title,
     titleEditable: titleBlockId !== undefined,
-    ...(titleBlockId === undefined ? {} : { titleBlockId }),
+    ...(titleBlockId === undefined
+      ? {}
+      : { titleBlockId }),
     titleAttrs: parsed.titleAttrs,
     blocks: parsed.blocks,
     readOnlyBlocks: parsed.readOnlyBlocks,
@@ -829,11 +982,13 @@ function blockModelsOf(content: string): Map<string, FeishuDocEditBlock> {
 }
 
 /** The parsed title identity of the current XML. */
-function titleModelOf(content: string): { readonly text: string; readonly blockId?: string; readonly attrs: string } {
+function titleModelOf(content: string): { readonly text: string, readonly blockId?: string, readonly attrs: string } {
   const parsed = parseDocEditXml(content)
   return {
     text: parsed.title,
-    ...(parsed.titleBlockId === undefined ? {} : { blockId: parsed.titleBlockId }),
+    ...(parsed.titleBlockId === undefined
+      ? {}
+      : { blockId: parsed.titleBlockId }),
     attrs: parsed.titleAttrs,
   }
 }
@@ -842,7 +997,9 @@ function titleModelOf(content: string): { readonly text: string; readonly blockI
 function revisionOfUpdate(success: LarkSuccess): string | undefined {
   const document = recordField(success.data, 'document')
   const revision = document?.revision_id
-  return revision === undefined ? undefined : String(revision)
+  return revision === undefined
+    ? undefined
+    : String(revision)
 }
 
 /**
@@ -866,7 +1023,9 @@ function assertUpdateResult(success: LarkSuccess, expectedBlocks = 1): void {
       result === 'partial_success'
         ? 'lark-cli reported the document update as a partial success'
         : 'lark-cli reported the document update as failed',
-      result === 'partial_success' ? { partial: 'true' } : undefined,
+      result === 'partial_success'
+        ? { partial: 'true' }
+        : undefined,
     )
   }
   const warnings = success.data.warnings
@@ -886,7 +1045,9 @@ function assertUpdateResult(success: LarkSuccess, expectedBlocks = 1): void {
   }
   const count = success.data.updated_blocks_count
   if (count !== undefined) {
-    const parsed = typeof count === 'number' ? count : Number(stringOf(count) ?? Number.NaN)
+    const parsed = typeof count === 'number'
+      ? count
+      : Number(stringOf(count) ?? Number.NaN)
     if (!Number.isInteger(parsed) || parsed !== expectedBlocks) {
       throw new ClueError(
         'failed',
@@ -909,7 +1070,7 @@ function partialEditError(error: unknown, written: readonly string[], unwritten:
     : new ClueError('failed', 'the document block update failed')
   const message = written.length === 0
     ? `partial success: the first block update was not confirmed complete (${base.message}); `
-      + 'no block is reported as fully written and the draft is preserved'
+    + 'no block is reported as fully written and the draft is preserved'
     : `partial success: ${written.length} block(s) were saved, but the remaining block(s) `
       + `were not written (${base.message}); the draft is preserved`
   return new ClueError(
@@ -1025,7 +1186,8 @@ function requireCurrentStructure(
       )
     }
   }
-  if (!titleChanged) return
+  if (!titleChanged)
+    return
   const currentTitle = titleModelOf(currentContent)
   if (
     edited.titleBlockId === undefined
@@ -1102,7 +1264,7 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
       },
 
       async resolve(
-        input: { readonly text?: string; readonly locator?: Locator; readonly explicit?: boolean },
+        input: { readonly text?: string, readonly locator?: Locator, readonly explicit?: boolean },
         context: ClueOperationContext,
       ) {
         if (input.locator !== undefined) {
@@ -1110,7 +1272,9 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           // source's shape (e.g. `{kind:'task'}`) is not a docs failure: it
           // must answer "not mine" so the later source can resolve it. Only an
           // explicit source call reports the malformed shape.
-          const kind = isRecord(input.locator) ? input.locator.kind : undefined
+          const kind = isRecord(input.locator)
+            ? input.locator.kind
+            : undefined
           if (typeof kind !== 'string' || !DOC_LOCATOR_KINDS.has(kind)) {
             if (input.explicit === true) {
               throw new ClueError(
@@ -1121,7 +1285,8 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
             return undefined
           }
           const locator = parseDocLocator(input.locator)
-          if (isWikiSpaceLocator(locator)) return undefined
+          if (isWikiSpaceLocator(locator))
+            return undefined
           if (isDriveFolderLocator(locator)) {
             return driveFolderScopeCandidate(
               locator.folderToken,
@@ -1152,8 +1317,12 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
                 wikiToken: resolved.wikiToken,
                 objToken: resolved.objToken,
                 objType: 'docx',
-                ...(resolved.spaceId === undefined ? {} : { spaceId: resolved.spaceId }),
-                ...(locator.url === undefined ? {} : { url: locator.url }),
+                ...(resolved.spaceId === undefined
+                  ? {}
+                  : { spaceId: resolved.spaceId }),
+                ...(locator.url === undefined
+                  ? {}
+                  : { url: locator.url }),
               } as unknown as Locator,
               title: resolved.title,
               subtitle: 'Wiki document',
@@ -1162,14 +1331,18 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           }
           return {
             sourceId: FEISHU_SOURCE_IDS.docs,
-            typeId: locator.kind === 'docx' ? FEISHU_TYPE_IDS.docx : FEISHU_TYPE_IDS.wiki,
+            typeId: locator.kind === 'docx'
+              ? FEISHU_TYPE_IDS.docx
+              : FEISHU_TYPE_IDS.wiki,
             locator: locator as unknown as Locator,
             title: docLocatorTitle(locator),
           }
         }
-        if (input.text === undefined) return undefined
+        if (input.text === undefined)
+          return undefined
         const parsed = parseFeishuDocText(input.text)
-        if (parsed === undefined) return undefined
+        if (parsed === undefined)
+          return undefined
         if (parsed.kind === 'docx') {
           return {
             sourceId: FEISHU_SOURCE_IDS.docs,
@@ -1177,7 +1350,9 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
             locator: {
               kind: 'docx',
               docToken: parsed.docToken,
-              ...(parsed.url === undefined ? {} : { url: parsed.url }),
+              ...(parsed.url === undefined
+                ? {}
+                : { url: parsed.url }),
             } as unknown as Locator,
             title: fallbackTitle(parsed.docToken),
             subtitle: 'Docx',
@@ -1200,8 +1375,12 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
             wikiToken: resolved.wikiToken,
             objToken: resolved.objToken,
             objType: 'docx',
-            ...(resolved.spaceId === undefined ? {} : { spaceId: resolved.spaceId }),
-            ...(parsed.url === undefined ? {} : { url: parsed.url }),
+            ...(resolved.spaceId === undefined
+              ? {}
+              : { spaceId: resolved.spaceId }),
+            ...(parsed.url === undefined
+              ? {}
+              : { url: parsed.url }),
           } as unknown as Locator,
           title: resolved.title,
           subtitle: 'Wiki document',
@@ -1214,7 +1393,9 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         const signature = stableJson(scope as unknown as JsonValue)
         const pageToken = pageTokenOf(signature, input.cursor)
         const cwd = cwdOf(context)
-        const signal = context.signal === undefined ? {} : { signal: context.signal }
+        const signal = context.signal === undefined
+          ? {}
+          : { signal: context.signal }
 
         if (scope.kind === 'drive' || scope.kind === 'drive-root') {
           const limit = pageLimitOf(input.limit, 100, DRIVE_PAGE_SIZE)
@@ -1226,28 +1407,46 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
             // Windows `.cmd` shim would reject the embedded double quotes.
             // The Drive root is requested by omitting `--folder-token` (the
             // CLI documents that as the root listing).
-            ...(scope.kind === 'drive' ? ['--folder-token', scope.folderToken] : []),
-            '--page-size', String(limit),
-            ...(pageToken === undefined ? [] : ['--page-token', pageToken]),
+            ...(scope.kind === 'drive'
+              ? ['--folder-token', scope.folderToken]
+              : []),
+            '--page-size',
+            String(limit),
+            ...(pageToken === undefined
+              ? []
+              : ['--page-token', pageToken]),
           ]
           const success = await runFeishuCommand(runtime(), {
-            args: ['drive', 'files', 'list', ...fileArgs, '--as', 'user', '--format', 'json'],
+            args: [
+              'drive',
+              'files',
+              'list',
+              ...fileArgs,
+              '--as',
+              'user',
+              '--format',
+              'json',
+            ],
             cwd,
             ...signal,
           })
           const files = requiredArrayField(success, 'files', 'Drive file')
           const items: ClueCandidate[] = []
           for (const file of files) {
-            if (!isRecord(file)) continue
+            if (!isRecord(file))
+              continue
             const candidate = driveRowCandidate(file)
-            if (candidate !== undefined) items.push(candidate)
+            if (candidate !== undefined)
+              items.push(candidate)
           }
           const page = pageOf(success, signature)
           return {
             items,
             // The Drive root explicitly does not support the folder pagination
             // contract; its first page is a starting point, never a full range.
-            ...(scope.kind === 'drive-root' ? { limited: true } : page),
+            ...(scope.kind === 'drive-root'
+              ? { limited: true }
+              : page),
           }
         }
 
@@ -1255,9 +1454,17 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           const limit = pageLimitOf(input.limit, WIKI_PAGE_SIZE, WIKI_PAGE_SIZE)
           const success = await runFeishuCommand(runtime(), {
             args: [
-              'wiki', '+space-list', '--page-size', String(limit),
-              ...(pageToken === undefined ? [] : ['--page-token', pageToken]),
-              '--as', 'user', '--format', 'json',
+              'wiki',
+              '+space-list',
+              '--page-size',
+              String(limit),
+              ...(pageToken === undefined
+                ? []
+                : ['--page-token', pageToken]),
+              '--as',
+              'user',
+              '--format',
+              'json',
             ],
             cwd,
             ...signal,
@@ -1267,23 +1474,40 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           // `wiki +space-list` never returns the personal library; without a
           // synthetic row the user can never pick it from the source. It is
           // only prepended to the first page, never invented on a cursor page.
-          if (pageToken === undefined) items.push(wikiSpaceScopeCandidate('my_library', undefined))
+          if (pageToken === undefined)
+            items.push(wikiSpaceScopeCandidate('my_library', undefined))
           for (const space of spaces) {
-            if (!isRecord(space)) continue
+            if (!isRecord(space))
+              continue
             const candidate = wikiSpaceCandidate(space)
-            if (candidate !== undefined) items.push(candidate)
+            if (candidate !== undefined)
+              items.push(candidate)
           }
-          return { items, ...pageOf(success, signature) }
+          return {
+            items,
+            ...pageOf(success, signature),
+          }
         }
 
         const limit = pageLimitOf(input.limit, WIKI_PAGE_SIZE, WIKI_PAGE_SIZE)
         const success = await runFeishuCommand(runtime(), {
           args: [
-            'wiki', '+node-list', '--space-id', scope.spaceId,
-            ...(scope.parentNodeToken === undefined ? [] : ['--parent-node-token', scope.parentNodeToken]),
-            '--page-size', String(limit),
-            ...(pageToken === undefined ? [] : ['--page-token', pageToken]),
-            '--as', 'user', '--format', 'json',
+            'wiki',
+            '+node-list',
+            '--space-id',
+            scope.spaceId,
+            ...(scope.parentNodeToken === undefined
+              ? []
+              : ['--parent-node-token', scope.parentNodeToken]),
+            '--page-size',
+            String(limit),
+            ...(pageToken === undefined
+              ? []
+              : ['--page-token', pageToken]),
+            '--as',
+            'user',
+            '--format',
+            'json',
           ],
           cwd,
           ...signal,
@@ -1291,15 +1515,22 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         const nodes = requiredArrayField(success, 'nodes', 'wiki node')
         const items: ClueCandidate[] = []
         for (const node of nodes) {
-          if (!isRecord(node)) continue
+          if (!isRecord(node))
+            continue
           const candidate = wikiNodeCandidate(node, scope.spaceId)
-          if (candidate !== undefined) items.push(candidate)
+          if (candidate !== undefined)
+            items.push(candidate)
         }
-        return { items, ...pageOf(success, signature) }
+        return {
+          items,
+          ...pageOf(success, signature),
+        }
       },
 
       async search(input: ClueSourceSearchInput, context): Promise<ClueListResult> {
-        const query = typeof input.query === 'string' ? input.query.trim() : ''
+        const query = typeof input.query === 'string'
+          ? input.query.trim()
+          : ''
         if ([...query].length > SEARCH_QUERY_MAX_CHARS) {
           throw new ClueError(
             'invalid-request',
@@ -1312,7 +1543,9 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         }
         const signature = stableJson({
           query,
-          ...(scope === undefined ? {} : { scope }),
+          ...(scope === undefined
+            ? {}
+            : { scope }),
         } as unknown as JsonValue)
         const pageToken = pageTokenOf(signature, input.cursor)
         const limit = pageLimitOf(input.limit, SEARCH_PAGE_SIZE, SEARCH_PAGE_SIZE)
@@ -1321,21 +1554,33 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           : undefined
         const success = await runFeishuCommand(runtime(), {
           args: [
-            'drive', '+search', '--query', query,
+            'drive',
+            '+search',
+            '--query',
+            query,
             // The S4 source only models Docx and wiki nodes; asking for the
             // legacy `doc` type produced hits the mapper then dropped.
-            '--doc-types', 'docx,wiki',
+            '--doc-types',
+            'docx,wiki',
             ...(scope === undefined
               ? []
               : scope.kind === 'drive'
                 ? ['--folder-tokens', scope.folderToken]
                 : ['--space-ids', searchSpaceId!]),
-            '--page-size', String(limit),
-            ...(pageToken === undefined ? [] : ['--page-token', pageToken]),
-            '--as', 'user', '--format', 'json',
+            '--page-size',
+            String(limit),
+            ...(pageToken === undefined
+              ? []
+              : ['--page-token', pageToken]),
+            '--as',
+            'user',
+            '--format',
+            'json',
           ],
           cwd: cwdOf(context),
-          ...(context.signal === undefined ? {} : { signal: context.signal }),
+          ...(context.signal === undefined
+            ? {}
+            : { signal: context.signal }),
         })
         // lark-cli 1.0.55's `drive +search` JSON wrapper exposes the raw
         // Search v2 `res_units` under `results`; each row keeps its
@@ -1345,9 +1590,11 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         const rows = searchRowsOf(success)
         const items: ClueCandidate[] = []
         for (const row of rows) {
-          if (!isRecord(row)) continue
+          if (!isRecord(row))
+            continue
           const candidate = searchCandidate(row)
-          if (candidate !== undefined) items.push(candidate)
+          if (candidate !== undefined)
+            items.push(candidate)
         }
         const page = pageOf(success, signature)
         // The provider search is an index over what the service indexed and the
@@ -1366,18 +1613,31 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         try {
           success = await runFeishuCommand(runtimeNow, {
             args: [
-              'docs', '+fetch', '--api-version', 'v2', '--doc', doc.token,
-              '--doc-format', projection,
+              'docs',
+              '+fetch',
+              '--api-version',
+              'v2',
+              '--doc',
+              doc.token,
+              '--doc-format',
+              projection,
               // S4 §5's ordinary reading mode: lightweight `simple` detail.
               // The read needs content + revision, both of which simple
               // carries; block ids/styles belong to `loadEdit` (detail full).
-              '--detail', 'simple',
-              '--as', 'user', '--format', 'json',
+              '--detail',
+              'simple',
+              '--as',
+              'user',
+              '--format',
+              'json',
             ],
             cwd: cwdOf(context),
-            ...(context.signal === undefined ? {} : { signal: context.signal }),
+            ...(context.signal === undefined
+              ? {}
+              : { signal: context.signal }),
           })
-        } catch (error) {
+        }
+        catch (error) {
           // The read is a whole-document fetch windowed by byte offset. An
           // oversized document cannot be fetched through the bounded runner;
           // report the fixed limit instead of returning a silent partial read.
@@ -1400,25 +1660,45 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           ? titleOfContent(fetched.content) ?? fetched.title ?? doc.title ?? docLocatorTitle(locator)
           : fetched.title ?? doc.title ?? titleOfMarkdown(fetched.content) ?? docLocatorTitle(locator)
         const data: FeishuDocReadData = {
-          kind: locator.kind === 'docx' ? 'docx' : 'wiki',
+          kind: locator.kind === 'docx'
+            ? 'docx'
+            : 'wiki',
           title,
           projection,
           content: fragment.text,
-          docToken: locator.kind === 'docx' ? locator.docToken : doc.token,
-          ...(locator.kind === 'wiki' ? { wikiToken: locator.wikiToken, objToken: doc.token, objType: 'docx' } : {}),
-          ...(locator.url === undefined ? {} : { sourceUrl: locator.url }),
-          ...(fetched.revisionId === undefined ? {} : { revisionId: fetched.revisionId }),
-          ...(fragment.fragment === undefined ? {} : { fragment: fragment.fragment }),
+          docToken: locator.kind === 'docx'
+            ? locator.docToken
+            : doc.token,
+          ...(locator.kind === 'wiki'
+            ? { wikiToken: locator.wikiToken, objToken: doc.token, objType: 'docx' }
+            : {}),
+          ...(locator.url === undefined
+            ? {}
+            : { sourceUrl: locator.url }),
+          ...(fetched.revisionId === undefined
+            ? {}
+            : { revisionId: fetched.revisionId }),
+          ...(fragment.fragment === undefined
+            ? {}
+            : { fragment: fragment.fragment }),
         }
         return {
-          format: projection === 'xml' ? FEISHU_FORMATS.docsXml : FEISHU_FORMATS.docsMarkdown,
+          format: projection === 'xml'
+            ? FEISHU_FORMATS.docsXml
+            : FEISHU_FORMATS.docsMarkdown,
           data: data as unknown as JsonValue,
-          ...(fetched.revisionId === undefined ? {} : { revision: fetched.revisionId }),
+          ...(fetched.revisionId === undefined
+            ? {}
+            : { revision: fetched.revisionId }),
           fetchedAt: new Date().toISOString(),
           freshness: 'live',
           text: fragment.text,
-          ...(fragment.limited ? { limited: true } : {}),
-          ...(fragment.nextOffset === undefined ? {} : { nextOffset: fragment.nextOffset }),
+          ...(fragment.limited
+            ? { limited: true }
+            : {}),
+          ...(fragment.nextOffset === undefined
+            ? {}
+            : { nextOffset: fragment.nextOffset }),
         }
       },
 
@@ -1429,7 +1709,8 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         let fetched: FetchedDocument
         try {
           fetched = await fetchFullDocument(runtimeNow, doc.token, context)
-        } catch (error) {
+        }
+        catch (error) {
           // The editor needs the whole XML to assign block ids; a document past
           // the runner cap cannot be edited safely through this path.
           if (error instanceof ClueError && /capture limit/i.test(error.message)) {
@@ -1463,7 +1744,9 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         return {
           format: FEISHU_FORMATS.docsXml,
           data: data as unknown as JsonValue,
-          ...(fetched.revisionId === undefined ? {} : { baseRevision: fetched.revisionId }),
+          ...(fetched.revisionId === undefined
+            ? {}
+            : { baseRevision: fetched.revisionId }),
         }
       },
 
@@ -1492,7 +1775,9 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           const revision = document.baseRevision ?? edited.revisionId
           return {
             savedAt: new Date().toISOString(),
-            ...(revision === undefined ? {} : { revision }),
+            ...(revision === undefined
+              ? {}
+              : { revision }),
           }
         }
         validateEditDocument(edited, changedBlocks, titleChanged)
@@ -1507,7 +1792,8 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
         let current: FetchedDocument
         try {
           current = await fetchFullDocument(runtimeNow, doc.token, context)
-        } catch (error) {
+        }
+        catch (error) {
           if (error instanceof ClueError && /capture limit/i.test(error.message)) {
             throw new ClueError('conflict', 'the document is now too large to re-read and compare; try again later')
           }
@@ -1538,7 +1824,11 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           })
         }
         for (const block of changedBlocks) {
-          writes.push({ blockId: block.id, xml: buildDocBlockXml(block, block.text), title: false })
+          writes.push({
+            blockId: block.id,
+            xml: buildDocBlockXml(block, block.text),
+            title: false,
+          })
         }
 
         const written: string[] = []
@@ -1551,34 +1841,49 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           try {
             const success = await runFeishuCommand(runtimeNow, {
               args: [
-                'docs', '+update',
-                '--api-version', 'v2',
-                '--doc', doc.token,
-                '--command', UPDATE_BLOCK_COMMAND,
-                '--block-id', write.blockId,
+                'docs',
+                '+update',
+                '--api-version',
+                'v2',
+                '--doc',
+                doc.token,
+                '--command',
+                UPDATE_BLOCK_COMMAND,
+                '--block-id',
+                write.blockId,
                 // `--content -` reads the XML from stdin. XML carries quoted
                 // attributes and can exceed the command-line bound; it must
                 // never be spliced into argv (the Windows `.cmd` shim rejects
                 // a double quote in an argument).
-                '--content', '-',
-                '--doc-format', 'xml',
-                ...(writeRevision === undefined ? [] : ['--revision-id', writeRevision]),
-                '--as', 'user',
-                '--format', 'json',
+                '--content',
+                '-',
+                '--doc-format',
+                'xml',
+                ...(writeRevision === undefined
+                  ? []
+                  : ['--revision-id', writeRevision]),
+                '--as',
+                'user',
+                '--format',
+                'json',
               ],
               stdin: write.xml,
               cwd: cwdOf(context),
-              ...(context.signal === undefined ? {} : { signal: context.signal }),
+              ...(context.signal === undefined
+                ? {}
+                : { signal: context.signal }),
             })
             assertUpdateResult(success)
             const next = revisionOfUpdate(success)
-            if (next !== undefined) resultRevision = next
+            if (next !== undefined)
+              resultRevision = next
             // Only a confirmed new revision is a safe baseline for the next
             // block write; otherwise the next write omits the flag until a
             // fresh read supplies one.
             writeRevision = next
             written.push(write.blockId)
-            if (write.title) remainingTitle = false
+            if (write.title)
+              remainingTitle = false
             else remainingBlocks = remainingBlocks.filter(block => block.id !== write.blockId)
             if (index < writes.length - 1) {
               // lark-cli's own update guide: a block_replace does not guarantee
@@ -1593,7 +1898,8 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
               }
               requireCurrentStructure(edited, remainingBlocks, remainingTitle, fresh.content)
             }
-          } catch (error) {
+          }
+          catch (error) {
             if (written.length === 0) {
               // A business-level partial on the very first block is still a
               // partial result, not an outright failure.
@@ -1611,14 +1917,18 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           // a real baseline instead of returning the stale loaded revision.
           try {
             const fresh = await fetchFullDocument(runtimeNow, doc.token, context)
-            if (fresh.revisionId !== undefined) resultRevision = fresh.revisionId
-          } catch {
+            if (fresh.revisionId !== undefined)
+              resultRevision = fresh.revisionId
+          }
+          catch {
             // Best-effort; omitting the revision is honest.
           }
         }
         return {
           savedAt: new Date().toISOString(),
-          ...(resultRevision === undefined ? {} : { revision: resultRevision }),
+          ...(resultRevision === undefined
+            ? {}
+            : { revision: resultRevision }),
         }
       },
 
@@ -1637,8 +1947,12 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
             locator: {
               kind: 'docx',
               docToken: locator.docToken,
-              ...(locator.url === undefined ? {} : { url: locator.url }),
-              ...(host === undefined ? {} : { host }),
+              ...(locator.url === undefined
+                ? {}
+                : { url: locator.url }),
+              ...(host === undefined
+                ? {}
+                : { host }),
             } as unknown as Locator,
           }
         }
@@ -1647,10 +1961,18 @@ export function createFeishuDocsSource(getRuntime: () => ClueRuntime): ClueSourc
           locator: {
             kind: 'wiki',
             wikiToken: locator.wikiToken,
-            ...(locator.objToken === undefined ? {} : { objToken: locator.objToken }),
-            ...(locator.objType === undefined ? {} : { objType: locator.objType }),
-            ...(locator.url === undefined ? {} : { url: locator.url }),
-            ...(host === undefined ? {} : { host }),
+            ...(locator.objToken === undefined
+              ? {}
+              : { objToken: locator.objToken }),
+            ...(locator.objType === undefined
+              ? {}
+              : { objType: locator.objType }),
+            ...(locator.url === undefined
+              ? {}
+              : { url: locator.url }),
+            ...(host === undefined
+              ? {}
+              : { host }),
           } as unknown as Locator,
         }
       },

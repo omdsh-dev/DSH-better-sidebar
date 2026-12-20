@@ -1,3 +1,8 @@
+import type { EditorToolbarControls, EditorToolbarState, EditorViewMode, FileViewerProps } from '../../src/client/service.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context, SidebarSessionEvent } from '../../src/shared/context-types.ts'
+import { createElement, useEffect, useState } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Editor preview auto-refresh (#855): a settled `write` / `edit` tool call of
  * the SAME session that names THIS file reloads the preview; nothing else does.
@@ -11,14 +16,10 @@
  */
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useEffect, useState } from 'react'
-import { act } from 'react-dom/test-utils'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
-import { createBetterSidebarService, type EditorToolbarControls, type EditorToolbarState, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
@@ -49,13 +50,25 @@ function writePair(seq: number, path: string, callId = `w${seq}`): SidebarSessio
       type: 'tool/call',
       seq,
       time: seq,
-      data: { name: 'write', callId, arguments: JSON.stringify({ file_path: path, content: 'model body' }) },
+      data: {
+        name: 'write',
+        callId,
+        arguments: JSON.stringify({ file_path: path, content: 'model body' }),
+      },
     },
     {
       type: 'tool/result',
       seq: seq + 1,
       time: seq + 1,
-      data: { message: { role: 'tool', source: { kind: 'tool', callId }, content: [{ type: 'text', text: 'ok' }] } },
+      data: {
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId },
+          content: [
+            { type: 'text', text: 'ok' },
+          ],
+        },
+      },
     },
   ]
 }
@@ -67,13 +80,25 @@ function editPair(seq: number, path: string, callId = `e${seq}`): SidebarSession
       type: 'tool/call',
       seq,
       time: seq,
-      data: { name: 'edit', callId, arguments: JSON.stringify({ file_path: path, old_string: 'a', new_string: 'b' }) },
+      data: {
+        name: 'edit',
+        callId,
+        arguments: JSON.stringify({ file_path: path, old_string: 'a', new_string: 'b' }),
+      },
     },
     {
       type: 'tool/result',
       seq: seq + 1,
       time: seq + 1,
-      data: { message: { role: 'tool', source: { kind: 'tool', callId }, content: [{ type: 'text', text: 'ok' }] } },
+      data: {
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId },
+          content: [
+            { type: 'text', text: 'ok' },
+          ],
+        },
+      },
     },
   ]
 }
@@ -85,19 +110,31 @@ function readPair(seq: number, path: string, callId = `r${seq}`): SidebarSession
       type: 'tool/call',
       seq,
       time: seq,
-      data: { name: 'read', callId, arguments: JSON.stringify({ file_path: path }) },
+      data: {
+        name: 'read',
+        callId,
+        arguments: JSON.stringify({ file_path: path }),
+      },
     },
     {
       type: 'tool/result',
       seq: seq + 1,
       time: seq + 1,
-      data: { message: { role: 'tool', source: { kind: 'tool', callId }, content: [{ type: 'text', text: 'ok' }] } },
+      data: {
+        message: {
+          role: 'tool',
+          source: { kind: 'tool', callId },
+          content: [
+            { type: 'text', text: 'ok' },
+          ],
+        },
+      },
     },
   ]
 }
 
 /** The delta one poll answers with, and the cursor it reports. */
-function delta(events: SidebarSessionEvent[], lastSeq: number): { events: SidebarSessionEvent[]; lastSeq: number } {
+function delta(events: SidebarSessionEvent[], lastSeq: number): { events: SidebarSessionEvent[], lastSeq: number } {
   return { events, lastSeq }
 }
 
@@ -108,16 +145,22 @@ function delta(events: SidebarSessionEvent[], lastSeq: number): { events: Sideba
  */
 function MockViewer(props: {
   content?: string
-  initialMode: 'preview' | 'edit'
+  initialMode: EditorViewMode
   onToolbarState?: (state: EditorToolbarState) => void
   onToolbarControls?: (controls: EditorToolbarControls | null) => void
 }) {
   const { content, initialMode, onToolbarState, onToolbarControls } = props
-  const [mode, setMode] = useState<'preview' | 'edit'>(initialMode)
+  const [mode, setMode] = useState<EditorViewMode>(initialMode)
   const [draft, setDraft] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   useEffect(() => {
-    onToolbarState?.({ modes: true, mode, dirty, editable: true, saveState: 'idle' })
+    onToolbarState?.({
+      modes: true,
+      mode,
+      dirty,
+      editable: true,
+      saveState: 'idle',
+    })
   }, [mode, dirty, onToolbarState])
   useEffect(() => {
     onToolbarControls?.({
@@ -127,12 +170,12 @@ function MockViewer(props: {
     return () => { onToolbarControls?.(null) }
   }, [onToolbarControls])
   return createElement('div', null, [
-    createElement('span', { key: 'mode', 'data-testid': 'mode' }, `mode-${mode}`),
+    createElement('span', { 'key': 'mode', 'data-testid': 'mode' }, `mode-${mode}`),
     createElement('input', {
-      key: 'draft',
+      'key': 'draft',
       'data-testid': 'draft',
-      value: draft ?? content ?? '',
-      onChange: (event: { target: { value: string } }) => {
+      'value': draft ?? content ?? '',
+      'onChange': (event: { target: { value: string } }) => {
         setDraft(event.target.value)
         setDirty(true)
       },
@@ -150,7 +193,12 @@ interface Harness {
 function harness(sessionId: string): Harness {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    dedupeKey: tab => tab.path,
+    component: () => null,
+  })
   service.registerFileViewer({
     id: 'mock-text',
     exts: ['ts'],
@@ -166,16 +214,31 @@ function harness(sessionId: string): Harness {
   store.setSession(sessionId)
   const ctx = {
     betterSidebar: service,
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: { [sessionId]: { cwd: '/tmp' } } }) } },
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({
+          byId: {
+            [sessionId]: { cwd: '/tmp' },
+          },
+        }),
+      },
+    },
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
   } as unknown as Context
   return {
     ctx,
     store,
     tabOf: (path: string): SidebarTab => {
-      ctx.betterSidebar.openTab({ type: 'editor', title: path.split('/').pop()!, path, id: `editor:${path}` })
-      return allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
-        .find(tab => tab.path === path)!
+      ctx.betterSidebar.openTab({
+        type: 'editor',
+        title: path.split('/').pop()!,
+        path,
+        id: `editor:${path}`,
+      })
+      return allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === path)!
     },
   }
 }
@@ -245,7 +308,7 @@ beforeEach(() => {
 })
 
 describe('editor preview auto-refresh (#855)', () => {
-  it('A: a settled write of the open file re-reads and re-renders it', async () => {
+  it('a: a settled write of the open file re-reads and re-renders it', async () => {
     const { ctx, tabOf } = harness('session-a')
     const view = mount(ctx, 'session-a', tabOf('/tmp/a.ts'))
     try {
@@ -258,13 +321,14 @@ describe('editor preview auto-refresh (#855)', () => {
 
       expect(reads()).toBe(2)
       expect(draftOf(view.container)).toBe('body-2')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('A: a settled edit spelled relative to the session cwd hits the same file', async () => {
+  it('a: a settled edit spelled relative to the session cwd hits the same file', async () => {
     const { ctx, tabOf } = harness('session-a-rel')
     const view = mount(ctx, 'session-a-rel', tabOf('/tmp/a.ts'))
     try {
@@ -276,13 +340,14 @@ describe('editor preview auto-refresh (#855)', () => {
 
       expect(reads()).toBe(2)
       expect(draftOf(view.container)).toBe('body-2')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('A: a file the model wrote BEFORE the tab opened is not re-read on open', async () => {
+  it('a: a file the model wrote BEFORE the tab opened is not re-read on open', async () => {
     const { ctx, tabOf } = harness('session-a-baseline')
     // The session's whole history already contains a write of the file the
     // user is about to open: the tab's own load is that content's fresh read.
@@ -294,13 +359,14 @@ describe('editor preview auto-refresh (#855)', () => {
 
       expect(reads()).toBe(1)
       expect(draftOf(view.container)).toBe('body-1')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('A: a running or failed write refreshes nothing; its successful finish does', async () => {
+  it('a: a running or failed write refreshes nothing; its successful finish does', async () => {
     const { ctx, tabOf } = harness('session-a-settle')
     const view = mount(ctx, 'session-a-settle', tabOf('/tmp/a.ts'))
     try {
@@ -319,29 +385,49 @@ describe('editor preview auto-refresh (#855)', () => {
           type: 'tool/result',
           seq: 22,
           time: 22,
-          data: { message: { role: 'tool', source: { kind: 'tool', callId: 'w21' }, isError: true, content: [{ type: 'text', text: 'permission denied' }] } },
+          data: {
+            message: {
+              role: 'tool',
+              source: { kind: 'tool', callId: 'w21' },
+              isError: true,
+              content: [
+                { type: 'text', text: 'permission denied' },
+              ],
+            },
+          },
         },
       ], 22))
       await tick(1)
       expect(reads()).toBe(1)
 
       // The same call settling cleanly is the write that must refresh.
-      changesOps.mockResolvedValue(delta([{
-        type: 'tool/result',
-        seq: 23,
-        time: 23,
-        data: { message: { role: 'tool', source: { kind: 'tool', callId: 'w21' }, content: [{ type: 'text', text: 'ok' }] } },
-      }], 23))
+      changesOps.mockResolvedValue(delta([
+        {
+          type: 'tool/result',
+          seq: 23,
+          time: 23,
+          data: {
+            message: {
+              role: 'tool',
+              source: { kind: 'tool', callId: 'w21' },
+              content: [
+                { type: 'text', text: 'ok' },
+              ],
+            },
+          },
+        },
+      ], 23))
       await tick(1)
       expect(reads()).toBe(2)
       expect(draftOf(view.container)).toBe('body-2')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('B: a settled write of ANOTHER file re-reads nothing', async () => {
+  it('b: a settled write of ANOTHER file re-reads nothing', async () => {
     const { ctx, tabOf } = harness('session-b')
     const view = mount(ctx, 'session-b', tabOf('/tmp/a.ts'))
     try {
@@ -353,13 +439,14 @@ describe('editor preview auto-refresh (#855)', () => {
 
       expect(reads()).toBe(1)
       expect(draftOf(view.container)).toBe('body-1')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('B: a settled READ of this very file refreshes nothing (a read changes no bytes)', async () => {
+  it('b: a settled READ of this very file refreshes nothing (a read changes no bytes)', async () => {
     const { ctx, tabOf } = harness('session-b-read')
     const view = mount(ctx, 'session-b-read', tabOf('/tmp/a.ts'))
     try {
@@ -375,13 +462,14 @@ describe('editor preview auto-refresh (#855)', () => {
 
       expect(reads()).toBe(1)
       expect(draftOf(view.container)).toBe('body-1')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('C: a dirty draft is never overwritten by the model writing the file', async () => {
+  it('c: a dirty draft is never overwritten by the model writing the file', async () => {
     const { ctx, tabOf } = harness('session-c')
     const view = mount(ctx, 'session-c', tabOf('/tmp/a.ts'))
     try {
@@ -396,13 +484,14 @@ describe('editor preview auto-refresh (#855)', () => {
       // The user's input survives: no reload, no remount, no fsRead.
       expect(draftOf(view.container)).toBe('my unsaved draft')
       expect(reads()).toBe(1)
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('D: another session writing this file does not refresh this session', async () => {
+  it('d: another session writing this file does not refresh this session', async () => {
     const a = harness('session-d-a')
     const b = harness('session-d-b')
     const viewA = mount(a.ctx, 'session-d-a', a.tabOf('/tmp/a.ts'))
@@ -436,14 +525,15 @@ describe('editor preview auto-refresh (#855)', () => {
 
       expect(readsOf('/tmp/a.ts')).toBe(2)
       expect(readsOf('/tmp/b.ts')).toBe(1)
-    } finally {
+    }
+    finally {
       viewA.unmount()
       viewB.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('E: no delta ever polls fsRead (the refresh rides the event stream)', async () => {
+  it('e: no delta ever polls fsRead (the refresh rides the event stream)', async () => {
     const { ctx, tabOf } = harness('session-e')
     const view = mount(ctx, 'session-e', tabOf('/tmp/a.ts'))
     try {
@@ -457,13 +547,14 @@ describe('editor preview auto-refresh (#855)', () => {
       expect(changesOps.mock.calls.length).toBeGreaterThan(pullsAfterMount)
       // ...and nothing on disk was probed for it.
       expect(reads()).toBe(1)
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('F: N editor tabs of one session share exactly ONE delta request per tick', async () => {
+  it('f: N editor tabs of one session share exactly ONE delta request per tick', async () => {
     const { ctx, tabOf } = harness('session-f')
     const views = [
       mount(ctx, 'session-f', tabOf('/tmp/a.ts')),
@@ -477,13 +568,14 @@ describe('editor preview auto-refresh (#855)', () => {
       await tick(2)
 
       expect(changesOps.mock.calls.length).toBe(3)
-    } finally {
+    }
+    finally {
       for (const view of views) view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('F: the delta poll stops when the last editor tab goes away', async () => {
+  it('f: the delta poll stops when the last editor tab goes away', async () => {
     const { ctx, tabOf } = harness('session-f-stop')
     const view = mount(ctx, 'session-f-stop', tabOf('/tmp/a.ts'))
     await settle()
@@ -494,7 +586,7 @@ describe('editor preview auto-refresh (#855)', () => {
     vi.useRealTimers()
   })
 
-  it('H: a touch that lands while the tab is parked still refreshes it on return', async () => {
+  it('h: a touch that lands while the tab is parked still refreshes it on return', async () => {
     const { ctx, tabOf } = harness('session-h')
     const tab = tabOf('/tmp/a.ts')
     const view = mount(ctx, 'session-h', tab)
@@ -517,13 +609,14 @@ describe('editor preview auto-refresh (#855)', () => {
       await tick(1)
       expect(reads()).toBe(2)
       expect(draftOf(view.container)).toBe('body-2')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('I: retargeting a tab onto a path touched a moment ago does not re-read it', async () => {
+  it('i: retargeting a tab onto a path touched a moment ago does not re-read it', async () => {
     const { ctx, tabOf } = harness('session-i')
     const tabA = tabOf('/tmp/a.ts')
     const tabB = tabOf('/tmp/b.ts')
@@ -551,16 +644,22 @@ describe('editor preview auto-refresh (#855)', () => {
       await tick(3)
       expect(readsOf('/tmp/b.ts')).toBe(1)
       expect(draftOf(view.container)).toBe('body-2')
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }
   })
 
-  it('G: an open edit session is left alone (its caret must not jump)', async () => {
+  it('g: an open edit session is left alone (its caret must not jump)', async () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Editor',
+      dedupeKey: tab => tab.path,
+      component: () => null,
+    })
     service.registerFileViewer({
       id: 'mock-text',
       exts: ['ts'],
@@ -577,11 +676,27 @@ describe('editor preview auto-refresh (#855)', () => {
     store.setSession(sessionId)
     const ctx = {
       betterSidebar: service,
-      sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: { [sessionId]: { cwd: '/tmp' } } }) } },
-      get: (name: string) => name === 'betterSidebar' ? service : undefined,
+      sessions: {
+        list: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({
+            byId: {
+              [sessionId]: { cwd: '/tmp' },
+            },
+          }),
+        },
+      },
+      get: (name: string) => name === 'betterSidebar'
+        ? service
+        : undefined,
     } as unknown as Context
     const view = mount(ctx, sessionId, (() => {
-      ctx.betterSidebar.openTab({ type: 'editor', title: 'a.ts', path: '/tmp/a.ts', id: 'editor:/tmp/a.ts' })
+      ctx.betterSidebar.openTab({
+        type: 'editor',
+        title: 'a.ts',
+        path: '/tmp/a.ts',
+        id: 'editor:/tmp/a.ts',
+      })
       return allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)[0]!
     })())
     try {
@@ -595,7 +710,8 @@ describe('editor preview auto-refresh (#855)', () => {
       // No reload while the mode toggle says "edit"; the existing edit→preview
       // edge and the header's refresh button remain the entry points.
       expect(reads()).toBe(1)
-    } finally {
+    }
+    finally {
       view.unmount()
       vi.useRealTimers()
     }

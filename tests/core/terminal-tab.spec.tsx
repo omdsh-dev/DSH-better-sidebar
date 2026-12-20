@@ -1,3 +1,10 @@
+import type { ReactElement } from 'react'
+import type { TabDescriptor } from '../../src/client/service.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { HostTerminalView, HostTerminalViewState, WebTerminalsFace } from '../../src/client/terminal/terminal-client.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The bottom workbench's terminal tab (#774).
  *
@@ -23,22 +30,21 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
+import { t } from '../../src/client/locales/index.ts'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { allLeaves, createSidebarStore, openTabInBottomPane } from '../../src/client/shell/state.ts'
+import {
+  bottomTerminalContentId,
+  nextTerminalMeta,
+  terminalInstanceOf,
+  terminalRunOf,
+
+} from '../../src/client/terminal/terminal-client.ts'
+import { TerminalBottomView } from '../../src/client/terminal/terminal-view.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { t } from '../../src/client/locales/index.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import type { SidebarTab } from '../../src/client/shell/state.ts'
-import { allLeaves, createSidebarStore, openTabInBottomPane } from '../../src/client/shell/state.ts'
-import { createBetterSidebarService, type TabDescriptor } from '../../src/client/service.ts'
-import { builtinTabs } from '../../src/client/builtins/tabs.tsx'
-import {
-  bottomTerminalContentId, nextTerminalMeta, terminalInstanceOf, terminalRunOf,
-  type HostTerminalView, type HostTerminalViewState, type WebTerminalsFace,
-} from '../../src/client/terminal/terminal-client.ts'
-import { TerminalBottomView } from '../../src/client/terminal/TerminalView.tsx'
 
 setupReactAct()
 
@@ -61,13 +67,19 @@ interface XtermCalls {
 const xterm = vi.hoisted(() => {
   const emulators: XtermCalls[] = []
   /** FitAddon.proposeDimensions() result; tests override it per case. */
-  const fit: { proposed: { cols: number; rows: number } | undefined } = {
+  const fit: { proposed: { cols: number, rows: number } | undefined } = {
     proposed: { cols: 100, rows: 30 },
   }
   class FakeTerminal {
     readonly calls: XtermCalls = {
-      open: [], dispose: 0, reset: 0, resize: [], writes: [],
-      dataHandlers: [], options: {}, disposed: false,
+      open: [],
+      dispose: 0,
+      reset: 0,
+      resize: [],
+      writes: [],
+      dataHandlers: [],
+      options: {},
+      disposed: false,
     }
 
     options: Record<string, unknown> = {}
@@ -88,7 +100,9 @@ const xterm = vi.hoisted(() => {
     dispose(): void { this.calls.dispose += 1; this.calls.disposed = true }
     onData(handler: (data: string) => void): { dispose: () => void } {
       this.calls.dataHandlers.push(handler)
-      return { dispose: () => { /* no listener bookkeeping needed */ } }
+      return {
+        dispose: () => { /* no listener bookkeeping needed */ },
+      }
     }
 
     write(data: string, callback?: () => void): void {
@@ -97,9 +111,14 @@ const xterm = vi.hoisted(() => {
     }
   }
   class FakeFitAddon {
-    proposeDimensions(): { cols: number; rows: number } | undefined { return fit.proposed }
+    proposeDimensions(): { cols: number, rows: number } | undefined { return fit.proposed }
   }
-  return { emulators, fit, FakeTerminal, FakeFitAddon }
+  return {
+    emulators,
+    fit,
+    FakeTerminal,
+    FakeFitAddon,
+  }
 })
 
 vi.mock('@xterm/xterm', () => ({ Terminal: xterm.FakeTerminal }))
@@ -140,15 +159,26 @@ class FakeView implements HostTerminalView {
     readonly sessionId: string,
     readonly key: string,
     readonly contentId: string,
-    info: { cols: number; rows: number },
+    info: { cols: number, rows: number },
   ) {
     this.state = new FakeStore<HostTerminalViewState>({
       phase: 'connected',
       writable: true,
-      environment: { cwd: '/w', maxInputBytes: 4096, maxCols: 120, maxRows: 40, scrollback: 1000 },
+      environment: {
+        cwd: '/w',
+        maxInputBytes: 4096,
+        maxCols: 120,
+        maxRows: 40,
+        scrollback: 1000,
+      },
       info: {
-        id, title: 'Terminal', cwd: '/w', cols: info.cols, rows: info.rows,
-        state: 'running', exitCode: null,
+        id,
+        title: 'Terminal',
+        cwd: '/w',
+        cols: info.cols,
+        rows: info.rows,
+        state: 'running',
+        exitCode: null,
       },
     })
   }
@@ -167,7 +197,10 @@ class FakeView implements HostTerminalView {
 
   /** Publish a new state (the host's own patch path). */
   patch(next: Partial<HostTerminalViewState>): void {
-    this.state.set({ ...this.state.getSnapshot(), ...next })
+    this.state.set({
+      ...this.state.getSnapshot(),
+      ...next,
+    })
   }
 }
 
@@ -182,15 +215,23 @@ class FakeView implements HostTerminalView {
 class FakeTerminals implements WebTerminalsFace {
   readonly views = new Map<string, FakeView>()
   readonly bindings = new Map<string, string>()
-  readonly viewCalls: Array<{ sessionId: string; key: string; contentId: string; terminalId?: string }> = []
-  readonly closeCalls: Array<{ sessionId: string; key: string; contentId: string }> = []
+  readonly viewCalls: Array<{ sessionId: string, key: string, contentId: string, terminalId?: string }> = []
+  readonly closeCalls: Array<{ sessionId: string, key: string, contentId: string }> = []
   allocated = 0
 
   view(sessionId: string, key: string, contentId: string, terminalId?: string): HostTerminalView {
-    this.viewCalls.push({ sessionId, key, contentId, ...(terminalId === undefined ? {} : { terminalId }) })
+    this.viewCalls.push({
+      sessionId,
+      key,
+      contentId,
+      ...(terminalId === undefined
+        ? {}
+        : { terminalId }),
+    })
     const memo = `${sessionId}\u0000${key}`
     const existing = this.views.get(memo)
-    if (existing !== undefined) return existing
+    if (existing !== undefined)
+      return existing
     const binding = `${sessionId}\u0000${contentId}`
     const saved = terminalId ?? this.bindings.get(binding)
     const id = saved ?? `term-${++this.allocated}`
@@ -211,7 +252,9 @@ class FakeTerminals implements WebTerminalsFace {
 
 /** A context exposing the given services by name (the plugin probes structurally). */
 function ctxWith(services: Record<string, unknown>): Context {
-  return { get: (name: string) => services[name] } as unknown as Context
+  return {
+    get: (name: string) => services[name],
+  } as unknown as Context
 }
 
 /**
@@ -224,16 +267,21 @@ function viewSetup(terminals: WebTerminalsFace | undefined) {
   const service = createBetterSidebarService(store)
   const order: string[] = []
   const ctx = ctxWith({
-    ...(terminals === undefined ? {} : { webTerminals: terminals }),
+    ...(terminals === undefined
+      ? {}
+      : { webTerminals: terminals }),
     betterSidebar: {
       updateTab: (tabId: string, patch: { meta?: unknown }) => {
         order.push(`${tabId}:${JSON.stringify(patch.meta)}`)
         store.reduce(state => ({
           ...state,
           bottomSplits: {
-            kind: 'leaf', id: 'pane:1',
+            kind: 'leaf',
+            id: 'pane:1',
             tabs: state.bottomSplits.kind === 'leaf'
-              ? state.bottomSplits.tabs.map(candidate => candidate.id === tabId ? { ...candidate, meta: patch.meta } : candidate)
+              ? state.bottomSplits.tabs.map(candidate => candidate.id === tabId
+                  ? { ...candidate, meta: patch.meta }
+                  : candidate)
               : [],
             active: tabId,
           },
@@ -246,11 +294,23 @@ function viewSetup(terminals: WebTerminalsFace | undefined) {
 
 /** The bottom terminal tab as the workbench opens it (`single` → id = type). */
 function bottomTab(meta?: unknown): SidebarTab {
-  return { id: 'terminal-bottom', type: 'terminal-bottom', title: 'Terminal', ...(meta === undefined ? {} : { meta }) }
+  return {
+    id: 'terminal-bottom',
+    type: 'terminal-bottom',
+    title: 'Terminal',
+    ...(meta === undefined
+      ? {}
+      : { meta }),
+  }
 }
 
 function render(ctx: Context, tab: SidebarTab, visible = true) {
-  return renderRoot(createElement(TerminalBottomView, { ctx, scope: { sessionId: 's1', cwd: '/w' }, tab, visible }))
+  return renderRoot(createElement(TerminalBottomView, {
+    ctx,
+    scope: { sessionId: 's1', cwd: '/w' },
+    tab,
+    visible,
+  }))
 }
 
 /** Flush the microtask queue the memoized `view()`/refresh path may schedule. */
@@ -269,7 +329,9 @@ afterEach(() => {
 
 describe('terminal-bottom: carrier surface', () => {
   it('registers as a bottom-only, multi-instance, service-gated built-in tab', () => {
-    const tabs = builtinTabs(ctxWith({ webTerminals: new FakeTerminals() }))
+    const tabs = builtinTabs(ctxWith({
+      webTerminals: new FakeTerminals(),
+    }))
     const terminal = tabs.find(tab => tab.id === 'terminal-bottom')
     expect(terminal).toBeDefined()
     expect(terminal?.bottomOnly).toBe(true)
@@ -289,7 +351,9 @@ describe('terminal-bottom: carrier surface', () => {
     const state = createSidebarStore().getSnapshot().state!
     const scope = { sessionId: 's1' }
     expect(terminal?.available?.(ctxWith({}), scope, state)).toBe(false)
-    expect(terminal?.available?.(ctxWith({ webTerminals: new FakeTerminals() }), scope, state)).toBe(true)
+    expect(terminal?.available?.(ctxWith({
+      webTerminals: new FakeTerminals(),
+    }), scope, state)).toBe(true)
   })
 
   it('an open asking for the right column still lands in the bottom workbench', () => {
@@ -298,7 +362,9 @@ describe('terminal-bottom: carrier surface', () => {
     const store = createSidebarStore()
     store.setSession('s1')
     const service = createBetterSidebarService(store)
-    service.registerTab(builtinTabs(ctxWith({ webTerminals: new FakeTerminals() })).find(tab => tab.id === 'terminal-bottom')!)
+    service.registerTab(builtinTabs(ctxWith({
+      webTerminals: new FakeTerminals(),
+    })).find(tab => tab.id === 'terminal-bottom')!)
     const native: string[] = []
     service.setSurface({
       openTab: (input) => { native.push(input.kind) },
@@ -313,7 +379,9 @@ describe('terminal-bottom: carrier surface', () => {
     expect(native, 'a bottom-only type must never reach the native sidebar').toEqual([])
     const state = store.getSnapshot().state!
     expect(state.bottomOpen).toBe(true)
-    const tabs = state.bottomSplits.kind === 'leaf' ? state.bottomSplits.tabs : []
+    const tabs = state.bottomSplits.kind === 'leaf'
+      ? state.bottomSplits.tabs
+      : []
     // Multi-instance since the #774 follow-up: the id is minted per open,
     // so pin the TYPE and that exactly one tab landed.
     expect(tabs).toHaveLength(1)
@@ -335,7 +403,7 @@ describe('terminal-bottom: the host terminal contract', () => {
       key: bottomTerminalContentId(0),
       contentId: bottomTerminalContentId(0),
     })
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
     expect(view.mounted).toBe(1)
     expect(xterm.emulators).toHaveLength(1)
     expect(xterm.emulators[0]!.open).toHaveLength(1)
@@ -355,7 +423,7 @@ describe('terminal-bottom: the host terminal contract', () => {
     const first = render(ctx, bottomTab())
     await flush()
     const allocated = terminals.allocated
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
     first.unmount()
 
     // A page reload looks exactly like this to the plugin: a fresh mount of
@@ -369,7 +437,7 @@ describe('terminal-bottom: the host terminal contract', () => {
       bottomTerminalContentId(0),
     ])
     expect(terminals.allocated, 'no second terminal was allocated').toBe(allocated)
-    expect(terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!.id).toBe(view.id)
+    expect(terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!.id).toBe(view.id)
     second.unmount()
   })
 
@@ -378,7 +446,7 @@ describe('terminal-bottom: the host terminal contract', () => {
     const { ctx } = viewSetup(terminals)
     const { unmount } = render(ctx, bottomTab())
     await flush()
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
 
     // Keystrokes go through the MODEL (it serializes them and refuses them
     // while the view is not writable), never straight to the remote.
@@ -386,15 +454,28 @@ describe('terminal-bottom: the host terminal contract', () => {
     expect(view.writes).toEqual(['echo hi\r'])
 
     // The first fit publishes the measured size inside the host's limits.
-    expect(view.resizes).toEqual([[100, 30]])
+    expect(view.resizes).toEqual([
+      [100, 30],
+    ])
 
     // A later, larger box is clamped to the host's per-terminal limits
     // (120x40) rather than asking for a size the host would refuse.
     xterm.fit.proposed = { cols: 400, rows: 200 }
     act(() => {
-      view.patch({ environment: { cwd: '/w', maxInputBytes: 4096, maxCols: 120, maxRows: 40, scrollback: 1000 } })
+      view.patch({
+        environment: {
+          cwd: '/w',
+          maxInputBytes: 4096,
+          maxCols: 120,
+          maxRows: 40,
+          scrollback: 1000,
+        },
+      })
     })
-    expect(view.resizes).toEqual([[100, 30], [120, 40]])
+    expect(view.resizes).toEqual([
+      [100, 30],
+      [120, 40],
+    ])
 
     // Not writable: stdin is disabled and no further resize is published.
     act(() => { view.patch({ writable: false }) })
@@ -408,15 +489,25 @@ describe('terminal-bottom: the host terminal contract', () => {
     const { ctx } = viewSetup(terminals)
     const { unmount } = render(ctx, bottomTab())
     await flush()
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
 
     act(() => {
       view.patch({
         render: {
           revision: 1,
           frame: {
-            type: 'snapshot', sequence: 1, screen: 'restored screen',
-            info: { id: view.id, title: 'Terminal', cwd: '/w', cols: 90, rows: 20, state: 'running', exitCode: null },
+            type: 'snapshot',
+            sequence: 1,
+            screen: 'restored screen',
+            info: {
+              id: view.id,
+              title: 'Terminal',
+              cwd: '/w',
+              cols: 90,
+              rows: 20,
+              state: 'running',
+              exitCode: null,
+            },
           },
         },
       })
@@ -427,7 +518,12 @@ describe('terminal-bottom: the host terminal contract', () => {
     expect(view.acks).toEqual([1])
 
     act(() => {
-      view.patch({ render: { revision: 2, frame: { type: 'output', sequence: 2, data: 'more output' } } })
+      view.patch({
+        render: {
+          revision: 2,
+          frame: { type: 'output', sequence: 2, data: 'more output' },
+        },
+      })
     })
     expect(xterm.emulators[0]!.reset, 'output frames are appended, never replayed').toBe(1)
     expect(xterm.emulators[0]!.writes).toEqual(['restored screen', 'more output'])
@@ -435,7 +531,12 @@ describe('terminal-bottom: the host terminal contract', () => {
 
     // A repeated revision (a re-render with the same state) is not re-written.
     act(() => {
-      view.patch({ render: { revision: 2, frame: { type: 'output', sequence: 2, data: 'more output' } } })
+      view.patch({
+        render: {
+          revision: 2,
+          frame: { type: 'output', sequence: 2, data: 'more output' },
+        },
+      })
     })
     expect(xterm.emulators[0]!.writes).toHaveLength(2)
     unmount()
@@ -459,7 +560,7 @@ describe('terminal-bottom: degradation and recovery', () => {
     const { ctx, order } = viewSetup(terminals)
     const { container, rerender, unmount } = render(ctx, bottomTab())
     await flush()
-    const first = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const first = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
 
     act(() => { first.patch({ phase: 'failed', writable: false, issue: 'missingTerminal' }) })
     const action = container.querySelector('button')
@@ -475,7 +576,10 @@ describe('terminal-bottom: degradation and recovery', () => {
     // view must then ask the host for a NEW content identity: reusing the dead
     // binding would wedge the tab on `missingTerminal` for the page's life.
     rerender(createElement(TerminalBottomView, {
-      ctx, scope: { sessionId: 's1', cwd: '/w' }, tab: bottomTab({ terminalRun: 1 }), visible: true,
+      ctx,
+      scope: { sessionId: 's1', cwd: '/w' },
+      tab: bottomTab({ terminalRun: 1 }),
+      visible: true,
     }))
     await flush()
     expect(terminals.viewCalls.map(call => call.contentId)).toEqual([
@@ -491,10 +595,18 @@ describe('terminal-bottom: degradation and recovery', () => {
     const { ctx } = viewSetup(terminals)
     const { container, unmount } = render(ctx, bottomTab())
     await flush()
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
     act(() => {
       view.patch({
-        info: { id: view.id, title: 'Terminal', cwd: '/w', cols: 80, rows: 24, state: 'exited', exitCode: 0 },
+        info: {
+          id: view.id,
+          title: 'Terminal',
+          cwd: '/w',
+          cols: 80,
+          rows: 24,
+          state: 'exited',
+          exitCode: 0,
+        },
         // The phase is what makes this case DISCRIMINATING. A patch that only
         // flipped `info.state` to `exited` would leave the pending-phase status
         // line undefined either way (`statusOf` has no line for `connected`),
@@ -515,8 +627,12 @@ describe('terminal-bottom: degradation and recovery', () => {
     expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
     // …and the only action is the new terminal: the suppressed line's Retry
     // button would come FIRST in DOM order.
-    expect([...container.querySelectorAll('button')].map(button => button.textContent))
-      .toEqual([t('terminalNew')])
+    expect([
+      ...container.querySelectorAll('button'),
+    ].map(button => button.textContent))
+      .toEqual([
+        t('terminalNew'),
+      ])
     expect(container.textContent).not.toContain(t('disconnected'))
     unmount()
   })
@@ -526,7 +642,7 @@ describe('terminal-bottom: degradation and recovery', () => {
     const { ctx } = viewSetup(terminals)
     const { container, unmount } = render(ctx, bottomTab())
     await flush()
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
     act(() => { view.patch({ phase: 'disconnected', writable: false }) })
     const action = container.querySelector('button')!
     act(() => { action.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
@@ -552,17 +668,18 @@ describe('terminal-bottom: degradation and recovery', () => {
     // no-op for a missing id, so a case that skipped this would assert nothing.
     store.reduce(state => openTabInBottomPane(state, bottomTab()))
     const tabInStore = (): SidebarTab | undefined => allLeaves(store.getSnapshot().state!.bottomSplits)
-      .flatMap(leaf => leaf.tabs).find(tab => tab.id === 'terminal-bottom')
+      .flatMap(leaf => leaf.tabs)
+      .find(tab => tab.id === 'terminal-bottom')
     expect(tabInStore()?.meta).toBeUndefined()
 
     const { container, unmount } = render(ctx, bottomTab())
     await flush()
-    const view = terminals.views.get('s1\u0000' + bottomTerminalContentId(0))!
+    const view = terminals.views.get(`s1\u0000${bottomTerminalContentId(0)}`)!
     act(() => { view.patch({ phase: 'failed', writable: false, issue: 'missingTerminal' }) })
     const action = container.querySelector('button')!
 
     // ── the native half: an id the native surface owns is patched THERE ────
-    const nativePatches: Array<{ tabId: string; patch: unknown; sessionId: string | undefined }> = []
+    const nativePatches: Array<{ tabId: string, patch: unknown, sessionId: string | undefined }> = []
     service.setSurface({
       openTab: () => {},
       openResource: () => {},
@@ -577,7 +694,13 @@ describe('terminal-bottom: degradation and recovery', () => {
     })
     act(() => { action.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     expect(nativePatches).toEqual([
-      { tabId: 'terminal-bottom', patch: { meta: { terminalRun: 1 } }, sessionId: 's1' },
+      {
+        tabId: 'terminal-bottom',
+        patch: {
+          meta: { terminalRun: 1 },
+        },
+        sessionId: 's1',
+      },
     ])
     expect(tabInStore()?.meta, 'a native record owns the patch — the store stays out of it').toBeUndefined()
 
@@ -647,11 +770,17 @@ describe('terminal-bottom: the descriptor close hook', () => {
     const scope = { sessionId: 's1' }
     const icon = descriptor?.icon
     expect(icon).toBeDefined()
-    expect((typeof icon === 'function' ? icon(14) : icon) as ReactElement).toBeTruthy()
+    expect((typeof icon === 'function'
+      ? icon(14)
+      : icon) as ReactElement).toBeTruthy()
 
     descriptor?.onClose?.(bottomTab({ terminalRun: 2 }), scope)
     expect(terminals.closeCalls).toEqual([
-      { sessionId: 's1', key: bottomTerminalContentId(2), contentId: bottomTerminalContentId(2) },
+      {
+        sessionId: 's1',
+        key: bottomTerminalContentId(2),
+        contentId: bottomTerminalContentId(2),
+      },
     ])
     // An instanced tab ends ITS OWN terminal, not the legacy one.
     descriptor?.onClose?.(bottomTab({ terminalInstance: 'a', terminalRun: 1 }), scope)
@@ -667,11 +796,19 @@ describe('terminal-bottom: several terminals in one session (#774 follow-up)', (
   it('gives two instances two host terminals — the instance is the key', async () => {
     const terminals = new FakeTerminals()
     const { ctx } = viewSetup(terminals)
-    const first = render(ctx, { ...bottomTab({ terminalInstance: 'a' }), id: 'terminal-bottom:a' })
+    const first = render(ctx, {
+      ...bottomTab({ terminalInstance: 'a' }),
+      id: 'terminal-bottom:a',
+    })
     await flush()
-    const second = render(ctx, { ...bottomTab({ terminalInstance: 'b' }), id: 'terminal-bottom:b' })
+    const second = render(ctx, {
+      ...bottomTab({ terminalInstance: 'b' }),
+      id: 'terminal-bottom:b',
+    })
     await flush()
-    const bounds = [...terminals.views.values()].map(view => view.id)
+    const bounds = [
+      ...terminals.views.values(),
+    ].map(view => view.id)
     expect(bounds).toHaveLength(2)
     expect(new Set(bounds).size).toBe(2)
     // Both were asked for their own (session, key, contentId) triple.

@@ -27,13 +27,13 @@
  * (`tests/theme.spec.ts` scans `patterns.module.css`).
  */
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
-import clsx from 'clsx'
 import { IconChevronRightOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import clsx from 'clsx'
 import { ActionButton } from './kit.tsx'
 import css from './patterns.module.css'
 
 /** `data-*` passthrough used by every component here (e2e stable locators). */
-type DataAttributes = { readonly [key: `data-${string}`]: string | number | boolean | undefined }
+interface DataAttributes { readonly [key: `data-${string}`]: string | number | boolean | undefined }
 
 /** Ink rung of one fact / status; absent means the neutral secondary ink. */
 export type PatternTone = 'error' | 'warn' | 'success' | 'business'
@@ -71,7 +71,13 @@ export interface FactRowProps extends DataAttributes {
  */
 export function FactRow({ label, value, mono, tone, action, className, ...dataProps }: FactRowProps): ReactNode {
   return (
-    <div {...dataProps} className={clsx(css.factRow, className)} {...(tone === undefined ? {} : { 'data-tone': tone })}>
+    <div
+      {...dataProps}
+      className={clsx(css.factRow, className)}
+      {...(tone === undefined
+        ? {}
+        : { 'data-tone': tone })}
+    >
       {label !== undefined && <span className={css.factLabel}>{label}</span>}
       <span className={clsx(css.factValue, mono === true && css.mono)}>{value}</span>
       {action !== undefined && <span className={css.factAction}>{action}</span>}
@@ -89,9 +95,15 @@ export interface FactListProps {
 
 /** A stack of {@link FactRow}s, skipping nothing and inventing nothing. */
 export function FactList({ facts, className, label }: FactListProps): ReactNode {
-  if (facts.length === 0) return null
+  if (facts.length === 0)
+    return null
   return (
-    <div className={clsx(css.factList, className)} {...(label === undefined ? {} : { role: 'group', 'aria-label': label })}>
+    <div
+      className={clsx(css.factList, className)}
+      {...(label === undefined
+        ? {}
+        : { 'role': 'group', 'aria-label': label })}
+    >
       {facts.map(fact => (
         <FactRow
           key={fact.key}
@@ -108,38 +120,38 @@ export function FactList({ facts, className, label }: FactListProps): ReactNode 
 /** Props of {@link ListRow}. */
 export interface ListRowProps extends DataAttributes {
   /** Glyph or status dot at the leading edge. */
-  readonly leading?: ReactNode
-  readonly title: ReactNode
+  readonly 'leading'?: ReactNode
+  readonly 'title': ReactNode
   /**
    * `data-*` for the title element itself. The title owns the ellipsis, so a
    * caller's locator must land on the title, not on a wrapper inside it — a
    * nested span would inherit the truncation but not the measured style.
    */
-  readonly titleData?: DataAttributes
+  readonly 'titleData'?: DataAttributes
   /**
    * Accessible name of the title button when the visible title alone would be
    * ambiguous ("Release clues" → "Manage pack: Release clues"). Ignored for a
    * plain title, which is text rather than a control.
    */
-  readonly titleLabel?: string
+  readonly 'titleLabel'?: string
   /** Secondary line under the title (a subtitle, not a second fact column). */
-  readonly subtitle?: ReactNode
+  readonly 'subtitle'?: ReactNode
   /** Facts at the trailing edge, before the actions. */
-  readonly meta?: ReactNode
+  readonly 'meta'?: ReactNode
   /** Row actions; hidden until the row is hovered or focused. */
-  readonly actions?: ReactNode
+  readonly 'actions'?: ReactNode
   /**
    * `button` makes the title the row's single navigation target — the shape a
    * browse result uses. `plain` (default) leaves the title as text, for a row
    * whose whole surface is a click target of the caller's own control.
    */
-  readonly titleAs?: 'plain' | 'button'
-  readonly onTitleClick?: () => void
-  readonly selected?: boolean
+  readonly 'titleAs'?: 'plain' | 'button'
+  readonly 'onTitleClick'?: () => void
+  readonly 'selected'?: boolean
   /** A row that exists but is not actionable yet (unresolved reference). */
-  readonly dimmed?: boolean
+  readonly 'dimmed'?: boolean
   /** The row's own control is inert: the title button gets `disabled` and the shell `data-disabled`. */
-  readonly disabled?: boolean
+  readonly 'disabled'?: boolean
   /**
    * ARIA state of the row's control, for a collapsible section header that is
    * one real button. `aria-expanded` / `aria-controls` / `aria-label` land on
@@ -150,7 +162,7 @@ export interface ListRowProps extends DataAttributes {
   readonly 'aria-controls'?: string
   /** Accessible name, overriding the derived {@link ListRowProps.titleLabel}. */
   readonly 'aria-label'?: string
-  readonly onContextMenu?: (event: MouseEvent<HTMLElement>) => void
+  readonly 'onContextMenu'?: (event: MouseEvent<HTMLElement>) => void
   /**
    * Roving-focus membership for {@link useListNavigation}: the title button
    * carries `data-list-primary` and is the list's one Tab stop when `true`,
@@ -158,8 +170,8 @@ export interface ListRowProps extends DataAttributes {
    * "mark each title with data-list-primary", so the row honours it here
    * instead of making every caller reach into the button.
    */
-  readonly primary?: boolean
-  readonly className?: string
+  readonly 'primary'?: boolean
+  readonly 'className'?: string
 }
 
 /**
@@ -171,9 +183,24 @@ export interface ListRowProps extends DataAttributes {
  */
 export function ListRow(props: ListRowProps): ReactNode {
   const {
-    leading, title, titleData, titleLabel, subtitle, meta, actions, titleAs = 'plain', onTitleClick,
-    selected, dimmed, disabled, onContextMenu, primary, className,
-    'aria-expanded': expanded, 'aria-controls': controls, 'aria-label': ariaLabel,
+    leading,
+    title,
+    titleData,
+    titleLabel,
+    subtitle,
+    meta,
+    actions,
+    titleAs = 'plain',
+    onTitleClick,
+    selected,
+    dimmed,
+    disabled,
+    onContextMenu,
+    primary,
+    className,
+    'aria-expanded': expanded,
+    'aria-controls': controls,
+    'aria-label': ariaLabel,
     ...dataProps
   } = props
   const label = ariaLabel ?? titleLabel
@@ -182,18 +209,30 @@ export function ListRow(props: ListRowProps): ReactNode {
   const controlAria = titleAs === 'button'
     ? {}
     : {
-        ...(expanded === undefined ? {} : { 'aria-expanded': expanded }),
-        ...(controls === undefined ? {} : { 'aria-controls': controls }),
-        ...(label === undefined ? {} : { 'aria-label': label }),
+        ...(expanded === undefined
+          ? {}
+          : { 'aria-expanded': expanded }),
+        ...(controls === undefined
+          ? {}
+          : { 'aria-controls': controls }),
+        ...(label === undefined
+          ? {}
+          : { 'aria-label': label }),
       }
   return (
     <div
       {...dataProps}
       {...controlAria}
       className={clsx(css.listRow, className)}
-      {...(selected === true ? { 'data-selected': 'true' } : {})}
-      {...(dimmed === true ? { 'data-dimmed': 'true' } : {})}
-      {...(disabled === true ? { 'data-disabled': 'true' } : {})}
+      {...(selected === true
+        ? { 'data-selected': 'true' }
+        : {})}
+      {...(dimmed === true
+        ? { 'data-dimmed': 'true' }
+        : {})}
+      {...(disabled === true
+        ? { 'data-disabled': 'true' }
+        : {})}
       onContextMenu={onContextMenu}
     >
       {leading !== undefined && <span className={css.listRowLeading}>{leading}</span>}
@@ -206,12 +245,27 @@ export function ListRow(props: ListRowProps): ReactNode {
               type="button"
               {...titleData}
               className={clsx(css.listRowMain, css.listRowTitle)}
-              {...(label === undefined ? {} : { 'aria-label': label })}
-              {...(titleLabel === undefined ? {} : { title: titleLabel })}
-              {...(expanded === undefined ? {} : { 'aria-expanded': expanded })}
-              {...(controls === undefined ? {} : { 'aria-controls': controls })}
+              {...(label === undefined
+                ? {}
+                : { 'aria-label': label })}
+              {...(titleLabel === undefined
+                ? {}
+                : { title: titleLabel })}
+              {...(expanded === undefined
+                ? {}
+                : { 'aria-expanded': expanded })}
+              {...(controls === undefined
+                ? {}
+                : { 'aria-controls': controls })}
               disabled={disabled}
-              {...(primary === undefined ? {} : { 'data-list-primary': true, tabIndex: primary ? 0 : -1 })}
+              {...(primary === undefined
+                ? {}
+                : {
+                    'data-list-primary': true,
+                    'tabIndex': primary
+                      ? 0
+                      : -1,
+                  })}
               onClick={onTitleClick}
             >
               <span className={css.listRowName}>{title}</span>
@@ -249,7 +303,12 @@ export interface EmptyStateProps extends DataAttributes {
 /** The one empty state: glyph, one-line title, optional description, actions. */
 export function EmptyState({ icon, title, description, actions, tone = 'well', className, ...dataProps }: EmptyStateProps): ReactNode {
   return (
-    <div {...dataProps} className={clsx(css.empty, tone === 'page' ? css.emptyPage : css.emptyWell, className)}>
+    <div
+      {...dataProps}
+      className={clsx(css.empty, tone === 'page'
+        ? css.emptyPage
+        : css.emptyWell, className)}
+    >
       {icon !== undefined && <span className={css.emptyIcon}>{icon}</span>}
       <span className={css.emptyTitle}>{title}</span>
       {description !== undefined && <span className={css.emptyDescription}>{description}</span>}
@@ -280,13 +339,25 @@ export interface FallbackPaneProps extends DataAttributes {
  */
 export function FallbackPane({ icon, title, description, actions, role, className, ...dataProps }: FallbackPaneProps): ReactNode {
   return (
-    <div {...dataProps} {...(role === undefined ? {} : { role })} className={clsx(css.fallbackPane, className)}>
+    <div
+      {...dataProps}
+      {...(role === undefined
+        ? {}
+        : { role })}
+      className={clsx(css.fallbackPane, className)}
+    >
       <EmptyState
         tone="page"
-        {...(icon === undefined ? {} : { icon })}
+        {...(icon === undefined
+          ? {}
+          : { icon })}
         title={title}
-        {...(description === undefined ? {} : { description })}
-        {...(actions === undefined ? {} : { actions })}
+        {...(description === undefined
+          ? {}
+          : { description })}
+        {...(actions === undefined
+          ? {}
+          : { actions })}
       />
     </div>
   )
@@ -325,8 +396,16 @@ export function ErrorBlock({ message, detail, retryLabel, onRetry, busy, classNa
         <span className={css.errorAction}>
           {/* The kit's own action recipe: a retry is a button, not a fifth
               spelling of one. */}
-          <ActionButton size="sm" aria-disabled={busy === true || undefined}
-            onClick={event => { if (busy !== true) onRetry(event) }}>{retryLabel}</ActionButton>
+          <ActionButton
+            size="sm"
+            aria-disabled={busy === true || undefined}
+            onClick={(event) => {
+              if (busy !== true)
+                onRetry(event)
+            }}
+          >
+            {retryLabel}
+          </ActionButton>
         </span>
       )}
     </div>
@@ -399,9 +478,17 @@ export interface ChoiceCardProps {
  */
 export function ChoiceCard({ type, name, options, selected, onChange, label, disabled, className }: ChoiceCardProps): ReactNode {
   return (
-    <fieldset className={clsx(css.choiceGrid, className)} role={type === 'radio' ? 'radiogroup' : 'group'}
-      disabled={disabled} {...(label === undefined ? {} : { 'aria-label': label })}>
-      {options.map(option => {
+    <fieldset
+      className={clsx(css.choiceGrid, className)}
+      role={type === 'radio'
+        ? 'radiogroup'
+        : 'group'}
+      disabled={disabled}
+      {...(label === undefined
+        ? {}
+        : { 'aria-label': label })}
+    >
+      {options.map((option) => {
         const checked = selected.includes(option.value)
         return (
           <label className={css.choice} data-type={type} data-value={option.value} key={option.value}>
@@ -412,7 +499,7 @@ export function ChoiceCard({ type, name, options, selected, onChange, label, dis
               value={option.value}
               checked={checked}
               disabled={disabled === true || option.disabled === true}
-              onChange={event => { onChange(option.value, event.target.checked) }}
+              onChange={(event) => { onChange(option.value, event.target.checked) }}
             />
             <span className={css.choiceMark} aria-hidden="true">
               <svg className={css.choiceMarkGlyph} viewBox="0 0 12 12" width="9" height="9">
@@ -452,11 +539,22 @@ export function StatusLine({ text, tone, icon, meta, action, role, plain, classN
   return (
     <div
       className={clsx(css.statusLine, plain === true && css.statusLinePlain, className)}
-      {...(tone === undefined ? {} : { 'data-tone': tone })}
-      {...(role === undefined ? {} : { role })}
+      {...(tone === undefined
+        ? {}
+        : { 'data-tone': tone })}
+      {...(role === undefined
+        ? {}
+        : { role })}
     >
       {icon !== undefined && <span className={css.statusLineIcon}>{icon}</span>}
-      <span className={css.statusLineText} title={typeof text === 'string' ? text : undefined}>{text}</span>
+      <span
+        className={css.statusLineText}
+        title={typeof text === 'string'
+          ? text
+          : undefined}
+      >
+        {text}
+      </span>
       {meta !== undefined && <span className={css.statusLineMeta}>{meta}</span>}
       {action !== undefined && <span className={css.statusLineAction}>{action}</span>}
     </div>
@@ -528,13 +626,23 @@ export interface DisclosureProps extends DataAttributes {
  * triangle. Keyboard and touch behaviour remain native.
  */
 export function Disclosure({
-  summary, meta, open, className, summaryClassName, bodyClassName, summaryAriaLabel, children, ...dataProps
+  summary,
+  meta,
+  open,
+  className,
+  summaryClassName,
+  bodyClassName,
+  summaryAriaLabel,
+  children,
+  ...dataProps
 }: DisclosureProps): ReactNode {
   return (
     <details {...dataProps} className={clsx(css.disclosure, className)} open={open}>
       <summary
         className={clsx(css.disclosureSummary, summaryClassName)}
-        {...(summaryAriaLabel === undefined ? {} : { 'aria-label': summaryAriaLabel })}
+        {...(summaryAriaLabel === undefined
+          ? {}
+          : { 'aria-label': summaryAriaLabel })}
       >
         <span className={css.disclosureChevron} aria-hidden="true">
           <IconChevronRightOutlineRegular size={12} />

@@ -29,22 +29,24 @@
  */
 import type { Context, SidebarHttpRequest } from '../shared/context-types.ts'
 import type { SidebarPrefs } from '../shared/prefs-shared.ts'
-import { ClueError } from './error.ts'
-import { disposeClueProviderRequests } from './request-gate.ts'
-import { installClues } from './index.ts'
-import type { CluesService } from './service.ts'
-import { installCluesRuntime } from './runtime/index.ts'
 import type { ClueRuntime } from './runtime/types.ts'
+import type { CluesService } from './service.ts'
+import type { CluesShareService } from './share/index.ts'
+import type { FeishuSourcesBundle } from './sources/feishu/types.ts'
+import type { GithubSourcesInstall } from './sources/github/index.ts'
+import type { ClueApiHandler } from './types.ts'
 import { installClueInjection } from './context/injection.ts'
+import { ClueError } from './error.ts'
+import { installClues } from './index.ts'
+import { disposeClueProviderRequests } from './request-gate.ts'
+import { installCluesRuntime } from './runtime/index.ts'
 import {
+
   createCluesShareRoutes,
   installCluesShare,
-  type CluesShareService,
 } from './share/index.ts'
-import { createGithubSources, type GithubSourcesInstall } from './sources/github/index.ts'
 import { createFeishuSources } from './sources/feishu/index.ts'
-import type { FeishuSourcesBundle } from './sources/feishu/types.ts'
-import type { ClueApiHandler } from './types.ts'
+import { createGithubSources } from './sources/github/index.ts'
 
 /**
  * The client-facing workspace lookup (session → host workspace id).
@@ -93,7 +95,7 @@ export interface InstalledClueStack {
 
 /** The host workspace registry subset the lookup consumes (structural). */
 interface WorkspaceRegistryLike {
-  resolveByPath(path: string): unknown
+  resolveByPath: (path: string) => unknown
 }
 
 /** One required, non-empty string field of an API payload. */
@@ -124,7 +126,8 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
   const holder: { runtime?: ClueRuntime } = {}
   const getRuntime = (): ClueRuntime => {
     const value = holder.runtime
-    if (value === undefined) throw new ClueError('failed', 'clue runtime is not ready')
+    if (value === undefined)
+      throw new ClueError('failed', 'clue runtime is not ready')
     return value
   }
 
@@ -132,7 +135,10 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
   const feishu = createFeishuSources({ runtime: getRuntime })
 
   const clues = installClues(ctx, {
-    builtinSources: [...github.registrations, ...feishu.registrations],
+    builtinSources: [
+      ...github.registrations,
+      ...feishu.registrations,
+    ],
   })
   const runtime = installCluesRuntime(ctx, clues)
   holder.runtime = runtime
@@ -149,7 +155,8 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
       disposers.push(runtime!.connections.register(github.connection))
       disposers.push(runtime!.connections.register(feishu.connection))
       disposers.push(() => { github.dispose() })
-    } catch (error) {
+    }
+    catch (error) {
       for (const dispose of disposers.splice(0).reverse()) dispose()
       throw error
     }
@@ -163,7 +170,9 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
   // registration anymore; the fixed HTTP read route is installed by the host
   // entry so its loopback-only exception stays visible at the mount point.
   ctx.effect(
-    () => installClueInjection(ctx, clues, options.readPrefs === undefined ? {} : { readPrefs: options.readPrefs }),
+    () => installClueInjection(ctx, clues, options.readPrefs === undefined
+      ? {}
+      : { readPrefs: options.readPrefs }),
     'dsh-better-sidebar: clue context injection',
   )
 
@@ -178,7 +187,8 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
     const disposers: Array<() => void> = []
     try {
       for (const route of routes.routes) disposers.push(ctx.webServer.register({ ...route, auth: 'anonymous' }))
-    } catch (error) {
+    }
+    catch (error) {
       for (const dispose of disposers.splice(0).reverse()) dispose()
       throw error
     }
@@ -194,12 +204,16 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
     const sessionId = requirePayloadString(payload, 'sessionId')
     const session = ctx.sessions?.get(sessionId)
     const cwd = session?.header?.cwd
-    if (typeof cwd !== 'string' || cwd === '') return { workspaceId: null }
+    if (typeof cwd !== 'string' || cwd === '')
+      return { workspaceId: null }
     let registry: WorkspaceRegistryLike | undefined
     try {
       const candidate = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
-      registry = candidate !== null && typeof candidate === 'object' ? candidate : undefined
-    } catch {
+      registry = candidate !== null && typeof candidate === 'object'
+        ? candidate
+        : undefined
+    }
+    catch {
       registry = undefined
     }
     if (registry === undefined || typeof registry.resolveByPath !== 'function') {
@@ -208,14 +222,24 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
     try {
       const workspace = await registry.resolveByPath(cwd) as { readonly id?: unknown } | undefined
       const id = workspace?.id
-      return { workspaceId: typeof id === 'string' && id !== '' ? id : null }
-    } catch {
+      return {
+        workspaceId: typeof id === 'string' && id !== ''
+          ? id
+          : null,
+      }
+    }
+    catch {
       // An unregistered/removed directory is "no workspace", never a 500.
       return { workspaceId: null }
     }
   }
-  ctx.effect(() => clues.registerApi(CLUES_WORKSPACE_FOR_SESSION_API, workspaceForSession),
-    'dsh-better-sidebar: clue workspace lookup')
+  ctx.effect(() => clues.registerApi(CLUES_WORKSPACE_FOR_SESSION_API, workspaceForSession), 'dsh-better-sidebar: clue workspace lookup')
 
-  return { clues, runtime, share, github, feishu }
+  return {
+    clues,
+    runtime,
+    share,
+    github,
+    feishu,
+  }
 }

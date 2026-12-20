@@ -16,10 +16,10 @@
  * The screenshot is a test artifact of this real host, not a mockup.
  */
 import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { test, expect } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc } from './host'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc } from './host.ts'
 
 test('settings lists host-registered sidebar pages as read-only rows', async ({ page }, testInfo) => {
   page.setDefaultTimeout(15_000)
@@ -41,7 +41,7 @@ test('settings lists host-registered sidebar pages as read-only rows', async ({ 
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true })
     // Same geometry for every run: the whole grid has to be on screen for the
     // screenshot to compare before/after honestly.
-    await dialog.evaluate(node => {
+    await dialog.evaluate((node) => {
       const element = node as HTMLElement
       element.style.width = '1280px'
       element.style.maxWidth = 'calc(100vw - 48px)'
@@ -49,14 +49,17 @@ test('settings lists host-registered sidebar pages as read-only rows', async ({ 
       element.style.maxHeight = 'calc(100vh - 32px)'
     })
     await settings.getByRole('tablist', { name: 'Settings groups', exact: true })
-      .getByRole('tab', { name: 'Tabs', exact: true }).click()
+      .getByRole('tab', { name: 'Tabs', exact: true })
+      .click()
 
     // 1. Folded by default: one disclosure row, no host rows on screen.
     const disclosure = settings.locator('[data-host-tabs-toggle]')
     await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
     await expect(settings.locator('[data-host-tab]')).toHaveCount(0)
     await page.mouse.move(0, 0)
-    await dialog.screenshot({ path: testInfo.outputPath('settings-host-tabs-collapsed.png') })
+    await dialog.screenshot({
+      path: testInfo.outputPath('settings-host-tabs-collapsed.png'),
+    })
 
     // 2. Expanding lists the host page types. `terminal` is the one host type
     //    the mount lane pins as mounted everywhere (browser is desktop-only).
@@ -77,8 +80,11 @@ test('settings lists host-registered sidebar pages as read-only rows', async ({ 
     }
 
     await page.mouse.move(0, 0)
-    await dialog.screenshot({ path: testInfo.outputPath('settings-host-tabs.png') })
-  } finally {
+    await dialog.screenshot({
+      path: testInfo.outputPath('settings-host-tabs.png'),
+    })
+  }
+  finally {
     await api.dispose()
   }
 })

@@ -40,7 +40,7 @@ let retainedBytes = 0
 export interface ClueDataChange {
   readonly kind: 'library' | 'auth' | 'resource'
   readonly workspaceId?: string
-  readonly resource?: { readonly clueId?: string; readonly sourceId?: string; readonly typeId?: string; readonly locator?: unknown }
+  readonly resource?: { readonly clueId?: string, readonly sourceId?: string, readonly typeId?: string, readonly locator?: unknown }
 }
 
 export type ClueDataChangeListener = (change: ClueDataChange) => void
@@ -56,26 +56,35 @@ export function subscribeClueDataChanges(listener: ClueDataChangeListener): () =
 /** Publish one change; a broken consumer never blocks the other views. */
 export function notifyClueDataChange(change: ClueDataChange): void {
   for (const listener of [...dataChangeListeners]) {
-    try { listener(change) } catch { /* one broken view must not stop the bus */ }
+    try { listener(change) }
+    catch { /* one broken view must not stop the bus */ }
   }
 }
 
 /** Stable JSON: object keys sorted, undefined object members omitted. */
 function canonical(value: unknown): string {
-  if (value === null) return 'null'
-  if (Array.isArray(value)) return `[${value.map(item => canonical(item)).join(',')}]`
+  if (value === null)
+    return 'null'
+  if (Array.isArray(value))
+    return `[${value.map(item => canonical(item)).join(',')}]`
   if (typeof value === 'object') {
     const record = value as Record<string, unknown>
     const parts: string[] = []
     for (const key of Object.keys(record).sort()) {
       const item = record[key]
-      if (item === undefined) continue
+      if (item === undefined)
+        continue
       parts.push(`${JSON.stringify(key)}:${canonical(item)}`)
     }
     return `{${parts.join(',')}}`
   }
-  if (typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value)
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : 'null'
+  if (typeof value === 'string' || typeof value === 'boolean')
+    return JSON.stringify(value)
+  if (typeof value === 'number') {
+    return Number.isFinite(value)
+      ? String(value)
+      : 'null'
+  }
   return 'null'
 }
 
@@ -85,7 +94,9 @@ function canonical(value: unknown): string {
  * reads simply share the same `undefined` session and stay hot.
  */
 export function clueRequestKey(method: string, workspaceId: string | undefined, payload: unknown): string {
-  return `${method}\u0000${workspaceId === undefined ? '' : JSON.stringify(workspaceId)}\u0000${canonical(payload)}`
+  return `${method}\u0000${workspaceId === undefined
+    ? ''
+    : JSON.stringify(workspaceId)}\u0000${canonical(payload)}`
 }
 
 /**
@@ -97,15 +108,18 @@ function contentBytes(value: unknown): number {
   let text: string
   try {
     text = JSON.stringify(value) ?? ''
-  } catch {
+  }
+  catch {
     return 0
   }
-  if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).byteLength
+  if (typeof TextEncoder === 'function')
+    return new TextEncoder().encode(text).byteLength
   return text.length * 2
 }
 
 function clearGrace(entry: Entry): void {
-  if (entry.grace === undefined) return
+  if (entry.grace === undefined)
+    return
   clearTimeout(entry.grace)
   entry.grace = undefined
 }
@@ -117,7 +131,8 @@ function discard(key: string, entry: Entry): void {
     retainedBytes -= entry.bytes
   }
   clearGrace(entry)
-  if (entry.pending !== undefined && entry.users.size === 0) entry.controller.abort()
+  if (entry.pending !== undefined && entry.users.size === 0)
+    entry.controller.abort()
 }
 
 /** Trim LRU completed entries until both the entry and byte bounds hold. */
@@ -132,33 +147,39 @@ function trim(): void {
     }
     // Active readers and in-flight work are never evicted; the cache can
     // temporarily exceed its budget instead of dropping a request on screen.
-    if (victim === undefined) return
+    if (victim === undefined)
+      return
     discard(victim[0], victim[1])
   }
 }
 
 /** The read family or exact entries one mutation may have made stale. */
-export type ClueReadFilter =
-  | string
-  | readonly string[]
-  | ((entry: { readonly method: string; readonly workspaceId: string | undefined; readonly payload: unknown }) => boolean)
+export type ClueReadFilter
+  = | string
+    | readonly string[]
+    | ((entry: { readonly method: string, readonly workspaceId: string | undefined, readonly payload: unknown }) => boolean)
 
 function matchesRead(
   entry: Entry,
   workspaceId: string | undefined,
   filter: ClueReadFilter | undefined,
 ): boolean {
-  if (workspaceId !== undefined && entry.workspaceId !== workspaceId) return false
-  if (filter === undefined) return true
-  if (typeof filter === 'string') return entry.method === filter
-  if (typeof filter === 'function') return filter(entry)
+  if (workspaceId !== undefined && entry.workspaceId !== workspaceId)
+    return false
+  if (filter === undefined)
+    return true
+  if (typeof filter === 'string')
+    return entry.method === filter
+  if (typeof filter === 'function')
+    return filter(entry)
   return filter.includes(entry.method)
 }
 
 /** Mutations invalidate reads; a family filter leaves unrelated queries warm. */
 export function invalidateClueRequests(workspaceId?: string, filter?: ClueReadFilter): void {
   for (const [key, entry] of [...entries]) {
-    if (matchesRead(entry, workspaceId, filter)) discard(key, entry)
+    if (matchesRead(entry, workspaceId, filter))
+      discard(key, entry)
   }
 }
 
@@ -170,7 +191,8 @@ export function invalidateClueRequests(workspaceId?: string, filter?: ClueReadFi
  */
 export function invalidateClueRequestsForAuth(filter?: ClueReadFilter): void {
   for (const [key, entry] of [...entries]) {
-    if (!matchesRead(entry, undefined, filter)) continue
+    if (!matchesRead(entry, undefined, filter))
+      continue
     entry.authRejected = true
     entry.rejectAuth?.(cancelled())
     entry.controller.abort()
@@ -183,7 +205,8 @@ export function invalidateClueRequest(method: string, workspaceId: string | unde
   const key = clueRequestKey(method, workspaceId, payload)
   const entry = entries.get(key)
   // A refresh of this exact resource must not detach the request it just started.
-  if (entry !== undefined && entry.pending === undefined && (entry.refreshedAt === undefined || Date.now() - entry.refreshedAt >= 1000)) discard(key, entry)
+  if (entry !== undefined && entry.pending === undefined && (entry.refreshedAt === undefined || Date.now() - entry.refreshedAt >= 1000))
+    discard(key, entry)
 }
 
 /**
@@ -194,14 +217,16 @@ export function invalidateClueRequest(method: string, workspaceId: string | unde
 export function peekClueRequest<T>(method: string, workspaceId: string | undefined, payload: unknown): T | undefined {
   const key = clueRequestKey(method, workspaceId, payload)
   const entry = entries.get(key)
-  if (entry === undefined || entry.pending !== undefined) return undefined
+  if (entry === undefined || entry.pending !== undefined)
+    return undefined
   entries.delete(key)
   entries.set(key, entry)
   // A peek is also a use: keep the byte/entry budget honest even on a surface
   // that only reads warm data. The touched entry is the MRU, so it is only
   // dropped when every other retained entry is active.
   trim()
-  if (entries.get(key) !== entry) return undefined
+  if (entries.get(key) !== entry)
+    return undefined
   return entry.value as T
 }
 
@@ -217,17 +242,21 @@ export function cachedClueRequest<T>(
   payload: unknown,
   load: (signal: AbortSignal) => Promise<T>,
   signal?: AbortSignal,
-  options?: { force?: boolean; coalesceRefresh?: boolean },
+  options?: { force?: boolean, coalesceRefresh?: boolean },
 ): Promise<T> {
-  if (signal?.aborted) return Promise.reject(cancelled())
+  if (signal?.aborted)
+    return Promise.reject(cancelled())
   if (method === 'clues.search') {
-    const next = payload as { sourceId?: unknown; query?: unknown } | null | undefined
+    const next = payload as { sourceId?: unknown, query?: unknown } | null | undefined
     if (typeof next?.sourceId === 'string' && typeof next.query === 'string') {
       for (const [oldKey, old] of [...entries]) {
         if (old.method !== method || old.workspaceId !== workspaceId
-          || old.pending === undefined || old.users.size > 0) continue
-        const previous = old.payload as { sourceId?: unknown; query?: unknown } | null | undefined
-        if (previous?.sourceId === next.sourceId && previous.query !== next.query) discard(oldKey, old)
+          || old.pending === undefined || old.users.size > 0) {
+          continue
+        }
+        const previous = old.payload as { sourceId?: unknown, query?: unknown } | null | undefined
+        if (previous?.sourceId === next.sourceId && previous.query !== next.query)
+          discard(oldKey, old)
       }
     }
   }
@@ -244,8 +273,10 @@ export function cachedClueRequest<T>(
     // Touch for LRU. In-flight entries are never evicted.
     entries.delete(key)
     entries.set(key, entry)
-    if (entry.pending === undefined) return Promise.resolve(entry.value as T)
-  } else {
+    if (entry.pending === undefined)
+      return Promise.resolve(entry.value as T)
+  }
+  else {
     entry = {
       method,
       workspaceId,
@@ -257,11 +288,13 @@ export function cachedClueRequest<T>(
     const created = entry
     entries.set(key, created)
     const authAbort = new Promise<never>((_, reject) => { created.rejectAuth = reject })
-    const loaded = Promise.resolve().then(() => load(created.controller.signal)).then(value => {
+    const loaded = Promise.resolve().then(() => load(created.controller.signal)).then((value) => {
       clearGrace(created)
-      if (created.authRejected) throw cancelled()
+      if (created.authRejected)
+        throw cancelled()
       created.value = value
-      if (options?.force === true) created.refreshedAt = Date.now()
+      if (options?.force === true)
+        created.refreshedAt = Date.now()
       const bytes = contentBytes(value)
       created.pending = undefined
       if (entries.get(key) === created) {
@@ -269,13 +302,15 @@ export function cachedClueRequest<T>(
         retainedBytes += bytes
         // A single answer larger than the whole budget is served to its
         // consumers but never retained.
-        if (bytes > MAX_CONTENT_BYTES) discard(key, created)
+        if (bytes > MAX_CONTENT_BYTES)
+          discard(key, created)
         else trim()
       }
       return value
-    }, error => {
+    }, (error) => {
       clearGrace(created)
-      if (entries.get(key) === created) entries.delete(key)
+      if (entries.get(key) === created)
+        entries.delete(key)
       created.pending = undefined
       throw error
     })
@@ -293,27 +328,32 @@ export function cachedClueRequest<T>(
       signal?.removeEventListener('abort', abort)
     }
     const abort = (): void => {
-      if (finished) return
+      if (finished)
+        return
       finished = true
       cleanup()
       if (current.users.size === 0 && current.pending !== undefined) {
-        if (entries.get(key) !== current) current.controller.abort()
+        if (entries.get(key) !== current)
+          current.controller.abort()
         else current.grace = setTimeout(() => { discard(key, current) }, GRACE_MS)
       }
       reject(cancelled())
     }
     signal?.addEventListener('abort', abort, { once: true })
-    void pending.then(value => {
-      if (finished) return
+    void pending.then((value) => {
+      if (finished)
+        return
       finished = true
       cleanup()
       resolve(value as T)
-    }, error => {
-      if (finished) return
+    }, (error) => {
+      if (finished)
+        return
       finished = true
       cleanup()
       reject(error)
     })
-    if (signal?.aborted) abort()
+    if (signal?.aborted)
+      abort()
   })
 }

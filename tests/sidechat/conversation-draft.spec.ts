@@ -1,3 +1,4 @@
+import type { Context } from '../../src/shared/context-types.ts'
 /**
  * conversation-draft spec — the composer draft insert path behind the
  * explorer's @-reference button and the viewer selection popup.
@@ -12,7 +13,6 @@
  * every insert appends at the document end.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/shared/context-types.ts'
 import { insertClueSelectionReference } from '../../src/client/clues/insert.ts'
 import {
   appendText,
@@ -46,14 +46,24 @@ describe('appendToDraft', () => {
     withConversation = true,
   ): Context {
     const input = {
-      state: { getSnapshot: (): { draft: string } => ({ draft: getDraft() }) },
+      state: {
+        getSnapshot: (): { draft: string } => ({
+          draft: getDraft(),
+        }),
+      },
       setDraft: (next: string): void => { onSet(next) },
     }
     return {
-      sessions: { scope: (): unknown => ({}) },
+      sessions: {
+        scope: (): unknown => ({}),
+      },
       get: (name: string): unknown =>
         withConversation && name === 'conversation'
-          ? { input: { for: (): unknown => input } }
+          ? {
+              input: {
+                for: (): unknown => input,
+              },
+            }
           : undefined,
     } as unknown as Context
   }
@@ -84,7 +94,9 @@ describe('foldClipboardOffset', () => {
   // 'ab' + chip('docs/a.md:12') + ' cd' — the clipboard projection expands the
   // chip; the detect projection collapses it to one character.
   const draft = 'abdocs/a.md:12 cd'
-  const occurrences = [{ offset: 2, length: 12 }]
+  const occurrences = [
+    { offset: 2, length: 12 },
+  ]
 
   it('leaves an offset alone when the draft carries no chips', () => {
     expect(foldClipboardOffset('abcdef', [], 4)).toBe(4)
@@ -114,7 +126,10 @@ describe('foldClipboardOffset', () => {
   it('folds several chips independently', () => {
     // 'x' + chip('a.md:1') + ' ' + chip('b.md:2') + ' z'
     const two = 'xa.md:1 b.md:2 z'
-    const chips = [{ offset: 1, length: 6 }, { offset: 8, length: 6 }]
+    const chips = [
+      { offset: 1, length: 6 },
+      { offset: 8, length: 6 },
+    ]
     expect(foldClipboardOffset(two, chips, two.length)).toBe(6)
   })
 
@@ -132,7 +147,7 @@ describe('foldClipboardOffset', () => {
  */
 function composerCtx(options: {
   draft?: string
-  occurrences?: { offset: number; length: number }[]
+  occurrences?: { offset: number, length: number }[]
   draftRev?: number
   phase?: 'plain' | 'adjudicating' | 'claimed' | 'submitting'
   /** Omit the `insertReference` facade (an older host without chip support). */
@@ -147,19 +162,32 @@ function composerCtx(options: {
   let draft = options.draft ?? ''
   // `draftRev: undefined` is a meaningful case (a host with no revision), so
   // only an absent key takes the default.
-  let rev: number | undefined = 'draftRev' in options ? options.draftRev : 0
-  const bump = (): void => { if (rev !== undefined) rev += 1 }
+  let rev: number | undefined = 'draftRev' in options
+    ? options.draftRev
+    : 0
+  const bump = (): void => {
+    if (rev !== undefined)
+      rev += 1
+  }
   const setDrafts: string[] = []
-  const emitted: { name: string; payload: unknown }[] = []
-  const chipInserts: { ref: unknown; span: unknown }[] = []
+  const emitted: { name: string, payload: unknown }[] = []
+  const chipInserts: { ref: unknown, span: unknown }[] = []
   const input = {
     state: {
       getSnapshot: () => ({
         draft,
-        ...rev === undefined ? {} : { draftRev: rev },
+        ...rev === undefined
+          ? {}
+          : { draftRev: rev },
         occurrences: options.occurrences ?? [],
-        ...options.phase === undefined ? {} : { phase: options.phase },
-        ...options.phase !== 'claimed' ? {} : { claim: { token: '/goal ' } },
+        ...options.phase === undefined
+          ? {}
+          : { phase: options.phase },
+        ...options.phase !== 'claimed'
+          ? {}
+          : {
+              claim: { token: '/goal ' },
+            },
       }),
     },
     setDraft: (next: string): void => { setDrafts.push(next); draft = next; bump() },
@@ -168,9 +196,11 @@ function composerCtx(options: {
       : {
           insertReference: (ref: unknown, span: unknown): boolean => {
             chipInserts.push({ ref, span })
-            if (options.accept === false) return false
+            if (options.accept === false)
+              return false
             bump()
-            if (options.throwAfterApply === true) throw new Error('host listener blew up')
+            if (options.throwAfterApply === true)
+              throw new Error('host listener blew up')
             return true
           },
         },
@@ -179,15 +209,22 @@ function composerCtx(options: {
     emit: (name: string, payload: unknown): void => {
       emitted.push({ name, payload })
       bump()
-      if (options.throwAfterSeparator) throw new Error('separator listener failed after applying')
+      if (options.throwAfterSeparator)
+        throw new Error('separator listener failed after applying')
     },
   }
   const ctx = {
-    sessions: { scope: (): unknown => actx },
+    sessions: {
+      scope: (): unknown => actx,
+    },
     get: (name: string): unknown =>
       options.withConversation === false || name !== 'conversation'
         ? undefined
-        : { input: { for: (): unknown => input } },
+        : {
+            input: {
+              for: (): unknown => input,
+            },
+          },
   } as unknown as Context
   return { ctx, emitted, setDrafts, chipInserts }
 }
@@ -196,10 +233,17 @@ describe('clue selection provenance', () => {
   it('sends the stable source token and exact excerpt together in one chip', () => {
     const fake = composerCtx()
     expect(insertClueSelectionReference(fake.ctx, 's1', { clueId: 'c1', selection: 'Selected paragraph.\nSecond line.' })).toBe(true)
-    expect(fake.chipInserts).toEqual([{ ref: {
-      source: 'reference', ref: '[[dsh-clue:c1]]\n\nSelected paragraph.\nSecond line.',
-      label: 'Selected paragraph.', clipboardText: '[[dsh-clue:c1]]',
-    }, span: { draftRev: 0, start: 0, end: 0 } }])
+    expect(fake.chipInserts).toEqual([
+      {
+        ref: {
+          source: 'reference',
+          ref: '[[dsh-clue:c1]]\n\nSelected paragraph.\nSecond line.',
+          label: 'Selected paragraph.',
+          clipboardText: '[[dsh-clue:c1]]',
+        },
+        span: { draftRev: 0, start: 0, end: 0 },
+      },
+    ])
     expect(fake.setDrafts).toEqual([])
   })
   it('keeps provenance and the excerpt when only plain draft insertion is available', () => {
@@ -222,24 +266,36 @@ describe('insertDraftReference', () => {
     expect(insertDraftReference(fake.ctx, 's1', { label: 'a.md:3', text: '```a.md:3\nx\n```' })).toBe(true)
     // `hello` ends in a non-space, so a separator is inserted first (the host
     // only adds one after the chip) — the chip then lands one place later.
-    expect(fake.emitted).toEqual([{
-      name: 'slash/input-insert-text',
-      payload: { text: ' ', span: { draftRev: 0, start: 5, end: 5 } },
-    }])
-    expect(fake.chipInserts).toEqual([{
-      ref: {
-        source: 'reference',
-        ref: '```a.md:3\nx\n```',
-        label: 'a.md:3',
-        // No `appearance`: this chip's text is a fenced block, not a path.
-        clipboardText: 'a.md:3',
+    expect(fake.emitted).toEqual([
+      {
+        name: 'slash/input-insert-text',
+        payload: {
+          text: ' ',
+          span: { draftRev: 0, start: 5, end: 5 },
+        },
       },
-      span: { draftRev: 1, start: 6, end: 6 },
-    }])
+    ])
+    expect(fake.chipInserts).toEqual([
+      {
+        ref: {
+          source: 'reference',
+          ref: '```a.md:3\nx\n```',
+          label: 'a.md:3',
+          // No `appearance`: this chip's text is a fenced block, not a path.
+          clipboardText: 'a.md:3',
+        },
+        span: { draftRev: 1, start: 6, end: 6 },
+      },
+    ])
   })
 
   it('folds the span past chips already in the draft', () => {
-    const fake = composerCtx({ draft: 'abdocs/a.md:12 cd', occurrences: [{ offset: 2, length: 12 }] })
+    const fake = composerCtx({
+      draft: 'abdocs/a.md:12 cd',
+      occurrences: [
+        { offset: 2, length: 12 },
+      ],
+    })
     insertDraftReference(fake.ctx, 's1', { label: 'b.md:1', text: 'B' })
     expect((fake.chipInserts[0]?.span as { start: number }).start).toBe(7)
   })
@@ -322,7 +378,9 @@ describe('insertDraftReference', () => {
     const fake = composerCtx({
       draft: '/goal docs/a.md:12',
       phase: 'claimed',
-      occurrences: [{ offset: 6, length: 12 }],
+      occurrences: [
+        { offset: 6, length: 12 },
+      ],
     })
     insertDraftReference(fake.ctx, 's1', { label: 'b', text: 'b' })
     // 3 folded positions + the reserved separator space.
@@ -367,19 +425,31 @@ describe('insertDraftReference', () => {
 
 describe('appendToDraft on a draft that already carries chips', () => {
   it('inserts through the span event instead of rebuilding the draft', () => {
-    const fake = composerCtx({ draft: 'abdocs/a.md:12 cd', draftRev: 3, occurrences: [{ offset: 2, length: 12 }] })
+    const fake = composerCtx({
+      draft: 'abdocs/a.md:12 cd',
+      draftRev: 3,
+      occurrences: [
+        { offset: 2, length: 12 },
+      ],
+    })
     appendToDraft(fake.ctx, 's1', 'X')
     expect(fake.setDrafts).toEqual([])
     expect(fake.emitted).toHaveLength(1)
     expect(fake.emitted[0]?.name).toBe('slash/input-insert-text')
-    const payload = fake.emitted[0]?.payload as { text: string; span: { start: number; end: number } }
+    const payload = fake.emitted[0]?.payload as { text: string, span: { start: number, end: number } }
     expect(payload.span).toEqual({ draftRev: 3, start: 6, end: 6 })
     // The draft ends in 'd', so the insert carries its own separating space.
     expect(payload.text).toBe(' X')
   })
 
   it('adds the separating space the draft end needs', () => {
-    const fake = composerCtx({ draft: 'abdocs/a.md:12', draftRev: 3, occurrences: [{ offset: 2, length: 12 }] })
+    const fake = composerCtx({
+      draft: 'abdocs/a.md:12',
+      draftRev: 3,
+      occurrences: [
+        { offset: 2, length: 12 },
+      ],
+    })
     appendToDraft(fake.ctx, 's1', 'X')
     expect((fake.emitted[0]?.payload as { text: string }).text).toBe(' X')
   })
@@ -402,7 +472,7 @@ describe('appendToDraft on a draft that already carries chips', () => {
     expect((fake.emitted[0]?.payload as { span: { start: number } }).span.start).toBe(2)
   })
 })
-it.each(['adjudicating', 'submitting'] as const)('refuses plain and reference writes while %s', phase => {
+it.each(['adjudicating', 'submitting'] as const)('refuses plain and reference writes while %s', (phase) => {
   const fake = composerCtx({ draft: 'existing draft', phase })
   expect(appendToDraft(fake.ctx, 's1', 'new text')).toBe(false)
   expect(insertDraftReference(fake.ctx, 's1', { label: 'selection', text: 'selected text' })).toBe(false)
@@ -413,7 +483,13 @@ it.each(['adjudicating', 'submitting'] as const)('refuses plain and reference wr
 
 it('refuses to flatten existing chips when the host has no revision', () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-  const fake = composerCtx({ draft: 'a.md', occurrences: [{ offset: 0, length: 4 }], draftRev: undefined })
+  const fake = composerCtx({
+    draft: 'a.md',
+    occurrences: [
+      { offset: 0, length: 4 },
+    ],
+    draftRev: undefined,
+  })
   expect(appendToDraft(fake.ctx, 's1', 'new text')).toBe(false)
   expect(fake.setDrafts).toEqual([])
   expect(fake.emitted).toEqual([])
@@ -422,17 +498,36 @@ it('refuses to flatten existing chips when the host has no revision', () => {
 it('appends after the command separator in the host detect projection', () => {
   // RC CommandChipNode.getTextContent() is token.trimEnd(); insertCommand
   // appends the trailing separator as its own text node (client.js:14143/14776).
-  let draft = '/goal ', detect = '\uFFFC ', rev = 1
+  let draft = '/goal '; let detect = '\uFFFC '; let rev = 1
   const setDraft = vi.fn()
   const input = {
-    state: { getSnapshot: () => ({ draft, draftRev: rev, phase: 'claimed', claim: { token: '/goal ' }, occurrences: [] }) },
+    state: {
+      getSnapshot: () => ({
+        draft,
+        draftRev: rev,
+        phase: 'claimed',
+        claim: { token: '/goal ' },
+        occurrences: [],
+      }),
+    },
     setDraft,
   }
-  const actx = { emit: (_name: string, payload: { text: string; span: { start: number; end: number; draftRev: number } }) => {
-    expect(payload.span).toEqual({ start: detect.length, end: detect.length, draftRev: rev })
-    draft += payload.text; detect += payload.text; rev++
-  } }
-  const ctx = { sessions: { scope: () => actx }, get: () => ({ input: { for: () => input } }) } as unknown as Context
+  const actx = {
+    emit: (_name: string, payload: { text: string, span: { start: number, end: number, draftRev: number } }) => {
+      expect(payload.span).toEqual({ start: detect.length, end: detect.length, draftRev: rev })
+      draft += payload.text; detect += payload.text; rev++
+    },
+  }
+  const ctx = {
+    sessions: {
+      scope: () => actx,
+    },
+    get: () => ({
+      input: {
+        for: () => input,
+      },
+    }),
+  } as unknown as Context
   expect(appendToDraft(ctx, 's1', 'X')).toBe(true)
   expect(draft).toBe('/goal X')
   expect(detect).toBe('\uFFFC X')

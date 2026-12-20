@@ -1,11 +1,12 @@
+import type { ContextDiagnostics } from '../../src/client/shell/context-diagnostics-controller.ts'
+import type { Context, SidebarSubagentAddress } from '../../src/shared/context-types.ts'
 /**
  * Context diagnostics must remain optional, session-correct and cancellable.
  * Includes real Cordis child-fiber lifetimes, not only structural service mocks.
  */
 import { Context as CordisContext } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createContextDiagnostics, type ContextDiagnostics } from '../../src/client/shell/context-diagnostics.ts'
-import type { Context, SidebarSubagentAddress } from '../../src/shared/context-types.ts'
+import { createContextDiagnostics } from '../../src/client/shell/context-diagnostics-controller.ts'
 
 function observable<T>(initial: T) {
   let value = initial
@@ -29,52 +30,81 @@ afterEach(() => {
 
 function harness() {
   const mounted = observable<string | undefined>('parent')
-  const tabs = observable<Array<{ sessionId: string; tabId: string; kind: string }>>([])
+  const tabs = observable<Array<{ sessionId: string, tabId: string, kind: string }>>([])
   const registry = observable(true)
   const bodies = observable(true)
   const calls: string[] = []
   let selectedTab: string | undefined
   let navigation = new AbortController()
   const state = {
-    ready: true, autoSwitch: true, expanded: false, openError: undefined as Error | undefined,
-    typeId: 'dsh-context', bodyId: 'dsh-context',
+    ready: true,
+    autoSwitch: true,
+    expanded: false,
+    openError: undefined as Error | undefined,
+    typeId: 'dsh-context',
+    bodyId: 'dsh-context',
   }
   const right = {
     mounted,
     openTabs: tabs,
     openTab: vi.fn((kind: string) => {
       calls.push(`open:${mounted.getSnapshot()}:${kind}`)
-      if (!state.ready) throw new Error('sidebarRight: no session surface is mounted')
-      if (state.openError !== undefined) throw state.openError
+      if (!state.ready)
+        throw new Error('sidebarRight: no session surface is mounted')
+      if (state.openError !== undefined)
+        throw state.openError
       const sessionId = mounted.getSnapshot()
-      if (sessionId === undefined) throw new Error('sidebarRight: no session surface is mounted')
+      if (sessionId === undefined)
+        throw new Error('sidebarRight: no session surface is mounted')
       const tabId = `tab${tabs.getSnapshot().length + 1}`
-      tabs.set([...tabs.getSnapshot(), { sessionId, tabId, kind }])
+      tabs.set([
+        ...tabs.getSnapshot(),
+        { sessionId, tabId, kind },
+      ])
       selectedTab = tabId
       state.expanded = true
     }),
-    active: () => state.ready && selectedTab !== undefined ? { id: selectedTab } : undefined,
-    focus: vi.fn((tabId: string) => { if (state.ready) selectedTab = tabId }),
+    active: () => state.ready && selectedTab !== undefined
+      ? { id: selectedTab }
+      : undefined,
+    focus: vi.fn((tabId: string) => {
+      if (state.ready)
+        selectedTab = tabId
+    }),
     isExpanded: () => state.expanded,
-    toggleExpanded: vi.fn(() => { if (state.ready) state.expanded = !state.expanded }),
+    toggleExpanded: vi.fn(() => {
+      if (state.ready)
+        state.expanded = !state.expanded
+    }),
   }
   const workspace = {
     openSession: vi.fn((address: string | SidebarSubagentAddress) => {
-      const id = typeof address === 'string' ? address : address.childSessionId
+      const id = typeof address === 'string'
+        ? address
+        : address.childSessionId
       calls.push(`switch:${id}`)
       // The real workspace selects the conversation panel and aborts older navigation.
       navigation.abort()
-      if (state.autoSwitch) mounted.set(id)
+      if (state.autoSwitch)
+        mounted.set(id)
     }),
   }
   const services: Record<string, unknown> = {
     sidebarRight: right,
     sidebarRightTabs: {
-      get: (kind: string) => kind === 'dsh-context' && registry.getSnapshot() ? { id: state.typeId, kind } : undefined,
+      get: (kind: string) => kind === 'dsh-context' && registry.getSnapshot()
+        ? { id: state.typeId, kind }
+        : undefined,
       subscribe: registry.subscribe,
     },
     slots: {
-      entriesOfSlot: (key: string) => key === 'sidebar.right.pane.tab' && bodies.getSnapshot() ? [{ options: { key: state.bodyId } }] : [],
+      entriesOfSlot: (key: string) => key === 'sidebar.right.pane.tab' && bodies.getSnapshot()
+        ? [
+            {
+              options: { key: state.bodyId },
+            },
+          ]
+        : [],
       subscribe: (_key: string, listener: () => void) => bodies.subscribe(listener),
     },
     uiWorkspace: workspace,
@@ -89,20 +119,31 @@ function harness() {
     inject: (_deps: string[], callback: (ctx: Context) => (() => void) | undefined) => {
       attach = () => { detach = callback(ctx as unknown as Context) }
       attach()
-      return { dispose: () => { detach?.(); detach = undefined } }
+      return {
+        dispose: () => { detach?.(); detach = undefined },
+      }
     },
   } as unknown as Context
   const controller = createContextDiagnostics(ctx)
   disposers.push(() => { controller.dispose() })
   return {
-    controller, services, right, workspace, mounted, tabs, registry, bodies, calls, state,
+    controller,
+    services,
+    right,
+    workspace,
+    mounted,
+    tabs,
+    registry,
+    bodies,
+    calls,
+    state,
     leave: (id?: string) => { navigation.abort(); mounted.set(id) },
     disconnect: () => { detach?.(); detach = undefined },
     reconnect: () => { attach?.() },
   }
 }
 
-describe('Context diagnostics navigation', () => {
+describe('context diagnostics navigation', () => {
   it('reacts to both type and body registration without idle work or redundant notifications', () => {
     vi.useFakeTimers()
     const h = harness()
@@ -142,7 +183,9 @@ describe('Context diagnostics navigation', () => {
     h.controller.open(target)
     vi.advanceTimersByTime(500)
     expect(h.right.openTab).toHaveBeenCalledTimes(1)
-    h.tabs.set([{ sessionId: 'child', tabId: 'late-context', kind: 'dsh-context' }])
+    h.tabs.set([
+      { sessionId: 'child', tabId: 'late-context', kind: 'dsh-context' },
+    ])
     expect(h.controller.getSnapshot().busy).toBe(false)
     expect(h.right.active()?.id).toBe('late-context')
     expect(vi.getTimerCount()).toBe(0)
@@ -224,7 +267,9 @@ describe('Context diagnostics navigation', () => {
   it('does not treat a saved tab as a ready surface when focus is still a no-op', () => {
     vi.useFakeTimers()
     const h = harness()
-    h.tabs.set([{ sessionId: 'child', tabId: 'saved-context', kind: 'dsh-context' }])
+    h.tabs.set([
+      { sessionId: 'child', tabId: 'saved-context', kind: 'dsh-context' },
+    ])
     h.state.ready = false
     h.controller.open(target)
     expect(h.controller.getSnapshot().busy).toBe(true)
@@ -284,7 +329,11 @@ describe('Context diagnostics navigation', () => {
     h.state.ready = false
     h.controller.open(target)
     h.bodies.set(false)
-    expect(h.controller.getSnapshot()).toEqual({ available: false, busy: false, error: { reason: 'unavailable', targetLabel: 'Child agent' } })
+    expect(h.controller.getSnapshot()).toEqual({
+      available: false,
+      busy: false,
+      error: { reason: 'unavailable', targetLabel: 'Child agent' },
+    })
     h.bodies.set(true)
     h.state.ready = true
     const count = h.right.openTab.mock.calls.length
@@ -314,7 +363,8 @@ describe('Context diagnostics navigation', () => {
     vi.useFakeTimers()
     const h = harness()
     h.controller.subscribe(() => {
-      if (h.controller.getSnapshot().busy) h.controller.dispose()
+      if (h.controller.getSnapshot().busy)
+        h.controller.dispose()
     })
     h.controller.open(target)
     expect(h.workspace.openSession).not.toHaveBeenCalled()
@@ -387,7 +437,8 @@ it('uses real Cordis optional child fibers for late services and replacement', a
     await vi.waitFor(() => { expect(controller?.getSnapshot().available).toBe(true) })
     controller?.open(target)
     expect(h.calls).toEqual(['switch:child', 'open:child:dsh-context'])
-  } finally {
+  }
+  finally {
     await owner.dispose()
     await host.dispose()
   }

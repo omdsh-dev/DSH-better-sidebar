@@ -1,10 +1,10 @@
-import { Context as CordisContext } from '@deepseek-ai/cordis'
-import SessionStore from '@deepseek-ai/dsh-session-store'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { describe, expect, it } from 'vitest'
-import { enterEmptySession } from '../helpers/session-fixture.ts'
-import { createChangesOpsApi } from '../../src/host/git/changes-ops.ts'
 import type { Context } from '../../src/shared/context-types.ts'
+import { Context as CordisContext } from '@deepseek-ai/cordis'
+import { ToolCallId } from '@deepseek-ai/dsh-llm'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { describe, expect, it } from 'vitest'
+import { createChangesOpsApi } from '../../src/host/git/changes-ops.ts'
+import { enterEmptySession } from '../helpers/session-fixture.ts'
 
 describe('changes.ops waiting form', () => {
   it('parks an empty window and answers a real seq-0 event promptly', async () => {
@@ -17,7 +17,7 @@ describe('changes.ops waiting form', () => {
       expect(baseline).toEqual({ events: [], lastSeq: -1 })
 
       let settled = false
-      const waiting = changesOps({ sessionId: session.id, afterSeq: -1, wait: true }).then(result => {
+      const waiting = changesOps({ sessionId: session.id, afterSeq: -1, wait: true }).then((result) => {
         settled = true
         return result
       })
@@ -34,10 +34,13 @@ describe('changes.ops waiting form', () => {
       })
       const answer = await waiting
       expect(Date.now() - appendedAt).toBeLessThan(1_000)
-      expect(answer.events.map(event => [event.seq, event.type])).toEqual([[0, 'tool/call']])
+      expect(answer.events.map(event => [event.seq, event.type])).toEqual([
+        [0, 'tool/call'],
+      ])
       expect(answer.lastSeq).toBe(0)
       expect(await changesOps({ sessionId: session.id, afterSeq: 0 })).toEqual({ events: [], lastSeq: 0 })
-    } finally {
+    }
+    finally {
       await fiber.dispose()
     }
   })
@@ -62,7 +65,8 @@ describe('changes.ops waiting form', () => {
       const waiting = changesOps({ sessionId: session.id, afterSeq: -1, wait: true }, controller.signal)
       controller.abort()
       expect(await waiting).toEqual({ events: [], lastSeq: -1 })
-    } finally {
+    }
+    finally {
       await fiber.dispose()
     }
   })

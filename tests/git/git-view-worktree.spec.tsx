@@ -1,3 +1,10 @@
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService } from '../../src/client/service.ts'
+import type { GitStatusEntry, GitStatusResult, GitWorktree } from '../../src/client/shell/api.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * Git worktree selection is an atomic view boundary: status, branch choices
  * and history must always come from the same checkout. A stale history row is
@@ -11,16 +18,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { GitLens } from '../../src/client/changes/GitLens.tsx'
-import { api, type GitStatusEntry, type GitStatusResult, type GitWorktree } from '../../src/client/shell/api.ts'
-import type { BetterSidebarService } from '../../src/client/service.ts'
+import { GitLens } from '../../src/client/changes/git-lens.tsx'
 import { t } from '../../src/client/locales/index.ts'
-import type { Context } from '../../src/shared/context-types.ts'
+import { api } from '../../src/client/shell/api.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const MAIN = 'C:/repo/main'
@@ -29,15 +32,45 @@ const AGENT = 'C:/repo/agent'
 const AGENT_2 = 'C:/repo/agent-2'
 
 const inventories: GitWorktree[] = [
-  { path: MAIN, branch: 'main', current: true, changes: 0 },
-  { path: AGENT, branch: 'agent', current: false, changes: 1 },
+  {
+    path: MAIN,
+    branch: 'main',
+    current: true,
+    changes: 0,
+  },
+  {
+    path: AGENT,
+    branch: 'agent',
+    current: false,
+    changes: 1,
+  },
 ]
 
 function statusFor(target?: string): GitStatusResult {
-  if (target === AGENT_2) return { isRepo: true, branch: 'agent-2', entries: [{ path: 'agent-2-change.ts', xy: ' M' }] }
+  if (target === AGENT_2) {
+    return {
+      isRepo: true,
+      branch: 'agent-2',
+      entries: [
+        { path: 'agent-2-change.ts', xy: ' M' },
+      ],
+    }
+  }
   return target === AGENT
-    ? { isRepo: true, branch: 'agent', entries: [{ path: 'agent-change.ts', xy: ' M' }] }
-    : { isRepo: true, branch: 'main', entries: [{ path: 'main-change.ts', xy: ' M' }] }
+    ? {
+        isRepo: true,
+        branch: 'agent',
+        entries: [
+          { path: 'agent-change.ts', xy: ' M' },
+        ],
+      }
+    : {
+        isRepo: true,
+        branch: 'main',
+        entries: [
+          { path: 'main-change.ts', xy: ' M' },
+        ],
+      }
 }
 
 /** One `git.graph` page for a checkout; the subject names the checkout. */
@@ -48,23 +81,39 @@ function graphFor(target?: string, index = 0, hasMore = false): Awaited<ReturnTy
   return {
     isRepo: true,
     root: target ?? MAIN,
-    entries: [{
-      hash: `${digit.repeat(6)}${suffix.slice(-1)}`,
-      hashFull: `${digit.repeat(32)}${suffix}`,
-      parents: [],
-      subject: agent ? `Agent checkout commit ${index}` : `Main checkout commit ${index}`,
-      author: 'Test',
-      date: '2026-08-20 00:00:00 +0800',
-      refs: ['HEAD', agent ? 'agent' : 'main'],
-      message: `${agent ? 'Agent' : 'Main'} checkout commit ${index}\n`,
-    }],
-    branches: [{ ref: `refs/heads/${agent ? 'agent' : 'main'}`, name: agent ? 'agent' : 'main', hashFull: `${digit.repeat(32)}${suffix}` }],
+    entries: [
+      {
+        hash: `${digit.repeat(6)}${suffix.slice(-1)}`,
+        hashFull: `${digit.repeat(32)}${suffix}`,
+        parents: [],
+        subject: agent
+          ? `Agent checkout commit ${index}`
+          : `Main checkout commit ${index}`,
+        author: 'Test',
+        date: '2026-08-20 00:00:00 +0800',
+        refs: [
+          'HEAD',
+          agent ? 'agent' : 'main',
+        ],
+        message: `${agent ? 'Agent' : 'Main'} checkout commit ${index}\n`,
+      },
+    ],
+    branches: [
+      {
+        ref: `refs/heads/${agent ? 'agent' : 'main'}`,
+        name: agent ? 'agent' : 'main',
+        hashFull: `${digit.repeat(32)}${suffix}`,
+      },
+    ],
+    authors: [
+      { name: 'Test', email: 'test@example.test' },
+    ],
     hasMore,
     snapshot: `${digit}${suffix}`,
   }
 }
 
-function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+function deferred<T>(): { promise: Promise<T>, resolve: (value: T) => void } {
   let resolvePromise!: (value: T) => void
   const promise = new Promise<T>((resolve) => { resolvePromise = resolve })
   return { promise, resolve: resolvePromise }
@@ -77,12 +126,14 @@ async function flushEffects(): Promise<void> {
   for (let round = 0; round < 5; round += 1) await act(async () => { await Promise.resolve() })
 }
 
-/** Mount one GitLens. Visible by default: a hidden tab owns no live git data
- *  — the shared status store only polls/loads while a consumer is on screen. */
+/**
+ * Mount one GitLens. Visible by default: a hidden tab owns no live git data
+ *  — the shared status store only polls/loads while a consumer is on screen.
+ */
 function mountGit(
   root: Root,
   options: {
-    scope?: { sessionId: string; cwd?: string }
+    scope?: { sessionId: string, cwd?: string }
     visible?: boolean
     ctx?: Context
   } = {},
@@ -94,58 +145,75 @@ function mountGit(
       onPreview: () => {},
       selectedRef: null,
       visible: options.visible ?? true,
-      ...(options.ctx === undefined ? {} : { ctx: options.ctx }),
+      ...(options.ctx === undefined
+        ? {}
+        : { ctx: options.ctx }),
     }))
   })
 }
 
 /** A detached container + root; every case here unmounts it in its own finally. */
-function makeRoot(): { container: HTMLDivElement; root: Root } {
+function makeRoot(): { container: HTMLDivElement, root: Root } {
   const container = document.createElement('div')
   document.body.append(container)
-  return { container, root: createRoot(container) }
+  return {
+    container,
+    root: createRoot(container),
+  }
 }
 
 /** Menu surfaces are portaled to document.body, not into the lens container. */
 function menuItem(label: string): HTMLButtonElement {
-  const item = [...document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')]
+  const item = [
+    ...document.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]'),
+  ]
     .find(button => button.textContent?.trim() === label)
-  if (item === undefined) throw new Error(`menu item not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`menu item not found: ${label}`)
   return item
 }
 
 function openMoreSubmenu(container: HTMLElement, label: string): HTMLButtonElement[] {
   const trigger = container.querySelector<HTMLButtonElement>(`button[aria-label="${t('gitMoreActions')}"]`)
-  if (trigger === null) throw new Error('More Actions button not found')
+  if (trigger === null)
+    throw new Error('More Actions button not found')
   act(() => { trigger.click() })
   const parent = menuItem(label)
   expect(parent.getAttribute('aria-haspopup')).toBe('menu')
   act(() => { parent.click() })
-  return [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][data-submenu-layout] button[role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLButtonElement>('[role="menu"][data-submenu-layout] button[role="menuitem"]'),
+  ]
 }
 
 async function chooseMoreOption(container: HTMLElement, submenu: string, label: string): Promise<void> {
   const item = openMoreSubmenu(container, submenu).find(button => button.textContent?.trim() === label)
-  if (item === undefined) throw new Error(`submenu option not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`submenu option not found: ${label}`)
   await act(async () => { item.click() })
   await flushEffects()
 }
 
 function branchButton(container: HTMLElement): HTMLButtonElement {
   const button = container.querySelector<HTMLButtonElement>('[data-git-footer] button[aria-haspopup="menu"]')
-  if (button === null) throw new Error('footer branch button not found')
+  if (button === null)
+    throw new Error('footer branch button not found')
   return button
 }
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
+describe('gitLens (changes tab, git lens) linked-worktree consistency', () => {
   it('refreshes status, branches and history together on auto and manual selection', async () => {
     vi.spyOn(api, 'gitWorktrees').mockResolvedValue(inventories)
     vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     const branch = vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     const graph = vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
 
@@ -183,7 +251,76 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       // narrowing" (undefined) or by its own path depending on how it was
       // chosen — the rows above are the real evidence.
       expect([undefined, MAIN]).toContain(graph.mock.calls.at(-1)?.[2])
-    } finally {
+    }
+    finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+
+  it('filters history by the chosen author and resets that filter with the checkout', async () => {
+    const mainAuthors = [
+      { name: 'Ada Lovelace', email: 'ada@example.test' },
+      { name: 'Grace Hopper', email: 'grace@example.test' },
+    ]
+    const agentAuthors = [
+      { name: 'Agent Author', email: 'agent@example.test' },
+    ]
+    vi.spyOn(api, 'gitWorktrees').mockResolvedValue(inventories)
+    vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
+    vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
+    }))
+    const graph = vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => ({
+      ...graphFor(target),
+      authors: target === AGENT
+        ? agentAuthors
+        : mainAuthors,
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    const authorTrigger = (): HTMLButtonElement => container.querySelector<HTMLButtonElement>('[data-graph-author-trigger]')!
+    const authorDialog = (): HTMLElement => document.body.querySelector<HTMLElement>(`[role="dialog"][aria-label="${t('graphAuthorFilter')}"]`)!
+    const labels = (): string[] => [
+      ...authorDialog().querySelectorAll('label'),
+    ].map(node => node.textContent ?? '')
+    try {
+      mountGit(root)
+      await flushEffects()
+      // The clean primary + one dirty linked checkout auto-selects AGENT.
+      expect(authorTrigger().textContent).toBe(t('graphAllAuthors'))
+      await act(async () => { authorTrigger().click() })
+      expect(labels()).toEqual([
+        t('graphAllAuthors'),
+        'Agent Author <agent@example.test>',
+      ])
+      await act(async () => { authorDialog().querySelectorAll<HTMLInputElement>('label')[1]!.querySelector('input')!.click() })
+      await act(async () => {
+        [
+          ...authorDialog().querySelectorAll('button'),
+        ].find(button => button.textContent === t('confirm'))!.click()
+      })
+      await flushEffects()
+      expect(graph.mock.calls.at(-1)![1]).toMatchObject({ author: 'Agent Author <agent@example.test>', cursor: undefined })
+      expect(authorTrigger().textContent).toBe('Agent Author')
+
+      await chooseMoreOption(container, t('worktree'), 'main · main (0)')
+      expect(graph.mock.calls.at(-1)![1]?.author).toBeUndefined()
+      expect(authorTrigger().textContent).toBe(t('graphAllAuthors'))
+      await act(async () => { authorTrigger().click() })
+      expect(labels()).toEqual([
+        t('graphAllAuthors'),
+        'Ada Lovelace <ada@example.test>',
+        'Grace Hopper <grace@example.test>',
+      ])
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -194,13 +331,19 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
     vi.spyOn(api, 'gitWorktrees').mockResolvedValue(inventories)
     vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, options, target) => {
       // The SECOND agent page is the one that lands late.
-      if (target === AGENT && options?.cursor !== undefined) return lateAgentPage.promise
-      if (target === AGENT) return graphFor(AGENT, 0, true)
+      if (target === AGENT && options?.cursor !== undefined)
+        return lateAgentPage.promise
+      if (target === AGENT)
+        return graphFor(AGENT, 0, true)
       return graphFor(MAIN)
     })
 
@@ -211,7 +354,9 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       mountGit(root)
       await flushEffects()
 
-      const loadMore = [...container.querySelectorAll<HTMLButtonElement>('[data-scm-section="graph"] button')]
+      const loadMore = [
+        ...container.querySelectorAll<HTMLButtonElement>('[data-scm-section="graph"] button'),
+      ]
         .find(button => button.textContent === t('graphLoadMore'))
       expect(loadMore).not.toBeUndefined()
       await act(async () => { loadMore!.click() })
@@ -223,7 +368,8 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       await flushEffects()
       expect(container.textContent).toContain('Main checkout commit 0')
       expect(container.textContent).not.toContain('Agent checkout commit 99')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -234,36 +380,105 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
     const REPO_A = 'C:/ws/a'
     const REPO_B = 'C:/ws/b'
     const repoBWorktrees: GitWorktree[] = [
-      { path: REPO_B, branch: 'b-main', current: true, changes: 0 },
-      { path: 'C:/ws/b-agent', branch: 'b-agent', current: false, changes: 2 },
+      {
+        path: REPO_B,
+        branch: 'b-main',
+        current: true,
+        changes: 0,
+      },
+      {
+        path: 'C:/ws/b-agent',
+        branch: 'b-agent',
+        current: false,
+        changes: 2,
+      },
     ]
-    const worktrees = vi.spyOn(api, 'gitWorktrees').mockImplementation(async (scope) => (
-      scope.repoRoot === REPO_B ? repoBWorktrees : []
+    const worktrees = vi.spyOn(api, 'gitWorktrees').mockImplementation(async scope => (
+      scope.repoRoot === REPO_B
+        ? repoBWorktrees
+        : []
     ))
-    const status = vi.spyOn(api, 'gitStatus').mockImplementation(async (scope) => (
+    const status = vi.spyOn(api, 'gitStatus').mockImplementation(async scope => (
       // Attached sessions ignore the client's cwd override; repoRoot selects the child.
       scope.repoRoot === REPO_B
-        ? { isRepo: true, branch: 'b-main', entries: [{ path: 'b-change.ts', xy: ' M' }], root: REPO_B, repositories: [REPO_B] }
-        : { isRepo: true, branch: 'a-main', entries: [{ path: 'a-change.ts', xy: ' M' }], root: REPO_A, repositories: [REPO_A, REPO_B] }
+        ? {
+            isRepo: true,
+            branch: 'b-main',
+            entries: [
+              { path: 'b-change.ts', xy: ' M' },
+            ],
+            root: REPO_B,
+            repositories: [REPO_B],
+          }
+        : {
+            isRepo: true,
+            branch: 'a-main',
+            entries: [
+              { path: 'a-change.ts', xy: ' M' },
+            ],
+            root: REPO_A,
+            repositories: [REPO_A, REPO_B],
+          }
     ))
-    const branch = vi.spyOn(api, 'gitBranch').mockImplementation(async (scope) => (
-      scope.repoRoot === REPO_B ? { current: 'b-main', names: ['b-main'] } : { current: 'a-main', names: ['a-main'] }
+    const branch = vi.spyOn(api, 'gitBranch').mockImplementation(async scope => (
+      scope.repoRoot === REPO_B
+        ? {
+            current: 'b-main',
+            names: ['b-main'],
+          }
+        : {
+            current: 'a-main',
+            names: ['a-main'],
+          }
     ))
+    vi.spyOn(api, 'gitRepositories').mockResolvedValue([
+      {
+        root: REPO_A,
+        name: 'a',
+        kind: 'repository',
+        head: {
+          type: 'branch',
+          name: 'a-main',
+          hash: 'a'.repeat(40),
+        },
+        upstream: 'origin/a-main',
+        hasRemotes: true,
+      },
+      {
+        root: REPO_B,
+        name: 'b',
+        kind: 'repository',
+        head: {
+          type: 'branch',
+          name: 'b-main',
+          hash: 'b'.repeat(40),
+        },
+        upstream: 'origin/b-main',
+        hasRemotes: true,
+      },
+    ])
     vi.spyOn(api, 'gitGraph').mockResolvedValue(graphFor(undefined))
 
     const container = document.createElement('div')
     document.body.append(container)
     const root: Root = createRoot(container)
     try {
-      mountGit(root, { scope: { sessionId: 'session', cwd: WS } })
+      mountGit(root, {
+        scope: { sessionId: 'session', cwd: WS },
+      })
       await flushEffects()
 
-      // The workspace container's child repositories retain their basename labels.
-      const repoChips = [...container.querySelectorAll<HTMLButtonElement>('[data-scm-repos] [data-scm-repo]')]
-      expect(repoChips.map(chip => chip.textContent)).toEqual(['a', 'b'])
+      // The workspace container's child repositories are rows of the
+      // Repositories disclosure, ordered by discovery.
+      const repoRows = [
+        ...container.querySelectorAll<HTMLElement>('[data-scm-repo-row]'),
+      ]
+      expect(repoRows.map(row => row.dataset.repoRoot)).toEqual([REPO_A, REPO_B])
       const listingsBefore = worktrees.mock.calls.length
 
-      await act(async () => { repoChips.find(chip => chip.dataset.scmRepo === REPO_B)!.click() })
+      await act(async () => {
+        repoRows.find(row => row.dataset.repoRoot === REPO_B)!.querySelector<HTMLButtonElement>(`button[title="${REPO_B}"]`)!.click()
+      })
       await flushEffects()
 
       // The listing carries the selected repoRoot — a container's own listing
@@ -287,12 +502,16 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
       act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
 
-      // The ⋯ → Repository submenu remains the folded/menu fallback.
-      await chooseMoreOption(container, t('gitRepository'), 'a')
+      // The Repositories tree remains the way back to the first child.
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>(`[data-scm-repo-row="${REPO_A}"] button[title="${REPO_A}"]`)!.click()
+      })
+      await flushEffects()
       expect(branchButton(container).title).toBe(`${t('branch')}: a-main*`)
       expect(container.querySelector('[data-path="a-change.ts"]')).not.toBeNull()
       expect(container.querySelector('[data-path="b-change.ts"]')).toBeNull()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -300,17 +519,36 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
 
   it('never yanks the view off the auto-selected checkout on a later re-list', async () => {
     const LATER: GitWorktree[] = [
-      { path: MAIN, branch: 'main', current: true, changes: 0 },
-      { path: AGENT, branch: 'agent', current: false, changes: 0 },
-      { path: AGENT_2, branch: 'agent-2', current: false, changes: 5 },
+      {
+        path: MAIN,
+        branch: 'main',
+        current: true,
+        changes: 0,
+      },
+      {
+        path: AGENT,
+        branch: 'agent',
+        current: false,
+        changes: 0,
+      },
+      {
+        path: AGENT_2,
+        branch: 'agent-2',
+        current: false,
+        changes: 5,
+      },
     ]
     const worktrees = vi.spyOn(api, 'gitWorktrees')
       .mockResolvedValueOnce(inventories)
       .mockResolvedValue(LATER)
     vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
 
@@ -333,7 +571,8 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       expect(branchButton(container).textContent).toBe('agent*')
       expect(container.textContent).toContain('agent-change.ts')
       expect(container.textContent).not.toContain('agent-2-change.ts')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -346,8 +585,12 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       .mockResolvedValue(inventories)
     vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
 
@@ -375,7 +618,8 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       // is selected and its rows are the ones on screen.
       expect(worktrees).toHaveBeenCalledTimes(2)
       expect(container.textContent).toContain('agent-change.ts')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -385,8 +629,12 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
     const worktrees = vi.spyOn(api, 'gitWorktrees').mockResolvedValue(inventories)
     const status = vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
 
@@ -408,7 +656,8 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       expect(status).toHaveBeenCalled()
       expect(container.textContent).toContain('agent-change.ts')
       expect(container.textContent).toContain('Agent checkout commit')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -419,8 +668,12 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
     const worktrees = vi.spyOn(api, 'gitWorktrees').mockResolvedValue(inventories)
     vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
 
@@ -447,7 +700,8 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       const callsWhileHidden = worktrees.mock.calls.length
       await act(async () => { await vi.advanceTimersByTimeAsync(120_000) })
       expect(worktrees.mock.calls.length).toBe(callsWhileHidden)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
       vi.useRealTimers()
@@ -456,12 +710,24 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
 
   it('keeps branch switch and history failures in the view banner, not the footer action status', async () => {
     vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
-      { path: MAIN, branch: 'main', current: true, changes: 1 },
+      {
+        path: MAIN,
+        branch: 'main',
+        current: true,
+        changes: 1,
+      },
     ])
     vi.spyOn(api, 'gitStatus').mockResolvedValue({
-      isRepo: true, branch: 'main', entries: [{ path: 'src/a.ts', xy: ' M' }],
+      isRepo: true,
+      branch: 'main',
+      entries: [
+        { path: 'src/a.ts', xy: ' M' },
+      ],
     })
-    vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main', 'feature'] })
+    vi.spyOn(api, 'gitBranch').mockResolvedValue({
+      current: 'main',
+      names: ['main', 'feature'],
+    })
     vi.spyOn(api, 'gitGraph').mockResolvedValue(graphFor(undefined))
     vi.spyOn(api, 'gitCheckout').mockRejectedValue(new Error('dirty worktree'))
 
@@ -476,11 +742,15 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       // the dirty marker belongs only to the footer label, never its options.
       expect(branchButton(container).textContent).toBe('main*')
       act(() => { branchButton(container).click() })
-      expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent)).toEqual(['main', 'feature'])
+      expect([
+        ...document.querySelectorAll('[role="menuitem"]'),
+      ].map(item => item.textContent)).toEqual(['main', 'feature'])
       await act(async () => { menuItem('feature').click() })
       await flushEffects()
 
-      const banner = [...container.querySelectorAll<HTMLElement>('[role="alert"]')]
+      const banner = [
+        ...container.querySelectorAll<HTMLElement>('[role="alert"]'),
+      ]
         .find(node => (node.textContent ?? '').includes(`${t('checkoutError')}: dirty worktree`))
       expect(banner).toBeDefined()
       const input = container.querySelector('[data-message-box] textarea')
@@ -489,14 +759,15 @@ describe('GitLens (changes tab, git lens) linked-worktree consistency', () => {
       expect(banner!.parentElement).toBe(container.querySelector('[data-git-scroll]'))
       expect(container.querySelector('[data-git-footer] [role="alert"]')).toBeNull()
       expect(banner!.compareDocumentPosition(input!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 })
 
-describe('GitLens (changes tab, git lens) change tree', () => {
+describe('gitLens (changes tab, git lens) change tree', () => {
   /** Mount with one changed-file inventory; every test picks its own entries. */
   async function mountTree(
     container: HTMLElement,
@@ -504,9 +775,19 @@ describe('GitLens (changes tab, git lens) change tree', () => {
     entries: GitStatusEntry[],
   ): Promise<void> {
     const changes = entries.filter(row => row.xy !== '  ').length
-    vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: MAIN, branch: 'main', current: true, changes }])
+    vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
+      {
+        path: MAIN,
+        branch: 'main',
+        current: true,
+        changes,
+      },
+    ])
     vi.spyOn(api, 'gitStatus').mockResolvedValue({ isRepo: true, branch: 'main', entries })
-    vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
+    vi.spyOn(api, 'gitBranch').mockResolvedValue({
+      current: 'main',
+      names: ['main'],
+    })
     vi.spyOn(api, 'gitGraph').mockResolvedValue(graphFor(undefined))
     mountGit(root)
     await flushEffects()
@@ -539,7 +820,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
 
       await act(async () => { dir('unstaged').click() })
       expect(container.querySelector('button[data-path="src/a.ts"]')).not.toBeNull()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -564,7 +846,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       // Nothing on the staged side: no empty group and no tree rows.
       expect(container.querySelector('[data-group="staged"]')).toBeNull()
       expect(container.querySelectorAll('[data-group="staged"] [data-path]')).toHaveLength(0)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -573,7 +856,9 @@ describe('GitLens (changes tab, git lens) change tree', () => {
   it('stages a file from a nested tree row and re-reads the shared status', async () => {
     const { container, root } = makeRoot()
     try {
-      await mountTree(container, root, [{ path: 'src/deep/a.ts', xy: ' M' }])
+      await mountTree(container, root, [
+        { path: 'src/deep/a.ts', xy: ' M' },
+      ])
       const stage = vi.spyOn(api, 'gitStage').mockResolvedValue({ ok: true })
       const statusSpy = vi.mocked(api.gitStatus)
       const statusCallsBefore = statusSpy.mock.calls.length
@@ -586,7 +871,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       // The auto-selected primary checkout rides along as the worktree target.
       expect(stage).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session' }), 'src/deep/a.ts', MAIN)
       expect(statusSpy.mock.calls.length).toBeGreaterThan(statusCallsBefore)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -610,9 +896,13 @@ describe('GitLens (changes tab, git lens) change tree', () => {
 
       // The band's own action is the one that is NOT inside a row (directory
       // rows carry the same "Stage all" label for their own subtree).
-      const stageAll = [...unstaged.querySelectorAll<HTMLButtonElement>(`button[aria-label="${t('stageAll')}"]`)]
+      const stageAll = [
+        ...unstaged.querySelectorAll<HTMLButtonElement>(`button[aria-label="${t('stageAll')}"]`),
+      ]
         .find(button => button.closest('[data-row]') === null)
-      const unstageAll = [...staged.querySelectorAll<HTMLButtonElement>(`button[aria-label="${t('unstageAll')}"]`)]
+      const unstageAll = [
+        ...staged.querySelectorAll<HTMLButtonElement>(`button[aria-label="${t('unstageAll')}"]`),
+      ]
         .find(button => button.closest('[data-row]') === null)
       expect(stageAll).not.toBeUndefined()
       expect(unstageAll).not.toBeUndefined()
@@ -622,7 +912,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       await flushEffects()
       // "Stage all" stages the whole worktree: no path argument.
       expect(stage).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session' }), undefined, MAIN)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -662,7 +953,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       expect(container.querySelector('button[data-dir="src/deep"]')!.getAttribute('aria-expanded')).toBe('true')
       expect(container.querySelector('button[data-path="src/deep/a.ts"]')).not.toBeNull()
       expect(container.querySelector('button[data-dir="docs"]')!.getAttribute('aria-expanded')).toBe('true')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -672,18 +964,31 @@ describe('GitLens (changes tab, git lens) change tree', () => {
     vi.useFakeTimers()
     const fileIcons: string[] = []
     const folderIcons: string[] = []
-    /** The icon resolvers are the re-render probe: they run inside the rows,
-     *  so one entry per call means one row actually re-rendered. */
+    /**
+     * The icon resolvers are the re-render probe: they run inside the rows,
+     *  so one entry per call means one row actually re-rendered.
+     */
     const service = {
       subscribe: () => () => {},
       fileIcon: (path: string) => { fileIcons.push(path); return null },
       folderIcon: (path: string, open: boolean) => { folderIcons.push(`${path}:${String(open)}`); return null },
     } as unknown as BetterSidebarService
-    const ctx = { get: (name: string) => (name === 'betterSidebar' ? service : undefined) } as unknown as Context
+    const ctx = {
+      get: (name: string) => (name === 'betterSidebar'
+        ? service
+        : undefined),
+    } as unknown as Context
 
     const { container, root } = makeRoot()
     try {
-      vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: MAIN, branch: 'main', current: true, changes: 2 }])
+      vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
+        {
+          path: MAIN,
+          branch: 'main',
+          current: true,
+          changes: 2,
+        },
+      ])
       // Every poll answers with a fresh object and a fresh entries array (the
       // store's real shape). The FIRST answer carries no repository list and
       // the later ones do — a field OUTSIDE the change list moves, so the store
@@ -696,12 +1001,22 @@ describe('GitLens (changes tab, git lens) change tree', () => {
         return {
           isRepo: true,
           branch: 'main',
-          ...(poll === 1 ? {} : { repositories: [MAIN] }),
+          ...(poll === 1
+            ? {}
+            : {
+                repositories: [MAIN],
+              }),
           // One compressed directory row (folder icon) + its two file rows.
-          entries: [{ path: 'src/deep/a.ts', xy: ' M' }, { path: 'src/deep/b.ts', xy: ' M' }],
+          entries: [
+            { path: 'src/deep/a.ts', xy: ' M' },
+            { path: 'src/deep/b.ts', xy: ' M' },
+          ],
         }
       })
-      vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
+      vi.spyOn(api, 'gitBranch').mockResolvedValue({
+        current: 'main',
+        names: ['main'],
+      })
       vi.spyOn(api, 'gitGraph').mockResolvedValue(graphFor(undefined))
 
       mountGit(root, { ctx })
@@ -727,7 +1042,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       // The probe measured stability, not loss: every row is still there.
       expect(container.querySelectorAll('[data-path]')).toHaveLength(2)
       expect(container.querySelectorAll('button[data-dir="src/deep"]')).toHaveLength(1)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
       vi.useRealTimers()
@@ -742,7 +1058,7 @@ describe('GitLens (changes tab, git lens) change tree', () => {
    */
   describe('line counts (#131)', () => {
     /** One rendered row's/band's count cluster, as its data attributes. */
-    function counted(container: HTMLElement, selector: string): { added: string | null; deleted: string | null; text: string } {
+    function counted(container: HTMLElement, selector: string): { added: string | null, deleted: string | null, text: string } {
       const node = container.querySelector<HTMLElement>(selector)
       expect(node, selector).not.toBeNull()
       return {
@@ -756,9 +1072,21 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       const { container, root } = makeRoot()
       try {
         await mountTree(container, root, [
-          { path: 'src/a.ts', xy: ' M', unstaged: { additions: 4, deletions: 2 } },
-          { path: 'src/b.ts', xy: ' M', unstaged: { additions: 1, deletions: 0 } },
-          { path: 'docs/c.md', xy: 'M ', staged: { additions: 3, deletions: 3 } },
+          {
+            path: 'src/a.ts',
+            xy: ' M',
+            unstaged: { additions: 4, deletions: 2 },
+          },
+          {
+            path: 'src/b.ts',
+            xy: ' M',
+            unstaged: { additions: 1, deletions: 0 },
+          },
+          {
+            path: 'docs/c.md',
+            xy: 'M ',
+            staged: { additions: 3, deletions: 3 },
+          },
         ])
 
         expect(counted(container, '[data-path="src/a.ts"] [data-lines="count"]'))
@@ -777,11 +1105,14 @@ describe('GitLens (changes tab, git lens) change tree', () => {
 
         // The same numbers, read back off the DOM: band = Σ members.
         const sumOf = (group: string, side: 'added' | 'deleted'): number =>
-          [...container.querySelectorAll<HTMLElement>(`[data-group="${group}"] [data-path] [data-lines="count"]`)]
+          [
+            ...container.querySelectorAll<HTMLElement>(`[data-group="${group}"] [data-path] [data-lines="count"]`),
+          ]
             .reduce((total, node) => total + Number(node.getAttribute(`data-${side}`)), 0)
         expect(sumOf('unstaged', 'added')).toBe(5)
         expect(sumOf('unstaged', 'deleted')).toBe(2)
-      } finally {
+      }
+      finally {
         act(() => { root.unmount() })
         container.remove()
       }
@@ -792,7 +1123,11 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       try {
         await mountTree(container, root, [
           { path: 'new.txt', xy: '??' },
-          { path: 'blob.bin', xy: ' M', unstaged: { binary: true } },
+          {
+            path: 'blob.bin',
+            xy: ' M',
+            unstaged: { binary: true },
+          },
         ])
 
         expect(container.querySelector('[data-path="blob.bin"] [data-lines="binary"]')?.textContent)
@@ -806,7 +1141,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
         expect(container.querySelector('[data-group="unstaged"] [data-lines="group"]')).toBeNull()
         // The count pill still reports how many files changed.
         expect(container.querySelector('[data-group="unstaged"] [data-count]')?.textContent).toBe('2')
-      } finally {
+      }
+      finally {
         act(() => { root.unmount() })
         container.remove()
       }
@@ -816,17 +1152,43 @@ describe('GitLens (changes tab, git lens) change tree', () => {
       vi.useFakeTimers()
       const { container, root } = makeRoot()
       try {
-        vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: MAIN, branch: 'main', current: true, changes: 1 }])
+        vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
+          {
+            path: MAIN,
+            branch: 'main',
+            current: true,
+            changes: 1,
+          },
+        ])
         // Two answers with the SAME path and the SAME porcelain code: only the
         // line counts moved (more lines appended to an already-modified file).
         vi.spyOn(api, 'gitStatus')
           .mockResolvedValueOnce({
-            isRepo: true, branch: 'main', entries: [{ path: 'src/a.ts', xy: ' M', unstaged: { additions: 1, deletions: 0 } }],
+            isRepo: true,
+            branch: 'main',
+            entries: [
+              {
+                path: 'src/a.ts',
+                xy: ' M',
+                unstaged: { additions: 1, deletions: 0 },
+              },
+            ],
           })
           .mockResolvedValue({
-            isRepo: true, branch: 'main', entries: [{ path: 'src/a.ts', xy: ' M', unstaged: { additions: 7, deletions: 0 } }],
+            isRepo: true,
+            branch: 'main',
+            entries: [
+              {
+                path: 'src/a.ts',
+                xy: ' M',
+                unstaged: { additions: 7, deletions: 0 },
+              },
+            ],
           })
-        vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
+        vi.spyOn(api, 'gitBranch').mockResolvedValue({
+          current: 'main',
+          names: ['main'],
+        })
         vi.spyOn(api, 'gitGraph').mockResolvedValue(graphFor(undefined))
 
         mountGit(root)
@@ -843,7 +1205,8 @@ describe('GitLens (changes tab, git lens) change tree', () => {
         // leaves the row printing its first reading forever.
         expect(counted(container, '[data-path="src/a.ts"] [data-lines="count"]').added).toBe('7')
         expect(counted(container, '[data-group="unstaged"] [data-lines="group"]').added).toBe('7')
-      } finally {
+      }
+      finally {
         act(() => { root.unmount() })
         container.remove()
         vi.useRealTimers()
@@ -872,10 +1235,13 @@ describe('GitLens (changes tab, git lens) change tree', () => {
         // The path really is listed in both bands, each row printing its own
         // side's numbers (Staged before Changes — the Source Control order the
         // three bands took in #944).
-        const rows = [...container.querySelectorAll<HTMLElement>('button[data-path="a.txt"] [data-lines="count"]')]
+        const rows = [
+          ...container.querySelectorAll<HTMLElement>('button[data-path="a.txt"] [data-lines="count"]'),
+        ]
         expect(rows.map(node => `${node.getAttribute('data-added')}/${node.getAttribute('data-deleted')}`))
           .toEqual(['1/1', '5/0'])
-      } finally {
+      }
+      finally {
         act(() => { root.unmount() })
         container.remove()
       }
@@ -890,42 +1256,67 @@ describe('GitLens (changes tab, git lens) change tree', () => {
  * closure carries that row's path while `gitScopeNow()` already reads the new
  * scope — the discard would land in the project that took over the pane.
  */
-describe('GitLens (changes tab, git lens) scope swap', () => {
+describe('gitLens (changes tab, git lens) scope swap', () => {
   it('drops a pending discard confirmation when the scope changes', async () => {
     // One primary checkout, so the view stays on MAIN's changed row.
-    const onlyMain: GitWorktree[] = [{ path: MAIN, branch: 'main', current: true, changes: 1 }]
+    const onlyMain: GitWorktree[] = [
+      {
+        path: MAIN,
+        branch: 'main',
+        current: true,
+        changes: 1,
+      },
+    ]
     vi.spyOn(api, 'gitWorktrees').mockResolvedValue(onlyMain)
     vi.spyOn(api, 'gitStatus').mockImplementation(async (_scope, target) => statusFor(target))
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
     const discard = vi.spyOn(api, 'gitDiscard')
 
     const { container, root } = makeRoot()
     try {
-      mountGit(root, { scope: { sessionId: 's1', cwd: MAIN } })
+      mountGit(root, {
+        scope: { sessionId: 's1', cwd: MAIN },
+      })
       await flushEffects()
 
       const row = container.querySelector<HTMLElement>('[data-path="main-change.ts"]')
-      if (row === null) throw new Error('changed row not found')
+      if (row === null)
+        throw new Error('changed row not found')
       act(() => {
-        row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }))
+        row.dispatchEvent(new MouseEvent('contextmenu', {
+          bubbles: true,
+          cancelable: true,
+          clientX: 20,
+          clientY: 30,
+        }))
       })
-      const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      const item = [
+        ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      ]
         .find(el => el.textContent === t('discard'))
-      if (item === undefined) throw new Error('discard menu item not found')
+      if (item === undefined)
+        throw new Error('discard menu item not found')
       act(() => { item.click() })
       expect(document.querySelector('[role="dialog"]')).not.toBeNull()
 
       // Another session takes over the same mounted instance.
-      mountGit(root, { scope: { sessionId: 's2', cwd: AGENT } })
+      mountGit(root, {
+        scope: { sessionId: 's2', cwd: AGENT },
+      })
       await flushEffects()
 
       expect(document.querySelector('[role="dialog"]')).toBeNull()
       expect(discard).not.toHaveBeenCalled()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -938,16 +1329,29 @@ describe('GitLens (changes tab, git lens) scope swap', () => {
     // itself rather than the button's disabled state: what has to hold is that
     // the message is ABSENT, not merely that a gate is shut.
     const commit = vi.spyOn(api, 'gitCommit').mockResolvedValue({ ok: true })
-    vi.spyOn(api, 'gitWorktrees').mockResolvedValue([{ path: MAIN, branch: 'main', current: true, changes: 1 }])
+    vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
+      {
+        path: MAIN,
+        branch: 'main',
+        current: true,
+        changes: 1,
+      },
+    ])
     vi.spyOn(api, 'gitStatus').mockResolvedValue({
       isRepo: true,
       branch: 'main',
       // 'M ' is a STAGED row: the commit path needs one to be reachable at all.
-      entries: [{ path: 'staged.ts', xy: 'M ' }],
+      entries: [
+        { path: 'staged.ts', xy: 'M ' },
+      ],
     })
     vi.spyOn(api, 'gitBranch').mockImplementation(async (_scope, target) => ({
-      current: target === AGENT ? 'agent' : 'main',
-      names: target === AGENT ? ['agent'] : ['main'],
+      current: target === AGENT
+        ? 'agent'
+        : 'main',
+      names: target === AGENT
+        ? ['agent']
+        : ['main'],
     }))
     vi.spyOn(api, 'gitGraph').mockImplementation(async (_scope, _options, target) => graphFor(target))
 
@@ -959,7 +1363,8 @@ describe('GitLens (changes tab, git lens) scope swap', () => {
     const typeInto = async (text: string): Promise<void> => {
       await act(async () => {
         const node = box()
-        if (node === null) throw new Error('commit box not found')
+        if (node === null)
+          throw new Error('commit box not found')
         // Native setter: a plain `node.value =` leaves React's tracker behind.
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(node, text)
         node.dispatchEvent(new Event('input', { bubbles: true }))
@@ -972,27 +1377,34 @@ describe('GitLens (changes tab, git lens) scope swap', () => {
       await act(async () => { await Promise.resolve() })
     }
     try {
-      mountGit(root, { scope: { sessionId: 's1', cwd: MAIN } })
+      mountGit(root, {
+        scope: { sessionId: 's1', cwd: MAIN },
+      })
       await flushEffects()
       await typeInto('fix: half typed in A')
 
       // Another session takes over the same mounted instance. The draft stays
       // behind with the project it was written for, so this submit finds no
       // message to send.
-      mountGit(root, { scope: { sessionId: 's2', cwd: AGENT } })
+      mountGit(root, {
+        scope: { sessionId: 's2', cwd: AGENT },
+      })
       await flushEffects()
       await submit()
       expect(commit).not.toHaveBeenCalled()
 
       // Coming back to that project brings its own message back: the draft is
       // the state a kept-mounted tab holds on #712's behalf.
-      mountGit(root, { scope: { sessionId: 's1', cwd: MAIN } })
+      mountGit(root, {
+        scope: { sessionId: 's1', cwd: MAIN },
+      })
       await flushEffects()
       await submit()
       expect(commit).toHaveBeenCalledTimes(1)
       expect(commit.mock.calls[0]?.[0]?.sessionId).toBe('s1')
       expect(commit.mock.calls[0]?.[1]).toBe('fix: half typed in A')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }

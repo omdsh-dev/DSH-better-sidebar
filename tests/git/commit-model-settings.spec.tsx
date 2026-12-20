@@ -1,3 +1,9 @@
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService } from '../../src/client/service.ts'
+import type { GitModelCatalog } from '../../src/client/shell/api.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The Git card's pinned-model panel: the follow switch gates the route box,
  * and every candidate is displayed as the SAME string the host dispatches on
@@ -6,25 +12,29 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { CommitModelSettings } from '../../src/client/changes/CommitModelSettings.tsx'
+import { CommitModelSettings } from '../../src/client/changes/commit-model-settings.tsx'
+import { t } from '../../src/client/locales/index.ts'
+import { api } from '../../src/client/shell/api.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import { api, type GitModelCatalog } from '../../src/client/shell/api.ts'
-import type { BetterSidebarService } from '../../src/client/service.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const CATALOG: GitModelCatalog = {
   llm: true,
-  providers: [{
-    provider: 'deepseek',
-    name: 'DeepSeek',
-    models: [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }],
-  }],
-  recent: [{ provider: 'openai', model: 'gpt-4o' }],
+  providers: [
+    {
+      provider: 'deepseek',
+      name: 'DeepSeek',
+      models: [
+        { id: 'deepseek-chat', name: 'DeepSeek Chat' },
+      ],
+    },
+  ],
+  recent: [
+    { provider: 'openai', model: 'gpt-4o' },
+  ],
   default: { provider: 'deepseek', model: 'deepseek-chat' },
 }
 
@@ -32,10 +42,12 @@ const CATALOG: GitModelCatalog = {
 async function mount(pluginSettings: Record<string, unknown>): Promise<{
   container: HTMLElement
   writes: unknown[]
+  settingWrites: Array<{ key: string, value: unknown }>
   unmount: () => void
 }> {
   vi.spyOn(api, 'gitModels').mockResolvedValue(CATALOG)
   const writes: unknown[] = []
+  const settingWrites: Array<{ key: string, value: unknown }> = []
   const store = createSidebarStore()
   store.setSession('session')
   const container = document.createElement('div')
@@ -47,7 +59,10 @@ async function mount(pluginSettings: Record<string, unknown>): Promise<{
       service: {} as unknown as BetterSidebarService,
       prefs: store.getPrefs(),
       pluginSettings,
-      updatePluginSetting: (_key: string, value: unknown) => { writes.push(value) },
+      updatePluginSetting: (key: string, value: unknown) => {
+        writes.push(value)
+        settingWrites.push({ key, value })
+      },
       close: () => {},
     }))
   })
@@ -56,6 +71,7 @@ async function mount(pluginSettings: Record<string, unknown>): Promise<{
   return {
     container,
     writes,
+    settingWrites,
     unmount: () => {
       act(() => { root.unmount() })
       container.remove()
@@ -65,25 +81,37 @@ async function mount(pluginSettings: Record<string, unknown>): Promise<{
 
 function routeInput(container: HTMLElement): HTMLInputElement {
   const input = container.querySelector<HTMLInputElement>('input[type="text"]')
-  if (input === null) throw new Error('the route input is missing')
+  if (input === null)
+    throw new Error('the route input is missing')
   return input
 }
 
 function followSwitch(container: HTMLElement): HTMLButtonElement {
   const box = container.querySelector<HTMLButtonElement>('button[role="switch"]')
-  if (box === null) throw new Error('the follow switch is missing')
+  if (box === null)
+    throw new Error('the follow switch is missing')
   return box
+}
+
+function languageTrigger(container: HTMLElement): HTMLButtonElement {
+  const trigger = container.querySelector<HTMLButtonElement>(
+    `button[aria-haspopup="menu"][aria-label="${t('commitLangTitle')}"]`,
+  )
+  if (trigger === null)
+    throw new Error('the commit language selector is missing')
+  return trigger
 }
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('CommitModelSettings', () => {
+describe('commitModelSettings', () => {
   it('follows the conversation by default and disables the route box while it does', async () => {
     const { container, unmount } = await mount({})
     try {
       expect(followSwitch(container).getAttribute('aria-checked')).toBe('true')
       expect(routeInput(container).disabled).toBe(true)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -95,7 +123,8 @@ describe('CommitModelSettings', () => {
       await act(async () => { box.click() })
       expect(box.getAttribute('aria-checked')).toBe('false')
       expect(routeInput(container).disabled).toBe(false)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -117,7 +146,8 @@ describe('CommitModelSettings', () => {
       expect(menuText).toContain('deepseek/deepseek-chat')
       // The decorated catalog rendering would show the provider label instead.
       expect(menuText).not.toContain('DeepSeek · DeepSeek Chat')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -131,7 +161,8 @@ describe('CommitModelSettings', () => {
       expect(followSwitch(container).getAttribute('aria-checked')).toBe('false')
       expect(container.textContent).toContain('Current: openai/gpt-4o')
       expect(routeInput(container).value).toBe('')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -147,7 +178,8 @@ describe('CommitModelSettings', () => {
       expect(menuText).toContain('deepseek/deepseek-chat')
       // The other candidate proves the list is not filtered by the selection.
       expect(menuText).toContain('openai/gpt-4o')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -168,7 +200,8 @@ describe('CommitModelSettings', () => {
 
       expect(writes.at(-1)).toBe('vendor/model-x')
       expect(input.value).toBe('')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -178,8 +211,52 @@ describe('CommitModelSettings', () => {
     try {
       await act(async () => { followSwitch(container).click() })
       expect(writes.at(-1)).toBe('')
-    } finally {
+    }
+    finally {
       unmount()
+    }
+  })
+
+  it('defaults the commit language to auto and persists the picked option', async () => {
+    const { container, settingWrites, unmount } = await mount({})
+    try {
+      const trigger = languageTrigger(container)
+      expect(trigger.textContent).toContain(t('commitLangAuto'))
+      expect(container.querySelector('select')).toBeNull()
+
+      await act(async () => { trigger.click() })
+      const option = [
+        ...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
+      ]
+        .find(row => row.textContent?.includes(t('commitLangZh')))
+      if (option === undefined)
+        throw new Error('the Chinese option is missing')
+      await act(async () => { option.click() })
+      await act(async () => { await Promise.resolve() })
+
+      expect(settingWrites).toEqual([
+        { key: 'commitLanguage', value: 'zh' },
+      ])
+    }
+    finally {
+      unmount()
+    }
+  })
+
+  it('shows a stored language and falls back to auto for an unknown value', async () => {
+    const first = await mount({ commitLanguage: 'en' })
+    try {
+      expect(languageTrigger(first.container).textContent).toContain(t('commitLangEn'))
+    }
+    finally {
+      first.unmount()
+    }
+    const second = await mount({ commitLanguage: 'klingon' })
+    try {
+      expect(languageTrigger(second.container).textContent).toContain(t('commitLangAuto'))
+    }
+    finally {
+      second.unmount()
     }
   })
 })

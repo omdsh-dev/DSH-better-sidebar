@@ -8,23 +8,30 @@
  */
 const g = globalThis as Record<string, unknown>
 
-if (g.self === undefined) g.self = globalThis
+if (g.self === undefined)
+  g.self = globalThis
 
-const elementStub = (): Record<string, unknown> => ({
-  style: {},
-  dataset: {},
-  textContent: '',
-  classList: { add: () => {}, remove: () => {}, contains: () => false },
-  setAttribute: () => {},
-  getAttribute: () => null,
-  hasAttribute: () => false,
-  appendChild: () => {},
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
-  // xterm's color palette probe measures a canvas context at module load.
-  getContext: () => null,
-})
+function elementStub(): Record<string, unknown> {
+  return {
+    style: {},
+    dataset: {},
+    textContent: '',
+    classList: {
+      add: () => {},
+      remove: () => {},
+      contains: () => false,
+    },
+    setAttribute: () => {},
+    getAttribute: () => null,
+    hasAttribute: () => false,
+    appendChild: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+    // xterm's color palette probe measures a canvas context at module load.
+    getContext: () => null,
+  }
+}
 
 if (g.document === undefined) {
   g.document = {
@@ -50,7 +57,12 @@ if (g.document === undefined) {
 }
 
 if (g.navigator === undefined) {
-  g.navigator = { userAgent: 'node', platform: 'node', vendor: '', maxTouchPoints: 0 }
+  g.navigator = {
+    userAgent: 'node',
+    platform: 'node',
+    vendor: '',
+    maxTouchPoints: 0,
+  }
 }
 
 if (g.window === undefined) {
@@ -59,14 +71,20 @@ if (g.window === undefined) {
     setTimeout: (_fn: () => void) => 0,
     innerWidth: 1024,
     innerHeight: 768,
-    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    getComputedStyle: () => ({
+      getPropertyValue: () => '',
+    }),
     // DSH 0.1.7's ui-primitives subscribes at MODULE EVALUATION time (a shared
     // scroll/resize placement effect), so a window stub without these throws
     // before any spec body runs.
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => true,
-    matchMedia: () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }),
+    matchMedia: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }),
     // The store's reset-param probe reads window.location.search
     // (state.ts); nothing else in the plugin reads the URL any more.
     location: { search: '' },

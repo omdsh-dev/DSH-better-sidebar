@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * A directory level whose load FAILED must be fetched again by the next
  * automatic load instead of being cached like a listing (PR #677, ported to
@@ -16,12 +20,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the copy is English.
@@ -43,8 +45,10 @@ vi.mock('../../src/client/shell/api.ts', () => ({
   downloadUrl: () => '/sidebar/file',
 }))
 
-/** The smallest WebSocket the directory watcher talks to (never opened — no
- *  watch notice is part of this spec; the retry comes from the load effect). */
+/**
+ * The smallest WebSocket the directory watcher talks to (never opened — no
+ *  watch notice is part of this spec; the retry comes from the load effect).
+ */
 class FakeSocket {
   static instances: FakeSocket[] = []
   static readonly OPEN = 1
@@ -58,35 +62,59 @@ class FakeSocket {
     this.url = url
     FakeSocket.instances.push(this)
   }
+
   send(): void {}
   close(): void { this.readyState = 3 }
   open(): void { this.readyState = FakeSocket.OPEN; this.onopen?.() }
-  frame(payload: unknown): void { this.onmessage?.({ data: JSON.stringify(payload) }) }
+  frame(payload: unknown): void {
+    this.onmessage?.({
+      data: JSON.stringify(payload),
+    })
+  }
 }
 
 /** One level's listing: the root lists `src`, `src` lists one file. */
 function levelOf(path: string): {
-  path: string; entries: { name: string; path: string; isDir: boolean }[]; truncated: boolean
+  path: string
+  entries: { name: string, path: string, isDir: boolean }[]
+  truncated: boolean
 } {
   if (path === '/tmp') {
-    return { path, entries: [{ name: 'src', path: '/tmp/src', isDir: true }], truncated: false }
+    return {
+      path,
+      entries: [
+        { name: 'src', path: '/tmp/src', isDir: true },
+      ],
+      truncated: false,
+    }
   }
-  return { path, entries: [{ name: 'inner.ts', path: '/tmp/src/inner.ts', isDir: false }], truncated: false }
+  return {
+    path,
+    entries: [
+      { name: 'inner.ts', path: '/tmp/src/inner.ts', isDir: false },
+    ],
+    truncated: false,
+  }
 }
 
-/** The paths a batch call was asked for (sorted: the cache decides membership,
- *  not the order). */
+/**
+ * The paths a batch call was asked for (sorted: the cache decides membership,
+ *  not the order).
+ */
 function batchPaths(index: number): string[] {
   const call = fsTrees.mock.calls[index]
-  if (call === undefined) throw new Error(`no fs.trees call #${index}`)
+  if (call === undefined)
+    throw new Error(`no fs.trees call #${index}`)
   return (call[1] as string[]).slice().sort()
 }
 
 interface Harness {
   container: HTMLDivElement
-  /** Re-render with a NEW array holding the same expansion set: the load
+  /**
+   * Re-render with a NEW array holding the same expansion set: the load
    *  effect's `expanded` dependency changes identity, re-running the
-   *  automatic (non-forced) load — the retry path this spec guards. */
+   *  automatic (non-forced) load — the retry path this spec guards.
+   */
   rerender: (expanded: string[]) => void
   unmount: () => void
 }
@@ -143,14 +171,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('FileTree directory-level loading retries failures', () => {
+describe('fileTree directory-level loading retries failures', () => {
   it('re-requests a level that came back with a per-level error', async () => {
     // The first batch fails the child level IN PLACE (the batch itself
     // succeeds — one unreadable directory must not blank the whole tree); the
     // next answer succeeds, as it would once the host recovers.
     fsTrees.mockImplementationOnce(async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => path === '/tmp/src'
-        ? { path, entries: [], truncated: false, error: 'cannot read src' }
+        ? {
+            path,
+            entries: [],
+            truncated: false,
+            error: 'cannot read src',
+          }
         : levelOf(path)),
     }))
     harness = mountTree(['/tmp/src'])

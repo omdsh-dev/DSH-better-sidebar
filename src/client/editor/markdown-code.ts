@@ -40,8 +40,8 @@ const FENCE_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/gm
 const CODE_SPAN_RE = /(`+)(?:(?!\n[ \t\r]*\n)[\s\S])*?\1/g
 
 /** A masked region's placeholder: NUL + index + NUL. */
-// eslint-disable-next-line no-control-regex -- NUL is the deliberate mask sentinel (cannot appear in source markdown)
-const MASK_RE = /\u0000(\d+)\u0000/g
+
+const MASK_RE = /\0(\d+)\0/g
 
 /** A half-open `[start, end)` range of the source. */
 type Region = [number, number]
@@ -50,21 +50,27 @@ type Region = [number, number]
  * The length of the fence run at the start of `line` — its leading `\`` or `~`
  * characters. Zero when the line is not a fence (or not one of ours).
  */
-function fenceRun(line: string): { marker: string; length: number } | null {
+function fenceRun(line: string): { marker: string, length: number } | null {
   const marker = line.charAt(0)
-  if (marker !== '`' && marker !== '~') return null
+  if (marker !== '`' && marker !== '~')
+    return null
   let length = 0
   while (line.charAt(length) === marker) length += 1
-  return length >= 3 ? { marker, length } : null
+  return length >= 3
+    ? { marker, length }
+    : null
 }
 
-/** Whether a line closes a fence opened by `marker` × `length` (CommonMark).
+/**
+ * Whether a line closes a fence opened by `marker` × `length` (CommonMark).
  *  The tail may carry a CRLF terminator: `\r` is the line's ending, not
  *  content, and reading it as content left every fence in a CRLF document
  *  unclosed — the masked region then ran to the end of the file and the link /
- *  rewrite passes skipped everything after the first fence. */
+ *  rewrite passes skipped everything after the first fence.
+ */
 function closesFence(line: string, marker: string, length: number): boolean {
-  if (line.charAt(0) !== marker) return false
+  if (line.charAt(0) !== marker)
+    return false
   let run = 0
   while (line.charAt(run) === marker) run += 1
   return run >= length && /^[ \t\r]*$/.test(line.slice(run))
@@ -86,7 +92,8 @@ function fenceRegions(text: string): Region[] {
   for (;;) {
     FENCE_RE.lastIndex = searchFrom
     const opener = FENCE_RE.exec(text)
-    if (opener === null) break
+    if (opener === null)
+      break
     const start = opener.index
     const run = fenceRun(opener.at(1) ?? '')
     const bodyStart = start + opener[0].length
@@ -97,7 +104,9 @@ function fenceRegions(text: string): Region[] {
       while (at < text.length) {
         if (text.charAt(at) === '\n') { at += 1; continue }
         const lineEnd = text.indexOf('\n', at)
-        const stop = lineEnd === -1 ? text.length : lineEnd
+        const stop = lineEnd === -1
+          ? text.length
+          : lineEnd
         if (closesFence(text.slice(at, stop), run.marker, run.length)) {
           end = stop
           break
@@ -154,7 +163,8 @@ export function maskCodeRegions(text: string): MaskedCodeRegions {
       let restored = value
       for (let pass = 0; pass <= masks.length; pass += 1) {
         const next = restored.replace(MASK_RE, (_m, index: string) => masks[Number(index)] ?? '')
-        if (next === restored) return restored
+        if (next === restored)
+          return restored
         restored = next
       }
       return restored

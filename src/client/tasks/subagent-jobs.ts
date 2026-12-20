@@ -69,10 +69,17 @@ export function detectNewJob(
 export function orderJobs(rows: readonly TreeJob[]): TreeJob[] {
   return [...rows].sort((left, right) => {
     const liveLeft = isJobLive(left.job)
-    if (liveLeft !== isJobLive(right.job)) return liveLeft ? -1 : 1
-    if (liveLeft) return left.job.startedAt - right.job.startedAt
+    if (liveLeft !== isJobLive(right.job)) {
+      return liveLeft
+        ? -1
+        : 1
+    }
+    if (liveLeft)
+      return left.job.startedAt - right.job.startedAt
     const finished = (right.job.finishedAt ?? right.job.startedAt) - (left.job.finishedAt ?? left.job.startedAt)
-    return finished !== 0 ? finished : left.job.startedAt - right.job.startedAt
+    return finished !== 0
+      ? finished
+      : left.job.startedAt - right.job.startedAt
   })
 }
 
@@ -121,7 +128,9 @@ export function formatJobDuration(
   const seconds = total % 60
   const minutes = Math.floor(total / 60) % 60
   const hours = Math.floor(total / 3_600)
-  if (hours > 0) return t('jobDurationHours', { hours, minutes })
-  if (minutes > 0) return t('jobDurationMinutes', { minutes, seconds })
+  if (hours > 0)
+    return t('jobDurationHours', { hours, minutes })
+  if (minutes > 0)
+    return t('jobDurationMinutes', { minutes, seconds })
   return t('jobDurationSeconds', { seconds })
 }

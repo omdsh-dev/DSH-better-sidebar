@@ -11,22 +11,30 @@ import { isZh } from '../../../locales/index.ts'
 
 /** The BCP-47 locale used for date/time presentation (the app's zh branch). */
 export function appLocaleId(): string {
-  return isZh() ? 'zh-CN' : 'en-US'
+  return isZh()
+    ? 'zh-CN'
+    : 'en-US'
 }
 
 /** Parse a millisecond timestamp or an ISO/date string without throwing. */
 function dateOf(value: string | number): Date | undefined {
   if (typeof value === 'number') {
     const date = new Date(value)
-    return Number.isFinite(date.getTime()) ? date : undefined
+    return Number.isFinite(date.getTime())
+      ? date
+      : undefined
   }
   const millis = Number(value)
   if (value.trim() !== '' && Number.isFinite(millis)) {
     const date = new Date(millis)
-    return Number.isFinite(date.getTime()) ? date : undefined
+    return Number.isFinite(date.getTime())
+      ? date
+      : undefined
   }
   const parsed = Date.parse(value)
-  return Number.isFinite(parsed) ? new Date(parsed) : undefined
+  return Number.isFinite(parsed)
+    ? new Date(parsed)
+    : undefined
 }
 
 /** App-locale date + time; the raw value when it is not parseable. */

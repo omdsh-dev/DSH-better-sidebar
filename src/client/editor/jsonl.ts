@@ -20,9 +20,9 @@ export function isJsonlPath(path: string): boolean {
 }
 
 /** One parsed line. */
-export type JsonlRecord =
-  | { ok: true; value: unknown }
-  | { ok: false; error: string }
+export type JsonlRecord
+  = | { ok: true, value: unknown }
+    | { ok: false, error: string }
 
 /** A record that is an object or array can render as a `JsonTree`. */
 export function isTreeRecord(value: unknown): value is object | unknown[] {
@@ -42,11 +42,21 @@ export function isTreeRecord(value: unknown): value is object | unknown[] {
  */
 export function parseRecord(line: string): JsonlRecord {
   const trimmed = line.trim()
-  if (trimmed === '') return { ok: false, error: '' }
+  if (trimmed === '')
+    return { ok: false, error: '' }
   try {
-    return { ok: true, value: JSON.parse(trimmed) as unknown }
-  } catch (error: unknown) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    return {
+      ok: true,
+      value: JSON.parse(trimmed) as unknown,
+    }
+  }
+  catch (error: unknown) {
+    return {
+      ok: false,
+      error: error instanceof Error
+        ? error.message
+        : String(error),
+    }
   }
 }
 
@@ -65,17 +75,23 @@ const SUMMARY_MAX = 200
  * @returns a single-line summary, never longer than {@link SUMMARY_MAX}.
  */
 export function summarizeRecord(value: unknown): string {
-  if (value === null) return 'null'
-  if (Array.isArray(value)) return `[${value.length} items]`
+  if (value === null)
+    return 'null'
+  if (Array.isArray(value))
+    return `[${value.length} items]`
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>)
-    if (entries.length === 0) return '{}'
+    if (entries.length === 0)
+      return '{}'
     const rendered = entries.map(([key, item]) => `${key}: ${preview(item)}`)
     const shown: string[] = []
     for (const part of rendered) {
-      const candidate = shown.length === 0 ? part : `${shown.join(', ')}, ${part}`
+      const candidate = shown.length === 0
+        ? part
+        : `${shown.join(', ')}, ${part}`
       // Room for the closing brace and, when properties were dropped, '…'.
-      if (candidate.length + 4 > SUMMARY_MAX) break
+      if (candidate.length + 4 > SUMMARY_MAX)
+        break
       shown.push(part)
     }
     if (shown.length === 0) {
@@ -83,18 +99,25 @@ export function summarizeRecord(value: unknown): string {
       // it rather than returning a summary that names nothing at all.
       return `{${rendered[0]!.slice(0, SUMMARY_MAX - 6)}…}`
     }
-    return `{${shown.join(', ')}${shown.length < rendered.length ? ', …' : ''}}`
+    return `{${shown.join(', ')}${shown.length < rendered.length
+      ? ', …'
+      : ''}}`
   }
   // A scalar has no structure to elide, so the JSON literal is already the
   // best summary — clamped when the string itself is enormous.
   const literal = JSON.stringify(value) ?? String(value)
-  return literal.length <= SUMMARY_MAX ? literal : `${literal.slice(0, SUMMARY_MAX - 1)}…`
+  return literal.length <= SUMMARY_MAX
+    ? literal
+    : `${literal.slice(0, SUMMARY_MAX - 1)}…`
 }
 
 /** The first-level preview of one property value. */
 function preview(value: unknown): string {
-  if (value === null) return 'null'
-  if (Array.isArray(value)) return `[…${value.length}]`
-  if (typeof value === 'object') return '{…}'
+  if (value === null)
+    return 'null'
+  if (Array.isArray(value))
+    return `[…${value.length}]`
+  if (typeof value === 'object')
+    return '{…}'
   return JSON.stringify(value) ?? String(value)
 }

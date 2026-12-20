@@ -1,3 +1,4 @@
+import type { JsonValue } from '../../types.ts'
 /**
  * The S4 Feishu vocabulary shared by the host source adapters AND the client
  * preview/editor renderers.
@@ -19,7 +20,7 @@
  * text-block operation. Markdown remains a read-only projection and is never a
  * save input. See {@link DOCS_EDIT_SCOPE_NOTE}.
  */
-import { BUILTIN_SOURCE_IDS, type JsonValue } from '../../types.ts'
+import { BUILTIN_SOURCE_IDS } from '../../types.ts'
 
 // ── Identities ─────────────────────────────────────────────────────────────
 
@@ -52,10 +53,10 @@ export const FEISHU_FORMATS = {
 } as const
 
 /** Which text-block surfaces the editor supports (surfaced to the UI). */
-export const DOCS_EDIT_SCOPE_NOTE =
-  'Only text blocks are editable (title, paragraphs, headings, lists, todos, quotes and code); '
-  + 'tables, callouts, grids, images and other complex blocks stay read-only. '
-  + 'Markdown is a read-only projection and never a save input.'
+export const DOCS_EDIT_SCOPE_NOTE
+  = 'Only text blocks are editable (title, paragraphs, headings, lists, todos, quotes and code); '
+    + 'tables, callouts, grids, images and other complex blocks stay read-only. '
+    + 'Markdown is a read-only projection and never a save input.'
 
 /**
  * The fixed detail shown when the lark-cli application configuration is missing.
@@ -66,9 +67,9 @@ export const DOCS_EDIT_SCOPE_NOTE =
  * the settings row; the explicit action stays the CLI's own flow in a terminal
  * (the user runs `config init --new`, opens the URL, and returns here).
  */
-export const FEISHU_CONFIGURATION_DETAIL =
-  'The lark-cli application is not configured. Run `lark-cli config init --new` in a terminal '
-  + '(lark-cli blocks on its own browser flow), then check the connection again.'
+export const FEISHU_CONFIGURATION_DETAIL
+  = 'The lark-cli application is not configured. Run `lark-cli config init --new` in a terminal '
+    + '(lark-cli blocks on its own browser flow), then check the connection again.'
 
 /** The CLI dependency / shared connection ids fixed by the S4 contract. */
 export const FEISHU_DEPENDENCY_ID = 'lark.cli'
@@ -113,7 +114,7 @@ export type FeishuConnectionCapability = (typeof FEISHU_CONNECTION_CAPABILITIES)
 export type FeishuDocProjection = 'xml' | 'markdown'
 
 /** A direct Docx document reference. */
-export type FeishuDocxLocator = {
+export interface FeishuDocxLocator {
   readonly kind: 'docx'
   readonly docToken: string
   /** Original browser URL, when the resource arrived through one. */
@@ -127,7 +128,7 @@ export type FeishuDocxLocator = {
  * treated as a docx token; `objToken`/`objType` are the resolved underlying
  * object (only `docx` objects are supported as documents).
  */
-export type FeishuWikiLocator = {
+export interface FeishuWikiLocator {
   readonly kind: 'wiki'
   readonly wikiToken: string
   readonly objToken?: string
@@ -138,7 +139,7 @@ export type FeishuWikiLocator = {
 }
 
 /** A wiki SPACE is a browsing scope, not a document (list picker only). */
-export type FeishuWikiSpaceLocator = {
+export interface FeishuWikiSpaceLocator {
   readonly kind: 'wiki-space'
   readonly spaceId: string
   readonly url?: string
@@ -149,21 +150,21 @@ export type FeishuWikiSpaceLocator = {
  * token needed to list the direct children of one level; the user must choose
  * the folder explicitly to descend (no recursive scan).
  */
-export type FeishuDriveFolderLocator = {
+export interface FeishuDriveFolderLocator {
   readonly kind: 'drive-folder'
   readonly folderToken: string
   readonly url?: string
 }
 
 /** One document-surface locator (docx, wiki node, wiki space or Drive scope row). */
-export type FeishuDocLocator =
-  | FeishuDocxLocator
-  | FeishuWikiLocator
-  | FeishuWikiSpaceLocator
-  | FeishuDriveFolderLocator
+export type FeishuDocLocator
+  = | FeishuDocxLocator
+    | FeishuWikiLocator
+    | FeishuWikiSpaceLocator
+    | FeishuDriveFolderLocator
 
 /** One task locator: the OpenAPI GUID, never the display number. */
-export type FeishuTaskLocator = {
+export interface FeishuTaskLocator {
   readonly kind: 'task'
   readonly guid: string
   readonly url?: string
@@ -172,7 +173,7 @@ export type FeishuTaskLocator = {
 // ── Content data ───────────────────────────────────────────────────────────
 
 /** The `data` of one document read. */
-export type FeishuDocReadData = {
+export interface FeishuDocReadData {
   readonly kind: 'docx' | 'wiki'
   readonly title: string
   readonly projection: FeishuDocProjection
@@ -256,13 +257,13 @@ export interface FeishuDocReadOnlyBlock {
 }
 
 /** One task time. `timestamp` is an epoch-millisecond instant; `isAllDay` keeps the task's own semantics. */
-export type FeishuTaskTime = {
+export interface FeishuTaskTime {
   readonly timestamp: string
   readonly isAllDay: boolean
 }
 
 /** The `data` of one task read / edit document. */
-export type FeishuTaskDocumentData = {
+export interface FeishuTaskDocumentData {
   readonly kind: 'task'
   readonly guid: string
   readonly title: string
@@ -279,11 +280,11 @@ export type FeishuTaskDocumentData = {
 export type FeishuTaskField = 'title' | 'description' | 'start' | 'due' | 'completed'
 
 /** Stable validation codes the client maps to localized copy. */
-export type FeishuTaskValidationCode =
-  | 'title-required'
-  | 'invalid-time'
-  | 'start-after-due'
-  | 'all-day-mismatch'
+export type FeishuTaskValidationCode
+  = | 'title-required'
+    | 'invalid-time'
+    | 'start-after-due'
+    | 'all-day-mismatch'
 
 /** One validation failure. */
 export interface FeishuTaskValidationError {
@@ -302,15 +303,19 @@ export function isRecord(value: unknown): value is Record<string, JsonValue> {
 
 /** A non-empty string field, or undefined. */
 export function stringOf(value: unknown): string | undefined {
-  return typeof value === 'string' && value.trim() !== '' ? value : undefined
+  return typeof value === 'string' && value.trim() !== ''
+    ? value
+    : undefined
 }
 
 /** A finite number or numeric string as a millisecond value. */
 export function millisOf(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
+  if (typeof value === 'number' && Number.isFinite(value))
+    return value
   if (typeof value === 'string' && value.trim() !== '') {
     const parsed = Number(value)
-    if (Number.isFinite(parsed)) return parsed
+    if (Number.isFinite(parsed))
+      return parsed
   }
   return undefined
 }
@@ -325,7 +330,8 @@ export function millisOf(value: unknown): number | undefined {
  */
 export function instantMillisOf(value: unknown): number | undefined {
   const direct = millisOf(value)
-  if (direct !== undefined) return direct
+  if (direct !== undefined)
+    return direct
   if (typeof value === 'string' && value.trim() !== '') {
     // `task +search` formats instants as local `YYYY-MM-DD HH:mm:ss` strings
     // (Go's time.DateTime). Parse the components ourselves: the meaning is the
@@ -341,10 +347,13 @@ export function instantMillisOf(value: unknown): number | undefined {
         Number(local[5]),
         Number(local[6]),
       ).getTime()
-      return Number.isFinite(millis) ? millis : undefined
+      return Number.isFinite(millis)
+        ? millis
+        : undefined
     }
     const parsed = Date.parse(value)
-    if (Number.isFinite(parsed)) return parsed
+    if (Number.isFinite(parsed))
+      return parsed
   }
   return undefined
 }
@@ -358,31 +367,47 @@ export function stripHighlight(value: string): string {
 
 /** A stable display title when the response carries no title. */
 export function fallbackTitle(token: string): string {
-  const tail = token.length > 10 ? token.slice(-10) : token
+  const tail = token.length > 10
+    ? token.slice(-10)
+    : token
   return `Feishu document ${tail}`
 }
 
 /** Parse the `{ timestamp, is_all_day }` shape used by the task API. */
 function parseTaskTime(value: unknown): FeishuTaskTime | null | undefined {
-  if (value === null || value === undefined) return null
-  if (!isRecord(value)) return undefined
+  if (value === null || value === undefined)
+    return null
+  if (!isRecord(value))
+    return undefined
   const timestamp = instantMillisOf(value.timestamp)
-  if (timestamp === undefined) return undefined
+  if (timestamp === undefined)
+    return undefined
   const isAllDay = value.is_all_day === true || value.isAllDay === true
-  return { timestamp: String(timestamp), isAllDay }
+  return {
+    timestamp: String(timestamp),
+    isAllDay,
+  }
 }
 
 /** Parse a bare instant (`due_at`/`start_at` on a `task +search` row). */
 function parseInstantTime(value: unknown): FeishuTaskTime | null | undefined {
-  if (value === undefined) return undefined
-  if (value === null) return null
+  if (value === undefined)
+    return undefined
+  if (value === null)
+    return null
   const timestamp = instantMillisOf(value)
-  return timestamp === undefined ? undefined : { timestamp: String(timestamp), isAllDay: false }
+  return timestamp === undefined
+    ? undefined
+    : {
+        timestamp: String(timestamp),
+        isAllDay: false,
+      }
 }
 
 /** Whether a task record says it is completed. */
 function completedOf(record: Record<string, JsonValue>): boolean {
-  if (typeof record.completed === 'boolean') return record.completed
+  if (typeof record.completed === 'boolean')
+    return record.completed
   if (record.completed_at !== undefined) {
     const completedAt = instantMillisOf(record.completed_at)
     return completedAt !== undefined && completedAt > 0
@@ -401,21 +426,31 @@ function completedOf(record: Record<string, JsonValue>): boolean {
  * @returns the document, or undefined when the record is not an object/`guid`.
  */
 export function parseTaskDocument(value: JsonValue): FeishuTaskDocumentData | undefined {
-  if (!isRecord(value)) return undefined
+  if (!isRecord(value))
+    return undefined
   const guid = stringOf(value.guid)
-  if (guid === undefined) return undefined
+  if (guid === undefined)
+    return undefined
   const title = stringOf(value.summary) ?? stringOf(value.title) ?? ''
-  const description = typeof value.description === 'string' ? value.description : ''
+  const description = typeof value.description === 'string'
+    ? value.description
+    : ''
   const start = parseTaskTime(value.start)
   const due = parseTaskTime(value.due)
   // `task +search` rows are flat (`due_at`, `created_at`, …) and have neither
   // the nested `due` object nor an all-day flag. Only fall back when the
   // structured field is ABSENT (an explicit null means "cleared").
-  const startFallback = value.start === undefined ? parseInstantTime(value.start_at) : undefined
-  const dueFallback = value.due === undefined ? parseInstantTime(value.due_at) : undefined
+  const startFallback = value.start === undefined
+    ? parseInstantTime(value.start_at)
+    : undefined
+  const dueFallback = value.due === undefined
+    ? parseInstantTime(value.due_at)
+    : undefined
   const completedAt = instantMillisOf(value.completed_at ?? value.completedAt)
   const updatedAtValue = value.updated_at ?? value.updatedAt
-  const updatedAt = updatedAtValue === undefined ? undefined : String(updatedAtValue)
+  const updatedAt = updatedAtValue === undefined
+    ? undefined
+    : String(updatedAtValue)
   const url = stringOf(value.url) ?? stringOf(value.applink)
   return {
     kind: 'task',
@@ -425,9 +460,17 @@ export function parseTaskDocument(value: JsonValue): FeishuTaskDocumentData | un
     start: start ?? startFallback ?? null,
     due: due ?? dueFallback ?? null,
     completed: completedOf(value),
-    ...(completedAt === undefined || completedAt <= 0 ? {} : { completedAt: String(completedAt) }),
-    ...(updatedAt === undefined ? {} : { updatedAt }),
-    ...(url === undefined ? {} : { url }),
+    ...(completedAt === undefined || completedAt <= 0
+      ? {}
+      : {
+          completedAt: String(completedAt),
+        }),
+    ...(updatedAt === undefined
+      ? {}
+      : { updatedAt }),
+    ...(url === undefined
+      ? {}
+      : { url }),
   }
 }
 
@@ -442,9 +485,12 @@ export function taskText(task: FeishuTaskDocumentData): string {
     `Status: ${task.completed ? 'completed' : 'open'}`,
     `GUID: ${task.guid}`,
   ]
-  if (task.start !== null) lines.push(`Start: ${task.start.timestamp}${task.start.isAllDay ? ' (all day)' : ''}`)
-  if (task.due !== null) lines.push(`Due: ${task.due.timestamp}${task.due.isAllDay ? ' (all day)' : ''}`)
-  if (task.updatedAt !== undefined) lines.push(`Updated: ${task.updatedAt}`)
+  if (task.start !== null)
+    lines.push(`Start: ${task.start.timestamp}${task.start.isAllDay ? ' (all day)' : ''}`)
+  if (task.due !== null)
+    lines.push(`Due: ${task.due.timestamp}${task.due.isAllDay ? ' (all day)' : ''}`)
+  if (task.updatedAt !== undefined)
+    lines.push(`Updated: ${task.updatedAt}`)
   if (task.description !== '') {
     lines.push('', task.description)
   }
@@ -453,50 +499,100 @@ export function taskText(task: FeishuTaskDocumentData): string {
 
 /** Parse a document read payload from `data` (tolerant; returns undefined on garbage). */
 export function parseDocReadData(value: JsonValue): FeishuDocReadData | undefined {
-  if (!isRecord(value)) return undefined
-  const kind = value.kind === 'wiki' ? 'wiki' : value.kind === 'docx' ? 'docx' : undefined
+  if (!isRecord(value))
+    return undefined
+  const kind = value.kind === 'wiki'
+    ? 'wiki'
+    : value.kind === 'docx'
+      ? 'docx'
+      : undefined
   const docToken = stringOf(value.docToken)
-  const title = typeof value.title === 'string' ? value.title : undefined
-  const content = typeof value.content === 'string' ? value.content : undefined
-  const projection = value.projection === 'markdown' ? 'markdown' : value.projection === 'xml' ? 'xml' : undefined
+  const title = typeof value.title === 'string'
+    ? value.title
+    : undefined
+  const content = typeof value.content === 'string'
+    ? value.content
+    : undefined
+  const projection = value.projection === 'markdown'
+    ? 'markdown'
+    : value.projection === 'xml'
+      ? 'xml'
+      : undefined
   if (kind === undefined || docToken === undefined || title === undefined || content === undefined || projection === undefined) {
     return undefined
   }
-  const fragment = value.fragment === 'blocks' || value.fragment === 'bytes' ? value.fragment : undefined
+  const fragment = value.fragment === 'blocks' || value.fragment === 'bytes'
+    ? value.fragment
+    : undefined
   return {
     kind,
     title,
     projection,
     content,
     docToken,
-    ...(stringOf(value.wikiToken) === undefined ? {} : { wikiToken: stringOf(value.wikiToken) }),
-    ...(stringOf(value.objToken) === undefined ? {} : { objToken: stringOf(value.objToken) }),
-    ...(stringOf(value.objType) === undefined ? {} : { objType: stringOf(value.objType) }),
-    ...(stringOf(value.sourceUrl) === undefined ? {} : { sourceUrl: stringOf(value.sourceUrl) }),
-    ...(value.revisionId === undefined ? {} : { revisionId: String(value.revisionId) }),
-    ...(fragment === undefined ? {} : { fragment }),
+    ...(stringOf(value.wikiToken) === undefined
+      ? {}
+      : {
+          wikiToken: stringOf(value.wikiToken),
+        }),
+    ...(stringOf(value.objToken) === undefined
+      ? {}
+      : {
+          objToken: stringOf(value.objToken),
+        }),
+    ...(stringOf(value.objType) === undefined
+      ? {}
+      : {
+          objType: stringOf(value.objType),
+        }),
+    ...(stringOf(value.sourceUrl) === undefined
+      ? {}
+      : {
+          sourceUrl: stringOf(value.sourceUrl),
+        }),
+    ...(value.revisionId === undefined
+      ? {}
+      : {
+          revisionId: String(value.revisionId),
+        }),
+    ...(fragment === undefined
+      ? {}
+      : { fragment }),
   }
 }
 
 /** Parse one editable block (tolerant; a malformed row makes the document invalid). */
 function parseEditBlock(value: JsonValue, index: number): FeishuDocEditBlock | undefined {
-  if (!isRecord(value)) return undefined
+  if (!isRecord(value))
+    return undefined
   const id = stringOf(value.id)
   const tag = stringOf(value.tag)
-  const text = typeof value.text === 'string' ? value.text : undefined
-  const baseline = typeof value.baseline === 'string' ? value.baseline : undefined
-  const kind = value.kind === 'plain' ? 'plain' : value.kind === 'xml' ? 'xml' : undefined
+  const text = typeof value.text === 'string'
+    ? value.text
+    : undefined
+  const baseline = typeof value.baseline === 'string'
+    ? value.baseline
+    : undefined
+  const kind = value.kind === 'plain'
+    ? 'plain'
+    : value.kind === 'xml'
+      ? 'xml'
+      : undefined
   if (id === undefined || tag === undefined || text === undefined || baseline === undefined || kind === undefined) {
     return undefined
   }
   return {
     id,
     tag,
-    attrs: typeof value.attrs === 'string' ? value.attrs : '',
+    attrs: typeof value.attrs === 'string'
+      ? value.attrs
+      : '',
     text,
     baseline,
     kind,
-    order: typeof value.order === 'number' && Number.isInteger(value.order) ? value.order : index,
+    order: typeof value.order === 'number' && Number.isInteger(value.order)
+      ? value.order
+      : index,
   }
 }
 
@@ -507,52 +603,99 @@ function parseEditBlock(value: JsonValue, index: number): FeishuDocEditBlock | u
  * @param value - the edit document's data.
  */
 export function parseDocEditData(value: JsonValue): FeishuDocEditData | undefined {
-  if (!isRecord(value)) return undefined
-  const kind = value.kind === 'wiki' ? 'wiki' : value.kind === 'docx' ? 'docx' : undefined
+  if (!isRecord(value))
+    return undefined
+  const kind = value.kind === 'wiki'
+    ? 'wiki'
+    : value.kind === 'docx'
+      ? 'docx'
+      : undefined
   const docToken = stringOf(value.docToken)
-  const title = typeof value.title === 'string' ? value.title : undefined
-  const baselineTitle = typeof value.baselineTitle === 'string' ? value.baselineTitle : undefined
+  const title = typeof value.title === 'string'
+    ? value.title
+    : undefined
+  const baselineTitle = typeof value.baselineTitle === 'string'
+    ? value.baselineTitle
+    : undefined
   if (kind === undefined || docToken === undefined || title === undefined || baselineTitle === undefined) {
     return undefined
   }
-  if (!Array.isArray(value.blocks) || !Array.isArray(value.readOnlyBlocks)) return undefined
+  if (!Array.isArray(value.blocks) || !Array.isArray(value.readOnlyBlocks))
+    return undefined
   const blocks: FeishuDocEditBlock[] = []
   for (const row of value.blocks) {
     const block = parseEditBlock(row, blocks.length)
-    if (block === undefined) return undefined
+    if (block === undefined)
+      return undefined
     blocks.push(block)
   }
   const readOnlyBlocks: FeishuDocReadOnlyBlock[] = []
   for (const row of value.readOnlyBlocks) {
-    if (!isRecord(row)) return undefined
+    if (!isRecord(row))
+      return undefined
     const tag = stringOf(row.tag)
-    const text = typeof row.text === 'string' ? row.text : undefined
+    const text = typeof row.text === 'string'
+      ? row.text
+      : undefined
     const reason = stringOf(row.reason)
-    if (tag === undefined || text === undefined || reason === undefined) return undefined
+    if (tag === undefined || text === undefined || reason === undefined)
+      return undefined
     readOnlyBlocks.push({
       tag,
-      attrs: typeof row.attrs === 'string' ? row.attrs : '',
+      attrs: typeof row.attrs === 'string'
+        ? row.attrs
+        : '',
       text,
       reason,
       order: typeof row.order === 'number' && Number.isInteger(row.order)
         ? row.order
         : blocks.length + readOnlyBlocks.length,
-      ...(stringOf(row.url) === undefined ? {} : { url: stringOf(row.url) }),
+      ...(stringOf(row.url) === undefined
+        ? {}
+        : {
+            url: stringOf(row.url),
+          }),
     })
   }
   return {
     kind,
     docToken,
-    ...(stringOf(value.wikiToken) === undefined ? {} : { wikiToken: stringOf(value.wikiToken) }),
-    ...(stringOf(value.objToken) === undefined ? {} : { objToken: stringOf(value.objToken) }),
-    ...(stringOf(value.objType) === undefined ? {} : { objType: stringOf(value.objType) }),
-    ...(stringOf(value.sourceUrl) === undefined ? {} : { sourceUrl: stringOf(value.sourceUrl) }),
-    ...(value.revisionId === undefined ? {} : { revisionId: String(value.revisionId) }),
+    ...(stringOf(value.wikiToken) === undefined
+      ? {}
+      : {
+          wikiToken: stringOf(value.wikiToken),
+        }),
+    ...(stringOf(value.objToken) === undefined
+      ? {}
+      : {
+          objToken: stringOf(value.objToken),
+        }),
+    ...(stringOf(value.objType) === undefined
+      ? {}
+      : {
+          objType: stringOf(value.objType),
+        }),
+    ...(stringOf(value.sourceUrl) === undefined
+      ? {}
+      : {
+          sourceUrl: stringOf(value.sourceUrl),
+        }),
+    ...(value.revisionId === undefined
+      ? {}
+      : {
+          revisionId: String(value.revisionId),
+        }),
     title,
     baselineTitle,
     titleEditable: value.titleEditable === true,
-    ...(stringOf(value.titleBlockId) === undefined ? {} : { titleBlockId: stringOf(value.titleBlockId) }),
-    titleAttrs: typeof value.titleAttrs === 'string' ? value.titleAttrs : '',
+    ...(stringOf(value.titleBlockId) === undefined
+      ? {}
+      : {
+          titleBlockId: stringOf(value.titleBlockId),
+        }),
+    titleAttrs: typeof value.titleAttrs === 'string'
+      ? value.titleAttrs
+      : '',
     blocks,
     readOnlyBlocks,
   }
@@ -566,7 +709,10 @@ export function validateTaskDocument(data: FeishuTaskDocumentData): FeishuTaskVa
   if (typeof data.title !== 'string' || data.title.trim() === '') {
     errors.push({ field: 'title', code: 'title-required', message: 'A task title is required.' })
   }
-  for (const [field, time] of [['start', data.start], ['due', data.due]] as const) {
+  for (const [field, time] of [
+    ['start', data.start],
+    ['due', data.due],
+  ] as const) {
     if (time !== null && millisOf(time.timestamp) === undefined) {
       errors.push({ field, code: 'invalid-time', message: 'This time is not a valid instant.' })
     }
@@ -618,7 +764,8 @@ export interface FeishuTaskUpdatePayload {
 
 /** Time payload equality, including the all-day flag. */
 function sameTime(left: FeishuTaskTime | null, right: FeishuTaskTime | null): boolean {
-  if (left === null || right === null) return left === right
+  if (left === null || right === null)
+    return left === right
   return left.timestamp === right.timestamp && left.isAllDay === right.isAllDay
 }
 
@@ -646,11 +793,13 @@ export function taskUpdatePayload(
   if (!sameTime(current.start, edited.start)) {
     fields.push('start')
     // A cleared time is named in update_fields but leaves no `task` value.
-    if (edited.start !== null) task.start = taskTimePayload(edited.start)
+    if (edited.start !== null)
+      task.start = taskTimePayload(edited.start)
   }
   if (!sameTime(current.due, edited.due)) {
     fields.push('due')
-    if (edited.due !== null) task.due = taskTimePayload(edited.due)
+    if (edited.due !== null)
+      task.due = taskTimePayload(edited.due)
   }
   return { task, updateFields: fields }
 }
@@ -662,11 +811,17 @@ export function taskUpdateFields(payload: FeishuTaskUpdatePayload): string[] {
 
 /** Read one expected `{timestamp,is_all_day}` payload as a task time. */
 function expectedTimeOf(value: JsonValue | undefined): FeishuTaskTime | null | undefined {
-  if (value === undefined) return null
-  if (!isRecord(value)) return undefined
+  if (value === undefined)
+    return null
+  if (!isRecord(value))
+    return undefined
   const timestamp = millisOf(value.timestamp)
-  if (timestamp === undefined) return undefined
-  return { timestamp: String(timestamp), isAllDay: value.is_all_day === true }
+  if (timestamp === undefined)
+    return undefined
+  return {
+    timestamp: String(timestamp),
+    isAllDay: value.is_all_day === true,
+  }
 }
 
 /**
@@ -681,16 +836,20 @@ export function taskUpdateUnconfirmedField(
 ): string | undefined {
   for (const field of payload.updateFields) {
     if (field === 'summary') {
-      if (returned.title.trim() !== payload.task.summary) return field
+      if (returned.title.trim() !== payload.task.summary)
+        return field
       continue
     }
     if (field === 'description') {
-      if (returned.description !== payload.task.description) return field
+      if (returned.description !== payload.task.description)
+        return field
       continue
     }
     if (field === 'start' || field === 'due') {
       const expected = expectedTimeOf(payload.task[field])
-      if (expected === undefined || !sameTime(expected, field === 'start' ? returned.start : returned.due)) {
+      if (expected === undefined || !sameTime(expected, field === 'start'
+        ? returned.start
+        : returned.due)) {
         return field
       }
       continue

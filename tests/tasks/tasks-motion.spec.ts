@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 /**
  * The Tasks page's motion contract, pinned where a refactor would break it
  * silently:
@@ -13,8 +15,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tasksFlowAnimation } from '../../src/client/shell/use-auto-animate.ts'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 
@@ -37,11 +37,11 @@ function code(relative: string): string {
 
 afterEach(() => { vi.unstubAllGlobals() })
 
-describe('Tasks page motion', () => {
+describe('tasks page motion', () => {
   it('keeps the FLIP library off the scaled canvas, and on the flow surfaces', () => {
-    expect(code('src/client/tasks/TasksGraph.tsx')).not.toContain('use-auto-animate')
-    expect(source('src/client/tasks/TasksTree.tsx')).toContain('useAutoAnimateRef')
-    expect(source('src/client/tasks/JobsDrawer.tsx')).toContain('useAutoAnimateRef')
+    expect(code('src/client/tasks/tasks-graph.tsx')).not.toContain('use-auto-animate')
+    expect(source('src/client/tasks/tasks-tree.tsx')).toContain('useAutoAnimateRef')
+    expect(source('src/client/tasks/jobs-drawer.tsx')).toContain('useAutoAnimateRef')
   })
 
   it('keeps graph control menu items square while clipping the rounded cluster', () => {
@@ -60,13 +60,17 @@ describe('Tasks page motion', () => {
   it('gives canvas cards a mount-only CSS entrance that respects reduced motion', () => {
     const styles = source('src/client/tasks/graph-canvas.module.css')
     const node = /\.node \{([\s\S]*?)\n\}/.exec(styles)?.[1]
-    if (node === undefined) throw new Error('the .node rule must exist')
+    if (node === undefined)
+      throw new Error('the .node rule must exist')
     expect(node).toContain('animation: dsh-card-in')
     const frames = /@keyframes dsh-card-in \{([\s\S]*?)\n\}/.exec(styles)?.[1]
-    if (frames === undefined) throw new Error('the card entrance keyframes must exist')
+    if (frames === undefined)
+      throw new Error('the card entrance keyframes must exist')
     expect(frames).toContain('opacity: 0')
     // Card entrances must switch off when reduced motion is requested.
-    const reduced = [...styles.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)]
+    const reduced = [
+      ...styles.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g),
+    ]
       .map(match => match[1])
       .join('\n')
     expect(reduced).toContain('.node')
@@ -76,18 +80,18 @@ describe('Tasks page motion', () => {
     // The canvas tween translates cards in canvas units, so the fit's scale
     // applies to the tween exactly as it applies to the final positions — and
     // the connectors (pure functions of the boxes) travel with the cards.
-    expect(source('src/client/tasks/TasksGraph.tsx')).toContain('useTweenedLayout')
+    expect(source('src/client/tasks/tasks-graph.tsx')).toContain('useTweenedLayout')
     const tween = code('src/client/tasks/tasks-layout-tween.ts')
     expect(tween).toContain('requestAnimationFrame')
     // No rect measuring in the CODE: that is exactly what makes a scaled layer
     // unrepresentable for a FLIP library.
     expect(tween).not.toContain('getBoundingClientRect')
     // The card entrance is staggered, so a revealed group cascades.
-    expect(source('src/client/tasks/TasksGraph.tsx')).toContain('animationDelay')
+    expect(source('src/client/tasks/tasks-graph.tsx')).toContain('animationDelay')
   })
 
   it('keeps the frame auto-fitted across a fold, by GLIDING rather than jumping', () => {
-    const graph = code('src/client/tasks/TasksGraph.tsx')
+    const graph = code('src/client/tasks/tasks-graph.tsx')
     // Folding must not claim the view: while the reader has not taken over, a
     // layout change glides the frame to the new fit, so an expanded group stays
     // centred and inside the panel without yanking the view.
@@ -95,7 +99,8 @@ describe('Tasks page motion', () => {
     // The untouched-view path GLIDES to the new framing; a fresh session snaps
     // (the content changes wholesale), and the reader's own gestures cancel a
     // glide in flight.
-    expect(graph).toContain('if (!touchedRef.current) fitRef.current(true)')
+    expect(graph).toContain('if (!touchedRef.current)')
+    expect(graph).toContain('fitRef.current(true)')
     expect(graph).toContain('fitRef.current(false)')
     expect(graph).toContain('stopGlide()')
   })
@@ -104,7 +109,7 @@ describe('Tasks page motion', () => {
     // The library watches a container's direct children only: one host on the
     // scroll container would animate the top level and let every nested fold
     // blink. TreeLevel exists to own one per level.
-    const tree = code('src/client/tasks/TasksTree.tsx')
+    const tree = code('src/client/tasks/tasks-tree.tsx')
     expect(tree).toContain('function TreeLevel')
     expect(tree).toContain('useAutoAnimateRef')
     expect(tree).toContain('<TreeLevel')
@@ -112,30 +117,50 @@ describe('Tasks page motion', () => {
 
   it('parks the motion host behind a WAAPI guard so tests and old hosts stay inert', () => {
     const hook = source('src/client/shell/use-auto-animate.ts')
-    expect(hook).toContain("typeof Element.prototype.animate !== 'function'")
-    expect(hook).toContain("typeof KeyframeEffect === 'undefined'")
-    expect(hook).toContain("typeof Animation === 'undefined'")
+    expect(hook).toContain('typeof Element.prototype.animate !== \'function\'')
+    expect(hook).toContain('typeof KeyframeEffect === \'undefined\'')
+    expect(hook).toContain('typeof Animation === \'undefined\'')
   })
 
   it('uses only opacity and transforms for flow-list motion within 300ms', () => {
-    const effects: Array<{ frames: Keyframe[]; timing: KeyframeEffectOptions }> = []
+    const effects: Array<{ frames: Keyframe[], timing: KeyframeEffectOptions }> = []
     vi.stubGlobal('KeyframeEffect', class {
       constructor(_element: Element, frames: Keyframe[], timing: KeyframeEffectOptions) {
         effects.push({ frames, timing })
       }
     })
     const element = {} as Element
-    tasksFlowAnimation(element, 'add', { left: 20, top: 20, width: 100, height: 30 })
-    tasksFlowAnimation(element, 'remove', { left: 20, top: 20, width: 100, height: 30 })
-    tasksFlowAnimation(element, 'remain',
-      { left: 32, top: 16, width: 100, height: 30 },
-      { left: 20, top: 20, width: 140, height: 60 })
+    tasksFlowAnimation(element, 'add', {
+      left: 20,
+      top: 20,
+      width: 100,
+      height: 30,
+    })
+    tasksFlowAnimation(element, 'remove', {
+      left: 20,
+      top: 20,
+      width: 100,
+      height: 30,
+    })
+    tasksFlowAnimation(element, 'remain', {
+      left: 32,
+      top: 16,
+      width: 100,
+      height: 30,
+    }, {
+      left: 20,
+      top: 20,
+      width: 140,
+      height: 60,
+    })
     expect(effects).toHaveLength(3)
     for (const effect of effects) {
       expect(effect.timing.duration).toBeLessThanOrEqual(300)
       for (const frame of effect.frames) expect(Object.keys(frame).every(key => ['opacity', 'transform'].includes(key))).toBe(true)
     }
-    expect(effects[2]?.frames).toEqual([{ transform: 'translate(12px, -4px)' }, { transform: 'translate(0, 0)' }])
+    expect(effects[2]?.frames).toEqual([
+      { transform: 'translate(12px, -4px)' },
+      { transform: 'translate(0, 0)' },
+    ])
   })
-
 })

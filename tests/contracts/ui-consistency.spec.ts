@@ -9,7 +9,7 @@
  *   3. 菜单表面一律经 `ui/Menu` / `ui/MenuSurface`（`src/client/ui/` 之外禁止
  *      手写 `role="menu"`）；
  *   4. `role="tablist"` 只允许出现在 `ui/Tabs`（`src/client/ui/controls.tsx`）
- *      与可拖拽工作台标签栏（`src/client/shell/TabBar.tsx`）；
+ *      与可拖拽工作台标签栏（`src/client/shell/tab-bar.tsx`）；
  *   5. 阴影策略：流内卡片/工具栏/弹窗保持纯平面（`none` 或 `inset ...` 边线），
  *      只有浮层/弹出层允许使用 `--dsw-shadow-lv2` / `--dsw-shadow-lv3` 或
  *      `--ds-sidebar-shadow-floating` / `--ds-sidebar-shadow-popover`；
@@ -37,7 +37,7 @@ const CSS_MODULES = listClientFiles(/\.module\.css$/)
 const stripCssComments = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const ALLOWED_TABLIST_FILES = [
-  'src/client/shell/TabBar.tsx',
+  'src/client/shell/tab-bar.tsx',
   'src/client/ui/controls.tsx',
 ]
 
@@ -51,7 +51,7 @@ const REMOVED_MONOLITHS = [
 
 const MAX_CSS_MODULE_LINES = 750
 
-describe('UI consistency contracts', () => {
+describe('uI consistency contracts', () => {
   it('scans client source and stylesheet files', () => {
     expect(TS_FILES.length).toBeGreaterThan(50)
     expect(CSS_MODULES.length).toBeGreaterThan(30)
@@ -89,7 +89,8 @@ describe('UI consistency contracts', () => {
       const lines = stripCssComments(readFileSync(file, 'utf8')).split('\n')
       for (let i = 0; i < lines.length; i += 1) {
         const match = /box-shadow\s*:\s*([^;]+);/.exec(lines[i] ?? '')
-        if (match === null) continue
+        if (match === null)
+          continue
         const value = (match[1] ?? '').trim()
         if (!ALLOWED_BOX_SHADOW.test(value)) {
           violations.push(`${file}:${i + 1} -> box-shadow: ${value}`)
@@ -105,7 +106,8 @@ describe('UI consistency contracts', () => {
       const lines = stripCssComments(readFileSync(file, 'utf8')).split('\n')
       for (let i = 0; i < lines.length; i += 1) {
         const match = /^\s*(--[a-z0-9-]+)\s*:/.exec(lines[i] ?? '')
-        if (match === null) continue
+        if (match === null)
+          continue
         const prop = match[1] ?? ''
         if (!/^--(?:dsw|ds|dsh)-/.test(prop)) {
           violations.push(`${file}:${i + 1} -> ${prop}`)

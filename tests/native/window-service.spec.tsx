@@ -9,8 +9,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import {
-  SIDEBAR_FEATURES,
   createBetterSidebarService,
+  SIDEBAR_FEATURES,
 } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 
@@ -44,7 +44,10 @@ describe('service.windows (S6)', () => {
     expect(second).toBe(first)
     expect(created.windowHost.getSnapshot().windows).toHaveLength(1)
     expect(created.windowHost.getSnapshot().windows[0]).toMatchObject({
-      id: 'clue:1', title: 'Clue', content: 'draft', size: 'collection',
+      id: 'clue:1',
+      title: 'Clue',
+      content: 'draft',
+      size: 'collection',
     })
     first.update({ content: 'updated' })
     expect(created.windowHost.getSnapshot().windows[0]!.content).toBe('updated')

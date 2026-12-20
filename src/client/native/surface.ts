@@ -21,16 +21,16 @@
  * - layout state is memory-only, so a queued open is not durable either.
  */
 import type { Context } from '../../shared/context-types.ts'
+import type { NativePathTab, NativeTabParams, SidebarSurface } from '../service.ts'
+import type { SidebarTab } from '../shell/state.ts'
+import type { NativeTabRecords } from './tab-adapter.tsx'
 import { addressBaseOf } from '../shell/address-base.ts'
 import { fileAddressFor } from '../shell/resource-address.ts'
-import type { NativePathTab, NativeTabParams, SidebarSurface } from '../service.ts'
-import type { NativeTabRecords } from './TabAdapter.tsx'
-import type { SidebarTab } from '../shell/state.ts'
 
 /** One open the surface could not place yet. */
-type Pending =
-  | { kind: 'tab'; sessionId: string; tabKind: string; params: NativeTabParams; revealIfOpened: boolean; preferNewPane: boolean; reveal?: boolean; reuseTab?: () => boolean; matchTab?: (tab: SidebarTab) => boolean }
-  | { kind: 'resource'; sessionId: string; address: string; line: number | undefined; revealIfOpened: boolean; preferNewPane: boolean }
+type Pending
+  = | { kind: 'tab', sessionId: string, tabKind: string, params: NativeTabParams, revealIfOpened: boolean, preferNewPane: boolean, reveal?: boolean, reuseTab?: () => boolean, matchTab?: (tab: SidebarTab) => boolean }
+    | { kind: 'resource', sessionId: string, address: string, line: number | undefined, revealIfOpened: boolean, preferNewPane: boolean }
 
 /**
  * The observation "which session's seat is on screen": DSH 0.1.7 publishes it
@@ -39,49 +39,50 @@ type Pending =
  * drawn — a global panel, or a right column that was never mounted.
  */
 export interface MountedSessions {
-  getSnapshot(): string | undefined
-  subscribe(listener: () => void): () => void
+  getSnapshot: () => string | undefined
+  subscribe: (listener: () => void) => () => void
 }
 
 /** The controller face this module uses (a structural slice of `ISidebarRight`). */
-interface OpenTab { sessionId: string; tabId: string; kind: string; contentId: string }
+interface OpenTab { sessionId: string, tabId: string, kind: string, contentId: string }
 
 interface NativeController {
-  openTabs?: { getSnapshot(): readonly OpenTab[]; subscribe(listener: () => void): () => void }
-  registerCloseHandler?(kind: string, handler: (sessionId: string, tab: { id: string; kind: string; contentId: string }) => void): () => void
-  openTab(kind: string, options?: { params?: unknown; revealIfOpened?: boolean; preferNewPane?: boolean }): void
-  openResource(address: string, options?: { params?: unknown; revealIfOpened?: boolean; preferNewPane?: boolean }): void
-  close(tabId: string): void
+  openTabs?: { getSnapshot: () => readonly OpenTab[], subscribe: (listener: () => void) => () => void }
+  registerCloseHandler?: (kind: string, handler: (sessionId: string, tab: { id: string, kind: string, contentId: string }) => void) => () => void
+  openTab: (kind: string, options?: { params?: unknown, revealIfOpened?: boolean, preferNewPane?: boolean }) => void
+  openResource: (address: string, options?: { params?: unknown, revealIfOpened?: boolean, preferNewPane?: boolean }) => void
+  close: (tabId: string) => void
   /** The mounted-seat observation (0.1.7 `ISidebarRight.mounted`). */
   mounted?: MountedSessions
   /** `ISidebarRight.focus` — focuses the tab and the pane holding it (dsh >= 0.1.5). */
-  focus?(tabId: string): void
+  focus?: (tabId: string) => void
   /**
    * Not part of `ISidebarRight`: the concrete controller's per-session writes.
    * The two open faces are kept as the seam a boolean-reporting host API would
    * plug into, but `place()` deliberately does not use them: they cannot tell
    * "written" from "no store adopted yet" (see the module header).
    */
-  openTabIn?(sessionId: string, kind: string, options?: { params?: unknown; revealIfOpened?: boolean; preferNewPane?: boolean }): void
-  openResourceIn?(sessionId: string, address: string, options?: { params?: unknown; revealIfOpened?: boolean; preferNewPane?: boolean }): void
-  closeIn?(sessionId: string, tabId: string): void
+  openTabIn?: (sessionId: string, kind: string, options?: { params?: unknown, revealIfOpened?: boolean, preferNewPane?: boolean }) => void
+  openResourceIn?: (sessionId: string, address: string, options?: { params?: unknown, revealIfOpened?: boolean, preferNewPane?: boolean }) => void
+  closeIn?: (sessionId: string, tabId: string) => void
 }
 
 /** The plugin's write face over the native surface. */
 export interface NativeSurface extends SidebarSurface {
   /** Replay opens that were queued for a session that had no mounted surface. */
-  flushPending(): void
+  flushPending: () => void
   /** Stop observing the session list and the mounted-seat feed. */
-  dispose(): void
+  dispose: () => void
   /** Every native tab bound to a path (see {@link SidebarSurface.pathTabs}). */
-  pathTabs(): NativePathTab[]
+  pathTabs: () => NativePathTab[]
 }
 
 /** The native controller, probed at call time (the service can arrive late). */
 function controllerOf(ctx: Context): NativeController | undefined {
   try {
     return ctx.get('sidebarRight') as unknown as NativeController | undefined
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -108,8 +109,11 @@ export function mountedSessions(ctx: Context): MountedSessions {
     getSnapshot: () => {
       try {
         const mounted = controllerOf(ctx)?.mounted
-        return typeof mounted?.getSnapshot === 'function' ? mounted.getSnapshot() : undefined
-      } catch {
+        return typeof mounted?.getSnapshot === 'function'
+          ? mounted.getSnapshot()
+          : undefined
+      }
+      catch {
         return undefined
       }
     },
@@ -145,8 +149,9 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
   const pending: Pending[] = []
   const controller = (): NativeController | undefined => controllerOf(ctx)
   const findTab = (sessionId: string, kind: string, match: (tab: SidebarTab) => boolean): string | undefined => {
-    const opened = controller()?.openTabs?.getSnapshot().find(row => {
-      if (row.sessionId !== sessionId || row.kind !== kind) return false
+    const opened = controller()?.openTabs?.getSnapshot().find((row) => {
+      if (row.sessionId !== sessionId || row.kind !== kind)
+        return false
       const tab = records.tabAt(row.sessionId, row.tabId, row.kind, row.contentId)
       return tab !== undefined && match(tab)
     })
@@ -155,25 +160,31 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
 
   const place = (entry: Pending): boolean => {
     const api = controller()
-    if (api === undefined) return false
+    if (api === undefined)
+      return false
     const onScreen = mountedSessionId(ctx) === entry.sessionId
     if (entry.kind === 'tab') {
       const options = {
         params: entry.params,
         revealIfOpened: entry.revealIfOpened,
-        ...(entry.preferNewPane ? { preferNewPane: true } : {}),
+        ...(entry.preferNewPane
+          ? { preferNewPane: true }
+          : {}),
       }
       if (onScreen) {
-        if (entry.reuseTab?.() === true) return true
+        if (entry.reuseTab?.() === true)
+          return true
         const before = api.openTabs?.getSnapshot() ?? []
         if (entry.matchTab !== undefined) {
-          const match = before.find(opened => {
-            if (opened.sessionId !== entry.sessionId || opened.kind !== entry.tabKind) return false
+          const match = before.find((opened) => {
+            if (opened.sessionId !== entry.sessionId || opened.kind !== entry.tabKind)
+              return false
             const tab = records.tabAt(opened.sessionId, opened.tabId, opened.kind, opened.contentId)
             return tab !== undefined && entry.matchTab!(tab)
           })
           if (match !== undefined && api.focus !== undefined) {
-            if (entry.reveal !== false) api.focus(match.tabId)
+            if (entry.reveal !== false)
+              api.focus(match.tabId)
             return true
           }
         }
@@ -189,9 +200,15 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
       return false
     }
     const options = {
-      ...(entry.line === undefined ? {} : { params: { line: entry.line } }),
+      ...(entry.line === undefined
+        ? {}
+        : {
+            params: { line: entry.line },
+          }),
       revealIfOpened: entry.revealIfOpened,
-      ...(entry.preferNewPane ? { preferNewPane: true } : {}),
+      ...(entry.preferNewPane
+        ? { preferNewPane: true }
+        : {}),
     }
     if (onScreen) {
       api.openResource(entry.address, options)
@@ -203,15 +220,18 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
   }
 
   const flushPending = (): void => {
-    if (pending.length === 0) return
+    if (pending.length === 0)
+      return
     for (let index = pending.length - 1; index >= 0; index--) {
       const entry = pending[index]
-      if (entry !== undefined && place(entry)) pending.splice(index, 1)
+      if (entry !== undefined && place(entry))
+        pending.splice(index, 1)
     }
   }
 
   const enqueue = (entry: Pending): void => {
-    if (!place(entry)) pending.push(entry)
+    if (!place(entry))
+      pending.push(entry)
   }
 
   /**
@@ -230,16 +250,22 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
   const sessionOf = (tabId: string, sessionId?: string): string | undefined => {
     if (sessionId !== undefined) {
       const inventory = controller()?.openTabs?.getSnapshot()
-      if (inventory !== undefined && !inventory.some(tab => tab.sessionId === sessionId && tab.tabId === tabId)) return undefined
-      return records.has(sessionId, tabId) ? sessionId : undefined
+      if (inventory !== undefined && !inventory.some(tab => tab.sessionId === sessionId && tab.tabId === tabId))
+        return undefined
+      return records.has(sessionId, tabId)
+        ? sessionId
+        : undefined
     }
     const mounted = mountedSessionId(ctx)
-    if (mounted !== undefined && records.has(mounted, tabId)) return mounted
+    if (mounted !== undefined && records.has(mounted, tabId))
+      return mounted
     const byId = ctx.sessions.list.getSnapshot().byId ?? {}
     let found: string | undefined
     for (const candidate of Object.keys(byId)) {
-      if (!records.has(candidate, tabId)) continue
-      if (found !== undefined && found !== candidate) return undefined
+      if (!records.has(candidate, tabId))
+        continue
+      if (found !== undefined && found !== candidate)
+        return undefined
       found = candidate
     }
     return found
@@ -258,9 +284,11 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
     try {
       const live = new Set(Object.keys(ctx.sessions.list.getSnapshot().byId ?? {}))
       const mounted = mountedSessionId(ctx)
-      if (mounted !== undefined) live.add(mounted)
+      if (mounted !== undefined)
+        live.add(mounted)
       records.retain(live)
-    } catch {
+    }
+    catch {
       // A read failure is not evidence that sessions are gone; keep everything.
     }
   }
@@ -273,7 +301,8 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
   const onListChange = (): void => {
     if (mountedUnsubscribe === undefined) {
       const mounted = controller()?.mounted
-      if (typeof mounted?.subscribe === 'function') mountedUnsubscribe = mounted.subscribe(flushPending)
+      if (typeof mounted?.subscribe === 'function')
+        mountedUnsubscribe = mounted.subscribe(flushPending)
     }
     flushPending()
     evictGoneSessions()
@@ -283,10 +312,27 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
   return {
     findTab,
     openTab({ sessionId, kind, params, revealIfOpened, preferNewPane, matchTab, reveal, reuseTab }) {
-      enqueue({ kind: 'tab', sessionId, tabKind: kind, params, revealIfOpened, preferNewPane: preferNewPane === true, matchTab, reveal, reuseTab })
+      enqueue({
+        kind: 'tab',
+        sessionId,
+        tabKind: kind,
+        params,
+        revealIfOpened,
+        preferNewPane: preferNewPane === true,
+        matchTab,
+        reveal,
+        reuseTab,
+      })
     },
     openResource({ sessionId, address, line, revealIfOpened, preferNewPane }) {
-      enqueue({ kind: 'resource', sessionId, address, line, revealIfOpened, preferNewPane: preferNewPane === true })
+      enqueue({
+        kind: 'resource',
+        sessionId,
+        address,
+        line,
+        revealIfOpened,
+        preferNewPane: preferNewPane === true,
+      })
     },
     fileAddress(sessionId, cwd, path) {
       // The address's base is the session's stored header cwd — the value the
@@ -311,22 +357,30 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
       const api = controller()
       const nativeTab = api?.openTabs?.getSnapshot().find(tab => tab.sessionId === sessionId && tab.tabId === tabId)
       const record = records.get(sessionId, tabId)
-      const tab = record?.tab ?? (nativeTab === undefined ? undefined : records.tabAt(sessionId, tabId, nativeTab.kind, nativeTab.contentId))
-      if (tab === undefined) return undefined
+      const tab = record?.tab ?? (nativeTab === undefined
+        ? undefined
+        : records.tabAt(sessionId, tabId, nativeTab.kind, nativeTab.contentId))
+      if (tab === undefined)
+        return undefined
       records.drop(sessionId, tabId)
       if (api !== undefined) {
-        if (sessionId === mountedSessionId(ctx)) api.close(tabId)
-        else if (api.closeIn !== undefined) api.closeIn(sessionId, tabId)
+        if (sessionId === mountedSessionId(ctx))
+          api.close(tabId)
+        else if (api.closeIn !== undefined)
+          api.closeIn(sessionId, tabId)
       }
       return {
         type: tab.type,
         title: tab.title,
-        ...(tab.meta === undefined ? {} : { meta: tab.meta }),
+        ...(tab.meta === undefined
+          ? {}
+          : { meta: tab.meta }),
       }
     },
     update(tabId, patch, sessionId) {
       const owner = sessionOf(tabId, sessionId)
-      if (owner === undefined) return false
+      if (owner === undefined)
+        return false
       records.update(owner, tabId, patch)
       return true
     },
@@ -335,7 +389,8 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
       // (kind, address) identity to re-open against, so "open again to focus"
       // cannot work for them — focus through the controller's own face.
       const owner = sessionOf(tabId, sessionId)
-      if (owner === undefined || owner !== mountedSessionId(ctx)) return false
+      if (owner === undefined || owner !== mountedSessionId(ctx))
+        return false
       controller()?.focus?.(tabId)
       return true
     },

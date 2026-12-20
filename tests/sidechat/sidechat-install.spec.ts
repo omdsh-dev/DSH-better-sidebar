@@ -1,110 +1,278 @@
 /**
  * The hub's install/enable action for the official side-chat plugin.
  *
- * Two contracts are pinned here:
- * 1. VERSION — the spec asks for the plugin release of this plugin's DSH
- *    baseline, not a bare name. Every Client package on the alpha line is
- *    published at the HOST version, and the registry's `latest` tag on this
- *    line is an OLDER release whose client speaks a different side-chat API
- *    (`sessions.fork` instead of the `sidechat` Remote). The constant is kept
- *    in step with `engines.dsh`.
+ * Contracts pinned here:
+ * 1. VERSION — a fresh install asks for the official side-chat release of the
+ *    RUNNING Host (read from the injected module system or the boot graph),
+ *    never a compiled-in baseline or the registry's `latest` tag (which points
+ *    at the old 0.2.3-alpha.3 shell whose client speaks the retired API and
+ *    declares no DSH peers). Every candidate carries the Host's `expected`
+ *    pin so a wrong resolution is undone, and when no candidate resolves to
+ *    the Host release the caller gets an explicit failure.
  * 2. OUTCOME — a missing bundle is installed with `enabled: true`, an
- *    installed-but-disabled one is only enabled, and a change the Host marks
- *    `restart-required` is reported as such instead of as ready.
+ *    installed-but-disabled one is only enabled when its version matches the
+ *    Host, and a change the Host marks `restart-required` is reported as such
+ *    instead of as ready.
  */
-import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { ensureOfficialSidechat, OFFICIAL_SIDECHAT_VERSION } from '../../src/client/sidechat/sidechat-install.ts'
+import { afterEach, describe, expect, it } from 'vitest'
+import { ensureOfficialSidechat } from '../../src/client/sidechat/sidechat-install.ts'
 
 const PLUGIN = '@deepseek-ai/dsh-client-ui-sidechat'
 
-/** The DSH baseline this build declares. */
-function dshEngines(): string {
-  const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../package.json'), 'utf8')) as { engines: { dsh: string } }
-  return pkg.engines.dsh
-}
-
 /** One fake plugin-manager namespace plus the calls it recorded. */
 function managerWith(options: {
-  bundles?: Array<{ name: string; enabled: boolean; installed: boolean; version?: string }>
-  install?: { ok: boolean; application?: string; code?: string }
-  enable?: { ok: boolean; application?: string; code?: string }
+  bundles?: Array<{
+    name: string
+    enabled: boolean
+    installed: boolean
+    version?: string
+    installTarget?: { spec: string, version: string }
+  }>
+  install?: { ok: boolean, application?: string, code?: string }
+    | ((spec: string) => { ok: boolean, application?: string, code?: string })
+  enable?: { ok: boolean, application?: string, code?: string }
 }) {
   const calls = {
     list: [] as Array<{ names?: readonly string[] } | undefined>,
-    install: [] as Array<{ spec: string; options?: { enabled?: boolean } }>,
+    install: [] as Array<{ spec: string, options?: { enabled?: boolean, expected?: { name: string, version: string } } }>,
     enable: [] as string[],
   }
+  const reply = (spec: string) => typeof options.install === 'function'
+    ? options.install(spec)
+    : options.install
   const manager = {
     listBundles: async (listOptions?: { names?: readonly string[] }) => {
       calls.list.push(listOptions)
       return { ok: true as const, value: options.bundles ?? [] }
     },
-    installBundle: async (spec: string, installOptions?: { enabled?: boolean }) => {
-      calls.install.push({ spec, ...(installOptions === undefined ? {} : { options: installOptions }) })
-      return options.install?.ok === false
-        ? { ok: false as const, error: { code: options.install.code ?? 'install-failed' } }
-        : { ok: true as const, value: { application: (options.install?.application ?? 'applied') as never } }
+    installBundle: async (spec: string, installOptions?: { enabled?: boolean, expected?: { name: string, version: string } }) => {
+      calls.install.push({
+        spec,
+        ...(installOptions === undefined
+          ? {}
+          : { options: installOptions }),
+      })
+      const response = reply(spec)
+      return response?.ok === false
+        ? {
+            ok: false as const,
+            error: { code: response.code ?? 'install-failed' },
+          }
+        : {
+            ok: true as const,
+            value: {
+              application: (response?.application ?? 'applied') as never,
+              ...(response?.code === undefined
+                ? {}
+                : {
+                    error: { code: response.code },
+                  }),
+            },
+          }
     },
     setBundleEnabled: async (name: string) => {
       calls.enable.push(name)
       return options.enable?.ok === false
-        ? { ok: false as const, error: { code: options.enable.code ?? 'enable-failed' } }
-        : { ok: true as const, value: { application: (options.enable?.application ?? 'applied') as never } }
+        ? {
+            ok: false as const,
+            error: { code: options.enable.code ?? 'enable-failed' },
+          }
+        : {
+            ok: true as const,
+            value: { application: (options.enable?.application ?? 'applied') as never },
+          }
     },
   }
   return { manager, calls }
 }
 
-/** A context whose `remote.pluginManager` service is the fake. */
-function contextWith(manager: unknown) {
+/** A context whose services are the fake plugin manager and optional module system. */
+function contextWith(manager: unknown, hostVersion?: string) {
   return {
-    get: (key: string) => (key === 'remote.pluginManager' ? manager : undefined),
+    get: (key: string) => {
+      if (key === 'remote.pluginManager')
+        return manager
+      if (key === 'modules' && hostVersion !== undefined) {
+        return {
+          manifest: {
+            release: { version: hostVersion },
+          },
+        }
+      }
+      return undefined
+    },
   } as never
 }
+
+afterEach(() => { delete (globalThis as { __DSH_BOOT__?: unknown }).__DSH_BOOT__ })
 
 describe('official side-chat install', () => {
   it('passes an argument object to listBundles (the 0.3 Remote gateway rejects zero arguments)', async () => {
     const { manager, calls } = managerWith({ bundles: [] })
-    await ensureOfficialSidechat(contextWith(manager))
+    await ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))
     expect(calls.list).toEqual([{}])
   })
 
-  it('asks for the plugin version of this build’s DSH baseline', () => {
-    expect(dshEngines()).toContain(`>=${OFFICIAL_SIDECHAT_VERSION}`)
-  })
-
-  it('installs a missing plugin with enablement in the same call', async () => {
+  it('installs the exact official side-chat release of the running Host', async () => {
     const { manager, calls } = managerWith({ bundles: [] })
-    await expect(ensureOfficialSidechat(contextWith(manager))).resolves.toEqual({ kind: 'reload-required' })
-    expect(calls.install[0]?.spec).toBe(`${PLUGIN}@${OFFICIAL_SIDECHAT_VERSION}`)
-    expect(calls.install[0]?.options).toEqual({ enabled: true })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({ kind: 'reload-required' })
+    expect(calls.install).toEqual([
+      {
+        spec: `${PLUGIN}@0.3.0-rc.2`,
+        options: {
+          enabled: true,
+          expected: { name: PLUGIN, version: '0.3.0-rc.2' },
+        },
+      },
+    ])
     expect(calls.enable).toEqual([])
   })
 
-  it('only enables a plugin that is installed but disabled', async () => {
-    const { manager, calls } = managerWith({ bundles: [{ name: PLUGIN, enabled: false, installed: true }] })
+  it('reads the Host release from the boot graph when the module service is absent', async () => {
+    ;(globalThis as { __DSH_BOOT__?: unknown }).__DSH_BOOT__ = {
+      release: { version: '0.3.0-rc.3' },
+    }
+    const { manager, calls } = managerWith({ bundles: [] })
     await expect(ensureOfficialSidechat(contextWith(manager))).resolves.toEqual({ kind: 'reload-required' })
+    expect(calls.install.map(call => call.spec)).toEqual([`${PLUGIN}@0.3.0-rc.3`])
+  })
+
+  it('prefers a host-pinned installTarget for the same release when the catalog offers one', async () => {
+    const target = { spec: `link:C:/dsh/packages/sidechat`, version: '0.3.0-rc.2' }
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: false,
+          installed: false,
+          installTarget: target,
+        },
+      ],
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({ kind: 'reload-required' })
+    expect(calls.install).toEqual([
+      {
+        spec: target.spec,
+        options: {
+          enabled: true,
+          expected: { name: PLUGIN, version: '0.3.0-rc.2' },
+        },
+      },
+    ])
+  })
+
+  it('tries the next tag when the exact release is rejected, still pinned to the Host release', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [],
+      install: spec => spec.endsWith('@next')
+        ? { ok: true, application: 'applied' }
+        : { ok: true, application: 'failed', code: 'incompatible-version' },
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({ kind: 'reload-required' })
+    expect(calls.install.map(call => call.spec)).toEqual([`${PLUGIN}@0.3.0-rc.2`, `${PLUGIN}@next`])
+    expect(calls.install.every(call => call.options?.expected?.version === '0.3.0-rc.2')).toBe(true)
+  })
+
+  it('fails explicitly and never falls back to latest or alpha when no candidate is compatible', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [],
+      install: { ok: true, application: 'failed', code: 'incompatible-version' },
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({
+      kind: 'failed',
+      message: 'incompatible-version',
+    })
+    expect(calls.install.map(call => call.spec)).toEqual([`${PLUGIN}@0.3.0-rc.2`, `${PLUGIN}@next`])
+    for (const forbidden of [
+      PLUGIN,
+      `${PLUGIN}@latest`,
+      `${PLUGIN}@alpha`,
+      `${PLUGIN}@0.3.0-rc.1`,
+    ]) {
+      expect(calls.install.some(call => call.spec === forbidden)).toBe(false)
+    }
+  })
+
+  it('reports an explicit failure without installing when the running Host version is unknown', async () => {
+    const { manager, calls } = managerWith({ bundles: [] })
+    await expect(ensureOfficialSidechat(contextWith(manager))).resolves.toEqual({
+      kind: 'failed',
+      message: 'host-version-unavailable',
+    })
+    expect(calls.install).toEqual([])
+  })
+
+  it('refuses to enable or report ready for an installed version that does not match the Host', async () => {
+    for (const enabled of [true, false]) {
+      const { manager, calls } = managerWith({
+        bundles: [
+          {
+            name: PLUGIN,
+            enabled,
+            installed: true,
+            version: '0.2.3-alpha.3',
+          },
+        ],
+      })
+      await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({
+        kind: 'failed',
+        message: 'incompatible-installed-version',
+      })
+      expect(calls.enable).toEqual([])
+      expect(calls.install).toEqual([])
+    }
+  })
+
+  it('only enables a matching plugin that is installed but disabled', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: false,
+          installed: true,
+          version: '0.3.0-rc.2',
+        },
+      ],
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({ kind: 'reload-required' })
     expect(calls.enable).toEqual([PLUGIN])
     expect(calls.install).toEqual([])
   })
 
   it('reports an already-ready plugin without writing anything', async () => {
-    const { manager, calls } = managerWith({ bundles: [{ name: PLUGIN, enabled: true, installed: true }] })
-    await expect(ensureOfficialSidechat(contextWith(manager))).resolves.toEqual({ kind: 'ready' })
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.3.0-rc.2',
+        },
+      ],
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({ kind: 'ready' })
     expect(calls.install).toEqual([])
     expect(calls.enable).toEqual([])
   })
 
   it('passes a restart-required change through instead of claiming ready', async () => {
-    const { manager } = managerWith({ bundles: [], install: { ok: true, application: 'restart-required' } })
-    await expect(ensureOfficialSidechat(contextWith(manager))).resolves.toEqual({ kind: 'restart-required' })
+    const { manager } = managerWith({
+      bundles: [],
+      install: { ok: true, application: 'restart-required' },
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({ kind: 'restart-required' })
   })
 
   it('reports a refused installation with its code', async () => {
-    const { manager } = managerWith({ bundles: [], install: { ok: false, code: 'network' } })
-    await expect(ensureOfficialSidechat(contextWith(manager))).resolves.toEqual({ kind: 'failed', message: 'network' })
+    const { manager, calls } = managerWith({
+      bundles: [],
+      install: { ok: false, code: 'network' },
+    })
+    await expect(ensureOfficialSidechat(contextWith(manager, '0.3.0-rc.2'))).resolves.toEqual({
+      kind: 'failed',
+      message: 'network',
+    })
+    expect(calls.install).toHaveLength(2)
   })
 
   it('reports a missing plugin-manager service instead of throwing', async () => {

@@ -53,8 +53,10 @@ interface StoredDraft {
   text: string
   /** Write time; the FIFO order for eviction. */
   savedAt: number
-  /** The file's mtime the draft was typed against (the editor's save baseline).
-   *  Absent when the editor had none, and on entries from before this field. */
+  /**
+   * The file's mtime the draft was typed against (the editor's save baseline).
+   *  Absent when the editor had none, and on entries from before this field.
+   */
   baseMtimeMs?: number
 }
 
@@ -82,8 +84,11 @@ function keyOf(sessionId: string, path: string): string {
 /** localStorage, when this runtime has it (specs, SSR). */
 function storage(): Storage | undefined {
   try {
-    return typeof localStorage === 'undefined' ? undefined : localStorage
-  } catch {
+    return typeof localStorage === 'undefined'
+      ? undefined
+      : localStorage
+  }
+  catch {
     return undefined
   }
 }
@@ -92,24 +97,31 @@ function storage(): Storage | undefined {
 function readStored(key: string): StoredDraft | undefined {
   const store = storage()
   const raw = store?.getItem(STORAGE_PREFIX + key)
-  if (raw === undefined || raw === null) return undefined
+  if (raw === undefined || raw === null)
+    return undefined
   try {
     const parsed: unknown = JSON.parse(raw)
-    if (typeof parsed !== 'object' || parsed === null) return undefined
-    const { text, savedAt, baseMtimeMs } = parsed as { text?: unknown; savedAt?: unknown; baseMtimeMs?: unknown }
-    if (typeof text !== 'string' || typeof savedAt !== 'number') return undefined
-    return typeof baseMtimeMs === 'number' ? { text, savedAt, baseMtimeMs } : { text, savedAt }
-  } catch {
+    if (typeof parsed !== 'object' || parsed === null)
+      return undefined
+    const { text, savedAt, baseMtimeMs } = parsed as { text?: unknown, savedAt?: unknown, baseMtimeMs?: unknown }
+    if (typeof text !== 'string' || typeof savedAt !== 'number')
+      return undefined
+    return typeof baseMtimeMs === 'number'
+      ? { text, savedAt, baseMtimeMs }
+      : { text, savedAt }
+  }
+  catch {
     return undefined
   }
 }
 
 /** Every stored key with its timestamp, oldest first. */
-function storedDrafts(store: Storage): Array<{ key: string; savedAt: number; chars: number }> {
-  const entries: Array<{ key: string; savedAt: number; chars: number }> = []
+function storedDrafts(store: Storage): Array<{ key: string, savedAt: number, chars: number }> {
+  const entries: Array<{ key: string, savedAt: number, chars: number }> = []
   for (let index = 0; index < store.length; index += 1) {
     const key = store.key(index)
-    if (key === null || !key.startsWith(STORAGE_PREFIX)) continue
+    if (key === null || !key.startsWith(STORAGE_PREFIX))
+      continue
     const bare = key.slice(STORAGE_PREFIX.length)
     const entry = readStored(bare)
     entries.push({ key, savedAt: entry?.savedAt ?? 0, chars: entry?.text.length ?? 0 })
@@ -123,7 +135,8 @@ function evict(store: Storage): void {
   let chars = entries.reduce((sum, entry) => sum + entry.chars, 0)
   while (entries.length > 0 && (entries.length > DRAFT_BACKUP_LIMIT || chars > DRAFT_BACKUP_TOTAL_CHARS)) {
     const oldest = entries.shift()
-    if (oldest === undefined) break
+    if (oldest === undefined)
+      break
     store.removeItem(oldest.key)
     chars -= oldest.chars
   }
@@ -132,22 +145,31 @@ function evict(store: Storage): void {
 /** Persist one draft, dropping older ones when storage is full. */
 function writeDraft(key: string, text: string, baseMtimeMs: number | undefined): void {
   const store = storage()
-  if (store === undefined) return
-  if (text.length === 0 || text.length > DRAFT_BACKUP_CHARS) return
+  if (store === undefined)
+    return
+  if (text.length === 0 || text.length > DRAFT_BACKUP_CHARS)
+    return
   const previous = readStored(key)
   // An unchanged draft keeps its original timestamp (and therefore its place
   // in the FIFO order), so a restore that is re-persisted does not look new.
-  if (previous?.text === text) return
-  const payload = JSON.stringify({ text, savedAt: Date.now(), baseMtimeMs } satisfies StoredDraft)
+  if (previous?.text === text)
+    return
+  const payload = JSON.stringify({
+    text,
+    savedAt: Date.now(),
+    baseMtimeMs,
+  } satisfies StoredDraft)
   try {
     store.setItem(STORAGE_PREFIX + key, payload)
-  } catch {
+  }
+  catch {
     // Quota exceeded: make room by dropping every older draft, then retry once.
     const older = storedDrafts(store).filter(entry => entry.key !== STORAGE_PREFIX + key)
     for (const entry of older) store.removeItem(entry.key)
     try {
       store.setItem(STORAGE_PREFIX + key, payload)
-    } catch {
+    }
+    catch {
       return
     }
   }
@@ -165,7 +187,8 @@ export function flushDraftBackups(): void {
   for (const key of keys) {
     const source = sources.get(key)
     const text = source?.read()
-    if (text !== null && text !== undefined) writeDraft(key, text, source?.readBase?.() ?? undefined)
+    if (text !== null && text !== undefined)
+      writeDraft(key, text, source?.readBase?.() ?? undefined)
   }
 }
 
@@ -191,10 +214,12 @@ export function registerDraftSource(
   sources.set(key, source)
   if (sources.size > SOURCE_LIMIT) {
     const oldest = sources.keys().next().value
-    if (oldest !== undefined && oldest !== key) sources.delete(oldest)
+    if (oldest !== undefined && oldest !== key)
+      sources.delete(oldest)
   }
   return () => {
-    if (sources.get(key) === source) sources.delete(key)
+    if (sources.get(key) === source)
+      sources.delete(key)
   }
 }
 
@@ -206,20 +231,24 @@ export function registerDraftSource(
  */
 export function scheduleDraftBackup(sessionId: string, path: string): void {
   const key = keyOf(sessionId, path)
-  if (!sources.has(key)) return
+  if (!sources.has(key))
+    return
   pending.add(key)
-  if (timer !== null) return
+  if (timer !== null)
+    return
   timer = setTimeout(() => {
     timer = null
     flushDraftBackups()
   }, DRAFT_BACKUP_THROTTLE_MS)
 }
 
-/** Whether two spellings are the SAME document — byte-equal, or equal once
+/**
+ * Whether two spellings are the SAME document — byte-equal, or equal once
  *  line endings are normalized CRLF/CR → LF. Line endings are not content:
  *  CodeMirror keeps every document with `\n` endings whatever the file used,
  *  so the live document of a freshly opened CRLF file differs from the bytes
- *  it was loaded from by line endings alone. */
+ *  it was loaded from by line endings alone.
+ */
 export function sameDocument(a: string, b: string): boolean {
   return a === b || a.replace(/\r\n?/g, '\n') === b.replace(/\r\n?/g, '\n')
 }
@@ -235,7 +264,8 @@ export function sameDocument(a: string, b: string): boolean {
  */
 export function readDraftBackup(sessionId: string, path: string, content: string): string | null {
   const entry = readStored(keyOf(sessionId, path))
-  if (entry === undefined) return null
+  if (entry === undefined)
+    return null
   if (sameDocument(entry.text, content)) {
     clearDraftBackup(sessionId, path)
     return null

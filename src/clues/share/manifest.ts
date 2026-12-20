@@ -1,3 +1,4 @@
+import type { ClueErrorCategory, CluePortableRef, JsonValue, Locator, SourceTransport } from '../types.ts'
 /**
  * The `.cluepack` manifest (formatVersion 2): the single metadata document at
  * the archive root.
@@ -28,8 +29,7 @@
  *   (plugin/source/name/transport) and clues carry a credential-free portable
  *   locator or an explicit not-portable reason.
  */
-import { CLUE_ERROR_CATEGORIES, ClueError, type ClueErrorCategory, type CluePortableRef, type JsonValue, type Locator } from '../types.ts'
-import type { SourceTransport } from '../types.ts'
+import { CLUE_ERROR_CATEGORIES, ClueError } from '../types.ts'
 import { assertZipEntryName } from './zip.ts'
 
 /** The only manifest format identifier this plugin accepts. */
@@ -218,13 +218,15 @@ function invalid(message: string): never {
 
 /** One required non-empty string. */
 function requireString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim() === '') invalid(`${path} must be a non-empty string`)
+  if (typeof value !== 'string' || value.trim() === '')
+    invalid(`${path} must be a non-empty string`)
   return value
 }
 
 /** One optional non-empty string (absent stays absent). */
 function optionalString(value: unknown, path: string): string | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   return requireString(value, path)
 }
 
@@ -234,14 +236,30 @@ const ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1
 /** Days in one proleptic Gregorian month (no Date year-0 remapping). */
 function daysInMonth(year: number, month: number): number {
   if (month === 2) {
-    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28
+    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+      ? 29
+      : 28
   }
-  return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]!
+  return [
+    31,
+    28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1]!
 }
 
 /** One strict ISO-8601 timestamp (not merely something Date.parse accepts). */
 function requireTimestamp(value: unknown, path: string): string {
-  if (typeof value !== 'string') invalid(`${path} must be an ISO timestamp`)
+  if (typeof value !== 'string')
+    invalid(`${path} must be an ISO timestamp`)
   const match = ISO_TIMESTAMP.exec(value)
   if (match === null || Number.isNaN(Date.parse(value))) {
     invalid(`${path} must be an ISO timestamp`)
@@ -287,18 +305,23 @@ function assertJsonValue(
   seen = new Set<object>(),
   depth = 0,
 ): asserts value is JsonValue {
-  if (depth > MAX_LOCATOR_DEPTH) invalid(`${path} is nested too deeply (limit ${MAX_LOCATOR_DEPTH})`)
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return
+  if (depth > MAX_LOCATOR_DEPTH)
+    invalid(`${path} is nested too deeply (limit ${MAX_LOCATOR_DEPTH})`)
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) invalid(`${path} must be a finite JSON number`)
+    if (!Number.isFinite(value))
+      invalid(`${path} must be a finite JSON number`)
     return
   }
   if (typeof value === 'object') {
-    if (seen.has(value)) invalid(`${path} must not contain cycles`)
+    if (seen.has(value))
+      invalid(`${path} must not contain cycles`)
     seen.add(value)
     if (Array.isArray(value)) {
       value.forEach((item, index) => assertJsonValue(item, `${path}[${index}]`, seen, depth + 1))
-    } else {
+    }
+    else {
       for (const [key, item] of Object.entries(value)) assertJsonValue(item, `${path}.${key}`, seen, depth + 1)
     }
     seen.delete(value)
@@ -314,21 +337,31 @@ function assertJsonValue(
  * @param path - field path for the error message.
  */
 export function assertLocatorValue(value: unknown, path: string): Locator {
-  if (!isRecord(value)) invalid(`${path} must be a JSON object`)
+  if (!isRecord(value))
+    invalid(`${path} must be a JSON object`)
   assertJsonValue(value, path)
   return value as Locator
 }
 
 /** Validate one portable reference (the only address a clue carries). */
 function parsePortable(value: unknown, path: string): CluePortableRef {
-  if (!isRecord(value)) invalid(`${path} must be an object`)
-  if (typeof value.portable !== 'boolean') invalid(`${path}.portable must be a boolean`)
+  if (!isRecord(value))
+    invalid(`${path} must be an object`)
+  if (typeof value.portable !== 'boolean')
+    invalid(`${path}.portable must be a boolean`)
   const reason = optionalString(value.reason, `${path}.reason`)
   if (value.locator === undefined) {
-    if (value.portable) invalid(`${path} needs a locator when portable is true`)
-    return { portable: value.portable, ...(reason === undefined ? {} : { reason }) }
+    if (value.portable)
+      invalid(`${path} needs a locator when portable is true`)
+    return {
+      portable: value.portable,
+      ...(reason === undefined
+        ? {}
+        : { reason }),
+    }
   }
-  if (!isRecord(value.locator)) invalid(`${path}.locator must be a JSON object`)
+  if (!isRecord(value.locator))
+    invalid(`${path}.locator must be a JSON object`)
   assertJsonValue(value.locator, `${path}.locator`)
   if (value.portable && Object.keys(value.locator).length === 0) {
     invalid(`${path}.locator must not be empty when portable is true`)
@@ -337,13 +370,16 @@ function parsePortable(value: unknown, path: string): CluePortableRef {
   return {
     portable: value.portable,
     locator,
-    ...(reason === undefined ? {} : { reason }),
+    ...(reason === undefined
+      ? {}
+      : { reason }),
   }
 }
 
 /** Validate one extra snapshot asset descriptor. */
 function parseSnapshotAsset(value: unknown, path: string): CluepackSnapshotAsset {
-  if (!isRecord(value)) invalid(`${path} must be an object`)
+  if (!isRecord(value))
+    invalid(`${path} must be an object`)
   const assetPath = requireString(value.path, `${path}.path`)
   if (assetPath === CLUEPACK_CONTENT_PREFIX || !assetPath.startsWith(CLUEPACK_CONTENT_PREFIX)) {
     invalid(`${path}.path must be a file under ${CLUEPACK_CONTENT_PREFIX}`)
@@ -357,7 +393,13 @@ function parseSnapshotAsset(value: unknown, path: string): CluepackSnapshotAsset
   if (typeof value.sha256 !== 'string' || !SHA256.test(value.sha256)) {
     invalid(`${path}.sha256 must be 64 lowercase hex characters`)
   }
-  return { path: assetPath, kind: value.kind, mediaType, bytes, sha256: value.sha256 }
+  return {
+    path: assetPath,
+    kind: value.kind,
+    mediaType,
+    bytes,
+    sha256: value.sha256,
+  }
 }
 
 /** Whether one integer is a manifest version this plugin understands. */
@@ -367,12 +409,14 @@ function isCluepackFormatVersion(value: unknown): value is CluepackFormatVersion
 
 /** Validate one v2 discussion payload descriptor (same path/size/hash rules). */
 function parseSnapshotDiscussion(value: unknown, path: string): CluepackSnapshotDiscussion {
-  if (!isRecord(value)) invalid(`${path} must be an object`)
+  if (!isRecord(value))
+    invalid(`${path} must be an object`)
   const discussionPath = requireString(value.path, `${path}.path`)
   if (discussionPath === CLUEPACK_CONTENT_PREFIX || !discussionPath.startsWith(CLUEPACK_CONTENT_PREFIX)) {
     invalid(`${path}.path must be a file under ${CLUEPACK_CONTENT_PREFIX}`)
   }
-  if (discussionPath.endsWith('/')) invalid(`${path}.path must name a file, not a directory`)
+  if (discussionPath.endsWith('/'))
+    invalid(`${path}.path must name a file, not a directory`)
   // Reuse the ZIP name policy: no `..`, absolute paths, backslashes, NULs.
   assertZipEntryName(discussionPath)
   const bytes = requireByteCount(value.bytes, `${path}.bytes`)
@@ -384,7 +428,8 @@ function parseSnapshotDiscussion(value: unknown, path: string): CluepackSnapshot
 
 /** Validate one snapshot descriptor (path safety + integrity fields). */
 function parseSnapshot(value: unknown, path: string, formatVersion: CluepackFormatVersion): CluepackSnapshot {
-  if (!isRecord(value)) invalid(`${path} must be an object`)
+  if (!isRecord(value))
+    invalid(`${path} must be an object`)
   const snapshotPath = requireString(value.path, `${path}.path`)
   if (snapshotPath === CLUEPACK_CONTENT_PREFIX || !snapshotPath.startsWith(CLUEPACK_CONTENT_PREFIX)) {
     invalid(`${path}.path must be a file under ${CLUEPACK_CONTENT_PREFIX}`)
@@ -404,15 +449,18 @@ function parseSnapshot(value: unknown, path: string, formatVersion: CluepackForm
   const sourceVersion = optionalString(value.sourceVersion, `${path}.sourceVersion`)
   let assets: CluepackSnapshotAsset[] | undefined
   if (value.assets !== undefined) {
-    if (!Array.isArray(value.assets)) invalid(`${path}.assets must be an array`)
+    if (!Array.isArray(value.assets))
+      invalid(`${path}.assets must be an array`)
     const seen = new Set<string>()
     assets = value.assets.map((asset, index) => {
       const parsed = parseSnapshotAsset(asset, `${path}.assets[${index}]`)
-      if (seen.has(parsed.path)) invalid(`duplicate snapshot asset path "${parsed.path}"`)
+      if (seen.has(parsed.path))
+        invalid(`duplicate snapshot asset path "${parsed.path}"`)
       seen.add(parsed.path)
       return parsed
     })
-    if (assets.length === 0) assets = undefined
+    if (assets.length === 0)
+      assets = undefined
   }
   // A v1 reader ignores unknown extension fields, so a discussion descriptor in
   // a v1 archive is not part of that version's contract and is dropped rather
@@ -428,15 +476,22 @@ function parseSnapshot(value: unknown, path: string, formatVersion: CluepackForm
     bytes,
     sha256: value.sha256,
     fetchedAt,
-    ...(sourceVersion === undefined ? {} : { sourceVersion }),
-    ...(assets === undefined ? {} : { assets }),
-    ...(discussion === undefined ? {} : { discussion }),
+    ...(sourceVersion === undefined
+      ? {}
+      : { sourceVersion }),
+    ...(assets === undefined
+      ? {}
+      : { assets }),
+    ...(discussion === undefined
+      ? {}
+      : { discussion }),
   }
 }
 
 /** Validate one source record. */
 function parseSource(value: unknown, path: string): CluepackSource {
-  if (!isRecord(value)) invalid(`${path} must be an object`)
+  if (!isRecord(value))
+    invalid(`${path} must be an object`)
   const key = requireString(value.key, `${path}.key`)
   const sourceId = requireString(value.sourceId, `${path}.sourceId`)
   const pluginId = optionalString(value.pluginId, `${path}.pluginId`)
@@ -446,13 +501,15 @@ function parseSource(value: unknown, path: string): CluepackSource {
   }
   let typeIds: string[] | undefined
   if (value.typeIds !== undefined) {
-    if (!Array.isArray(value.typeIds)) invalid(`${path}.typeIds must be an array of strings`)
+    if (!Array.isArray(value.typeIds))
+      invalid(`${path}.typeIds must be an array of strings`)
     const seen = new Set<string>()
     typeIds = value.typeIds.map((typeId, index) => {
       if (typeof typeId !== 'string' || typeId.trim() === '') {
         invalid(`${path}.typeIds[${index}] must be a non-empty string`)
       }
-      if (seen.has(typeId)) invalid(`duplicate type id "${typeId}" in ${path}`)
+      if (seen.has(typeId))
+        invalid(`duplicate type id "${typeId}" in ${path}`)
       seen.add(typeId)
       return typeId
     })
@@ -460,10 +517,18 @@ function parseSource(value: unknown, path: string): CluepackSource {
   return {
     key,
     sourceId,
-    ...(pluginId === undefined ? {} : { pluginId }),
-    ...(name === undefined ? {} : { name }),
-    ...(value.transport === undefined ? {} : { transport: value.transport as SourceTransport }),
-    ...(typeIds === undefined ? {} : { typeIds }),
+    ...(pluginId === undefined
+      ? {}
+      : { pluginId }),
+    ...(name === undefined
+      ? {}
+      : { name }),
+    ...(value.transport === undefined
+      ? {}
+      : { transport: value.transport as SourceTransport }),
+    ...(typeIds === undefined
+      ? {}
+      : { typeIds }),
   }
 }
 
@@ -473,8 +538,10 @@ function parseSource(value: unknown, path: string): CluepackSource {
  * @param value - parsed JSON of `manifest.json` (untrusted).
  */
 export function parseCluepackManifest(value: unknown): CluepackManifest {
-  if (!isRecord(value)) invalid('the cluepack manifest must be a JSON object')
-  if (!Number.isInteger(value.formatVersion)) invalid('manifest formatVersion must be an integer')
+  if (!isRecord(value))
+    invalid('the cluepack manifest must be a JSON object')
+  if (!Number.isInteger(value.formatVersion))
+    invalid('manifest formatVersion must be an integer')
   if (!isCluepackFormatVersion(value.formatVersion)) {
     throw new ClueError(
       'unsupported',
@@ -488,22 +555,26 @@ export function parseCluepackManifest(value: unknown): CluepackManifest {
     invalid(`this file is not a ${CLUEPACK_FORMAT} manifest`)
   }
   const exportedAt = requireTimestamp(value.exportedAt, 'manifest exportedAt')
-  if (!MODES.has(value.mode as string)) invalid('manifest mode must be "references" or "snapshot"')
+  if (!MODES.has(value.mode as string))
+    invalid('manifest mode must be "references" or "snapshot"')
   const mode = value.mode as CluepackMode
 
-  if (!Array.isArray(value.sources)) invalid('manifest sources must be an array')
+  if (!Array.isArray(value.sources))
+    invalid('manifest sources must be an array')
   if (value.sources.length > MAX_MANIFEST_SOURCES) {
     invalid(`manifest sources exceed the limit (${value.sources.length}; limit ${MAX_MANIFEST_SOURCES})`)
   }
   const sourceKeys = new Set<string>()
   const sources = value.sources.map((entry, index) => {
     const source = parseSource(entry, `sources[${index}]`)
-    if (sourceKeys.has(source.key)) invalid(`duplicate source key "${source.key}"`)
+    if (sourceKeys.has(source.key))
+      invalid(`duplicate source key "${source.key}"`)
     sourceKeys.add(source.key)
     return source
   })
 
-  if (!Array.isArray(value.clues)) invalid('manifest clues must be an array')
+  if (!Array.isArray(value.clues))
+    invalid('manifest clues must be an array')
   if (value.clues.length > MAX_MANIFEST_CLUES) {
     invalid(`manifest clues exceed the limit (${value.clues.length}; limit ${MAX_MANIFEST_CLUES})`)
   }
@@ -511,12 +582,15 @@ export function parseCluepackManifest(value: unknown): CluepackManifest {
   const snapshotPaths = new Set<string>()
   const clues = value.clues.map((entry, index) => {
     const path = `clues[${index}]`
-    if (!isRecord(entry)) invalid(`${path} must be an object`)
+    if (!isRecord(entry))
+      invalid(`${path} must be an object`)
     const key = requireString(entry.key, `${path}.key`)
-    if (clueKeys.has(key)) invalid(`duplicate clue key "${key}"`)
+    if (clueKeys.has(key))
+      invalid(`duplicate clue key "${key}"`)
     clueKeys.add(key)
     const sourceKey = requireString(entry.sourceKey, `${path}.sourceKey`)
-    if (!sourceKeys.has(sourceKey)) invalid(`${path}.sourceKey "${sourceKey}" is an unknown source`)
+    if (!sourceKeys.has(sourceKey))
+      invalid(`${path}.sourceKey "${sourceKey}" is an unknown source`)
     const typeId = requireString(entry.typeId, `${path}.typeId`)
     const title = requireString(entry.title, `${path}.title`)
     const portable = parsePortable(entry.portable, `${path}.portable`)
@@ -527,14 +601,26 @@ export function parseCluepackManifest(value: unknown): CluepackManifest {
       const paths = [
         snapshot.path,
         ...(snapshot.assets ?? []).map(asset => asset.path),
-        ...(snapshot.discussion === undefined ? [] : [snapshot.discussion.path]),
+        ...(snapshot.discussion === undefined
+          ? []
+          : [snapshot.discussion.path]),
       ]
       for (const snapshotPath of paths) {
-        if (snapshotPaths.has(snapshotPath)) invalid(`duplicate snapshot path "${snapshotPath}"`)
+        if (snapshotPaths.has(snapshotPath))
+          invalid(`duplicate snapshot path "${snapshotPath}"`)
         snapshotPaths.add(snapshotPath)
       }
     }
-    return { key, sourceKey, typeId, title, portable, ...(snapshot === undefined ? {} : { snapshot }) }
+    return {
+      key,
+      sourceKey,
+      typeId,
+      title,
+      portable,
+      ...(snapshot === undefined
+        ? {}
+        : { snapshot }),
+    }
   })
 
   // A references-mode pack promises it carries no bodies. Accepting a
@@ -544,46 +630,58 @@ export function parseCluepackManifest(value: unknown): CluepackManifest {
     invalid('a references-mode cluepack must not carry snapshots')
   }
 
-  if (!Array.isArray(value.packs)) invalid('manifest packs must be an array')
+  if (!Array.isArray(value.packs))
+    invalid('manifest packs must be an array')
   if (value.packs.length > MAX_MANIFEST_PACKS) {
     invalid(`manifest packs exceed the limit (${value.packs.length}; limit ${MAX_MANIFEST_PACKS})`)
   }
   const packKeys = new Set<string>()
   const packs = value.packs.map((entry, index) => {
     const path = `packs[${index}]`
-    if (!isRecord(entry)) invalid(`${path} must be an object`)
+    if (!isRecord(entry))
+      invalid(`${path} must be an object`)
     const key = requireString(entry.key, `${path}.key`)
-    if (packKeys.has(key)) invalid(`duplicate pack key "${key}"`)
+    if (packKeys.has(key))
+      invalid(`duplicate pack key "${key}"`)
     packKeys.add(key)
     const name = requireString(entry.name, `${path}.name`)
-    if (!Array.isArray(entry.members)) invalid(`${path}.members must be an array`)
+    if (!Array.isArray(entry.members))
+      invalid(`${path}.members must be an array`)
     const seen = new Set<string>()
     const members = entry.members.map((member, memberIndex) => {
       if (typeof member !== 'string' || member.trim() === '') {
         invalid(`${path}.members[${memberIndex}] must be a non-empty clue key`)
       }
-      if (!clueKeys.has(member)) invalid(`${path}.members[${memberIndex}] "${member}" is an unknown clue`)
-      if (seen.has(member)) invalid(`duplicate pack member "${member}" in ${path}`)
+      if (!clueKeys.has(member))
+        invalid(`${path}.members[${memberIndex}] "${member}" is an unknown clue`)
+      if (seen.has(member))
+        invalid(`duplicate pack member "${member}" in ${path}`)
       seen.add(member)
       return member
     })
     return { key, name, members }
   })
 
-  if (!Array.isArray(value.issues)) invalid('manifest issues must be an array')
+  if (!Array.isArray(value.issues))
+    invalid('manifest issues must be an array')
   if (value.issues.length > MAX_MANIFEST_ISSUES) {
     invalid(`manifest issues exceed the limit (${value.issues.length}; limit ${MAX_MANIFEST_ISSUES})`)
   }
   const issues = value.issues.map((entry, index) => {
     const path = `issues[${index}]`
-    if (!isRecord(entry)) invalid(`${path} must be an object`)
+    if (!isRecord(entry))
+      invalid(`${path} must be an object`)
     if (entry.target !== 'clue' && entry.target !== 'pack') {
       invalid(`${path}.target must be "clue" or "pack"`)
     }
-    const target: 'clue' | 'pack' = entry.target === 'clue' ? 'clue' : 'pack'
+    const target: 'clue' | 'pack' = entry.target === 'clue'
+      ? 'clue'
+      : 'pack'
     const key = requireString(entry.key, `${path}.key`)
-    if (target === 'clue' && !clueKeys.has(key)) invalid(`${path}.key "${key}" is an unknown clue`)
-    if (target === 'pack' && !packKeys.has(key)) invalid(`${path}.key "${key}" is an unknown pack`)
+    if (target === 'clue' && !clueKeys.has(key))
+      invalid(`${path}.key "${key}" is an unknown clue`)
+    if (target === 'pack' && !packKeys.has(key))
+      invalid(`${path}.key "${key}" is an unknown pack`)
     const reason = requireString(entry.reason, `${path}.reason`)
     if (entry.category !== undefined && !CATEGORIES.has(entry.category as string)) {
       invalid(`${path}.category must be a fixed clue error category`)
@@ -592,7 +690,9 @@ export function parseCluepackManifest(value: unknown): CluepackManifest {
       target,
       key,
       reason,
-      ...(entry.category === undefined ? {} : { category: entry.category as ClueErrorCategory }),
+      ...(entry.category === undefined
+        ? {}
+        : { category: entry.category as ClueErrorCategory }),
     }
   })
 
@@ -616,16 +716,19 @@ export function parseCluepackManifestJson(json: string): CluepackManifest {
   let value: unknown
   try {
     value = JSON.parse(json) as unknown
-  } catch {
+  }
+  catch {
     invalid('the cluepack manifest is not valid JSON')
   }
   try {
     return parseCluepackManifest(value)
-  } catch (error) {
+  }
+  catch (error) {
     // The validator enforces its own depth bound, so a RangeError here can
     // only come from a JSON shape it does not understand (or a future
     // regression). An untrusted archive must get invalid-request, not 500.
-    if (error instanceof RangeError) invalid('the cluepack manifest is nested too deeply')
+    if (error instanceof RangeError)
+      invalid('the cluepack manifest is nested too deeply')
     throw error
   }
 }
@@ -641,7 +744,8 @@ export function parseCluepackManifestBytes(bytes: Uint8Array): CluepackManifest 
   let text: string
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
+  }
+  catch {
     invalid('the cluepack manifest is not valid UTF-8')
   }
   return parseCluepackManifestJson(text)

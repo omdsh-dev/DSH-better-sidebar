@@ -24,35 +24,46 @@
  */
 import type { Context } from '../../shared/context-types.ts'
 import type { NativePathTab } from '../service.ts'
-import { baseName, isWithinWorkspace, relativeTo, resolveSidebarPath } from './paths.ts'
+import type { SidebarStore } from '../shell/state.ts'
 import { confirmDiscardDraft } from '../editor/editor-dirty.ts'
-import { allLeaves, type SidebarStore } from '../shell/state.ts'
+import { allLeaves } from '../shell/state.ts'
+import { baseName, isWithinWorkspace, relativeTo, resolveSidebarPath } from './paths.ts'
 
 /** One open tab that carries a file path, and the space it lives in. */
 interface PathTab {
   /** The rename-marker key ({@link pathTabKey}). */
   key: string
   id: string
-  /** The path in the tab's OWN spelling: what its editor holds, compares and
-   *  marks against. */
+  /**
+   * The path in the tab's OWN spelling: what its editor holds, compares and
+   *  marks against.
+   */
   path: string
-  /** The same path resolved against the session cwd. The tree hands this module
+  /**
+   * The same path resolved against the session cwd. The tree hands this module
    *  ABSOLUTE paths while a tab opened from a chat link carries the address's
-   *  workspace-relative spelling, so every comparison runs here. */
+   *  workspace-relative spelling, so every comparison runs here.
+   */
   absolute: string
-  /** The session this tab's EDITOR reads and writes in — the `scope.sessionId`
+  /**
+   * The session this tab's EDITOR reads and writes in — the `scope.sessionId`
    *  its host registers the unsaved draft under, so it is the one the close
    *  guard has to name. Absent only for a native tab whose address named no
    *  session (the guard then reads conservatively rather than missing the
-   *  record and closing a live draft without asking). */
+   *  record and closing a live draft without asking).
+   */
   scopeSessionId: string | undefined
-  /** The tab's current title — the rename reconciliation retitles a page only
-   *  when this is the file name the tree itself wrote there. */
+  /**
+   * The tab's current title — the rename reconciliation retitles a page only
+   *  when this is the file name the tree itself wrote there.
+   */
   title: string
-  /** The session the tab is WRITTEN through: the native record's seat, or the
+  /**
+   * The session the tab is WRITTEN through: the native record's seat, or the
    *  bottom-workbench row's own session — every row names its session now, so a
    *  background conversation's pages are patched in place instead of resolving
-   *  against whatever session happens to be on screen. */
+   *  against whatever session happens to be on screen.
+   */
   sessionId: string
 }
 
@@ -97,32 +108,47 @@ const retargetedPaths = new Map<string, Retarget[]>()
 /** Announce that `key`'s file moved from `from` to `to`. */
 function markRetargetedPath(key: string, from: string, to: string): void {
   const pending = retargetedPaths.get(key)
-  if (pending === undefined) retargetedPaths.set(key, [{ from, to }])
-  else pending.push({ from, to })
+  if (pending === undefined) {
+    retargetedPaths.set(key, [
+      { from, to },
+    ])
+  }
+  else {
+    pending.push({ from, to })
+  }
 }
 
-/** Whether this exact move is one `key` has not applied yet. Consumes it: a
- *  tab that never sees the move must not swallow a later, unrelated one. */
+/**
+ * Whether this exact move is one `key` has not applied yet. Consumes it: a
+ *  tab that never sees the move must not swallow a later, unrelated one.
+ */
 export function consumeRetargetedPath(key: string, from: string, to: string): boolean {
   const pending = retargetedPaths.get(key)
-  if (pending === undefined) return false
+  if (pending === undefined)
+    return false
   const at = pending.findIndex(entry => entry.from === from && entry.to === to)
-  if (at === -1) return false
+  if (at === -1)
+    return false
   pending.splice(at, 1)
-  if (pending.length === 0) retargetedPaths.delete(key)
+  if (pending.length === 0)
+    retargetedPaths.delete(key)
   return true
 }
 
-/** Forget a key's pending retargets. Called where the announcement can no
+/**
+ * Forget a key's pending retargets. Called where the announcement can no
  *  longer be claimed — the editor unmounted (a fresh mount loads the record's
  *  current path anyway), loaded something else, or its tab is being closed —
- *  so the map cannot grow for the life of the page. */
+ *  so the map cannot grow for the life of the page.
+ */
 export function clearRetargetedPath(key: string): void {
   retargetedPaths.delete(key)
 }
 
-/** Every open tab that carries a file path, from BOTH tab spaces — the bottom
- *  workbench of EVERY cached session, and the native records. */
+/**
+ * Every open tab that carries a file path, from BOTH tab spaces — the bottom
+ *  workbench of EVERY cached session, and the native records.
+ */
 function pathTabsOf(store: SidebarStore, native: readonly NativePathTab[]): PathTab[] {
   const tabs: PathTab[] = []
   // Every session the store has cached, not just the one on screen: a
@@ -138,7 +164,8 @@ function pathTabsOf(store: SidebarStore, native: readonly NativePathTab[]): Path
       for (const tab of leaf.tabs) {
         // A bottom-workbench row carries an absolute path already, and it is the
         // same string the tree hands this module — one spelling, both fields.
-        if (tab.path === undefined) continue
+        if (tab.path === undefined)
+          continue
         tabs.push({
           key: pathTabKey(sessionId, tab.id),
           id: tab.id,
@@ -179,15 +206,19 @@ function pathTabsOf(store: SidebarStore, native: readonly NativePathTab[]): Path
  * containment rule the delete path uses.
  */
 function movedPath(path: string, oldPath: string, newPath: string): string | undefined {
-  if (!isWithinWorkspace(oldPath, path)) return undefined
+  if (!isWithinWorkspace(oldPath, path))
+    return undefined
   // `relativeTo` owns the base→tail projection (separator and letter-case
   // policy), and its `.` doubles as the equality test: a raw string compare
   // missed `E:/a` vs `E:\a` and then spliced a stray `/.` onto the new name.
   const tail = relativeTo(oldPath, path)
-  return tail === '.' ? newPath : `${newPath}/${tail}`
+  return tail === '.'
+    ? newPath
+    : `${newPath}/${tail}`
 }
 
-/** Retarget tabs after `oldPath` became `newPath`.
+/**
+ * Retarget tabs after `oldPath` became `newPath`.
  *
  *  Files and anything under a renamed DIRECTORY are retargeted — the same
  *  subtree rule the delete path uses — in EVERY session the store has cached.
@@ -201,13 +232,16 @@ function movedPath(path: string, oldPath: string, newPath: string): string | und
  *  file with a title of its own (`use-host-feeds` → `openFile(scope, path,
  *  title)`), and a consumer plugin may label a page itself. A directory rename
  *  never retitles a descendant anyway (their basenames do not change), so this
- *  is the same rule seen from the file side. */
+ *  is the same rule seen from the file side.
+ */
 export function retargetPathTabs(ctx: Context, store: SidebarStore, oldPath: string, newPath: string): void {
   const service = ctx.get('betterSidebar')
-  if (service === undefined) return
+  if (service === undefined)
+    return
   for (const tab of pathTabsOf(store, service.nativePathTabs())) {
     const moved = movedPath(tab.absolute, oldPath, newPath)
-    if (moved === undefined) continue
+    if (moved === undefined)
+      continue
     // The announcement has to match what the editor will see: it compares the
     // path it holds (the tab's own spelling) with the one written here.
     markRetargetedPath(tab.key, tab.path, moved)
@@ -216,12 +250,17 @@ export function retargetPathTabs(ctx: Context, store: SidebarStore, oldPath: str
       // Only a DERIVED title follows the new name: `baseName(tab.path)` is the
       // spelling the opener would have written, so a title that differs is one
       // somebody chose.
-      ...(tab.title === baseName(tab.path) ? { title: baseName(moved) } : {}),
+      ...(tab.title === baseName(tab.path)
+        ? {
+            title: baseName(moved),
+          }
+        : {}),
     }, tab.sessionId)
   }
 }
 
-/** Close tabs at or under the removed `target` (a directory takes its whole
+/**
+ * Close tabs at or under the removed `target` (a directory takes its whole
  *  subtree of open files with it). A tab holding an unsaved draft asks first
  *  (the same guard + copy as the sidebar's tab close); declining keeps the
  *  tab — which is the user's call for the bottom workbench, and stays a
@@ -231,15 +270,19 @@ export function retargetPathTabs(ctx: Context, store: SidebarStore, oldPath: str
  *  by `sessionId::tabId`, so a bare id read would look up a same-numbered tab in
  *  some other session (or nothing at all) and close a live draft unprompted.
  *  Every session the store has cached is walked (a background conversation's
- *  page would otherwise come back with its next save). */
+ *  page would otherwise come back with its next save).
+ */
 export function closePathTabs(ctx: Context, store: SidebarStore, target: string, unsavedMessage: string): void {
   const service = ctx.get('betterSidebar')
-  if (service === undefined) return
+  if (service === undefined)
+    return
   for (const tab of pathTabsOf(store, service.nativePathTabs())) {
     // `isWithinWorkspace` is true for the target itself too, so one test covers
     // both "this exact file" and "anything under this directory".
-    if (!isWithinWorkspace(target, tab.absolute)) continue
-    if (!confirmDiscardDraft(tab.id, unsavedMessage, tab.scopeSessionId)) continue
+    if (!isWithinWorkspace(target, tab.absolute))
+      continue
+    if (!confirmDiscardDraft(tab.id, unsavedMessage, tab.scopeSessionId))
+      continue
     // The tab is going away: a move announced for it can never be claimed.
     clearRetargetedPath(tab.key)
     service.closeTab(tab.id, { sessionId: tab.sessionId })

@@ -1,3 +1,7 @@
+import { createElement, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * useSelectionPopup spec — the "add to conversation" popup's global dismissal
  * contract (upstream issue #425 ①). The portaled fixed button must hide on an
@@ -9,14 +13,11 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createElement, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { createRoot } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 import { useSelectionPopup } from '../../src/client/sidechat/selection-popup.ts'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 /** jsdom ships no IntersectionObserver; a controllable stand-in. */
@@ -29,19 +30,22 @@ class FakeIntersectionObserver implements IntersectionObserver {
   constructor(readonly callback: IntersectionObserverCallback) {
     FakeIntersectionObserver.last = this
   }
+
   observe(target: Element): void { this.targets.add(target) }
   unobserve(target: Element): void { this.targets.delete(target) }
   disconnect(): void { this.targets.clear() }
   takeRecords(): IntersectionObserverEntry[] { return [] }
   /** Test hook: report that every observed target is (or is not) intersecting. */
   fire(intersecting: boolean): void {
-    this.callback([{ isIntersecting: intersecting } as IntersectionObserverEntry], this)
+    this.callback([
+      { isIntersecting: intersecting } as IntersectionObserverEntry,
+    ], this)
   }
 }
 
 interface HarnessCtl {
-  show(insert: string): void
-  button(): HTMLButtonElement | null
+  show: (insert: string) => void
+  button: () => HTMLButtonElement | null
 }
 
 let ctl: HarnessCtl
@@ -57,18 +61,17 @@ function Harness(props: { onCommit: (insert: string) => void }) {
     show: (insert: string) => act(() => { surface.show(insert, 100, 100) }),
     button: () => document.querySelector<HTMLButtonElement>('[data-popup]'),
   }
-  return createElement('div', null,
-    createElement('div', { ref: surfaceRef, 'data-surface': true }),
-    surface.popup === null ? null : createPortal(
-      createElement('button', {
-        type: 'button',
-        ref: surface.buttonRef,
-        'data-popup': true,
-        onClick: surface.commit,
-      }, surface.popup.insert),
-      document.body,
-    ),
-  )
+  return createElement('div', null, createElement('div', { 'ref': surfaceRef, 'data-surface': true }), surface.popup === null
+    ? null
+    : createPortal(
+        createElement('button', {
+          'type': 'button',
+          'ref': surface.buttonRef,
+          'data-popup': true,
+          'onClick': surface.commit,
+        }, surface.popup.insert),
+        document.body,
+      ))
 }
 
 let container: HTMLDivElement
@@ -81,7 +84,9 @@ function mount(): void {
   root = createRoot(container)
   commitCalls = []
   act(() => {
-    root.render(createElement(Harness, { onCommit: (insert: string) => { commitCalls.push(insert) } }))
+    root.render(createElement(Harness, {
+      onCommit: (insert: string) => { commitCalls.push(insert) },
+    }))
   })
 }
 
@@ -157,8 +162,10 @@ describe('useSelectionPopup', () => {
     try {
       act(() => { document.dispatchEvent(new Event('visibilitychange')) })
       expect(ctl.button()).toBeNull()
-    } finally {
-      if (prototypeDescriptor !== undefined) Object.defineProperty(document, 'hidden', prototypeDescriptor)
+    }
+    finally {
+      if (prototypeDescriptor !== undefined)
+        Object.defineProperty(document, 'hidden', prototypeDescriptor)
       else delete (document as { hidden?: boolean }).hidden
     }
     unmount()

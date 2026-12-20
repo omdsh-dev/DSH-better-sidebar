@@ -1,3 +1,6 @@
+import type { FileHandle } from 'node:fs/promises'
+import type { SidebarHttpResponse } from '../../shared/context-types.ts'
+import type { ArchivePlan, ArchiveSpawn, ArchiveToolSpec } from './archive-tools.ts'
 /**
  * The `/sidebar/archive` flow: the file tree's "zip and download" action.
  *
@@ -31,22 +34,20 @@
  * sweep, and plugin teardown (which also kills a build still running).
  */
 import { randomUUID } from 'node:crypto'
-import { open, rm, stat, type FileHandle } from 'node:fs/promises'
+import { open, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { SidebarHttpResponse } from '../../shared/context-types.ts'
 import { streamFileToResponse } from '../fs/file-stream.ts'
+import { SidebarError } from '../wire.ts'
 import {
   archiveFileName,
+
   archiveTempName,
+
   planArchive,
   resolveArchiveTool,
   runArchiveTool,
-  type ArchivePlan,
-  type ArchiveSpawn,
-  type ArchiveToolSpec,
 } from './archive-tools.ts'
-import { SidebarError } from '../wire.ts'
 
 /** How many archives one host may build at the same time. */
 export const ARCHIVE_MAX_BUILDING = 4
@@ -69,9 +70,12 @@ const DISPOSE_CLOSE_GRACE_MS = 1_000
 function settlesWithin(promise: Promise<void>, ms: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), ms)
+    timer = setTimeout(resolve, ms, false)
   })
-  return Promise.race([promise.then(() => true), timeout])
+  return Promise.race([
+    promise.then(() => true),
+    timeout,
+  ])
     .finally(() => clearTimeout(timer))
 }
 
@@ -104,9 +108,9 @@ export interface ArchiveStatus {
 }
 
 /** Why a download/status read could not be served. */
-export type ArchiveLookup =
-  | { ok: true; task: ArchiveTask }
-  | { ok: false; reason: 'missing' | 'forbidden' | 'building' | 'expired' | 'error'; message: string }
+export type ArchiveLookup
+  = | { ok: true, task: ArchiveTask }
+    | { ok: false, reason: 'missing' | 'forbidden' | 'building' | 'expired' | 'error', message: string }
 
 /**
  * The `content-disposition` value for one archive download.
@@ -132,13 +136,14 @@ export function contentDispositionOf(name: string): string {
  */
 function asciiFallbackOf(name: string): string {
   const ascii = [...name]
-    .filter(char => {
+    .filter((char) => {
       const code = char.codePointAt(0)!
       return code >= 0x20 && code <= 0x7E && char !== '"' && char !== '\\'
     })
     .join('')
   const stem = ascii.replace(/\.(?:zip|tar\.gz)$/i, '')
-  if (stem === '' || /^\.+$/.test(stem)) return 'download.zip'
+  if (stem === '' || /^\.+$/.test(stem))
+    return 'download.zip'
   return ascii
 }
 
@@ -164,7 +169,7 @@ function asciiFallbackOf(name: string): string {
  */
 export async function respondArchiveDownload(
   tasks: ArchiveTasks,
-  query: { sessionId: string | null; id: string | null },
+  query: { sessionId: string | null, id: string | null },
   res: SidebarHttpResponse,
 ): Promise<void> {
   if (query.sessionId === null || query.id === null || query.id === '') {
@@ -172,10 +177,14 @@ export async function respondArchiveDownload(
   }
   const found = tasks.lookup(query.id, query.sessionId)
   if (!found.ok || found.task.state !== 'ready' || found.task.file === undefined) {
-    if (found.ok) throw new SidebarError('not-found', 'archive is gone', 404)
-    if (found.reason === 'building') throw new SidebarError('bad-request', found.message, 409)
-    if (found.reason === 'forbidden') throw new SidebarError('forbidden', found.message, 403)
-    if (found.reason === 'error') throw new SidebarError('fs-error', found.message, 410)
+    if (found.ok)
+      throw new SidebarError('not-found', 'archive is gone', 404)
+    if (found.reason === 'building')
+      throw new SidebarError('bad-request', found.message, 409)
+    if (found.reason === 'forbidden')
+      throw new SidebarError('forbidden', found.message, 403)
+    if (found.reason === 'error')
+      throw new SidebarError('fs-error', found.message, 410)
     throw new SidebarError('not-found', found.message, 404)
   }
   const { name, file } = found.task
@@ -184,13 +193,16 @@ export async function respondArchiveDownload(
     await streamFileToResponse(file.path, file.size, res, {
       // The extension follows the TOOL, not the client's guess: a host with
       // only `tar` sends a real .tar.gz rather than a mislabelled .zip.
-      'content-type': name.endsWith('.tar.gz') ? 'application/gzip' : 'application/zip',
+      'content-type': name.endsWith('.tar.gz')
+        ? 'application/gzip'
+        : 'application/zip',
       // Never the raw name: a non-latin1 value (中文目录 → 报告.zip) makes Node's
       // writeHead throw and turns the download into a 500.
       'content-disposition': contentDispositionOf(name),
       'cache-control': 'no-cache',
     })
-  } finally {
+  }
+  finally {
     // A download consumes the task: the bytes are not kept for a second fetch
     // (the task table is a queue, not a store).
     tasks.release(id)
@@ -209,22 +221,22 @@ export async function respondArchiveDownload(
  */
 export interface ArchiveTasks {
   /** Start a build; rejects when the tool is missing or the cap is hit. */
-  start(input: { sessionId: string; name: string; paths: readonly string[] }): Promise<{ id: string; name: string; entries: number }>
+  start: (input: { sessionId: string, name: string, paths: readonly string[] }) => Promise<{ id: string, name: string, entries: number }>
   /** Poll one task (a settled task past its TTL reads as missing). */
-  status(id: string, sessionId: string): ArchiveStatus
+  status: (id: string, sessionId: string) => ArchiveStatus
   /** Look one task up for a download; `sessionId` must match the builder's. */
-  lookup(id: string, sessionId: string): ArchiveLookup
+  lookup: (id: string, sessionId: string) => ArchiveLookup
   /** Release a task (called after its bytes were served): deletes the temp file. */
-  release(id: string): void
+  release: (id: string) => void
   /** Number of live tasks (tests / diagnostics). */
-  size(): number
+  size: () => number
   /**
    * Kill every running build, close every in-flight descriptor, then delete
    * every temp file (plugin teardown). Async because Windows refuses to unlink
    * a file while a handle to it is still open: the descriptor must be closed
    * (and the close awaited) before the `rm`.
    */
-  dispose(): Promise<void>
+  dispose: () => Promise<void>
 }
 
 /** Options of {@link createArchiveTasks} (tests inject the spawn + temp dir). */
@@ -232,8 +244,10 @@ export interface ArchiveTaskOptions {
   spawn?: ArchiveSpawn
   /** Directory the temp archives live in (defaults to the OS temp directory). */
   tempDir?: string
-  /** Resolve the archive tool (defaults to the real probe). `spawner` is
-   *  undefined when the table was built without an injected spawn. */
+  /**
+   * Resolve the archive tool (defaults to the real probe). `spawner` is
+   *  undefined when the table was built without an injected spawn.
+   */
   resolveTool?: (spawner: ArchiveSpawn | undefined) => Promise<ArchiveToolSpec | undefined>
 }
 
@@ -245,7 +259,7 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
    * close event before unlinking the file they were writing). The wait is
    * bounded: an unresponsive tool must not block dispose forever.
    */
-  const children = new Map<string, { kill(signal?: NodeJS.Signals): void; closed: Promise<void> }>()
+  const children = new Map<string, { kill: (signal?: NodeJS.Signals) => void, closed: Promise<void> }>()
   /**
    * In-flight output descriptors, by task id (with the temp path they own).
    * The descriptor stays open across the spawn (`stdio[1]` is that fd), so
@@ -255,7 +269,7 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
    * unlink the file while the descriptor is open — teardown must close first,
    * then remove.
    */
-  const handles = new Map<string, { handle: FileHandle; path: string }>()
+  const handles = new Map<string, { handle: FileHandle, path: string }>()
   /** Teardown flag: an `open()` that resolves after dispose closes at once. */
   let disposed = false
   /** One teardown per table: a second `dispose()` awaits the same cleanup. */
@@ -274,9 +288,11 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
   /** Drop settled tasks past their TTL, deleting the temp files they held. */
   const sweep = (now: number): void => {
     for (const [id, task] of tasks) {
-      if (task.state === 'building' || task.expiresAt > now) continue
+      if (task.state === 'building' || task.expiresAt > now)
+        continue
       tasks.delete(id)
-      if (task.file !== undefined) void rm(task.file.path, { force: true }).catch(() => {})
+      if (task.file !== undefined)
+        void rm(task.file.path, { force: true }).catch(() => {})
     }
   }
 
@@ -284,19 +300,27 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
   const lookup = (id: string, sessionId: string): ArchiveLookup => {
     sweep(Date.now())
     const task = tasks.get(id)
-    if (task === undefined) return { ok: false, reason: 'missing', message: 'unknown or expired archive' }
-    if (task.sessionId !== sessionId) return { ok: false, reason: 'forbidden', message: 'archive belongs to another session' }
-    if (task.state === 'building') return { ok: false, reason: 'building', message: 'archive is still being built' }
-    if (task.state === 'error') return { ok: false, reason: 'error', message: task.error ?? 'archive failed' }
+    if (task === undefined)
+      return { ok: false, reason: 'missing', message: 'unknown or expired archive' }
+    if (task.sessionId !== sessionId)
+      return { ok: false, reason: 'forbidden', message: 'archive belongs to another session' }
+    if (task.state === 'building')
+      return { ok: false, reason: 'building', message: 'archive is still being built' }
+    if (task.state === 'error')
+      return { ok: false, reason: 'error', message: task.error ?? 'archive failed' }
     return { ok: true, task }
   }
 
   return {
     async start({ sessionId, name, paths }) {
-      if (disposed) throw new SidebarError('unavailable', 'archive tasks were shut down', 503)
+      if (disposed)
+        throw new SidebarError('unavailable', 'archive tasks were shut down', 503)
       sweep(Date.now())
       let building = 0
-      for (const task of tasks.values()) if (task.state === 'building') building += 1
+      for (const task of tasks.values()) {
+        if (task.state === 'building')
+          building += 1
+      }
       if (building + resolvingArchives >= ARCHIVE_MAX_BUILDING) {
         throw new SidebarError('bad-request', `too many archives are being built (max ${ARCHIVE_MAX_BUILDING})`, 409)
       }
@@ -307,13 +331,15 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
       let spec: ArchiveToolSpec | undefined
       try {
         spec = await resolve(spawner)
-      } finally {
+      }
+      finally {
         resolvingArchives -= 1
       }
       // Teardown may land during the (async) tool probe: after this point no
       // await separates the check from `tasks.set`, so the task cannot be
       // created after dispose cleared the table.
-      if (disposed) throw new SidebarError('unavailable', 'archive tasks were shut down', 503)
+      if (disposed)
+        throw new SidebarError('unavailable', 'archive tasks were shut down', 503)
       if (spec === undefined) {
         // A NEW wire code, and deliberately its own: "this machine has no zip
         // and no tar" is not a failure of the selection, and the client shows
@@ -345,19 +371,24 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
     status(id, sessionId) {
       sweep(Date.now())
       const task = tasks.get(id)
-      if (task === undefined) throw new SidebarError('not-found', 'unknown or expired archive', 404)
-      if (task.sessionId !== sessionId) throw new SidebarError('forbidden', 'archive belongs to another session', 403)
+      if (task === undefined)
+        throw new SidebarError('not-found', 'unknown or expired archive', 404)
+      if (task.sessionId !== sessionId)
+        throw new SidebarError('forbidden', 'archive belongs to another session', 403)
       return {
         state: task.state,
         bytes: task.bytes,
-        ...(task.error === undefined ? {} : { error: task.error }),
+        ...(task.error === undefined
+          ? {}
+          : { error: task.error }),
       }
     },
     lookup,
     release(id) {
       const task = tasks.get(id)
       tasks.delete(id)
-      if (task?.file !== undefined) void rm(task.file.path, { force: true }).catch(() => {})
+      if (task?.file !== undefined)
+        void rm(task.file.path, { force: true }).catch(() => {})
     },
     size() {
       sweep(Date.now())
@@ -366,11 +397,14 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
     dispose() {
       disposing ??= (async () => {
         disposed = true
-        const running = [...children.values()]
+        const running = [
+          ...children.values(),
+        ]
         for (const child of running) {
           try {
             child.kill()
-          } catch {
+          }
+          catch {
             // A child that already exited cannot be killed; nothing to do.
           }
         }
@@ -382,10 +416,12 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
         // ignores the polite kill is escalated to SIGKILL, and one that still
         // never reports close cannot block dispose past the hard cap.
         await Promise.all(running.map(async (child) => {
-          if (await settlesWithin(child.closed, DISPOSE_KILL_GRACE_MS)) return
+          if (await settlesWithin(child.closed, DISPOSE_KILL_GRACE_MS))
+            return
           try {
             child.kill('SIGKILL')
-          } catch {
+          }
+          catch {
             // A child that exited between the timer and the escalation has
             // nothing left to kill.
           }
@@ -403,7 +439,8 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
         handles.clear()
         await Promise.all(closing)
         for (const task of tasks.values()) {
-          if (task.file !== undefined) paths.add(task.file.path)
+          if (task.file !== undefined)
+            paths.add(task.file.path)
         }
         tasks.clear()
         await Promise.all([...paths].map(path => rm(path, { force: true }).catch(() => undefined)))
@@ -427,8 +464,11 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
     spawner: ArchiveSpawn | undefined,
   ): Promise<void> {
     const settle = (error: string | undefined): void => {
-      task.state = error === undefined ? 'ready' : 'error'
-      if (error !== undefined) task.error = error
+      task.state = error === undefined
+        ? 'ready'
+        : 'error'
+      if (error !== undefined)
+        task.error = error
       task.expiresAt = Date.now() + ARCHIVE_TTL_MS
       children.delete(id)
     }
@@ -446,21 +486,26 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
         return
       }
       handles.set(id, { handle, path: tempPath })
-      const result = await runArchiveTool(plan, handle.fd, spawner, child => {
+      const result = await runArchiveTool(plan, handle.fd, spawner, (child) => {
         // `close` (not `exit`) is the event that also means the child is done
         // touching whatever it inherited. Attached synchronously with the
         // spawn, so a very fast child cannot emit it before we listen.
-        const closed = new Promise<void>(resolve => {
+        const closed = new Promise<void>((resolve) => {
           child.once('close', () => resolve())
           child.once('error', () => resolve())
         })
-        children.set(id, { kill: (signal) => { child.kill(signal) }, closed })
+        children.set(id, {
+          kill: (signal) => { child.kill(signal) },
+          closed,
+        })
       })
       await handle.close()
       handles.delete(id)
       handle = undefined
       if (result.code !== 0) {
-        settle(result.stderr === '' ? `${plan.spec.bin} exited with code ${result.code}` : result.stderr)
+        settle(result.stderr === ''
+          ? `${plan.spec.bin} exited with code ${result.code}`
+          : result.stderr)
         await rm(tempPath, { force: true }).catch(() => {})
         return
       }
@@ -472,13 +517,16 @@ export function createArchiveTasks(options: ArchiveTaskOptions = {}): ArchiveTas
       task.bytes = info.size
       task.file = { path: tempPath, size: info.size }
       settle(undefined)
-    } catch (error: unknown) {
+    }
+    catch (error: unknown) {
       // A tool that cannot be started at all, or a disk that refuses the temp
       // file. Either way the task must not stay `building` forever.
       await handle?.close().catch(() => {})
       handles.delete(id)
       task.bytes = await stat(tempPath).then(info => info.size).catch(() => 0)
-      settle(error instanceof Error ? error.message : String(error))
+      settle(error instanceof Error
+        ? error.message
+        : String(error))
       await rm(tempPath, { force: true }).catch(() => {})
     }
   }

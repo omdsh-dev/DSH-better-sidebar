@@ -1,3 +1,9 @@
+import type {
+  ConnectionStatusProjection,
+  DependencyInstallTask,
+  DependencyStatus,
+} from '../../../clues/runtime/types.ts'
+import type { ClueRuntimeApi } from '../runtime-api.ts'
 /**
  * Shared S2 runtime observations across every view of the SAME runtime face.
  *
@@ -24,12 +30,7 @@
  * no probing and no persistence live here.
  */
 import { invalidateClueRequests } from '../request-cache.ts'
-import { clueRuntimeApi, observeClueConnectionStatuses, type ClueRuntimeApi } from '../runtime-api.ts'
-import type {
-  ConnectionStatusProjection,
-  DependencyInstallTask,
-  DependencyStatus,
-} from '../../../clues/runtime/types.ts'
+import { clueRuntimeApi, observeClueConnectionStatuses } from '../runtime-api.ts'
 
 /** What kind of observation changed. */
 export type ClueRuntimeObservationKind = 'statuses' | 'tasks'
@@ -49,7 +50,8 @@ const buses = new WeakMap<ClueRuntimeApi, Set<Listener>>()
 /** The per-runtime listener set (created on first use). */
 function busOf(runtime: ClueRuntimeApi): Set<Listener> {
   const existing = buses.get(runtime)
-  if (existing !== undefined) return existing
+  if (existing !== undefined)
+    return existing
   const created = new Set<Listener>()
   buses.set(runtime, created)
   return created
@@ -57,10 +59,13 @@ function busOf(runtime: ClueRuntimeApi): Set<Listener> {
 
 /** Fan one observation out; a throwing subscriber never blocks the others. */
 function notify(runtime: ClueRuntimeApi, observation: ClueRuntimeObservation): void {
-  for (const listener of [...busOf(runtime)]) {
+  for (const listener of [
+    ...busOf(runtime),
+  ]) {
     try {
       listener(observation)
-    } catch {
+    }
+    catch {
       // One broken view must not stop the other views from receiving it.
     }
   }
@@ -77,7 +82,8 @@ export function publishClueStatuses(
   dependencies: readonly DependencyStatus[],
   connections: readonly ConnectionStatusProjection[] = [],
 ): void {
-  if (dependencies.length === 0 && connections.length === 0) return
+  if (dependencies.length === 0 && connections.length === 0)
+    return
   // A bus publication can carry the first observed account/capability change;
   // the same runtime API hook keeps business bodies from outliving it.
   if (runtime === clueRuntimeApi && connections.length > 0) {

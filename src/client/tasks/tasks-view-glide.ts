@@ -50,7 +50,8 @@ export interface FitInput {
  */
 export function fitTransform(input: FitInput): ViewTransform | undefined {
   const { containerW, containerH } = input
-  if (containerW === 0 || containerH === 0) return undefined
+  if (containerW === 0 || containerH === 0)
+    return undefined
   const contentW = Math.max(input.minContentW, input.layoutW - input.pad * 2)
   const contentH = Math.max(input.minContentH, input.layoutH - input.pad * 2)
   const k = Math.max(
@@ -77,5 +78,9 @@ export function fitTransform(input: FitInput): ViewTransform | undefined {
  */
 export function lerpTransform(from: ViewTransform, to: ViewTransform, progress: number): ViewTransform {
   const mix = (a: number, b: number): number => a + (b - a) * progress
-  return { x: mix(from.x, to.x), y: mix(from.y, to.y), k: mix(from.k, to.k) }
+  return {
+    x: mix(from.x, to.x),
+    y: mix(from.y, to.y),
+    k: mix(from.k, to.k),
+  }
 }

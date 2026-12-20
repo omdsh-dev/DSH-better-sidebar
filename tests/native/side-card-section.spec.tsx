@@ -1,3 +1,10 @@
+import type { NativeGuideCatalog, NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
+import type { HostTabCatalog, HostTabEntry } from '../../src/client/native/host-tabs.ts'
+import type { BetterSidebarService, TabDescriptor } from '../../src/client/service.ts'
+import type { SideCardSectionProps } from '../../src/client/shell/side-card-section.tsx'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 /**
  * Side card settings section render tests: the section is DECLARATIVE —
  * every small card (icon, title, type id, extensions, on/off state) derives
@@ -15,9 +22,10 @@
  * not run in SSR; the initial store prefs are the render input).
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import { renderToString } from 'react-dom/server'
-import { createElement } from 'react'
-import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { FeatureSettingsRows, mergePluginSetting, SettingsBody, SideCardSection } from '../../src/client/shell/side-card-section.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
 // The copy assertions below are English; pin the browser language so the
 // module-level t()/isZh() resolve en regardless of the host system locale
 // (vitest 4.1.11+/jsdom follow the OS locale — zh-CN on this machine).
@@ -27,25 +35,25 @@ beforeAll(() => {
     configurable: true,
   })
 })
-import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
-import type { TabDescriptor } from '../../src/client/service.ts'
-import { FeatureSettingsRows, mergePluginSetting, SettingsBody, SideCardSection, type SideCardSectionProps } from '../../src/client/shell/SideCardSection.tsx'
-import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
-import type { NativeGuideCatalog, NativeGuideEntry } from '../../src/client/native/guide-catalog.ts'
-import type { HostTabCatalog, HostTabEntry } from '../../src/client/native/host-tabs.ts'
 
 /** A start-page catalog with the host's terminal card and one third-party card. */
 function guideCatalogOf(entries: readonly NativeGuideEntry[]): NativeGuideCatalog {
-  return { getSnapshot: () => entries, subscribe: () => () => {} }
+  return {
+    getSnapshot: () => entries,
+    subscribe: () => () => {},
+  }
 }
 
 /** A read-only host-type catalog (the types this plugin does not own). */
 function hostTabsOf(entries: readonly HostTabEntry[]): HostTabCatalog {
-  return { getSnapshot: () => entries, subscribe: () => () => {} }
+  return {
+    getSnapshot: () => entries,
+    subscribe: () => () => {},
+  }
 }
 
 /** One tab + one viewer + the subagent-style nested toggle under a tab. */
-function mount(): { store: SidebarStore; service: BetterSidebarService } {
+function mount(): { store: SidebarStore, service: BetterSidebarService } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
   service.registerTab({
@@ -61,16 +69,24 @@ function mount(): { store: SidebarStore; service: BetterSidebarService } {
     icon: () => createElement('svg', { 'data-icon': 'subagent' }),
     order: 30,
     settings: {
-      toggles: [{
-        key: 'autoOpenSubagent',
-        title: () => 'Auto-open Subagents',
-        desc: () => 'Expand on new subagent',
-      }, {
-        key: 'tasksViewMode',
-        type: 'select',
-        title: () => 'Tasks page view',
-        options: [{ value: 'graph', title: () => 'Graph' }],
-      }],
+      toggles: [
+        {
+          key: 'autoOpenSubagent',
+          title: () => 'Auto-open Subagents',
+          desc: () => 'Expand on new subagent',
+        },
+        {
+          key: 'tasksViewMode',
+          type: 'select',
+          title: () => 'Tasks page view',
+          options: [
+            {
+              value: 'graph',
+              title: () => 'Graph',
+            },
+          ],
+        },
+      ],
     },
     component: () => null,
   })
@@ -97,9 +113,15 @@ function renderSection(
     {
       store,
       service,
-      ...(initialGroup === undefined ? {} : { initialGroup }),
-      ...(guideCatalog === undefined ? {} : { guideCatalog }),
-      ...(hostTabs === undefined ? {} : { hostTabs }),
+      ...(initialGroup === undefined
+        ? {}
+        : { initialGroup }),
+      ...(guideCatalog === undefined
+        ? {}
+        : { guideCatalog }),
+      ...(hostTabs === undefined
+        ? {}
+        : { hostTabs }),
     } as unknown as SideCardSectionProps,
   ))
 }
@@ -109,11 +131,19 @@ function switchCount(html: string, value: string): number {
   return html.match(new RegExp(`aria-checked="${value}"`, 'g'))?.length ?? 0
 }
 
-describe('SideCardSection grouped navigation', () => {
+describe('sideCardSection grouped navigation', () => {
   it('renders the six groups (six icon-labeled tabs) and opens on General', () => {
     const { store, service } = mount()
     const html = renderSection(store, service)
-    for (const label of ['General', 'Tabs', 'Start page', 'Selection actions', 'File viewers', 'Clue sources', 'Appearance']) {
+    for (const label of [
+      'General',
+      'Tabs',
+      'Start page',
+      'Selection actions',
+      'File viewers',
+      'Clue sources',
+      'Appearance',
+    ]) {
       expect(html).toContain(label)
     }
     // The wide nav marks exactly the active group; the narrow select is present
@@ -122,7 +152,6 @@ describe('SideCardSection grouped navigation', () => {
     expect(html).toContain('aria-label="Settings groups"')
     expect(html.match(/role="tab"/g)?.length).toBe(7)
     expect(html).toContain('aria-hidden="true"><svg')
-
   })
 
   it('renders the active group without an introductory slogan', () => {
@@ -137,7 +166,7 @@ describe('SideCardSection grouped navigation', () => {
   })
 })
 
-describe('SideCardSection declarative inventory', () => {
+describe('sideCardSection declarative inventory', () => {
   it('lists every native start-page card, ordered, default-on, and not filtered by feature state', () => {
     const { store, service } = mount()
     const entries: NativeGuideEntry[] = [
@@ -169,12 +198,18 @@ describe('SideCardSection declarative inventory', () => {
     expect(html).toContain('role="radiogroup" aria-label="Vertical alignment"')
     expect(html).toContain('aria-checked="true"')
     // Explicit order puts Dashboard before Terminal, independently of catalog order.
-    store.setPrefs({ ...store.getPrefs(), guideOrder: ['third::dash'] })
+    store.setPrefs({
+      ...store.getPrefs(),
+      guideOrder: ['third::dash'],
+    })
     html = renderSection(store, service, 'startPage', catalog)
     expect(html.indexOf('>Dashboard<')).toBeLessThan(html.indexOf('>Terminal<'))
     // A hidden card stays in the settings list (so it can be restored) and is
     // marked off, not dropped.
-    store.setPrefs({ ...store.getPrefs(), guideHidden: { 'host::terminal': true } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      guideHidden: { 'host::terminal': true },
+    })
     html = renderSection(store, service, 'startPage', catalog)
     expect(html).toContain('Terminal')
     expect(html).toContain('aria-label="Show on the start page: Terminal"')
@@ -200,8 +235,16 @@ describe('SideCardSection declarative inventory', () => {
   it('folds host-registered tab types behind a collapsed disclosure (#874)', () => {
     const { store, service } = mount()
     const hostTabs = hostTabsOf([
-      { kind: 'terminal', providerId: 'dsh-client-ui-sidebar-terminal', title: () => 'New terminal' },
-      { kind: 'browser', providerId: 'dsh-client-ui-sidebar-browser', title: () => 'Browser' },
+      {
+        kind: 'terminal',
+        providerId: 'dsh-client-ui-sidebar-terminal',
+        title: () => 'New terminal',
+      },
+      {
+        kind: 'browser',
+        providerId: 'dsh-client-ui-sidebar-browser',
+        title: () => 'Browser',
+      },
     ])
     const html = renderSection(store, service, 'tabs', undefined, hostTabs)
     // Folded by default: the switchable rows stay exactly the plugin's own, and
@@ -222,11 +265,16 @@ describe('SideCardSection declarative inventory', () => {
 
   it('notes on the editor card that DSH hands the Files page back when off (#874)', () => {
     const { store, service } = mount()
-    service.registerTab({ id: 'editor', title: () => 'Files', order: 5, component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: () => 'Files',
+      order: 5,
+      component: () => null,
+    })
     const html = renderSection(store, service, 'tabs')
     expect(html).toContain('data-settings-row="tab:editor"')
     // renderToString HTML-escapes the apostrophe in "DSH's".
-    expect(html.replace(/&#x27;/g, "'")).toContain("When off, DSH's built-in Files page takes over")
+    expect(html.replace(/&#x27;/g, '\'')).toContain('When off, DSH\'s built-in Files page takes over')
   })
 
   it('renders the group headings with inventory counts (Tabs: 2, Viewers: 1)', () => {
@@ -323,7 +371,11 @@ describe('SideCardSection declarative inventory', () => {
 
   it('a disabled feature renders pressed=false (in its own group)', () => {
     const { store, service } = mount()
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { subagent: false }, viewersEnabled: { image: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { subagent: false },
+      viewersEnabled: { image: false },
+    })
     const tabs = renderSection(store, service, 'tabs')
     expect(tabs).toContain('>Subagents<')
     expect(switchCount(tabs, 'false')).toBe(1)
@@ -358,7 +410,10 @@ describe('SideCardSection declarative inventory', () => {
 
   it('keeps existing settings accessible when the feature is switched off', () => {
     const { store, service } = mount()
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { subagent: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { subagent: false },
+    })
     const html = renderSection(store, service, 'tabs')
     expect(html).toMatch(/<button(?=[^>]*aria-label="Subagents Feature settings")(?![^>]*disabled)[^>]*>/)
   })
@@ -379,26 +434,33 @@ describe('SideCardSection declarative inventory', () => {
     expect(html).not.toContain('Custom CSS Feature settings')
     expect(html.match(/aria-label="[^"]*Feature settings"/g)?.length ?? 0).toBe(0)
 
-    store.setPrefs({ ...store.getPrefs(), customCss: 'html { --x: 1; }' })
+    store.setPrefs({
+      ...store.getPrefs(),
+      customCss: 'html { --x: 1; }',
+    })
     html = renderSection(store, service, 'appearance')
     expect(html).toContain('html { --x: 1; }')
   })
 })
 
-describe('FeatureSettingsRows (the secondary settings popup body)', () => {
+describe('featureSettingsRows (the secondary settings popup body)', () => {
   const prefs: typeof SIDEBAR_PREFS_DEFAULTS = {
     ...SIDEBAR_PREFS_DEFAULTS,
     autoOpenSubagent: false,
   }
-  /** The row renderer reads `prefs[toggle.key]` for whatever key a descriptor
+  /**
+   * The row renderer reads `prefs[toggle.key]` for whatever key a descriptor
    *  declares, so a plugin-shaped fixture key needs a widened copy (a fresh
-   *  literal with an undeclared key fails excess-property checking). */
+   *  literal with an undeclared key fails excess-property checking).
+   */
   const withPluginKey = (key: string, value: unknown): typeof prefs => ({ ...prefs, [key]: value })
-  const toggles = [{
-    key: 'autoOpenSubagent',
-    title: () => 'Auto-open Subagents',
-    desc: () => 'Expand on new subagent',
-  }]
+  const toggles = [
+    {
+      key: 'autoOpenSubagent',
+      title: () => 'Auto-open Subagents',
+      desc: () => 'Expand on new subagent',
+    },
+  ]
 
   it('renders one switch row per declared toggle with its current value', () => {
     const html = renderToString(createElement(FeatureSettingsRows, {
@@ -428,13 +490,15 @@ describe('FeatureSettingsRows (the secondary settings popup body)', () => {
     // key a descriptor declares. These fixtures use plugin-shaped keys that
     // collide with no host pref on purpose.
     const html = renderToString(createElement(FeatureSettingsRows, {
-      toggles: [{
-        key: 'myPluginFontFamily',
-        type: 'text',
-        title: () => 'Font family',
-        desc: () => 'CSS font stack',
-        placeholder: '"JetBrains Mono", monospace',
-      }],
+      toggles: [
+        {
+          key: 'myPluginFontFamily',
+          type: 'text',
+          title: () => 'Font family',
+          desc: () => 'CSS font stack',
+          placeholder: '"JetBrains Mono", monospace',
+        },
+      ],
       prefs: withPluginKey('myPluginFontFamily', '"JetBrains Mono", monospace'),
       onToggle: () => {},
       onCommit: () => '',
@@ -448,14 +512,16 @@ describe('FeatureSettingsRows (the secondary settings popup body)', () => {
 
   it('renders a number row with the pref value, the declared bounds and a unit suffix (non-default bounds)', () => {
     const html = renderToString(createElement(FeatureSettingsRows, {
-      toggles: [{
-        key: 'myPluginRowPx',
-        type: 'number',
-        title: () => 'Row height',
-        min: 9,
-        max: 32,
-        unit: 'px',
-      }],
+      toggles: [
+        {
+          key: 'myPluginRowPx',
+          type: 'number',
+          title: () => 'Row height',
+          min: 9,
+          max: 32,
+          unit: 'px',
+        },
+      ],
       prefs: withPluginKey('myPluginRowPx', 18),
       onToggle: () => {},
       onCommit: () => '18',
@@ -471,15 +537,17 @@ describe('FeatureSettingsRows (the secondary settings popup body)', () => {
 
   it('renders a bounded number row with its desc line, the declared bounds and the px suffix', () => {
     const html = renderToString(createElement(FeatureSettingsRows, {
-      toggles: [{
-        key: 'myPluginRowPx',
-        type: 'number',
-        title: () => 'Row height',
-        desc: () => 'Height in px',
-        min: 0,
-        max: 120,
-        unit: 'px',
-      }],
+      toggles: [
+        {
+          key: 'myPluginRowPx',
+          type: 'number',
+          title: () => 'Row height',
+          desc: () => 'Height in px',
+          min: 0,
+          max: 120,
+          unit: 'px',
+        },
+      ],
       prefs: withPluginKey('myPluginRowPx', 64),
       onToggle: () => {},
       onCommit: () => '64',
@@ -515,7 +583,7 @@ describe('mergePluginSetting (v0.12.0, codex review fix)', () => {
   })
 })
 
-describe('FeatureSettingsRows valueSource (v0.12.0, independent CR fix)', () => {
+describe('featureSettingsRows valueSource (v0.12.0, independent CR fix)', () => {
   it('plugin rows read from their OWN value source — a plugin key colliding with a host pref never reads the host value', () => {
     const prefs = { ...SIDEBAR_PREFS_DEFAULTS, agentOpenTools: true }
     const toggle = { key: 'agentOpenTools', title: 'My flag' }
@@ -546,7 +614,7 @@ describe('FeatureSettingsRows valueSource (v0.12.0, independent CR fix)', () => 
   })
 })
 
-describe('SettingsBody rows + custom render panel (open-with seam)', () => {
+describe('settingsBody rows + custom render panel (open-with seam)', () => {
   it('renders the declarative rows AND the custom panel when both are declared', () => {
     const { store, service } = mount()
     const feature = {
@@ -554,11 +622,13 @@ describe('SettingsBody rows + custom render panel (open-with seam)', () => {
       title: () => 'Demo',
       component: () => null,
       settings: {
-        toggles: [{
-          key: 'tasksViewMode',
-          title: () => 'Auto row',
-          desc: () => 'row description',
-        }],
+        toggles: [
+          {
+            key: 'tasksViewMode',
+            title: () => 'Auto row',
+            desc: () => 'row description',
+          },
+        ],
         render: () => createElement('div', { 'data-custom-panel': true }, 'custom panel'),
       },
     } as unknown as TabDescriptor

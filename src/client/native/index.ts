@@ -23,31 +23,30 @@
  * absent from the native guide and `openTab` refuses it.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { addressBaseOf, resolveAddressPath } from '../shell/address-base.ts'
-import { flushDraftBackups } from '../editor/editor-draft-backup.ts'
-import { t } from '../locales/index.ts'
-import { splitTrailingLineSpec } from '../explorer/path-line.ts'
-import { baseName } from '../explorer/paths.ts'
-import { parseFileAddress } from '../shell/resource-address.ts'
-import type { ContextDiagnostics } from '../shell/context-diagnostics.ts'
-import { isMultipleTab } from '../service.ts'
 import type { BetterSidebarService, TabDescriptor } from '../service.ts'
+import type { ContextDiagnostics } from '../shell/context-diagnostics-controller.ts'
 import type { SidebarStore } from '../shell/state.ts'
-import { webTerminals } from '../terminal/terminal-client.ts'
 import type { NativeGuideCatalog } from './guide-catalog.ts'
 import type { HostTabCatalog } from './host-tabs.ts'
-import { NativeGuide } from './Guide.tsx'
-import { openClueSettingsWindow } from '../clues/windows/Settings.tsx'
+import type { NativeBodyInjected, NativeTabInfo, NativeTabParams, NativeTabRecords } from './tab-adapter.tsx'
+import { openClueSettingsWindow } from '../clues/windows/settings.tsx'
+import { flushDraftBackups } from '../editor/editor-draft-backup.ts'
+import { splitTrailingLineSpec } from '../explorer/path-line.ts'
+import { baseName } from '../explorer/paths.ts'
+import { t } from '../locales/index.ts'
+import { isMultipleTab } from '../service.ts'
+import { addressBaseOf, resolveAddressPath } from '../shell/address-base.ts'
+import { parseFileAddress } from '../shell/resource-address.ts'
+import { webTerminals } from '../terminal/terminal-client.ts'
 import { EDITOR_KIND, FILES_KIND, nativeId } from './guide-ids.ts'
+import { NativeGuide } from './guide.tsx'
 import { mountedSessionId } from './surface.ts'
 import {
+
   NativeTabBody,
+
   NativeTabTitle,
-  type NativeBodyInjected,
-  type NativeTabInfo,
-  type NativeTabParams,
-  type NativeTabRecords,
-} from './TabAdapter.tsx'
+} from './tab-adapter.tsx'
 
 /**
  * Extensions DSH's own previews own, and this plugin therefore refuses.
@@ -74,14 +73,48 @@ import {
  */
 const HOST_OWNED_EXTS: ReadonlySet<string> = new Set([
   // Spreadsheets: the built-in renders a table in a worker.
-  'xlsx', 'xls', 'csv', 'tsv', 'fods',
+  'xlsx',
+  'xls',
+  'csv',
+  'tsv',
+  'fods',
   // PDF: the built-in viewer pages and zooms.
   'pdf',
-  // Images: the built-in viewer adds a zoom viewport.
-  'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico',
+  // Vector images: SVG has no fixed pixel grid, so the host zoom viewport owns it.
+  // Raster formats belong to the plugin's built-in `image` viewer (when enabled).
+  'svg',
   // Office documents: the built-in converts them to PDF host-side.
-  'doc', 'docx', 'ppt', 'pptx',
+  'doc',
+  'docx',
+  'ppt',
+  'pptx',
 ])
+
+/**
+ * Raster image extensions the built-in `image` viewer owns. They are not in
+ * {@link HOST_OWNED_EXTS}, so the editor claims them — but only while a
+ * plugin viewer actually renders them. With the viewer disabled, the address
+ * must fall back to the host preview instead of the code catch-all's download
+ * pane (see the `canOpen` check below).
+ */
+const IMAGE_VIEWER_EXTS: ReadonlySet<string> = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'bmp',
+  'ico',
+])
+
+/** Lowercase extension without its dot, or `''` for a dotfile / no extension. */
+function extensionOf(path: string): string {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const dot = name.lastIndexOf('.')
+  return dot > 0
+    ? name.slice(dot + 1).toLowerCase()
+    : ''
+}
 
 /**
  * Whether DSH's own preview owns one path.
@@ -89,9 +122,7 @@ const HOST_OWNED_EXTS: ReadonlySet<string> = new Set([
  * @returns true for a {@link HOST_OWNED_EXTS} extension (a dotfile is not one).
  */
 function hostOwnedPath(path: string): boolean {
-  const name = path.slice(path.lastIndexOf('/') + 1)
-  const dot = name.lastIndexOf('.')
-  return dot > 0 && HOST_OWNED_EXTS.has(name.slice(dot + 1).toLowerCase())
+  return HOST_OWNED_EXTS.has(extensionOf(path))
 }
 
 /**
@@ -101,7 +132,7 @@ function hostOwnedPath(path: string): boolean {
  */
 interface CloseHandlerHost {
   /** Run one kind's cleanup before its record is removed; a throw vetoes the close. */
-  registerCloseHandler(kind: string, handler: (sessionId: string, tab: { kind: string }) => void): () => void
+  registerCloseHandler: (kind: string, handler: (sessionId: string, tab: { kind: string }) => void) => () => void
 }
 
 /** The optional plugin-discovery navigation face (`ctx.pluginNavigation`). */
@@ -113,13 +144,13 @@ interface PluginNavigationFace {
 interface WorkspaceSessionFace {
   startSession?: (
     sessionId: string | undefined,
-    options: { agentPreset?: string; prompt?: string; whenDraftExists?: 'append' },
+    options: { agentPreset?: string, prompt?: string, whenDraftExists?: 'append' },
   ) => void
 }
 
 /** The native tab-type registry face (`ctx.sidebarRightTabs`). */
 interface NativeTabRegistry {
-  register(definition: {
+  register: (definition: {
     id: string
     kind: string
     multiple?: boolean
@@ -128,13 +159,41 @@ interface NativeTabRegistry {
     priority?: 'extension' | 'builtin' | 'fallback'
     canOpen?: (address: string) => boolean
     title: (address: string) => string
-    guide?: readonly { id: string; order: number; title: () => string; description?: () => string; icon?: unknown }[]
-  }): () => void
+    guide?: readonly { id: string, order: number, title: () => string, description?: () => string, icon?: unknown }[]
+  }) => () => void
+  /** The registration currently holding one host tab kind, when the host exposes it. */
+  get?: (kind: string) => { id: string, kind: string } | undefined
+}
+
+/** Register a type unless another plugin already owns its kind (DSH 0.3.0 rejects a second owner). */
+function registerTabType(tabs: NativeTabRegistry, definition: Parameters<NativeTabRegistry['register']>[0]): (() => void) | undefined {
+  let owner: { id: string, kind: string } | undefined
+  try { owner = tabs.get?.(definition.kind) }
+  catch { /* fall through to register */ }
+  if (owner !== undefined && owner.id !== definition.id)
+    return undefined
+  try {
+    return tabs.register(definition)
+  }
+  catch (error) {
+    if (isDuplicateKindError(error, definition.kind))
+      return undefined
+    throw error
+  }
+}
+
+/** Whether a registry error says another plugin already owns one tab kind. */
+function isDuplicateKindError(error: unknown, kind: string): boolean {
+  return error instanceof Error
+    && error.message.includes(`tab kind "${kind}"`)
+    && /already registered|duplicate/i.test(error.message)
 }
 
 /** The descriptor's title text, evaluated fresh for the current locale. */
 function titleOf(descriptor: TabDescriptor): string {
-  return typeof descriptor.title === 'function' ? descriptor.title() : descriptor.title
+  return typeof descriptor.title === 'function'
+    ? descriptor.title()
+    : descriptor.title
 }
 
 /**
@@ -149,7 +208,13 @@ function titleOf(descriptor: TabDescriptor): string {
  */
 function guideDescriptionOf(descriptor: TabDescriptor | undefined): { description?: () => string } {
   const description = descriptor?.description
-  return description === undefined ? {} : { description: () => (typeof description === 'function' ? description() : description) }
+  return description === undefined
+    ? {}
+    : {
+        description: () => (typeof description === 'function'
+          ? description()
+          : description),
+      }
 }
 
 /**
@@ -160,7 +225,11 @@ function guideDescriptionOf(descriptor: TabDescriptor | undefined): { descriptio
  * @returns the guide-entry icon fields, or an empty object.
  */
 function guideIconOf(icon: TabDescriptor['icon']): { icon?: (props: { size?: number }) => unknown } {
-  return typeof icon === 'function' ? { icon: (props: { size?: number }) => icon(props.size ?? 16) } : {}
+  return typeof icon === 'function'
+    ? {
+        icon: (props: { size?: number }) => icon(props.size ?? 16),
+      }
+    : {}
 }
 
 /**
@@ -172,12 +241,15 @@ function guideIconOf(icon: TabDescriptor['icon']): { icon?: (props: { size?: num
  */
 function fileTitleOf(address: string): string | undefined {
   const parsed = parseFileAddress(address)
-  if (parsed === undefined) return undefined
+  if (parsed === undefined)
+    return undefined
   // A `path:line` spec DSH's markdown grammar left in the address names a
   // LINE, not a file: the tab is titled after the file (#826).
   const path = splitTrailingLineSpec(parsed.path)?.path ?? parsed.path
   const segments = path.split('/').filter(segment => segment !== '')
-  return segments.length === 0 ? undefined : segments[segments.length - 1]
+  return segments.length === 0
+    ? undefined
+    : segments[segments.length - 1]
 }
 
 /** One descriptor's live native registrations. */
@@ -220,13 +292,21 @@ interface Registration {
  */
 export function fileParamsOf(info: NativeTabInfo, base?: string): NativeTabParams | undefined {
   const address = parseFileAddress(info.tab.contentId)
-  if (address === undefined) return undefined
+  if (address === undefined)
+    return undefined
   // Resolve BEFORE the trailing line spec is split off: the spec belongs to
   // the file name, and a base can only be prepended to the path.
-  const path = base === undefined ? address.path : resolveAddressPath(base, address.path)
+  const path = base === undefined
+    ? address.path
+    : resolveAddressPath(base, address.path)
   const spec = splitTrailingLineSpec(path)
-  if (spec === undefined) return { path }
-  return { path: spec.path, title: baseName(spec.path), line: spec.line }
+  if (spec === undefined)
+    return { path }
+  return {
+    path: spec.path,
+    title: baseName(spec.path),
+    line: spec.line,
+  }
 }
 
 /**
@@ -246,11 +326,11 @@ export function fileParamsOf(info: NativeTabInfo, base?: string): NativeTabParam
 function disposeSafely(dispose: () => void, what: string): void {
   try {
     dispose()
-  } catch (error) {
+  }
+  catch (error) {
     console.error(`[dsh-better-sidebar] ${what} release failed:`, error)
   }
 }
-
 
 /** Cordis refuses effects on a context whose plugin is already unloading. */
 function isInactiveContextError(error: unknown): boolean {
@@ -279,7 +359,7 @@ export interface NativeSurfaceDeps {
   readonly hostTabs?: HostTabCatalog
   /**
    * The activation's optional dsh-context diagnostics controller (see
-   * ../context-diagnostics.ts). Forwarded into the tab bodies' injected bag,
+   * ../context-diagnostics-controller.ts). Forwarded into the tab bodies' injected bag,
    * because a native body renders in the HOST's React tree and cannot read the
    * plugin shell's provider. Omitted = the bodies render without the
    * diagnostics entry points.
@@ -331,7 +411,8 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
   // about WHEN the types register.
   const seat = ctx.inject(['sidebarRightTabs', 'sidebarRight'], (injected) => {
     const tabs = injected.get('sidebarRightTabs') as unknown as NativeTabRegistry | undefined
-    if (tabs === undefined) return
+    if (tabs === undefined)
+      return
     const right = injected.get('sidebarRight') as unknown as CloseHandlerHost | undefined
     const live = new Map<string, Registration>()
 
@@ -344,7 +425,8 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
     if (typeof right?.registerCloseHandler === 'function') {
       try {
         disposeClose = right.registerCloseHandler(EDITOR_KIND, () => { flushDraftBackups() })
-      } catch (error) {
+      }
+      catch (error) {
         reportFailure?.('register editor close handler', error)
       }
     }
@@ -354,7 +436,8 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
     // switch off unregisters the chain entry and the shipped guide resumes.
     let disposeGuide: (() => void) | undefined
     const syncGuide = (): void => {
-      if (guideCatalog === undefined) return
+      if (guideCatalog === undefined)
+        return
       if (store.getPrefs().guideTakeover === false) {
         if (disposeGuide !== undefined) {
           disposeSafely(disposeGuide, 'the start-page guide takeover')
@@ -362,7 +445,8 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         }
         return
       }
-      if (disposeGuide !== undefined) return
+      if (disposeGuide !== undefined)
+        return
       const catalog = guideCatalog
       try {
         disposeGuide = ctx.slots.inject('sidebar.right.tab.guide', () => {
@@ -383,12 +467,12 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
                   : undefined
                 const onCreatePlugin = typeof workspace?.startSession === 'function'
                   ? () => {
-                    workspace.startSession!(undefined, {
-                      agentPreset: 'cordis',
-                      prompt: t('guideCreatePrompt'),
-                      whenDraftExists: 'append',
-                    })
-                  }
+                      workspace.startSession!(undefined, {
+                        agentPreset: 'cordis',
+                        prompt: t('guideCreatePrompt'),
+                        whenDraftExists: 'append',
+                      })
+                    }
                   : undefined
                 const shellMenu = scope !== undefined
                   && terminals?.launchShells !== undefined
@@ -397,9 +481,9 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
                     // Call the methods on the SERVICE: the shell catalog reads
                     // its own remote field, and a detached call throws
                     // "Cannot read properties of undefined (reading 'remote')".
-                    launchShells: (signal: AbortSignal) => terminals.launchShells!(scope, signal),
-                    selectShell: (path: string) => { terminals.selectShell!(path) },
-                  }
+                      launchShells: (signal: AbortSignal) => terminals.launchShells!(scope, signal),
+                      selectShell: (path: string) => { terminals.selectShell!(path) },
+                    }
                   : undefined
                 return {
                   catalog,
@@ -407,26 +491,45 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
                   service,
                   ctx,
                   sessionId: scope,
-                  onOpenSettings: () => { openClueSettingsWindow({ windows: service.windows, store, service, guideCatalog: catalog, hostTabs, group: 'general' }) },
-                  ...(shellMenu === undefined ? {} : { shellMenu }),
-                  ...(onBrowsePlugins === undefined ? {} : { onBrowsePlugins }),
-                  ...(onCreatePlugin === undefined ? {} : { onCreatePlugin }),
+                  onOpenSettings: () => {
+                    openClueSettingsWindow({
+                      windows: service.windows,
+                      store,
+                      service,
+                      guideCatalog: catalog,
+                      hostTabs,
+                      group: 'general',
+                    })
+                  },
+                  ...(shellMenu === undefined
+                    ? {}
+                    : { shellMenu }),
+                  ...(onBrowsePlugins === undefined
+                    ? {}
+                    : { onBrowsePlugins }),
+                  ...(onCreatePlugin === undefined
+                    ? {}
+                    : { onCreatePlugin }),
                 }
               },
             }, NativeGuide)
-          } catch (error) {
+          }
+          catch (error) {
             reportFailure?.('register start page', error)
             return () => {}
           }
         })
-      } catch (error) {
+      }
+      catch (error) {
         reportFailure?.('register start page', error)
       }
     }
 
     const fileSessionIdOf = (info: NativeTabInfo): string | undefined => {
       const address = parseFileAddress(info.tab.contentId)
-      return address !== undefined && address.scope === 'session' ? address.sessionId : undefined
+      return address !== undefined && address.scope === 'session'
+        ? address.sessionId
+        : undefined
     }
 
     /**
@@ -458,7 +561,14 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
           // already receives (a native body renders in the host's tree, so the
           // plugin shell's provider is out of reach); the adapter turns it into
           // the provider around the body it draws.
-          inject: (sessionId: string) => ({ ...injected, ...params, sessionId, ...(diagnostics === undefined ? {} : { diagnostics }) }),
+          inject: (sessionId: string) => ({
+            ...injected,
+            ...params,
+            sessionId,
+            ...(diagnostics === undefined
+              ? {}
+              : { diagnostics }),
+          }),
         }, NativeTabBody)))
         disposers.push(ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab.title',
@@ -476,10 +586,13 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
             service,
             descriptorId: injected.descriptorId,
             sessionId,
-            ...(params.paramsOf === undefined ? {} : { paramsOf: params.paramsOf }),
+            ...(params.paramsOf === undefined
+              ? {}
+              : { paramsOf: params.paramsOf }),
           }),
         }, NativeTabTitle)))
-      } catch (error) {
+      }
+      catch (error) {
         for (const dispose of disposers) disposeSafely(dispose, `native tab slot "${id}"`)
         throw error
       }
@@ -491,35 +604,50 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       const id = nativeId(descriptor.id)
       const isEditor = descriptor.id === EDITOR_KIND
       const icon = descriptor.icon
-      const disposeType = tabs.register({
+      const kind = descriptor.nativeKind ?? descriptor.id
+      const disposeType = registerTabType(tabs, {
         id,
         // The host routes by KIND; the descriptor's own id stays the plugin
         // identity (and the slot key). A page that would collide with another
         // plugin's kind declares its own via `nativeKind`.
-        kind: descriptor.nativeKind ?? descriptor.id,
+        kind,
         // 0.1.7: the host keeps a visited body MOUNTED through hiding,
         // tab selection and Session switches, so the plugin's own React state
         // (records, tree expansion, scroll, unsaved drafts) survives without
         // the adapter faking it.
         keepMounted: true,
-        ...(isMultipleTab(descriptor) ? { multiple: true } : {}),
+        ...(isMultipleTab(descriptor)
+          ? { multiple: true }
+          : {}),
         ...(isEditor
           ? {
-            patterns: ['dsh-resource://file/**'],
-            canOpen: (address: string) => {
-              const file = parseFileAddress(address)
-              // A non-file address, or one of the formats the built-in
-              // previews own, leaves the address to DSH's own `text` type.
-              return file !== undefined && !hostOwnedPath(file.path)
-            },
-          }
+              patterns: ['dsh-resource://file/**'],
+              canOpen: (address: string) => {
+                const file = parseFileAddress(address)
+                // A non-file address, or one of the formats the built-in
+                // previews own, leaves the address to DSH's own `text` type.
+                if (file === undefined || hostOwnedPath(file.path))
+                  return false
+                // Raster images have a plugin viewer, but the reader can switch
+                // it off. With no enabled plugin owner (only the code catch-all,
+                // or nothing at all), the host's preview is still better than
+                // this plugin's binary-download pane — hand the address back.
+                if (IMAGE_VIEWER_EXTS.has(extensionOf(file.path))) {
+                  const owner = service.matchFileViewer(file.path)
+                  return owner !== undefined && owner.id !== 'code'
+                }
+                return true
+              },
+            }
           : {}),
         // An external implementation outranks the product's own viewers, which
         // is what lets the plugin's editor take over file addresses.
         priority: 'extension',
         // A resource tab is titled by the file it shows; a page tab keeps the
         // descriptor's own title.
-        title: (address: string) => (isEditor ? fileTitleOf(address) ?? titleOf(descriptor) : titleOf(descriptor)),
+        title: (address: string) => (isEditor
+          ? fileTitleOf(address) ?? titleOf(descriptor)
+          : titleOf(descriptor)),
         // No guide entry for the editor: its page identity is the `files`
         // kind takeover below (same view, same title), so listing both would
         // offer the reader two identical "Files" rows. The type itself stays
@@ -527,19 +655,25 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         ...(descriptor.hidden === true || isEditor
           ? {}
           : {
-            guide: [{
-              // DSH 0.1.6-alpha.2 made `id` REQUIRED and unique per provider
-              // (a duplicate throws `sidebarRight: duplicate guide entry id`).
-              // The descriptor id is already unique per implementation, which
-              // is exactly the uniqueness the registry asks for.
-              id: descriptor.id,
-              order: descriptor.order ?? 100,
-              title: () => titleOf(descriptor),
-              ...guideDescriptionOf(descriptor),
-              ...guideIconOf(icon),
-            }],
-          }),
+              guide: [
+                {
+                  // DSH 0.1.6-alpha.2 made `id` REQUIRED and unique per provider
+                  // (a duplicate throws `sidebarRight: duplicate guide entry id`).
+                  // The descriptor id is already unique per implementation, which
+                  // is exactly the uniqueness the registry asks for.
+                  id: descriptor.id,
+                  order: descriptor.order ?? 100,
+                  title: () => titleOf(descriptor),
+                  ...guideDescriptionOf(descriptor),
+                  ...guideIconOf(icon),
+                },
+              ],
+            }),
       })
+      // Another plugin owns this kind (dsh-excalidraw-plus registers its own
+      // `excalidraw` type): keep the descriptor in `live` with a no-op.
+      if (disposeType === undefined)
+        return () => {}
       // The type is in the host's registry the moment `tabs.register`
       // returns; a slot failure must release it here, or the id stays taken
       // for the rest of the page's life (the host refuses a second
@@ -549,17 +683,24 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       try {
         slots = registerSlots(
           id,
-          { ctx, store, service, records, descriptorId: descriptor.id },
+          {
+            ctx,
+            store,
+            service,
+            records,
+            descriptorId: descriptor.id,
+          },
           isEditor
             ? {
               // The address's own session, not the seat's: a file address
               // carries the session whose workspace resolves its path.
-              paramsOf: (info: NativeTabInfo) => fileParamsOf(info, addressBaseOf(ctx, fileSessionIdOf(info))),
-              sessionIdOf: fileSessionIdOf,
-            }
+                paramsOf: (info: NativeTabInfo) => fileParamsOf(info, addressBaseOf(ctx, fileSessionIdOf(info))),
+                sessionIdOf: fileSessionIdOf,
+              }
             : {},
         )
-      } catch (error) {
+      }
+      catch (error) {
         disposeSafely(disposeType, `native tab type "${id}"`)
         throw error
       }
@@ -578,24 +719,33 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         keepMounted: true,
         priority: 'extension',
         title: () => t('files'),
-        guide: [{
+        guide: [
+          {
           // Required and unique per provider since DSH 0.1.6-alpha.2. This
           // takeover is its own implementation id, so its guide row takes
           // that same id.
-          id: 'files',
-          order: 10,
-          title: () => t('files'),
-          // The takeover IS the editor descriptor's page, so it carries the
-          // editor's glyph AND guide line: without them the "Files" row is
-          // the only guide entry with a blank icon slot and no description.
-          ...guideDescriptionOf(editor),
-          ...guideIconOf(editor?.icon),
-        }],
+            id: 'files',
+            order: 10,
+            title: () => t('files'),
+            // The takeover IS the editor descriptor's page, so it carries the
+            // editor's glyph AND guide line: without them the "Files" row is
+            // the only guide entry with a blank icon slot and no description.
+            ...guideDescriptionOf(editor),
+            ...guideIconOf(editor?.icon),
+          },
+        ],
       })
       let slots: Array<() => void>
       try {
-        slots = registerSlots(id, { ctx, store, service, records, descriptorId: EDITOR_KIND }, {})
-      } catch (error) {
+        slots = registerSlots(id, {
+          ctx,
+          store,
+          service,
+          records,
+          descriptorId: EDITOR_KIND,
+        }, {})
+      }
+      catch (error) {
         disposeSafely(disposeType, `native tab type "${id}"`)
         throw error
       }
@@ -608,14 +758,16 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
     /** Bring the live registrations in line with the registry + the settings. */
     const sync = (): void => {
       syncGuide()
-      const wanted = new Map<string, { create: () => () => void; multiple: boolean }>()
+      const wanted = new Map<string, { create: () => () => void, multiple: boolean }>()
       for (const descriptor of service.getTabs()) {
-        if (!service.isTabEnabled(descriptor.id)) continue
+        if (!service.isTabEnabled(descriptor.id))
+          continue
         // A `bottomOnly` type lives in the plugin's own workbench and has no
         // native tab: registering one would put a second capsule in the
         // host's guide for a page it cannot draw (the bottom terminal is the
         // case — the host owns the right-Sidebar `terminal` kind outright).
-        if (descriptor.bottomOnly === true) continue
+        if (descriptor.bottomOnly === true)
+          continue
         wanted.set(descriptor.id, {
           create: () => registerDescriptor(descriptor),
           multiple: isMultipleTab(descriptor),
@@ -631,14 +783,16 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         // reload) left the type registered with nobody holding its disposer,
         // so the same id could never be registered again for the rest of the
         // page's life.
-        if (descriptorId === FILES_KIND || wanted.has(descriptorId)) continue
+        if (descriptorId === FILES_KIND || wanted.has(descriptorId))
+          continue
         disposeSafely(() => registration.dispose(), `native tab type "${descriptorId}"`)
         live.delete(descriptorId)
       }
       for (const [descriptorId, entry] of wanted) {
         const current = live.get(descriptorId)
         if (current !== undefined) {
-          if (current.multiple === entry.multiple) continue
+          if (current.multiple === entry.multiple)
+            continue
           // The page mode flipped: the host type must be re-registered with the
           // new occurrence identity. Existing tabs keep their own contentId.
           disposeSafely(() => current.dispose(), `native tab type "${descriptorId}"`)
@@ -648,13 +802,18 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
         // report and continue so the remaining types still register. `create`
         // has already released whatever it managed to install.
         try {
-          live.set(descriptorId, { dispose: entry.create(), multiple: entry.multiple })
-        } catch (error) {
+          live.set(descriptorId, {
+            dispose: entry.create(),
+            multiple: entry.multiple,
+          })
+        }
+        catch (error) {
           // A client-entry replacement disposes this activation while a late
           // store/service pulse can still run one more sync(); the host refuses
           // to create effects on an inactive context, which says nothing about
           // the registration itself. Report everything else.
-          if (!isInactiveContextError(error)) reportFailure?.(`register ${descriptorId}`, error)
+          if (!isInactiveContextError(error))
+            reportFailure?.(`register ${descriptorId}`, error)
         }
       }
       // The built-in files kind follows the editor type's switch: with the
@@ -663,19 +822,27 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       const hasFiles = live.has(FILES_KIND)
       if (wantsFiles && !hasFiles) {
         try {
-          live.set(FILES_KIND, { dispose: registerFilesKind(service.getTab(EDITOR_KIND)), multiple: false })
-        } catch (error) {
+          live.set(FILES_KIND, {
+            dispose: registerFilesKind(service.getTab(EDITOR_KIND)),
+            multiple: false,
+          })
+        }
+        catch (error) {
           reportFailure?.(`register ${FILES_KIND}`, error)
         }
       }
       if (!wantsFiles && hasFiles) {
         const takeover = live.get(FILES_KIND)
         live.delete(FILES_KIND)
-        if (takeover !== undefined) disposeSafely(() => takeover.dispose(), 'the native "files" takeover')
+        if (takeover !== undefined)
+          disposeSafely(() => takeover.dispose(), 'the native "files" takeover')
       }
     }
 
-    const disposeSubscriptions = [service.subscribe(sync), store.subscribe(sync)]
+    const disposeSubscriptions = [
+      service.subscribe(sync),
+      store.subscribe(sync),
+    ]
     sync()
     return () => {
       for (const registration of live.values()) {
@@ -683,8 +850,10 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
       }
       live.clear()
       for (const dispose of disposeSubscriptions.reverse()) disposeSafely(dispose, 'a native tab subscription')
-      if (disposeClose !== undefined) disposeSafely(disposeClose, 'the editor close handler')
-      if (disposeGuide !== undefined) disposeSafely(disposeGuide, 'the start-page guide takeover')
+      if (disposeClose !== undefined)
+        disposeSafely(disposeClose, 'the editor close handler')
+      if (disposeGuide !== undefined)
+        disposeSafely(disposeGuide, 'the start-page guide takeover')
     }
   })
   return () => {

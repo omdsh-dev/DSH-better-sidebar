@@ -1,3 +1,4 @@
+import type { TimelineAnnotation, TimelineReport, TimelineReportBranch, TimelineStatus, TimelineView, TimelineWindowTaskEvent } from './model.ts'
 /**
  * Unified Chronological Stream (`时间脉络`) model.
  *
@@ -13,17 +14,12 @@
  * multi-day idle gaps never compress active work into invisible 1-pixel specks.
  */
 import {
-  MINUTE_MS,
   buildReportHierarchy,
   correlateTasksForReport,
+  MINUTE_MS,
   reportEffectiveWindow,
+
   unwrapDegenerateRollup,
-  type TimelineAnnotation,
-  type TimelineReport,
-  type TimelineReportBranch,
-  type TimelineStatus,
-  type TimelineView,
-  type TimelineWindowTaskEvent,
 } from './model.ts'
 
 export type ChronicleFilter = 'all' | 'reports' | 'milestones' | 'discussions'
@@ -73,10 +69,10 @@ export interface ChronicleDiscussionEntry {
   gapAfterMs: number
 }
 
-export type ChronicleEntry =
-  | ChronicleReportEntry
-  | ChronicleMilestoneEntry
-  | ChronicleDiscussionEntry
+export type ChronicleEntry
+  = | ChronicleReportEntry
+    | ChronicleMilestoneEntry
+    | ChronicleDiscussionEntry
 
 export interface ChronicleScrubberSlot {
   id: string
@@ -118,13 +114,16 @@ function collectMilestoneEvents(view: TimelineView): ChronicleMilestoneEvent[] {
       tree.tasks.filter(task => task.status !== 'retired' && task.parent !== null).map(task => task.parent!),
     )
     for (const task of tree.tasks) {
-      if (task.status === 'retired') continue
+      if (task.status === 'retired')
+        continue
       const isGroup = parents.has(task.id)
       // Skip derived parent group echoes so milestone bursts only report concrete leaf task updates.
-      if (isGroup) continue
+      if (isGroup)
+        continue
       if (task.history.length > 0) {
         for (const rev of task.history) {
-          if (rev.at <= 0) continue
+          if (rev.at <= 0)
+            continue
           events.push({
             treeId: tree.id,
             treeTitle: tree.title,
@@ -137,7 +136,8 @@ function collectMilestoneEvents(view: TimelineView): ChronicleMilestoneEvent[] {
             at: rev.at,
           })
         }
-      } else if (!isGroup && task.updatedAt > 0 && (task.status === 'done' || task.status === 'active' || task.status === 'blocked' || task.status === 'paused')) {
+      }
+      else if (!isGroup && task.updatedAt > 0 && (task.status === 'done' || task.status === 'active' || task.status === 'blocked' || task.status === 'paused')) {
         events.push({
           treeId: tree.id,
           treeTitle: tree.title,
@@ -145,7 +145,9 @@ function collectMilestoneEvents(view: TimelineView): ChronicleMilestoneEvent[] {
           taskTitle: task.title,
           status: task.status,
           fromProgress: null,
-          toProgress: task.status === 'done' ? 1 : Math.min(1, task.done[0] / task.done[1]),
+          toProgress: task.status === 'done'
+            ? 1
+            : Math.min(1, task.done[0] / task.done[1]),
           note: task.note,
           at: task.updatedAt,
         })
@@ -158,14 +160,16 @@ function collectMilestoneEvents(view: TimelineView): ChronicleMilestoneEvent[] {
 function clusterMilestoneEvents(
   events: readonly ChronicleMilestoneEvent[],
 ): Omit<ChronicleMilestoneEntry, 'gapAfterMs'>[] {
-  if (events.length === 0) return []
+  if (events.length === 0)
+    return []
   const sortedAsc = [...events].sort((a, b) => a.at - b.at)
   const clusters: ChronicleMilestoneEvent[][] = []
   for (const ev of sortedAsc) {
     const current = clusters[clusters.length - 1]
     if (current !== undefined && ev.at - current[current.length - 1]!.at <= MILESTONE_CLUSTER_GAP_MS) {
       current.push(ev)
-    } else {
+    }
+    else {
       clusters.push([ev])
     }
   }
@@ -177,7 +181,8 @@ function clusterMilestoneEvents(
       const prev = byTask.get(key)
       if (prev === undefined) {
         byTask.set(key, ev)
-      } else {
+      }
+      else {
         byTask.set(key, {
           ...ev,
           fromProgress: prev.fromProgress ?? ev.fromProgress,
@@ -209,8 +214,10 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
 
   const visibleReports = [...view.reports]
     .filter((report) => {
-      if (!showNoActivity && report.source === 'no-activity') return false
-      if (reportLevelFilter !== 'all' && report.level !== reportLevelFilter) return false
+      if (!showNoActivity && report.source === 'no-activity')
+        return false
+      if (reportLevelFilter !== 'all' && report.level !== reportLevelFilter)
+        return false
       return true
     })
     .sort((a, b) => b.end - a.end)
@@ -222,7 +229,12 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
   const reportEntries: Omit<ChronicleReportEntry, 'gapAfterMs'>[] = reportBranches.map((branch) => {
     const unwrapped = reportLevelFilter === 'all'
       ? unwrapDegenerateRollup(branch)
-      : { primary: branch.report, collapsedLevels: [], subBranches: [], inspectableChildren: [] }
+      : {
+          primary: branch.report,
+          collapsedLevels: [],
+          subBranches: [],
+          inspectableChildren: [],
+        }
     const report = unwrapped.primary
     const win = reportEffectiveWindow(report)
     const correlatedTasks = report.source === 'no-activity'
@@ -249,7 +261,8 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
   // so the user doesn't see duplicate task updates right next to the report card that already chips them.
   const uncoveredMilestoneEvents = allMilestoneEvents.filter((ev) => {
     for (const entry of reportEntries) {
-      if (entry.report.source === 'no-activity') continue
+      if (entry.report.source === 'no-activity')
+        continue
       if (ev.at >= entry.windowStart - 2 * MINUTE_MS && ev.at <= entry.windowEnd + 2 * MINUTE_MS) {
         return false
       }
@@ -276,19 +289,22 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
     all: reportEntries.length + uncoveredMilestoneClusters.length + discussionEntries.length,
   }
 
-  type RawChronicleEntry =
-    | Omit<ChronicleReportEntry, 'gapAfterMs'>
-    | Omit<ChronicleMilestoneEntry, 'gapAfterMs'>
-    | Omit<ChronicleDiscussionEntry, 'gapAfterMs'>
+  type RawChronicleEntry
+    = | Omit<ChronicleReportEntry, 'gapAfterMs'>
+      | Omit<ChronicleMilestoneEntry, 'gapAfterMs'>
+      | Omit<ChronicleDiscussionEntry, 'gapAfterMs'>
 
   let rawEntries: RawChronicleEntry[]
   if (filter === 'reports') {
     rawEntries = reportEntries
-  } else if (filter === 'milestones') {
+  }
+  else if (filter === 'milestones') {
     rawEntries = allMilestoneClusters
-  } else if (filter === 'discussions') {
+  }
+  else if (filter === 'discussions') {
     rawEntries = discussionEntries
-  } else {
+  }
+  else {
     rawEntries = [
       ...reportEntries,
       ...uncoveredMilestoneClusters,
@@ -305,17 +321,23 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
       : entry.kind === 'milestone'
         ? entry.startAt
         : entry.at
-    const gap = older !== undefined ? Math.max(0, entryStart - older.at) : 0
+    const gap = older !== undefined
+      ? Math.max(0, entryStart - older.at)
+      : 0
     return {
       ...entry,
-      gapAfterMs: gap >= HIATUS_GAP_MS ? gap : 0,
+      gapAfterMs: gap >= HIATUS_GAP_MS
+        ? gap
+        : 0,
     } as ChronicleEntry
   })
 
   // Build non-linear Episode Scrubber (oldest -> newest left-to-right).
   const chronoAsc = [...entries].reverse().slice(-MAX_SCRUBBER_SLOTS)
   const scrubber: ChronicleScrubberSlot[] = chronoAsc.map((entry, idx) => {
-    const prev = idx > 0 ? chronoAsc[idx - 1] : undefined
+    const prev = idx > 0
+      ? chronoAsc[idx - 1]
+      : undefined
     const entryStart = entry.kind === 'report'
       ? entry.windowStart
       : entry.kind === 'milestone'
@@ -325,9 +347,17 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
 
     if (entry.kind === 'report') {
       const hasAlert = entry.report.summary.userActions.length > 0 || entry.report.summary.uncertainties.length > 0
-      const tone = entry.report.source === 'no-activity' ? 'quiet' : hasAlert ? 'alert' : 'active'
+      const tone = entry.report.source === 'no-activity'
+        ? 'quiet'
+        : hasAlert ? 'alert' : 'active'
       const workSec = (entry.report.workMs ?? Math.max(1000, entry.windowEnd - entry.windowStart)) / 1000
-      const weight = workSec >= 900 ? 4 : workSec >= 180 ? 3 : workSec >= 30 ? 2 : 1
+      const weight = workSec >= 900
+        ? 4
+        : workSec >= 180
+          ? 3
+          : workSec >= 30
+            ? 2
+            : 1
       return {
         id: `scrub:${entry.id}`,
         entryId: entry.id,
@@ -343,7 +373,9 @@ export function buildChronicleModel(options: BuildChronicleOptions): ChronicleMo
     if (entry.kind === 'milestone') {
       const allDone = entry.events.every(ev => ev.status === 'done')
       const anyBlocked = entry.events.some(ev => ev.status === 'blocked')
-      const tone = anyBlocked ? 'alert' : allDone ? 'done' : 'active'
+      const tone = anyBlocked
+        ? 'alert'
+        : allDone ? 'done' : 'active'
       const weight = Math.min(3, Math.max(1, Math.ceil(entry.events.length / 2)))
       return {
         id: `scrub:${entry.id}`,

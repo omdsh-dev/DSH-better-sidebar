@@ -1,3 +1,4 @@
+import type { APIRequestContext } from '@playwright/test'
 /**
  * Subdirectory-session root regression.
  *
@@ -21,8 +22,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type APIRequestContext } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host.ts'
 
 /** This spec's own scratch tree; removed in afterAll. */
 const SCRATCH = mkdtempSync(join(tmpdir(), 'dsh-e2e-subdir-root-'))
@@ -69,8 +70,10 @@ test.afterAll(async () => {
 })
 
 test('the sidebar scope reports the subdirectory session cwd', async () => {
-  const response = await api.post(sidebarApi('session.cwd'), { data: { sessionId } })
-  const body = (await response.json()) as { ok: boolean; value?: { cwd?: string } }
+  const response = await api.post(sidebarApi('session.cwd'), {
+    data: { sessionId },
+  })
+  const body = (await response.json()) as { ok: boolean, value?: { cwd?: string } }
   expect(response.ok(), JSON.stringify(body)).toBe(true)
   expect(body.value?.cwd, 'the sidebar root must be the session cwd, not the repository top level').toBe(sessionDirReal)
 })
@@ -78,8 +81,10 @@ test('the sidebar scope reports the subdirectory session cwd', async () => {
 test('a relative read resolves inside the session cwd', async () => {
   // The exact request the editor issues after the link click: a relative path,
   // no absolute spelling, and no client-supplied cwd to fall back on.
-  const response = await api.post(sidebarApi('fs.read'), { data: { sessionId, path: RELATIVE_FILE } })
-  const body = (await response.json()) as { ok: boolean; value?: { content?: string }; error?: unknown }
+  const response = await api.post(sidebarApi('fs.read'), {
+    data: { sessionId, path: RELATIVE_FILE },
+  })
+  const body = (await response.json()) as { ok: boolean, value?: { content?: string }, error?: unknown }
   expect(response.ok(), JSON.stringify(body)).toBe(true)
   expect(body.ok, `fs.read envelope: ${JSON.stringify(body)}`).toBe(true)
   expect(body.value?.content ?? '', 'the relative path must read the file one level below the repository root')
@@ -88,7 +93,7 @@ test('a relative read resolves inside the session cwd', async () => {
 
 test('the explorer stays under the session cwd and a relative link opens the file', async ({ page }) => {
   const pageErrors: string[] = []
-  page.on('pageerror', (error) => pageErrors.push(String(error)))
+  page.on('pageerror', error => pageErrors.push(String(error)))
 
   await gotoPage(page)
   await dismissOnboarding(page)
@@ -116,7 +121,9 @@ test('the explorer stays under the session cwd and a relative link opens the fil
   // Open the subdirectory's README, then click the RELATIVE file link inside
   // its preview: the destination is `tools/prompts/a.md`, exactly the shape the
   // chat prose link carries.
-  await readmeRow.click({ position: { x: 8, y: 8 } })
+  await readmeRow.click({
+    position: { x: 8, y: 8 },
+  })
   const link = pane.getByRole('button', { name: LINK_TEXT })
   await expect(link, 'the preview must render the relative link as a clickable file link')
     .toHaveCount(1, { timeout: 30_000 })

@@ -20,7 +20,9 @@ let clock: number
 /** Advance the display by one frame at `hz` and run everything it owed. */
 function frame(hz: number): void {
   clock += 1000 / hz
-  const due = [...frames.entries()]
+  const due = [
+    ...frames.entries(),
+  ]
   frames.clear()
   for (const [, callback] of due) callback(clock)
 }
@@ -58,7 +60,7 @@ describe('the regression: a resident loop inherits the panel', () => {
 
 describe('createFrameLoop caps the pass rate instead of following the display', () => {
   /** Count passes of a guarded resident loop over `seconds` at `hz`. */
-  function passesOn(hz: number, seconds: number, options: { fps?: number; hidden?: () => boolean } = {}): number {
+  function passesOn(hz: number, seconds: number, options: { fps?: number, hidden?: () => boolean } = {}): number {
     let passes = 0
     const loop = createFrameLoop(() => {
       passes += 1
@@ -95,7 +97,9 @@ describe('createFrameLoop caps the pass rate instead of following the display', 
     const loop = createFrameLoop(() => {
       passes += 1
       return true
-    }, { hidden: () => hidden })
+    }, {
+      hidden: () => hidden,
+    })
     loop.start()
     for (let i = 0; i < 300; i++) frame(300)
     expect(passes).toBe(0)

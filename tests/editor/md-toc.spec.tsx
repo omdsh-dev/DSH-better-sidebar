@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * MdToc spec: the markdown preview's outline button + popover. Covers the
  * minimum-headings gate, collection from the rendered DOM (including headings
@@ -6,21 +10,21 @@
  * and Esc-to-close.
  */
 // @vitest-environment jsdom
-import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { MdToc, TOC_MIN_HEADINGS } from '../../src/client/editor/MdToc.tsx'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MdToc, TOC_MIN_HEADINGS } from '../../src/client/editor/md-toc.tsx'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const scrollIntoView = vi.fn()
 Element.prototype.scrollIntoView = scrollIntoView
 
-/** The preview-harness shape MdToc mounts in: the bar is a direct child of
- *  the scroll container, headings are siblings (inside or outside details). */
+/**
+ * The preview-harness shape MdToc mounts in: the bar is a direct child of
+ *  the scroll container, headings are siblings (inside or outside details).
+ */
 interface HeadingSpec {
   tag: string
   text: string
@@ -32,14 +36,14 @@ function Harness({ specs }: { specs: readonly HeadingSpec[] }): React.ReactEleme
     'div',
     null,
     createElement(MdToc),
-    ...specs.map((spec) => spec.insideClosedDetails === true
+    ...specs.map(spec => spec.insideClosedDetails === true
       ? createElement('details', null, createElement(spec.tag, null, spec.text))
       : createElement(spec.tag, null, spec.text)),
   )
 }
 
 /** Render the harness; returns the scroll container (the bar's parent). */
-async function mountToc(specs: readonly HeadingSpec[]): Promise<{ container: HTMLDivElement; root: Root }> {
+async function mountToc(specs: readonly HeadingSpec[]): Promise<{ container: HTMLDivElement, root: Root }> {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
@@ -60,7 +64,7 @@ beforeEach(() => {
   scrollIntoView.mockClear()
 })
 
-describe('MdToc', () => {
+describe('mdToc', () => {
   it('exposes the minimum-headings threshold', () => {
     expect(TOC_MIN_HEADINGS).toBe(3)
   })
@@ -86,8 +90,10 @@ describe('MdToc', () => {
     await act(async () => { button!.click() })
     const panel = container.querySelector('[data-dsh-md-toc-panel]')
     expect(panel).not.toBeNull()
-    const items = [...panel!.querySelectorAll('button')]
-    expect(items.map((item) => item.textContent)).toEqual(['Title', 'Install', 'Usage', 'Deep'])
+    const items = [
+      ...panel!.querySelectorAll('button'),
+    ]
+    expect(items.map(item => item.textContent)).toEqual(['Title', 'Install', 'Usage', 'Deep'])
     await unmount(root)
   })
 
@@ -103,9 +109,13 @@ describe('MdToc', () => {
     try {
       const button = container.querySelector<HTMLButtonElement>('[data-dsh-md-toc]')!
       await act(async () => { button.click() })
-      const target = [...container.querySelectorAll('h3')].find((h) => h.textContent === 'Hidden')!
-      const item = [...container.querySelectorAll<HTMLButtonElement>('[data-dsh-md-toc-panel] button')]
-        .find((candidate) => candidate.textContent?.includes('Hidden'))!
+      const target = [
+        ...container.querySelectorAll('h3'),
+      ].find(h => h.textContent === 'Hidden')!
+      const item = [
+        ...container.querySelectorAll<HTMLButtonElement>('[data-dsh-md-toc-panel] button'),
+      ]
+        .find(candidate => candidate.textContent?.includes('Hidden'))!
       await act(async () => { item.click() })
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
       expect(target.closest('details')?.hasAttribute('open'), 'the collapsed ancestor must open').toBe(true)
@@ -114,7 +124,8 @@ describe('MdToc', () => {
       vi.advanceTimersByTime(1300)
       expect(target.className, 'the flash class must clear after the timeout').toBe('')
       await unmount(root)
-    } finally {
+    }
+    finally {
       vi.useRealTimers()
     }
   })
@@ -192,19 +203,17 @@ describe('MdToc', () => {
   })
 })
 
-
 it('outlines only the requested body scope, never comment headings', async () => {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   await act(async () => {
-    root.render(createElement('div', null,
-      createElement(MdToc, { scopeSelector: '[data-outline-body]' } as never),
-      createElement('div', { 'data-outline-body': '' }, createElement('h1', null, 'Body one'), createElement('h2', null, 'Body two'), createElement('h3', null, 'Body three')),
-      createElement('section', null, createElement('h2', null, 'Discussion'), createElement('h1', null, 'Comment heading'))))
+    root.render(createElement('div', null, createElement(MdToc, { scopeSelector: '[data-outline-body]' } as never), createElement('div', { 'data-outline-body': '' }, createElement('h1', null, 'Body one'), createElement('h2', null, 'Body two'), createElement('h3', null, 'Body three')), createElement('section', null, createElement('h2', null, 'Discussion'), createElement('h1', null, 'Comment heading'))))
     await new Promise(resolve => setTimeout(resolve, 0))
   })
   await act(async () => { host.querySelector<HTMLButtonElement>('[data-dsh-md-toc]')!.click() })
-  expect([...host.querySelectorAll('[data-dsh-md-toc-panel] button')].map(item => item.textContent)).toEqual(['Body one', 'Body two', 'Body three'])
+  expect([
+    ...host.querySelectorAll('[data-dsh-md-toc-panel] button'),
+  ].map(item => item.textContent)).toEqual(['Body one', 'Body two', 'Body three'])
   await unmount(root)
 })

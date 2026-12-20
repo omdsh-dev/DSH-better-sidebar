@@ -15,8 +15,8 @@
  * host, the same as any other host-side change.
  */
 import { appendFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 const SEARCH_DEBUG = process.env.DSH_SEARCH_DEBUG === '1'
 
@@ -29,10 +29,12 @@ const LOG_FILE = join(
 
 /** Append one debug line (gated; no-op unless DSH_SEARCH_DEBUG=1). */
 export function debugLog(msg: string): void {
-  if (!SEARCH_DEBUG) return
+  if (!SEARCH_DEBUG)
+    return
   try {
     appendFileSync(LOG_FILE, `[${new Date().toISOString()}] ${msg}\n`)
-  } catch {
+  }
+  catch {
     // A missing/unwritable log path must never break a search.
   }
   console.log(msg)

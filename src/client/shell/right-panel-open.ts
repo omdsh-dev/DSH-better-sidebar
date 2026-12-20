@@ -36,7 +36,9 @@ let timer: ReturnType<typeof setInterval> | undefined
 
 /** 真实浏览器里的 document；SSR / 极端环境缺席。 */
 function pageDocument(): Document | undefined {
-  return typeof document === 'undefined' ? undefined : document
+  return typeof document === 'undefined'
+    ? undefined
+    : document
 }
 
 /** 页面是否可见（document 缺席时按可见处理，与旧行为一致）。 */
@@ -48,7 +50,8 @@ function pageVisible(): boolean {
 /** 读一次宿主角落控件：这个元素**可见**才算数（见 {@link readRightPanelOpen}）。 */
 function isVisible(element: Element): boolean {
   const rect = element.getBoundingClientRect()
-  if (rect.width <= 0 || rect.height <= 0) return false
+  if (rect.width <= 0 || rect.height <= 0)
+    return false
   const style = getComputedStyle(element)
   return style.visibility !== 'hidden' && style.display !== 'none'
 }
@@ -70,12 +73,17 @@ function isVisible(element: Element): boolean {
  */
 function readRightPanelOpen(): boolean {
   const doc = pageDocument()
-  if (doc === undefined) return false
+  if (doc === undefined)
+    return false
+  if (doc.querySelector('[data-animating]') !== null)
+    return open
   for (const element of doc.querySelectorAll('[data-sidebar-right-expand]')) {
-    if (isVisible(element)) return false
+    if (isVisible(element))
+      return false
   }
   for (const element of doc.querySelectorAll('[data-sidebar-right-toggle]')) {
-    if (isVisible(element)) return true
+    if (isVisible(element))
+      return true
   }
   return false
 }
@@ -83,21 +91,25 @@ function readRightPanelOpen(): boolean {
 /** 读一次并广播——答案没变时连 `open` 都不动（订阅者的 setState 会自然 bail out）。 */
 function publish(): void {
   const next = readRightPanelOpen()
-  if (next === open) return
+  if (next === open)
+    return
   open = next
   for (const listener of listeners) listener(next)
 }
 
 function stopTimer(): void {
-  if (timer === undefined) return
+  if (timer === undefined)
+    return
   clearInterval(timer)
   timer = undefined
 }
 
 /** 起表；页面不可见时**不建表**（不是建了再早退）。 */
 function startTimer(): void {
-  if (timer !== undefined) return
-  if (!pageVisible()) return
+  if (timer !== undefined)
+    return
+  if (!pageVisible())
+    return
   timer = setInterval(publish, POLL_MS)
 }
 
@@ -107,7 +119,8 @@ function onVisibilityChange(): void {
     stopTimer()
     return
   }
-  if (listeners.size === 0) return
+  if (listeners.size === 0)
+    return
   // 回到可见：先补一次（隐藏期间面板可能已经开合），再把表接回去。
   publish()
   startTimer()
@@ -120,12 +133,14 @@ function subscribe(listener: (next: boolean) => void): () => void {
     pageDocument()?.addEventListener('visibilitychange', onVisibilityChange)
     // 第一个消费者挂上时立刻读一次；隐藏的页面跳过（`open` 保持上一次的答案，
     // 回到可见时 onVisibilityChange 会补上）。
-    if (pageVisible()) publish()
+    if (pageVisible())
+      publish()
     startTimer()
   }
   return () => {
     listeners.delete(listener)
-    if (listeners.size > 0) return
+    if (listeners.size > 0)
+      return
     stopTimer()
     pageDocument()?.removeEventListener('visibilitychange', onVisibilityChange)
   }
@@ -137,7 +152,8 @@ function subscribe(listener: (next: boolean) => void): () => void {
  * 页面不可见时直接用缓存，一次版都不量。
  */
 function primeOpen(): boolean {
-  if (!pageVisible()) return open
+  if (!pageVisible())
+    return open
   open = readRightPanelOpen()
   return open
 }

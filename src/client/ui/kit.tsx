@@ -1,3 +1,6 @@
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
+import { FileTypeIcon, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import clsx from 'clsx'
 /**
  * The plugin's GLOBAL UI atoms — the one place the files page, the changes
  * page, the tasks page and every future page take their row chrome, badges,
@@ -15,14 +18,12 @@
  * Skin contract: every paint comes from `kit.module.css` and resolves to a
  * `--dsw-*` / `--ds-*` token (`tests/theme.spec.ts` scans the sheet).
  */
-import { forwardRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
-import clsx from 'clsx'
-import { FileTypeIcon, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { LoadingIndicator } from './LoadingIndicator.tsx'
+import { forwardRef } from 'react'
 import design from './design.module.css'
 import css from './kit.module.css'
+import { LoadingIndicator } from './loading-indicator.tsx'
 
-type DataAttributes = { readonly [key: `data-${string}`]: string | number | boolean | undefined }
+interface DataAttributes { readonly [key: `data-${string}`]: string | number | boolean | undefined }
 
 /** Props of {@link IconButton}. */
 export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'size'> & DataAttributes & {
@@ -30,7 +31,7 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   /** Accessible name; also the default hover title. */
   label: string
   title?: string
-  onClick(event: MouseEvent<HTMLButtonElement>): void
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void
   size?: 'xs' | 'sm' | 'md'
   active?: boolean
   disabled?: boolean
@@ -43,7 +44,7 @@ export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
  * icon button of the plugin. Callers that need a pressed state pass `active`;
  * the danger tone only recolors the glyph/hover, never the geometry.
  */
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(props, ref): ReactNode {
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>((props, ref): ReactNode => {
   const { icon, label, title, onClick, size = 'md', active, disabled, danger, className, ...nativeProps } = props
   return (
     <button
@@ -53,7 +54,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       data-size={size}
       className={clsx(
         css.iconButton,
-        size === 'xs' ? css.iconButtonXs : size === 'sm' ? css.iconButtonSm : css.iconButtonMd,
+        size === 'xs'
+          ? css.iconButtonXs
+          : size === 'sm'
+            ? css.iconButtonSm
+            : css.iconButtonMd,
         active === true && css.iconButtonActive,
         danger === true && css.iconButtonDanger,
         className,
@@ -78,26 +83,41 @@ export type ActionButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & DataAt
 }
 
 /** A shared text action. Busy actions keep their label and width while waiting. */
-export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(function ActionButton({
-  variant = 'outline', busy, disabled, className, children, type = 'button', size = 'md', danger, ...props
-}, ref): ReactNode {
-  return <button {...props} ref={ref} type={type} disabled={disabled || busy}
-    aria-busy={busy || undefined}
-    data-variant={variant}
-    data-size={size}
-    className={clsx(
-      css.button,
-      variant === 'primary' && css.buttonPrimary,
-      variant === 'ghost' && css.buttonGhost,
-      variant === 'link' && css.buttonLink,
-      size === 'xs' && css.buttonXs,
-      size === 'sm' && css.buttonSm,
-      danger && css.confirmDanger,
-      className,
-    )}>
-    {busy && <span className={css.buttonSpinner} aria-hidden={true}><LoadingIndicator inline size={14} label="" role="presentation" /></span>}
-    <span className={css.buttonLabel}>{children}</span>
-  </button>
+export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(({
+  variant = 'outline',
+  busy,
+  disabled,
+  className,
+  children,
+  type = 'button',
+  size = 'md',
+  danger,
+  ...props
+}, ref): ReactNode => {
+  return (
+    <button
+      {...props}
+      ref={ref}
+      type={type}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      data-variant={variant}
+      data-size={size}
+      className={clsx(
+        css.button,
+        variant === 'primary' && css.buttonPrimary,
+        variant === 'ghost' && css.buttonGhost,
+        variant === 'link' && css.buttonLink,
+        size === 'xs' && css.buttonXs,
+        size === 'sm' && css.buttonSm,
+        danger && css.confirmDanger,
+        className,
+      )}
+    >
+      {busy && <span className={css.buttonSpinner} aria-hidden={true}><LoadingIndicator inline size={14} label="" role="presentation" /></span>}
+      <span className={css.buttonLabel}>{children}</span>
+    </button>
+  )
 })
 
 /**
@@ -111,21 +131,25 @@ export function Chip(props: {
   count?: number
   title?: string
   disabled?: boolean
-  onClick(): void
+  onClick: () => void
   className?: string | undefined
-}): ReactNode {
+} & DataAttributes): ReactNode {
+  const { children, active, count, title, disabled, onClick, className, ...data } = props
   return (
     <button
+      {...data}
       type="button"
-      className={clsx(css.chip, props.active === true && css.chipActive, props.className)}
-      data-active={props.active === true ? 'true' : undefined}
-      aria-pressed={props.active === true}
-      title={props.title}
-      disabled={props.disabled}
-      onClick={() => { props.onClick() }}
+      className={clsx(css.chip, active === true && css.chipActive, className)}
+      data-active={active === true
+        ? 'true'
+        : undefined}
+      aria-pressed={active === true}
+      title={title}
+      disabled={disabled}
+      onClick={() => { onClick() }}
     >
-      <span className={css.chipLabel}>{props.children}</span>
-      {props.count !== undefined && <span className={css.chipCount}>{props.count}</span>}
+      <span className={css.chipLabel}>{children}</span>
+      {count !== undefined && <span className={css.chipCount}>{count}</span>}
     </button>
   )
 }
@@ -159,7 +183,9 @@ export function FileAttachmentChip(props: FileAttachmentChipProps): ReactNode {
     <span
       className={clsx(css.fileChip, className)}
       title={title}
-      {...(unavailable === true ? { 'data-unavailable': 'true' } : {})}
+      {...(unavailable === true
+        ? { 'data-unavailable': 'true' }
+        : {})}
     >
       <span className={css.fileChipIcon} aria-hidden="true"><FileTypeIcon path={path ?? name} size={16} /></span>
       <span className={css.fileChipName}>{name}</span>
@@ -228,17 +254,31 @@ export function Notice(props: {
 }): ReactNode {
   const tone = props.tone ?? 'well'
   if (props.kind === 'loading') {
-    return <LoadingIndicator label={props.children} inline={tone === 'inline'} centered={tone === 'page'} role={props.role}
-      className={clsx(css.notice, tone === 'page' ? css.noticePage : tone === 'inline' ? css.noticeInline : css.noticeWell,
-        css.noticeHint, props.className)} />
+    return (
+      <LoadingIndicator
+        label={props.children}
+        inline={tone === 'inline'}
+        centered={tone === 'page'}
+        role={props.role}
+        className={clsx(css.notice, tone === 'page'
+          ? css.noticePage
+          : tone === 'inline'
+            ? css.noticeInline
+            : css.noticeWell, css.noticeHint, props.className)}
+      />
+    )
   }
   return (
     <div
-      className={clsx(css.notice, tone === 'page' ? css.noticePage : tone === 'inline' ? css.noticeInline : css.noticeWell,
-        props.kind === 'error' && css.noticeError, props.kind === 'warn' && css.noticeWarn,
-        props.kind === 'hint' && css.noticeHint, props.className)}
+      className={clsx(css.notice, tone === 'page'
+        ? css.noticePage
+        : tone === 'inline'
+          ? css.noticeInline
+          : css.noticeWell, props.kind === 'error' && css.noticeError, props.kind === 'warn' && css.noticeWarn, props.kind === 'hint' && css.noticeHint, props.className)}
       data-kind={props.kind}
-      role={props.role ?? (props.kind === 'error' ? 'alert' : undefined)}
+      role={props.role ?? (props.kind === 'error'
+        ? 'alert'
+        : undefined)}
     >
       {props.children}
     </div>
@@ -268,12 +308,27 @@ export interface DialogProps {
  * {@link ConfirmDialog}, without requiring raw host `Modal` + ad-hoc styles.
  */
 export function Dialog({
-  open, title, description, closeLabel, busy, size, tone, header, footer, className, contentClassName, onClose, children,
+  open,
+  title,
+  description,
+  closeLabel,
+  busy,
+  size,
+  tone,
+  header,
+  footer,
+  className,
+  contentClassName,
+  onClose,
+  children,
 }: DialogProps): ReactNode {
   return (
     <Modal
       open={open}
-      onClose={() => { if (busy !== true) onClose() }}
+      onClose={() => {
+        if (busy !== true)
+          onClose()
+      }}
       backdropBlur={false}
       title={title}
       tone={tone}
@@ -311,13 +366,16 @@ export function ConfirmDialog(props: {
   cancelLabel: string
   danger?: boolean
   busy?: boolean
-  onConfirm(): void
-  onClose(): void
+  onConfirm: () => void
+  onClose: () => void
 }): ReactNode {
   return (
     <Modal
       open={props.open}
-      onClose={() => { if (!props.busy) props.onClose() }}
+      onClose={() => {
+        if (!props.busy)
+          props.onClose()
+      }}
       backdropBlur={false}
       title={props.title}
       className={clsx(design.surface, css.confirmDialog)}
@@ -340,10 +398,10 @@ export function ConfirmDialog(props: {
  * semantic badges (`business` / `success` / `warn` / `error`).
  * `neutral` is the fallback for a kind the caller has no tone for.
  */
-export type StatusTone =
-  | 'modified' | 'added' | 'deleted' | 'untracked' | 'renamed'
-  | 'conflict' | 'read' | 'write' | 'edit' | 'neutral'
-  | 'business' | 'success' | 'warn' | 'error'
+export type StatusTone
+  = | 'modified' | 'added' | 'deleted' | 'untracked' | 'renamed'
+    | 'conflict' | 'read' | 'write' | 'edit' | 'neutral'
+    | 'business' | 'success' | 'warn' | 'error'
 
 /** A compact status badge: a git letter, an op kind, a diff tag, or a soft semantic status pill. */
 export function StatusBadge(props: {

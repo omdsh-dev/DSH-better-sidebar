@@ -1,8 +1,8 @@
-import { afterAll, describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { renameWorkspaceEntry, removeWorkspaceEntry, mkdirWorkspaceEntry, writeWorkspaceUpload } from '../../src/host/fs/fs-operations.ts'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { mkdirWorkspaceEntry, removeWorkspaceEntry, renameWorkspaceEntry, writeWorkspaceUpload } from '../../src/host/fs/fs-operations.ts'
 import { removeTree } from '../temp-tree.ts'
 
 /** The test workspace root (each suite gets its own temp tree). */
@@ -14,9 +14,11 @@ const canSymlink = (() => {
   try {
     symlinkSync(dir, join(dir, 'probe-link'))
     return true
-  } catch {
+  }
+  catch {
     return false
-  } finally {
+  }
+  finally {
     removeTree(dir)
   }
 })()
@@ -33,7 +35,7 @@ function tmpLeftovers(dir: string): string[] {
 /** Turn a string into the async-iterable chunk shape the route receives. */
 function chunksOf(text: string): AsyncIterable<string | Uint8Array> {
   return {
-    async *[Symbol.asyncIterator]() {
+    async* [Symbol.asyncIterator]() {
       // Split on two-byte boundaries so UTF-8 multi-byte sequences cross
       // chunk edges (streaming must reassemble them as raw bytes, not text).
       for (let i = 0; i < text.length; i += 2) yield text.slice(i, i + 2)
@@ -44,7 +46,7 @@ function chunksOf(text: string): AsyncIterable<string | Uint8Array> {
 /** `count` copies of one buffer, generated lazily: the payload is never held in memory. */
 function repeatedChunks(chunk: Uint8Array, count: number): AsyncIterable<string | Uint8Array> {
   return {
-    async *[Symbol.asyncIterator]() {
+    async* [Symbol.asyncIterator]() {
       for (let i = 0; i < count; i++) yield chunk
     },
   }
@@ -53,7 +55,7 @@ function repeatedChunks(chunk: Uint8Array, count: number): AsyncIterable<string 
 /** A body that yields `text` in chunks and then DIES, as a dropped upload does. */
 function dyingChunks(text: string): AsyncIterable<string | Uint8Array> {
   return {
-    async *[Symbol.asyncIterator]() {
+    async* [Symbol.asyncIterator]() {
       for (let i = 0; i < text.length; i += 2) yield text.slice(i, i + 2)
       throw new Error('stream died')
     },
@@ -74,9 +76,10 @@ function bodiesThatMeet(parties: number) {
   let release!: () => void
   const allArrived = new Promise<void>((resolve) => { release = resolve })
   const chunks = (text: string): AsyncIterable<string | Uint8Array> => ({
-    async *[Symbol.asyncIterator]() {
+    async* [Symbol.asyncIterator]() {
       for (let i = 0; i < text.length; i += 2) yield text.slice(i, i + 2)
-      if (++arrived >= parties) release()
+      if (++arrived >= parties)
+        release()
       await allArrived
     },
   })
@@ -88,7 +91,7 @@ function bodiesThatMeet(parties: number) {
  * of its path is a real spelling of the SAME directory (the win32 cases) and a
  * link to it stands for the project itself.
  */
-function makeProject(): { ws: string; inner: string } {
+function makeProject(): { ws: string, inner: string } {
   const ws = mkdtempSync(join(tmpdir(), 'dsh-sidebar-root-'))
   const inner = join(ws, 'ProjDir')
   mkdirSync(join(inner, 'src'), { recursive: true })
@@ -131,30 +134,54 @@ describe('writeWorkspaceUpload', () => {
 
   it('refuses traversal, empty segments, and absolute relativePaths', async () => {
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: '../evil.txt', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: '../evil.txt',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: './a.txt', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: './a.txt',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: 'a/../b.txt', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: 'a/../b.txt',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: '//', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: '//',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     // Empty segments are refused, not silently collapsed.
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: 'a//b.txt', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: 'a//b.txt',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: 'a/b/', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: 'a/b/',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     // Absolute paths (POSIX and Windows separators) are refused, not re-anchored.
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: '/x.txt', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: '/x.txt',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: '\\x.txt', chunks: chunksOf('x'),
+      cwd: root,
+      dir: root,
+      relativePath: '\\x.txt',
+      chunks: chunksOf('x'),
     })).rejects.toMatchObject({ code: 'bad-request' })
   })
 
@@ -164,33 +191,48 @@ describe('writeWorkspaceUpload', () => {
       // ⚠️ PERMISSION CHANGE: the workspace fence is gone, so an absolute
       // directory the host user can write is a valid upload target.
       const result = await writeWorkspaceUpload({
-        cwd: root, dir: outside, relativePath: 'x.txt', chunks: chunksOf('x'),
+        cwd: root,
+        dir: outside,
+        relativePath: 'x.txt',
+        chunks: chunksOf('x'),
       })
-      expect(result).toEqual({ path: join(outside, 'x.txt'), size: 1 })
+      expect(result).toEqual({
+        path: join(outside, 'x.txt'),
+        size: 1,
+      })
       expect(readFileSync(join(outside, 'x.txt'), 'utf8')).toBe('x')
-    } finally {
+    }
+    finally {
       removeTree(outside)
     }
   })
 
   it('follows an upload directory symlink outside the workspace (no realpath guard)', async () => {
-    if (!canSymlink) return
+    if (!canSymlink)
+      return
     const outside = mkdtempSync(join(tmpdir(), 'dsh-sidebar-upload-symlink-outside-'))
     const link = join(root, 'upload-link')
     try {
       symlinkSync(outside, link)
       const viaLink = await writeWorkspaceUpload({
-        cwd: root, dir: link, relativePath: 'a.txt', chunks: chunksOf('a'),
+        cwd: root,
+        dir: link,
+        relativePath: 'a.txt',
+        chunks: chunksOf('a'),
       })
       expect(viaLink.path).toBe(join(link, 'a.txt'))
       // …and a relative path that walks through the link lands there too.
       const viaRelative = await writeWorkspaceUpload({
-        cwd: root, dir: root, relativePath: 'upload-link/b.txt', chunks: chunksOf('b'),
+        cwd: root,
+        dir: root,
+        relativePath: 'upload-link/b.txt',
+        chunks: chunksOf('b'),
       })
       expect(viaRelative.path).toBe(join(root, 'upload-link', 'b.txt'))
       expect(readFileSync(join(outside, 'a.txt'), 'utf8')).toBe('a')
       expect(readFileSync(join(outside, 'b.txt'), 'utf8')).toBe('b')
-    } finally {
+    }
+    finally {
       rmSync(link, { force: true })
       removeTree(outside)
     }
@@ -207,7 +249,10 @@ describe('writeWorkspaceUpload', () => {
     const expected = chunk.length * count
     expect(expected).toBeGreaterThan(128 * 1024 * 1024)
     const { path, size } = await writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: 'big.bin', chunks: repeatedChunks(chunk, count),
+      cwd: root,
+      dir: root,
+      relativePath: 'big.bin',
+      chunks: repeatedChunks(chunk, count),
     })
     expect(path).toBe(target)
     expect(size).toBe(expected)
@@ -231,7 +276,10 @@ describe('writeWorkspaceUpload', () => {
       const meet = bodiesThatMeet(parties)
       const bodies = Array.from({ length: parties }, (_, index) => `body-${round}-${index}`)
       await Promise.all(bodies.map(body => writeWorkspaceUpload({
-        cwd: root, dir: root, relativePath: 'race.txt', chunks: meet(body),
+        cwd: root,
+        dir: root,
+        relativePath: 'race.txt',
+        chunks: meet(body),
       })))
       // Every upload SUCCEEDS. Unique temp names keep the bodies from crossing
       // — but they do not make the renames independent: renames naming the same
@@ -246,12 +294,20 @@ describe('writeWorkspaceUpload', () => {
 
   it('does not overwrite an existing file when a retry dies mid-stream', async () => {
     const target = join(root, 'keep.txt')
-    await writeWorkspaceUpload({ cwd: root, dir: root, relativePath: 'keep.txt', chunks: chunksOf('original') })
+    await writeWorkspaceUpload({
+      cwd: root,
+      dir: root,
+      relativePath: 'keep.txt',
+      chunks: chunksOf('original'),
+    })
     // The retry fails part-way (a dead body stream, not a size refusal): the
     // bytes already spilled into the temp sibling are discarded with it, so the
     // committed target keeps its original content.
     await expect(writeWorkspaceUpload({
-      cwd: root, dir: root, relativePath: 'keep.txt', chunks: dyingChunks('0123456789'),
+      cwd: root,
+      dir: root,
+      relativePath: 'keep.txt',
+      chunks: dyingChunks('0123456789'),
     })).rejects.toThrow('stream died')
     expect(readFileSync(target, 'utf8')).toBe('original')
     expect(tmpLeftovers(root)).toEqual([])
@@ -261,7 +317,11 @@ describe('writeWorkspaceUpload', () => {
 describe('renameWorkspaceEntry', () => {
   it('renames a file within its directory', async () => {
     writeFileSync(join(root, 'old-name.txt'), 'x')
-    const { path } = await renameWorkspaceEntry({ cwd: root, path: join(root, 'old-name.txt'), name: 'new-name.txt' })
+    const { path } = await renameWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'old-name.txt'),
+      name: 'new-name.txt',
+    })
     // The returned path is CANONICAL (realpath-resolved ancestors — on macOS
     // the tmpdir's /var becomes /private/var), so assert the shape, not the
     // lexical spelling.
@@ -273,43 +333,71 @@ describe('renameWorkspaceEntry', () => {
   it('renames a directory (recursive content moves with it)', async () => {
     mkdirSync(join(root, 'olddir/nested'), { recursive: true })
     writeFileSync(join(root, 'olddir/nested/deep.txt'), 'x')
-    await renameWorkspaceEntry({ cwd: root, path: join(root, 'olddir'), name: 'newdir' })
+    await renameWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'olddir'),
+      name: 'newdir',
+    })
     expect(readFileSync(join(root, 'newdir/nested/deep.txt'), 'utf8')).toBe('x')
   })
 
   it('is a no-op for the same name (destination-exists refusal must not bite)', async () => {
     writeFileSync(join(root, 'same.txt'), 'x')
-    await renameWorkspaceEntry({ cwd: root, path: join(root, 'same.txt'), name: 'same.txt' })
+    await renameWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'same.txt'),
+      name: 'same.txt',
+    })
     expect(existsSync(join(root, 'same.txt'))).toBe(true)
   })
 
   it('refuses single-segment violations (empty, dot, traversal, separators)', async () => {
     writeFileSync(join(root, 'r.txt'), 'x')
     for (const name of ['', '.', '..', 'a/b', 'a\\b']) {
-      await expect(renameWorkspaceEntry({ cwd: root, path: join(root, 'r.txt'), name }))
-        .rejects.toMatchObject({ code: 'bad-request' })
+      await expect(renameWorkspaceEntry({
+        cwd: root,
+        path: join(root, 'r.txt'),
+        name,
+      }))
+        .rejects
+        .toMatchObject({ code: 'bad-request' })
     }
   })
 
   it('refuses an existing destination instead of clobbering it', async () => {
     writeFileSync(join(root, 'src.txt'), 'src')
     writeFileSync(join(root, 'dst.txt'), 'dst')
-    await expect(renameWorkspaceEntry({ cwd: root, path: join(root, 'src.txt'), name: 'dst.txt' }))
-      .rejects.toMatchObject({ code: 'fs-error', status: 409 })
+    await expect(renameWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'src.txt'),
+      name: 'dst.txt',
+    }))
+      .rejects
+      .toMatchObject({ code: 'fs-error', status: 409 })
     expect(readFileSync(join(root, 'dst.txt'), 'utf8')).toBe('dst')
   })
 
   it('refuses the workspace root and missing sources', async () => {
     await expect(renameWorkspaceEntry({ cwd: root, path: root, name: 'nope' }))
-      .rejects.toMatchObject({ code: 'fs-error' })
-    await expect(renameWorkspaceEntry({ cwd: root, path: join(root, 'missing.txt'), name: 'x' }))
-      .rejects.toMatchObject({ code: 'fs-error' })
+      .rejects
+      .toMatchObject({ code: 'fs-error' })
+    await expect(renameWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'missing.txt'),
+      name: 'x',
+    }))
+      .rejects
+      .toMatchObject({ code: 'fs-error' })
   })
 
   it('renames a symlink ROW, not its target', async () => {
     writeFileSync(join(root, 'target.txt'), 't')
     symlinkSync(join(root, 'target.txt'), join(root, 'alias.txt'))
-    await renameWorkspaceEntry({ cwd: root, path: join(root, 'alias.txt'), name: 'alias2.txt' })
+    await renameWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'alias.txt'),
+      name: 'alias2.txt',
+    })
     expect(existsSync(join(root, 'alias.txt'))).toBe(false)
     expect(existsSync(join(root, 'alias2.txt'))).toBe(true)
     expect(readFileSync(join(root, 'target.txt'), 'utf8')).toBe('t')
@@ -319,14 +407,20 @@ describe('renameWorkspaceEntry', () => {
 describe('removeWorkspaceEntry', () => {
   it('unlinks a file', async () => {
     writeFileSync(join(root, 'gone.txt'), 'x')
-    await removeWorkspaceEntry({ cwd: root, path: join(root, 'gone.txt') })
+    await removeWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'gone.txt'),
+    })
     expect(existsSync(join(root, 'gone.txt'))).toBe(false)
   })
 
   it('removes a directory recursively', async () => {
     mkdirSync(join(root, 'tree/sub'), { recursive: true })
     writeFileSync(join(root, 'tree/sub/leaf.txt'), 'x')
-    await removeWorkspaceEntry({ cwd: root, path: join(root, 'tree') })
+    await removeWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'tree'),
+    })
     expect(existsSync(join(root, 'tree'))).toBe(false)
   })
 
@@ -334,16 +428,24 @@ describe('removeWorkspaceEntry', () => {
     mkdirSync(join(root, 'realdir'), { recursive: true })
     writeFileSync(join(root, 'realdir/keep.txt'), 'x')
     symlinkSync(join(root, 'realdir'), join(root, 'linkdir'))
-    await removeWorkspaceEntry({ cwd: root, path: join(root, 'linkdir') })
+    await removeWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'linkdir'),
+    })
     expect(existsSync(join(root, 'linkdir'))).toBe(false)
     expect(readFileSync(join(root, 'realdir/keep.txt'), 'utf8')).toBe('x')
   })
 
   it('refuses the workspace root and missing paths', async () => {
     await expect(removeWorkspaceEntry({ cwd: root, path: root }))
-      .rejects.toMatchObject({ code: 'fs-error' })
-    await expect(removeWorkspaceEntry({ cwd: root, path: join(root, 'no-such.txt') }))
-      .rejects.toMatchObject({ code: 'fs-error' })
+      .rejects
+      .toMatchObject({ code: 'fs-error' })
+    await expect(removeWorkspaceEntry({
+      cwd: root,
+      path: join(root, 'no-such.txt'),
+    }))
+      .rejects
+      .toMatchObject({ code: 'fs-error' })
   })
 
   it.runIf(canSymlink)('unlinks a symlink aimed AT the root, leaving the project intact', async () => {
@@ -353,10 +455,14 @@ describe('removeWorkspaceEntry', () => {
     const { ws, inner } = makeProject()
     symlinkSync(inner, join(ws, 'link-to-proj'))
     try {
-      await removeWorkspaceEntry({ cwd: inner, path: join(ws, 'link-to-proj') })
+      await removeWorkspaceEntry({
+        cwd: inner,
+        path: join(ws, 'link-to-proj'),
+      })
       expect(existsSync(join(ws, 'link-to-proj'))).toBe(false)
       expect(existsSync(join(inner, 'src', 'keep.ts'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -376,7 +482,8 @@ describe('session-relative targets (the shared resolution contract, #646)', () =
       expect(size).toBe(3)
       expect(readFileSync(path, 'utf8')).toBe('rel')
       expect(tmpLeftovers(ws)).toEqual([])
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -388,7 +495,8 @@ describe('session-relative targets (the shared resolution contract, #646)', () =
       const renamed = await renameWorkspaceEntry({ cwd: ws, path: 'a.txt', name: 'b.txt' })
       expect(renamed.path).toBe(join(ws, 'b.txt'))
       expect(existsSync(join(ws, 'b.txt'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -400,7 +508,8 @@ describe('session-relative targets (the shared resolution contract, #646)', () =
       const removed = await removeWorkspaceEntry({ cwd: ws, path: 'gone.txt' })
       expect(removed.path).toBe(join(ws, 'gone.txt'))
       expect(existsSync(join(ws, 'gone.txt'))).toBe(false)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -411,7 +520,8 @@ describe('session-relative targets (the shared resolution contract, #646)', () =
       const made = await mkdirWorkspaceEntry({ cwd: ws, path: '.', name: 'sub' })
       expect(made.path).toBe(join(ws, 'sub'))
       expect(existsSync(join(ws, 'sub'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -436,9 +546,11 @@ describe.runIf(process.platform === 'win32')('workspace-root guard across path s
       // this does not depend on how the temp directory itself is spelled.
       expect(variant).not.toBe(inner)
       await expect(removeWorkspaceEntry({ cwd: inner, path: variant }))
-        .rejects.toMatchObject({ code: 'fs-error' })
+        .rejects
+        .toMatchObject({ code: 'fs-error' })
       expect(existsSync(join(inner, 'src', 'keep.ts'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -447,9 +559,11 @@ describe.runIf(process.platform === 'win32')('workspace-root guard across path s
     const { ws, inner } = makeProject()
     try {
       await expect(removeWorkspaceEntry({ cwd: inner, path: `\\\\?\\${inner}` }))
-        .rejects.toMatchObject({ code: 'fs-error' })
+        .rejects
+        .toMatchObject({ code: 'fs-error' })
       expect(existsSync(join(inner, 'src', 'keep.ts'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -457,10 +571,16 @@ describe.runIf(process.platform === 'win32')('workspace-root guard across path s
   it('refuses a case variant for rename too', async () => {
     const { ws, inner } = makeProject()
     try {
-      await expect(renameWorkspaceEntry({ cwd: inner, path: inner.toLowerCase(), name: 'moved' }))
-        .rejects.toMatchObject({ code: 'fs-error' })
+      await expect(renameWorkspaceEntry({
+        cwd: inner,
+        path: inner.toLowerCase(),
+        name: 'moved',
+      }))
+        .rejects
+        .toMatchObject({ code: 'fs-error' })
       expect(existsSync(join(inner, 'src', 'keep.ts'))).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })
@@ -474,7 +594,8 @@ describe.runIf(process.platform === 'win32')('workspace-root guard across path s
       await removeWorkspaceEntry({ cwd: inner, path: `\\\\?\\${join(inner, 'Sub')}` })
       expect(existsSync(join(inner, 'Sub'))).toBe(false)
       expect(existsSync(inner)).toBe(true)
-    } finally {
+    }
+    finally {
       removeTree(ws)
     }
   })

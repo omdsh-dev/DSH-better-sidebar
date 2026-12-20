@@ -1,17 +1,17 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 /**
  * Markdown frontmatter preview regression (#251): a leading, closed YAML
  * metadata block must not reach the shared MarkdownText parser, where its
  * delimiters are otherwise interpreted as a thematic break and setext H2.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { renderToString } from 'react-dom/server'
-import '../browser-globals.ts'
 import { markdownPreviewSource } from '../../src/client/editor/markdown-frontmatter.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { attachLocale } from '../../src/client/locales/index.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import '../browser-globals.ts'
 
 const FRONTMATTER = [
   '---',
@@ -59,7 +59,7 @@ describe('markdownPreviewSource', () => {
   })
 })
 
-describe('TextEditor markdown frontmatter preview', () => {
+describe('textEditor markdown frontmatter preview', () => {
   it('renders the body without exposing YAML metadata as a heading', () => {
     const html = renderToString(createElement(TextEditor, viewerProps(FRONTMATTER)))
     expect(html).toContain('<h1')

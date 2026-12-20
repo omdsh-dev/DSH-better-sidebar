@@ -1,3 +1,7 @@
+import type { ContentBlock } from '@deepseek-ai/dsh-llm'
+import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { Context } from '../../shared/context-types.ts'
+import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
 /**
  * The model-facing `sidebar_open` tool and its delivery registry.
  *
@@ -25,10 +29,6 @@ import { randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Context } from '../../shared/context-types.ts'
-import type { SidebarPrefs } from '../../shared/prefs-shared.ts'
 
 /** What the model asked to open. */
 export type AgentOpenKind = 'file' | 'folder' | 'url'
@@ -73,14 +73,23 @@ export class AgentOpenRegistry {
   private pending = new Map<string, AgentOpenRequest[]>()
   private subscribers = new Map<string, Set<Sender>>()
 
-  /** Queue one open and deliver it immediately when a view is attached.
-   * @returns the request id and whether a connected view received it now. */
-  enqueue(sessionId: string, kind: AgentOpenKind, target: string, title: string): { id: string; delivered: boolean } {
-    const request: AgentOpenRequest = { id: randomUUID(), sessionId, kind, target, title }
+  /**
+   * Queue one open and deliver it immediately when a view is attached.
+   * @returns the request id and whether a connected view received it now.
+   */
+  enqueue(sessionId: string, kind: AgentOpenKind, target: string, title: string): { id: string, delivered: boolean } {
+    const request: AgentOpenRequest = {
+      id: randomUUID(),
+      sessionId,
+      kind,
+      target,
+      title,
+    }
     const list = this.pending.get(sessionId) ?? []
     list.push(request)
     // Bounded per-session queue: drop the OLDEST queued opens past the cap.
-    if (list.length > AGENT_OPEN_QUEUE_MAX) list.splice(0, list.length - AGENT_OPEN_QUEUE_MAX)
+    if (list.length > AGENT_OPEN_QUEUE_MAX)
+      list.splice(0, list.length - AGENT_OPEN_QUEUE_MAX)
     this.pending.set(sessionId, list)
     const views = this.subscribers.get(sessionId)
     if (views !== undefined && views.size > 0) {
@@ -91,8 +100,10 @@ export class AgentOpenRegistry {
     return { id: request.id, delivered: false }
   }
 
-  /** Attach one sidebar view (replays queued requests; consume-on-send).
-   * @returns the disposer detaching the view. */
+  /**
+   * Attach one sidebar view (replays queued requests; consume-on-send).
+   * @returns the disposer detaching the view.
+   */
   attach(sessionId: string, send: Sender): () => void {
     let views = this.subscribers.get(sessionId)
     if (views === undefined) {
@@ -108,7 +119,8 @@ export class AgentOpenRegistry {
     return () => {
       const current = this.subscribers.get(sessionId)
       current?.delete(send)
-      if (current !== undefined && current.size === 0) this.subscribers.delete(sessionId)
+      if (current !== undefined && current.size === 0)
+        this.subscribers.delete(sessionId)
     }
   }
 
@@ -139,22 +151,30 @@ function sessionIdOf(exec: ToolRunContext): string {
 
 /** Pure text projection helper (the canonical value is already structured). */
 function textRender<T>(fn: (value: T) => string): (_args: unknown, value: unknown) => ContentBlock[] {
-  return (_args, value) => [{ type: 'text', text: fn(value as T) }]
+  return (_args, value) => [
+    {
+      type: 'text',
+      text: fn(value as T),
+    },
+  ]
 }
 
 /** Classify a raw target: http(s) URL or a local path (stat-driven). */
-async function classifyTarget(raw: string, cwd: string): Promise<{ kind: AgentOpenKind; target: string; title: string }> {
+async function classifyTarget(raw: string, cwd: string): Promise<{ kind: AgentOpenKind, target: string, title: string }> {
   if (/^https?:\/\//i.test(raw)) {
     let parsed: URL
     try {
       parsed = new URL(raw)
-    } catch {
+    }
+    catch {
       throw new Error(`"${raw}" is not a valid URL`)
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       throw new Error('sidebar_open only accepts http:// and https:// URLs')
     }
-    const title = parsed.hostname !== '' ? parsed.hostname : raw
+    const title = parsed.hostname !== ''
+      ? parsed.hostname
+      : raw
     return { kind: 'url', target: raw, title }
   }
   // Any other scheme (`file:`, `javascript:`, `vscode:`, ...) is refused —
@@ -163,30 +183,47 @@ async function classifyTarget(raw: string, cwd: string): Promise<{ kind: AgentOp
   if (!isWindowsDrivePrefix(raw) && /^[a-z][a-z0-9+.-]*:/i.test(raw)) {
     throw new Error('sidebar_open only accepts http:// and https:// URLs; use a local path for files')
   }
-  const target = resolve(isAbsolute(raw) ? raw : join(cwd, raw))
+  const target = resolve(isAbsolute(raw)
+    ? raw
+    : join(cwd, raw))
   let info
   try {
     info = await stat(target)
-  } catch (error) {
+  }
+  catch (error) {
     const code = (error as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') throw new Error(`"${raw}" does not exist (resolved to "${target}")`, { cause: error })
-    if (code === 'EACCES' || code === 'EPERM') throw new Error(`"${target}" is not readable`, { cause: error })
-    throw new Error(`cannot open "${target}": ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+    if (code === 'ENOENT')
+      throw new Error(`"${raw}" does not exist (resolved to "${target}")`, { cause: error })
+    if (code === 'EACCES' || code === 'EPERM')
+      throw new Error(`"${target}" is not readable`, { cause: error })
+    throw new Error(`cannot open "${target}": ${error instanceof Error
+      ? error.message
+      : String(error)}`, { cause: error })
   }
   const title = basenameOf(target)
-  return { kind: info.isDirectory() ? 'folder' : 'file', target, title: title === '' ? raw : title }
+  return {
+    kind: info.isDirectory()
+      ? 'folder'
+      : 'file',
+    target,
+    title: title === ''
+      ? raw
+      : title,
+  }
 }
 
 /** The last path segment (mirror of the client's FileTree baseName). */
 function basenameOf(path: string): string {
   const trimmed = path.replace(/[\\/]+$/, '')
   const at = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-  return at === -1 ? trimmed : trimmed.slice(at + 1)
+  return at === -1
+    ? trimmed
+    : trimmed.slice(at + 1)
 }
 
 /** Whether a raw target starts with a Windows drive prefix (`C:\` / `C:/`). */
 function isWindowsDrivePrefix(raw: string): boolean {
-  return /^[a-zA-Z]:[\\/]/.test(raw)
+  return /^[a-z]:[\\/]/i.test(raw)
 }
 
 /**
@@ -220,9 +257,8 @@ export function registerOpenTool(
       + 'a URL opens in the sidebar browser (sandboxed iframe). '
       + 'The panel auto-expands for content opens and the tab title defaults to the file/folder name or the URL hostname. '
       + 'The path may be absolute or relative to the session working directory. '
-      + 'The open lands in the CALLING session\'s sidebar: while that session\'s sidebar view is not connected '
-      + '(e.g. the session is not the active one), the open is queued and delivered when the session sidebar is next shown — '
-      + 'the result reports `delivered` so you know whether it is visible right now. '
+      + 'The request targets the calling session\'s sidebar. The host dispatches it to an attached sidebar view or queues it for a view to attach. '
+      + '`delivered` reports whether the host dispatched the request at call time. Tab visibility is unconfirmed. '
       + 'The side card setting "model opens files/folders/pages in the sidebar" must be on, and the target tab type must be enabled in that session\'s settings.',
     parameters: {
       target: {
@@ -240,23 +276,23 @@ export function registerOpenTool(
         type: 'object',
         additionalProperties: false,
         properties: {
-          kind: { type: 'string', required: true, description: 'What was opened: file | folder | url.' },
+          kind: { type: 'string', required: true, description: 'Type of target requested (file, folder, or URL).' },
           target: { type: 'string', required: true, description: 'The absolute path or URL the open was requested for.' },
           title: { type: 'string', required: true, description: 'The tab title used (provided title, basename, or hostname).' },
           delivered: {
             type: 'boolean',
             required: true,
-            description: 'Whether the open was pushed to a connected sidebar at call time (false = queued until the session sidebar is next shown).',
+            description: 'True if the host dispatched the open request to an attached sidebar view. False if the host queued the request. Tab visibility is unconfirmed.',
           },
         },
       },
-      render: textRender((v: { kind: AgentOpenKind; target: string; title: string; delivered: boolean }) =>
+      render: textRender((v: { kind: AgentOpenKind, target: string, title: string, delivered: boolean }) =>
         v.delivered
-          ? `Opened ${v.kind} "${v.title}" (${v.target}) in the sidebar.`
-          : `Requested opening ${v.kind} "${v.title}" (${v.target}) in the sidebar — the session sidebar is not connected yet, so the open is queued and will appear when it is next shown.`,
+          ? `Dispatched the sidebar request to open ${v.kind} "${v.title}" (${v.target}). Tab visibility is unconfirmed.`
+          : `Queued the sidebar request to open ${v.kind} "${v.title}" (${v.target}) pending a connection.`,
       ),
     },
-    execute: async (args: { target: string; title?: string }, exec: ToolRunContext) => {
+    execute: async (args: { target: string, title?: string }, exec: ToolRunContext) => {
       exec.signal.throwIfAborted()
       const sessionId = sessionIdOf(exec)
       const cwd = await resolveCwd(sessionId)
@@ -264,11 +300,15 @@ export function registerOpenTool(
       // A disabled target tab type would make the client no-op the open:
       // report the real cause to the model instead of a silent success.
       const prefs = readPrefs()
-      const tab = kind === 'url' ? 'browser' : 'editor'
+      const tab = kind === 'url'
+        ? 'browser'
+        : 'editor'
       if (prefs.tabsEnabled[tab] === false) {
         throw new Error(`the built-in ${tab} tab is disabled in the side card settings; ask the user to enable it (or disable this tool)`)
       }
-      const title = args.title !== undefined && args.title.trim() !== '' ? args.title : defaultTitle
+      const title = args.title !== undefined && args.title.trim() !== ''
+        ? args.title
+        : defaultTitle
       const { delivered } = registry.enqueue(sessionId, kind, target, title)
       return { kind, target, title, delivered }
     },

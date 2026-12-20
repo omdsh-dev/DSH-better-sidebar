@@ -1,3 +1,4 @@
+import type { WindowHostController } from '../../src/client/windows/types.ts'
 /**
  * Window host state: the public `open/update/focus/close` semantics, the
  * stable-identity rule (a duplicate open focuses, never re-creates), geometry
@@ -8,12 +9,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createWindowHost } from '../../src/client/windows/host.ts'
-import type { WindowHostController } from '../../src/client/windows/types.ts'
 
 const VIEWPORT = { width: 1_000, height: 800 }
 
 function makeHost(): WindowHostController {
-  return createWindowHost({ viewport: () => VIEWPORT })
+  return createWindowHost({
+    viewport: () => VIEWPORT,
+  })
 }
 
 let host: WindowHostController | undefined
@@ -38,7 +40,12 @@ describe('window host: open / focus / duplicate identity', () => {
       size: 'collection',
       bodyLayout: 'fill',
       minSize: { width: 320, height: 240 },
-      box: { left: 140, top: 120, width: 720, height: 560 },
+      box: {
+        left: 140,
+        top: 120,
+        width: 720,
+        height: 560,
+      },
       maximized: false,
       dirty: false,
       saving: false,
@@ -63,7 +70,12 @@ describe('window host: open / focus / duplicate identity', () => {
     host = makeHost()
     const first = host.open({ id: 'clue:1', title: 'First', content: 'draft' })
     first.update({ dirty: true })
-    const second = host.open({ id: 'clue:1', title: 'Second', content: 'other', size: 'compact' })
+    const second = host.open({
+      id: 'clue:1',
+      title: 'Second',
+      content: 'other',
+      size: 'compact',
+    })
     expect(second).toBe(first)
     const snapshot = host.getSnapshot()
     expect(snapshot.windows).toHaveLength(1)
@@ -106,9 +118,19 @@ describe('window host: update keeps the reader placement', () => {
 
   it('applies an explicit size preset around the current centre', () => {
     host = makeHost()
-    const handle = host.open({ id: 'doc', title: 'Doc', content: 'x', size: 'collection' })
+    const handle = host.open({
+      id: 'doc',
+      title: 'Doc',
+      content: 'x',
+      size: 'collection',
+    })
     handle.update({ size: 'document' })
-    expect(host.getSnapshot().windows[0]!.box).toEqual({ left: 60, top: 80, width: 880, height: 640 })
+    expect(host.getSnapshot().windows[0]!.box).toEqual({
+      left: 60,
+      top: 80,
+      width: 880,
+      height: 640,
+    })
   })
 
   it('maximizes, restores the previous box, and re-clamps after a viewport shrink', () => {
@@ -117,14 +139,29 @@ describe('window host: update keeps the reader placement', () => {
     handle.update({ maximized: true })
     expect(host.getSnapshot().windows[0]).toMatchObject({
       maximized: true,
-      box: { left: 0, top: 0, width: 1_000, height: 800 },
+      box: {
+        left: 0,
+        top: 0,
+        width: 1_000,
+        height: 800,
+      },
     })
     handle.update({ maximized: false })
-    expect(host.getSnapshot().windows[0]!.box).toEqual({ left: 140, top: 120, width: 720, height: 560 })
+    expect(host.getSnapshot().windows[0]!.box).toEqual({
+      left: 140,
+      top: 120,
+      width: 720,
+      height: 560,
+    })
 
     handle.update({ size: 'document' })
     host.setViewport({ width: 500, height: 400 })
-    expect(host.getSnapshot().windows[0]!.box).toEqual({ left: 8, top: 8, width: 484, height: 384 })
+    expect(host.getSnapshot().windows[0]!.box).toEqual({
+      left: 8,
+      top: 8,
+      width: 484,
+      height: 384,
+    })
   })
 
   it('restores the pre-maximize box re-clamped after the viewport shrank', () => {
@@ -134,27 +171,44 @@ describe('window host: update keeps the reader placement', () => {
     host.setViewport({ width: 500, height: 400 })
     expect(host.getSnapshot().windows[0]).toMatchObject({
       maximized: true,
-      box: { left: 0, top: 0, width: 500, height: 400 },
+      box: {
+        left: 0,
+        top: 0,
+        width: 500,
+        height: 400,
+      },
     })
     handle.update({ maximized: false })
     // The remembered 720×560 box no longer fits 500×400: it lands clamped,
     // not off-screen and not at the stale size.
     expect(host.getSnapshot().windows[0]).toMatchObject({
       maximized: false,
-      box: { left: 8, top: 8, width: 484, height: 384 },
+      box: {
+        left: 8,
+        top: 8,
+        width: 484,
+        height: 384,
+      },
     })
   })
 
   it('keeps an explicitly smaller minSize in the view (the shell gesture floor)', () => {
     host = makeHost()
-    host.open({ id: 'tiny', title: 'Tiny', content: 'x', minSize: { width: 280, height: 200 } })
+    host.open({
+      id: 'tiny',
+      title: 'Tiny',
+      content: 'x',
+      minSize: { width: 280, height: 200 },
+    })
     expect(host.getSnapshot().windows[0]!.minSize).toEqual({ width: 280, height: 200 })
   })
 })
 
 describe('window host: viewport safety and injection', () => {
   it('sanitizes a NaN/Infinity viewport instead of leaking it into geometry', () => {
-    host = createWindowHost({ viewport: () => ({ width: Number.NaN, height: Number.POSITIVE_INFINITY }) })
+    host = createWindowHost({
+      viewport: () => ({ width: Number.NaN, height: Number.POSITIVE_INFINITY }),
+    })
     const handle = host.open({ id: 'nan', title: 'NaN', content: 'x' })
     const box = host.getSnapshot().windows[0]!.box
     for (const value of Object.values(box)) expect(Number.isFinite(value), String(value)).toBe(true)
@@ -166,7 +220,9 @@ describe('window host: viewport safety and injection', () => {
   })
 
   it('advertises whether it follows the live window viewport', () => {
-    expect(createWindowHost({ viewport: () => VIEWPORT }).followsLiveViewport).toBe(false)
+    expect(createWindowHost({
+      viewport: () => VIEWPORT,
+    }).followsLiveViewport).toBe(false)
     const live = createWindowHost()
     expect(live.followsLiveViewport).toBe(true)
     live.dispose()
@@ -179,8 +235,12 @@ describe('window host: close guard', () => {
     let onClose = 0
     const guard = vi.fn(() => false)
     const handle = host.open({
-      id: 'draft', title: 'Draft', content: 'typed', dirty: true,
-      onBeforeClose: guard, onClose: () => { onClose += 1 },
+      id: 'draft',
+      title: 'Draft',
+      content: 'typed',
+      dirty: true,
+      onBeforeClose: guard,
+      onClose: () => { onClose += 1 },
     })
     await handle.close()
     expect(guard).toHaveBeenCalledTimes(1)
@@ -188,7 +248,9 @@ describe('window host: close guard', () => {
     expect(host.getSnapshot().windows[0]!.content).toBe('typed')
     expect(onClose).toBe(0)
 
-    handle.update({ onBeforeClose: () => true })
+    handle.update({
+      onBeforeClose: () => true,
+    })
     await handle.close()
     expect(host.getSnapshot().windows).toHaveLength(0)
     expect(onClose).toBe(1)
@@ -201,7 +263,12 @@ describe('window host: close guard', () => {
     host = makeHost()
     let resolve: ((allowed: boolean) => void) | undefined
     const pending = new Promise<boolean>((done) => { resolve = done })
-    const handle = host.open({ id: 'async', title: 'Async', content: 'x', onBeforeClose: () => pending })
+    const handle = host.open({
+      id: 'async',
+      title: 'Async',
+      content: 'x',
+      onBeforeClose: () => pending,
+    })
     const closing = handle.close()
     handle.focus()
     expect(host.getSnapshot().windows).toHaveLength(1)
@@ -210,7 +277,9 @@ describe('window host: close guard', () => {
     expect(host.getSnapshot().windows).toHaveLength(0)
 
     const failing = host.open({
-      id: 'reject', title: 'Reject', content: 'x',
+      id: 'reject',
+      title: 'Reject',
+      content: 'x',
       onBeforeClose: () => Promise.reject(new Error('nope')),
     })
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -222,7 +291,12 @@ describe('window host: close guard', () => {
   it('treats dispose as teardown, not a user close (no onClose call)', () => {
     host = makeHost()
     const onClose = vi.fn()
-    host.open({ id: 'teardown', title: 'Teardown', content: 'x', onClose })
+    host.open({
+      id: 'teardown',
+      title: 'Teardown',
+      content: 'x',
+      onClose,
+    })
     host.dispose()
     expect(onClose).not.toHaveBeenCalled()
     expect(host.getSnapshot().windows).toHaveLength(0)
@@ -239,7 +313,10 @@ describe('window host: navigation pages', () => {
     expect(handle.navigation.canGoBack()).toBe(true)
     expect(handle.navigation.depth()).toBe(2)
     expect(host.getSnapshot().windows[0]).toMatchObject({
-      title: 'Add members', content: 'picker', canGoBack: true, activeIndex: 1,
+      title: 'Add members',
+      content: 'picker',
+      canGoBack: true,
+      activeIndex: 1,
     })
     // Both pages stay in the snapshot (the React host keeps them mounted).
     expect(host.getSnapshot().windows[0]!.pages.map(page => page.page.content)).toEqual(['manager', 'picker'])
@@ -268,7 +345,10 @@ describe('window host: navigation pages', () => {
     host = makeHost()
     const handle = host.open({ id: 'guard', title: 'Guard', content: 'base' })
     let allowed = false
-    handle.navigation.push({ content: 'dirty page', onBeforeLeave: () => allowed })
+    handle.navigation.push({
+      content: 'dirty page',
+      onBeforeLeave: () => allowed,
+    })
     expect(handle.navigation.back()).toBe(false)
     expect(handle.navigation.depth()).toBe(2)
     allowed = true

@@ -1,3 +1,4 @@
+import type { TerminalClipboardFace, TerminalClipboardTarget } from '../../src/client/terminal/terminal-clipboard.ts'
 /**
  * Clipboard key policy for the bottom terminal (issue #1103).
  *
@@ -6,7 +7,7 @@
  * a pure function because jsdom cannot open a real xterm emulator.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { terminalClipboardKey, type TerminalClipboardFace, type TerminalClipboardTarget } from '../../src/client/terminal/terminal-clipboard.ts'
+import { terminalClipboardKey } from '../../src/client/terminal/terminal-clipboard.ts'
 
 function key(name: string, overrides: Partial<KeyboardEvent> = {}): KeyboardEvent {
   return {

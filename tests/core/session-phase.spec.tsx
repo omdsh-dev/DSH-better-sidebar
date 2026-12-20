@@ -1,3 +1,6 @@
+import type { ReactElement } from 'react'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * 会话相位的 1s 轮询（v0.25 稳态开销治理）。
  *
@@ -9,12 +12,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { useSessionPhase } from '../../src/client/shell/session-phase.ts'
 import { sessionPhase } from '../../src/client/shell/api.ts'
+import { useSessionPhase } from '../../src/client/shell/session-phase.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+import '../browser-globals.ts'
 
 setupReactAct()
 
@@ -29,7 +30,9 @@ function Probe({ sessionId }: { sessionId: string | undefined }): ReactElement {
   const phase = useSessionPhase(sessionId)
   renders += 1
   return createElement('span', {
-    'data-phase': phase === undefined ? 'pending' : String(phase.blank),
+    'data-phase': phase === undefined
+      ? 'pending'
+      : String(phase.blank),
   })
 }
 
@@ -48,12 +51,83 @@ function phaseText(container: HTMLElement): string | null {
 
 /** 隐藏/恢复页面：实现读 `document.hidden`。 */
 function setPageHidden(hidden: boolean): void {
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+  Object.defineProperty(document, 'hidden', {
+    configurable: true,
+    get: () => hidden,
+  })
   Object.defineProperty(document, 'visibilityState', {
     configurable: true,
     get: () => (hidden ? 'hidden' : 'visible'),
   })
 }
+
+describe('useSessionPhase backoff', () => {
+  let unmount: (() => void) | undefined
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.mocked(sessionPhase).mockReset()
+    vi.mocked(sessionPhase).mockImplementation(async () => ({ blank: true }))
+  })
+  afterEach(() => {
+    act(() => { unmount?.() })
+    unmount = undefined
+    Reflect.deleteProperty(document, 'hidden')
+    Reflect.deleteProperty(document, 'visibilityState')
+    vi.useRealTimers()
+  })
+
+  it('backs off 1s → 5s while blank is unchanged and never exceeds the cap', async () => {
+    const view = renderRoot(createElement(Probe, { sessionId: 's1' }))
+    unmount = view.unmount
+    await settle()
+    // 首次读取在 t=0；第一次读回时还没有「上一次」相位，所以间隔留在 1s，之后每次没变就 ×1.5。
+    await advance(1_000)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(2)
+    await advance(1_500)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(3)
+    await advance(2_250)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(4)
+    await advance(3_375)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(5)
+    await advance(5_000)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(6)
+    await advance(4_999)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(6)
+    await advance(1)
+    expect(vi.mocked(sessionPhase)).toHaveBeenCalledTimes(7)
+  })
+
+  it('arms no timer while hidden and returns to the fast cadence on visibilitychange', async () => {
+    const view = renderRoot(createElement(Probe, { sessionId: 's1' }))
+    unmount = view.unmount
+    await settle()
+    for (let i = 0; i < 6; i++) await advance(5_000) // fully backed off
+    const before = vi.mocked(sessionPhase).mock.calls.length
+    act(() => { setPageHidden(true); document.dispatchEvent(new Event('visibilitychange')) })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await advance(60_000)
+    expect(vi.mocked(sessionPhase).mock.calls.length, '隐藏期间零请求').toBe(before)
+    expect(vi.getTimerCount(), '隐藏期间不挂定时器').toBe(0)
+    act(() => { setPageHidden(false); document.dispatchEvent(new Event('visibilitychange')) })
+    await settle()
+    expect(vi.mocked(sessionPhase).mock.calls.length, '回到可见立刻补一次').toBe(before + 1)
+    await advance(1_500)
+    expect(vi.mocked(sessionPhase).mock.calls.length, '间隔重置回快节奏（1s×1.5，而不是 5s）').toBe(before + 2)
+  })
+
+  it('refreshes at once when the window regains focus', async () => {
+    const view = renderRoot(createElement(Probe, { sessionId: 's1' }))
+    unmount = view.unmount
+    await settle()
+    for (let i = 0; i < 4; i++) await advance(5_000)
+    const before = vi.mocked(sessionPhase).mock.calls.length
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await settle()
+    expect(vi.mocked(sessionPhase).mock.calls.length).toBe(before + 1)
+    await advance(1_500)
+    expect(vi.mocked(sessionPhase).mock.calls.length, 'focus 也把间隔重置回快节奏').toBe(before + 2)
+  })
+})
 
 describe('useSessionPhase', () => {
   let unmount: (() => void) | undefined
@@ -82,9 +156,11 @@ describe('useSessionPhase', () => {
     const rendersAfterFirstRead = renders
 
     // 一个 tick 一次 act：React 不会把 5 次 tick 的更新并成一批，因此「每秒重渲染一次」
-    // 在旧实现下会实打实地涨 5 次。
-    for (let tick = 0; tick < 5; tick++) await advance(1_000)
-    expect(vi.mocked(sessionPhase), '轮询本身仍在跑').toHaveBeenCalledTimes(6)
+    // 在旧实现下会实打实地涨 5 次。退避之后 30s 内只有 1+(1,1.5,2.3,3.4,5…) 次请求。
+    for (let tick = 0; tick < 30; tick++) await advance(1_000)
+    const calls = vi.mocked(sessionPhase).mock.calls.length
+    expect(calls, '轮询本身仍在跑').toBeGreaterThan(3)
+    expect(calls, '退避后远少于每秒一次（旧实现 31 次）').toBeLessThan(12)
     expect(renders, 'blank 没翻转 → 一次都不该重渲染').toBe(rendersAfterFirstRead)
     expect(phaseText(view.container)).toBe('true')
   })
@@ -96,6 +172,7 @@ describe('useSessionPhase', () => {
     await settle()
     await advance(5_000)
     expect(vi.mocked(sessionPhase), '隐藏期间一次请求都不发').not.toHaveBeenCalled()
+    expect(vi.getTimerCount(), '隐藏挂载时从不挂定时器').toBe(0)
     expect(phaseText(view.container), '没读到就停在 pending').toBe('pending')
 
     act(() => {
@@ -124,6 +201,7 @@ describe('useSessionPhase', () => {
       setPageHidden(false)
       document.dispatchEvent(new Event('visibilitychange'))
     })
+    act(() => { window.dispatchEvent(new Event('focus')) })
     await advance(3_000)
     expect(vi.mocked(sessionPhase), '停表之后不得被可见性事件唤醒').toHaveBeenCalledTimes(1)
     expect(renders).toBe(rendersAfterFirstRead)
@@ -135,6 +213,7 @@ describe('useSessionPhase', () => {
     unmount = view.unmount
     await settle()
     expect(phaseText(view.container), '降级为非 blank').toBe('false')
+    act(() => { window.dispatchEvent(new Event('focus')) })
     await advance(3_000)
     expect(vi.mocked(sessionPhase), '降级即停表').toHaveBeenCalledTimes(1)
   })

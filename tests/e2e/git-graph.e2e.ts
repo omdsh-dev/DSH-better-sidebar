@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from '@playwright/test'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host.ts'
 
 // A dedicated fixture: never initialize or write the caller's working repository.
 test('read-only Git Graph renders merge history and filters without checkout', async ({ page }, testInfo) => {
@@ -26,14 +26,20 @@ test('read-only Git Graph renders merge history and filters without checkout', a
   git('add', '.')
   git('commit', '-m', 'Graph main')
   git('merge', '--no-ff', 'feature', '-m', 'Graph merge')
-  const before = { head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }
+  const before = {
+    head: git('rev-parse', 'HEAD'),
+    refs: git('show-ref'),
+    status: git('status', '--porcelain'),
+  }
   const api = await createHostApi()
   const errors: string[] = []
   page.on('pageerror', error => errors.push(String(error)))
   try {
     const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path: root })
     const session = await hostRpc<{ sessionId: string }>(api, 'session.create', { workspaceId: workspace.value.workspace.workspaceId })
-    const response = await api.post(sidebarApi('git.graph'), { data: { sessionId: session.value.sessionId, cwd: root } })
+    const response = await api.post(sidebarApi('git.graph'), {
+      data: { sessionId: session.value.sessionId, cwd: root },
+    })
     expect(response.ok()).toBe(true)
     await gotoPage(page)
     await expect(page.locator('[data-dsh-better-sidebar]')).toBeAttached({ timeout: 90_000 })
@@ -45,7 +51,8 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     // #944's Source Control structure), unfolded by default: unfold it when a
     // previous run left it folded rather than toggling it shut.
     const graphHeader = page.getByRole('button', { name: 'Graph', exact: true }).first()
-    if (await graphHeader.getAttribute('aria-expanded') !== 'true') await graphHeader.click()
+    if (await graphHeader.getAttribute('aria-expanded') !== 'true')
+      await graphHeader.click()
     const graph = page.locator('[data-git-graph]:visible')
     await expect(graph.getByText('Graph merge', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
     await expect(graph.getByText('Graph feature', { exact: true }).first()).toBeVisible()
@@ -67,7 +74,10 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await expectGraphFillsHeight()
     const graphScroll = graph.locator(':scope > [aria-busy]')
     expect(await graphScroll.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
-    await page.screenshot({ path: testInfo.outputPath('git-graph-tall.png'), fullPage: true })
+    await page.screenshot({
+      path: testInfo.outputPath('git-graph-tall.png'),
+      fullPage: true,
+    })
     await graph.getByText('Graph merge', { exact: true }).first().click()
     await expectGraphFillsHeight()
     // The selection opens the DETAILS card in the shared bottom pane: the full
@@ -84,7 +94,10 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     // Scoped to the row: the bare name also lives in the branch select.
     const mergeRow = graph.locator('[data-graph-commit]', { hasText: 'Graph merge' }).first()
     await expect(mergeRow.getByText('main', { exact: true })).toBeVisible()
-    await page.screenshot({ path: testInfo.outputPath('git-graph.png'), fullPage: true })
+    await page.screenshot({
+      path: testInfo.outputPath('git-graph.png'),
+      fullPage: true,
+    })
     // #991: the pane's exit is ONE control on the tab row — the details tab
     // used to have no close button at all, and the diff/content views carried
     // theirs BELOW the strip. It now rides the strip row's right end on every
@@ -105,12 +118,19 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     await branchPicker.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(graph.getByText('Graph merge', { exact: true })).toHaveCount(0)
     await expect(graph.getByText('Graph feature', { exact: true }).first()).toBeVisible()
-    expect({ head: git('rev-parse', 'HEAD'), refs: git('show-ref'), status: git('status', '--porcelain') }).toEqual(before)
+    expect({
+      head: git('rev-parse', 'HEAD'),
+      refs: git('show-ref'),
+      status: git('status', '--porcelain'),
+    }).toEqual(before)
     await page.setViewportSize({ width: 1024, height: 800 })
     await graph.getByText('Graph feature', { exact: true }).first().click()
     await expect(page.locator('[class*="diffPane"]')).toBeVisible()
     await expectGraphFillsHeight()
-    await page.screenshot({ path: testInfo.outputPath('git-graph-narrow-preview.png'), fullPage: true })
+    await page.screenshot({
+      path: testInfo.outputPath('git-graph-narrow-preview.png'),
+      fullPage: true,
+    })
     await graphHeader.click()
     await expect(graph).toHaveCount(0)
     expect(await page.locator('[data-scm-section="graph"]').evaluate(el => Math.round(el.getBoundingClientRect().height))).toBe(28)
@@ -141,11 +161,12 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     // window follows to the new bottom. (Counting DOM rows alone would lose
     // this reachability evidence.)
     const topHash = await graph.locator('[data-graph-commit]').first().getAttribute('data-graph-commit')
-    await graphScroll.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await graphScroll.evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect(graph).toHaveAttribute('data-graph-count', '52', { timeout: 20_000 })
-    await graphScroll.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await graphScroll.evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expect.poll(async () => graph.locator('[data-graph-commit]').first().getAttribute('data-graph-commit'))
-      .not.toBe(topHash)
+      .not
+      .toBe(topHash)
     await expect(graph.getByText('Graph base', { exact: true })).toBeVisible()
     // The stack owns the height now: the 40 new rows scroll inside the changes
     // pane, and the outer body never becomes the scroller again.
@@ -157,15 +178,19 @@ test('read-only Git Graph renders merge history and filters without checkout', a
     // which is a bounded window rather than the fixed 220px of the single-scroller layout.
     const graphHeight = await graph.evaluate(el => Math.round(el.getBoundingClientRect().height))
     expect(graphHeight).toBeGreaterThan(112)
-    await listScroller.evaluate(el => { el.scrollTop = el.scrollHeight })
+    await listScroller.evaluate((el) => { el.scrollTop = el.scrollHeight })
     await expectGraphFillsHeight()
-    await page.screenshot({ path: testInfo.outputPath('git-graph-long-changes.png'), fullPage: true })
+    await page.screenshot({
+      path: testInfo.outputPath('git-graph-long-changes.png'),
+      fullPage: true,
+    })
     // The section header is the plugin's shared disclosure (h3 > button), not
     // the bare div > button the earlier hand-rolled header used.
     await changes.locator('button[aria-expanded]').first().click()
     await expectGraphFillsHeight()
     expect(errors).toEqual([])
-  } finally {
+  }
+  finally {
     await api.dispose()
     // Fixture retained with test artifacts for inspecting failures; no shared-path cleanup.
   }

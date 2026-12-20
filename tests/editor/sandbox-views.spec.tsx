@@ -1,3 +1,7 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 /**
  * Sandbox-contract tests for the two built-in web surfaces (HTML preview
  * iframe and the browser tab iframe). The iframe sandbox — opaque origin,
@@ -7,16 +11,12 @@
  * sandbox per-feature (warned); those paths render the warning bar and no
  * sandbox attribute.
  */
-import { describe, expect, it, beforeEach } from 'vitest'
-import { renderToString } from 'react-dom/server'
-import { createElement } from 'react'
-import '../browser-globals.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { DiffPane, HtmlRenderPreview } from '../../src/client/changes/diff-pane.tsx'
 import { HTML_IFRAME_SANDBOX } from '../../src/client/editor/html-preview.ts'
-import { DiffPane, HtmlRenderPreview } from '../../src/client/changes/DiffPane.tsx'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
+import '../browser-globals.ts'
 
 const CTX = {} as Context
 
@@ -39,7 +39,7 @@ function viewerProps(store: ReturnType<typeof createSidebarStore>, overrides: Pa
   }
 }
 
-describe('HTML preview iframe sandbox', () => {
+describe('hTML preview iframe sandbox', () => {
   it('renders the preview iframe with the exact sandbox tokens and no same-origin / top-navigation', () => {
     const store = createSidebarStore()
     const html = renderToString(createElement(TextEditor, viewerProps(store)))
@@ -71,7 +71,10 @@ describe('HTML preview iframe sandbox', () => {
 
   it('drops the sandbox attribute with the red warning when the setting is on (no restore action — the global setting owns it)', () => {
     const store = createSidebarStore()
-    store.setPrefs({ ...store.getPrefs(), htmlViewerNoSandbox: true })
+    store.setPrefs({
+      ...store.getPrefs(),
+      htmlViewerNoSandbox: true,
+    })
     const html = renderToString(createElement(TextEditor, viewerProps(store)))
     const iframe = /<iframe[^>]*>/.exec(html)?.[0]
     expect(iframe).toBeDefined()
@@ -85,7 +88,10 @@ describe('HTML preview iframe sandbox', () => {
 
   it('starts unsandboxed (red, restorable) when the default-unsafe pref is on', () => {
     const store = createSidebarStore()
-    store.setPrefs({ ...store.getPrefs(), htmlViewerDefaultUnsafe: true })
+    store.setPrefs({
+      ...store.getPrefs(),
+      htmlViewerDefaultUnsafe: true,
+    })
     const html = renderToString(createElement(TextEditor, viewerProps(store)))
     const iframe = /<iframe[^>]*>/.exec(html)?.[0]
     expect(iframe).toBeDefined()
@@ -116,7 +122,15 @@ describe('changes tab HTML render preview sandbox', () => {
       target: {
         kind: 'op' as const,
         path,
-        op: { callId: 'c1', kind: 'read' as const, path, time: 0, running: false, isError: false, read: '<content>1: <html><body>hi</body></html></content>' },
+        op: {
+          callId: 'c1',
+          kind: 'read' as const,
+          path,
+          time: 0,
+          running: false,
+          isError: false,
+          read: '<content>1: <html><body>hi</body></html></content>',
+        },
       },
       scope: { sessionId: 's1', cwd: '/p' },
       ctx: CTX,
@@ -154,7 +168,10 @@ describe('changes tab HTML render preview sandbox', () => {
     const errorProps = opProps('/p/a/index.html')
     const html = renderToString(createElement(DiffPane, {
       ...errorProps,
-      target: { ...errorProps.target, op: { ...errorProps.target.op, isError: true, errorText: 'boom' } },
+      target: {
+        ...errorProps.target,
+        op: { ...errorProps.target.op, isError: true, errorText: 'boom' },
+      },
     }))
     expect(html).not.toContain('渲染')
   })

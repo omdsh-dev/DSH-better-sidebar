@@ -1,3 +1,12 @@
+import type { ReactNode } from 'react'
+import type {
+  ContextDiagnostics,
+  ContextDiagnosticsSnapshot,
+  ContextDiagnosticTarget,
+} from '../../src/client/shell/context-diagnostics-controller.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The optional dsh-context diagnostics UI (context-diagnostics-ui.tsx): the
  * two surfaces the plugin contributes to the HOST — the session header's
@@ -20,28 +29,22 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createElement, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
+import { attachLocale } from '../../src/client/locales/index.ts'
 import {
   ContextDiagnosticsAlert,
   ContextDiagnosticsButton,
   ContextDiagnosticsHost,
   registerContextDiagnosticsUI,
-} from '../../src/client/shell/ContextDiagnostics.tsx'
-import { attachLocale } from '../../src/client/locales/index.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import type {
-  ContextDiagnosticTarget,
-  ContextDiagnostics,
-  ContextDiagnosticsSnapshot,
-} from '../../src/client/shell/context-diagnostics.ts'
+} from '../../src/client/shell/context-diagnostics.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
 /** The host locale service face `attachLocale` needs: pin the zh chain. */
 function attachZhLocale(): void {
-  attachLocale({ getSnapshot: () => ({ active: 'zh' }) })
+  attachLocale({
+    getSnapshot: () => ({ active: 'zh' }),
+  })
 }
 
 /** A controller double: the snapshot is driven by the test, not by a host. */
@@ -67,7 +70,12 @@ function makeController(initial: ContextDiagnosticsSnapshot) {
     snapshot = next
     for (const listener of [...listeners]) listener()
   }
-  return { controller, publish, opens, dismissals }
+  return {
+    controller,
+    publish,
+    opens,
+    dismissals,
+  }
 }
 
 /** One captured slot registration (the options the plugin registered with). */
@@ -75,7 +83,6 @@ interface Registration {
   name: string
   id?: string
   order?: number
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mirrors the host's own untyped inject
   inject?: (...args: any[]) => Record<string, unknown>
   component?: unknown
 }
@@ -90,7 +97,8 @@ function makeSlots() {
       registrations.push(entry)
       return () => {
         const index = registrations.indexOf(entry)
-        if (index >= 0) registrations.splice(index, 1)
+        if (index >= 0)
+          registrations.splice(index, 1)
       }
     },
   }
@@ -100,22 +108,30 @@ function makeSlots() {
 /** A context whose native right column reports one on-screen session. */
 function makeCtx(mounted: string | undefined): Context {
   return {
-    get: (name: string) => (name === 'sidebarRight' ? { mounted: { getSnapshot: () => mounted, subscribe: () => () => {} } } : undefined),
+    get: (name: string) => (name === 'sidebarRight'
+      ? {
+          mounted: {
+            getSnapshot: () => mounted,
+            subscribe: () => () => {},
+          },
+        }
+      : undefined),
   } as unknown as Context
 }
 
 /** One slot entry of a ledger, by its id. */
 function entryOf(ledger: Registration[], id: string): Registration {
   const entry = ledger.find(candidate => candidate.id === id)
-  if (entry === undefined) throw new Error(`no registration for ${id}`)
+  if (entry === undefined)
+    throw new Error(`no registration for ${id}`)
   return entry
 }
 
 /** The element the ledger's entry renders for one slot session. */
 function elementOf(ledger: Registration[], sessionId = 's1'): ReactNode {
   const entry = entryOf(ledger, 'dsh-better-sidebar:context-diagnostics')
-  if (entry.inject === undefined) throw new Error('the entry carries no inject')
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the module's own slot component
+  if (entry.inject === undefined)
+    throw new Error('the entry carries no inject')
   const Component = entry.component as (props: any) => ReactNode
   return createElement(Component, entry.inject(sessionId) as Record<string, unknown>)
 }
@@ -137,7 +153,10 @@ describe('registerContextDiagnosticsUI', () => {
     const slots = makeSlots()
     const fake = makeController({ available: true, busy: false })
     const dispose = registerContextDiagnosticsUI(
-      { ...makeCtx('s1'), slots: slots.slots } as unknown as Context,
+      {
+        ...makeCtx('s1'),
+        slots: slots.slots,
+      } as unknown as Context,
       fake.controller,
     )
 
@@ -174,7 +193,10 @@ describe('the header control', () => {
   it('renders nothing while the capability is unavailable, and appears when it does', async () => {
     const fake = makeController({ available: false, busy: false })
     const slots = makeSlots()
-    registerContextDiagnosticsUI({ ...makeCtx('s1'), slots: slots.slots } as unknown as Context, fake.controller)
+    registerContextDiagnosticsUI({
+      ...makeCtx('s1'),
+      slots: slots.slots,
+    } as unknown as Context, fake.controller)
     const { container, unmount } = renderRoot(elementOf(slots.registrations))
     expect(entryButton(container, 'session')).toBeNull()
 
@@ -187,14 +209,19 @@ describe('the header control', () => {
     expect(button?.getAttribute('aria-busy')).toBeNull()
 
     await act(async () => { button?.click() })
-    expect(fake.opens).toEqual([{ sessionId: 's1', label: '当前会话' }])
+    expect(fake.opens).toEqual([
+      { sessionId: 's1', label: '当前会话' },
+    ])
     unmount()
   })
 
   it('is DISABLED and announced busy while an open is in flight', async () => {
     const fake = makeController({ available: true, busy: true })
     const slots = makeSlots()
-    registerContextDiagnosticsUI({ ...makeCtx('s1'), slots: slots.slots } as unknown as Context, fake.controller)
+    registerContextDiagnosticsUI({
+      ...makeCtx('s1'),
+      slots: slots.slots,
+    } as unknown as Context, fake.controller)
     const { container, unmount } = renderRoot(elementOf(slots.registrations))
     const button = entryButton(container, 'session')
     expect(button?.disabled).toBe(true)
@@ -210,13 +237,19 @@ describe('the header control', () => {
     // with the switch). Acting would open s1's Context view over s2.
     const fake = makeController({ available: true, busy: false })
     const current = makeSlots()
-    registerContextDiagnosticsUI({ ...makeCtx('s1'), slots: current.slots } as unknown as Context, fake.controller)
+    registerContextDiagnosticsUI({
+      ...makeCtx('s1'),
+      slots: current.slots,
+    } as unknown as Context, fake.controller)
     const live = renderRoot(elementOf(current.registrations, 's1'))
     await act(async () => { entryButton(live.container, 'session')?.click() })
     expect(fake.opens, 'the header drew s1 while s1 was on screen').toHaveLength(1)
 
     const stale = makeSlots()
-    registerContextDiagnosticsUI({ ...makeCtx('s2'), slots: stale.slots } as unknown as Context, fake.controller)
+    registerContextDiagnosticsUI({
+      ...makeCtx('s2'),
+      slots: stale.slots,
+    } as unknown as Context, fake.controller)
     const old = renderRoot(elementOf(stale.registrations, 's1'))
     const button = entryButton(old.container, 'session')
     expect(button).not.toBeNull()
@@ -281,7 +314,11 @@ describe('the frame-wide alert', () => {
       ['navigation', '无法定位到该会话'],
       ['open', '页面打开失败'],
     ] as const) {
-      const fake = makeController({ available: true, busy: false, error: { reason, targetLabel: '主会话' } })
+      const fake = makeController({
+        available: true,
+        busy: false,
+        error: { reason, targetLabel: '主会话' },
+      })
       const { container, unmount } = renderRoot(createElement(ContextDiagnosticsAlert, { controller: fake.controller }))
       expect(container.textContent).toContain(wording)
       unmount()
@@ -347,7 +384,11 @@ describe('per-activation isolation', () => {
     const { container, unmount } = renderRoot(createElement(
       ContextDiagnosticsHost,
       { controller: fake.controller },
-      createElement(ContextDiagnosticsButton, { kind: 'job', target: { sessionId: 's1' }, iconSize: 12 }),
+      createElement(ContextDiagnosticsButton, {
+        kind: 'job',
+        target: { sessionId: 's1' },
+        iconSize: 12,
+      }),
     ))
     expect(entryButton(container, 'job')).toBeNull()
     unmount()

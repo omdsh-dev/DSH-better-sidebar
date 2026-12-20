@@ -118,8 +118,10 @@ export function typeIdOfKind(kind: GithubKind): string {
 
 /** The kind a source id addresses, if it is one of the two GitHub sources. */
 export function kindOfSourceId(sourceId: string): GithubKind | undefined {
-  if (sourceId === GITHUB_SOURCE_IDS.issue) return 'issue'
-  if (sourceId === GITHUB_SOURCE_IDS.pull) return 'pull'
+  if (sourceId === GITHUB_SOURCE_IDS.issue)
+    return 'issue'
+  if (sourceId === GITHUB_SOURCE_IDS.pull)
+    return 'pull'
   return undefined
 }
 

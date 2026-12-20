@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The right-click menu must be CHEAP: opening, closing and reopening it is
  * pure UI state and must not touch the workspace.
@@ -17,13 +22,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import type { BetterSidebarService } from '../../src/client/service.ts'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so any copy is English.
@@ -31,7 +33,7 @@ beforeAll(() => {
   Object.defineProperty(window.navigator, 'language', { value: 'en-US', configurable: true })
 })
 
-const { fsTree, fsTrees, gitStatus, fileApps, directoryApps, archiveBuild, archiveStatus } = vi.hoisted(() => ({
+const { fsTree, fsTrees, gitStatus, fileApps, directoryApps, archiveBuild, archiveStatus, fsRealpath } = vi.hoisted(() => ({
   fsTree: vi.fn(),
   fsTrees: vi.fn(),
   gitStatus: vi.fn(),
@@ -39,10 +41,23 @@ const { fsTree, fsTrees, gitStatus, fileApps, directoryApps, archiveBuild, archi
   directoryApps: vi.fn(),
   archiveBuild: vi.fn(),
   archiveStatus: vi.fn(),
+  // The hand-off canonicalizes the row path before listing handlers; the
+  // identity answer keeps these fixtures' absolute paths as they are, so the
+  // counters below still see exactly one listing request per open.
+  fsRealpath: vi.fn(async (_scope: unknown, path: string) => path),
 }))
 
 vi.mock('../../src/client/shell/api.ts', () => ({
-  api: { fsTree, fsTrees, gitStatus, fileApps, directoryApps, archiveBuild, archiveStatus },
+  api: {
+    fsTree,
+    fsTrees,
+    gitStatus,
+    fileApps,
+    directoryApps,
+    archiveBuild,
+    archiveStatus,
+    fsRealpath,
+  },
   downloadUrl: () => '/sidebar/file',
   archiveDownloadUrl: (id: string) => `/sidebar/archive/${id}`,
   isOutsideWorkspaceMessage: () => false,
@@ -60,8 +75,18 @@ const service = {
 } as unknown as BetterSidebarService
 
 const HOST_APPS = [
-  { id: 'textedit', name: 'TextEdit', icon: null, isDefault: true },
-  { id: 'preview', name: 'Preview', icon: null, isDefault: false },
+  {
+    id: 'textedit',
+    name: 'TextEdit',
+    icon: null,
+    isDefault: true,
+  },
+  {
+    id: 'preview',
+    name: 'Preview',
+    icon: null,
+    isDefault: false,
+  },
 ]
 
 interface Harness {
@@ -104,16 +129,24 @@ async function mountTree(): Promise<Harness> {
 }
 
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
 async function openRowMenu(container: HTMLElement, name: string): Promise<void> {
   await act(async () => {
     rowByName(container, name).dispatchEvent(
-      new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }),
+      new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 30,
+      }),
     )
     await Promise.resolve()
     await Promise.resolve()
@@ -145,7 +178,13 @@ interface Metrics {
 }
 
 let harness: Harness
-const baseline = { fsTree: 0, gitStatus: 0, fileApps: 0, fileIcons: 0, folderIcons: 0 }
+const baseline = {
+  fsTree: 0,
+  gitStatus: 0,
+  fileApps: 0,
+  fileIcons: 0,
+  folderIcons: 0,
+}
 
 /** The counters SINCE the last `mark()`. */
 function since(): Metrics {
@@ -203,7 +242,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('FileTree context-menu cost', () => {
+describe('fileTree context-menu cost', () => {
   it('does not list directories, re-render rows or poll git while the menu is open', async () => {
     harness = await mountTree()
     // Warm the shared status store (its first fetch happens on mount).
@@ -262,11 +301,15 @@ describe('FileTree context-menu cost', () => {
     expect(fileApps.mock.calls.length).toBe(requestsAfterFirstOpen)
     // …and the submenu carries the applications immediately (no disabled
     // Loading row).
-    const parent = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    const parent = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ]
       .find(item => item.getAttribute('aria-haspopup') === 'menu')
     expect(parent).toBeDefined()
     await act(async () => { parent!.click(); await Promise.resolve() })
-    const submenuLabels = [...document.querySelectorAll<HTMLElement>('[role="menu"][data-submenu-layout] [role="menuitem"]')]
+    const submenuLabels = [
+      ...document.querySelectorAll<HTMLElement>('[role="menu"][data-submenu-layout] [role="menuitem"]'),
+    ]
       .map(item => item.textContent?.trim())
     // The default handler is hoisted to level 1; the rest of the list is
     // already there (no disabled Loading row).
@@ -281,7 +324,9 @@ describe('FileTree context-menu cost', () => {
     gitStatus.mockResolvedValue({
       isRepo: true,
       root: '/tmp',
-      entries: [{ path: 'a.ts', xy: ' M' }],
+      entries: [
+        { path: 'a.ts', xy: ' M' },
+      ],
     })
     harness = await mountTree()
     await advance(30)

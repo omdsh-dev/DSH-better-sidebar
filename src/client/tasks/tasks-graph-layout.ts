@@ -12,9 +12,11 @@
 import type { TasksNode } from './tasks-model.ts'
 import { tasksEdges } from './tasks-model.ts'
 
-/** Geometry constants of the canvas (px, pre-scale). The design target is the
+/**
+ * Geometry constants of the canvas (px, pre-scale). The design target is the
  *  NARROW native right sidebar (~360px): a 190px card fits two per row plus
- *  the gutter, and the card's own rows stay readable at the fit's floor. */
+ *  the gutter, and the card's own rows stay readable at the fit's floor.
+ */
 export const GRAPH_NODE_W = 190
 
 /**
@@ -64,24 +66,23 @@ const NODE_TEXT_LEAD_H = 2
 export const NODE_TEXT_MAX_LINES = 3
 /** The most a card's text tail can add to its height. */
 export const GRAPH_TEXT_MAX_H = NODE_TEXT_MAX_LINES * NODE_TEXT_LINE_H + NODE_TEXT_LEAD_H
-/** The shared-task row: its 10px/1.3 line plus the 3px lead, sized for the
- *  `+N` chip's own 1px outline (the tallest shape the row can take). */
+/**
+ * The shared-task row: its 10px/1.3 line plus the 3px lead, sized for the
+ *  `+N` chip's own 1px outline (the tallest shape the row can take).
+ */
 const NODE_TASK_H = 15 + 3
 
 /**
  * An AGENT card: badges + TWO title lines + the state bar. Long agent names are
  * clamped to two lines instead of ellipsizing to a couple of characters (see
  * `.cardName` in tasks-graph.module.css), so the reserve covers that second
- * line. The mode word moved into the badge row, so an agent card carries no
- * mono meta line — reserving one left a visible 16px hole above the bar.
+ * line. Only agents with a recorded model add a mono meta line.
  */
 export const GRAPH_AGENT_NODE_H = NODE_CHROME_H + NODE_PAD_TOP + NODE_BADGE_H
   + NODE_TITLE_LINES * NODE_TITLE_LINE_H + NODE_PAD_BOTTOM + NODE_BAR_H
 /**
- * The tallest card on the canvas: a workflow RUN keeps its mono meta line
- * (status · member tally), which no badge can express. {@link rowStrideFor}
- * narrows the row pitch back to {@link GRAPH_AGENT_NODE_H} for a model without
- * runs, so agent-only trees do not grow 16px of empty gutter per row.
+ * The base height for cards with a meta line: workflow runs show status and
+ * member count, and agents show their model route when available.
  */
 export const GRAPH_NODE_H = GRAPH_AGENT_NODE_H + NODE_META_H
 /** Extra height of an agent node carrying a shared-task line (team members). */
@@ -149,11 +150,18 @@ export interface LayoutOptions {
  * a long tail is clamped one line short rather than overflowing the box.
  */
 function nodeHeight(node: TasksNode): number {
-  if (node.kind !== 'agent') return GRAPH_NODE_H
-  const base = GRAPH_AGENT_NODE_H
+  if (node.kind !== 'agent')
+    return GRAPH_NODE_H
+  const base = node.model === undefined
+    ? GRAPH_AGENT_NODE_H
+    : GRAPH_NODE_H
   const lines = textTailLines(node.live?.text)
-  const text = lines * NODE_TEXT_LINE_H + (lines === 0 ? 0 : NODE_TEXT_LEAD_H)
-  return base + text + ((node.tasks?.length ?? 0) > 0 ? GRAPH_TASK_H : 0)
+  const text = lines * NODE_TEXT_LINE_H + (lines === 0
+    ? 0
+    : NODE_TEXT_LEAD_H)
+  return base + text + ((node.tasks?.length ?? 0) > 0
+    ? GRAPH_TASK_H
+    : 0)
 }
 
 /**
@@ -168,14 +176,17 @@ function nodeHeight(node: TasksNode): number {
  * @param cardWidth - the card's outer width (defaults to the graph's).
  */
 export function textTailLines(text: string | undefined, cardWidth: number = GRAPH_NODE_W): number {
-  if (text === undefined || text === '') return 0
+  if (text === undefined || text === '')
+    return 0
   // `.cardTop`'s 8px left + 10px right padding, minus the tail's own lead.
   const usable = Math.max(40, cardWidth - 18)
   // 10px font: a CJK glyph is ~10px wide, latin ~5.5px (measured against the
   // page's own stack; the ×0.9 keeps the estimate from cutting a line short).
   let units = 0
   for (const char of text) {
-    units += /[\u3000-\u9fff\uff00-\uffef]/.test(char) ? 10 : 5.5
+    units += /[\u3000-\u9FFF\uFF00-\uFFEF]/.test(char)
+      ? 10
+      : 5.5
   }
   const lines = Math.ceil((units * 0.9) / usable)
   return Math.max(1, Math.min(NODE_TEXT_MAX_LINES, lines))
@@ -188,7 +199,11 @@ export function textTailLines(text: string | undefined, cardWidth: number = GRAP
  * Wide subtrees are handled by the fit scale instead.
  */
 function bands(children: readonly TasksNode[], cols: number): TasksNode[][] {
-  if (children.length <= cols) return [children.slice()]
+  if (children.length <= cols) {
+    return [
+      children.slice(),
+    ]
+  }
   const out: TasksNode[][] = []
   for (let index = 0; index < children.length; index += cols) {
     out.push(children.slice(index, index + cols))
@@ -209,9 +224,11 @@ export function layoutTasksGraph(nodes: readonly TasksNode[], options: LayoutOpt
   const childrenOf = new Map<string, TasksNode[]>()
   for (const edge of tasksEdges(nodes)) {
     const child = nodeById.get(edge.to)
-    if (child === undefined) continue
+    if (child === undefined)
+      continue
     const list = childrenOf.get(edge.from)
-    if (list === undefined) childrenOf.set(edge.from, [child])
+    if (list === undefined)
+      childrenOf.set(edge.from, [child])
     else list.push(child)
   }
 
@@ -224,7 +241,7 @@ export function layoutTasksGraph(nodes: readonly TasksNode[], options: LayoutOpt
     order.push(node)
     for (const child of childrenOf.get(node.id) ?? []) pending.push(child)
   }
-  const subtrees = new Map<string, { width: number; rows: number }>()
+  const subtrees = new Map<string, { width: number, rows: number }>()
   for (let index = order.length - 1; index >= 0; index -= 1) {
     const node = order[index]!
     let width = GRAPH_NODE_W
@@ -247,7 +264,7 @@ export function layoutTasksGraph(nodes: readonly TasksNode[], options: LayoutOpt
   const boxes = new Map<string, GraphBox>()
   // Cached subtree row counts let each wrapped band start below the deepest
   // previous band without waiting for recursive placement to return.
-  const placements: { node: TasksNode; centerX: number; row: number }[] = []
+  const placements: { node: TasksNode, centerX: number, row: number }[] = []
   let offset = GRAPH_PAD
   for (const root of roots) {
     const width = subtrees.get(root.id)!.width
@@ -305,7 +322,9 @@ export function bandColsFor(containerWidth: number, minScale = GRAPH_FIT_MIN_SCA
   // panel keeps two columns (scaled ~0.86 at 360px) instead of degenerating
   // into a one-card-per-row ladder. `layoutTasksGraphForWidth` re-checks the
   // real width against the same budget, so a too-wide pick is still narrowed.
-  const usable = (containerWidth <= 0 ? 360 : containerWidth) / minScale - GRAPH_PAD * 2
+  const usable = (containerWidth <= 0
+    ? 360
+    : containerWidth) / minScale - GRAPH_PAD * 2
   const cols = Math.floor((usable + GRAPH_GAP_X) / (GRAPH_NODE_W + GRAPH_GAP_X))
   return Math.min(4, Math.max(1, cols))
 }
@@ -326,8 +345,12 @@ export function layoutTasksGraphForWidth(
   containerWidth: number,
   minScale = 0.78,
 ): GraphLayout {
-  const budget = containerWidth <= 0 ? Number.POSITIVE_INFINITY : (containerWidth - 24) / minScale
-  const widest = bandColsFor(containerWidth <= 0 ? 360 : containerWidth)
+  const budget = containerWidth <= 0
+    ? Number.POSITIVE_INFINITY
+    : (containerWidth - 24) / minScale
+  const widest = bandColsFor(containerWidth <= 0
+    ? 360
+    : containerWidth)
   const layouts = new Map<number, GraphLayout>()
   const layoutFor = (cols: number): GraphLayout => {
     let layout = layouts.get(cols)
@@ -341,14 +364,16 @@ export function layoutTasksGraphForWidth(
   // two or more columns (below two the graph degenerates into a ladder).
   for (let cols = widest; cols >= 2; cols -= 1) {
     const layout = layoutFor(cols)
-    if (layout.width <= budget) return layout
+    if (layout.width <= budget)
+      return layout
   }
   // Pass 2: nothing flat fits — accept a slight horizontal overflow (the
   // reader pans a little) rather than stacking every child vertically.
   const tolerant = budget * 1.2
   for (let cols = widest; cols >= 2; cols -= 1) {
     const layout = layoutFor(cols)
-    if (layout.width <= tolerant) return layout
+    if (layout.width <= tolerant)
+      return layout
   }
   return layoutFor(1)
 }

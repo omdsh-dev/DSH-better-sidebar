@@ -13,7 +13,10 @@ it.skipIf(!hasBash)('exchanges the full aggregate launch URL and authenticates b
   const scratch = mkdtempSync(join(tmpdir(), 'dsh-aggregate-auth-')).replaceAll('\\', '/')
   const launch = 'http://127.0.0.1:4199/?token=aggregate-test-token'
   try {
-    expect(spawnSync('bash', ['-n', join(root, 'scripts/e2e-aggregate-mount.sh')]).status).toBe(0)
+    expect(spawnSync('bash', [
+      '-n',
+      join(root, 'scripts/e2e-aggregate-mount.sh'),
+    ]).status).toBe(0)
     const start = script.indexOf('E2E_READY_RE=')
     expect(start).toBeGreaterThan(-1)
     const result = spawnSync('bash', ['-c', `
@@ -38,8 +41,14 @@ ${script.slice(start)}
 `], {
       // A ceiling, not a budget: the script is fast, but a loaded Windows
       // runner can take seconds just to start bash (status: null on timeout).
-      encoding: 'utf8', timeout: 15_000,
-      env: { ...process.env, ROOT: root, SCRATCH: scratch, TEST_LAUNCH_URL: launch },
+      encoding: 'utf8',
+      timeout: 15_000,
+      env: {
+        ...process.env,
+        ROOT: root,
+        SCRATCH: scratch,
+        TEST_LAUNCH_URL: launch,
+      },
     })
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
@@ -61,7 +70,8 @@ ${script.slice(start)}
       expect(call).not.toContain('?token=')
     }
     expect(result.stdout).toContain('HTTP 404')
-  } finally {
+  }
+  finally {
     rmSync(scratch, { recursive: true, force: true })
   }
 })

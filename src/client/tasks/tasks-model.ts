@@ -23,6 +23,8 @@
  *   its sibling group stays folded.
  */
 import type {
+  SidebarModelRoute,
+  SidebarSessionList,
   SidebarSessionSummary,
   SidebarSubagentAddress,
   SidebarSubagentCatalogEntry,
@@ -30,10 +32,11 @@ import type {
 } from '../../shared/context-types.ts'
 import type { SidebarChildLiveView } from '../../shared/context-types.ts'
 import type { WorkflowRunView } from '../../shared/workflow-runs.ts'
-import { isSideThreadSummary } from './subagent-detect.ts'
-import { childLive, isKnownLeaf, type SubagentCatalogView } from './subagent-catalog.ts'
 import type { SessionMetrics } from './session-metrics.ts'
+import type { SubagentCatalogView } from './subagent-catalog.ts'
 import type { TeamMemberRow } from './team-projection.ts'
+import { childLive, isKnownLeaf } from './subagent-catalog.ts'
+import { isSideThreadSummary } from './subagent-detect.ts'
 
 /** Display state of one agent node (drives the dot + fold candidacy). */
 export type TasksNodeState = 'running' | 'idle' | 'done' | 'error'
@@ -65,6 +68,8 @@ export interface TasksAgentNode {
   current: boolean
   /** Live tail of a running child (the merged activity + newest text). */
   live?: SidebarChildLiveView
+  /** Last used model route, or the recorded selection before the first request. */
+  model?: SidebarModelRoute
   /** Token usage + turn timing of the node's own session (see ./session-metrics.ts). */
   metrics?: SessionMetrics
   /** Team enrichment (roster row matched by session id). */
@@ -80,7 +85,7 @@ export interface TasksAgentNode {
    */
   depth: number
   /** Workflow phase this node is a member of (workflow runs only). */
-  phase?: { key: string; index: number; title?: string }
+  phase?: { key: string, index: number, title?: string }
   /** Unknown/nonempty catalog signal (known branches are checked as subtrees). */
   hasChildren?: boolean
   /** Shared tasks owned by this agent (team boards only; empty otherwise). */
@@ -148,6 +153,7 @@ export interface TasksModelInput {
    * hides the row.
    */
   metrics?: Readonly<Record<string, SessionMetrics | undefined>>
+  projections?: SidebarSessionList['projectionsBySession']
   runs: readonly WorkflowRunView[]
   teamMembers: readonly TeamMemberRow[]
   /** The team's shared tasks; each lands on its OWNER's node. */
@@ -220,9 +226,12 @@ interface FoldTally {
 function tally(folded: readonly TasksAgentNode[]): FoldTally {
   const counts: FoldTally = { done: 0, idle: 0, error: 0 }
   for (const node of folded) {
-    if (node.state === 'done') counts.done += 1
-    else if (node.state === 'idle') counts.idle += 1
-    else if (node.state === 'error') counts.error += 1
+    if (node.state === 'done')
+      counts.done += 1
+    else if (node.state === 'idle')
+      counts.idle += 1
+    else if (node.state === 'error')
+      counts.error += 1
   }
   return counts
 }
@@ -237,7 +246,9 @@ function tally(folded: readonly TasksAgentNode[]): FoldTally {
  * @param parentId - the parent whose children were folded.
  */
 export function foldGroupId(foldKind: TasksFoldKind, parentId: string): string {
-  return foldKind === 'idle' ? `fold:${parentId}:idle` : `fold:${parentId}`
+  return foldKind === 'idle'
+    ? `fold:${parentId}:idle`
+    : `fold:${parentId}`
 }
 
 /**
@@ -281,7 +292,9 @@ function foldNode(
  * is a vocabulary translation and nothing more.
  */
 function teamState(status: TeamMemberRow['status']): TasksNodeState {
-  return status === 'running' ? 'running' : 'idle'
+  return status === 'running'
+    ? 'running'
+    : 'idle'
 }
 
 /** The workflow member's display state from its outcome (undefined = live). */
@@ -302,10 +315,30 @@ function memberOutcomeState(outcome: 'completed' | 'failed' | 'cancelled' | unde
  */
 export function buildTasksModel(input: TasksModelInput): TasksNode[] {
   const {
-    byId, catalogs, rootId, currentSessionId, live, runs, teamMembers, folded, foldedIds,
+    byId,
+    catalogs,
+    rootId,
+    currentSessionId,
+    live,
+    runs,
+    teamMembers,
+    folded,
+    foldedIds,
   } = input
   const expandedGroups = input.expandedGroups
-  const metrics = input.metrics
+  const sessionDetails = (id: string): Pick<TasksAgentNode, 'model' | 'metrics'> => {
+    const selection = input.projections?.[id]?.values.modelSelection
+    const model = selection?.lastUsed ?? selection?.next
+    const metrics = input.metrics?.[id]
+    return {
+      ...(model == null
+        ? {}
+        : { model }),
+      ...(metrics === undefined
+        ? {}
+        : { metrics }),
+    }
+  }
   const teamTasks = input.teamTasks ?? []
   const teamById = new Map(teamMembers.map(member => [member.id, member]))
   /** Owner display name → node id (the board assigns by member name). */
@@ -316,20 +349,27 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
   nodeByOwner.set('', rootId)
   const tasksByNode = new Map<string, TasksNodeTask[]>()
   for (const task of teamTasks) {
-    if (task.status === 'deleted' || task.ownerName === undefined) continue
+    if (task.status === 'deleted' || task.ownerName === undefined)
+      continue
     const nodeId = nodeByOwner.get(task.ownerName)
-    if (nodeId === undefined) continue
+    if (nodeId === undefined)
+      continue
     const list = tasksByNode.get(nodeId)
     const entry: TasksNodeTask = {
-      id: task.id, subject: task.subject, status: task.status, ready: task.ready,
+      id: task.id,
+      subject: task.subject,
+      status: task.status,
+      ready: task.ready,
     }
-    if (list === undefined) tasksByNode.set(nodeId, [entry])
+    if (list === undefined)
+      tasksByNode.set(nodeId, [entry])
     else list.push(entry)
   }
   const runsByOrigin = new Map<string, WorkflowRunView[]>()
   for (const run of runs) {
     const list = runsByOrigin.get(run.originSessionId)
-    if (list === undefined) runsByOrigin.set(run.originSessionId, [run])
+    if (list === undefined)
+      runsByOrigin.set(run.originSessionId, [run])
     else list.push(run)
   }
 
@@ -353,23 +393,31 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
    */
   const knownAgentIds = new Set<string>()
   for (const catalog of Object.values(catalogs)) {
-    if (catalog?.state !== 'ready') continue
+    if (catalog?.state !== 'ready')
+      continue
     for (const entry of catalog.entries) knownAgentIds.add(entry.id)
   }
   // The local children lists of `buildChildren` are built lazily per parent,
   // so this global set is what makes the guard below order-independent.
 
-  /** The agent children of one parent, in catalog order (side threads
-   *  excluded), with workflow runs appended in start order. */
+  /**
+   * The agent children of one parent, in catalog order (side threads
+   *  excluded), with workflow runs appended in start order.
+   */
   const buildChildren = (parentId: string, depth: number): (TasksAgentNode | TasksWorkflowNode)[] => {
     const catalog = catalogs[parentId]
-    const entries = catalog?.state === 'ready' ? catalog.entries : []
+    const entries = catalog?.state === 'ready'
+      ? catalog.entries
+      : []
     const agentChildren: TasksAgentNode[] = []
     for (const entry of entries) {
-      if (seen.has(entry.id)) continue
+      if (seen.has(entry.id))
+        continue
       const summary = byId[entry.id]
-      if (summary !== undefined && isSideThreadSummary(summary)) continue
-      if (entry.label?.startsWith('Side: ') ?? false) continue
+      if (summary !== undefined && isSideThreadSummary(summary))
+        continue
+      if (entry.label?.startsWith('Side: ') ?? false)
+        continue
       seen.add(entry.id)
       const team = teamOf(entry.id)
       // DSH 0.1.7's catalog row carries the identity only: the live channel
@@ -392,7 +440,9 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
       const activity: 'running' | 'inactive' = running ? 'running' : 'inactive'
       const state: TasksNodeState = activity === 'running'
         ? 'running'
-        : team !== undefined ? teamState(team.status) : 'done'
+        : team !== undefined
+          ? teamState(team.status)
+          : 'done'
       agentChildren.push({
         kind: 'agent',
         id: entry.id,
@@ -400,15 +450,24 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
         depth: depth + 1,
         label: childLabel(entry, summary),
         ...(summary?.displayTitle !== undefined && summary.displayTitle !== entry.label
-          ? { title: summary.displayTitle } : {}),
+          ? { title: summary.displayTitle }
+          : {}),
         mode: entry.mode,
         state,
         activity,
         current: entry.id === currentSessionId,
-        ...(view !== undefined ? { live: view } : {}),
-        ...(metrics?.[entry.id] !== undefined ? { metrics: metrics[entry.id] } : {}),
-        ...(team !== undefined ? { team } : {}),
-        ...(tasksByNode.get(entry.id) !== undefined ? { tasks: tasksByNode.get(entry.id) } : {}),
+        ...(view !== undefined
+          ? { live: view }
+          : {}),
+        ...sessionDetails(entry.id),
+        ...(team !== undefined
+          ? { team }
+          : {}),
+        ...(tasksByNode.get(entry.id) !== undefined
+          ? {
+              tasks: tasksByNode.get(entry.id),
+            }
+          : {}),
         hasChildren: !isKnownLeaf(catalogs, entry.id),
         childAddress: { parentSessionId: parentId, childSessionId: entry.id, mode: entry.mode },
       })
@@ -421,9 +480,14 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
     const memberNodes: TasksAgentNode[][] = []
     for (const run of runsByOrigin.get(parentId) ?? []) {
       const runNode: TasksWorkflowNode = {
-        kind: 'workflow', id: `run:${run.runId}`, parentId, depth: depth + 1, run,
+        kind: 'workflow',
+        id: `run:${run.runId}`,
+        parentId,
+        depth: depth + 1,
+        run,
       }
-      if (seen.has(runNode.id)) continue
+      if (seen.has(runNode.id))
+        continue
       seen.add(runNode.id)
       runNodes.push(runNode)
       const members: TasksAgentNode[] = []
@@ -435,26 +499,38 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
           const phaseRef = {
             key: `${run.runId}:${phaseIndex}`,
             index: phaseIndex,
-            ...(phase.title === undefined ? {} : { title: phase.title }),
+            ...(phase.title === undefined
+              ? {}
+              : { title: phase.title }),
           }
           if (existing !== undefined && existing.phase === undefined) {
             existing.parentId = runNode.id
             existing.depth = runNode.depth + 1
             existing.phase = phaseRef
-            if (tasksByNode.get(existing.id) !== undefined) existing.tasks = tasksByNode.get(existing.id)
+            if (tasksByNode.get(existing.id) !== undefined)
+              existing.tasks = tasksByNode.get(existing.id)
             members.push(existing)
-          } else if (member.childId !== '' && (knownAgentIds.has(member.childId) || seen.has(member.childId))) {
+          }
+          else if (member.childId !== '' && (knownAgentIds.has(member.childId) || seen.has(member.childId))) {
             // Its real node exists elsewhere in the tree: the run's popover
             // already lists the member, so no card is duplicated here.
-          } else {
+          }
+          else {
             const childKnown = member.childId !== ''
-            const id = childKnown ? member.childId : `wfmember:${run.runId}:${member.seq}`
-            if (seen.has(id)) continue
+            const id = childKnown
+              ? member.childId
+              : `wfmember:${run.runId}:${member.seq}`
+            if (seen.has(id))
+              continue
             seen.add(id)
             const team = teamOf(id)
             const view = childLive(live, id)
             const running = byId[id]?.running ?? (view?.running === true)
-            const state = running ? 'running' : team !== undefined ? teamState(team.status) : memberOutcomeState(member.outcome)
+            const state = running
+              ? 'running'
+              : team !== undefined
+                ? teamState(team.status)
+                : memberOutcomeState(member.outcome)
             members.push({
               kind: 'agent',
               id,
@@ -463,18 +539,32 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
               phase: phaseRef,
               label: member.label,
               state,
-              activity: state === 'running' ? 'running' : 'inactive',
-              ...(team !== undefined ? { team } : {}),
-              ...(view !== undefined ? { live: view } : {}),
-              ...(childKnown && catalogs[id] !== undefined ? { hasChildren: !isKnownLeaf(catalogs, id) } : {}),
+              activity: state === 'running'
+                ? 'running'
+                : 'inactive',
+              ...(team !== undefined
+                ? { team }
+                : {}),
+              ...(view !== undefined
+                ? { live: view }
+                : {}),
+              ...(childKnown && catalogs[id] !== undefined
+                ? { hasChildren: !isKnownLeaf(catalogs, id) }
+                : {}),
               current: member.childId !== '' && member.childId === currentSessionId,
               synthesized: true,
-              ...(childKnown && metrics?.[member.childId] !== undefined
-                ? { metrics: metrics[member.childId] } : {}),
-              ...(childKnown && tasksByNode.get(member.childId) !== undefined
-                ? { tasks: tasksByNode.get(member.childId) } : {}),
               ...(childKnown
-                ? { childAddress: { parentSessionId: parentId, childSessionId: member.childId, mode: 'one-shot' as const } }
+                ? sessionDetails(id)
+                : {}),
+              ...(childKnown && tasksByNode.get(member.childId) !== undefined
+                ? {
+                    tasks: tasksByNode.get(member.childId),
+                  }
+                : {}),
+              ...(childKnown
+                ? {
+                    childAddress: { parentSessionId: parentId, childSessionId: member.childId, mode: 'one-shot' as const },
+                  }
                 : {}),
             })
           }
@@ -487,7 +577,8 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
     const children: (TasksAgentNode | TasksWorkflowNode)[] = [...visibleAgentChildren]
     for (let index = 0; index < runNodes.length; index += 1) {
       const runNode = runNodes[index]
-      if (runNode === undefined) continue
+      if (runNode === undefined)
+        continue
       children.push(runNode, ...(memberNodes[index] ?? []))
     }
     return children
@@ -509,29 +600,44 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
     label: rootSummary?.displayTitle !== undefined && rootSummary.displayTitle !== ''
       ? rootSummary.displayTitle
       : rootId,
-    state: rootSummary?.running === true ? 'running' : 'done',
-    activity: rootSummary?.running === true ? 'running' : 'inactive',
+    state: rootSummary?.running === true
+      ? 'running'
+      : 'done',
+    activity: rootSummary?.running === true
+      ? 'running'
+      : 'inactive',
     current: rootId === currentSessionId,
-    ...(rootLive !== undefined ? { live: rootLive } : {}),
-    ...(metrics?.[rootId] !== undefined ? { metrics: metrics[rootId] } : {}),
-    ...(rootTeam !== undefined ? { team: rootTeam } : {}),
-    ...(tasksByNode.get(rootId) !== undefined ? { tasks: tasksByNode.get(rootId) } : {}),
+    ...(rootLive !== undefined
+      ? { live: rootLive }
+      : {}),
+    ...sessionDetails(rootId),
+    ...(rootTeam !== undefined
+      ? { team: rootTeam }
+      : {}),
+    ...(tasksByNode.get(rootId) !== undefined
+      ? {
+          tasks: tasksByNode.get(rootId),
+        }
+      : {}),
   })
   // Explicit stacks preserve pre-order without a call-stack limit on deep trees.
   const pending = buildChildren(rootId, 0).reverse()
   while (pending.length > 0) {
     const node = pending.pop()!
     out.push(node)
-    if (node.kind === 'workflow') continue
+    if (node.kind === 'workflow')
+      continue
     const children = buildChildren(node.id, node.depth)
     for (let index = children.length - 1; index >= 0; index -= 1) pending.push(children[index]!)
   }
 
   const childrenById = new Map<string, (TasksAgentNode | TasksWorkflowNode)[]>()
   for (const node of out) {
-    if (node.parentId === undefined) continue
+    if (node.parentId === undefined)
+      continue
     const children = childrenById.get(node.parentId)
-    if (children === undefined) childrenById.set(node.parentId, [node])
+    if (children === undefined)
+      childrenById.set(node.parentId, [node])
     else children.push(node)
   }
 
@@ -552,11 +658,13 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
     // An opened child group keeps this branch reachable under automatic rules;
     // manual folds below still override it without consulting subtree facts.
     settled.set(node.id, ownSettled
-      && expandedGroups?.has(foldGroupId('done', node.id)) !== true
-      && expandedGroups?.has(foldGroupId('idle', node.id)) !== true
-      && children.every(child => settled.get(child.id) === true))
+    && expandedGroups?.has(foldGroupId('done', node.id)) !== true
+    && expandedGroups?.has(foldGroupId('idle', node.id)) !== true
+    && children.every(child => settled.get(child.id) === true))
     const last = children.at(-1)
-    subtreeEnd.set(node.id, last === undefined ? index + 1 : subtreeEnd.get(last.id)!)
+    subtreeEnd.set(node.id, last === undefined
+      ? index + 1
+      : subtreeEnd.get(last.id)!)
   }
 
   const projectChildren = (parent: TasksAgentNode | TasksWorkflowNode): TasksNode[] => {
@@ -571,7 +679,9 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
         workflows.push(child)
         continue
       }
-      const group: TasksFoldKind = child.state === 'idle' ? 'idle' : 'done'
+      const group: TasksFoldKind = child.state === 'idle'
+        ? 'idle'
+        : 'done'
       const descendants = childrenById.get(child.id) ?? []
       const branch = descendants.length > 0 || child.hasChildren === true
       const idleSafe = child.state === 'idle' && !branch && nodeFoldable(child, currentSessionId)
@@ -579,9 +689,11 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
           || (child.synthesized === true && child.childAddress === undefined && catalogs[child.id] === undefined))
       const auto = folded && (group === 'idle'
         ? input.autoFoldIdle !== false && foldIdle && idleSafe
-        : settled.get(child.id) === true && (branch ? input.autoFoldBranches !== false : input.autoFoldSettled !== false)
-          // Keep the existing roster guard for failed members below threshold.
-          && (child.team === undefined || foldIdle))
+        : settled.get(child.id) === true && (branch
+          ? input.autoFoldBranches !== false
+          : input.autoFoldSettled !== false)
+        // Keep the existing roster guard for failed members below threshold.
+        && (child.team === undefined || foldIdle))
       const manual = foldedIds?.has(child.id) === true && nodeFoldable(child, currentSessionId)
       const expanded = expandedGroups?.has(foldGroupId(group, parent.id)) === true
       if (manual || (auto && !expanded)) {
@@ -589,14 +701,17 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
         const end = subtreeEnd.get(child.id)!
         for (let index = start; index < end; index += 1) {
           const hidden = out[index]!
-          if (hidden.kind === 'agent') groups[group].push(hidden)
+          if (hidden.kind === 'agent')
+            groups[group].push(hidden)
         }
-      } else {
+      }
+      else {
         visible.push(child)
       }
     }
     for (const group of ['done', 'idle'] as const) {
-      if (groups[group].length > 0) visible.push(foldNode(group, parent.id, parent.depth + 1, groups[group]))
+      if (groups[group].length > 0)
+        visible.push(foldNode(group, parent.id, parent.depth + 1, groups[group]))
     }
     visible.push(...workflows)
     return visible
@@ -606,7 +721,8 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
   while (pendingProjection.length > 0) {
     const node = pendingProjection.pop()!
     projected.push(node)
-    if (node.kind === 'fold') continue
+    if (node.kind === 'fold')
+      continue
     const children = projectChildren(node)
     for (let index = children.length - 1; index >= 0; index -= 1) pendingProjection.push(children[index]!)
   }
@@ -626,7 +742,8 @@ export function tasksEdges(nodes: readonly TasksNode[]): TasksEdge[] {
   const byNodeId = new Map(nodes.map(node => [node.id, node]))
   const edges: TasksEdge[] = []
   for (const node of nodes) {
-    if (node.parentId === undefined || !byNodeId.has(node.parentId)) continue
+    if (node.parentId === undefined || !byNodeId.has(node.parentId))
+      continue
     const parent = byNodeId.get(node.parentId)
     const kind: TasksEdge['kind'] = node.kind === 'workflow' || parent?.kind === 'workflow'
       ? 'workflow'

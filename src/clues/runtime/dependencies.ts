@@ -1,3 +1,20 @@
+import type { InstallManager } from './install.ts'
+import type {
+  CliResult,
+  CliRunner,
+  ClueDependencyDefinition,
+  DependencyDistribution,
+  DependencyInstallPlan,
+  DependencyInstallTask,
+  DependencyInstallTaskSummary,
+  DependencyResolvedFrom,
+  DependencyState,
+  DependencyStatus,
+  DependencySystemInstall,
+  InstallTransport,
+  ResolvedDependency,
+  RuntimeErrorInfo,
+} from './types.ts'
 /**
  * The S2 CLI dependency runtime.
  *
@@ -23,26 +40,11 @@ import { access } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { isAbsolute, posix, win32 } from 'node:path'
 import { ClueError, isClueError } from '../types.ts'
-import type {
-  ClueDependencyDefinition,
-  CliResult,
-  CliRunner,
-  DependencyDistribution,
-  DependencyInstallPlan,
-  DependencyInstallTask,
-  DependencyInstallTaskSummary,
-  DependencyResolvedFrom,
-  DependencyState,
-  DependencyStatus,
-  DependencySystemInstall,
-  InstallTransport,
-  ResolvedDependency,
-  RuntimeErrorInfo,
-} from './types.ts'
 import {
   assertAbsoluteHome,
   confinedPath,
   createInstallManager,
+
   isPinnedVersion,
   isSafePathSegment,
   managedExecutablePath,
@@ -50,7 +52,6 @@ import {
   selectDistribution,
   targetSupported,
   taskSummary,
-  type InstallManager,
 } from './install.ts'
 
 /** Whether an optional signal has been aborted (opaque to TS narrowing). */
@@ -65,7 +66,8 @@ function isAborted(signal: AbortSignal | undefined): boolean {
  * stays bounded by its own 5 s timeout and is not tied to one caller.
  */
 function waitForShared<T>(shared: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
-  if (signal === undefined) return shared
+  if (signal === undefined)
+    return shared
   if (signal.aborted) {
     return Promise.reject(new ClueError('cancelled', 'the dependency inspection was cancelled'))
   }
@@ -75,11 +77,11 @@ function waitForShared<T>(shared: Promise<T>, signal: AbortSignal | undefined): 
     }
     signal.addEventListener('abort', onAbort, { once: true })
     shared.then(
-      value => {
+      (value) => {
         signal.removeEventListener('abort', onAbort)
         resolvePromise(value)
       },
-      error => {
+      (error) => {
         signal.removeEventListener('abort', onAbort)
         rejectPromise(error)
       },
@@ -101,12 +103,19 @@ export function parseDependencyVersion(output: string): string | undefined {
 }
 
 /** Numeric/prerelease comparison segments of one semantic version. */
-function versionParts(version: string): { numbers: [number, number, number]; prerelease: string[] } | undefined {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(version)
-  if (match === null) return undefined
+function versionParts(version: string): { numbers: [number, number, number], prerelease: string[] } | undefined {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Z.-]+))?(?:\+[0-9A-Z.-]+)?$/i.exec(version)
+  if (match === null)
+    return undefined
   return {
-    numbers: [Number(match[1]), Number(match[2]), Number(match[3])],
-    prerelease: match[4] === undefined ? [] : match[4].split('.'),
+    numbers: [
+      Number(match[1]),
+      Number(match[2]),
+      Number(match[3]),
+    ],
+    prerelease: match[4] === undefined
+      ? []
+      : match[4].split('.'),
   }
 }
 
@@ -114,29 +123,42 @@ function versionParts(version: string): { numbers: [number, number, number]; pre
 export function versionAtLeast(version: string, minimum: string): boolean {
   const left = versionParts(version)
   const right = versionParts(minimum)
-  if (left === undefined || right === undefined) return false
+  if (left === undefined || right === undefined)
+    return false
   for (let index = 0; index < 3; index += 1) {
     if (left.numbers[index]! !== right.numbers[index]!) {
       return left.numbers[index]! > right.numbers[index]!
     }
   }
-  if (left.prerelease.length === 0) return true
-  if (right.prerelease.length === 0) return false
+  if (left.prerelease.length === 0)
+    return true
+  if (right.prerelease.length === 0)
+    return false
   const length = Math.max(left.prerelease.length, right.prerelease.length)
   for (let index = 0; index < length; index += 1) {
     const a = left.prerelease[index]
     const b = right.prerelease[index]
-    if (a === undefined) return false
-    if (b === undefined) return true
-    const aNumber = /^\d+$/.test(a) ? Number(a) : undefined
-    const bNumber = /^\d+$/.test(b) ? Number(b) : undefined
+    if (a === undefined)
+      return false
+    if (b === undefined)
+      return true
+    const aNumber = /^\d+$/.test(a)
+      ? Number(a)
+      : undefined
+    const bNumber = /^\d+$/.test(b)
+      ? Number(b)
+      : undefined
     if (aNumber !== undefined && bNumber !== undefined) {
-      if (aNumber !== bNumber) return aNumber > bNumber
+      if (aNumber !== bNumber)
+        return aNumber > bNumber
       continue
     }
-    if (aNumber !== undefined) return false
-    if (bNumber !== undefined) return true
-    if (a !== b) return a > b
+    if (aNumber !== undefined)
+      return false
+    if (bNumber !== undefined)
+      return true
+    if (a !== b)
+      return a > b
   }
   return true
 }
@@ -182,19 +204,19 @@ export interface DependenciesRuntimeOptions {
 
 /** The dependency runtime face consumed by `ClueRuntime` and source adapters. */
 export interface DependenciesRuntime {
-  register(definition: ClueDependencyDefinition): () => void
-  getDefinition(dependencyId: string): ClueDependencyDefinition | undefined
-  getDefinitions(): readonly ClueDependencyDefinition[]
-  inspect(dependencyId?: string, options?: { readonly refresh?: boolean; readonly signal?: AbortSignal }): Promise<readonly DependencyStatus[]>
-  resolve(dependencyId: string, options?: { readonly signal?: AbortSignal }): Promise<ResolvedDependency>
-  plan(dependencyId: string, options?: { readonly signal?: AbortSignal }): Promise<DependencyInstallPlan>
-  start(input: { readonly dependencyId: string; readonly planId: string }, options?: { readonly signal?: AbortSignal }): Promise<DependencyInstallTask>
-  tasks(dependencyId?: string): readonly DependencyInstallTask[]
-  cancel(dependencyId: string, taskId?: string, options?: { readonly signal?: AbortSignal }): Promise<DependencyInstallTask>
-  setManualPath(dependencyId: string, path: string): Promise<DependencyStatus>
-  clearManualPath(dependencyId: string): Promise<DependencyStatus>
-  invalidate(dependencyId?: string): void
-  dispose(): void
+  register: (definition: ClueDependencyDefinition) => () => void
+  getDefinition: (dependencyId: string) => ClueDependencyDefinition | undefined
+  getDefinitions: () => readonly ClueDependencyDefinition[]
+  inspect: (dependencyId?: string, options?: { readonly refresh?: boolean, readonly signal?: AbortSignal }) => Promise<readonly DependencyStatus[]>
+  resolve: (dependencyId: string, options?: { readonly signal?: AbortSignal }) => Promise<ResolvedDependency>
+  plan: (dependencyId: string, options?: { readonly signal?: AbortSignal }) => Promise<DependencyInstallPlan>
+  start: (input: { readonly dependencyId: string, readonly planId: string }, options?: { readonly signal?: AbortSignal }) => Promise<DependencyInstallTask>
+  tasks: (dependencyId?: string) => readonly DependencyInstallTask[]
+  cancel: (dependencyId: string, taskId?: string, options?: { readonly signal?: AbortSignal }) => Promise<DependencyInstallTask>
+  setManualPath: (dependencyId: string, path: string) => Promise<DependencyStatus>
+  clearManualPath: (dependencyId: string) => Promise<DependencyStatus>
+  invalidate: (dependencyId?: string) => void
+  dispose: () => void
 }
 
 /** Deep-enough copy of a trusted definition (arrays/objects are not shared). */
@@ -203,19 +225,33 @@ function copyDefinition(definition: ClueDependencyDefinition): ClueDependencyDef
     ...definition,
     version: { ...definition.version },
     supportedPlatforms: definition.supportedPlatforms.map(target => ({ ...target })),
-    ...(definition.envAllowlist === undefined ? {} : { envAllowlist: [...definition.envAllowlist] }),
-    ...(definition.manualInstall === undefined ? {} : { manualInstall: { ...definition.manualInstall } }),
-    ...(definition.install === undefined ? {} : {
-      install: {
-        ...(definition.install.transport === undefined ? {} : { transport: definition.install.transport }),
-        distributions: definition.install.distributions.map(distribution => ({
-          ...distribution,
-          ...(distribution.platforms === undefined ? {} : {
-            platforms: distribution.platforms.map(target => ({ ...target })),
-          }),
-        })),
-      },
-    }),
+    ...(definition.envAllowlist === undefined
+      ? {}
+      : {
+          envAllowlist: [...definition.envAllowlist],
+        }),
+    ...(definition.manualInstall === undefined
+      ? {}
+      : {
+          manualInstall: { ...definition.manualInstall },
+        }),
+    ...(definition.install === undefined
+      ? {}
+      : {
+          install: {
+            ...(definition.install.transport === undefined
+              ? {}
+              : { transport: definition.install.transport }),
+            distributions: definition.install.distributions.map(distribution => ({
+              ...distribution,
+              ...(distribution.platforms === undefined
+                ? {}
+                : {
+                    platforms: distribution.platforms.map(target => ({ ...target })),
+                  }),
+            })),
+          },
+        }),
   }
 }
 
@@ -299,16 +335,27 @@ export function pathCommandCandidates(
   env: NodeJS.ProcessEnv,
 ): string[] {
   const pathValue = env.PATH ?? env.Path ?? ''
-  if (pathValue === '') return []
-  const api = platform === 'win32' ? win32 : posix
-  const separator = platform === 'win32' ? ';' : ':'
+  if (pathValue === '')
+    return []
+  const api = platform === 'win32'
+    ? win32
+    : posix
+  const separator = platform === 'win32'
+    ? ';'
+    : ':'
   const names = platform === 'win32'
-    ? [command, `${command}.exe`, `${command}.cmd`, `${command}.bat`]
+    ? [
+        command,
+        `${command}.exe`,
+        `${command}.cmd`,
+        `${command}.bat`,
+      ]
     : [command]
   const candidates: string[] = []
   const seen = new Set<string>()
   for (const directory of pathValue.split(separator)) {
-    if (directory === '' || !api.isAbsolute(directory)) continue
+    if (directory === '' || !api.isAbsolute(directory))
+      continue
     for (const name of names) {
       const candidate = api.join(directory, name)
       if (!seen.has(candidate)) {
@@ -329,7 +376,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
   const platform = options.platform ?? process.platform
   const arch = options.arch ?? process.arch
   const env = options.env ?? process.env
-  if (options.home !== undefined) assertAbsoluteHome(options.home)
+  if (options.home !== undefined)
+    assertAbsoluteHome(options.home)
   if (!isSafePathSegment(platform)) {
     throw new Error('[clues] the dependency runtime platform must be a safe path segment')
   }
@@ -337,11 +385,12 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     throw new Error('[clues] the dependency runtime architecture must be a safe path segment')
   }
   const probeTtlMs = options.probeTtlMs ?? DEFAULT_PROBE_TTL_MS
-  const pathExists = options.pathExists ?? (async path => {
+  const pathExists = options.pathExists ?? (async (path) => {
     try {
       await access(path)
       return true
-    } catch {
+    }
+    catch {
       return false
     }
   })
@@ -386,18 +435,30 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
       installable: installableFor(definition),
       minimumVersion: definition.version.minimum,
       recommendedVersion: definition.version.recommended,
-      ...(manualPath === undefined ? {} : { manualPath }),
-      ...(managedPath === undefined ? {} : { managedPath }),
-      ...(definition.manualInstall === undefined ? {} : { manualInstall: definition.manualInstall }),
+      ...(manualPath === undefined
+        ? {}
+        : { manualPath }),
+      ...(managedPath === undefined
+        ? {}
+        : { managedPath }),
+      ...(definition.manualInstall === undefined
+        ? {}
+        : { manualInstall: definition.manualInstall }),
     }
   }
 
   const withTask = (definition: ClueDependencyDefinition, status: DependencyStatus): DependencyStatus => {
     const task = install.latest(definition.dependencyId)
-    if (task === undefined) return status
+    if (task === undefined)
+      return status
     const summary: DependencyInstallTaskSummary = taskSummary(task)
     if (task.state === 'running') {
-      return { ...status, state: 'installing', installation: summary, lastCheckedAt: iso() }
+      return {
+        ...status,
+        state: 'installing',
+        installation: summary,
+        lastCheckedAt: iso(),
+      }
     }
     if (task.state === 'failed' && status.state !== 'ready') {
       return {
@@ -417,7 +478,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     executablePath: string,
     signal: AbortSignal | undefined,
   ): Promise<ProbeOutcome> => {
-    if (isAborted(signal)) throw new ClueError('cancelled', 'the dependency probe was cancelled')
+    if (isAborted(signal))
+      throw new ClueError('cancelled', 'the dependency probe was cancelled')
     let result: CliResult
     try {
       result = await options.runProcess.run({
@@ -427,10 +489,14 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
         envAllowlist: definition.envAllowlist,
         timeoutMs: PROBE_TIMEOUT_MS,
         maxOutputBytes: PROBE_MAX_OUTPUT_BYTES,
-        ...(signal === undefined ? {} : { signal }),
+        ...(signal === undefined
+          ? {}
+          : { signal }),
       })
-    } catch (error) {
-      if (isAborted(signal)) throw new ClueError('cancelled', 'the dependency probe was cancelled')
+    }
+    catch (error) {
+      if (isAborted(signal))
+        throw new ClueError('cancelled', 'the dependency probe was cancelled')
       if (isClueError(error)) {
         if (error.category === 'dependency-missing') {
           return {
@@ -442,12 +508,17 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
         return {
           compatible: false,
           error: {
-            category: error.category === 'cancelled' ? 'failed' : error.category,
+            category: error.category === 'cancelled'
+              ? 'failed'
+              : error.category,
             message: 'the version probe failed',
           },
         }
       }
-      return { compatible: false, error: { category: 'failed', message: 'the version probe failed' } }
+      return {
+        compatible: false,
+        error: { category: 'failed', message: 'the version probe failed' },
+      }
     }
     if (result.exitCode !== 0) {
       return {
@@ -482,15 +553,19 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
   const probePath = async (
     definition: ClueDependencyDefinition,
     signal: AbortSignal | undefined,
-  ): Promise<{ outcome?: ProbeOutcome; executablePath?: string }> => {
-    let rejected: { outcome: ProbeOutcome; executablePath: string } | undefined
+  ): Promise<{ outcome?: ProbeOutcome, executablePath?: string }> => {
+    let rejected: { outcome: ProbeOutcome, executablePath: string } | undefined
     for (const candidate of pathCommandCandidates(definition.command, platform, env)) {
-      if (!(await pathExists(candidate))) continue
+      if (!(await pathExists(candidate)))
+        continue
       const outcome = await probeExecutable(definition, candidate, signal)
-      if (outcome.compatible) return { outcome, executablePath: candidate }
+      if (outcome.compatible)
+        return { outcome, executablePath: candidate }
       rejected = { outcome, executablePath: candidate }
     }
-    return rejected === undefined ? {} : { outcome: rejected.outcome, executablePath: rejected.executablePath }
+    return rejected === undefined
+      ? {}
+      : { outcome: rejected.outcome, executablePath: rejected.executablePath }
   }
 
   /** Resolve one dependency to a readable status (probe cache + single-flight). */
@@ -498,7 +573,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     definition: ClueDependencyDefinition,
     signal: AbortSignal | undefined,
   ): Promise<DependencyStatus> => {
-    if (isAborted(signal)) throw new ClueError('cancelled', 'the dependency inspection was cancelled')
+    if (isAborted(signal))
+      throw new ClueError('cancelled', 'the dependency inspection was cancelled')
     const base = baseStatus(definition)
     const manualPath = manualPaths.get(definition.dependencyId)
     if (manualPath !== undefined) {
@@ -527,11 +603,19 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
       const probe = await probeExecutable(definition, manualPath, signal)
       return {
         ...base,
-        state: probe.compatible ? 'ready' : probe.version === undefined ? 'failed' : 'incompatible',
+        state: probe.compatible
+          ? 'ready'
+          : probe.version === undefined
+            ? 'failed'
+            : 'incompatible',
         resolvedFrom: 'manual',
         executablePath: manualPath,
-        ...(probe.version === undefined ? {} : { version: probe.version }),
-        ...(probe.error === undefined ? {} : { error: probe.error }),
+        ...(probe.version === undefined
+          ? {}
+          : { version: probe.version }),
+        ...(probe.error === undefined
+          ? {}
+          : { error: probe.error }),
         lastCheckedAt: iso(),
       }
     }
@@ -547,12 +631,20 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
         const probe = await probeExecutable(definition, managedPath, signal)
         return {
           ...base,
-          state: probe.compatible ? 'ready' : probe.version === undefined ? 'failed' : 'incompatible',
+          state: probe.compatible
+            ? 'ready'
+            : probe.version === undefined
+              ? 'failed'
+              : 'incompatible',
           resolvedFrom: 'managed',
           executablePath: managedPath,
           managedPath,
-          ...(probe.version === undefined ? {} : { version: probe.version }),
-          ...(probe.error === undefined ? {} : { error: probe.error }),
+          ...(probe.version === undefined
+            ? {}
+            : { version: probe.version }),
+          ...(probe.error === undefined
+            ? {}
+            : { error: probe.error }),
           lastCheckedAt: iso(),
         }
       }
@@ -565,24 +657,38 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
         resolvedFrom: 'path',
         executablePath: pathProbe.executablePath,
         pathCommand: pathProbe.executablePath,
-        ...(pathProbe.outcome.version === undefined ? {} : { version: pathProbe.outcome.version }),
+        ...(pathProbe.outcome.version === undefined
+          ? {}
+          : { version: pathProbe.outcome.version }),
         lastCheckedAt: iso(),
       }
     }
     if (pathProbe.outcome !== undefined) {
       return {
         ...base,
-        state: pathProbe.outcome.version === undefined ? 'failed' : 'incompatible',
-        ...(pathProbe.executablePath === undefined ? {} : {
-          executablePath: pathProbe.executablePath,
-          pathCommand: pathProbe.executablePath,
-        }),
-        ...(pathProbe.outcome.version === undefined ? {} : { version: pathProbe.outcome.version }),
-        ...(pathProbe.outcome.error === undefined ? {} : { error: pathProbe.outcome.error }),
+        state: pathProbe.outcome.version === undefined
+          ? 'failed'
+          : 'incompatible',
+        ...(pathProbe.executablePath === undefined
+          ? {}
+          : {
+              executablePath: pathProbe.executablePath,
+              pathCommand: pathProbe.executablePath,
+            }),
+        ...(pathProbe.outcome.version === undefined
+          ? {}
+          : { version: pathProbe.outcome.version }),
+        ...(pathProbe.outcome.error === undefined
+          ? {}
+          : { error: pathProbe.outcome.error }),
         lastCheckedAt: iso(),
       }
     }
-    return { ...base, state: 'missing', lastCheckedAt: iso() }
+    return {
+      ...base,
+      state: 'missing',
+      lastCheckedAt: iso(),
+    }
   }
 
   /** Cache-aware status of one definition. */
@@ -591,13 +697,21 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     refresh: boolean,
     signal: AbortSignal | undefined,
   ): Promise<DependencyStatus> => {
-    if (isAborted(signal)) throw new ClueError('cancelled', 'the dependency inspection was cancelled')
+    if (isAborted(signal))
+      throw new ClueError('cancelled', 'the dependency inspection was cancelled')
     const dependencyId = definition.dependencyId
     const task = install.latest(dependencyId)
     const cached = cache.get(dependencyId)
     if (task?.state === 'running') {
       const base = cached?.status ?? baseStatus(definition)
-      return { ...withTask(definition, { ...base, state: 'installing', lastCheckedAt: iso() }), state: 'installing' }
+      return {
+        ...withTask(definition, {
+          ...base,
+          state: 'installing',
+          lastCheckedAt: iso(),
+        }),
+        state: 'installing',
+      }
     }
     if (!refresh && cached !== undefined && cached.expiresAt > now()) {
       return withTask(definition, cached.status)
@@ -608,7 +722,7 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     if (pending === undefined) {
       // The shared probe is intentionally NOT bound to the first caller's
       // signal; each waiter cancels locally through waitForShared.
-      pending = computeStatus(definition, undefined).then(status => {
+      pending = computeStatus(definition, undefined).then((status) => {
         if (generation === atGeneration) {
           cache.set(dependencyId, { status, expiresAt: now() + probeTtlMs })
         }
@@ -616,7 +730,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
       })
       inflight.set(key, pending)
       void pending.finally(() => {
-        if (inflight.get(key) === pending) inflight.delete(key)
+        if (inflight.get(key) === pending)
+          inflight.delete(key)
       }).catch(() => undefined)
     }
     return withTask(definition, await waitForShared(pending, signal))
@@ -627,27 +742,42 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     platform,
     arch,
     now,
-    ...(options.newId === undefined ? {} : { newId: options.newId }),
-    ...(options.planTtlMs === undefined ? {} : { planTtlMs: options.planTtlMs }),
-    ...(options.transport === undefined ? {} : { transport: options.transport }),
-    ...(options.hashFile === undefined ? {} : { hashFile: options.hashFile }),
+    ...(options.newId === undefined
+      ? {}
+      : { newId: options.newId }),
+    ...(options.planTtlMs === undefined
+      ? {}
+      : { planTtlMs: options.planTtlMs }),
+    ...(options.transport === undefined
+      ? {}
+      : { transport: options.transport }),
+    ...(options.hashFile === undefined
+      ? {}
+      : { hashFile: options.hashFile }),
     probeExecutable: async (executablePath, definition, signal) => {
       const outcome = await probeExecutable(definition, executablePath, signal)
       return {
         compatible: outcome.compatible,
-        ...(outcome.version === undefined ? {} : { version: outcome.version }),
-        ...(outcome.error === undefined ? {} : { error: outcome.error }),
+        ...(outcome.version === undefined
+          ? {}
+          : { version: outcome.version }),
+        ...(outcome.error === undefined
+          ? {}
+          : { error: outcome.error }),
       }
     },
     detectSystemInstall: async (definition, signal): Promise<DependencySystemInstall | undefined> => {
       // The plan's caller signal reaches the PATH probe; a cancelled plan must
       // not keep a `--version` process running in the background.
       const pathProbe = await probePath(definition, signal)
-      if (pathProbe.outcome === undefined || pathProbe.executablePath === undefined) return undefined
+      if (pathProbe.outcome === undefined || pathProbe.executablePath === undefined)
+        return undefined
       return {
         executablePath: pathProbe.executablePath,
         compatible: pathProbe.outcome.compatible,
-        ...(pathProbe.outcome.version === undefined ? {} : { version: pathProbe.outcome.version }),
+        ...(pathProbe.outcome.version === undefined
+          ? {}
+          : { version: pathProbe.outcome.version }),
       }
     },
     onInstalled: dependencyId => invalidateLocal(dependencyId),
@@ -666,26 +796,44 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     }
     cache.delete(dependencyId)
     for (const key of inflight.keys()) {
-      if (key.startsWith(`${dependencyId}:`)) inflight.delete(key)
+      if (key.startsWith(`${dependencyId}:`))
+        inflight.delete(key)
     }
   }
 
   /** Hand out copies: a status row is metadata, not live registry state. */
   const copyStatus = (status: DependencyStatus): DependencyStatus => ({
     ...status,
-    ...(status.error === undefined ? {} : { error: { ...status.error } }),
-    ...(status.installation === undefined ? {} : { installation: { ...status.installation } }),
-    ...(status.manualInstall === undefined ? {} : { manualInstall: { ...status.manualInstall } }),
+    ...(status.error === undefined
+      ? {}
+      : {
+          error: { ...status.error },
+        }),
+    ...(status.installation === undefined
+      ? {}
+      : {
+          installation: { ...status.installation },
+        }),
+    ...(status.manualInstall === undefined
+      ? {}
+      : {
+          manualInstall: { ...status.manualInstall },
+        }),
   })
 
   const inspect = async (
     dependencyId?: string,
-    inspectOptions: { readonly refresh?: boolean; readonly signal?: AbortSignal } = {},
+    inspectOptions: { readonly refresh?: boolean, readonly signal?: AbortSignal } = {},
   ): Promise<readonly DependencyStatus[]> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     const targets = dependencyId === undefined
-      ? [...definitions.values()]
-      : [requireDefinition(dependencyId)]
+      ? [
+          ...definitions.values(),
+        ]
+      : [
+          requireDefinition(dependencyId),
+        ]
     const rows: DependencyStatus[] = []
     for (const definition of targets) {
       rows.push(copyStatus(await statusOf(definition, inspectOptions.refresh === true, inspectOptions.signal)))
@@ -699,7 +847,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
   ): Promise<ResolvedDependency> => {
     const definition = requireDefinition(dependencyId)
     const [status] = await inspect(dependencyId, resolveOptions)
-    if (status === undefined) throw new ClueError('failed', `dependency "${dependencyId}" could not be inspected`)
+    if (status === undefined)
+      throw new ClueError('failed', `dependency "${dependencyId}" could not be inspected`)
     if (status.state === 'ready' && status.executablePath !== undefined && status.version !== undefined) {
       return {
         dependencyId,
@@ -730,22 +879,27 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     dependencyId: string,
     planOptions: { readonly signal?: AbortSignal } = {},
   ): Promise<DependencyInstallPlan> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
-    if (isAborted(planOptions.signal)) throw new ClueError('cancelled', 'the installation plan was cancelled')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (isAborted(planOptions.signal))
+      throw new ClueError('cancelled', 'the installation plan was cancelled')
     return await install.plan(requireDefinition(dependencyId), planOptions.signal)
   }
 
   const start = async (
-    input: { readonly dependencyId: string; readonly planId: string },
+    input: { readonly dependencyId: string, readonly planId: string },
     startOptions: { readonly signal?: AbortSignal } = {},
   ): Promise<DependencyInstallTask> => {
     return await install.start(requireDefinition(input.dependencyId), input.planId, startOptions.signal)
   }
 
   const tasks = (dependencyId?: string): readonly DependencyInstallTask[] => {
-    if (dependencyId === undefined) return install.list()
+    if (dependencyId === undefined)
+      return install.list()
     const latest = install.latest(dependencyId)
-    return latest === undefined ? [] : [latest]
+    return latest === undefined
+      ? []
+      : [latest]
   }
 
   const cancel = async (
@@ -760,7 +914,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
   const notifyManualPaths = (): void => {
     try {
       options.onManualPathsChanged?.(Object.fromEntries(manualPaths))
-    } catch {
+    }
+    catch {
       // A persistence hook must not turn a successful explicit-path change
       // into a failed operation; the UI can retry its own save.
     }
@@ -768,14 +923,19 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
 
   const setManualPath = async (dependencyId: string, path: string): Promise<DependencyStatus> => {
     requireDefinition(dependencyId)
-    const trimmed = typeof path === 'string' ? path.trim() : ''
-    if (trimmed === '') throw new ClueError('invalid-request', 'a manual dependency path must not be empty')
-    if (!isAbsolute(trimmed)) throw new ClueError('invalid-request', 'a manual dependency path must be absolute')
+    const trimmed = typeof path === 'string'
+      ? path.trim()
+      : ''
+    if (trimmed === '')
+      throw new ClueError('invalid-request', 'a manual dependency path must not be empty')
+    if (!isAbsolute(trimmed))
+      throw new ClueError('invalid-request', 'a manual dependency path must be absolute')
     manualPaths.set(dependencyId, trimmed)
     notifyManualPaths()
     invalidateLocal(dependencyId)
     const [status] = await inspect(dependencyId)
-    if (status === undefined) throw new ClueError('failed', 'the dependency status could not be read')
+    if (status === undefined)
+      throw new ClueError('failed', 'the dependency status could not be read')
     return status
   }
 
@@ -785,13 +945,15 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
     notifyManualPaths()
     invalidateLocal(dependencyId)
     const [status] = await inspect(dependencyId)
-    if (status === undefined) throw new ClueError('failed', 'the dependency status could not be read')
+    if (status === undefined)
+      throw new ClueError('failed', 'the dependency status could not be read')
     return status
   }
 
   return {
     register(definition: ClueDependencyDefinition): () => void {
-      if (disposed) throw new Error('[clues] cannot register a dependency on a disposed runtime')
+      if (disposed)
+        throw new Error('[clues] cannot register a dependency on a disposed runtime')
       validateDefinition(definition)
       if (definitions.has(definition.dependencyId)) {
         throw new Error(`[clues] dependency "${definition.dependencyId}" is already registered`)
@@ -800,17 +962,22 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
       definitions.set(stored.dependencyId, stored)
       invalidateLocal(stored.dependencyId)
       return () => {
-        if (definitions.get(stored.dependencyId) !== stored) return
+        if (definitions.get(stored.dependencyId) !== stored)
+          return
         definitions.delete(stored.dependencyId)
         invalidateLocal(stored.dependencyId)
       }
     },
     getDefinition(dependencyId: string): ClueDependencyDefinition | undefined {
       const definition = definitions.get(dependencyId)
-      return definition === undefined ? undefined : copyDefinition(definition)
+      return definition === undefined
+        ? undefined
+        : copyDefinition(definition)
     },
     getDefinitions(): readonly ClueDependencyDefinition[] {
-      return [...definitions.values()].map(copyDefinition)
+      return [
+        ...definitions.values(),
+      ].map(copyDefinition)
     },
     inspect,
     resolve,
@@ -824,7 +991,8 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
       invalidateLocal(dependencyId)
     },
     dispose(): void {
-      if (disposed) return
+      if (disposed)
+        return
       disposed = true
       definitions.clear()
       cache.clear()
@@ -838,10 +1006,11 @@ export function createDependenciesRuntime(options: DependenciesRuntimeOptions): 
 function confinedPathSafe(root: string, relativePath: string): string | undefined {
   try {
     return confinedPath(root, relativePath)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
 
 // Re-exported for adapters that need to know the configured state names.
-export type { DependencyDistribution, DependencyState, DependencyResolvedFrom }
+export type { DependencyDistribution, DependencyResolvedFrom, DependencyState }

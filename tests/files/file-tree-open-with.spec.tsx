@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { OpenWithTarget } from '../../src/client/explorer/open-with.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree's PLUGIN open-with menu. Round three folded every application into
  * ONE submenu (`openWithMenu`), so with no host handle injected the level-1
@@ -9,14 +14,11 @@
  * file-tree-open-in-app.spec.tsx.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import type { OpenWithTarget } from '../../src/client/explorer/open-with.ts'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so menu copy is English.
@@ -27,10 +29,14 @@ beforeAll(() => {
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'sub', path: '/tmp/sub', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'sub', path: '/tmp/sub', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
     // every row plain.
@@ -42,11 +48,49 @@ vi.mock('../../src/client/shell/api.ts', () => ({
 
 /** The resolved target list a caller (EditorHost) would hand FileTree. */
 const targets: OpenWithTarget[] = [
-  { id: 'explorer', nameKey: 'openWithExplorer', name: '', kind: 'reveal', isVscodeFamily: false, localOnly: true },
-  { id: 'vscode', nameKey: 'openWithVscode', name: '', kind: 'url', urlTemplate: 'vscode://file/{path}', isVscodeFamily: true, localOnly: false },
-  { id: 'cursor', nameKey: 'openWithCursor', name: '', kind: 'url', urlTemplate: 'cursor://file/{path}', isVscodeFamily: true, localOnly: false },
-  { id: 'zed', nameKey: 'openWithZed', name: '', kind: 'url', urlTemplate: 'zed://file/{path}', isVscodeFamily: false, localOnly: true },
-  { id: 'custom:w', name: 'Windsurf', kind: 'url', urlTemplate: 'windsurf://file/{path}', isVscodeFamily: false, localOnly: false },
+  {
+    id: 'explorer',
+    nameKey: 'openWithExplorer',
+    name: '',
+    kind: 'reveal',
+    isVscodeFamily: false,
+    localOnly: true,
+  },
+  {
+    id: 'vscode',
+    nameKey: 'openWithVscode',
+    name: '',
+    kind: 'url',
+    urlTemplate: 'vscode://file/{path}',
+    isVscodeFamily: true,
+    localOnly: false,
+  },
+  {
+    id: 'cursor',
+    nameKey: 'openWithCursor',
+    name: '',
+    kind: 'url',
+    urlTemplate: 'cursor://file/{path}',
+    isVscodeFamily: true,
+    localOnly: false,
+  },
+  {
+    id: 'zed',
+    nameKey: 'openWithZed',
+    name: '',
+    kind: 'url',
+    urlTemplate: 'zed://file/{path}',
+    isVscodeFamily: false,
+    localOnly: true,
+  },
+  {
+    id: 'custom:w',
+    name: 'Windsurf',
+    kind: 'url',
+    urlTemplate: 'windsurf://file/{path}',
+    isVscodeFamily: false,
+    localOnly: false,
+  },
 ]
 
 interface Harness {
@@ -69,7 +113,7 @@ async function mountTree(overrides: {
   // Property-presence semantics: an explicit `openWithTargets: undefined`
   // must reach FileTree (the section hides) instead of falling back.
   const has = (key: 'openWithTargets' | 'openWithPinned' | 'openWithSsh'): boolean =>
-    Object.prototype.hasOwnProperty.call(overrides, key)
+    Object.hasOwn(overrides, key)
   await act(async () => {
     root.render(createElement(FileTree, {
       sessionId: 's1',
@@ -80,9 +124,15 @@ async function mountTree(overrides: {
       onOpenFile: () => {},
       onOpenFileNewTab: () => {},
       onOpenFileSide: () => {},
-      openWithTargets: has('openWithTargets') ? overrides.openWithTargets : targets,
-      openWithPinned: has('openWithPinned') ? overrides.openWithPinned : ['vscode'],
-      openWithSsh: has('openWithSsh') ? overrides.openWithSsh : false,
+      openWithTargets: has('openWithTargets')
+        ? overrides.openWithTargets
+        : targets,
+      openWithPinned: has('openWithPinned')
+        ? overrides.openWithPinned
+        : ['vscode'],
+      openWithSsh: has('openWithSsh')
+        ? overrides.openWithSsh
+        : false,
       onOpenWith,
       onToggleOpenWithPin,
       onReferenceFile: () => {},
@@ -102,33 +152,46 @@ async function mountTree(overrides: {
 
 /** The file row of the one-level tree. */
 function fileRow(container: HTMLDivElement): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === 'a.ts')
-  if (row === undefined) throw new Error('file row not found')
+  if (row === undefined)
+    throw new Error('file row not found')
   return row
 }
 
 /** Open the row's context menu at a fixed cursor position. */
 function openMenu(container: HTMLDivElement): void {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 30,
+  })
   act(() => { fileRow(container).dispatchEvent(event) })
 }
 
 function menuItems(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
 }
 
 function submenuRows(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menu"][data-submenu-layout] [role="menuitem"]')]
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menu"][data-submenu-layout] [role="menuitem"]'),
+  ]
 }
 
 function submenuParent(): HTMLElement {
   const parent = menuItems().find(item => item.getAttribute('aria-haspopup') === 'menu')
-  if (parent === undefined) throw new Error('submenu parent not found')
+  if (parent === undefined)
+    throw new Error('submenu parent not found')
   return parent
 }
 
-describe('FileTree plugin open-with menu', () => {
+describe('fileTree plugin open-with menu', () => {
   let harness: Harness
   afterEach(() => {
     harness.unmount()
@@ -140,7 +203,13 @@ describe('FileTree plugin open-with menu', () => {
     openMenu(harness.container)
     // Level 1: the one submenu parent — no application name sits on it.
     expect(menuItems().map(item => item.textContent?.trim())).toContain('Open with')
-    for (const name of ['File Manager', 'VS Code', 'Cursor', 'Zed', 'Windsurf']) {
+    for (const name of [
+      'File Manager',
+      'VS Code',
+      'Cursor',
+      'Zed',
+      'Windsurf',
+    ]) {
       expect(menuItems().map(item => item.textContent?.trim())).not.toContain(name)
     }
     const parent = submenuParent()
@@ -157,7 +226,11 @@ describe('FileTree plugin open-with menu', () => {
     openMenu(harness.container)
     act(() => { submenuParent().click() })
     expect(submenuRows().map(item => item.textContent?.trim())).toEqual([
-      'File Manager', 'VS Code', 'Cursor', 'Zed', 'Windsurf',
+      'File Manager',
+      'VS Code',
+      'Cursor',
+      'Zed',
+      'Windsurf',
     ])
     expect(submenuRows().every(item => item.querySelector('[class*="openWithPin"]') !== null)).toBe(true)
     // Pinned state is carried per row by the pin's TITLE (it swaps the glyph
@@ -177,8 +250,7 @@ describe('FileTree plugin open-with menu', () => {
     harness = await mountTree()
     openMenu(harness.container)
     act(() => { submenuParent().click() })
-    const vscodePin = submenuRows().find(item => item.textContent?.trim() === 'VS Code')!
-      .querySelector<HTMLElement>('[class*="openWithPin"]')!
+    const vscodePin = submenuRows().find(item => item.textContent?.trim() === 'VS Code')!.querySelector<HTMLElement>('[class*="openWithPin"]')!
     expect(vscodePin.tagName).toBe('SPAN')
     expect(vscodePin.getAttribute('role')).toBeNull()
     expect(vscodePin.hasAttribute('tabindex')).toBe(false)
@@ -226,7 +298,10 @@ describe('FileTree plugin open-with menu', () => {
     openMenu(harness.container)
     act(() => { submenuParent().click() })
     expect(submenuRows().map(item => item.textContent?.trim())).toEqual([
-      'File Manager', 'VS Code (SSH)', 'Cursor (SSH)', 'Windsurf (SSH)',
+      'File Manager',
+      'VS Code (SSH)',
+      'Cursor (SSH)',
+      'Windsurf (SSH)',
     ])
   })
 

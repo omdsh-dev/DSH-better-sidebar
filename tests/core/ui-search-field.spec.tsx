@@ -1,10 +1,11 @@
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement, createRef } from 'react'
+import { act } from 'react-dom/test-utils'
 /** SearchField contract: one 32px field, caller-owned input semantics. */
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
-import { createElement, createRef } from 'react'
-import { act } from 'react-dom/test-utils'
-import { SearchField } from '../../src/client/ui/SearchField.tsx'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
+import { SearchField } from '../../src/client/ui/search-field.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 let view: RenderedRoot | undefined
@@ -16,12 +17,12 @@ it('keeps native input props, the ref and the trailing actions', () => {
   const onKeyDown = vi.fn()
   view = renderRoot(createElement(SearchField, {
     ref,
-    value: 'draft',
-    placeholder: 'Search resources',
+    'value': 'draft',
+    'placeholder': 'Search resources',
     'aria-label': 'Search resources',
     onChange,
     onKeyDown,
-    trailing: createElement('button', { type: 'button', 'data-action': 'clear' }, 'x'),
+    'trailing': createElement('button', { 'type': 'button', 'data-action': 'clear' }, 'x'),
   }))
   const root = view.container.querySelector<HTMLElement>('[role="search"]')!
   const input = root.querySelector('input')!
@@ -35,7 +36,10 @@ it('keeps native input props, the ref and the trailing actions', () => {
 })
 
 it('lets the caller replace the leading glyph', () => {
-  view = renderRoot(createElement(SearchField, { 'aria-label': 'Find', icon: createElement('span', { 'data-glyph': 'custom' }) }))
+  view = renderRoot(createElement(SearchField, {
+    'aria-label': 'Find',
+    'icon': createElement('span', { 'data-glyph': 'custom' }),
+  }))
   expect(view.container.querySelector('[data-glyph="custom"]')).not.toBeNull()
   expect(view.container.querySelector('svg')).toBeNull()
 })
@@ -43,23 +47,23 @@ it('lets the caller replace the leading glyph', () => {
 it('renders a built-in xs clear button when onClear is provided and value is non-empty', () => {
   const onClear = vi.fn()
   view = renderRoot(createElement(SearchField, {
-    value: '',
-    onChange: () => {},
+    'value': '',
+    'onChange': () => {},
     onClear,
-    clearLabel: 'Clear search',
+    'clearLabel': 'Clear search',
     'aria-label': 'Search',
-    trailing: createElement('button', { type: 'button', 'data-action': 'submit' }, 'Go'),
+    'trailing': createElement('button', { 'type': 'button', 'data-action': 'submit' }, 'Go'),
   }))
   expect(view.container.querySelector('button[aria-label="Clear search"]')).toBeNull()
   expect(view.container.querySelector('[data-action="submit"]')).not.toBeNull()
 
   view.rerender(createElement(SearchField, {
-    value: 'query',
-    onChange: () => {},
+    'value': 'query',
+    'onChange': () => {},
     onClear,
-    clearLabel: 'Clear search',
+    'clearLabel': 'Clear search',
     'aria-label': 'Search',
-    trailing: createElement('button', { type: 'button', 'data-action': 'submit' }, 'Go'),
+    'trailing': createElement('button', { 'type': 'button', 'data-action': 'submit' }, 'Go'),
   }))
   const clearBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Clear search"]')!
   expect(clearBtn).not.toBeNull()

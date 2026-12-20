@@ -11,12 +11,6 @@
  * `dsh-better-sidebar/client/service` in the built package.
  */
 import type {} from '../src/client/service.ts'
-import {
-  FOLDER_EXT,
-  FOLDER_OPEN_EXT,
-  SIDEBAR_FEATURES,
-  SIDEBAR_SERVICE_VERSION,
-} from '../src/client/service.ts'
 import type {
   BetterSidebarService,
   FileFetchStrategy,
@@ -46,6 +40,12 @@ import type {
   SidebarTab,
   TabType,
 } from '../src/client/service.ts'
+import {
+  FOLDER_EXT,
+  FOLDER_OPEN_EXT,
+  SIDEBAR_FEATURES,
+  SIDEBAR_SERVICE_VERSION,
+} from '../src/client/service.ts'
 
 /** A full-featured external tab descriptor using every v0.12.0 field. */
 const tab: TabDescriptor = {
@@ -58,23 +58,34 @@ const tab: TabDescriptor = {
   single: false,
   dedupeKey: (t: SidebarTab) => t.id,
   createTab: (state: SidebarState) => ({
-    tab: { id: `my-plugin:db:${state.nextBrowser}`, type: 'my-plugin:db', title: 'DB', meta: { n: state.nextBrowser } },
+    tab: {
+      id: `my-plugin:db:${state.nextBrowser}`,
+      type: 'my-plugin:db',
+      title: 'DB',
+      meta: { n: state.nextBrowser },
+    },
     patch: { nextBrowser: state.nextBrowser + 1 },
   }),
-  badge: (ctx, scope, state) => (state.expanded.length > 0 ? state.expanded.length : null),
+  badge: (ctx, scope, state) => (state.expanded.length > 0
+    ? state.expanded.length
+    : null),
   onOpen: (tab: SidebarTab, scope: SessionScope) => { void tab; void scope },
   onActivate: (tab: SidebarTab, scope: SessionScope) => { void tab; void scope },
   onClose: (tab: SidebarTab, scope: SessionScope) => { void tab; void scope },
   settings: {
-    toggles: [{ key: 'autoOpenSubagent', title: 'Auto-open', type: 'switch' }],
-    pluginToggles: [{
-      key: 'pageSize',
-      title: 'Page size',
-      type: 'number',
-      min: 1,
-      max: 100,
-      unit: 'rows',
-    }],
+    toggles: [
+      { key: 'autoOpenSubagent', title: 'Auto-open', type: 'switch' },
+    ],
+    pluginToggles: [
+      {
+        key: 'pageSize',
+        title: 'Page size',
+        type: 'number',
+        min: 1,
+        max: 100,
+        unit: 'rows',
+      },
+    ],
     render: (props: SidebarSettingsRenderProps) => {
       props.updatePluginSetting('refresh', true)
       props.close()
@@ -100,7 +111,16 @@ const viewer: FileViewerDescriptor = {
     void path; void scope; void signal
     return { rows: [] }
   },
-  settings: { pluginToggles: [{ key: 'delimiter', title: 'Delimiter', type: 'text', placeholder: ',' }] },
+  settings: {
+    pluginToggles: [
+      {
+        key: 'delimiter',
+        title: 'Delimiter',
+        type: 'text',
+        placeholder: ',',
+      },
+    ],
+  },
   component: (props: FileViewerProps) => {
     const { customData, content, size, largeFile, mediaUrl, viewerId, path, title } = props
     void customData; void content; void size; void largeFile; void mediaUrl; void viewerId; void path; void title
@@ -121,7 +141,13 @@ service.isViewerEnabled('my-plugin:csv')
 service.matchFileViewer('a.csv', new Uint8Array([1]))
 service.closeTab('tab:1')
 service.subscribe(() => {})
-const seed: OpenTabSeed = { type: 'my-plugin:db', title: 'DB', path: '/p', id: 'x', meta: { a: 1 } }
+const seed: OpenTabSeed = {
+  type: 'my-plugin:db',
+  title: 'DB',
+  path: '/p',
+  id: 'x',
+  meta: { a: 1 },
+}
 service.openTab(seed)
 service.openTab(seed, { sessionId: 's1', cwd: '/p' })
 // `reveal: false` places the tab without focusing it (a background open).
@@ -164,7 +190,9 @@ const treeAction: TreeToolbarActionDescriptor = {
   title: (context: TreeToolbarActionContext) => `cwd ${context.root ?? ''}`,
   icon: (context: TreeToolbarActionContext) => {
     void context.now()
-    return (props: { size: number }) => props.size > 0 ? null : null
+    return (props: { size: number }) => props.size > 0
+      ? null
+      : null
   },
   order: 10,
   when: (context: TreeToolbarActionContext) => context.visible,
@@ -192,16 +220,19 @@ void disposeTreeAction; void disposeTreeDock
 
 /** Named state vocabulary stays importable (the pre-0.12 gap). */
 const diff: SidebarDiffRef = { kind: 'worktree', path: '/p/a.ts', staged: false }
-const prefs: SidebarPrefs = { ...({} as SidebarPrefs) }
+const prefs: SidebarPrefs = {
+  ...({} as SidebarPrefs),
+}
 const store: SidebarStore = null as unknown as SidebarStore
 const toggleType: SidebarSettingToggleType = 'number'
 const toggle: SidebarSettingToggle = { key: 'k', title: 'K', type: toggleType }
-const declaration: SidebarSettingsDeclaration = { toggles: [toggle], pluginToggles: [toggle] }
+const declaration: SidebarSettingsDeclaration = {
+  toggles: [toggle],
+  pluginToggles: [toggle],
+}
 const typeName: TabType = 'my-plugin:db'
 const version: string = SIDEBAR_SERVICE_VERSION
 const features: readonly string[] = SIDEBAR_FEATURES
 void version; void features
 const strategy: FileFetchStrategy = 'mediaUrl'
 void diff; void prefs; void store; void declaration; void typeName; void strategy
-
-

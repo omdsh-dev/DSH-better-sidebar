@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,7 +11,12 @@ const INSTALLER = resolve(ROOT, 'scripts/install.ps1')
 const INSTALLER_URL = 'https://raw.githubusercontent.com/omdsh-dev/DSH-better-sidebar/main/scripts/install.ps1'
 const tempDirs: string[] = []
 const hasPwsh = process.platform === 'win32'
-  && spawnSync('pwsh', ['-NoLogo', '-NoProfile', '-Command', 'exit 0'], { stdio: 'ignore' }).status === 0
+  && spawnSync('pwsh', [
+    '-NoLogo',
+    '-NoProfile',
+    '-Command',
+    'exit 0',
+  ], { stdio: 'ignore' }).status === 0
 
 interface InstallerFixture {
   home: string
@@ -78,9 +83,9 @@ afterEach(() => {
  * file-content cases below share the suite budget but finish in
  * milliseconds either way.
  */
-describe('PowerShell installer entry points', { timeout: 30_000 }, () => {
+describe('powerShell installer entry points', { timeout: 30_000 }, () => {
   it('keeps the UTF-8 BOM required by Windows PowerShell 5.1 -File decoding', () => {
-    expect(readFileSync(INSTALLER).subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]))
+    expect(readFileSync(INSTALLER).subarray(0, 3)).toEqual(Buffer.from([0xEF, 0xBB, 0xBF]))
   })
 
   it('documents only BOM-safe in-memory invocation', () => {
@@ -122,7 +127,13 @@ describe('PowerShell installer entry points', { timeout: 30_000 }, () => {
   it.runIf(process.platform === 'win32')('retains the Windows PowerShell 5.1 -File entry point', () => {
     const fixture = createFixture('10.34.5')
     const result = runPowerShell('powershell.exe', [
-      '-ExecutionPolicy', 'Bypass', '-File', INSTALLER, '-Version', '0.11.0', '-DryRun',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      INSTALLER,
+      '-Version',
+      '0.11.0',
+      '-DryRun',
     ], fixture)
     const output = `${result.stdout}\n${result.stderr}`
 
@@ -135,7 +146,13 @@ describe('PowerShell installer entry points', { timeout: 30_000 }, () => {
     const fixture = createFixture('8.15.9')
     const workspacePath = join(fixture.home, 'profiles', 'web', 'pnpm-workspace.yaml')
     const result = runPowerShell('powershell.exe', [
-      '-ExecutionPolicy', 'Bypass', '-File', INSTALLER, '-Version', '0.11.0', '-DryRun',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      INSTALLER,
+      '-Version',
+      '0.11.0',
+      '-DryRun',
     ], fixture)
     const output = `${result.stdout}\n${result.stderr}`
 

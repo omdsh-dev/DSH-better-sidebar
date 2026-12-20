@@ -1,3 +1,5 @@
+import type { Extension, StateEffect } from '@codemirror/state'
+import { search, searchKeymap } from '@codemirror/search'
 /**
  * Find-in-file for the sidebar editor: CodeMirror's own search extension,
  * wired into every TextEditor view (code and markdown alike, edit and
@@ -27,9 +29,8 @@
  * highlight overlays stay CodeMirror's translucent defaults, which read on
  * both schemes.
  */
-import { Compartment, EditorState, type Extension, type StateEffect } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
-import { search, searchKeymap } from '@codemirror/search'
 import { t } from '../locales/index.ts'
 
 /**
@@ -117,7 +118,11 @@ export const cmSearchTheme = EditorView.theme({
  * piece a language switch reconfigures).
  */
 export function cmSearchExtensions(): Extension[] {
-  return [search({ top: true }), cmSearchTheme, keymap.of(searchKeymap)]
+  return [
+    search({ top: true }),
+    cmSearchTheme,
+    keymap.of(searchKeymap),
+  ]
 }
 
 /**

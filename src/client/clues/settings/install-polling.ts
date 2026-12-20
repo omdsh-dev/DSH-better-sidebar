@@ -1,3 +1,4 @@
+import type { DependencyInstallTask } from '../../../clues/runtime/types.ts'
 /**
  * The ONE install-progress poller per S2 runtime face.
  *
@@ -25,7 +26,6 @@
  * visibility (hidden = no timer, visible = one immediate catch-up tick).
  */
 import type { ClueRuntimeApi } from '../runtime-api.ts'
-import type { DependencyInstallTask } from '../../../clues/runtime/types.ts'
 import { publishClueTask } from './runtime-state.ts'
 
 /** Install progress cadence (only while at least one task is running). */
@@ -67,7 +67,8 @@ const pollers = new WeakMap<ClueRuntimeApi, SharedPoller>()
 /** The per-runtime poller (created on first use). */
 function pollerOf(runtime: ClueRuntimeApi): SharedPoller {
   const existing = pollers.get(runtime)
-  if (existing !== undefined) return existing
+  if (existing !== undefined)
+    return existing
   const created: SharedPoller = {
     listeners: new Set(),
     published: new Map(),
@@ -87,17 +88,24 @@ function documentHidden(): boolean {
 
 /** Keep the signature map bounded without evicting a RUNNING task. */
 function trimPublished(poller: SharedPoller, tasks: readonly DependencyInstallTask[]): void {
-  if (poller.published.size <= MAX_PUBLISHED_TASKS) return
+  if (poller.published.size <= MAX_PUBLISHED_TASKS)
+    return
   const running = new Set(tasks.filter(task => task.state === 'running').map(task => task.taskId))
-  for (const taskId of [...poller.published.keys()]) {
-    if (poller.published.size <= MAX_PUBLISHED_TASKS) break
-    if (!running.has(taskId)) poller.published.delete(taskId)
+  for (const taskId of [
+    ...poller.published.keys(),
+  ]) {
+    if (poller.published.size <= MAX_PUBLISHED_TASKS)
+      break
+    if (!running.has(taskId))
+      poller.published.delete(taskId)
   }
 }
 
 /** One user-readable failure line (sanitized message only). */
 function errorTextOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
+  return error instanceof Error
+    ? error.message
+    : String(error)
 }
 
 /** A change signature: only a moved task reaches the observation bus. */
@@ -116,7 +124,8 @@ function notify(poller: SharedPoller, observation: InstallPollObservation): void
   for (const listener of [...poller.listeners]) {
     try {
       listener(observation)
-    } catch {
+    }
+    catch {
       // One broken window must not stop the others from updating.
     }
   }
@@ -129,10 +138,12 @@ function notify(poller: SharedPoller, observation: InstallPollObservation): void
  * second timer and two status requests would race.
  */
 function schedule(runtime: ClueRuntimeApi, poller: SharedPoller): void {
-  if (poller.listeners.size === 0 || poller.scheduled || poller.inFlight) return
+  if (poller.listeners.size === 0 || poller.scheduled || poller.inFlight)
+    return
   // Hidden settings windows do not need live progress; becoming visible again
   // schedules one immediate catch-up tick (see onVisibilityChange).
-  if (documentHidden()) return
+  if (documentHidden())
+    return
   poller.scheduled = true
   poller.timer = window.setTimeout(() => { void tick(runtime, poller) }, INSTALL_POLL_MS)
 }
@@ -141,22 +152,27 @@ function schedule(runtime: ClueRuntimeApi, poller: SharedPoller): void {
 async function tick(runtime: ClueRuntimeApi, poller: SharedPoller): Promise<void> {
   poller.timer = undefined
   poller.scheduled = false
-  if (poller.listeners.size === 0) return
+  if (poller.listeners.size === 0)
+    return
   poller.inFlight = true
   try {
     const tasks = await runtime.dependenciesStatus()
-    if (poller.listeners.size === 0) return
+    if (poller.listeners.size === 0)
+      return
     poller.failures = 0
     for (const task of tasks) {
       const signature = taskSignature(task)
-      if (poller.published.get(task.taskId) === signature) continue
+      if (poller.published.get(task.taskId) === signature)
+        continue
       poller.published.set(task.taskId, signature)
       publishClueTask(runtime, task)
     }
     trimPublished(poller, tasks)
     notify(poller, { tasks })
-  } catch (caught) {
-    if (poller.listeners.size === 0) return
+  }
+  catch (caught) {
+    if (poller.listeners.size === 0)
+      return
     poller.failures += 1
     const message = errorTextOf(caught)
     notify(poller, { tasks: [], error: message })
@@ -167,7 +183,8 @@ async function tick(runtime: ClueRuntimeApi, poller: SharedPoller): Promise<void
       notify(poller, { tasks: [], gaveUp: true })
       return
     }
-  } finally {
+  }
+  finally {
     poller.inFlight = false
   }
   schedule(runtime, poller)
@@ -184,13 +201,15 @@ function stopTimer(poller: SharedPoller): void {
 
 /** A visible document gets one immediate catch-up tick (no 1 Hz while hidden). */
 function onVisibilityChange(runtime: ClueRuntimeApi, poller: SharedPoller): void {
-  if (poller.listeners.size === 0) return
+  if (poller.listeners.size === 0)
+    return
   if (documentHidden()) {
     stopTimer(poller)
     return
   }
   // A tick already awaiting its answer will schedule the next one itself.
-  if (poller.inFlight) return
+  if (poller.inFlight)
+    return
   stopTimer(poller)
   poller.failures = 0
   void tick(runtime, poller)

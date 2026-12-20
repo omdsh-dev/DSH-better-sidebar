@@ -1,3 +1,39 @@
+import type { ArchiveStatus, ArchiveTasks } from '../../src/host/archive/archive-route.ts'
+import type { ArchiveSpawn, ArchiveToolSpec } from '../../src/host/archive/archive-tools.ts'
+import type { SidebarHttpResponse, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
+import { EventEmitter } from 'node:events'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+
+  writeFileSync,
+  writeSync,
+} from 'node:fs'
+import { validateHeaderValue } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { PassThrough, Writable } from 'node:stream'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { archiveDownloadUrl } from '../../src/client/shell/api.ts'
+import {
+  ARCHIVE_MAX_BUILDING,
+  ARCHIVE_TTL_MS,
+
+  contentDispositionOf,
+  createArchiveTasks,
+  respondArchiveDownload,
+} from '../../src/host/archive/archive-route.ts'
+import {
+
+  archiveTempName,
+
+  resetArchiveToolCache,
+} from '../../src/host/archive/archive-tools.ts'
+import { writeError } from '../../src/host/wire.ts'
+import { apply } from '../../src/index.ts'
+import { removeTree } from '../temp-tree.ts'
 /**
  * The archive flow: `archive.build` → `archive.status` → GET /sidebar/archive.
  *
@@ -25,41 +61,6 @@
  * about — the user's real temp directory.
  */
 import '../browser-globals.ts'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EventEmitter } from 'node:events'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  
-  writeFileSync,
-  writeSync,
-} from 'node:fs'
-import { validateHeaderValue } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { PassThrough, Writable } from 'node:stream'
-import { apply } from '../../src/index.ts'
-import { archiveDownloadUrl } from '../../src/client/shell/api.ts'
-import {
-  ARCHIVE_MAX_BUILDING,
-  ARCHIVE_TTL_MS,
-  contentDispositionOf,
-  createArchiveTasks,
-  respondArchiveDownload,
-  type ArchiveStatus,
-  type ArchiveTasks,
-} from '../../src/host/archive/archive-route.ts'
-import {
-  archiveTempName,
-  resetArchiveToolCache,
-  type ArchiveSpawn,
-  type ArchiveToolSpec,
-} from '../../src/host/archive/archive-tools.ts'
-import { writeError } from '../../src/host/wire.ts'
-import type { SidebarHttpResponse, SidebarWebRoute, SidebarWebUpgradeRoute } from '../../src/shared/context-types.ts'
-import { removeTree } from '../temp-tree.ts'
 
 /** The OS temp directory as it was BEFORE this file points TMPDIR at a scratch dir. */
 const realTmp = tmpdir()
@@ -69,8 +70,10 @@ const realTmp = tmpdir()
  * which is hoisted above this module's imports (hence `vi.hoisted`).
  */
 const tool = vi.hoisted(() => ({
-  /** `ok` writes `payload` and exits 0; `fail` exits 2 with stderr; `hang`
-   *  never settles; `missing` makes the probe answer non-zero (no tool at all). */
+  /**
+   * `ok` writes `payload` and exits 0; `fail` exits 2 with stderr; `hang`
+   *  never settles; `missing` makes the probe answer non-zero (no tool at all).
+   */
   mode: 'ok' as 'ok' | 'fail' | 'hang' | 'missing',
   /** The bytes a successful build leaves in the temp file. */
   payload: 'PK\u0003\u0004 fake archive bytes\n',
@@ -97,21 +100,27 @@ vi.mock('node:child_process', async () => {
     child.stderr = new PassThrough()
     child.kill = () => true
     if (options.stdio === 'ignore') {
-      const code = tool.mode === 'missing' ? 1 : 0
+      const code = tool.mode === 'missing'
+        ? 1
+        : 0
       process.nextTick(() => { child.emit('exit', code) })
       return child
     }
     tool.runs += 1
     tool.children.push(child)
-    const fd = Array.isArray(options.stdio) ? options.stdio[1] : undefined
+    const fd = Array.isArray(options.stdio)
+      ? options.stdio[1]
+      : undefined
     process.nextTick(() => {
-      if (tool.mode === 'hang') return
+      if (tool.mode === 'hang')
+        return
       if (tool.mode === 'fail') {
         child.stderr.write('zip error: nothing to do\n')
         child.emit('close', 2)
         return
       }
-      if (typeof fd === 'number') writeSync(fd, Buffer.from(tool.payload))
+      if (typeof fd === 'number')
+        writeSync(fd, Buffer.from(tool.payload))
       child.emit('close', 0)
     })
     return child
@@ -123,7 +132,7 @@ vi.mock('node:child_process', async () => {
 interface Envelope<T = unknown> {
   ok: boolean
   value?: T
-  error?: { code?: string; message?: string }
+  error?: { code?: string, message?: string }
 }
 
 /** One recorded response: status, headers, raw bytes and the parsed envelope. */
@@ -143,17 +152,19 @@ interface Wire {
  * The returned `wire` is one mutable object the route writes THROUGH (a fresh
  * one per read would hand the test an empty snapshot taken before the call).
  */
-function responseRecorder(): { res: SidebarHttpResponse; wire: Wire } {
+function responseRecorder(): { res: SidebarHttpResponse, wire: Wire } {
   const wire = {
     status: 200,
     headers: {} as Record<string, string>,
     chunks: [] as Buffer[],
     get envelope(): Envelope {
       const body = Buffer.concat(wire.chunks).toString('utf8')
-      if (body === '') return { ok: false }
+      if (body === '')
+        return { ok: false }
       try {
         return JSON.parse(body) as Envelope
-      } catch {
+      }
+      catch {
         return { ok: false }
       }
     },
@@ -174,23 +185,36 @@ function responseRecorder(): { res: SidebarHttpResponse; wire: Wire } {
 }
 
 /** The host mounted against a fake context: both archive routes + the API. */
-function mountHost(): { api: SidebarWebRoute; download: SidebarWebRoute } {
+function mountHost(): { api: SidebarWebRoute, download: SidebarWebRoute } {
   const routes: SidebarWebRoute[] = []
   const cleanups: Array<() => void | Promise<void>> = []
   const ctx = {
-    connection: { admit: () => ({ peer: null }) },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
     webServer: {
       register: (route: SidebarWebRoute) => { routes.push(route); return () => {} },
       registerUpgrade: (route: SidebarWebUpgradeRoute) => { void route; return () => {} },
     },
-    sessions: { get: () => undefined },
-    tools: { register: () => () => {} },
+    sessions: {
+      get: () => undefined,
+    },
+    tools: {
+      register: () => () => {},
+    },
     effect: (fn: () => void | (() => void | Promise<void>)) => {
       const cleanup = fn()
-      if (typeof cleanup === 'function') cleanups.push(cleanup)
+      if (typeof cleanup === 'function')
+        cleanups.push(cleanup)
     },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('connection.authentication')) {
+        callback({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -199,8 +223,10 @@ function mountHost(): { api: SidebarWebRoute; download: SidebarWebRoute } {
   apply(ctx as never)
   const api = routes.find(candidate => candidate.path === '/sidebar/api')
   const download = routes.find(candidate => candidate.path === '/sidebar/archive')
-  if (api === undefined) throw new Error('test setup: /sidebar/api route not registered')
-  if (download === undefined) throw new Error('test setup: /sidebar/archive route not registered')
+  if (api === undefined)
+    throw new Error('test setup: /sidebar/api route not registered')
+  if (download === undefined)
+    throw new Error('test setup: /sidebar/archive route not registered')
   mounts.push(async () => {
     for (const cleanup of cleanups.reverse()) await cleanup()
   })
@@ -214,7 +240,7 @@ async function post(api: SidebarWebRoute, method: string, payload: unknown): Pro
     method: 'POST',
     url: `/sidebar/api/${method}`,
     headers: { host: '127.0.0.1:3080' },
-    [Symbol.asyncIterator]: async function* () { yield body },
+    async* [Symbol.asyncIterator]() { yield body },
   } as never
   const { res, wire } = responseRecorder()
   await api.handler(req, res)
@@ -223,7 +249,11 @@ async function post(api: SidebarWebRoute, method: string, payload: unknown): Pro
 
 /** One request against a mounted raw route. */
 async function request(route: SidebarWebRoute, method: string, url: string): Promise<Wire> {
-  const req = { method, url, headers: { host: '127.0.0.1:3080' } } as never
+  const req = {
+    method,
+    url,
+    headers: { host: '127.0.0.1:3080' },
+  } as never
   const { res, wire } = responseRecorder()
   await route.handler(req, res)
   return wire
@@ -236,7 +266,8 @@ async function waitForSettled(api: SidebarWebRoute, id: string, sessionId: strin
     const status = await post(api, 'archive.status', { id, sessionId })
     if (status.envelope.ok === true) {
       last = status.envelope.value as ArchiveStatus
-      if (last.state !== 'building') return last
+      if (last.state !== 'building')
+        return last
     }
     await new Promise(resolve => setTimeout(resolve, 5))
   }
@@ -251,7 +282,8 @@ async function download(tasks: ArchiveTasks, sessionId: string | null, id: strin
   const { res, wire } = responseRecorder()
   try {
     await respondArchiveDownload(tasks, { sessionId, id }, res)
-  } catch (error: unknown) {
+  }
+  catch (error: unknown) {
     writeError(res, error)
   }
   return wire
@@ -298,7 +330,8 @@ afterEach(async () => {
   // close its descriptor) before the directories underneath it disappear.
   await new Promise(resolve => setTimeout(resolve, 50))
   for (const [key, value] of Object.entries(savedTmp)) {
-    if (value === undefined) delete process.env[key]
+    if (value === undefined)
+      delete process.env[key]
     else process.env[key] = value
   }
   resetArchiveToolCache()
@@ -341,10 +374,10 @@ interface ToolBehavior {
 }
 
 /** The minimum of a ChildProcess these specs touch. */
-type ToolChild = EventEmitter & { stderr: PassThrough; kill: ReturnType<typeof vi.fn> }
+type ToolChild = EventEmitter & { stderr: PassThrough, kill: ReturnType<typeof vi.fn> }
 
 /** A scripted `spawn`: a probe answers `--version`, a run writes the payload. */
-function toolSpawn(behavior: ToolBehavior = {}): { spawner: ArchiveSpawn; children: ToolChild[] } {
+function toolSpawn(behavior: ToolBehavior = {}): { spawner: ArchiveSpawn, children: ToolChild[] } {
   const children: ToolChild[] = []
   const spawner = ((_bin: string, _args: readonly string[], options: { stdio?: unknown }): ToolChild => {
     const child = new EventEmitter() as ToolChild
@@ -367,11 +400,16 @@ function toolSpawn(behavior: ToolBehavior = {}): { spawner: ArchiveSpawn; childr
       process.nextTick(() => { child.emit('exit', ok ? 0 : 1) })
       return child
     }
-    const fd = Array.isArray(options.stdio) ? options.stdio[1] : undefined
+    const fd = Array.isArray(options.stdio)
+      ? options.stdio[1]
+      : undefined
     process.nextTick(() => {
-      if (run.hang === true) return
-      if (run.stderr !== undefined) child.stderr.write(run.stderr)
-      if (run.bytes !== undefined && typeof fd === 'number') writeSync(fd, run.bytes)
+      if (run.hang === true)
+        return
+      if (run.stderr !== undefined)
+        child.stderr.write(run.stderr)
+      if (run.bytes !== undefined && typeof fd === 'number')
+        writeSync(fd, run.bytes)
       child.emit('close', run.code ?? 0)
     })
     return child
@@ -380,20 +418,36 @@ function toolSpawn(behavior: ToolBehavior = {}): { spawner: ArchiveSpawn; childr
 }
 
 /** The zip spec as the route's own extension handling sees it. */
-const ZIP_SPEC: ArchiveToolSpec = { tool: 'zip', bin: 'zip', flags: ['-r', '-q', '-X', '-y', '-'], ext: '.zip' }
+const ZIP_SPEC: ArchiveToolSpec = {
+  tool: 'zip',
+  bin: 'zip',
+  flags: ['-r', '-q', '-X', '-y', '-'],
+  ext: '.zip',
+}
 /** A tar-only host's spec (Windows without Info-ZIP). */
-const TAR_SPEC: ArchiveToolSpec = { tool: 'tar', bin: 'tar', flags: ['-czf', '-'], ext: '.tar.gz' }
+const TAR_SPEC: ArchiveToolSpec = {
+  tool: 'tar',
+  bin: 'tar',
+  flags: ['-czf', '-'],
+  ext: '.tar.gz',
+}
 
 /** One task table with all three injectable faces faked. */
-function makeTable(input: { spec?: ArchiveToolSpec; behavior?: ToolBehavior } = {}): {
+function makeTable(input: { spec?: ArchiveToolSpec, behavior?: ToolBehavior } = {}): {
   tasks: ArchiveTasks
   tempDir: string
   children: ToolChild[]
 } {
-  const spec = 'spec' in input ? input.spec : ZIP_SPEC
+  const spec = 'spec' in input
+    ? input.spec
+    : ZIP_SPEC
   const dir = mkdtempSync(join(scratch, 'archives-'))
   const { spawner, children } = toolSpawn(input.behavior)
-  const tasks = createArchiveTasks({ spawn: spawner, tempDir: dir, resolveTool: async () => spec })
+  const tasks = createArchiveTasks({
+    spawn: spawner,
+    tempDir: dir,
+    resolveTool: async () => spec,
+  })
   tables.push(tasks)
   return { tasks, tempDir: dir, children }
 }
@@ -457,8 +511,16 @@ describe('archive task table (injected spawn)', () => {
 
   it('reports {state, bytes} — the entry counters are gone — and settles ready', async () => {
     const payload = Buffer.from('PK\u0003\u0004 payload')
-    const { tasks } = makeTable({ behavior: { run: { bytes: payload } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { bytes: payload },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     const first = tasks.status(id, 's-1')
     expect(['building', 'ready']).toContain(first.state)
     expect(first).not.toHaveProperty('done')
@@ -475,17 +537,31 @@ describe('archive task table (injected spawn)', () => {
   })
 
   it('keeps a task building while the child runs', async () => {
-    const { tasks } = makeTable({ behavior: { run: { hang: true } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { hang: true },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     expect(tasks.status(id, 's-1')).toMatchObject({ state: 'building', bytes: 0 })
     expect(tasks.lookup(id, 's-1')).toMatchObject({ ok: false, reason: 'building' })
   })
 
   it('settles a failed build as error and carries the tool\'s stderr', async () => {
     const { tasks, tempDir: archives } = makeTable({
-      behavior: { run: { code: 2, stderr: 'zip error: nothing to do\n' } },
+      behavior: {
+        run: { code: 2, stderr: 'zip error: nothing to do\n' },
+      },
     })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     const settled = await settledStatus(tasks, id, 's-1')
     expect(settled.state).toBe('error')
     expect(settled.error).toMatch(/nothing to do/)
@@ -497,8 +573,13 @@ describe('archive task table (injected spawn)', () => {
 
   it('rejects start with `unavailable` (501) when no tool exists', async () => {
     const { tasks, tempDir: archives, children } = makeTable({ spec: undefined })
-    await expect(tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() }))
-      .rejects.toMatchObject({ code: 'unavailable', status: 501 })
+    await expect(tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    }))
+      .rejects
+      .toMatchObject({ code: 'unavailable', status: 501 })
     // Nothing was planned, spawned or written.
     expect(tasks.size()).toBe(0)
     expect(children).toHaveLength(0)
@@ -507,18 +588,27 @@ describe('archive task table (injected spawn)', () => {
 
   it('caps concurrent builds at ARCHIVE_MAX_BUILDING (409)', async () => {
     expect(ARCHIVE_MAX_BUILDING).toBe(4)
-    const { tasks } = makeTable({ behavior: { run: { hang: true } } })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { hang: true },
+      },
+    })
     const paths = sampleSelection()
     for (let index = 0; index < ARCHIVE_MAX_BUILDING; index += 1) {
       await tasks.start({ sessionId: 's-1', name: `a${index}`, paths })
     }
     await expect(tasks.start({ sessionId: 's-1', name: 'one-too-many', paths }))
-      .rejects.toMatchObject({ code: 'bad-request', status: 409 })
+      .rejects
+      .toMatchObject({ code: 'bad-request', status: 409 })
     expect(tasks.size()).toBe(ARCHIVE_MAX_BUILDING)
   })
 
   it('reserves concurrency slots before asynchronous tool resolution', async () => {
-    const { tasks } = makeTable({ behavior: { run: { hang: true } } })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { hang: true },
+      },
+    })
     const paths = sampleSelection()
     const outcomes = await Promise.allSettled(Array.from({ length: 10 }, (_, index) =>
       tasks.start({ sessionId: 's-1', name: `parallel-${index}`, paths })))
@@ -529,9 +619,22 @@ describe('archive task table (injected spawn)', () => {
 
   it('rejects a tool lookup that completes after disposal without spawning', async () => {
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
-    const tasks = createArchiveTasks({ resolveTool: async () => { await gate; return { tool: 'zip', bin: 'zip', flags: [], ext: '.zip' } } })
-    const pending = tasks.start({ sessionId: 's-1', name: 'late', paths: sampleSelection() })
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const tasks = createArchiveTasks({
+      resolveTool: async () => {
+        await gate; return {
+          tool: 'zip',
+          bin: 'zip',
+          flags: [],
+          ext: '.zip',
+        }
+      },
+    })
+    const pending = tasks.start({
+      sessionId: 's-1',
+      name: 'late',
+      paths: sampleSelection(),
+    })
     tasks.dispose()
     release()
     await expect(pending).rejects.toMatchObject({ status: 503 })
@@ -539,8 +642,18 @@ describe('archive task table (injected spawn)', () => {
   })
 
   it('expires a settled task after ARCHIVE_TTL_MS and deletes its file', async () => {
-    const { tasks, tempDir: archives } = makeTable({ behavior: { run: { bytes: Buffer.from('x') } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { tasks, tempDir: archives } = makeTable({
+      behavior: {
+        run: {
+          bytes: Buffer.from('x'),
+        },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     await settledStatus(tasks, id, 's-1')
     expect(tasks.size()).toBe(1)
     const file = join(archives, archiveTempName(id, '.zip'))
@@ -554,15 +667,24 @@ describe('archive task table (injected spawn)', () => {
       // An expired task reads as missing on the download route too: 404.
       expect((await download(tasks, 's-1', id)).status).toBe(404)
       await vi.waitFor(() => { expect(existsSync(file)).toBe(false) })
-    } finally {
+    }
+    finally {
       vi.useRealTimers()
     }
   })
 
   it('consumes the task on download, deleting the temp file after the stream', async () => {
     const payload = Buffer.from('PK\u0003\u0004 archive')
-    const { tasks, tempDir: archives } = makeTable({ behavior: { run: { bytes: payload } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'docs', paths: sampleSelection() })
+    const { tasks, tempDir: archives } = makeTable({
+      behavior: {
+        run: { bytes: payload },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'docs',
+      paths: sampleSelection(),
+    })
     await settledStatus(tasks, id, 's-1')
     const file = join(archives, archiveTempName(id, '.zip'))
     expect(existsSync(file)).toBe(true)
@@ -586,8 +708,16 @@ describe('archive task table (injected spawn)', () => {
 
   it('releases the task only after the stream settles', async () => {
     const payload = Buffer.from('PK\u0003\u0004 slow reader')
-    const { tasks, tempDir: archives } = makeTable({ behavior: { run: { bytes: payload } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'slow', paths: sampleSelection() })
+    const { tasks, tempDir: archives } = makeTable({
+      behavior: {
+        run: { bytes: payload },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'slow',
+      paths: sampleSelection(),
+    })
     await settledStatus(tasks, id, 's-1')
     const file = join(archives, archiveTempName(id, '.zip'))
 
@@ -601,7 +731,9 @@ describe('archive task table (injected spawn)', () => {
         chunks.push(Buffer.from(chunk))
         void gate.then(() => { done() })
       },
-    }), { writeHead: () => {} })
+    }), {
+      writeHead: () => {},
+    })
     const pending = respondArchiveDownload(tasks, { sessionId: 's-1', id }, stalled as unknown as SidebarHttpResponse)
     await vi.waitFor(() => { expect(chunks.length).toBeGreaterThan(0) })
     expect(existsSync(file)).toBe(true)
@@ -614,8 +746,18 @@ describe('archive task table (injected spawn)', () => {
   })
 
   it('dispose() kills a running build and deletes every temp file', async () => {
-    const ready = makeTable({ behavior: { run: { bytes: Buffer.from('PK\u0003\u0004 done') } } })
-    const running = makeTable({ behavior: { run: { hang: true } } })
+    const ready = makeTable({
+      behavior: {
+        run: {
+          bytes: Buffer.from('PK\u0003\u0004 done'),
+        },
+      },
+    })
+    const running = makeTable({
+      behavior: {
+        run: { hang: true },
+      },
+    })
     const paths = sampleSelection()
     const finished = await ready.tasks.start({ sessionId: 's-1', name: 'done', paths })
     await settledStatus(ready.tasks, finished.id, 's-1')
@@ -642,9 +784,15 @@ describe('archive task table (injected spawn)', () => {
 
   it('dispose() bounds the wait for a build that ignores the polite kill', async () => {
     const { tasks, tempDir, children } = makeTable({
-      behavior: { run: { hang: true, ignoreTerm: true } },
+      behavior: {
+        run: { hang: true, ignoreTerm: true },
+      },
     })
-    const started = await tasks.start({ sessionId: 's-1', name: 'stubborn', paths: sampleSelection() })
+    const started = await tasks.start({
+      sessionId: 's-1',
+      name: 'stubborn',
+      paths: sampleSelection(),
+    })
     const file = join(tempDir, archiveTempName(started.id, '.zip'))
     await vi.waitFor(() => { expect(children).toHaveLength(1) })
     await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
@@ -656,7 +804,8 @@ describe('archive task table (injected spawn)', () => {
       const disposing = tasks.dispose()
       await vi.advanceTimersByTimeAsync(5_001)
       await disposing
-    } finally {
+    }
+    finally {
       vi.useRealTimers()
     }
     const child = children[0]!
@@ -667,19 +816,32 @@ describe('archive task table (injected spawn)', () => {
   })
 
   it('refuses a build that races teardown instead of leaving it building', async () => {
-    const { tasks } = makeTable({ behavior: { run: { hang: true } } })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { hang: true },
+      },
+    })
     // `start` awaits the tool probe; dispose lands while that await is in
     // flight. The post-probe disposed check must refuse the build rather than
     // create a task after the table was cleared.
-    const starting = tasks.start({ sessionId: 's-1', name: 'race', paths: sampleSelection() })
+    const starting = tasks.start({
+      sessionId: 's-1',
+      name: 'race',
+      paths: sampleSelection(),
+    })
     const disposing = tasks.dispose()
     await expect(starting).rejects.toMatchObject({ code: 'unavailable', status: 503 })
     await disposing
     expect(tasks.size()).toBe(0)
 
     // A build requested after teardown is refused for the same reason.
-    await expect(tasks.start({ sessionId: 's-1', name: 'late', paths: sampleSelection() }))
-      .rejects.toMatchObject({ code: 'unavailable', status: 503 })
+    await expect(tasks.start({
+      sessionId: 's-1',
+      name: 'late',
+      paths: sampleSelection(),
+    }))
+      .rejects
+      .toMatchObject({ code: 'unavailable', status: 503 })
   })
 })
 
@@ -694,8 +856,18 @@ describe('respondArchiveDownload branches', () => {
   })
 
   it('answers 403 for another session\'s task (and does not consume it)', async () => {
-    const { tasks } = makeTable({ behavior: { run: { bytes: Buffer.from('x') } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { tasks } = makeTable({
+      behavior: {
+        run: {
+          bytes: Buffer.from('x'),
+        },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     await settledStatus(tasks, id, 's-1')
     const foreign = await download(tasks, 's-other', id)
     expect(foreign.status).toBe(403)
@@ -705,16 +877,32 @@ describe('respondArchiveDownload branches', () => {
   })
 
   it('answers 409 while the build is still running', async () => {
-    const { tasks } = makeTable({ behavior: { run: { hang: true } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { hang: true },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     const answer = await download(tasks, 's-1', id)
     expect(answer.status).toBe(409)
     expect(answer.envelope.error?.message).toMatch(/still being built/)
   })
 
   it('answers 410 with the tool\'s message for a failed build', async () => {
-    const { tasks } = makeTable({ behavior: { run: { code: 2, stderr: 'zip error: nothing to do\n' } } })
-    const { id } = await tasks.start({ sessionId: 's-1', name: 'a', paths: sampleSelection() })
+    const { tasks } = makeTable({
+      behavior: {
+        run: { code: 2, stderr: 'zip error: nothing to do\n' },
+      },
+    })
+    const { id } = await tasks.start({
+      sessionId: 's-1',
+      name: 'a',
+      paths: sampleSelection(),
+    })
     await settledStatus(tasks, id, 's-1')
     const answer = await download(tasks, 's-1', id)
     expect(answer.status).toBe(410)
@@ -732,8 +920,17 @@ describe('respondArchiveDownload branches', () => {
 
   it('serves a tar host as a real .tar.gz with application/gzip', async () => {
     const payload = Buffer.from('\u001F\u008B gzip bytes')
-    const { tasks } = makeTable({ spec: TAR_SPEC, behavior: { run: { bytes: payload } } })
-    const { id, name } = await tasks.start({ sessionId: 's-1', name: 'docs.zip', paths: sampleSelection() })
+    const { tasks } = makeTable({
+      spec: TAR_SPEC,
+      behavior: {
+        run: { bytes: payload },
+      },
+    })
+    const { id, name } = await tasks.start({
+      sessionId: 's-1',
+      name: 'docs.zip',
+      paths: sampleSelection(),
+    })
     expect(name).toBe('docs.tar.gz')
     await settledStatus(tasks, id, 's-1')
     const answer = await download(tasks, 's-1', id)
@@ -757,11 +954,14 @@ describe('archive.build / archive.status through the mounted host', () => {
       sessionId: 's-flow',
       cwd: ws,
       name: 'bundle',
-      paths: [join(ws, 'a.txt'), join(ws, 'b.txt')],
+      paths: [
+        join(ws, 'a.txt'),
+        join(ws, 'b.txt'),
+      ],
     })
     expect(build.status).toBe(200)
     expect(build.envelope.ok).toBe(true)
-    const value = build.envelope.value as { id: string; name: string; entries: number }
+    const value = build.envelope.value as { id: string, name: string, entries: number }
     expect(value.id).toMatch(/^ar-/)
     // The tool's extension, applied by the host — the client sends a stem.
     expect(value.name).toBe('bundle.zip')
@@ -804,7 +1004,13 @@ describe('archive.build / archive.status through the mounted host', () => {
     const ws = workspace('missing')
     writeFileSync(join(ws, 'a.txt'), 'a')
     tool.mode = 'missing'
-    const build = await post(api, 'archive.build', { sessionId: 's-missing', cwd: ws, paths: [join(ws, 'a.txt')] })
+    const build = await post(api, 'archive.build', {
+      sessionId: 's-missing',
+      cwd: ws,
+      paths: [
+        join(ws, 'a.txt'),
+      ],
+    })
     expect(build.status).toBe(501)
     expect(build.envelope.error?.code).toBe('unavailable')
     expect(tool.runs).toBe(0)
@@ -819,7 +1025,9 @@ describe('archive.build / archive.status through the mounted host', () => {
       sessionId: 's-fail',
       cwd: ws,
       name: 'bad',
-      paths: [join(ws, 'a.txt')],
+      paths: [
+        join(ws, 'a.txt'),
+      ],
     })
     // The id is handed out immediately — the tool's failure arrives later.
     expect(build.status).toBe(200)
@@ -846,7 +1054,9 @@ describe('archive.build / archive.status through the mounted host', () => {
     const build = await post(api, 'archive.build', {
       sessionId: 's-own',
       cwd: ws,
-      paths: [join(ws, 'a.txt')],
+      paths: [
+        join(ws, 'a.txt'),
+      ],
     })
     const id = (build.envelope.value as { id: string }).id
     const foreign = await post(api, 'archive.status', { id, sessionId: 's-other' })
@@ -867,7 +1077,9 @@ describe('archive.build / archive.status through the mounted host', () => {
         sessionId: 's-cap',
         cwd: ws,
         name: `a${index}`,
-        paths: [join(ws, 'a.txt')],
+        paths: [
+          join(ws, 'a.txt'),
+        ],
       })
       expect(accepted.status).toBe(200)
     }
@@ -875,7 +1087,9 @@ describe('archive.build / archive.status through the mounted host', () => {
       sessionId: 's-cap',
       cwd: ws,
       name: 'one-too-many',
-      paths: [join(ws, 'a.txt')],
+      paths: [
+        join(ws, 'a.txt'),
+      ],
     })
     expect(refused.status).toBe(409)
     expect(refused.envelope.error?.message).toMatch(/too many archives/)
@@ -894,7 +1108,9 @@ describe('archive.build / archive.status through the mounted host', () => {
       sessionId: 's-outside',
       cwd: ws,
       name: 'secret',
-      paths: [join(outside, 'secret.txt')],
+      paths: [
+        join(outside, 'secret.txt'),
+      ],
     })
     expect(build.status).toBe(200)
     expect(build.envelope.value).toMatchObject({ name: 'secret.zip', entries: 1 })
@@ -917,12 +1133,15 @@ describe('archive.build / archive.status through the mounted host', () => {
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
     try {
       const address = server.address()
-      if (address === null || typeof address === 'string') throw new Error('test setup: no server port')
+      if (address === null || typeof address === 'string')
+        throw new Error('test setup: no server port')
       const build = await post(api, 'archive.build', {
         sessionId: 's-http',
         cwd: ws,
         name: '报告',
-        paths: [join(ws, '数据.txt')],
+        paths: [
+          join(ws, '数据.txt'),
+        ],
       })
       const id = (build.envelope.value as { id: string }).id
       await waitForSettled(api, id, 's-http')
@@ -943,7 +1162,8 @@ describe('archive.build / archive.status through the mounted host', () => {
       // Released only once the stream settled: the file is gone, the task too.
       await vi.waitFor(() => { expect(readdirSync(tempDir)).toEqual([]) })
       expect((await fetch(url)).status).toBe(404)
-    } finally {
+    }
+    finally {
       await new Promise<void>(resolve => server.close(() => resolve()))
     }
   })

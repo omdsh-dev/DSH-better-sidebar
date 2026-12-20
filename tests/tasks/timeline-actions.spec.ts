@@ -1,8 +1,9 @@
+import type { TimelineAnnotation, TimelineTree } from '../../src/client/timeline/model.ts'
+import type { Context } from '../../src/shared/context-types.ts'
 /**
  * Timeline write actions & portable `.timeline.json` checkpoint export tests.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/shared/context-types.ts'
 import {
   buildCheckpointJson,
   importTree,
@@ -12,15 +13,14 @@ import {
   saveAnnotation,
   setPriority,
 } from '../../src/client/timeline/actions.ts'
-import type { TimelineAnnotation, TimelineTree } from '../../src/client/timeline/model.ts'
 
 function fakeContext(options: {
-  rpc?: (channel: string, method: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message: string } }>
-  prompt?: (parts: unknown, mode: string) => Promise<{ ok: boolean; error?: { message: string } }>
+  rpc?: (channel: string, method: string, payload: unknown) => Promise<{ ok: boolean, value?: unknown, error?: { message: string } }>
+  prompt?: (parts: unknown, mode: string) => Promise<{ ok: boolean, error?: { message: string } }>
   running?: boolean
 }) {
-  const rpcCalls: Array<{ channel: string; method: string; payload: unknown }> = []
-  const prompts: Array<{ parts: unknown; mode: string }> = []
+  const rpcCalls: Array<{ channel: string, method: string, payload: unknown }> = []
+  const prompts: Array<{ parts: unknown, mode: string }> = []
   const ctx = {
     get: (key: string) => {
       if (key === 'connection') {
@@ -28,7 +28,12 @@ function fakeContext(options: {
           rpc: {
             call: async (channel: string, method: string, payload: unknown) => {
               rpcCalls.push({ channel, method, payload })
-              return options.rpc ? options.rpc(channel, method, payload) : { ok: true, value: { action: (payload as { action: string }).action } }
+              return options.rpc
+                ? options.rpc(channel, method, payload)
+                : {
+                    ok: true,
+                    value: { action: (payload as { action: string }).action },
+                  }
             },
           },
         }
@@ -43,7 +48,9 @@ function fakeContext(options: {
               getSnapshot: () => ({ openState: 'open', running: options.running ?? false }),
               prompt: async (parts: unknown, mode: string) => {
                 prompts.push({ parts, mode })
-                return options.prompt ? options.prompt(parts, mode) : { ok: true }
+                return options.prompt
+                  ? options.prompt(parts, mode)
+                  : { ok: true }
               },
             },
           }),
@@ -56,18 +63,24 @@ function fakeContext(options: {
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('Timeline RPC actions', () => {
+describe('timeline RPC actions', () => {
   it('saves annotation and sends prompt with discussion id', async () => {
     const id = newAnnotationId()
     expect(id).toMatch(/^note-[0-9a-f]{16}$/)
     const { ctx, rpcCalls, prompts } = fakeContext({
       rpc: async (_ch, _m, payload) => {
-        const req = payload as { id: string; target: unknown; text: string }
+        const req = payload as { id: string, target: unknown, text: string }
         return {
           ok: true,
           value: {
             action: 'annotate',
-            annotation: { id: req.id, target: req.target, text: req.text, createdAt: 1000, reply: null },
+            annotation: {
+              id: req.id,
+              target: req.target,
+              text: req.text,
+              createdAt: 1000,
+              reply: null,
+            },
             context: { treeTitle: 'Plan A', taskTitle: 'Task 1', status: 'active' },
           },
         }
@@ -87,17 +100,26 @@ describe('Timeline RPC actions', () => {
   it('keeps saved annotation when prompt fails', async () => {
     const { ctx } = fakeContext({
       rpc: async (_ch, _m, payload) => {
-        const req = payload as { id: string; target: unknown; text: string }
+        const req = payload as { id: string, target: unknown, text: string }
         return {
           ok: true,
           value: {
             action: 'annotate',
-            annotation: { id: req.id, target: req.target, text: req.text, createdAt: 1000, reply: null },
+            annotation: {
+              id: req.id,
+              target: req.target,
+              text: req.text,
+              createdAt: 1000,
+              reply: null,
+            },
             context: {},
           },
         }
       },
-      prompt: async () => ({ ok: false, error: { message: 'busy' } }),
+      prompt: async () => ({
+        ok: false,
+        error: { message: 'busy' },
+      }),
     })
     const res = await saveAnnotation(ctx, 's1', {
       target: { kind: 'tree', tree: 't1' },
@@ -110,7 +132,7 @@ describe('Timeline RPC actions', () => {
   it('dispatches control request and records delivery outcome', async () => {
     const { ctx, rpcCalls } = fakeContext({
       rpc: async (_ch, _m, payload) => {
-        const req = payload as { action: string; id?: string; target?: unknown; text?: string }
+        const req = payload as { action: string, id?: string, target?: unknown, text?: string }
         if (req.action === 'control') {
           return {
             ok: true,
@@ -129,11 +151,17 @@ describe('Timeline RPC actions', () => {
             },
           }
         }
-        return { ok: true, value: { action: 'delivery' } }
+        return {
+          ok: true,
+          value: { action: 'delivery' },
+        }
       },
       running: true,
     })
-    const res = await requestControl(ctx, 's1', { action: 'pause', tree: { id: 't1', title: 'Plan A' } })
+    const res = await requestControl(ctx, 's1', {
+      action: 'pause',
+      tree: { id: 't1', title: 'Plan A' },
+    })
     expect(res.notified).toBe(true)
     expect(rpcCalls.map(c => (c.payload as { action: string }).action)).toEqual(['control', 'delivery'])
     expect((rpcCalls[1]?.payload as { delivery: string }).delivery).toBe('accepted')
@@ -143,14 +171,42 @@ describe('Timeline RPC actions', () => {
     const { ctx, rpcCalls } = fakeContext({
       rpc: async (_ch, _m, payload) => {
         const action = (payload as { action: string }).action
-        if (action === 'remove') return { ok: true, value: { action: 'remove', removed: true, notified: true, draft: false } }
-        if (action === 'import') return { ok: true, value: { action: 'import', tree: 't-new', reused: false, notified: true } }
-        return { ok: true, value: { action } }
+        if (action === 'remove') {
+          return {
+            ok: true,
+            value: {
+              action: 'remove',
+              removed: true,
+              notified: true,
+              draft: false,
+            },
+          }
+        }
+        if (action === 'import') {
+          return {
+            ok: true,
+            value: {
+              action: 'import',
+              tree: 't-new',
+              reused: false,
+              notified: true,
+            },
+          }
+        }
+        return {
+          ok: true,
+          value: { action },
+        }
       },
     })
     await setPriority(ctx, 's1', 't1', 'k1', 'P0')
     expect((await removeTree(ctx, 's1', 't1')).removed).toBe(true)
-    expect((await importTree(ctx, 's1', { id: 'req-1', content: '{}', copy: true, continue: true })).tree).toBe('t-new')
+    expect((await importTree(ctx, 's1', {
+      id: 'req-1',
+      content: '{}',
+      copy: true,
+      continue: true,
+    })).tree).toBe('t-new')
     expect(rpcCalls).toHaveLength(3)
   })
 })

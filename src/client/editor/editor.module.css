@@ -16,8 +16,12 @@
 .editorHeader {
   flex: none;
   display: flex;
+  /* Narrow sidebars (mobile/touch) wrap the path+stepper+mode strip and the
+     trailing icon buttons onto a second row instead of overflowing. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  row-gap: 4px;
   padding: 6px 8px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
@@ -232,12 +236,383 @@
   font: var(--dsw-font-xxxs-11);
 }
 
+/* Markdown font stepper (issue #1153): between the path input and the mode
+   strip. Shows the active surface's px; ± step one pixel inside 10–32. */
+.fontStepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 2px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.fontStepButton {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.fontStepSign {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.fontStepperValue {
+  min-width: 28px;
+  text-align: center;
+  font: var(--dsw-font-xxxs-11);
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  user-select: none;
+}
+
+/* Markdown live preview (the third "live" mode, issue #1390): rendered in
+   place inside the editor with the same typography, block rhythm and widgets
+   as the preview. The host markdown tokens are the source of truth; the live
+   sizes below mirror the preview's 13px-root values and scale with the edit
+   font-size variable. Token-only colours. */
+.editorCm[data-editor-mode='live'] :global(.cm-editor) :global(.cm-scroller) {
+  font-family: inherit;
+}
+
+.editorCm[data-editor-mode='live'] :global(.cm-gutters) {
+  display: none;
+}
+
+.editorCm[data-editor-mode='live'] :global(.cm-content) {
+  padding: 0;
+  font-family: inherit;
+  font-size: calc(var(--md-edit-font-size, 13px) * 14 / 13);
+  line-height: 1.714286;
+}
+
+.editorCm[data-editor-mode='live'] :global(.cm-line) {
+  padding: 0;
+}
+
+.editorCm[data-editor-mode='live'] :global(.cm-activeLine) {
+  background-color: transparent;
+}
+
+.editorCm[data-editor-mode='live'] .mdliveH1 {
+  font-family: inherit;
+  font-size: calc(var(--md-edit-font-size, 13px) * 21 / 13);
+  font-weight: 700;
+  line-height: 1.428571;
+  color: var(--dsw-alias-label-primary);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveH2 {
+  font-family: inherit;
+  font-size: calc(var(--md-edit-font-size, 13px) * 19 / 13);
+  font-weight: 700;
+  line-height: 1.473684;
+  color: var(--dsw-alias-label-primary);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveH3 {
+  font-family: inherit;
+  font-size: calc(var(--md-edit-font-size, 13px) * 17 / 13);
+  font-weight: 600;
+  line-height: 1.529412;
+  color: var(--dsw-alias-label-primary);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveH4 {
+  font-family: inherit;
+  font-size: calc(var(--md-edit-font-size, 13px) * 15 / 13);
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--dsw-alias-label-primary);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveH5,
+.editorCm[data-editor-mode='live'] .mdliveH6 {
+  font-family: inherit;
+  font-size: calc(var(--md-edit-font-size, 13px) * 14 / 13);
+  font-weight: 600;
+  line-height: 1.714286;
+  color: var(--dsw-alias-label-primary);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveHeadingSpaced {
+  padding-top: 16px;
+}
+
+.editorCm[data-editor-mode='live'] .mdliveBlank {
+  line-height: 16px;
+}
+
+.mdliveStrong {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveEm {
+  font-style: italic;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveStrike {
+  text-decoration: line-through;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveCode {
+  font-family: var(--ds-font-family-code);
+  font-size: 0.875em;
+  line-height: 1.55;
+  padding: 0 5px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-markdown-inline-code);
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveLink {
+  color: var(--dsw-alias-link);
+  font-weight: 500;
+}
+
+.mdliveLink :global(span),
+.mdliveCode :global(span),
+.mdliveStrong :global(span),
+.mdliveEm :global(span),
+.mdliveStrike :global(span) {
+  color: inherit;
+}
+
+.editorCm[data-editor-mode='live'] .mdliveQuote {
+  padding-left: 14px;
+  border-left: 2px solid var(--dsw-alias-label-caption);
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveQuote :global(span) {
+  color: inherit;
+}
+
+.mdliveBullet {
+  display: inline-block;
+  min-width: 13px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.mdliveCheck {
+  margin: 0 8px 0 0;
+  vertical-align: baseline;
+  accent-color: var(--dsw-alias-label-secondary);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveRule {
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.editorCm[data-editor-mode='live'] .mdliveFence {
+  font-family: var(--ds-font-family-code);
+  font-size: calc(var(--md-edit-font-size, 13px) * 11 / 13);
+  line-height: 1.727273;
+  background: var(--dsw-alias-markdown-code-block);
+}
+
+.mdliveFenceMark {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.mdliveHrBox {
+  padding: 16px 0;
+  line-height: 0;
+}
+
+.mdliveHr {
+  height: 0.5px;
+  margin: 0;
+  border: none;
+  background: var(--dsw-alias-border-l2);
+}
+
+.mdliveTableWrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  cursor: text;
+}
+
+.mdliveTable {
+  border-collapse: collapse;
+  width: max-content;
+  max-width: max-content;
+  font-family: inherit;
+  font-size: var(--md-edit-font-size, 13px);
+  line-height: 1.692308;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveTableFill {
+  width: 100%;
+  max-width: none;
+}
+
+.mdliveTable th {
+  text-align: start;
+  padding: 10px 16px;
+  border-top: none;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l3);
+  font-weight: 500;
+  max-width: min(30vw, 320px);
+  min-width: 100px;
+  vertical-align: middle;
+}
+
+.mdliveTable td {
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  font-weight: 400;
+  max-width: min(30vw, 320px);
+  min-width: 100px;
+  vertical-align: middle;
+}
+
+.mdliveTable th:first-child,
+.mdliveTable td:first-child {
+  padding-left: 0;
+}
+
+.mdliveTable td:last-child {
+  padding-right: 0;
+}
+
+.mdliveTable code {
+  font-family: var(--ds-font-family-code);
+  font-size: 0.846154em;
+}
+
+.mdliveCodeBlock {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: var(--dsw-radius-lg);
+  overflow: hidden;
+}
+
+.mdliveCodeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  background: var(--dsw-alias-markdown-code-block-banner);
+  font-family: var(--dsw-font-family, system-ui, sans-serif);
+  font-size: calc(var(--md-edit-font-size, 13px) * 11 / 13);
+  line-height: 1.636364;
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdliveCodeLang {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ds-font-family-code);
+}
+
+.mdliveCodeActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.mdliveCodeAction {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mdliveCodeAction:hover,
+.mdliveCodeAction:focus-visible {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.mdliveCodePre {
+  margin: 0;
+  padding: 6px 22px 20px;
+  overflow-x: auto;
+  border-radius: 0 0 var(--dsw-radius-lg) var(--dsw-radius-lg);
+  background: var(--dsw-alias-markdown-code-block);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--ds-font-family-code);
+  font-size: calc(var(--md-edit-font-size, 13px) * 11 / 13);
+  line-height: 1.727273;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.mdliveImage {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+  object-fit: contain;
+}
+
+.mdliveImageAlt {
+  color: var(--dsw-alias-label-tertiary);
+  font-style: italic;
+}
+
+/* The syntax highlighter paints token spans with its own palette class; the
+   rendered live runs hand the colour back to their line's token so a heading
+   does not keep the alarm-red tag colour. */
+.mdliveH1 :global(span),
+.mdliveH2 :global(span),
+.mdliveH3 :global(span),
+.mdliveH4 :global(span),
+.mdliveH5 :global(span),
+.mdliveH6 :global(span) {
+  color: inherit;
+}
+
 .editorMd {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 12px 16px;
   font: var(--dsw-font-xs-13);
+  /* The rendered preview follows its own persisted reader size (set on the
+     viewer root by TextEditor) independently of the editor surface. Override
+     the host markdown typography tokens locally so headings, body text,
+     tables and code scale together from the same 13px-root proportions. */
+  --dsw-font-markdown-base: 400 calc(var(--md-preview-font-size, 13px) * 14 / 13) / calc(var(--md-preview-font-size, 13px) * 24 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-base-strong: 600 calc(var(--md-preview-font-size, 13px) * 14 / 13) / calc(var(--md-preview-font-size, 13px) * 24 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-h1: 700 calc(var(--md-preview-font-size, 13px) * 21 / 13) / calc(var(--md-preview-font-size, 13px) * 30 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-h2: 700 calc(var(--md-preview-font-size, 13px) * 19 / 13) / calc(var(--md-preview-font-size, 13px) * 28 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-h3: 600 calc(var(--md-preview-font-size, 13px) * 17 / 13) / calc(var(--md-preview-font-size, 13px) * 26 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-h4: 600 calc(var(--md-preview-font-size, 13px) * 15 / 13) / calc(var(--md-preview-font-size, 13px) * 24 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-table: 400 calc(var(--md-preview-font-size, 13px) * 13 / 13) / calc(var(--md-preview-font-size, 13px) * 22 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-table-head: 500 calc(var(--md-preview-font-size, 13px) * 13 / 13) / calc(var(--md-preview-font-size, 13px) * 22 / 13) var(--dsw-font-family, system-ui, sans-serif);
+  --dsw-font-markdown-code: 400 calc(var(--md-preview-font-size, 13px) * 12.25 / 13) / calc(var(--md-preview-font-size, 13px) * 19 / 13) var(--ds-font-family-code);
+  --dsw-font-markdown-code-block: 400 calc(var(--md-preview-font-size, 13px) * 11 / 13) / calc(var(--md-preview-font-size, 13px) * 19 / 13) var(--ds-font-family-code);
+  font-size: var(--md-preview-font-size, 13px);
+}
+
+/* The editable text surface follows the markdown edit size when that variable
+   is present (md/markdown/mdx); all other code editors keep the theme's 13px
+   fallback. `.cm-content:focus` loses the UA ring: the caret is the focus
+   indicator. */
+.editorCm :global(.cm-content:focus),
+.editorCm :global(.cm-content:focus-visible) {
+  outline: none;
 }
 
 .editorMd :global(.md-code-block:not([data-mermaid-processed])) > :global(div):first-child {

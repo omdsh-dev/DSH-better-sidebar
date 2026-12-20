@@ -1,3 +1,5 @@
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { TabContentMemoKey } from '../../src/client/shell/tab-content-memo.ts'
 /**
  * The TabContent memo comparator: geometry/store re-renders of the Sidebar
  * shell must not reconcile every mounted tab (issue #315), while the fields
@@ -7,8 +9,7 @@
  * must be compared (onOpenDiff closes over the pane id).
  */
 import { describe, expect, it } from 'vitest'
-import { tabContentCompare, type TabContentMemoKey } from '../../src/client/shell/tab-content-memo.ts'
-import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { tabContentCompare } from '../../src/client/shell/tab-content-memo.ts'
 
 function makeKey(overrides: Partial<TabContentMemoKey> = {}): TabContentMemoKey {
   return {
@@ -49,7 +50,9 @@ describe('tabContentCompare', () => {
 
   it('invalidates on visible/expanded/session/cwd changes', () => {
     expect(tabContentCompare(makeKey(), makeKey({ visible: false }))).toBe(false)
-    expect(tabContentCompare(makeKey(), makeKey({ expanded: ['/workspace'] }))).toBe(false)
+    expect(tabContentCompare(makeKey(), makeKey({
+      expanded: ['/workspace'],
+    }))).toBe(false)
     expect(tabContentCompare(makeKey(), makeKey({ sessionId: 'session:2' }))).toBe(false)
     expect(tabContentCompare(makeKey(), makeKey({ cwd: '/other' }))).toBe(false)
   })

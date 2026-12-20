@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { NativeTabInfo, NativeTabParams } from '../../src/client/native/tab-adapter.tsx'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The native tab CHIP's file glyph (`NativeTabTitle`): a file tab must draw
@@ -12,15 +17,11 @@
  * in place) showed the right file icon.
  */
 import { describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 import {
-  NativeTabTitle,
   createNativeTabRecords,
-  type NativeTabInfo,
-  type NativeTabParams,
-} from '../../src/client/native/TabAdapter.tsx'
+
+  NativeTabTitle,
+} from '../../src/client/native/tab-adapter.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 
@@ -70,7 +71,7 @@ function renderTitle(props: {
   info: NativeTabInfo
   descriptorId: string
   paramsOf?: (info: NativeTabInfo) => NativeTabParams | undefined
-}): { host: HTMLDivElement; unmount: () => void } {
+}): { host: HTMLDivElement, unmount: () => void } {
   const host = document.createElement('div')
   document.body.appendChild(host)
   let root: Root | undefined
@@ -95,7 +96,7 @@ function renderTitle(props: {
   }
 }
 
-describe('NativeTabTitle file glyph', () => {
+describe('nativeTabTitle file glyph', () => {
   it('draws the file glyph from the tab ADDRESS while no record exists yet', () => {
     const records = createNativeTabRecords()
     const service = createService()

@@ -44,9 +44,10 @@ function writePackage(dir: string, manifest: Record<string, unknown>): void {
 }
 
 /** One profile with the plugin installed and the requested host-package copies. */
-function profileFixture(options: { plugin?: boolean; subagent?: string; attachment?: string; peer?: string }): string {
+function profileFixture(options: { plugin?: boolean, subagent?: string, attachment?: string, peer?: string }): string {
   const profile = join(tempDir(), 'web')
-  if (options.plugin !== false) writePackage(join(profile, 'node_modules', 'dsh-better-sidebar'), { name: 'dsh-better-sidebar', version: '0.29.0' })
+  if (options.plugin !== false)
+    writePackage(join(profile, 'node_modules', 'dsh-better-sidebar'), { name: 'dsh-better-sidebar', version: '0.29.0' })
   if (options.subagent !== undefined) {
     writePackage(join(profile, 'node_modules', SUBAGENT), {
       name: SUBAGENT,
@@ -54,16 +55,21 @@ function profileFixture(options: { plugin?: boolean; subagent?: string; attachme
       peerDependencies: { [ATTACHMENT]: options.peer ?? options.subagent },
     })
   }
-  if (options.attachment !== undefined) writePackage(join(profile, 'node_modules', ATTACHMENT), { name: ATTACHMENT, version: options.attachment })
+  if (options.attachment !== undefined)
+    writePackage(join(profile, 'node_modules', ATTACHMENT), { name: ATTACHMENT, version: options.attachment })
   return profile
 }
 
-function runCheck(profile: string): { status: number; output: string } {
+function runCheck(profile: string): { status: number, output: string } {
   try {
-    const stdout = execFileSync(process.execPath, [CHECK, profile], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    const stdout = execFileSync(process.execPath, [CHECK, profile], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
     return { status: 0, output: stdout }
-  } catch (error) {
-    const failed = error as { status?: number; stdout?: string; stderr?: string }
+  }
+  catch (error) {
+    const failed = error as { status?: number, stdout?: string, stderr?: string }
     return { status: failed.status ?? -1, output: `${failed.stdout ?? ''}${failed.stderr ?? ''}` }
   }
 }
@@ -99,7 +105,11 @@ describe('profile host-package shadow check', () => {
     const root = tempDir()
     const profile = join(root, 'web')
     writePackage(join(profile, 'node_modules', 'dsh-better-sidebar'), { name: 'dsh-better-sidebar', version: '0.29.0' })
-    writePackage(join(profile, 'node_modules', SUBAGENT), { name: SUBAGENT, version: '0.2.1-rc.5', peerDependencies: { [ATTACHMENT]: '0.2.1-rc.5' } })
+    writePackage(join(profile, 'node_modules', SUBAGENT), {
+      name: SUBAGENT,
+      version: '0.2.1-rc.5',
+      peerDependencies: { [ATTACHMENT]: '0.2.1-rc.5' },
+    })
     writePackage(join(root, 'node_modules', ATTACHMENT), { name: ATTACHMENT, version: '0.1.0-rc.8' })
 
     expect(runCheck(profile).status).toBe(0)

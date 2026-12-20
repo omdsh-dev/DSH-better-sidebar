@@ -21,32 +21,39 @@
 function parseUrl(value: string): URL | null {
   try {
     return new URL(value)
-  } catch {
+  }
+  catch {
     return null
   }
 }
 
-/** The pure decision: the URL a click may hand to the sidebar, or null to let
+/**
+ * The pure decision: the URL a click may hand to the sidebar, or null to let
  *  the click fall through. Extracted so the policy is unit-testable without a
  *  DOM. `anchorHref` must be the ABSOLUTE href (`<a>.href` already is).
  *  The protocol/same-origin policy lives HERE; whether some enabled tab type
- *  actually claims the URL is the caller's `takeoverEnabled` callback. */
+ *  actually claims the URL is the caller's `takeoverEnabled` callback.
+ */
 export function shouldInterceptLink(anchorHref: string, selfOrigin: string): string | null {
   const url = parseUrl(anchorHref)
-  if (url === null) return null
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+  if (url === null)
+    return null
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    return null
   // Same-origin links are GUI-internal navigation (settings pages, tool
   // docs) — never routed into the sidebar.
   try {
-    if (url.origin === new URL(selfOrigin).origin) return null
-  } catch {
+    if (url.origin === new URL(selfOrigin).origin)
+      return null
+  }
+  catch {
     // Unparsable selfOrigin (never in practice): intercept defensively.
   }
   return url.href
 }
 
 /** Whether a left-click may be taken over (unmodified left click only). */
-export function isPlainLeftClick(event: { button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }): boolean {
+export function isPlainLeftClick(event: { button: number, metaKey: boolean, ctrlKey: boolean, shiftKey: boolean, altKey: boolean }): boolean {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 }
 
@@ -61,7 +68,8 @@ export function shouldTakeOverLink(url: URL, opts: {
   /** The tab type claiming this URL through `urlTarget` (enabled tabs only). */
   resolveTarget: (url: URL) => string | undefined
 }): boolean {
-  if (opts.suspended) return false
+  if (opts.suspended)
+    return false
   return opts.resolveTarget(url) !== undefined
 }
 
@@ -92,10 +100,12 @@ export function openInterceptedLink(url: string, deps: {
   /** Whether that type is still registered and enabled ({@link isTargetAvailable}). */
   isAvailable: (type: string) => boolean
   /** The plugin's own tab service (`ctx.get('betterSidebar')`), when attached. */
-  sidebar: { openTab: (seed: { type: string; url: string; title?: string }) => void } | undefined
+  sidebar: { openTab: (seed: { type: string, url: string, title?: string }) => void } | undefined
 }): 'sidebar' | 'window' {
   const parsed = parseUrl(url)
-  const type = parsed === null ? undefined : deps.resolveTarget(parsed)
+  const type = parsed === null
+    ? undefined
+    : deps.resolveTarget(parsed)
   if (parsed !== null && type !== undefined && deps.sidebar !== undefined && deps.isAvailable(type)) {
     deps.sidebar.openTab({ type, url, title: parsed.hostname })
     return 'sidebar'
@@ -113,26 +123,36 @@ export function openInterceptedLink(url: string, deps: {
  * links into the sidebar. Returns the disposer (HMR-safe).
  */
 export function registerLinkInterception(opts: {
-  /** Whether the takeover may happen for THIS url (the caller's gate —
+  /**
+   * Whether the takeover may happen for THIS url (the caller's gate —
    *  {@link shouldTakeOverLink}: not suspended and claimed by an enabled
-   *  tab type). */
+   *  tab type).
+   */
   takeoverEnabled: (url: URL) => boolean
-  /** Open the URL — the caller resolves the claimed type and falls back to a
-   *  real browser tab when it is gone ({@link openInterceptedLink}). */
+  /**
+   * Open the URL — the caller resolves the claimed type and falls back to a
+   *  real browser tab when it is gone ({@link openInterceptedLink}).
+   */
   openInSidebar: (url: string) => void
   /** The GUI's own origin (window.location.origin at registration). */
   selfOrigin: string
 }): () => void {
   const onClick = (event: MouseEvent): void => {
-    if (!isPlainLeftClick(event)) return
-    if (event.defaultPrevented) return
+    if (!isPlainLeftClick(event))
+      return
+    if (event.defaultPrevented)
+      return
     const target = event.target
-    if (target === null || typeof (target as Element).closest !== 'function') return
+    if (target === null || typeof (target as Element).closest !== 'function')
+      return
     const anchor = (target as Element).closest('a[href]') as HTMLAnchorElement | null
-    if (anchor === null) return
+    if (anchor === null)
+      return
     const url = shouldInterceptLink(anchor.href, opts.selfOrigin)
-    if (url === null) return
-    if (!opts.takeoverEnabled(new URL(url))) return
+    if (url === null)
+      return
+    if (!opts.takeoverEnabled(new URL(url)))
+      return
     event.preventDefault()
     opts.openInSidebar(url)
   }

@@ -1,3 +1,4 @@
+import type { PluginEntry } from '../../src/client/shell/plugins-shared.ts'
 /**
  * Built-in plugin catalog data-integrity tests (both files: the TAB
  * catalog in plugins-tabs.ts and the FILE-PREVIEWER catalog in
@@ -11,11 +12,12 @@
 import { describe, expect, it } from 'vitest'
 import { builtinTabPlugins } from '../../src/client/shell/plugins-tabs.ts'
 import { builtinViewerPlugins } from '../../src/client/shell/plugins-viewers.ts'
-import type { PluginEntry } from '../../src/client/shell/plugins-shared.ts'
 
 /** Resolve an i18n-friendly string-or-function value (mirror of textOf). */
 function textOf(value: string | (() => string)): string {
-  return typeof value === 'function' ? value() : value
+  return typeof value === 'function'
+    ? value()
+    : value
 }
 
 const catalogs: Array<[string, readonly PluginEntry[]]> = [

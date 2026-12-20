@@ -25,10 +25,10 @@ import { once } from 'node:events'
 import { createWriteStream } from 'node:fs'
 import { access, lstat, mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
+import { SidebarError } from '../wire.ts'
 import { invalidateDirectoryCache, requireAbsolute } from './fs-tree.ts'
 import { resolveTarget } from './path-security.ts'
 import { encodeText, fileFormatOf, restoreEol } from './text-encoding.ts'
-import { SidebarError } from '../wire.ts'
 
 /**
  * The name SHAPE every file mutation shares: one path segment, no separators,
@@ -103,9 +103,11 @@ async function renameIntoPlace(from: string, to: string): Promise<void> {
     try {
       await rename(from, to)
       return
-    } catch (error) {
+    }
+    catch (error) {
       const code = (error as NodeJS.ErrnoException).code
-      if (attempt >= RENAME_ATTEMPT_LIMIT || code === undefined || !RENAME_CONTENTION.has(code)) throw error
+      if (attempt >= RENAME_ATTEMPT_LIMIT || code === undefined || !RENAME_CONTENTION.has(code))
+        throw error
       // Yield to the loop: the competing renames are already in flight and
       // only need to finish landing.
       await new Promise<void>((resolve) => { setImmediate(resolve) })
@@ -129,7 +131,7 @@ async function renameIntoPlace(from: string, to: string): Promise<void> {
  * @throws SidebarError with a wire code for shape failures; the temp file is
  * always removed on failure.
  */
-export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise<{ path: string; size: number }> {
+export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise<{ path: string, size: number }> {
   const { cwd, dir, relativePath, chunks } = input
   // The shared resolution contract: an absolute `dir` normalizes, a
   // session-relative one joins the cwd, `~` expands against the home (#713).
@@ -156,19 +158,25 @@ export async function writeWorkspaceUpload(input: WorkspaceUploadInput): Promise
   try {
     for await (const chunk of chunks) {
       const buffer = Buffer.from(chunk)
-      if (!stream.write(buffer)) await once(stream, 'drain')
-      if (streamError !== undefined) throw streamError
+      if (!stream.write(buffer))
+        await once(stream, 'drain')
+      if (streamError !== undefined)
+        throw streamError
     }
     await new Promise<void>((resolve, reject) => {
-      stream.end((error?: Error | null) => (error === undefined || error === null ? resolve() : reject(error)))
+      stream.end((error?: Error | null) => (error === undefined || error === null
+        ? resolve()
+        : reject(error)))
     })
-    if (streamError !== undefined) throw streamError
+    if (streamError !== undefined)
+      throw streamError
     await renameIntoPlace(tmp, safeTarget)
     const info = await stat(safeTarget)
     // The target's level (and, for a new folder, its parent) is now stale.
     invalidateDirectoryCache(dirname(safeTarget))
     return { path: target, size: info.size }
-  } catch (error) {
+  }
+  catch (error) {
     // Wait for the stream to fully close before unlinking (Windows locks open
     // files), then remove our own uniquely named temp file.
     stream.destroy()
@@ -249,14 +257,21 @@ export async function writeWorkspaceText(input: WorkspaceWriteInput): Promise<{ 
     await mkdir(dirname(absolute), { recursive: true })
     await writeFile(tmp, encodeText(restoreEol(content, eol), encoding), { flag: 'wx' })
     await rename(tmp, absolute)
-  } catch (error) {
+  }
+  catch (error) {
     await rm(tmp, { force: true }).catch(() => {})
-    throw new SidebarError('fs-error', `cannot write "${absolute}": ${error instanceof Error ? error.message : String(error)}`, 400)
+    throw new SidebarError('fs-error', `cannot write "${absolute}": ${error instanceof Error
+      ? error.message
+      : String(error)}`, 400)
   }
   invalidateDirectoryCache(dirname(absolute))
   // The fresh baseline the client adopts after a successful save.
   const mtimeMs = await stat(absolute).then(info => info.mtimeMs).catch(() => undefined)
-  return { ...(mtimeMs !== undefined ? { mtimeMs } : {}) }
+  return {
+    ...(mtimeMs !== undefined
+      ? { mtimeMs }
+      : {}),
+  }
 }
 
 /** Inputs of one tree-row rename. */
@@ -281,8 +296,11 @@ export interface WorkspaceRenameInput {
 function resolveEntry(
   cwd: string,
   target: string,
-): { absolute: string; realCwd: string } {
-  return { absolute: resolveTarget(cwd, target), realCwd: requireAbsolute(cwd) }
+): { absolute: string, realCwd: string } {
+  return {
+    absolute: resolveTarget(cwd, target),
+    realCwd: requireAbsolute(cwd),
+  }
 }
 
 /**
@@ -296,7 +314,9 @@ function sameSpelling(a: string, b: string): boolean {
   const strip = (value: string): string => value.replace(/^\\\\\?\\/, '')
   const left = strip(a)
   const right = strip(b)
-  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right
+  return process.platform === 'win32'
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right
 }
 
 /**
@@ -326,9 +346,11 @@ async function isWorkspaceRoot(target: string, root: string): Promise<boolean> {
       lstat(root, { bigint: true }),
     ])
     // No inode = no identity: fall back to the spelling.
-    if (entry.ino === 0n || base.ino === 0n) return sameSpelling(target, root)
+    if (entry.ino === 0n || base.ino === 0n)
+      return sameSpelling(target, root)
     return entry.dev === base.dev && entry.ino === base.ino
-  } catch {
+  }
+  catch {
     return sameSpelling(target, root)
   }
 }
@@ -338,8 +360,10 @@ async function pathExists(target: string): Promise<boolean> {
   try {
     await access(target)
     return true
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+  }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return false
     throw error
   }
 }
@@ -362,7 +386,8 @@ export async function renameWorkspaceEntry(input: WorkspaceRenameInput): Promise
   if (await isWorkspaceRoot(absolute, realCwd)) {
     throw new SidebarError('fs-error', 'cannot rename the workspace root', 400)
   }
-  if (basename(absolute) === name) return { path: absolute }
+  if (basename(absolute) === name)
+    return { path: absolute }
   const destination = join(dirname(absolute), name)
   const safeDestination = resolveTarget(cwd, destination)
   if (await pathExists(safeDestination)) {
@@ -370,8 +395,11 @@ export async function renameWorkspaceEntry(input: WorkspaceRenameInput): Promise
   }
   try {
     await rename(absolute, safeDestination)
-  } catch (error) {
-    throw new SidebarError('fs-error', `cannot rename "${path}" to "${name}": ${error instanceof Error ? error.message : String(error)}`, 400)
+  }
+  catch (error) {
+    throw new SidebarError('fs-error', `cannot rename "${path}" to "${name}": ${error instanceof Error
+      ? error.message
+      : String(error)}`, 400)
   }
   invalidateDirectoryCache(dirname(safeDestination))
   return { path: safeDestination }
@@ -406,8 +434,11 @@ export async function mkdirWorkspaceEntry(input: WorkspaceMkdirInput): Promise<{
   }
   try {
     await mkdir(destination)
-  } catch (error) {
-    throw new SidebarError('fs-error', `cannot create "${name}": ${error instanceof Error ? error.message : String(error)}`, 400)
+  }
+  catch (error) {
+    throw new SidebarError('fs-error', `cannot create "${name}": ${error instanceof Error
+      ? error.message
+      : String(error)}`, 400)
   }
   // The PARENT level gained a row; the new directory's own level is empty.
   invalidateDirectoryCache(absolute)
@@ -431,7 +462,8 @@ const ILLEGAL_FILE_NAME_CHARS = /[<>:"|?*]/
  */
 function firstIllegalNameChar(name: string): string | undefined {
   for (const char of name) {
-    if (ILLEGAL_FILE_NAME_CHARS.test(char) || (char.codePointAt(0) ?? 0) < 0x20) return char
+    if (ILLEGAL_FILE_NAME_CHARS.test(char) || (char.codePointAt(0) ?? 0) < 0x20)
+      return char
   }
   return undefined
 }
@@ -442,7 +474,10 @@ function firstIllegalNameChar(name: string): string | undefined {
  * on the segment before the FIRST dot).
  */
 const RESERVED_FILE_NAMES = new Set([
-  'con', 'prn', 'aux', 'nul',
+  'con',
+  'prn',
+  'aux',
+  'nul',
   ...Array.from({ length: 9 }, (_, index) => `com${index + 1}`),
   ...Array.from({ length: 9 }, (_, index) => `lpt${index + 1}`),
 ])
@@ -500,11 +535,14 @@ export async function createWorkspaceFile(input: WorkspaceCreateFileInput): Prom
   }
   try {
     await writeFile(destination, '', { flag: 'wx', encoding: 'utf8' })
-  } catch (error) {
+  }
+  catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
       throw new SidebarError('fs-error', `"${name}" already exists`, 409)
     }
-    throw new SidebarError('fs-error', `cannot create "${name}": ${error instanceof Error ? error.message : String(error)}`, 400)
+    throw new SidebarError('fs-error', `cannot create "${name}": ${error instanceof Error
+      ? error.message
+      : String(error)}`, 400)
   }
   // The PARENT level gained a row; the new file is a leaf.
   invalidateDirectoryCache(absolute)
@@ -535,10 +573,14 @@ export async function removeWorkspaceEntry(input: WorkspaceRemoveInput): Promise
   }
   try {
     const info = await lstat(absolute)
-    if (info.isDirectory()) await rm(absolute, { recursive: true })
+    if (info.isDirectory())
+      await rm(absolute, { recursive: true })
     else await unlink(absolute)
-  } catch (error) {
-    throw new SidebarError('fs-error', `cannot remove "${path}": ${error instanceof Error ? error.message : String(error)}`, 400)
+  }
+  catch (error) {
+    throw new SidebarError('fs-error', `cannot remove "${path}": ${error instanceof Error
+      ? error.message
+      : String(error)}`, 400)
   }
   invalidateDirectoryCache(dirname(absolute))
   return { path: absolute }

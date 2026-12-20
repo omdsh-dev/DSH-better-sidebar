@@ -1,3 +1,6 @@
+import type { CluesService } from '../service.ts'
+import type { ClueApiContext, ClueApiHandler } from '../types.ts'
+import type { ClueRuntime, ConnectionStatusProjection, DependencyInstallPlan, DependencyInstallTask, DependencyStatus } from './types.ts'
 /**
  * `clues.dependencies.*` / `clues.connections.*`: the S2 wire methods.
  *
@@ -14,9 +17,6 @@
  */
 import { ClueError } from '../types.ts'
 import { validateConnectionCapabilities } from './connections.ts'
-import type { ClueApiContext, ClueApiHandler } from '../types.ts'
-import type { CluesService } from '../service.ts'
-import type { ClueRuntime, DependencyInstallPlan, DependencyInstallTask, DependencyStatus, ConnectionStatusProjection } from './types.ts'
 
 /** Every API method name this module registers (single source for tests). */
 export const CLUES_RUNTIME_API_METHODS = [
@@ -45,7 +45,8 @@ function isRecord(value: unknown): value is Payload {
 
 /** The payload object or a typed failure. */
 function requireRecord(payload: unknown): Payload {
-  if (!isRecord(payload)) throw new ClueError('invalid-request', 'the clue runtime request payload must be a JSON object')
+  if (!isRecord(payload))
+    throw new ClueError('invalid-request', 'the clue runtime request payload must be a JSON object')
   return payload
 }
 
@@ -61,7 +62,8 @@ function requireString(payload: Payload, key: string): string {
 /** One optional, non-empty string field. */
 function optionalString(payload: Payload, key: string): string | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (typeof value !== 'string' || value.trim() === '') {
     throw new ClueError('invalid-request', `"${key}" must be a non-empty string`)
   }
@@ -77,7 +79,9 @@ function requireHuman(context: ClueApiContext, what: string): void {
 
 /** Forward the caller signal to the runtime. */
 function signalOf(context: ClueApiContext): { readonly signal?: AbortSignal } {
-  return context.signal === undefined ? {} : { signal: context.signal }
+  return context.signal === undefined
+    ? {}
+    : { signal: context.signal }
 }
 
 /** The request payload's dependency id. */
@@ -96,7 +100,12 @@ export function cluesRuntimeApiHandlers(runtime: ClueRuntime): Record<CluesRunti
       const dependencyId = optionalString(record, 'dependencyId')
       const dependencies: readonly DependencyStatus[] = await runtime.dependencies.inspect(
         dependencyId,
-        { ...signalOf(context), ...(record.refresh === true ? { refresh: true } : {}) },
+        {
+          ...signalOf(context),
+          ...(record.refresh === true
+            ? { refresh: true }
+            : {}),
+        },
       )
       return { dependencies }
     },
@@ -179,7 +188,12 @@ export function cluesRuntimeApiHandlers(runtime: ClueRuntime): Record<CluesRunti
       const capabilities = validateConnectionCapabilities(runtime.connections.getDefinition(connectionId), record.capabilities)
       const connection: ConnectionStatusProjection = await runtime.connections.connect(
         connectionId,
-        { ...signalOf(context), ...(capabilities === undefined ? {} : { capabilities }) },
+        {
+          ...signalOf(context),
+          ...(capabilities === undefined
+            ? {}
+            : { capabilities }),
+        },
       )
       return { connection }
     },

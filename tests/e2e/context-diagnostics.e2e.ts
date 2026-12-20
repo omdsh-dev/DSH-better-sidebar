@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page } from '@playwright/test'
 /**
  * Real dual-plugin lane: `dsh-better-sidebar` + the REAL `dsh-context@0.72.0`
  * mounted side by side into one scratch `dsh web` profile (see
@@ -39,9 +40,9 @@
  */
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { createHostApi, gotoPage } from './host'
+import { expect, test } from '@playwright/test'
 import {
+  activeTabTexts,
   ALERT_SELECTOR,
   CHILD_LABEL,
   CHILD_SESSION_ID,
@@ -49,18 +50,18 @@ import {
   CONTEXT_KIND,
   CONTEXT_TAB_NAME,
   DASHBOARD_CARD,
-  JOB_LABEL,
-  PARENT_SESSION_ID,
-  activeTabTexts,
   dismissOnboarding,
   entrySelector,
   expectActiveTab,
+  JOB_LABEL,
   onScreenCount,
   openGuideEntry,
+  PARENT_SESSION_ID,
   seedParentSession,
   sessionOwner,
   sessionRow,
-} from './context-fixture'
+} from './context-fixture.ts'
+import { createHostApi, gotoPage } from './host.ts'
 
 /** The dedicated runner selects dual, tab-only, or no-context. */
 const VARIANT = process.env.DSH_E2E_CONTEXT_VARIANT
@@ -71,7 +72,8 @@ const WORKSPACE_PATH = process.env.DSH_E2E_WORKSPACE ?? join(tmpdir(), 'dsh-e2e-
 
 /** Optional scale lane; normal Context integration runs keep their fixture size. */
 const SCALE_AGENTS = process.env.DSH_E2E_CONTEXT_AGENTS === undefined
-  ? undefined : Number(process.env.DSH_E2E_CONTEXT_AGENTS)
+  ? undefined
+  : Number(process.env.DSH_E2E_CONTEXT_AGENTS)
 
 // Measure the same expansion on both tarballs without the baseline's known pan
 // click bug preventing the measurement. Normal runs retain the full regression.
@@ -90,7 +92,8 @@ test('tasks graph: many agents paint and remain clickable after background pans'
   const owner = sessionOwner(page, PARENT_SESSION_ID)
   const graph = owner.getByRole('group', { name: /^(Workflow graph|工作流图)$/ })
   const switchGraph = owner.getByRole('button', { name: /^(Switch to the workflow graph|切换为工作流图)$/ })
-  if (await switchGraph.isVisible()) await switchGraph.click()
+  if (await switchGraph.isVisible())
+    await switchGraph.click()
   await expect(graph).toBeVisible({ timeout: 60_000 })
   const aggregate = graph.locator('[data-graph-node]:has([data-card-kind="fold"])')
   // Waiting for the full tally prevents measuring an incompletely hydrated catalog.
@@ -101,7 +104,7 @@ test('tasks graph: many agents paint and remain clickable after background pans'
   const pan = async (): Promise<void> => {
     const inner = graph.locator(':scope > div[style*="transform"]')
     const before = await inner.getAttribute('style')
-    const point = await graph.evaluate(element => {
+    const point = await graph.evaluate((element) => {
       const rect = element.getBoundingClientRect()
       for (let y = rect.top + 20; y < rect.bottom - 60; y += 24) {
         for (let x = rect.left + 20; x < rect.right - 40; x += 24) {
@@ -120,44 +123,59 @@ test('tasks graph: many agents paint and remain clickable after background pans'
     await expect(inner).not.toHaveAttribute('style', before!)
   }
   const clickCard = async (card: ReturnType<Page['locator']>): Promise<void> => {
-    const position = await card.evaluate(element => {
+    const position = await card.evaluate((element) => {
       const rect = element.getBoundingClientRect()
       const x = rect.left + rect.width / 2
       const y = rect.top + rect.height / 3
       const hit = document.elementFromPoint(x, y)
-      if (hit === null || !element.contains(hit)) throw new Error('graph card is not hit-testable after pan')
+      if (hit === null || !element.contains(hit))
+        throw new Error('graph card is not hit-testable after pan')
       return { x, y }
     })
     await page.mouse.click(position.x, position.y)
   }
 
-  if (!TASKS_MEASURE_ONLY) await pan()
+  if (!TASKS_MEASURE_ONLY)
+    await pan()
   // Install the clock before the real pointer event. Completion is the first
   // full card population followed by two animation frames, not a wall-clock gate.
   await aggregate.evaluate((element, expected) => {
     const canvas = element.closest('[role="group"]')!
-    type Measurement = { elapsedMs: number; cards: number; longTasks: { startTime: number; duration: number }[]; longTasksSupported: boolean }
+    interface Measurement { elapsedMs: number, cards: number, longTasks: { startTime: number, duration: number }[], longTasksSupported: boolean }
     const state = window as typeof window & { __tasksGraphPaint?: Promise<Measurement> }
-    state.__tasksGraphPaint = new Promise(resolve => {
+    state.__tasksGraphPaint = new Promise((resolve) => {
       let started = 0
       let finishing = false
-      const longTasks: { startTime: number; duration: number }[] = []
+      const longTasks: { startTime: number, duration: number }[] = []
       const supported = PerformanceObserver.supportedEntryTypes.includes('longtask')
       const record = (entries: PerformanceEntry[]): void => {
-        for (const entry of entries) if (entry.startTime >= started) longTasks.push({ startTime: entry.startTime, duration: entry.duration })
+        for (const entry of entries) {
+          if (entry.startTime >= started)
+            longTasks.push({ startTime: entry.startTime, duration: entry.duration })
+        }
       }
-      const observer = supported ? new PerformanceObserver(list => { record(list.getEntries()) }) : undefined
+      const observer = supported
+        ? new PerformanceObserver((list) => { record(list.getEntries()) })
+        : undefined
       const mutation = new MutationObserver(() => {
-        if (started === 0 || finishing || canvas.querySelectorAll('[data-graph-node]').length !== expected) return
+        if (started === 0 || finishing || canvas.querySelectorAll('[data-graph-node]').length !== expected)
+          return
         finishing = true
-        requestAnimationFrame(() => { requestAnimationFrame(() => {
-          const ended = performance.now()
-          if (observer !== undefined) record(observer.takeRecords())
-          observer?.disconnect()
-          mutation.disconnect()
-          resolve({ elapsedMs: ended - started, cards: canvas.querySelectorAll('[data-graph-node]').length,
-            longTasks: longTasks.filter(entry => entry.startTime < ended), longTasksSupported: supported })
-        }) })
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            const ended = performance.now()
+            if (observer !== undefined)
+              record(observer.takeRecords())
+            observer?.disconnect()
+            mutation.disconnect()
+            resolve({
+              elapsedMs: ended - started,
+              cards: canvas.querySelectorAll('[data-graph-node]').length,
+              longTasks: longTasks.filter(entry => entry.startTime < ended),
+              longTasksSupported: supported,
+            })
+          })
+        })
       })
       element.addEventListener('pointerdown', () => {
         started = performance.now()
@@ -174,7 +192,10 @@ test('tasks graph: many agents paint and remain clickable after background pans'
     delete state.__tasksGraphPaint
     return result
   })
-  await test.info().attach('tasks-graph-paint.json', { body: JSON.stringify({ agents: count, measurement }, null, 2), contentType: 'application/json' })
+  await test.info().attach('tasks-graph-paint.json', {
+    body: JSON.stringify({ agents: count, measurement }, null, 2),
+    contentType: 'application/json',
+  })
   console.log(`[tasks graph] ${JSON.stringify({ agents: count, measurement })}`)
   if (TASKS_MEASURE_ONLY) {
     expect(pageErrors, 'uncaught page errors').toEqual([])
@@ -225,12 +246,13 @@ async function expectHeaderRowLive(page: Page): Promise<void> {
 }
 
 /** Collect the shell's crash markers for the frame. */
-function watchFrame(page: Page): { pageErrors: string[]; consoleErrors: string[] } {
+function watchFrame(page: Page): { pageErrors: string[], consoleErrors: string[] } {
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
-  page.on('pageerror', (error) => pageErrors.push(String(error)))
+  page.on('pageerror', error => pageErrors.push(String(error)))
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error')
+      consoleErrors.push(message.text())
   })
   return { pageErrors, consoleErrors }
 }
@@ -330,9 +352,11 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
   const { pageErrors, consoleErrors } = watchFrame(page)
   const details = new Map<string, unknown>()
   page.on('response', (response) => {
-    if (new URL(response.url()).pathname !== '/api/dsh-context/detail') return
+    if (new URL(response.url()).pathname !== '/api/dsh-context/detail')
+      return
     const request = response.request()
-    if (request.method() !== 'POST') return
+    if (request.method() !== 'POST')
+      return
     const sessionId = (request.postDataJSON() as { sessionId: string }).sessionId
     void response.json().then(
       (body: unknown) => { details.set(sessionId, body) },
@@ -385,7 +409,8 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
   const childCard = page.locator(`[data-graph-node="${CHILD_SESSION_ID}"]`)
   const completed = page.getByRole('button', { name: /^(Expand the completed nodes|展开已完成的节点)$/ })
   await expect(childCard.or(completed).first()).toBeVisible({ timeout: 60_000 })
-  if (await completed.isVisible()) await completed.click()
+  if (await completed.isVisible())
+    await completed.click()
   await expect(
     childCard,
     `the fixture child "${CHILD_LABEL}" must be a node of the parent's topology`,
@@ -394,7 +419,10 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
 
   const agentEntry = page.locator(entrySelector('agent'))
   await expect(agentEntry, 'the agent detail popover must offer the Context entry').toBeVisible({ timeout: 30_000 })
-  await page.screenshot({ animations: 'disabled', path: test.info().outputPath('context-agent.png') })
+  await page.screenshot({
+    animations: 'disabled',
+    path: test.info().outputPath('context-agent.png'),
+  })
   await agentEntry.click()
   await expect(agentEntry, 'the source detail popover must close').toHaveCount(0)
 
@@ -403,12 +431,20 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
   await expect(child.getByText(DASHBOARD_CARD).first()).toBeVisible({ timeout: 30_000 })
   await expect.poll(() => details.get(CHILD_SESSION_ID), { timeout: 30_000 }).toMatchObject({
     ok: true,
-    value: { nodes: expect.arrayContaining([expect.objectContaining({ text: 'E2E_CHILD_CONTEXT_MARKER' })]) },
+    value: {
+      nodes: expect.arrayContaining([
+        expect.objectContaining({ text: 'E2E_CHILD_CONTEXT_MARKER' }),
+      ]),
+    },
   })
   expect(JSON.stringify(details.get(CHILD_SESSION_ID))).not.toContain('E2E_PARENT_CONTEXT_MARKER')
   await expect.poll(() => details.get(PARENT_SESSION_ID), { timeout: 30_000 }).toMatchObject({
     ok: true,
-    value: { nodes: expect.arrayContaining([expect.objectContaining({ text: 'E2E_PARENT_CONTEXT_MARKER' })]) },
+    value: {
+      nodes: expect.arrayContaining([
+        expect.objectContaining({ text: 'E2E_PARENT_CONTEXT_MARKER' }),
+      ]),
+    },
   })
 
   // Focus really moved: the CHILD's right column is the one on screen.
@@ -428,7 +464,9 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
   // per-session chrome: reopen it in the CHILD's pane (native tabs are keyed
   // per session — the parent's copy is parked, not on screen).
   await openGuideEntry(page, 'subagent', CHILD_SESSION_ID)
-  const jobRow = child.getByRole('button', { name: new RegExp(`^${JOB_LABEL}`) })
+  const jobRow = child.getByRole('button', {
+    name: new RegExp(`^${JOB_LABEL}`),
+  })
   await expect(
     jobRow,
     'the fixture job (owned by the parent) must appear in the tree’s jobs drawer',
@@ -439,7 +477,10 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
   await expect(jobWindow, 'the job output window must open').toBeVisible({ timeout: 30_000 })
   const jobEntry = jobWindow.locator(entrySelector('job'))
   await expect(jobEntry, 'the job window must offer the Context entry').toBeVisible({ timeout: 30_000 })
-  await page.screenshot({ animations: 'disabled', path: test.info().outputPath('context-job.png') })
+  await page.screenshot({
+    animations: 'disabled',
+    path: test.info().outputPath('context-job.png'),
+  })
   await jobEntry.click()
   await expect(jobWindow, 'the source output window must close').toHaveCount(0)
 
@@ -463,9 +504,15 @@ test('the three entries drive the REAL dsh-context view for parent and child', a
     parent.getByText(DASHBOARD_CARD).first(),
     'the parent Context pane must still render its dashboard',
   ).toBeVisible({ timeout: 30_000 })
-  await page.screenshot({ animations: 'disabled', path: test.info().outputPath('context-desktop.png') })
+  await page.screenshot({
+    animations: 'disabled',
+    path: test.info().outputPath('context-desktop.png'),
+  })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ animations: 'disabled', path: test.info().outputPath('context-narrow.png') })
+  await page.screenshot({
+    animations: 'disabled',
+    path: test.info().outputPath('context-narrow.png'),
+  })
 
   expect(pageErrors, 'uncaught page errors').toEqual([])
   expect(consoleErrors, 'console errors').toEqual([])

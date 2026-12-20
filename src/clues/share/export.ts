@@ -1,3 +1,8 @@
+import type { CluesService } from '../service.ts'
+import type { Clue, ClueDiscussionPage, ClueErrorCategory, CluePack, CluePortableRef, ClueReadResult, ClueSnapshotMeta, ClueSnapshotRecord, JsonValue, Locator } from '../types.ts'
+import type { DiscussionCaptureLimits } from './discussion.ts'
+import type { CluepackClue, CluepackIssue, CluepackManifest, CluepackMode, CluepackPack, CluepackSnapshot, CluepackSource } from './manifest.ts'
+import type { ZipEntryInput } from './zip.ts'
 /**
  * S7 export: turn a local pack/clue selection into a `.cluepack` archive.
  *
@@ -26,40 +31,27 @@
 import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { open, stat } from 'node:fs/promises'
-import { stableLocatorKey, type CluesService } from '../service.ts'
-import { captureDiscussion, sharedDiscussion, type DiscussionCaptureLimits } from './discussion.ts'
+import { stableLocatorKey } from '../service.ts'
 import {
   BUILTIN_SOURCE_IDS,
+
   ClueError,
+
   isClueError,
-  type Clue,
-  type ClueErrorCategory,
-  type ClueDiscussionPage,
-  type CluePack,
-  type CluePortableRef,
-  type ClueReadResult,
-  type ClueSnapshotMeta,
-  type ClueSnapshotRecord,
-  type JsonValue,
-  type Locator,
+
 } from '../types.ts'
+import { captureDiscussion, sharedDiscussion } from './discussion.ts'
 import {
   CLUEPACK_EXTENSION,
   CLUEPACK_FORMAT,
   CLUEPACK_FORMAT_VERSION,
   CLUEPACK_MANIFEST_PATH,
+
   MAX_MANIFEST_BYTES,
   MAX_MANIFEST_CLUES,
   MAX_MANIFEST_ISSUES,
   MAX_MANIFEST_PACKS,
   serializeCluepackManifest,
-  type CluepackClue,
-  type CluepackIssue,
-  type CluepackManifest,
-  type CluepackMode,
-  type CluepackPack,
-  type CluepackSnapshot,
-  type CluepackSource,
 } from './manifest.ts'
 import {
   SAFE_EXTERNAL_PATH_REASON,
@@ -69,7 +61,7 @@ import {
   safeFailureOf,
   safeStoredReason,
 } from './reasons.ts'
-import { createZip, DEFAULT_ZIP_LIMITS, type ZipEntryInput } from './zip.ts'
+import { createZip, DEFAULT_ZIP_LIMITS } from './zip.ts'
 
 /**
  * Default upper bound of one snapshot payload (JSON or raw bytes). It is the
@@ -106,7 +98,7 @@ export interface ClueShareExportDeps extends DiscussionCaptureLimits {
   /** Raw-byte reader for an asset path (tests). */
   readonly readFileBytes?: (path: string) => Promise<Uint8Array>
   /** Size + regular-file probe of an asset path (tests). */
-  readonly statFile?: (path: string) => Promise<{ readonly size: number; readonly isFile: boolean }>
+  readonly statFile?: (path: string) => Promise<{ readonly size: number, readonly isFile: boolean }>
 }
 
 /** Caller input of one export/preview. */
@@ -150,7 +142,7 @@ export interface ClueShareExportPreview {
   readonly mode: CluepackMode
   readonly fileName: string
   readonly items: readonly ClueShareExportItemPreview[]
-  readonly packs: readonly { readonly packId: string; readonly name: string; readonly members: number }[]
+  readonly packs: readonly { readonly packId: string, readonly name: string, readonly members: number }[]
   readonly warnings: readonly string[]
   readonly totals: {
     readonly clues: number
@@ -226,15 +218,19 @@ interface Selection {
 }
 
 /** Refuse a malformed caller payload before touching the library. */
-function requireParams(params: ClueShareExportParams): { workspaceId: string; mode: CluepackMode } {
+function requireParams(params: ClueShareExportParams): { workspaceId: string, mode: CluepackMode } {
   if (typeof params.workspaceId !== 'string' || params.workspaceId.trim() === '') {
     throw new ClueError('invalid-request', 'a non-empty workspace id is required')
   }
   if (params.mode !== 'references' && params.mode !== 'snapshot') {
     throw new ClueError('invalid-request', 'the cluepack mode must be "references" or "snapshot"')
   }
-  for (const [field, value] of [['packIds', params.packIds], ['clueIds', params.clueIds]] as const) {
-    if (value === undefined) continue
+  for (const [field, value] of [
+    ['packIds', params.packIds],
+    ['clueIds', params.clueIds],
+  ] as const) {
+    if (value === undefined)
+      continue
     if (!Array.isArray(value) || value.some(id => typeof id !== 'string' || id.trim() === '')) {
       throw new ClueError('invalid-request', `"${field}" must be an array of non-empty ids`)
     }
@@ -268,7 +264,8 @@ function portableRefOf(
   fallbackReason: string,
   origin: 'source' | 'stored' = 'source',
 ): CluePortableRef {
-  if (ref === undefined) return { portable: false, reason: fallbackReason }
+  if (ref === undefined)
+    return { portable: false, reason: fallbackReason }
   if (ref.portable && isRecord(ref.locator)) {
     // A portable reference needs no explanation, and a SOURCE-provided reason
     // is untrusted text: never copy it into the shared manifest.
@@ -277,10 +274,14 @@ function portableRefOf(
   // A stored reason is only trusted when it is one of this layer's own fixed
   // catalogue entries (an older build or a hand-seeded row may carry a raw
   // message with a token/path in it).
-  const storedReason = origin === 'stored' ? safeStoredReason(ref.reason, fallbackReason) : fallbackReason
+  const storedReason = origin === 'stored'
+    ? safeStoredReason(ref.reason, fallbackReason)
+    : fallbackReason
   return {
     portable: false,
-    ...(isRecord(ref.locator) ? { locator: ref.locator as Locator } : {}),
+    ...(isRecord(ref.locator)
+      ? { locator: ref.locator as Locator }
+      : {}),
     reason: ref.portable ? SAFE_PORTABLE_REFUSED_REASON : storedReason,
   }
 }
@@ -298,10 +299,15 @@ function portableRefOf(
  * never overridden here.
  */
 function externalPathHintOf(clue: Clue, portable: CluePortableRef): CluePortableRef {
-  if (portable.portable || portable.locator !== undefined) return portable
-  if (clue.sourceId !== BUILTIN_SOURCE_IDS.files) return portable
-  const root = isRecord(clue.locator.root) ? clue.locator.root : undefined
-  if (root?.kind !== 'external') return portable
+  if (portable.portable || portable.locator !== undefined)
+    return portable
+  if (clue.sourceId !== BUILTIN_SOURCE_IDS.files)
+    return portable
+  const root = isRecord(clue.locator.root)
+    ? clue.locator.root
+    : undefined
+  if (root?.kind !== 'external')
+    return portable
   return {
     portable: false,
     locator: clue.locator,
@@ -343,7 +349,8 @@ async function collectSelection(
         })
         continue
       }
-      if (seen.has(clueId)) continue
+      if (seen.has(clueId))
+        continue
       seen.add(clueId)
       orderedIds.push(clueId)
     }
@@ -352,7 +359,8 @@ async function collectSelection(
     if (!clueById.has(clueId)) {
       throw new ClueError('not-found', `clue "${clueId}" does not exist in this workspace`)
     }
-    if (seen.has(clueId)) continue
+    if (seen.has(clueId))
+      continue
     seen.add(clueId)
     orderedIds.push(clueId)
   }
@@ -367,7 +375,8 @@ async function collectSelection(
 /** The date stamp of a suggested file name (`yyyymmdd`). */
 function dateStamp(now: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(now)
-  if (match !== null) return `${match[1]}${match[2]}${match[3]}`
+  if (match !== null)
+    return `${match[1]}${match[2]}${match[3]}`
   const date = new Date(now)
   return Number.isNaN(date.getTime())
     ? 'unknown-date'
@@ -388,9 +397,9 @@ export function wellFormedText(value: string): string {
   let result = ''
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index)
-    if (code >= 0xd800 && code <= 0xdbff) {
+    if (code >= 0xD800 && code <= 0xDBFF) {
       const next = value.charCodeAt(index + 1)
-      if (next >= 0xdc00 && next <= 0xdfff) {
+      if (next >= 0xDC00 && next <= 0xDFFF) {
         result += value[index]! + value[index + 1]!
         index += 1
       }
@@ -398,7 +407,8 @@ export function wellFormedText(value: string): string {
       continue
     }
     // A lone low surrogate is dropped.
-    if (code >= 0xdc00 && code <= 0xdfff) continue
+    if (code >= 0xDC00 && code <= 0xDFFF)
+      continue
     result += value[index]!
   }
   return result
@@ -409,19 +419,25 @@ function fileStemOf(name: string | undefined): string {
   const source = wellFormedText(name ?? 'clues')
   const cleaned = source
     // eslint-disable-next-line no-control-regex
-    .replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '-')
+    .replace(/[\\/:*?"<>|\u0000-\u001F\u007F]/g, '-')
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/^[.\s]+|[.\s]+$/g, '')
   // Truncate by CODE POINT, not UTF-16 code unit: slicing at 100 code units
   // can cut a surrogate pair in half and hand the RFC 5987 encoder an
   // unencodable string (a valid emoji pack name then 500'd the download).
-  return [...(cleaned === '' ? 'clues' : cleaned)].slice(0, MAX_FILE_STEM).join('')
+  return [
+    ...(cleaned === ''
+      ? 'clues'
+      : cleaned),
+  ].slice(0, MAX_FILE_STEM).join('')
 }
 
 /** Suggested download name of one selection. */
 function fileNameOf(selection: Selection, now: string): string {
-  const stem = selection.packs.length === 1 ? fileStemOf(selection.packs[0]!.pack.name) : 'clues'
+  const stem = selection.packs.length === 1
+    ? fileStemOf(selection.packs[0]!.pack.name)
+    : 'clues'
   return `${stem}-${dateStamp(now)}${CLUEPACK_EXTENSION}`
 }
 
@@ -444,7 +460,12 @@ function liveCallOf(workspaceId: string, clue: Clue): {
   typeId: string
   locator: Locator
 } {
-  return { workspaceId, sourceId: clue.sourceId, typeId: clue.typeId, locator: clue.locator }
+  return {
+    workspaceId,
+    sourceId: clue.sourceId,
+    typeId: clue.typeId,
+    locator: clue.locator,
+  }
 }
 
 /** Source attribution records of the selected clues, keyed by source id. */
@@ -458,7 +479,8 @@ function collectSources(deps: ClueShareExportDeps, clues: readonly Clue[]): {
   const typeIdsBySource = new Map<string, Set<string>>()
   for (const clue of clues) {
     const typeIds = typeIdsBySource.get(clue.sourceId)
-    if (typeIds === undefined) typeIdsBySource.set(clue.sourceId, new Set([clue.typeId]))
+    if (typeIds === undefined)
+      typeIdsBySource.set(clue.sourceId, new Set([clue.typeId]))
     else typeIds.add(clue.typeId)
   }
   for (const [sourceId, typeIds] of typeIdsBySource) {
@@ -474,10 +496,14 @@ function collectSources(deps: ClueShareExportDeps, clues: readonly Clue[]): {
           // An empty optional attribution string is "unknown", not a value:
           // the manifest rejects empty strings, and copying one used to fail
           // the whole export after every snapshot had already been read.
-          ...(descriptor.pluginId.trim() === '' ? {} : { pluginId: descriptor.pluginId }),
-          ...(descriptor.name.trim() === '' ? {} : { name: descriptor.name }),
-          transport: descriptor.transport,
-        }),
+            ...(descriptor.pluginId.trim() === ''
+              ? {}
+              : { pluginId: descriptor.pluginId }),
+            ...(descriptor.name.trim() === ''
+              ? {}
+              : { name: descriptor.name }),
+            transport: descriptor.transport,
+          }),
       typeIds: [...typeIds],
     })
   }
@@ -543,16 +569,22 @@ const MAX_JSON_DEPTH = 512
  * including cycles and depth that would overflow the recursive serializer.
  */
 function isJsonValue(value: unknown, seen = new Set<object>(), depth = 0): boolean {
-  if (depth > MAX_JSON_DEPTH) return false
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true
-  if (typeof value === 'number') return Number.isFinite(value)
-  if (typeof value !== 'object') return false
-  if (seen.has(value)) return false
+  if (depth > MAX_JSON_DEPTH)
+    return false
+  if (value === null || typeof value === 'string' || typeof value === 'boolean')
+    return true
+  if (typeof value === 'number')
+    return Number.isFinite(value)
+  if (typeof value !== 'object')
+    return false
+  if (seen.has(value))
+    return false
   seen.add(value)
   let valid: boolean
   if (Array.isArray(value)) {
     valid = value.every(item => isJsonValue(item, seen, depth + 1))
-  } else {
+  }
+  else {
     valid = Object.keys(value).every(key =>
       isJsonValue((value as Record<string, unknown>)[key], seen, depth + 1))
   }
@@ -576,21 +608,28 @@ function jsonBodyOf(
   data: unknown,
   text: unknown,
 ): { readonly bytes: Uint8Array } | { readonly reason: string } {
-  if (typeof format !== 'string' || format.trim() === '') return { reason: SAFE_NOT_JSON_REASON }
-  if (data === undefined || !isJsonValue(data)) return { reason: SAFE_NOT_JSON_REASON }
-  if (text !== undefined && typeof text !== 'string') return { reason: SAFE_NOT_JSON_REASON }
+  if (typeof format !== 'string' || format.trim() === '')
+    return { reason: SAFE_NOT_JSON_REASON }
+  if (data === undefined || !isJsonValue(data))
+    return { reason: SAFE_NOT_JSON_REASON }
+  if (text !== undefined && typeof text !== 'string')
+    return { reason: SAFE_NOT_JSON_REASON }
   let encoded: string
   try {
     encoded = JSON.stringify({
       format,
       data,
-      ...(text === undefined ? {} : { text }),
+      ...(text === undefined
+        ? {}
+        : { text }),
     })
     const parsed = JSON.parse(encoded) as unknown
     if (!isRecord(parsed) || parsed.format !== format || !('data' in parsed)) {
       return { reason: SAFE_NOT_JSON_REASON }
     }
-    if (text === undefined ? parsed.text !== undefined : parsed.text !== text) {
+    if (text === undefined
+      ? parsed.text !== undefined
+      : parsed.text !== text) {
       return { reason: SAFE_NOT_JSON_REASON }
     }
     // A `toJSON` method or a class instance can still change the value during
@@ -598,10 +637,13 @@ function jsonBodyOf(
     if (stableLocatorKey(parsed.data as JsonValue) !== stableLocatorKey(data as JsonValue)) {
       return { reason: SAFE_NOT_JSON_REASON }
     }
-  } catch {
+  }
+  catch {
     return { reason: SAFE_NOT_JSON_REASON }
   }
-  return { bytes: new TextEncoder().encode(encoded) }
+  return {
+    bytes: new TextEncoder().encode(encoded),
+  }
 }
 
 /** SHA-256 hex digest of one byte array. */
@@ -626,7 +668,9 @@ async function readAssetBytes(
   // open from blocking the whole host (a read-only open of a FIFO waits for a
   // writer otherwise). The fstat below re-checks the REAL opened object, so a
   // regular-file promise from the earlier stat is not trusted.
-  const handle = await open(path, constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NONBLOCK))
+  const handle = await open(path, constants.O_RDONLY | (process.platform === 'win32'
+    ? 0
+    : constants.O_NONBLOCK))
   try {
     if (!(await handle.stat()).isFile()) {
       throw new ClueError('unsupported', 'the local asset is not a regular file')
@@ -639,7 +683,8 @@ async function readAssetBytes(
     for (;;) {
       throwIfAborted(signal)
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, null)
-      if (bytesRead === 0) break
+      if (bytesRead === 0)
+        break
       total += bytesRead
       if (total > limit) {
         throw new ClueError('unsupported', `content exceeds the ${limit} byte snapshot limit`)
@@ -647,14 +692,22 @@ async function readAssetBytes(
       chunks.push(Buffer.from(buffer.subarray(0, bytesRead)))
     }
     return new Uint8Array(Buffer.concat(chunks))
-  } finally {
+  }
+  finally {
     await handle.close()
   }
 }
 
 /** One fixed issue of the clue currently being captured. */
 function issueOf(clue: Clue, category: ClueErrorCategory, reason: string): { readonly issue: CluepackIssue } {
-  return { issue: { target: 'clue', key: clue.id, category, reason } }
+  return {
+    issue: {
+      target: 'clue',
+      key: clue.id,
+      category,
+      reason,
+    },
+  }
 }
 
 /**
@@ -677,16 +730,19 @@ function isBinaryRead(result: ClueReadResult): boolean {
 async function captureAsset(
   deps: ClueShareExportDeps,
   clue: Clue,
-  asset: { readonly kind: 'download' | 'open'; readonly path?: string; readonly mime?: string },
+  asset: { readonly kind: 'download' | 'open', readonly path?: string, readonly mime?: string },
   maxSnapshotBytes: number,
   signal: AbortSignal | undefined,
 ): Promise<CapturedAsset | { readonly issue: CluepackIssue }> {
   if (asset.path === undefined || asset.path === '') {
     return issueOf(clue, 'unsupported', 'the source returned an asset without an exportable path')
   }
-  const statFile = deps.statFile ?? (async path => {
+  const statFile = deps.statFile ?? (async (path) => {
     const info = await stat(path)
-    return { size: info.size, isFile: info.isFile() }
+    return {
+      size: info.size,
+      isFile: info.isFile(),
+    }
   })
   try {
     throwIfAborted(signal)
@@ -698,7 +754,8 @@ async function captureAsset(
     if (info.size > maxSnapshotBytes) {
       return issueOf(clue, 'unsupported', `content exceeds the ${maxSnapshotBytes} byte snapshot limit`)
     }
-  } catch (error) {
+  }
+  catch (error) {
     if (isClueError(error)) {
       return issueOf(clue, error.category, SAFE_FAILURE_REASONS[error.category])
     }
@@ -707,7 +764,8 @@ async function captureAsset(
   let bytes: Uint8Array
   try {
     bytes = await readAssetBytes(deps, asset.path, maxSnapshotBytes, signal)
-  } catch (error) {
+  }
+  catch (error) {
     if (isClueError(error)) {
       return issueOf(clue, error.category, SAFE_FAILURE_REASONS[error.category])
     }
@@ -718,7 +776,9 @@ async function captureAsset(
   }
   return {
     kind: asset.kind,
-    mediaType: asset.mime === undefined || asset.mime === '' ? 'application/octet-stream' : asset.mime,
+    mediaType: asset.mime === undefined || asset.mime === ''
+      ? 'application/octet-stream'
+      : asset.mime,
     bytes,
   }
 }
@@ -759,7 +819,8 @@ async function captureSnapshot(
   let bodyBytes: Uint8Array | undefined
   if (!binary) {
     const body = jsonBodyOf(result.format, result.data, result.text)
-    if ('reason' in body) return issueOf(clue, 'unsupported', body.reason)
+    if ('reason' in body)
+      return issueOf(clue, 'unsupported', body.reason)
     bodyBytes = body.bytes
     if (bodyBytes.byteLength > maxSnapshotBytes) {
       return issueOf(clue, 'unsupported', `content exceeds the ${maxSnapshotBytes} byte snapshot limit`)
@@ -772,14 +833,16 @@ async function captureSnapshot(
     throw new ClueError('invalid-request', SAFE_ENTRY_BUDGET_REASON)
   }
   let remainingBytes = budget.bytes - (bodyBytes?.byteLength ?? 0)
-  if (remainingBytes < 0) throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
+  if (remainingBytes < 0)
+    throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
   const capturedAssets: CapturedAsset[] = []
   for (const asset of assets) {
     // Each asset is bounded by BOTH the per-content limit and what is left of
     // the aggregate expanded budget: the old loop read every asset with the
     // per-content bound first and only discovered the aggregate overflow later.
     const allowance = Math.min(maxSnapshotBytes, remainingBytes)
-    if (allowance <= 0) throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
+    if (allowance <= 0)
+      throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
     const captured = await captureAsset(deps, clue, asset, allowance, signal)
     if ('issue' in captured) {
       // An asset that only fails because the AGGREGATE allowance ran out is a
@@ -803,7 +866,9 @@ async function captureSnapshot(
   }
   if (binary) {
     const primary = capturedAssets.shift()!
-    const rest = capturedAssets.length === 0 ? undefined : capturedAssets
+    const rest = capturedAssets.length === 0
+      ? undefined
+      : capturedAssets
     return {
       bytes: primary.bytes,
       extension: 'bin',
@@ -814,7 +879,9 @@ async function captureSnapshot(
         sha256: sha256Hex(primary.bytes),
         ...common,
       },
-      ...(rest === undefined ? {} : { assets: rest }),
+      ...(rest === undefined
+        ? {}
+        : { assets: rest }),
     }
   }
   return {
@@ -827,7 +894,9 @@ async function captureSnapshot(
       sha256: sha256Hex(bodyBytes!),
       ...common,
     },
-    ...(capturedAssets.length === 0 ? {} : { assets: capturedAssets }),
+    ...(capturedAssets.length === 0
+      ? {}
+      : { assets: capturedAssets }),
   }
 }
 
@@ -845,7 +914,8 @@ function binaryWrapperOf(data: JsonValue): {
   sha256: string
   size: number
 } | undefined {
-  if (!isRecord(data)) return undefined
+  if (!isRecord(data))
+    return undefined
   const raw = data as Record<string, JsonValue>
   if (
     raw.kind !== 'binary'
@@ -874,7 +944,7 @@ function binaryWrapperOf(data: JsonValue): {
  */
 interface StoredSnapshotBundle {
   readonly primary:
-    | { readonly encoding: 'json'; readonly data: JsonValue }
+    | { readonly encoding: 'json', readonly data: JsonValue }
     | {
       readonly encoding: 'raw'
       readonly mediaType: string
@@ -901,26 +971,34 @@ function verifiedBase64(
   size: unknown,
   digest: unknown,
 ): { readonly bytes: Uint8Array } | undefined {
-  if (typeof base64 !== 'string' || typeof size !== 'number' || typeof digest !== 'string') return undefined
-  if (!Number.isSafeInteger(size) || size < 0) return undefined
+  if (typeof base64 !== 'string' || typeof size !== 'number' || typeof digest !== 'string')
+    return undefined
+  if (!Number.isSafeInteger(size) || size < 0)
+    return undefined
   const bytes = new Uint8Array(Buffer.from(base64, 'base64'))
-  if (bytes.byteLength !== size || sha256Hex(bytes) !== digest) return undefined
+  if (bytes.byteLength !== size || sha256Hex(bytes) !== digest)
+    return undefined
   return { bytes }
 }
 
 /** Parse the versioned multi-payload projection, or `undefined` for a plain snapshot. */
 function storedBundleOf(data: JsonValue): StoredSnapshotBundle | undefined {
-  if (!isRecord(data)) return undefined
+  if (!isRecord(data))
+    return undefined
   const raw = data as Record<string, JsonValue>
-  if (raw.kind !== STORED_BUNDLE_KIND || raw.version !== STORED_BUNDLE_VERSION) return undefined
-  if (!isRecord(raw.primary) || !Array.isArray(raw.assets)) return undefined
+  if (raw.kind !== STORED_BUNDLE_KIND || raw.version !== STORED_BUNDLE_VERSION)
+    return undefined
+  if (!isRecord(raw.primary) || !Array.isArray(raw.assets))
+    return undefined
   const primary = raw.primary
   const primaryRecord = primary as Record<string, JsonValue>
   let parsedPrimary: StoredSnapshotBundle['primary']
   if (primaryRecord.encoding === 'json') {
-    if (!('data' in primaryRecord)) return undefined
+    if (!('data' in primaryRecord))
+      return undefined
     parsedPrimary = { encoding: 'json', data: primaryRecord.data! }
-  } else if (primaryRecord.encoding === 'raw') {
+  }
+  else if (primaryRecord.encoding === 'raw') {
     const verified = verifiedBase64(primaryRecord.base64, primaryRecord.size, primaryRecord.sha256)
     if (verified === undefined || typeof primaryRecord.mediaType !== 'string' || primaryRecord.mediaType === '') {
       return undefined
@@ -932,12 +1010,14 @@ function storedBundleOf(data: JsonValue): StoredSnapshotBundle | undefined {
       sha256: primaryRecord.sha256 as string,
       base64: primaryRecord.base64 as string,
     }
-  } else {
+  }
+  else {
     return undefined
   }
   const assets: StoredSnapshotBundle['assets'][number][] = []
   for (const entry of raw.assets) {
-    if (!isRecord(entry)) return undefined
+    if (!isRecord(entry))
+      return undefined
     const asset = entry as Record<string, JsonValue>
     const verified = verifiedBase64(asset.base64, asset.size, asset.sha256)
     if (
@@ -972,7 +1052,12 @@ function capturedStoredBundle(
   budget: CaptureBudget,
 ): CapturedSnapshot | { readonly issue: CluepackIssue } {
   const fail = (reason: string): { readonly issue: CluepackIssue } => ({
-    issue: { target: 'clue', key, category: 'failed', reason },
+    issue: {
+      target: 'clue',
+      key,
+      category: 'failed',
+      reason,
+    },
   })
   const tooLarge = (): { readonly issue: CluepackIssue } => ({
     issue: {
@@ -1001,27 +1086,35 @@ function capturedStoredBundle(
   const body = bundle.primary.encoding === 'json'
     ? jsonBodyOf(record.content.format, bundle.primary.data, record.content.text)
     : undefined
-  if (body !== undefined && 'reason' in body) return fail(body.reason)
-  if (body !== undefined && body.bytes.byteLength > maxSnapshotBytes) return tooLarge()
+  if (body !== undefined && 'reason' in body)
+    return fail(body.reason)
+  if (body !== undefined && body.bytes.byteLength > maxSnapshotBytes)
+    return tooLarge()
   const primarySize = bundle.primary.encoding === 'raw'
     ? bundle.primary.size
     : body!.bytes.byteLength
-  if (primarySize > maxSnapshotBytes) return tooLarge()
+  if (primarySize > maxSnapshotBytes)
+    return tooLarge()
   let remainingBytes = budget.bytes - primarySize
-  if (remainingBytes < 0) return overBudget()
+  if (remainingBytes < 0)
+    return overBudget()
   const assets: CapturedAsset[] = []
   for (const asset of bundle.assets) {
-    if (asset.size > maxSnapshotBytes) return tooLarge()
-    if (asset.size > remainingBytes) return overBudget()
+    if (asset.size > maxSnapshotBytes)
+      return tooLarge()
+    if (asset.size > remainingBytes)
+      return overBudget()
     const verified = verifiedBase64(asset.base64, asset.size, asset.sha256)
-    if (verified === undefined) return fail('the stored snapshot failed its integrity check')
+    if (verified === undefined)
+      return fail('the stored snapshot failed its integrity check')
     remainingBytes -= verified.bytes.byteLength
     assets.push({ kind: asset.kind, mediaType: asset.mediaType, bytes: verified.bytes })
   }
   if (bundle.primary.encoding === 'raw') {
     const primary = bundle.primary
     const verified = verifiedBase64(primary.base64, primary.size, primary.sha256)
-    if (verified === undefined) return fail('the stored snapshot failed its integrity check')
+    if (verified === undefined)
+      return fail('the stored snapshot failed its integrity check')
     return {
       bytes: verified.bytes,
       extension: 'bin',
@@ -1032,7 +1125,9 @@ function capturedStoredBundle(
         sha256: primary.sha256,
         ...common,
       },
-      ...(assets.length === 0 ? {} : { assets }),
+      ...(assets.length === 0
+        ? {}
+        : { assets }),
     }
   }
   const bodyBytes = body!.bytes
@@ -1046,7 +1141,9 @@ function capturedStoredBundle(
       sha256: sha256Hex(bodyBytes),
       ...common,
     },
-    ...(assets.length === 0 ? {} : { assets }),
+    ...(assets.length === 0
+      ? {}
+      : { assets }),
   }
 }
 
@@ -1054,7 +1151,7 @@ function capturedStoredBundle(
 interface StoredSnapshotIndex {
   readonly newestByClueId: ReadonlyMap<string, ClueSnapshotMeta>
   /** Present when the ONE listing call failed; per-clue fallback reports it. */
-  readonly failure?: { readonly category: ClueErrorCategory; readonly reason: string }
+  readonly failure?: { readonly category: ClueErrorCategory, readonly reason: string }
 }
 
 /**
@@ -1067,7 +1164,11 @@ interface StoredSnapshotIndex {
 function isNewerSnapshot(left: ClueSnapshotMeta, right: ClueSnapshotMeta): boolean {
   const leftTime = Date.parse(left.fetchedAt)
   const rightTime = Date.parse(right.fetchedAt)
-  const byTime = leftTime === rightTime ? 0 : leftTime > rightTime ? 1 : -1
+  const byTime = leftTime === rightTime
+    ? 0
+    : leftTime > rightTime
+      ? 1
+      : -1
   return byTime > 0 || (byTime === 0 && left.snapshotId.localeCompare(right.snapshotId) > 0)
 }
 
@@ -1086,14 +1187,18 @@ async function indexStoredSnapshots(
     const newestByClueId = new Map<string, ClueSnapshotMeta>()
     for (const meta of await deps.clues.listSnapshots(workspaceId)) {
       const current = newestByClueId.get(meta.clueId)
-      if (current === undefined || isNewerSnapshot(meta, current)) newestByClueId.set(meta.clueId, meta)
+      if (current === undefined || isNewerSnapshot(meta, current))
+        newestByClueId.set(meta.clueId, meta)
     }
     return { newestByClueId }
-  } catch (error) {
+  }
+  catch (error) {
     return {
       newestByClueId: new Map(),
       failure: {
-        category: isClueError(error) ? error.category : 'failed',
+        category: isClueError(error)
+          ? error.category
+          : 'failed',
         reason: 'the stored snapshots could not be listed for export',
       },
     }
@@ -1134,16 +1239,20 @@ async function captureStoredSnapshot(
     }
   }
   const newest = index.newestByClueId.get(clueId)
-  if (newest === undefined) return undefined
+  if (newest === undefined)
+    return undefined
   let record: ClueSnapshotRecord
   try {
     record = await deps.clues.readSnapshot({ workspaceId: newest.workspaceId, snapshotId: newest.snapshotId })
-  } catch (error) {
+  }
+  catch (error) {
     return {
       issue: {
         target: 'clue',
         key,
-        category: isClueError(error) ? error.category : 'failed',
+        category: isClueError(error)
+          ? error.category
+          : 'failed',
         reason: 'the stored snapshot could not be read for export',
       },
     }
@@ -1163,7 +1272,14 @@ async function captureStoredSnapshot(
       }
     }
     const captured = capturedStoredBundle(record, bundle, maxSnapshotBytes, key, budget)
-    return 'issue' in captured ? captured : { ...captured, ...(record.content.discussion === undefined ? {} : { discussion: record.content.discussion }) }
+    return 'issue' in captured
+      ? captured
+      : {
+          ...captured,
+          ...(record.content.discussion === undefined
+            ? {}
+            : { discussion: record.content.discussion }),
+        }
   }
   const binary = binaryWrapperOf(rawData)
   if (binary !== undefined) {
@@ -1188,10 +1304,14 @@ async function captureStoredSnapshot(
         },
       }
     }
-    if (budget.entries < 1) throw new ClueError('invalid-request', SAFE_ENTRY_BUDGET_REASON)
-    if (binary.bytes.byteLength > budget.bytes) throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
+    if (budget.entries < 1)
+      throw new ClueError('invalid-request', SAFE_ENTRY_BUDGET_REASON)
+    if (binary.bytes.byteLength > budget.bytes)
+      throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
     return {
-      ...(record.content.discussion === undefined ? {} : { discussion: record.content.discussion }),
+      ...(record.content.discussion === undefined
+        ? {}
+        : { discussion: record.content.discussion }),
       bytes: binary.bytes,
       extension: 'bin',
       descriptor: {
@@ -1229,10 +1349,14 @@ async function captureStoredSnapshot(
       },
     }
   }
-  if (budget.entries < 1) throw new ClueError('invalid-request', SAFE_ENTRY_BUDGET_REASON)
-  if (bytes.byteLength > budget.bytes) throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
+  if (budget.entries < 1)
+    throw new ClueError('invalid-request', SAFE_ENTRY_BUDGET_REASON)
+  if (bytes.byteLength > budget.bytes)
+    throw new ClueError('invalid-request', SAFE_BYTE_BUDGET_REASON)
   return {
-    ...(record.content.discussion === undefined ? {} : { discussion: record.content.discussion }),
+    ...(record.content.discussion === undefined
+      ? {}
+      : { discussion: record.content.discussion }),
     bytes,
     extension: 'json',
     descriptor: {
@@ -1282,17 +1406,22 @@ export async function inspectExport(
         'stored',
       ))
       warnings.push(`"${clue.title}" is unresolved: ${safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON)}`)
-    } else {
+    }
+    else {
       try {
         portable = externalPathHintOf(clue, portableRefOf(
           await deps.clues.portable(liveCallOf(workspaceId, clue), {
             caller: 'ui',
-            ...(params.signal === undefined ? {} : { signal: params.signal }),
+            ...(params.signal === undefined
+              ? {}
+              : { signal: params.signal }),
           }),
           SAFE_PORTABLE_REFUSED_REASON,
         ))
-      } catch (error) {
-        if (params.signal?.aborted === true) throwIfAborted(params.signal)
+      }
+      catch (error) {
+        if (params.signal?.aborted === true)
+          throwIfAborted(params.signal)
         const failure = safeFailureOf(error)
         portable = externalPathHintOf(clue, { portable: false, reason: failure.reason })
         warnings.push(`"${clue.title}": ${failure.reason}`)
@@ -1311,7 +1440,9 @@ export async function inspectExport(
       portable,
       ...(clue.unresolved === undefined
         ? {}
-        : { unresolved: safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON) }),
+        : {
+            unresolved: safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON),
+          }),
       snapshotMode: mode === 'snapshot',
     })
   }
@@ -1353,7 +1484,9 @@ export async function previewExport(
       typeId: clue.typeId,
       ...(clue.unresolved === undefined
         ? {}
-        : { unresolved: safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON) }),
+        : {
+            unresolved: safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON),
+          }),
       snapshotMode: mode === 'snapshot',
     }
   })
@@ -1409,7 +1542,9 @@ export async function exportPack(
   // one content entry per clue (extra assets are discovered during the read and
   // checked again before the archive is built), so this is a lower bound that
   // refuses an impossible selection before the first source read.
-  const plannedEntries = mode === 'snapshot' ? selection.clues.length + 1 : 1
+  const plannedEntries = mode === 'snapshot'
+    ? selection.clues.length + 1
+    : 1
   if (plannedEntries > maxEntries) {
     throw new ClueError(
       'invalid-request',
@@ -1433,14 +1568,16 @@ export async function exportPack(
   /** clue id → package key (for pack members). */
   const keyByClueId = new Map<string, string>()
   /** Archive path → payload (assembled into ZIP entries later). */
-  const content = new Map<string, { readonly bytes: Uint8Array; readonly compress: boolean }>()
+  const content = new Map<string, { readonly bytes: Uint8Array, readonly compress: boolean }>()
   /** Bytes captured so far; checked on every capture to bound memory. */
   let capturedBytes = 0
   const progress = params.onProgress ?? (() => undefined)
   const total = selection.clues.length
   const { sources, keyBySourceId } = collectSources(deps, selection.clues)
   // Snapshot fallback needs the catalogue once, not once per clue.
-  const storedSnapshots = mode === 'snapshot' ? await indexStoredSnapshots(deps, workspaceId) : undefined
+  const storedSnapshots = mode === 'snapshot'
+    ? await indexStoredSnapshots(deps, workspaceId)
+    : undefined
   throwIfAborted(params.signal)
   const capture = (path: string, bytes: Uint8Array, compress: boolean): void => {
     capturedBytes += bytes.byteLength
@@ -1463,7 +1600,9 @@ export async function exportPack(
    * local file name; the importer validates it again.
    */
   const attachCapturedSnapshot = (key: string, captured: CapturedSnapshot, itemIssues: CluepackIssue[]): CluepackSnapshot => {
-    if (1 + (captured.assets?.length ?? 0) + (captured.discussion === undefined ? 0 : 1) + content.size + 1 > maxEntries) {
+    if (1 + (captured.assets?.length ?? 0) + (captured.discussion === undefined
+      ? 0
+      : 1) + content.size + 1 > maxEntries) {
       throw new ClueError('invalid-request', SAFE_ENTRY_BUDGET_REASON)
     }
     const base = `content/${key}`
@@ -1476,24 +1615,44 @@ export async function exportPack(
       bytes: asset.bytes.byteLength,
       sha256: sha256Hex(asset.bytes),
     }))
-    let discussionPage = captured.discussion === undefined ? undefined : sharedDiscussion(captured.discussion)
-    let discussionBytes = discussionPage === undefined ? undefined : Buffer.from(JSON.stringify(discussionPage))
+    let discussionPage = captured.discussion === undefined
+      ? undefined
+      : sharedDiscussion(captured.discussion)
+    let discussionBytes = discussionPage === undefined
+      ? undefined
+      : Buffer.from(JSON.stringify(discussionPage))
     const discussionLimit = Math.min(deps.maxDiscussionBytes ?? maxSnapshotBytes, maxSnapshotBytes)
     if (discussionBytes !== undefined && discussionBytes.byteLength > discussionLimit) {
-      discussionPage = { status: 'ok', items: [], fetchedAt: discussionPage!.fetchedAt, complete: false, coverage: 'document',
-        error: { category: 'unsupported', message: 'the discussion exceeds the snapshot capture limit' } }
+      discussionPage = {
+        status: 'ok',
+        items: [],
+        fetchedAt: discussionPage!.fetchedAt,
+        complete: false,
+        coverage: 'document',
+        error: { category: 'unsupported', message: 'the discussion exceeds the snapshot capture limit' },
+      }
       discussionBytes = Buffer.from(JSON.stringify(discussionPage))
-      if (discussionBytes.byteLength > discussionLimit) discussionBytes = undefined
+      if (discussionBytes.byteLength > discussionLimit)
+        discussionBytes = undefined
     }
     if (discussionPage !== undefined && !discussionPage.complete
       && (discussionPage.status !== 'not-captured' || discussionPage.error !== undefined)) {
-      itemIssues.push({ target: 'clue', key, category: discussionPage.error?.category ?? 'unsupported',
-        reason: discussionPage.error?.message ?? 'the discussion was not fully captured' })
+      itemIssues.push({
+        target: 'clue',
+        key,
+        category: discussionPage.error?.category ?? 'unsupported',
+        reason: discussionPage.error?.message ?? 'the discussion was not fully captured',
+      })
     }
-    const discussion = discussionBytes === undefined ? undefined : {
-      path: `${base}.discussion.json`, bytes: discussionBytes.byteLength, sha256: sha256Hex(discussionBytes),
-    }
-    if (discussionBytes !== undefined) capture(discussion!.path, discussionBytes, true)
+    const discussion = discussionBytes === undefined
+      ? undefined
+      : {
+          path: `${base}.discussion.json`,
+          bytes: discussionBytes.byteLength,
+          sha256: sha256Hex(discussionBytes),
+        }
+    if (discussionBytes !== undefined)
+      capture(discussion!.path, discussionBytes, true)
     capture(primaryPath, captured.bytes, captured.extension === 'json')
     for (const [index, asset] of capturedAssets.entries()) {
       capture(`${base}.asset-${index + 1}.bin`, asset.bytes, false)
@@ -1501,8 +1660,12 @@ export async function exportPack(
     return {
       ...captured.descriptor,
       path: primaryPath,
-      ...(discussion === undefined ? {} : { discussion }),
-      ...(assets.length === 0 ? {} : { assets }),
+      ...(discussion === undefined
+        ? {}
+        : { discussion }),
+      ...(assets.length === 0
+        ? {}
+        : { assets }),
     }
   }
   progress({ phase: 'collect', completed: 0, total })
@@ -1526,19 +1689,29 @@ export async function exportPack(
         safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON),
         'stored',
       ))
-    } else {
+    }
+    else {
       try {
         portable = externalPathHintOf(clue, portableRefOf(
           await deps.clues.portable(liveCallOf(workspaceId, clue), {
             caller: 'ui',
-            ...(params.signal === undefined ? {} : { signal: params.signal }),
+            ...(params.signal === undefined
+              ? {}
+              : { signal: params.signal }),
           }),
           SAFE_PORTABLE_REFUSED_REASON,
         ))
-      } catch (error) {
-        if (params.signal?.aborted === true) throwIfAborted(params.signal)
+      }
+      catch (error) {
+        if (params.signal?.aborted === true)
+          throwIfAborted(params.signal)
         const failure = safeFailureOf(error)
-        itemIssues.push({ target: 'clue', key, category: failure.category, reason: failure.reason })
+        itemIssues.push({
+          target: 'clue',
+          key,
+          category: failure.category,
+          reason: failure.reason,
+        })
         portable = externalPathHintOf(clue, { portable: false, reason: failure.reason })
       }
     }
@@ -1559,21 +1732,28 @@ export async function exportPack(
             category: 'source-missing',
             reason: `no snapshot was captured: ${safeStoredReason(clue.unresolved.reason, SAFE_UNRESOLVED_REASON)}`,
           })
-        } else if ('issue' in stored) {
+        }
+        else if ('issue' in stored) {
           itemIssues.push({ ...stored.issue, key })
-        } else {
+        }
+        else {
           snapshot = attachCapturedSnapshot(key, stored, itemIssues)
         }
-      } else {
+      }
+      else {
         let result: ClueReadResult | undefined
-        let readFailure: { category: ClueErrorCategory; reason: string } | undefined
+        let readFailure: { category: ClueErrorCategory, reason: string } | undefined
         try {
           result = await deps.clues.read(liveCallOf(workspaceId, clue), {
             caller: 'ui',
-            ...(params.signal === undefined ? {} : { signal: params.signal }),
+            ...(params.signal === undefined
+              ? {}
+              : { signal: params.signal }),
           })
-        } catch (error) {
-          if (params.signal?.aborted === true) throwIfAborted(params.signal)
+        }
+        catch (error) {
+          if (params.signal?.aborted === true)
+            throwIfAborted(params.signal)
           readFailure = safeFailureOf(error)
         }
         if (readFailure !== undefined) {
@@ -1594,12 +1774,20 @@ export async function exportPack(
               category: readFailure.category,
               reason: `${readFailure.reason}; the archive carries the earlier snapshot fetched at ${stored.descriptor.fetchedAt} instead of fresh content`,
             })
-          } else if (stored !== undefined && 'issue' in stored) {
-            itemIssues.push({ ...stored.issue, key })
-          } else {
-            itemIssues.push({ target: 'clue', key, category: readFailure.category, reason: readFailure.reason })
           }
-        } else if (result !== undefined) {
+          else if (stored !== undefined && 'issue' in stored) {
+            itemIssues.push({ ...stored.issue, key })
+          }
+          else {
+            itemIssues.push({
+              target: 'clue',
+              key,
+              category: readFailure.category,
+              reason: readFailure.reason,
+            })
+          }
+        }
+        else if (result !== undefined) {
           if (result.limited === true) {
             itemIssues.push({
               target: 'clue',
@@ -1607,23 +1795,34 @@ export async function exportPack(
               category: 'unsupported',
               reason: 'content is larger than one read page and was not fully captured',
             })
-          } else {
+          }
+          else {
             throwIfAborted(params.signal)
             const discussion = await captureDiscussion(deps.clues, clue, result, {
               maxDiscussionPages: deps.maxDiscussionPages,
               maxDiscussionItems: deps.maxDiscussionItems,
               maxDiscussionBytes: Math.min(deps.maxDiscussionBytes ?? maxSnapshotBytes, maxSnapshotBytes),
             }, params.signal)
-            const discussionBytes = discussion === undefined ? 0 : Buffer.byteLength(JSON.stringify(discussion))
+            const discussionBytes = discussion === undefined
+              ? 0
+              : Buffer.byteLength(JSON.stringify(discussion))
             const bodyBudget = {
-              entries: budget.entries - (discussion === undefined ? 0 : 1),
+              entries: budget.entries - (discussion === undefined
+                ? 0
+                : 1),
               bytes: budget.bytes - discussionBytes,
             }
             const captured = await captureSnapshot(deps, clue, result, maxSnapshotBytes, bodyBudget, params.signal)
             if ('issue' in captured) {
               itemIssues.push({ ...captured.issue, key })
-            } else {
-              snapshot = attachCapturedSnapshot(key, { ...captured, ...(discussion === undefined ? {} : { discussion }) }, itemIssues)
+            }
+            else {
+              snapshot = attachCapturedSnapshot(key, {
+                ...captured,
+                ...(discussion === undefined
+                  ? {}
+                  : { discussion }),
+              }, itemIssues)
             }
           }
         }
@@ -1636,7 +1835,9 @@ export async function exportPack(
       typeId: clue.typeId,
       title: clue.title,
       portable,
-      ...(snapshot === undefined ? {} : { snapshot }),
+      ...(snapshot === undefined
+        ? {}
+        : { snapshot }),
     }
     clues.push(record)
     progress({
@@ -1644,8 +1845,12 @@ export async function exportPack(
       completed: index + 1,
       total,
       key,
-      status: itemIssues.length === 0 ? 'ok' : 'issue',
-      ...(itemIssues[0] === undefined ? {} : { reason: itemIssues[0].reason }),
+      status: itemIssues.length === 0
+        ? 'ok'
+        : 'issue',
+      ...(itemIssues[0] === undefined
+        ? {}
+        : { reason: itemIssues[0].reason }),
     })
   }
 

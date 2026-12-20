@@ -24,7 +24,7 @@ export function isAbsolutePath(path: string): boolean {
   // A `~`-relative path (`~`, `~/...`, `~\...`) names the user's home, not a
   // session-relative path (#713): never join it onto the cwd client-side.
   return path === '~' || path.startsWith('~/') || path.startsWith('~\\')
-    || path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) || /^[\\/]{2}[^\\/]/.test(path)
+    || path.startsWith('/') || /^[A-Z]:[\\/]/i.test(path) || /^[\\/]{2}[^\\/]/.test(path)
 }
 
 /**
@@ -44,8 +44,10 @@ export function relativeTo(cwd: string, path: string): string {
   const norm = (value: string): string => value.replace(/\\/g, '/')
   const nBase = norm(base)
   const nPath = norm(path)
-  if (nPath === nBase) return '.'
-  if (nPath.toLowerCase().startsWith(`${nBase.toLowerCase()}/`)) return nPath.slice(nBase.length + 1)
+  if (nPath === nBase)
+    return '.'
+  if (nPath.toLowerCase().startsWith(`${nBase.toLowerCase()}/`))
+    return nPath.slice(nBase.length + 1)
   return path
 }
 
@@ -57,17 +59,25 @@ export function relativeTo(cwd: string, path: string): string {
  * case-insensitive; POSIX paths retain their case-sensitive distinction.
  */
 export function workspaceRelativePath(root: string | undefined, path: string): string | undefined {
-  if (root === undefined || !isAbsolutePath(root) || !isAbsolutePath(path)) return undefined
+  if (root === undefined || !isAbsolutePath(root) || !isAbsolutePath(path))
+    return undefined
   const norm = (value: string): string => value.replace(/\\/g, '/').replace(/\/+$/, '')
   const base = norm(root)
   const target = norm(path)
-  if ([base, target].some(value => value.split('/').some(part => part === '.' || part === '..'))) return undefined
-  const windows = /^[A-Za-z]:\//.test(root.replace(/\\/g, '/')) || /^[\\/]{2}/.test(root)
-  const compare = (value: string): string => windows ? value.toLowerCase() : value
-  if (compare(target) === compare(base)) return '.'
-  if (!compare(target).startsWith(`${compare(base)}/`)) return undefined
+  if ([base, target].some(value => value.split('/').some(part => part === '.' || part === '..')))
+    return undefined
+  const windows = /^[A-Z]:\//i.test(root.replace(/\\/g, '/')) || /^[\\/]{2}/.test(root)
+  const compare = (value: string): string => windows
+    ? value.toLowerCase()
+    : value
+  if (compare(target) === compare(base))
+    return '.'
+  if (!compare(target).startsWith(`${compare(base)}/`))
+    return undefined
   const relative = target.slice(base.length + 1)
-  return relative === '' || isAbsolutePath(relative) ? undefined : relative
+  return relative === '' || isAbsolutePath(relative)
+    ? undefined
+    : relative
 }
 
 /**
@@ -93,7 +103,9 @@ export function isWithinWorkspace(base: string, target: string): boolean {
  */
 export function baseName(path: string): string {
   const at = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))
-  return at === -1 ? path : path.slice(at + 1)
+  return at === -1
+    ? path
+    : path.slice(at + 1)
 }
 
 /**
@@ -104,9 +116,12 @@ export function baseName(path: string): string {
  */
 export function extOf(path: string): string {
   const at = path.lastIndexOf('.')
-  if (at === -1) return ''
+  if (at === -1)
+    return ''
   const base = path.slice(at + 1).toLowerCase()
-  return base.includes('/') || base.includes('\\') ? '' : base
+  return base.includes('/') || base.includes('\\')
+    ? ''
+    : base
 }
 
 /**
@@ -115,10 +130,14 @@ export function extOf(path: string): string {
  * roots, drive letters and UNC shares must not be joined onto the cwd.
  */
 export function resolveSidebarPath(cwd: string | undefined, path: string): string {
-  if (isAbsolutePath(path)) return path
+  if (isAbsolutePath(path))
+    return path
   const base = cwd ?? ''
-  if (base === '') return path
-  const separator = base.includes('\\') ? '\\' : '/'
+  if (base === '')
+    return path
+  const separator = base.includes('\\')
+    ? '\\'
+    : '/'
   return `${base.replace(/[\\/]+$/, '')}${separator}${path}`
 }
 
@@ -138,8 +157,10 @@ export function resolveSidebarPath(cwd: string | undefined, path: string): strin
  */
 export function resolveNativeSidebarPath(cwd: string | undefined, path: string): string {
   const resolved = resolveSidebarPath(cwd, path)
-  if (cwd === undefined || !cwd.includes('\\')) return resolved
+  if (cwd === undefined || !cwd.includes('\\'))
+    return resolved
   const normalized = resolved.replace(/\//g, '\\')
-  if (/^[A-Za-z]:\\$/.test(normalized)) return normalized
+  if (/^[A-Z]:\\$/i.test(normalized))
+    return normalized
   return normalized.replace(/\\+$/, '')
 }

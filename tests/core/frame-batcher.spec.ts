@@ -11,7 +11,9 @@ let frames: Map<number, () => void>
 let nextId: number
 
 function stepFrame(): void {
-  const callbacks = [...frames.values()]
+  const callbacks = [
+    ...frames.values(),
+  ]
   frames.clear()
   for (const callback of callbacks) callback()
 }

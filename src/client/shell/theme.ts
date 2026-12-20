@@ -9,7 +9,8 @@
  * scheme they happened to be created under.
  */
 
-/** Whether the app shell resolved to the dark scheme.
+/**
+ * Whether the app shell resolved to the dark scheme.
  *
  * The presenter sets `html { color-scheme }` together with the body palette
  * attribute, so a set color-scheme means the decision is authoritative (an
@@ -18,32 +19,39 @@
  * query as the best guess.
  */
 export function isDarkScheme(): boolean {
-  if (typeof document === 'undefined') return true
+  if (typeof document === 'undefined')
+    return true
   const decided = document.documentElement.style.colorScheme !== ''
-  if (decided) return document.body.hasAttribute('data-ds-dark-theme')
+  if (decided)
+    return document.body.hasAttribute('data-ds-dark-theme')
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
 }
 
 /** One token's computed value on <body> ('' while the theme has not applied). */
 export function tokenValue(name: string): string {
-  if (typeof document === 'undefined') return ''
+  if (typeof document === 'undefined')
+    return ''
   return getComputedStyle(document.body).getPropertyValue(name).trim()
 }
 
-/** Minimal alpha for a token color to count as effectively opaque. Skin
+/**
+ * Minimal alpha for a token color to count as effectively opaque. Skin
  *  systems turn `--dsw-alias-bg-base` translucent for glass panels (the
  *  dsh-web-ui skins use rgba 0.16–0.7; `transparent` is 0); below this
  *  floor a text surface (terminal, editor) would render over the skin's
  *  backdrop art, so callers fall back to an opaque color. Values at or
  *  above the floor (e.g. a skin's scoped 0.96 porcelain) pass through —
- *  the skin still controls the surface. */
+ *  the skin still controls the surface.
+ */
 const OPAQUE_ALPHA_MIN = 0.9
 
-/** The alpha channel of a computed CSS color, or null when the format is
+/**
+ * The alpha channel of a computed CSS color, or null when the format is
  *  not parseable (named colors, `color()`… — treated as opaque). Handles
  *  the shapes getComputedStyle actually returns: the rgb()/rgba() and
  *  hsl()/hsla() function forms (comma or space syntax, with or without the
- *  `/ alpha` slot) and the #rgb/#rgba/#rrggbb/#rrggbbaa hex family. */
+ *  `/ alpha` slot) and the #rgb/#rgba/#rrggbb/#rrggbbaa hex family.
+ */
 export function colorAlpha(color: string): number | null {
   const s = color.trim()
   // #rgb / #rgba / #rrggbb / #rrggbbaa
@@ -51,20 +59,27 @@ export function colorAlpha(color: string): number | null {
   if (hex !== null) {
     const digits = hex[1]!
     if (digits.length === 3 || digits.length === 4) {
-      const a = digits.length === 4 ? digits[3]! : 'f'
-      return parseInt(a + a, 16) / 255
+      const a = digits.length === 4
+        ? digits[3]!
+        : 'f'
+      return Number.parseInt(a + a, 16) / 255
     }
-    const alphaHex = digits.length === 8 ? digits.slice(6) : 'ff'
-    return parseInt(alphaHex, 16) / 255
+    const alphaHex = digits.length === 8
+      ? digits.slice(6)
+      : 'ff'
+    return Number.parseInt(alphaHex, 16) / 255
   }
   // rgb(r g b) / rgb(r g b / a) / rgba(r, g, b, a) — the trailing slot is alpha.
   const fn = /^(rgba?|hsla?)\(([^)]+)\)$/i.exec(s)
   if (fn !== null) {
     const parts = fn[2]!.split(/[,\s/]+/).filter(Boolean)
     const alphaPart = parts[3]
-    if (alphaPart === undefined) return 1
+    if (alphaPart === undefined)
+      return 1
     const alpha = Number.parseFloat(alphaPart)
-    return Number.isFinite(alpha) ? alpha : 1
+    return Number.isFinite(alpha)
+      ? alpha
+      : 1
   }
   return null
 }
@@ -90,7 +105,8 @@ export function effectiveTokenValue(name: string): string {
       return ''
     default: {
       const alpha = colorAlpha(raw)
-      if (alpha !== null && alpha < OPAQUE_ALPHA_MIN) return ''
+      if (alpha !== null && alpha < OPAQUE_ALPHA_MIN)
+        return ''
       return raw
     }
   }
@@ -103,8 +119,12 @@ export function effectiveTokenValue(name: string): string {
  * @returns the disposer.
  */
 export function subscribeColorScheme(callback: () => void): () => void {
-  if (typeof document === 'undefined') return () => {}
+  if (typeof document === 'undefined')
+    return () => {}
   const observer = new MutationObserver(() => { callback() })
-  observer.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ['data-ds-dark-theme'],
+  })
   return () => { observer.disconnect() }
 }

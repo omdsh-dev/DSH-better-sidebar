@@ -46,7 +46,8 @@ export interface WindowedRangeOptions {
 export function windowedRange(options: WindowedRangeOptions): WindowedRange {
   const { count, rowHeight, scrollTop, viewportHeight } = options
   const overscan = Math.max(0, options.overscan ?? 8)
-  if (count <= 0 || rowHeight <= 0) return { start: 0, end: 0, top: 0, bottom: 0 }
+  if (count <= 0 || rowHeight <= 0)
+    return { start: 0, end: 0, top: 0, bottom: 0 }
   // A container that is not measured yet still mounts one row plus the
   // overscan band, so the first paint is not empty and the height feedback
   // loop (measure → render) has content to measure.

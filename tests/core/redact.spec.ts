@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSensitivePath, redactContentText, redactText, REDACTED } from '../../src/client/shell/redact.ts'
+import { isSensitivePath, redactContentText, REDACTED, redactText } from '../../src/client/shell/redact.ts'
 
 describe('isSensitivePath', () => {
   it('marks credential-shaped filenames', () => {
@@ -32,13 +32,13 @@ describe('redactContentText', () => {
   it('masks yaml secret assignments keeping the key name', () => {
     const out = redactContentText('name: demo\napi_key: sk-1234567890abcdef\nport: 8080')
     expect(out).toContain('name: demo')
-    expect(out).toContain('api_key: ' + REDACTED)
+    expect(out).toContain(`api_key: ${REDACTED}`)
     expect(out).toContain('port: 8080')
     expect(out).not.toContain('sk-1234567890abcdef')
   })
   it('masks quoted json fields and equals-style env lines', () => {
-    expect(redactContentText('"password": "hunter2"')).toBe('"password": ' + REDACTED)
-    expect(redactContentText('API_TOKEN=abcdef1234567890')).toBe('API_TOKEN=' + REDACTED)
+    expect(redactContentText('"password": "hunter2"')).toBe(`"password": ${REDACTED}`)
+    expect(redactContentText('API_TOKEN=abcdef1234567890')).toBe(`API_TOKEN=${REDACTED}`)
   })
   it('masks bare credential tokens in free text', () => {
     const out = redactContentText('see sk-abcdefghijklmnop123456 and AKIAIOSFODNN7EXAMPLE')
@@ -55,21 +55,21 @@ describe('redactContentText', () => {
     expect(redactContentText(code)).toBe(code)
   })
   it('leaves generic bare-word assignments alone (key/auth/token/pass label ordinary content too)', () => {
-    expect(redactContentText("key: 'ArrowUp'")).toBe("key: 'ArrowUp'")
+    expect(redactContentText('key: \'ArrowUp\'')).toBe('key: \'ArrowUp\'')
     expect(redactContentText('--key: red')).toBe('--key: red')
     expect(redactContentText('token: a lexical unit')).toBe('token: a lexical unit')
     expect(redactContentText('auth: none')).toBe('auth: none')
   })
   it('still masks qualified secret field names', () => {
-    expect(redactContentText('access_token: ghp_abcdefghijklmnopqrst')).toBe('access_token: ' + REDACTED)
-    expect(redactContentText('client_secret: shhh-1234567890')).toBe('client_secret: ' + REDACTED)
+    expect(redactContentText('access_token: ghp_abcdefghijklmnopqrst')).toBe(`access_token: ${REDACTED}`)
+    expect(redactContentText('client_secret: shhh-1234567890')).toBe(`client_secret: ${REDACTED}`)
   })
 })
 
 describe('redactText', () => {
   it('masks a whole sensitive file line-wise', () => {
     const out = redactText('/app/.env', 'USER=me\nTOKEN=abc\n\n# comment')
-    expect(out.text).toBe(REDACTED + '\n' + REDACTED + '\n\n' + REDACTED)
+    expect(out.text).toBe(`${REDACTED}\n${REDACTED}\n\n${REDACTED}`)
     expect(out.hit).toBe(true)
   })
   it('reports hit=false for clean ordinary content', () => {

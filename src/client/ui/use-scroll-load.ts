@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 /**
  * `useScrollLoad`: fetch the next page when the end sentinel approaches.
  *
@@ -18,7 +19,7 @@
  * new page (or a filter reset) bumps it so the observer is recreated and the
  * sentinel is evaluated again.
  */
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef } from 'react'
 
 /** Props of {@link useScrollLoad}. */
 export interface ScrollLoadOptions {
@@ -54,14 +55,17 @@ export function useScrollLoad(options: ScrollLoadOptions): void {
   loadRef.current = options.onLoad
 
   useEffect(() => {
-    if (!enabled || !hasMore) return
+    if (!enabled || !hasMore)
+      return
     const scroll = scrollRef.current
     const sentinel = sentinelRef.current
-    if (scroll === null || sentinel === null) return
+    if (scroll === null || sentinel === null)
+      return
 
     let disposed = false
     const maybeLoad = (): void => {
-      if (disposed || loading) return
+      if (disposed || loading)
+        return
       loadRef.current()
     }
     const withinPreload = (): boolean => {
@@ -73,7 +77,8 @@ export function useScrollLoad(options: ScrollLoadOptions): void {
     let observer: IntersectionObserver | undefined
     if (typeof IntersectionObserver === 'function') {
       observer = new IntersectionObserver((entries) => {
-        if (entries.some(entry => entry.isIntersecting)) maybeLoad()
+        if (entries.some(entry => entry.isIntersecting))
+          maybeLoad()
       }, { root: scroll, rootMargin: ROOT_MARGIN })
       observer.observe(sentinel)
     }
@@ -81,18 +86,21 @@ export function useScrollLoad(options: ScrollLoadOptions): void {
     // Fallback for environments without IntersectionObserver, and a cheap
     // re-check for hosts whose observer batches coalesce a fast scroll.
     const onScroll = (): void => {
-      if (withinPreload()) maybeLoad()
+      if (withinPreload())
+        maybeLoad()
     }
     scroll.addEventListener('scroll', onScroll, { passive: true })
 
     // Short-list fill: only once the box has been laid out. A hidden tab body
     // has no height, so it must never spend a request it cannot show.
-    if (scroll.clientHeight > 0 && withinPreload()) maybeLoad()
+    if (scroll.clientHeight > 0 && withinPreload())
+      maybeLoad()
     // One post-layout re-check covers the frame in which the box measured 0
     // (a section just expanded) and density changes that move the sentinel
     // into view without a scroll event.
     const frame = requestAnimationFrame(() => {
-      if (scroll.clientHeight > 0 && withinPreload()) maybeLoad()
+      if (scroll.clientHeight > 0 && withinPreload())
+        maybeLoad()
     })
 
     return () => {
@@ -103,5 +111,12 @@ export function useScrollLoad(options: ScrollLoadOptions): void {
     }
     // `loading` is intentional: flipping it re-creates the effect, which both
     // silences callbacks during the request and re-arms them after it clears.
-  }, [enabled, hasMore, loading, version, scrollRef, sentinelRef])
+  }, [
+    enabled,
+    hasMore,
+    loading,
+    version,
+    scrollRef,
+    sentinelRef,
+  ])
 }

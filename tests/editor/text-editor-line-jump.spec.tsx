@@ -1,3 +1,15 @@
+import type { TransactionSpec } from '@codemirror/state'
+import type { Root } from 'react-dom/client'
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { EditorView } from '@codemirror/view'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { setupReactAct } from '../test-utils.ts'
 /**
  * Landing on the line a file reference named (#826 second half).
  *
@@ -15,71 +27,67 @@
  */
 // @vitest-environment jsdom
 import '../browser-globals.ts'
-import { act } from 'react-dom/test-utils'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EditorView } from '@codemirror/view'
-import type { TransactionSpec } from '@codemirror/state'
-import type { Context } from '../../src/shared/context-types.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
-import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
 const CTX = {} as Context
 
-/** Four lines plus the empty one the trailing newline opens; the from-offset
- *  of line N is 4 × (N − 1), and the LAST line starts at 16. */
+/**
+ * Four lines plus the empty one the trailing newline opens; the from-offset
+ *  of line N is 4 × (N − 1), and the LAST line starts at 16.
+ */
 const CONTENT = 'aaa\nbbb\nccc\nddd\n'
 
-const base = (overrides: Partial<FileViewerProps> = {}): FileViewerProps => ({
-  ctx: CTX,
-  store: createSidebarStore(),
-  scope: { sessionId: 's1', cwd: '/workspace' },
-  path: '/workspace/a.ts',
-  title: 'a.ts',
-  viewerId: 'code',
-  content: CONTENT,
-  toolbar: 'host',
-  ...overrides,
-})
+function base(overrides: Partial<FileViewerProps> = {}): FileViewerProps {
+  return {
+    ctx: CTX,
+    store: createSidebarStore(),
+    scope: { sessionId: 's1', cwd: '/workspace' },
+    path: '/workspace/a.ts',
+    title: 'a.ts',
+    viewerId: 'code',
+    content: CONTENT,
+    toolbar: 'host',
+    ...overrides,
+  }
+}
 
-describe('TextEditor lands on a referenced line', () => {
+describe('textEditor lands on a referenced line', () => {
   let root: Root | undefined
-let container: HTMLDivElement | undefined
-const anchors: number[] = []
+  let container: HTMLDivElement | undefined
+  const anchors: number[] = []
 
-const originalDispatch = EditorView.prototype.dispatch
-const originalFocus = EditorView.prototype.focus
-/** Whether the landing showed the caret (CodeMirror draws it only when the
- *  editor has focus, so an unfocused jump reads as "opened somewhere"). */
-const focus = vi.fn()
+  const originalDispatch = EditorView.prototype.dispatch
+  const originalFocus = EditorView.prototype.focus
+  /**
+   * Whether the landing showed the caret (CodeMirror draws it only when the
+   *  editor has focus, so an unfocused jump reads as "opened somewhere").
+   */
+  const focus = vi.fn()
 
-beforeEach(() => {
-  anchors.length = 0
-  focus.mockClear()
-  vi.spyOn(EditorView.prototype, 'focus').mockImplementation(function (this: EditorView) {
-    focus()
-    return originalFocus.call(this)
+  beforeEach(() => {
+    anchors.length = 0
+    focus.mockClear()
+    vi.spyOn(EditorView.prototype, 'focus').mockImplementation(function (this: EditorView) {
+      focus()
+      return originalFocus.call(this)
+    })
+    // Record the selections the component dispatches, and let the real dispatch
+    // run: the reveal reads the document back out of the view right after
+    // writing to it.
+    vi.spyOn(EditorView.prototype, 'dispatch').mockImplementation(function (
+      this: EditorView,
+      transaction: TransactionSpec,
+    ) {
+      const spec = transaction as { selection?: { anchor?: number } }
+      if (spec?.selection?.anchor !== undefined)
+        anchors.push(spec.selection.anchor)
+      return originalDispatch.call(this, transaction)
+    })
   })
-  // Record the selections the component dispatches, and let the real dispatch
-  // run: the reveal reads the document back out of the view right after
-  // writing to it.
-  vi.spyOn(EditorView.prototype, 'dispatch').mockImplementation(function (
-    this: EditorView,
-    transaction: TransactionSpec,
-  ) {
-    const spec = transaction as { selection?: { anchor?: number } }
-    if (spec?.selection?.anchor !== undefined) anchors.push(spec.selection.anchor)
-    return originalDispatch.call(this, transaction)
-  })
-})
 
-const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
-  container = document.createElement('div')
+  const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
+    container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
     act(() => { root!.render(createElement(TextEditor, base(overrides))) })
@@ -142,7 +150,12 @@ const render = (overrides: Partial<FileViewerProps> = {}): HTMLDivElement => {
     // tests/editor-line-nav-mode.spec.tsx). Reporting on the forced flip would
     // spend it before the line ever landed.
     const consumed = vi.fn()
-    render({ viewerId: 'markdown', path: '/workspace/readme.md', line: 2, onLineConsumed: consumed })
+    render({
+      viewerId: 'markdown',
+      path: '/workspace/readme.md',
+      line: 2,
+      onLineConsumed: consumed,
+    })
     expect(consumed).toHaveBeenCalledTimes(1)
   })
 

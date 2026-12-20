@@ -2,7 +2,7 @@
  * Shared "Side card" preference vocabulary (types + constants), consumed by
  * BOTH halves: the host registers the schemastery schema over these values
  * (config.ts) and the client reads/writes them through the settings RPC
- * (client/prefs.ts, client/SideCardSection.tsx). Kept free of schemastery so
+ * (client/prefs.ts, client/side-card-section.tsx). Kept free of schemastery so
  * the browser bundle never pulls the schema runtime in.
  */
 
@@ -22,6 +22,16 @@ export interface SidebarPrefs {
    * conversation (any new job id, not just the first one).
    */
   autoOpenJobs: boolean
+  /**
+   * Whether a column that the background auto-activation expanded is handed
+   * back once the conversation's own activity has settled: after its live
+   * jobs and running direct subagents are gone and stay gone for
+   * `AUTO_COLLAPSE_IDLE_MS`, that column is collapsed again (its tab stays
+   * open). Only the column the plugin itself opened is owned — one the reader
+   * had already expanded is never touched, and neither is the narrow-viewport
+   * park.
+   */
+  autoCollapseAfterIdle: boolean
   /**
    * The Tasks page's default presentation: the workflow graph canvas or the
    * classic indentation tree (the in-page toggle still flips it ad hoc).
@@ -220,7 +230,9 @@ export const CLUE_WINDOW_SURFACE_DEFAULT: ClueWindowSurface = 'sidebar'
 
 /** Normalize a stored clue window surface preference. */
 export function parseClueWindowSurface(value: unknown): ClueWindowSurface {
-  return value === 'floating' ? 'floating' : CLUE_WINDOW_SURFACE_DEFAULT
+  return value === 'floating'
+    ? 'floating'
+    : CLUE_WINDOW_SURFACE_DEFAULT
 }
 
 // ── Timeline official-tab takeover preferences ──────────────────────────────
@@ -243,7 +255,8 @@ export function parseTimelineTakeover(value: unknown): boolean {
 
 /** Normalize a stored Timeline fold level (defaults to highest-level `'stage'`). */
 export function parseTimelineFoldLevel(value: unknown): TimelineFoldLevel {
-  if (value === 'stage' || value === 'leaf' || value === 'none') return value
+  if (value === 'stage' || value === 'leaf' || value === 'none')
+    return value
   return TIMELINE_FOLD_LEVEL_DEFAULT
 }
 
@@ -254,6 +267,7 @@ export const EXPLORER_EXCLUDE_DEFAULTS: readonly string[] = ['.DS_Store', 'Thumb
 export const SIDEBAR_PREFS_DEFAULTS: SidebarPrefs = {
   autoOpenSubagent: true,
   autoOpenJobs: true,
+  autoCollapseAfterIdle: false,
   tasksViewMode: 'graph',
   tasksAutoFoldSettled: true,
   tasksAutoFoldBranches: true,

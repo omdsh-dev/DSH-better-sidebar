@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { UploadItem } from '../../src/client/explorer/upload.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree drag-drop surface: an OS file drag over the tree shows the
  * portaled drop zone (document.body, above DSH's z-1000 page mask) with the
@@ -9,16 +14,13 @@
  * drag state.
  */
 // @vitest-environment jsdom
-import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
-import { TAB_DRAG_TYPE } from '../../src/client/shell/TabBar.tsx'
-import type { UploadItem } from '../../src/client/explorer/upload.ts'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
+import { TAB_DRAG_TYPE } from '../../src/client/shell/tab-bar.tsx'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so hint assertions are
@@ -30,10 +32,14 @@ beforeAll(() => {
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'src', path: '/tmp/src', isDir: true },
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'src', path: '/tmp/src', isDir: true },
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+        ],
+        truncated: false,
+      })),
     }),
     // The tree reads the shared git-status store; a non-repo answer keeps
     // every row plain (this spec is about the drop surface).
@@ -45,7 +51,7 @@ vi.mock('../../src/client/shell/api.ts', () => ({
 interface Harness {
   container: HTMLDivElement
   body: HTMLElement
-  uploads: { dir: string; items: UploadItem[] }[]
+  uploads: { dir: string, items: UploadItem[] }[]
   unmount: () => void
 }
 
@@ -54,7 +60,7 @@ async function mountTree(busy = false): Promise<Harness> {
   const container = document.createElement('div')
   document.body.append(container)
   const root: Root = createRoot(container)
-  const uploads: { dir: string; items: UploadItem[] }[] = []
+  const uploads: { dir: string, items: UploadItem[] }[] = []
   await act(async () => {
     root.render(createElement(FileTree, {
       sessionId: 's1',
@@ -85,7 +91,9 @@ function dragEvent(type: string, dataTypes: string[] = ['Files']): Event {
     value: {
       types: dataTypes,
       items: [],
-      files: [new File(['x'], 'dropped.txt')],
+      files: [
+        new File(['x'], 'dropped.txt'),
+      ],
       dropEffect: '',
     },
   })
@@ -103,13 +111,16 @@ const dropZone = (): HTMLElement | null => document.body.querySelector<HTMLEleme
 
 /** The row whose label text matches (rows are role="button" divs). */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
-describe('FileTree drag-drop surface', () => {
+describe('fileTree drag-drop surface', () => {
   let harness: Harness
   beforeEach(async () => {
     harness = await mountTree()

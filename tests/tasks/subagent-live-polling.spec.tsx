@@ -1,3 +1,6 @@
+import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
+import { createElement, Profiler } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Component-level regression for the Subagent page live preview polling:
  * one shared `subagents.live` request per refresh, never a per-child
@@ -6,11 +9,8 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Profiler, createElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { SubagentView } from '../../src/client/tasks/subagent-view.tsx'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { SubagentView } from '../../src/client/tasks/SubagentView.tsx'
-import type { Context, SidebarSessionList } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 
@@ -20,7 +20,9 @@ setupReactAct()
  * memoized on its result), so "the model was not recomputed" is exactly "the
  * polled objects kept their identity".
  */
-const { modelSpy } = vi.hoisted(() => ({ modelSpy: vi.fn() }))
+const { modelSpy } = vi.hoisted(() => ({
+  modelSpy: vi.fn(),
+}))
 
 vi.mock('../../src/client/tasks/tasks-model.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/tasks/tasks-model.ts')>()
@@ -52,8 +54,10 @@ function makeStore(initial: SidebarSessionList) {
 
 type Store = ReturnType<typeof makeStore>
 
-/** The client context face SubagentView touches; history is spied for the
- *  regression assertion (the new page must never call it). */
+/**
+ * The client context face SubagentView touches; history is spied for the
+ *  regression assertion (the new page must never call it).
+ */
 function makeCtx(store: Store, historySpy: ReturnType<typeof vi.fn>): Context {
   return {
     sessions: {
@@ -74,7 +78,11 @@ function makeCtx(store: Store, historySpy: ReturnType<typeof vi.fn>): Context {
 }
 
 function jsonResponse(value: unknown): Response {
-  return { ok: true, status: 200, json: async () => value } as unknown as Response
+  return {
+    ok: true,
+    status: 200,
+    json: async () => value,
+  } as unknown as Response
 }
 
 /** One `subagentCatalog` projection row (DSH 0.1.7 shape). */
@@ -82,13 +90,24 @@ function entry(
   id: string,
   mode: 'one-shot' | 'continuable' | 'unknown',
   label?: string,
-): { id: string; createdAt: number; mode: 'one-shot' | 'continuable' | 'unknown'; label?: string } {
-  return { id, createdAt: 1_000, mode, ...(label === undefined ? {} : { label }) }
+): { id: string, createdAt: number, mode: 'one-shot' | 'continuable' | 'unknown', label?: string } {
+  return {
+    id,
+    createdAt: 1_000,
+    mode,
+    ...(label === undefined
+      ? {}
+      : { label }),
+  }
 }
 
 /** One session's loaded projection snapshot. */
 function ready(entries: ReturnType<typeof entry>[]) {
-  return { values: { subagentCatalog: entries }, state: 'ready' as const, error: null }
+  return {
+    values: { subagentCatalog: entries },
+    state: 'ready' as const,
+    error: null,
+  }
 }
 
 /**
@@ -100,11 +119,26 @@ function runningSnapshot(): SidebarSessionList {
   return {
     byId: {
       root: { id: 'root', displayTitle: '主会话' },
-      a: { id: 'a', displayTitle: 'A', origin: 'subagent', parentId: 'root', running: true },
-      b: { id: 'b', displayTitle: 'B', origin: 'subagent', parentId: 'root', running: true },
+      a: {
+        id: 'a',
+        displayTitle: 'A',
+        origin: 'subagent',
+        parentId: 'root',
+        running: true,
+      },
+      b: {
+        id: 'b',
+        displayTitle: 'B',
+        origin: 'subagent',
+        parentId: 'root',
+        running: true,
+      },
     },
     projectionsBySession: {
-      root: ready([entry('a', 'one-shot', 'A'), entry('b', 'one-shot', 'B')]),
+      root: ready([
+        entry('a', 'one-shot', 'A'),
+        entry('b', 'one-shot', 'B'),
+      ]),
       a: ready([]),
       b: ready([]),
     },
@@ -116,13 +150,36 @@ function reRootedSnapshot(): SidebarSessionList {
   return {
     byId: {
       grand: { id: 'grand', displayTitle: '主会话' },
-      root: { id: 'root', displayTitle: 'R', origin: 'subagent', parentId: 'grand', running: true },
-      a: { id: 'a', displayTitle: 'A', origin: 'subagent', parentId: 'root', running: true },
-      b: { id: 'b', displayTitle: 'B', origin: 'subagent', parentId: 'root', running: true },
+      root: {
+        id: 'root',
+        displayTitle: 'R',
+        origin: 'subagent',
+        parentId: 'grand',
+        running: true,
+      },
+      a: {
+        id: 'a',
+        displayTitle: 'A',
+        origin: 'subagent',
+        parentId: 'root',
+        running: true,
+      },
+      b: {
+        id: 'b',
+        displayTitle: 'B',
+        origin: 'subagent',
+        parentId: 'root',
+        running: true,
+      },
     },
     projectionsBySession: {
-      grand: ready([entry('root', 'continuable', 'R')]),
-      root: ready([entry('a', 'one-shot', 'A'), entry('b', 'one-shot', 'B')]),
+      grand: ready([
+        entry('root', 'continuable', 'R'),
+      ]),
+      root: ready([
+        entry('a', 'one-shot', 'A'),
+        entry('b', 'one-shot', 'B'),
+      ]),
       a: ready([]),
       b: ready([]),
     },
@@ -139,7 +196,7 @@ afterEach(() => {
   for (const el of document.querySelectorAll('body > div')) el.remove()
 })
 
-describe('SubagentView live polling', () => {
+describe('subagentView live polling', () => {
   it('sends one subagents.live per poll and never calls per-child history', async () => {
     vi.useFakeTimers()
     const historySpy = vi.fn()
@@ -153,7 +210,15 @@ describe('SubagentView live polling', () => {
           ok: true,
           value: {
             live: {
-              a: { running: true, summary: { counts: [{ kind: 'read', count: 1 }], runningDetail: '' } },
+              a: {
+                running: true,
+                summary: {
+                  counts: [
+                    { kind: 'read', count: 1 },
+                  ],
+                  runningDetail: '',
+                },
+              },
               b: { running: true },
             },
           },
@@ -164,7 +229,11 @@ describe('SubagentView live polling', () => {
 
     const store = makeStore(runningSnapshot())
     const { container, unmount } = renderRoot(
-      createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store, historySpy) }),
+      createElement(SubagentView, {
+        sessionId: 'root',
+        active: true,
+        ctx: makeCtx(store, historySpy),
+      }),
     )
     // Initial load plus the first scheduled tick.
     await act(async () => { await Promise.resolve() })
@@ -199,7 +268,11 @@ describe('SubagentView live polling', () => {
 
     const store = makeStore(runningSnapshot())
     const { unmount } = renderRoot(
-      createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store, historySpy) }),
+      createElement(SubagentView, {
+        sessionId: 'root',
+        active: true,
+        ctx: makeCtx(store, historySpy),
+      }),
     )
     await act(async () => { await Promise.resolve() })
     expect(liveCalls).toEqual(['root'])
@@ -211,7 +284,15 @@ describe('SubagentView live polling', () => {
 
     // Settle the first request; only then does the next 3s tick fire.
     await act(async () => {
-      resolveFirst?.(jsonResponse({ ok: true, value: { live: { a: { running: true }, b: { running: true } } } }))
+      resolveFirst?.(jsonResponse({
+        ok: true,
+        value: {
+          live: {
+            a: { running: true },
+            b: { running: true },
+          },
+        },
+      }))
       await Promise.resolve()
     })
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
@@ -237,20 +318,35 @@ describe('SubagentView live polling', () => {
 
     const store = makeStore(runningSnapshot())
     const { rerender, unmount } = renderRoot(
-      createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store, historySpy) }),
+      createElement(SubagentView, {
+        sessionId: 'root',
+        active: true,
+        ctx: makeCtx(store, historySpy),
+      }),
     )
     await act(async () => { await Promise.resolve() })
     expect(liveCalls).toEqual(['root'])
 
     // Hide the page: the effect cleanup aborts the in-flight request and no
     // timer may fire afterwards.
-    rerender(createElement(SubagentView, { sessionId: 'root', active: false, ctx: makeCtx(store, historySpy) }))
+    rerender(createElement(SubagentView, {
+      sessionId: 'root',
+      active: false,
+      ctx: makeCtx(store, historySpy),
+    }))
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
     expect(liveCalls).toEqual(['root'])
 
     // Settling the stale response must neither render nor schedule a poll.
     await act(async () => {
-      resolveFirst?.(jsonResponse({ ok: true, value: { live: { a: { running: true, text: 'stale' } } } }))
+      resolveFirst?.(jsonResponse({
+        ok: true,
+        value: {
+          live: {
+            a: { running: true, text: 'stale' },
+          },
+        },
+      }))
       await Promise.resolve()
     })
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
@@ -271,16 +367,33 @@ describe('SubagentView live polling', () => {
         // `text` is the child's newest assistant line, which the card shows in
         // its detail POPOVER; the bar shows the merged activity summary.
         const live = body.rootSessionId === 'root'
-          ? { a: { running: true, summary: { counts: [{ kind: 'read', count: 1 }], runningDetail: 'hello' } } }
+          ? {
+              a: {
+                running: true,
+                summary: {
+                  counts: [
+                    { kind: 'read', count: 1 },
+                  ],
+                  runningDetail: 'hello',
+                },
+              },
+            }
           : {}
-        return jsonResponse({ ok: true, value: { live } })
+        return jsonResponse({
+          ok: true,
+          value: { live },
+        })
       }
       throw new Error(`unexpected fetch ${String(url)}`)
     })
 
     const store = makeStore(runningSnapshot())
     const { container, unmount } = renderRoot(
-      createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store, historySpy) }),
+      createElement(SubagentView, {
+        sessionId: 'root',
+        active: true,
+        ctx: makeCtx(store, historySpy),
+      }),
     )
     await act(async () => { await Promise.resolve() })
     expect(liveCalls).toEqual(['root'])
@@ -305,16 +418,32 @@ describe('SubagentView live polling', () => {
     // The route answers with FRESH objects every tick (that is the wire shape);
     // the page must publish them only when they say something new.
     let answer: Record<string, unknown> = {
-      a: { running: true, summary: { counts: [{ kind: 'read', count: 1 }], runningDetail: 'hello' } },
+      a: {
+        running: true,
+        summary: {
+          counts: [
+            { kind: 'read', count: 1 },
+          ],
+          runningDetail: 'hello',
+        },
+      },
     }
     vi.stubGlobal('fetch', async (url: string | URL | Request, init?: RequestInit) => {
       const method = String(url).split('/').pop()
       if (method === 'subagents.live') {
         const body = JSON.parse(String(init?.body)) as { rootSessionId?: string }
         liveCalls.push(body.rootSessionId ?? '')
-        return jsonResponse({ ok: true, value: { live: answer } })
+        return jsonResponse({
+          ok: true,
+          value: { live: answer },
+        })
       }
-      if (method === 'workflows.list') return jsonResponse({ ok: true, value: { runs: [] } })
+      if (method === 'workflows.list') {
+        return jsonResponse({
+          ok: true,
+          value: { runs: [] },
+        })
+      }
       throw new Error(`unexpected fetch ${String(url)}`)
     })
 
@@ -325,8 +454,15 @@ describe('SubagentView live polling', () => {
     const { unmount } = renderRoot(
       createElement(
         Profiler,
-        { id: 'tasks', onRender: (_id: string, phase: string) => { commits.push(phase) } },
-        createElement(SubagentView, { sessionId: 'root', active: true, ctx: makeCtx(store, historySpy) }),
+        {
+          id: 'tasks',
+          onRender: (_id: string, phase: string) => { commits.push(phase) },
+        },
+        createElement(SubagentView, {
+          sessionId: 'root',
+          active: true,
+          ctx: makeCtx(store, historySpy),
+        }),
       ),
     )
     await act(async () => { await Promise.resolve() })
@@ -349,7 +485,15 @@ describe('SubagentView live polling', () => {
 
     // A REAL change still lands — and re-derives the model exactly once.
     answer = {
-      a: { running: true, summary: { counts: [{ kind: 'read', count: 1 }], runningDetail: 'hello again' } },
+      a: {
+        running: true,
+        summary: {
+          counts: [
+            { kind: 'read', count: 1 },
+          ],
+          runningDetail: 'hello again',
+        },
+      },
     }
     await act(async () => { await vi.advanceTimersByTimeAsync(3_000) })
     expect(commits.length).toBeGreaterThan(settledCommits)

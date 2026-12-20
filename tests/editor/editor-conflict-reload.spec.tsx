@@ -1,3 +1,9 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { EditorView } from '@codemirror/view'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * "Reload from disk" after a save conflict, with the host's dirty guard in
  * play (#1059). Opening a file, editing it, and then touching the file (same
@@ -17,15 +23,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { EditorView } from '@codemirror/view'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { api, SidebarApiError } from '../../src/client/shell/api.ts'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
 import { renderRoot, setupReactAct } from '../test-utils.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { allLeaves, createSidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
-import { createBetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
 
 setupReactAct()
 
@@ -35,10 +38,13 @@ vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
   return {
     ...actual,
-    api: { ...actual.api, fsRead: vi.fn(), fsWrite: vi.fn() },
+    api: {
+      ...actual.api,
+      fsRead: vi.fn(),
+      fsWrite: vi.fn(),
+    },
   }
 })
-import { SidebarApiError, api } from '../../src/client/shell/api.ts'
 
 const fsRead = vi.mocked(api.fsRead)
 const fsWrite = vi.mocked(api.fsWrite)
@@ -58,18 +64,29 @@ interface ViewerSpec {
 const CODE_VIEWER: ViewerSpec = { id: 'code', ext: 'ts', path: '/p/a.ts' }
 const MARKDOWN_VIEWER: ViewerSpec = { id: 'markdown', ext: 'md', path: '/p/a.md' }
 
-const readText = (content: string, mtimeMs: number): { kind: 'text'; content: string; size: number; mtimeMs: number } =>
-  ({ kind: 'text', content, size: content.length, mtimeMs })
+function readText(content: string, mtimeMs: number): { kind: 'text', content: string, size: number, mtimeMs: number } {
+  return {
+    kind: 'text',
+    content,
+    size: content.length,
+    mtimeMs,
+  }
+}
 
 interface Harness {
   container: HTMLDivElement
   unmount: () => void
 }
 
-function setup(viewer: ViewerSpec = CODE_VIEWER): { ctx: Context; store: ReturnType<typeof createSidebarStore>; tab: () => SidebarTab } {
+function setup(viewer: ViewerSpec = CODE_VIEWER): { ctx: Context, store: ReturnType<typeof createSidebarStore>, tab: () => SidebarTab } {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    dedupeKey: tab => tab.path,
+    component: () => null,
+  })
   service.registerFileViewer({
     id: viewer.id,
     exts: [viewer.ext],
@@ -80,12 +97,28 @@ function setup(viewer: ViewerSpec = CODE_VIEWER): { ctx: Context; store: ReturnT
   store.setSession('s1')
   const ctx = {
     betterSidebar: service,
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: { s1: { cwd: '/p' } }, current: 's1' }) } },
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({
+          byId: {
+            s1: { cwd: '/p' },
+          },
+          current: 's1',
+        }),
+      },
+    },
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
   } as unknown as Context
-  ctx.betterSidebar.openTab({ type: 'editor', title: viewer.path.split('/').pop()!, path: viewer.path, id: `editor:${viewer.path}` })
-  const tab = (): SidebarTab => allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
-    .find(candidate => candidate.path === viewer.path)!
+  ctx.betterSidebar.openTab({
+    type: 'editor',
+    title: viewer.path.split('/').pop()!,
+    path: viewer.path,
+    id: `editor:${viewer.path}`,
+  })
+  const tab = (): SidebarTab => allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(candidate => candidate.path === viewer.path)!
   return { ctx, store, tab }
 }
 
@@ -107,16 +140,20 @@ function mount(viewer: ViewerSpec = CODE_VIEWER): Harness {
 /** The editor's live CodeMirror view (the real document, draft included). */
 function viewOf(container: HTMLElement): EditorView {
   const host = container.querySelector('.cm-editor')
-  if (host === null) throw new Error('the mounted editor has no .cm-editor')
+  if (host === null)
+    throw new Error('the mounted editor has no .cm-editor')
   const view = EditorView.findFromDOM(host as HTMLElement)
-  if (view === null) throw new Error('the mounted editor has no CodeMirror view')
+  if (view === null)
+    throw new Error('the mounted editor has no CodeMirror view')
   return view
 }
 
 /** Type through CodeMirror's own doc-change path (a keystroke). */
 function typeText(container: HTMLElement, text: string): void {
   act(() => {
-    viewOf(container).dispatch({ changes: { from: 0, insert: text } })
+    viewOf(container).dispatch({
+      changes: { from: 0, insert: text },
+    })
   })
 }
 
@@ -131,7 +168,8 @@ function click(element: Element): void {
 
 function saveButton(container: HTMLElement): HTMLButtonElement {
   const button = container.querySelector('button[aria-label="Save"]')
-  if (button === null) throw new Error('the host header has no save button')
+  if (button === null)
+    throw new Error('the host header has no save button')
   return button as HTMLButtonElement
 }
 
@@ -139,7 +177,8 @@ function saveButton(container: HTMLElement): HTMLButtonElement {
 function modeButton(container: HTMLElement, label: string): HTMLButtonElement {
   const button = Array.from(container.querySelectorAll('button'))
     .find(candidate => candidate.textContent === label)
-  if (button === undefined) throw new Error(`no "${label}" mode button`)
+  if (button === undefined)
+    throw new Error(`no "${label}" mode button`)
   return button as HTMLButtonElement
 }
 
@@ -154,7 +193,8 @@ async function saveIntoConflict(container: HTMLElement): Promise<void> {
 function reloadButton(container: HTMLElement): HTMLButtonElement {
   const button = Array.from(container.querySelectorAll('button'))
     .find(candidate => candidate.textContent === 'Reload from disk')
-  if (button === undefined) throw new Error('the conflict banner has no reload button')
+  if (button === undefined)
+    throw new Error('the conflict banner has no reload button')
   return button as HTMLButtonElement
 }
 
@@ -200,7 +240,8 @@ describe('save-conflict banner: reload with a dirty draft (#1059)', () => {
       expect(fsWrite).toHaveBeenCalledTimes(2)
       expect(fsWrite.mock.calls[1]![2]).toBe(`${DRAFT_PREFIX}${CONTENT}`)
       expect(fsWrite.mock.calls[1]![3]).toBe(200)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -223,7 +264,8 @@ describe('save-conflict banner: reload with a dirty draft (#1059)', () => {
       expect(viewOf(container), 'no remount on a declined reload').toBe(before)
       expect(viewOf(container).state.doc.toString()).toBe(`${DRAFT_PREFIX}${CONTENT}`)
       expect(container.textContent ?? '').toContain('changed on disk since it was loaded')
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -259,7 +301,8 @@ describe('save-conflict banner: reload with a dirty draft (#1059)', () => {
       expect(fsWrite).toHaveBeenCalledTimes(3)
       expect(fsWrite.mock.calls[2]![2]).toBe(`${SECOND_PREFIX}${DRAFT_PREFIX}${CONTENT}`)
       expect(fsWrite.mock.calls[2]![3]).toBe(200)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

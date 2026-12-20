@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree multi-selection (VS Code semantics): Ctrl/Cmd+click toggles one
  * row and seats the Shift anchor, Shift+click selects the visible range from
@@ -11,14 +16,11 @@
  * still opens a file / toggles a directory and drops the selection.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the bar's copy is English.
@@ -91,9 +93,12 @@ async function mountTree(expanded: string[] = []): Promise<Harness> {
 
 /** One tree row by its displayed name. */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+...container.querySelectorAll<HTMLElement>('[role="button"]'),
+]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+throw new Error(`row not found: ${name}`)
   return row
 }
 
@@ -103,7 +108,12 @@ function click(el: Element, init: MouseEventInit = {}): void {
 
 function rightClick(el: Element): void {
   act(() => {
-    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 }))
+    el.dispatchEvent(new MouseEvent('contextmenu', {
+bubbles: true,
+cancelable: true,
+clientX: 20,
+clientY: 30,
+}))
   })
 }
 
@@ -118,15 +128,20 @@ function selectionBar(container: HTMLElement): HTMLElement | null {
 
 /** The names of the rows currently rendered as selected. */
 function selectedNames(container: HTMLElement): string[] {
-  return [...container.querySelectorAll<HTMLElement>('[class*="explorerRowSelected"]')]
+  return [
+...container.querySelectorAll<HTMLElement>('[class*="explorerRowSelected"]'),
+]
     .map(row => row.querySelector('[class*="explorerName"]')?.textContent ?? '')
 }
 
 /** One batch-bar action by its label. */
 function barAction(container: HTMLElement, label: string): HTMLElement {
-  const button = [...(selectionBar(container)?.querySelectorAll<HTMLElement>('button') ?? [])]
+  const button = [
+...(selectionBar(container)?.querySelectorAll<HTMLElement>('button') ?? []),
+]
     .find(el => el.textContent === label)
-  if (button === undefined) throw new Error(`bar action not found: ${label}`)
+  if (button === undefined)
+throw new Error(`bar action not found: ${label}`)
   return button
 }
 
@@ -139,7 +154,7 @@ afterEach(() => {
   fsTrees.mockClear()
 })
 
-describe('FileTree multi-selection', () => {
+describe('fileTree multi-selection', () => {
   it('keeps the unmodified click semantics and drops the selection', async () => {
     harness = await mountTree()
     click(rowByName(harness.container, 'a.ts'), { ctrlKey: true })
@@ -154,7 +169,7 @@ describe('FileTree multi-selection', () => {
     expect(harness.opened).toEqual(['/tmp/b.ts'])
   })
 
-  it('Ctrl/Cmd+click toggles rows and the bar counts them', async () => {
+  it('ctrl/Cmd+click toggles rows and the bar counts them', async () => {
     harness = await mountTree()
     click(rowByName(harness.container, 'a.ts'), { ctrlKey: true })
     expect(selectedNames(harness.container)).toEqual(['a.ts'])
@@ -167,7 +182,7 @@ describe('FileTree multi-selection', () => {
     expect(selectedNames(harness.container)).toEqual(['a.ts'])
   })
 
-  it('Shift+click selects the visible range from the Ctrl-seated anchor', async () => {
+  it('shift+click selects the visible range from the Ctrl-seated anchor', async () => {
     harness = await mountTree()
     // The anchor is 'b.ts' (the last visible row), so the range reaches 'a.ts'.
     click(rowByName(harness.container, 'b.ts'), { ctrlKey: true })
@@ -178,7 +193,7 @@ describe('FileTree multi-selection', () => {
     expect(selectedNames(harness.container)).toEqual(['sub', 'a.ts', 'b.ts'])
   })
 
-  it('Escape, the bar\'s Clear selection, and a click on the tree body all clear the selection', async () => {
+  it('escape, the bar\'s Clear selection, and a click on the tree body all clear the selection', async () => {
     harness = await mountTree()
     click(rowByName(harness.container, 'a.ts'), { ctrlKey: true })
     pressEscape(harness.container.querySelector('[class*="explorerBody"]')!)
@@ -205,7 +220,10 @@ describe('FileTree multi-selection', () => {
 
   it('copies every selected absolute path, newline separated', async () => {
     const writeText = vi.fn(async () => {})
-    Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true })
+    Object.defineProperty(window.navigator, 'clipboard', {
+value: { writeText },
+configurable: true,
+})
     harness = await mountTree()
     click(rowByName(harness.container, 'a.ts'), { ctrlKey: true })
     click(rowByName(harness.container, 'b.ts'), { ctrlKey: true })
@@ -220,7 +238,9 @@ describe('FileTree multi-selection', () => {
     act(() => { barAction(harness.container, 'Delete selected').click() })
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.textContent).toContain('Delete 2 selected items?')
-    const confirm = [...document.querySelectorAll<HTMLElement>('button')]
+    const confirm = [
+...document.querySelectorAll<HTMLElement>('button'),
+]
       .find(el => el.textContent === 'Delete selected' && el.closest('[role="dialog"]') !== null)!
     await act(async () => { confirm.click() })
     expect(fsRemove.mock.calls.map(call => call[1])).toEqual(['/tmp/a.ts', '/tmp/b.ts'])
@@ -235,7 +255,9 @@ describe('FileTree multi-selection', () => {
     // In flow AFTER every row (the menu's portal anchor and the hidden file
     // input are the only trailing siblings) — never absolutely positioned
     // over the rows, so scrolled to the bottom it sits BELOW the last row.
-    const rows = [...body.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+    const rows = [
+...body.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+]
     expect(rows.length).toBeGreaterThan(0)
     expect(rows[rows.length - 1]!.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The only trailing siblings are the menu's portal anchor and the hidden
@@ -268,7 +290,9 @@ describe('FileTree multi-selection', () => {
     click(rowByName(harness.container, 'a.ts'), { ctrlKey: true })
     click(rowByName(harness.container, 'b.ts'), { ctrlKey: true })
     act(() => { barAction(harness.container, 'Delete selected').click() })
-    const confirm = [...document.querySelectorAll<HTMLElement>('button')]
+    const confirm = [
+...document.querySelectorAll<HTMLElement>('button'),
+]
       .find(el => el.textContent === 'Delete selected' && el.closest('[role="dialog"]') !== null)!
     await act(async () => { confirm.click() })
     // Two attempts, in selection order, and nothing after the refusal.

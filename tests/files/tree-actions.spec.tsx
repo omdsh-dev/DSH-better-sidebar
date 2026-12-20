@@ -1,3 +1,9 @@
+import type { ComponentProps } from 'react'
+import type { Root } from 'react-dom/client'
+import type { TreeDockDescriptor, TreeToolbarActionDescriptor } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * External file-tree actions (features `treeToolbarActions` / `treeDocks`):
  * the registry half, and the panel that draws the buttons and mounts the
@@ -6,16 +12,14 @@
  */
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { createElement, type ComponentProps } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { TreePanel } from '../../src/client/explorer/TreePanel.tsx'
+import { TreePanel } from '../../src/client/explorer/tree-panel.tsx'
 import {
   createBetterSidebarService,
-  type TreeDockDescriptor,
-  type TreeToolbarActionDescriptor,
+
 } from '../../src/client/service.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
+
+import { setupReactAct } from '../test-utils.ts'
 
 // The panel's tree mounts through the host seams; a one-file answer keeps the
 // rows plain and the git-status store non-repo.
@@ -24,18 +28,23 @@ vi.mock('../../src/client/shell/api.ts', () => ({
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
       levels: paths.map(path => ({
         path,
-        entries: [{ name: 'a.ts', path: `${path}/a.ts`, isDir: false }],
+        entries: [
+          { name: 'a.ts', path: `${path}/a.ts`, isDir: false },
+        ],
         truncated: false,
       })),
     }),
-    fsSearch: async () => ({ matches: ['a.ts'], dirs: [], truncated: false }),
+    fsSearch: async () => ({
+      matches: ['a.ts'],
+      dirs: [],
+      truncated: false,
+    }),
     gitStatus: async () => ({ isRepo: false, entries: [] }),
   },
   downloadUrl: () => '/sidebar/file',
   isOutsideWorkspaceMessage: () => false,
 }))
 
-import { setupReactAct } from '../test-utils.ts'
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the panel's copy is English.
@@ -45,12 +54,21 @@ beforeAll(() => {
 
 /** One external toolbar action with test-friendly defaults. */
 function action(id: string, overrides: Partial<TreeToolbarActionDescriptor> = {}): TreeToolbarActionDescriptor {
-  return { id, label: id.toUpperCase(), onAction: () => {}, ...overrides }
+  return {
+    id,
+    label: id.toUpperCase(),
+    onAction: () => {},
+    ...overrides,
+  }
 }
 
 /** One external dock with test-friendly defaults. */
 function dock(id: string, overrides: Partial<TreeDockDescriptor> = {}): TreeDockDescriptor {
-  return { id, component: () => null, ...overrides }
+  return {
+    id,
+    component: () => null,
+    ...overrides,
+  }
 }
 
 describe('tree action registries', () => {
@@ -69,7 +87,12 @@ describe('tree action registries', () => {
     service.registerTreeToolbarAction(action('default'))
     service.registerTreeToolbarAction(action('default-second'))
     expect(service.getTreeToolbarActions().map(entry => entry.id)).toEqual(
-      ['early', 'default', 'default-second', 'late'],
+      [
+        'early',
+        'default',
+        'default-second',
+        'late',
+      ],
     )
     service.registerTreeDock(dock('second', { order: 2 }))
     service.registerTreeDock(dock('first', { order: -2 }))
@@ -148,12 +171,15 @@ function mountPanel(
 
 /** The external buttons in the search row, in DOM order. */
 function treeActionButtons(container: HTMLElement): HTMLButtonElement[] {
-  return [...container.querySelectorAll<HTMLButtonElement>('button[data-dsh-tree-action]')]
+  return [
+    ...container.querySelectorAll<HTMLButtonElement>('button[data-dsh-tree-action]'),
+  ]
 }
 
 function treeActionButton(container: HTMLElement, id: string): HTMLButtonElement {
   const button = container.querySelector<HTMLButtonElement>(`button[data-dsh-tree-action="${id}"]`)
-  if (button === null) throw new Error(`tree action ${id} not rendered`)
+  if (button === null)
+    throw new Error(`tree action ${id} not rendered`)
   return button
 }
 
@@ -177,7 +203,9 @@ describe('treeToolbarActions in the file tree', () => {
       expect(buttons[0]!.getAttribute('title')).toBe('Early tooltip')
       // The row order is search → refresh → sort → upload files → upload
       // folder → external actions; the external cells are the last buttons.
-      const rowButtons = [...page.container.querySelectorAll<HTMLButtonElement>('[class*="editorTreeSearch"] button')]
+      const rowButtons = [
+        ...page.container.querySelectorAll<HTMLButtonElement>('[class*="editorTreeSearch"] button'),
+      ]
       expect(rowButtons.slice(-2).map(button => button.getAttribute('data-dsh-tree-action'))).toEqual(['early', 'late'])
       act(() => { treeActionButton(page.container, 'early').click() })
       expect(run).toHaveBeenCalledTimes(1)
@@ -204,7 +232,10 @@ describe('treeToolbarActions in the file tree', () => {
 
   it('`when: false` hides the button and a throwing predicate drops only itself', async () => {
     const service = createBetterSidebarService(createSidebarStore())
-    service.registerTreeToolbarAction(action('never', { label: 'NEVER', when: () => false }))
+    service.registerTreeToolbarAction(action('never', {
+      label: 'NEVER',
+      when: () => false,
+    }))
     service.registerTreeToolbarAction(action('boom', {
       label: 'BOOM',
       when: () => { throw new Error('predicate') },
@@ -353,7 +384,9 @@ describe('treeDocks under the file list', () => {
       await act(async () => {})
       const wrapper = page.container.querySelector<HTMLElement>('[data-dsh-tree-dock]')
       expect(wrapper).not.toBeNull()
-      const docks = [...wrapper!.querySelectorAll<HTMLElement>('[data-testid="dock"]')]
+      const docks = [
+        ...wrapper!.querySelectorAll<HTMLElement>('[data-testid="dock"]'),
+      ]
       expect(docks.map(element => element.getAttribute('data-id'))).toEqual(['first', 'second'])
       expect(docks[1]!.getAttribute('data-session')).toBe('s1')
       expect(docks[1]!.getAttribute('data-root')).toBe('/tmp')
@@ -402,7 +435,9 @@ describe('treeDocks under the file list', () => {
     const page = mountPanel(service)
     try {
       await act(async () => {})
-      expect([...page.container.querySelectorAll('[data-testid="dock"]')].map(el => el.getAttribute('data-id')))
+      expect([
+        ...page.container.querySelectorAll('[data-testid="dock"]'),
+      ].map(el => el.getAttribute('data-id')))
         .toEqual(['always'])
       expect(consoleError).toHaveBeenCalledWith(
         '[dsh-better-sidebar] tree dock predicate error:',

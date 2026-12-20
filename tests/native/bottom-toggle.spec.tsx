@@ -1,5 +1,7 @@
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
- * 会话头里的底部工作台开关（`Sidebar.tsx` 的 `BottomDockToggle`）。
+ * 会话头里的底部工作台开关（`sidebar.tsx` 的 `BottomDockToggle`）。
  *
  * 钉住一条行为：**宿主右侧面板展开时入口照常渲染**。早先这里在 `useRightPanelOpen()`
  * 为真时早退，结果「先开右栏就再也打不开工作台」——右栏那簇控件
@@ -11,17 +13,15 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
+import { BottomDockToggle } from '../../src/client/shell/sidebar.tsx'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 // First import: browser globals before the primitive-carrying sidebar graph loads.
 import '../browser-globals.ts'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { BottomDockToggle } from '../../src/client/shell/Sidebar.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 setupReactAct()
 
-function renderToggle(): { unmount: () => void; store: ReturnType<typeof createSidebarStore> } {
+function renderToggle(): { unmount: () => void, store: ReturnType<typeof createSidebarStore> } {
   const store = createSidebarStore()
   store.setSession('s1')
   const view = renderRoot(createElement(BottomDockToggle, { store }))
@@ -33,7 +33,14 @@ function appendExpandedRightPanelControl(): void {
   const element = document.createElement('button')
   element.setAttribute('data-sidebar-right-toggle', 'true')
   element.getBoundingClientRect = () => ({
-    x: 900, y: 10, left: 900, top: 10, width: 28, height: 28, right: 928, bottom: 38,
+    x: 900,
+    y: 10,
+    left: 900,
+    top: 10,
+    width: 28,
+    height: 28,
+    right: 928,
+    bottom: 38,
     toJSON: () => ({}),
   }) as DOMRect
   document.body.append(element)
@@ -49,7 +56,8 @@ describe('会话头底部开关', () => {
     const { unmount } = renderToggle()
     try {
       expect(document.querySelector('[data-dsh-bottom-toggle]'), '右栏展开也要有底部入口').not.toBeNull()
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -58,11 +66,13 @@ describe('会话头底部开关', () => {
     const { unmount, store } = renderToggle()
     try {
       const element = document.querySelector('[data-dsh-bottom-toggle]')
-      if (element === null) throw new Error('missing element: bottom toggle')
+      if (element === null)
+        throw new Error('missing element: bottom toggle')
       expect(store.getSnapshot().state?.bottomOpen).toBe(false)
       act(() => { element.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
       expect(store.getSnapshot().state?.bottomOpen).toBe(true)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })

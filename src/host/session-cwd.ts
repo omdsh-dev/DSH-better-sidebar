@@ -41,24 +41,30 @@ const STORED_CWD_CACHE_MAX = 256
  */
 export async function storedHeaderCwdOf(ctx: Context, sessionId: string): Promise<string | undefined> {
   const cached = storedCwdCache.get(sessionId)
-  if (cached !== undefined) return cached
+  if (cached !== undefined)
+    return cached
   const pending = storedCwdInFlight.get(sessionId)
-  if (pending !== undefined) return pending
+  if (pending !== undefined)
+    return pending
   const promise = (async (): Promise<string | undefined> => {
     const persistence = ctx.get('sessionPersistence')
-    if (persistence?.stat === undefined) return undefined
+    if (persistence?.stat === undefined)
+      return undefined
     try {
       const snapshot = await persistence.stat(sessionId)
       const cwd = snapshot?.header.cwd
-      if (cwd === undefined || cwd === '') return undefined
+      if (cwd === undefined || cwd === '')
+        return undefined
       storedCwdCache.set(sessionId, cwd)
       while (storedCwdCache.size > STORED_CWD_CACHE_MAX) {
         const oldest = storedCwdCache.keys().next()
-        if (oldest.done) break
+        if (oldest.done)
+          break
         storedCwdCache.delete(oldest.value)
       }
       return cwd
-    } catch (error) {
+    }
+    catch (error) {
       // A header read that fails must not take a whole route down: the client
       // hint below is the same workspace address in every normal deployment.
       ctx.logger.warn('dsh-better-sidebar: cannot stat stored session %s', sessionId)
@@ -69,7 +75,8 @@ export async function storedHeaderCwdOf(ctx: Context, sessionId: string): Promis
   storedCwdInFlight.set(sessionId, promise)
   try {
     return await promise
-  } finally {
+  }
+  finally {
     storedCwdInFlight.delete(sessionId)
   }
 }
@@ -95,7 +102,8 @@ export async function sessionCwdOf(ctx: Context, sessionId: string, clientCwd?: 
   // committed value tracks `cd` and wins whenever it is available.
   if (session !== undefined) {
     const cwd = ctx.get('workingDirectory')?.get(session) ?? session.header.cwd
-    if (cwd !== undefined && cwd !== '') return cwd
+    if (cwd !== undefined && cwd !== '')
+      return cwd
   }
   const stored = await storedHeaderCwdOf(ctx, sessionId)
   if (stored !== undefined) {
@@ -104,16 +112,19 @@ export async function sessionCwdOf(ctx: Context, sessionId: string, clientCwd?: 
     // the header read exists to avoid.
     try {
       return requireAbsolute(stored)
-    } catch {
+    }
+    catch {
       throw new SidebarError('bad-request', `invalid working directory "${stored}"`)
     }
   }
   const defaultDirectory = ctx.get('workingDirectory')?.defaultDirectory
-  if (defaultDirectory !== undefined && defaultDirectory !== '') return requireAbsolute(defaultDirectory)
+  if (defaultDirectory !== undefined && defaultDirectory !== '')
+    return requireAbsolute(defaultDirectory)
   if (clientCwd !== undefined && clientCwd !== '') {
     try {
       return requireAbsolute(clientCwd)
-    } catch {
+    }
+    catch {
       throw new SidebarError('bad-request', `invalid working directory "${clientCwd}"`)
     }
   }

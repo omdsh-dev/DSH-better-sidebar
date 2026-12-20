@@ -1,5 +1,6 @@
+import type { GraphLayoutRow, GraphNode } from '../../src/client/changes/graph-layout.ts'
 import { describe, expect, it } from 'vitest'
-import { edgePath, layoutGraph, type GraphNode, type GraphLayoutRow } from '../../src/client/changes/graph-layout'
+import { edgePath, layoutGraph } from '../../src/client/changes/graph-layout.ts'
 
 const node = (hashFull: string, ...parents: string[]): GraphNode => ({ hashFull, parents })
 const outgoing = (row: GraphLayoutRow) => row.segments.filter(segment => segment.fromY === 0.5)
@@ -7,7 +8,7 @@ const outgoing = (row: GraphLayoutRow) => row.segments.filter(segment => segment
 /** Check the geometry itself, not only the lane assignment. */
 function assertConnections(nodes: readonly GraphNode[]) {
   const rows = layoutGraph(nodes)
-  let frontier = new Map<number, { hash: string; color: number }>()
+  let frontier = new Map<number, { hash: string, color: number }>()
   rows.forEach((row, index) => {
     const top = row.segments.filter(segment => segment.fromY === 0)
     expect(top.length).toBe(frontier.size)
@@ -17,18 +18,23 @@ function assertConnections(nodes: readonly GraphNode[]) {
       if (segment.toY === 0.5) {
         expect(segment.targetHash).toBe(row.hashFull)
         expect(segment.toLane).toBe(row.lane)
-      } else {
+      }
+      else {
         expect(segment.targetHash).not.toBe(row.hashFull)
         expect(segment.fromLane).not.toBe(row.lane)
       }
     }
-    expect(outgoing(row).map(segment => segment.targetHash)).toEqual([...new Set(nodes[index]!.parents)])
+    expect(outgoing(row).map(segment => segment.targetHash)).toEqual([
+      ...new Set(nodes[index]!.parents),
+    ])
     frontier = new Map()
     for (const segment of row.segments) {
       expect(segment.fromLane).toBeLessThan(row.laneCount)
       expect(segment.toLane).toBeLessThan(row.laneCount)
-      if (segment.fromY === 0.5) expect(segment.fromLane).toBe(row.lane)
-      if (segment.toY !== 1) continue
+      if (segment.fromY === 0.5)
+        expect(segment.fromLane).toBe(row.lane)
+      if (segment.toY !== 1)
+        continue
       const target = { hash: segment.targetHash, color: segment.colorIndex }
       if (segment.join) {
         // A join stub only TOUCHES the already-claimed lane: the frontier
@@ -39,7 +45,8 @@ function assertConnections(nodes: readonly GraphNode[]) {
         expect(segment.colorIndex).toBe(row.colorIndex)
         continue
       }
-      if (frontier.has(segment.toLane)) expect(frontier.get(segment.toLane)).toEqual(target)
+      if (frontier.has(segment.toLane))
+        expect(frontier.get(segment.toLane)).toEqual(target)
       frontier.set(segment.toLane, target)
     }
   })
@@ -48,49 +55,107 @@ function assertConnections(nodes: readonly GraphNode[]) {
 describe('layoutGraph', () => {
   it('handles an empty graph and an isolated root without phantom edges', () => {
     expect(layoutGraph([])).toEqual([])
-    expect(layoutGraph([node('root')])).toEqual([
-      { hashFull: 'root', lane: 0, colorIndex: 0, laneCount: 1, segments: [] },
+    expect(layoutGraph([
+      node('root'),
+    ])).toEqual([
+      {
+        hashFull: 'root',
+        lane: 0,
+        colorIndex: 0,
+        laneCount: 1,
+        segments: [],
+      },
     ])
   })
 
   it('keeps a linear history straight with a stable color and bounded endpoints', () => {
-    const nodes = [node('a', 'b'), node('b', 'c'), node('c')]
+    const nodes = [
+      node('a', 'b'),
+      node('b', 'c'),
+      node('c'),
+    ]
     const rows = layoutGraph(nodes)
-    expect(rows.map(row => [row.lane, row.colorIndex, row.laneCount])).toEqual([[0, 0, 1], [0, 0, 1], [0, 0, 1]])
+    expect(rows.map(row => [row.lane, row.colorIndex, row.laneCount])).toEqual([
+      [0, 0, 1],
+      [0, 0, 1],
+      [0, 0, 1],
+    ])
     expect(rows.map(row => row.segments.map(s => [s.fromY, s.toY]))).toEqual([
-      [[0.5, 1]], [[0, 0.5], [0.5, 1]], [[0, 0.5]],
+      [
+        [0.5, 1],
+      ],
+      [
+        [0, 0.5],
+        [0.5, 1],
+      ],
+      [
+        [0, 0.5],
+      ],
     ])
     assertConnections(nodes)
   })
 
   it('splits a merge into two parents and rejoins only their shared ancestor', () => {
-    const nodes = [node('merge', 'left', 'right'), node('left', 'base'), node('right', 'base'), node('base')]
+    const nodes = [
+      node('merge', 'left', 'right'),
+      node('left', 'base'),
+      node('right', 'base'),
+      node('base'),
+    ]
     const rows = layoutGraph(nodes)
     expect(rows.map(row => row.lane)).toEqual([0, 0, 1, 0])
-    expect(outgoing(rows[0]!).map(s => [s.toLane, s.colorIndex])).toEqual([[0, 0], [1, 1]])
+    expect(outgoing(rows[0]!).map(s => [s.toLane, s.colorIndex])).toEqual([
+      [0, 0],
+      [1, 1],
+    ])
     expect(outgoing(rows[2]!)).toEqual([
       // The right line ends by JOINING the claimed base line: the stub wears
       // right's own colour (1), not the surviving line's (0).
-      { fromLane: 1, toLane: 0, fromY: 0.5, toY: 1, colorIndex: 1, join: true, targetHash: 'base' },
+      {
+        fromLane: 1,
+        toLane: 0,
+        fromY: 0.5,
+        toY: 1,
+        colorIndex: 1,
+        join: true,
+        targetHash: 'base',
+      },
     ])
     assertConnections(nodes)
   })
 
   it('handles octopus merges, duplicate parent entries, and occupied first-parent lanes', () => {
-    const nodes = [node('m', 'a', 'b', 'c', 'd', 'b'), node('a', 'base'), node('b', 'base', 'extra'), node('c', 'base'), node('d', 'extra'), node('extra', 'base'), node('base')]
+    const nodes = [
+      node('m', 'a', 'b', 'c', 'd', 'b'),
+      node('a', 'base'),
+      node('b', 'base', 'extra'),
+      node('c', 'base'),
+      node('d', 'extra'),
+      node('extra', 'base'),
+      node('base'),
+    ]
     const rows = layoutGraph(nodes)
     expect(outgoing(rows[0]!).map(s => s.toLane)).toEqual([0, 1, 2, 3])
     // b's first parent joins a claimed lane (b's own colour); its second parent
     // opens a NEW line and may not reuse b's own lane, so it lands past the
     // live lanes — the row grows one lane wider rather than bleeding colour.
-    expect(outgoing(rows[2]!).map(s => [s.toLane, s.colorIndex, s.join])).toEqual([[0, 1, true], [4, 4, false]])
+    expect(outgoing(rows[2]!).map(s => [s.toLane, s.colorIndex, s.join])).toEqual([
+      [0, 1, true],
+      [4, 4, false],
+    ])
     expect(rows[2]!.laneCount).toBe(5)
     expect(rows[0]!.laneCount).toBe(4)
     assertConnections(nodes)
   })
 
   it('does not connect disconnected tips to passing lanes or reuse their colors', () => {
-    const nodes = [node('a', 'base'), node('unrelated', 'other'), node('other'), node('base'), node('root')]
+    const nodes = [
+      node('a', 'base'),
+      node('unrelated', 'other'),
+      node('other'),
+      node('base'),
+      node('root'),
+    ]
     const rows = layoutGraph(nodes)
     expect(rows.map(row => row.lane)).toEqual([0, 1, 1, 0, 0])
     expect(rows.map(row => row.colorIndex)).toEqual([0, 1, 1, 0, 2])
@@ -99,12 +164,28 @@ describe('layoutGraph', () => {
   })
 
   it('preserves every row at every pagination boundary, including dangling parents', () => {
-    const nodes = [node('m', 'a', 'b', 'missing'), node('a', 'base'), node('tip', 'c'), node('b', 'base'), node('c', 'base'), node('base'), node('unrelated')]
+    const nodes = [
+      node('m', 'a', 'b', 'missing'),
+      node('a', 'base'),
+      node('tip', 'c'),
+      node('b', 'base'),
+      node('c', 'base'),
+      node('base'),
+      node('unrelated'),
+    ]
     const full = layoutGraph(nodes)
     for (let count = 0; count <= nodes.length; count++) {
       expect(layoutGraph(nodes.slice(0, count))).toEqual(full.slice(0, count))
     }
-    expect(full.at(-1)?.segments).toContainEqual({ fromLane: 2, toLane: 2, fromY: 0, toY: 1, colorIndex: 2, join: false, targetHash: 'missing' })
+    expect(full.at(-1)?.segments).toContainEqual({
+      fromLane: 2,
+      toLane: 2,
+      fromY: 0,
+      toY: 1,
+      colorIndex: 2,
+      join: false,
+      targetHash: 'missing',
+    })
     assertConnections(nodes)
   })
 
@@ -113,7 +194,12 @@ describe('layoutGraph', () => {
     // ends by joining it. The stub must wear F1's colour all the way in —
     // painting it in the surviving line's colour is exactly the flaw this
     // test exists to pin (the "fork starts in the wrong colour" report).
-    const rows = layoutGraph([node('M2', 'M1'), node('M1', 'C'), node('F1', 'C'), node('C')])
+    const rows = layoutGraph([
+      node('M2', 'M1'),
+      node('M1', 'C'),
+      node('F1', 'C'),
+      node('C'),
+    ])
     const stub = outgoing(rows[2]!)[0]!
     expect(stub.join).toBe(true)
     expect(stub.colorIndex).toBe(rows[2]!.colorIndex)
@@ -127,7 +213,12 @@ describe('layoutGraph', () => {
     // join) while m's own lane is consumed and merely LOOKS free. m's SECOND
     // parent must not be handed that lane: its straight drop would be drawn in
     // the new colour right on top of m's own line.
-    const nodes = [node('x', 'p1'), node('m', 'p1', 'p2'), node('p1'), node('p2')]
+    const nodes = [
+      node('x', 'p1'),
+      node('m', 'p1', 'p2'),
+      node('p1'),
+      node('p2'),
+    ]
     const rows = layoutGraph(nodes)
     const mRow = rows[1]!
     const edges = outgoing(mRow)
@@ -141,12 +232,12 @@ describe('layoutGraph', () => {
     const laneColors = new Map<number, number>()
     const verticals = (segment: (typeof mRow.segments)[number]): number[] =>
       segment.fromLane === segment.toLane || segment.fromY === 0 || segment.join
-        ? [segment.fromLane] : [segment.toLane]
+        ? [segment.fromLane]
+        : [segment.toLane]
     for (const segment of mRow.segments) {
       for (const lane of verticals(segment)) {
         const previous = laneColors.get(lane)
-        expect(previous === undefined || previous === segment.colorIndex,
-          `lane ${lane}: ${previous} then ${segment.colorIndex}`).toBe(true)
+        expect(previous === undefined || previous === segment.colorIndex, `lane ${lane}: ${previous} then ${segment.colorIndex}`).toBe(true)
         laneColors.set(lane, segment.colorIndex)
       }
     }
@@ -157,7 +248,11 @@ describe('layoutGraph', () => {
     // M opens a fresh line for its second parent B: the edge belongs to that
     // line and wears its colour from the dot on, matching the reference
     // picture where the whole merge curve carries the merged branch's colour.
-    const rows = layoutGraph([node('M', 'A', 'B'), node('A'), node('B')])
+    const rows = layoutGraph([
+      node('M', 'A', 'B'),
+      node('A'),
+      node('B'),
+    ])
     const edges = outgoing(rows[0]!)
     expect(edges.map(edge => [edge.toLane, edge.colorIndex, edge.join])).toEqual([
       [rows[0]!.lane, rows[0]!.colorIndex, false],
@@ -168,11 +263,19 @@ describe('layoutGraph', () => {
 
   it('does not mutate frozen inputs and has no state shared between calls', () => {
     const nodes = Object.freeze([
-      Object.freeze({ hashFull: 'a', parents: Object.freeze(['b', 'c']) }),
-      Object.freeze({ hashFull: 'b', parents: Object.freeze([]) }),
+      Object.freeze({
+        hashFull: 'a',
+        parents: Object.freeze(['b', 'c']),
+      }),
+      Object.freeze({
+        hashFull: 'b',
+        parents: Object.freeze([]),
+      }),
     ])
     const first = layoutGraph(nodes)
-    layoutGraph([node('unrelated')])
+    layoutGraph([
+      node('unrelated'),
+    ])
     expect(layoutGraph(nodes)).toEqual(first)
   })
 
@@ -197,8 +300,10 @@ describe('edgePath', () => {
   /** A segment fixture: `join` defaults to false (an OPENING edge). */
   const seg = (fromLane: number, toLane: number, fromY: 0 | 0.5, toY: 0.5 | 1, join = false) =>
     ({ fromLane, toLane, fromY, toY, join })
-  /** Every x a path draws a VERTICAL run at (an `L`/`Q` whose two endpoints
-   *  share an x, plus the vertical stub a curve starts from). */
+  /**
+   * Every x a path draws a VERTICAL run at (an `L`/`Q` whose two endpoints
+   *  share an x, plus the vertical stub a curve starts from).
+   */
   const verticalXs = (d: string): number[] => {
     const tokens = d.match(/[MLQ]|-?\d+(\.\d+)?/g) ?? []
     const xs: number[] = []
@@ -210,16 +315,20 @@ describe('edgePath', () => {
       if (cmd === 'M' || cmd === 'L') {
         const x = Number(tokens[i + 1])
         const y = Number(tokens[i + 2])
-        if (cmd === 'L' && x === cx) xs.push(x)
+        if (cmd === 'L' && x === cx)
+          xs.push(x)
         cx = x; cy = y; i += 3
-      } else if (cmd === 'Q') {
+      }
+      else if (cmd === 'Q') {
         const qx = Number(tokens[i + 1])
         const qy = Number(tokens[i + 2])
         const x = Number(tokens[i + 3])
         const y = Number(tokens[i + 4])
-        if (qx === cx && cy === qy) xs.push(cx)
+        if (qx === cx && cy === qy)
+          xs.push(cx)
         cx = x; cy = y; i += 5
-      } else { i += 1 }
+      }
+      else { i += 1 }
     }
     return xs
   }
@@ -258,7 +367,8 @@ describe('edgePath', () => {
   it('never draws a vertical inside the lane a join edge joins, at any radius/spacing', () => {
     for (const from of [0, 1, 2, 3]) {
       for (const to of [0, 1, 2, 3]) {
-        if (from === to) continue
+        if (from === to)
+          continue
         const d = edgePath(seg(from, to, 0.5, 1, true), laneX, H)
         expect(verticalXs(d), `join ${from}->${to}: ${d}`).not.toContain(laneX(to))
       }

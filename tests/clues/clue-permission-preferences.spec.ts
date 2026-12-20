@@ -24,21 +24,36 @@ function fakeSettings(initial: Record<string, unknown>) {
         clues: {
           ...currentClues,
           ...patchClues,
-          requestedCapabilities: { ...currentRequests, ...patchRequests },
+          requestedCapabilities: {
+            ...currentRequests,
+            ...patchRequests,
+          },
         },
       },
     }
     revision += 1
     return { value, revision }
   })
-  return { settingsGet, settingsUpdate, get value() { return value }, set revision(value: number) { revision = value } }
+  return {
+    settingsGet,
+    settingsUpdate,
+    get value() { return value },
+    set revision(value: number) { revision = value },
+  }
 }
 
 describe('clue permission preferences', () => {
   it('saves and restores request selections without replacing sibling plugin settings', async () => {
     const settings = fakeSettings({
       pluginSettings: {
-        clues: { requestedCapabilities: { 'feishu.docs': ['docs.read'] }, packs: { pinned: ['x'] } },
+        clues: {
+          requestedCapabilities: {
+            'feishu.docs': ['docs.read'],
+          },
+          packs: {
+            pinned: ['x'],
+          },
+        },
         other: { enabled: true },
       },
     })
@@ -49,8 +64,12 @@ describe('clue permission preferences', () => {
     expect(settings.value).toMatchObject({
       pluginSettings: {
         clues: {
-          requestedCapabilities: { 'feishu.docs': ['docs.read', 'docs.search'] },
-          packs: { pinned: ['x'] },
+          requestedCapabilities: {
+            'feishu.docs': ['docs.read', 'docs.search'],
+          },
+          packs: {
+            pinned: ['x'],
+          },
         },
         other: { enabled: true },
       },
@@ -58,16 +77,20 @@ describe('clue permission preferences', () => {
     expect(settings.settingsUpdate).toHaveBeenCalledWith({
       pluginSettings: {
         clues: {
-          requestedCapabilities: { 'feishu.docs': ['docs.read', 'docs.search'] },
+          requestedCapabilities: {
+            'feishu.docs': ['docs.read', 'docs.search'],
+          },
         },
       },
     }, 4)
   })
 
   it('waits for a queued permission save before loading after a remount', async () => {
-    const settings = fakeSettings({ pluginSettings: { clues: {} } })
+    const settings = fakeSettings({
+      pluginSettings: { clues: {} },
+    })
     let release!: () => void
-    const gate = new Promise<void>(resolve => { release = resolve })
+    const gate = new Promise<void>((resolve) => { release = resolve })
     const write = settings.settingsUpdate.getMockImplementation()!
     settings.settingsUpdate.mockImplementationOnce(async (patch, revision) => {
       await gate
@@ -85,7 +108,9 @@ describe('clue permission preferences', () => {
   })
 
   it('re-reads and retries once after a revision conflict', async () => {
-    const settings = fakeSettings({ pluginSettings: { clues: {} } })
+    const settings = fakeSettings({
+      pluginSettings: { clues: {} },
+    })
     settings.revision = 8
     settings.settingsUpdate.mockImplementationOnce(async () => {
       settings.revision = 9
@@ -95,7 +120,13 @@ describe('clue permission preferences', () => {
     await preferences.save('feishu.tasks', ['tasks.read'])
     expect(settings.settingsGet).toHaveBeenCalledTimes(2)
     expect(settings.settingsUpdate).toHaveBeenNthCalledWith(2, {
-      pluginSettings: { clues: { requestedCapabilities: { 'feishu.tasks': ['tasks.read'] } } },
+      pluginSettings: {
+        clues: {
+          requestedCapabilities: {
+            'feishu.tasks': ['tasks.read'],
+          },
+        },
+      },
     }, 9)
   })
 })

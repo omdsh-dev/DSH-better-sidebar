@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree explorer mutations: the context menu's rename (inline row editor)
  * and delete (confirmation modal) — menu-item visibility (never on the
@@ -5,14 +9,12 @@
  * path, the tab-reconciliation callbacks, and the failure strip.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so menu copy is English.
@@ -30,10 +32,14 @@ const { fsRename, fsRemove } = vi.hoisted(() => ({
 vi.mock('../../src/client/shell/api.ts', () => ({
   api: {
     fsTrees: async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [
-        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
-        { name: 'sub', path: '/tmp/sub', isDir: true },
-      ], truncated: false })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+          { name: 'sub', path: '/tmp/sub', isDir: true },
+        ],
+        truncated: false,
+      })),
     }),
     fsRename,
     fsRemove,
@@ -84,34 +90,50 @@ async function mountTree(): Promise<Harness> {
   }
 }
 
-/** One tree row by its displayed name (the root row included; it carries no
- *  role="button", so the query rides the row class). */
+/**
+ * One tree row by its displayed name (the root row included; it carries no
+ *  role="button", so the query rides the row class).
+ */
 function rowByName(container: HTMLDivElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row "${name}" not found`)
+  if (row === undefined)
+    throw new Error(`row "${name}" not found`)
   return row
 }
 
 function openMenu(container: HTMLDivElement, name: string): void {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 30,
+  })
   act(() => { rowByName(container, name).dispatchEvent(event) })
 }
 
 function menuLabels(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(item => item.textContent ?? '')
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].map(item => item.textContent ?? '')
 }
 
 function clickMenuitem(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(el => el.textContent === label)
-  if (item === undefined) throw new Error(`menuitem "${label}" not found`)
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].find(el => el.textContent === label)
+  if (item === undefined)
+    throw new Error(`menuitem "${label}" not found`)
   act(() => { item.click() })
 }
 
 /** Set a controlled input's value the React way (native setter + input). */
 function setNativeValue(el: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-  if (setter === undefined) throw new Error('no native value setter')
+  if (setter === undefined)
+    throw new Error('no native value setter')
   setter.call(el, value)
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
@@ -128,7 +150,7 @@ afterEach(() => {
   fsRemove.mockClear()
 })
 
-describe('FileTree rename/delete menu items', () => {
+describe('fileTree rename/delete menu items', () => {
   it('offers rename and delete on file and directory rows, never on the root', async () => {
     harness = await mountTree()
     openMenu(harness.container, 'a.ts')
@@ -143,7 +165,7 @@ describe('FileTree rename/delete menu items', () => {
   })
 })
 
-describe('FileTree inline rename', () => {
+describe('fileTree inline rename', () => {
   it('replaces the row with a prefilled editor; Enter commits via fsRename + onPathRenamed', async () => {
     harness = await mountTree()
     openMenu(harness.container, 'a.ts')
@@ -159,7 +181,7 @@ describe('FileTree inline rename', () => {
     expect(harness.container.querySelector('input[class*="explorerRenameInput"]')).toBeNull()
   })
 
-  it('Escape cancels without touching the API', async () => {
+  it('escape cancels without touching the API', async () => {
     harness = await mountTree()
     openMenu(harness.container, 'a.ts')
     clickMenuitem('Rename')
@@ -184,7 +206,7 @@ describe('FileTree inline rename', () => {
   })
 })
 
-describe('FileTree delete confirmation', () => {
+describe('fileTree delete confirmation', () => {
   it('confirms through the modal, then calls fsRemove + onPathDeleted', async () => {
     harness = await mountTree()
     openMenu(harness.container, 'a.ts')
@@ -192,7 +214,9 @@ describe('FileTree delete confirmation', () => {
     const dialog = document.querySelector('[role="dialog"]')
     expect(dialog?.textContent).toContain('Delete "a.ts"?')
     expect(dialog?.textContent).toContain('permanently deletes the file')
-    const confirm = [...document.querySelectorAll<HTMLElement>('button')].find(el => el.textContent === 'Delete' && el.closest('[role="dialog"]') !== null)!
+    const confirm = [
+      ...document.querySelectorAll<HTMLElement>('button'),
+    ].find(el => el.textContent === 'Delete' && el.closest('[role="dialog"]') !== null)!
     await act(async () => { confirm.click() })
     expect(fsRemove).toHaveBeenCalledWith({ sessionId: 's1', cwd: '/tmp' }, '/tmp/a.ts')
     expect(harness.onPathDeleted).toHaveBeenCalledWith('/tmp/a.ts', false)
@@ -211,7 +235,9 @@ describe('FileTree delete confirmation', () => {
     harness = await mountTree()
     openMenu(harness.container, 'a.ts')
     clickMenuitem('Delete')
-    const cancel = [...document.querySelectorAll<HTMLElement>('button')].find(el => el.textContent === 'Cancel')!
+    const cancel = [
+      ...document.querySelectorAll<HTMLElement>('button'),
+    ].find(el => el.textContent === 'Cancel')!
     act(() => { cancel.click() })
     expect(fsRemove).not.toHaveBeenCalled()
     expect(document.querySelector('[role="dialog"]')).toBeNull()
@@ -222,7 +248,9 @@ describe('FileTree delete confirmation', () => {
     harness = await mountTree()
     openMenu(harness.container, 'a.ts')
     clickMenuitem('Delete')
-    const confirm = [...document.querySelectorAll<HTMLElement>('button')].find(el => el.textContent === 'Delete' && el.closest('[role="dialog"]') !== null)!
+    const confirm = [
+      ...document.querySelectorAll<HTMLElement>('button'),
+    ].find(el => el.textContent === 'Delete' && el.closest('[role="dialog"]') !== null)!
     await act(async () => { confirm.click() })
     const alert = harness.container.querySelector('[role="alert"]')
     expect(alert?.textContent).toContain('boom: refused')

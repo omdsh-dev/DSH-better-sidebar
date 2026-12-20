@@ -45,8 +45,10 @@ if (!Number.isSafeInteger(CHILD_COUNT) || CHILD_COUNT < 1) {
   throw new Error('DSH_E2E_CONTEXT_AGENTS must be a positive safe integer')
 }
 
-/** The child's descriptor label — deliberately NOT the 'Side: ' prefix, which
- *  the plugin's topology filters out as a side-chat thread. */
+/**
+ * The child's descriptor label — deliberately NOT the 'Side: ' prefix, which
+ *  the plugin's topology filters out as a side-chat thread.
+ */
 const CHILD_LABEL = 'Context fixture child'
 
 /** The background job's model-facing label. */
@@ -77,12 +79,21 @@ function log(message) {
  */
 async function seed(ctx) {
   const agents = ctx.get('agents')
-  if (agents === undefined || typeof agents.get !== 'function') return false
+  if (agents === undefined || typeof agents.get !== 'function')
+    return false
   const parent = agents.get(PARENT_ID)
-  if (parent === undefined) return false
+  if (parent === undefined)
+    return false
 
   const cwd = process.env.DSH_E2E_CONTEXT_WORKSPACE ?? parent.session?.header?.cwd
-  const message = (id, text) => ({ id, role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text }] })
+  const message = (id, text) => ({
+    id,
+    role: 'user',
+    source: { kind: 'user' },
+    content: [
+      { type: 'text', text },
+    ],
+  })
   const parentMarker = 'E2E_PARENT_CONTEXT_MARKER'
   const childMarker = 'E2E_CHILD_CONTEXT_MARKER'
   if (!parent.session.snapshotEvents().some(event => event.type === 'user/message' && event.data.id === 'fixture-parent-message')) {
@@ -90,9 +101,14 @@ async function seed(ctx) {
   }
 
   for (let index = 0; index < CHILD_COUNT; index += 1) {
-    const childId = index === 0 ? CHILD_ID : `${CHILD_ID}-${index}`
-    if (agents.get(childId) !== undefined) continue
-    const label = index === 0 ? CHILD_LABEL : `${CHILD_LABEL} ${index + 1}`
+    const childId = index === 0
+      ? CHILD_ID
+      : `${CHILD_ID}-${index}`
+    if (agents.get(childId) !== undefined)
+      continue
+    const label = index === 0
+      ? CHILD_LABEL
+      : `${CHILD_LABEL} ${index + 1}`
     const descriptor = {
       version: SUBAGENT_DESCRIPTOR_VERSION,
       mode: 'one-shot',
@@ -100,18 +116,30 @@ async function seed(ctx) {
       label,
     }
     const seedEvents = [
-      { type: 'subagent/descriptor', seq: 0, time: Date.now(), data: descriptor },
       {
-        type: 'user/message', seq: 1, time: Date.now(),
-        data: message(index === 0 ? 'fixture-child-message' : `fixture-child-message-${index}`,
-          index === 0 ? childMarker : `${childMarker}_${index}`),
+        type: 'subagent/descriptor',
+        seq: 0,
+        time: Date.now(),
+        data: descriptor,
+      },
+      {
+        type: 'user/message',
+        seq: 1,
+        time: Date.now(),
+        data: message(index === 0
+          ? 'fixture-child-message'
+          : `fixture-child-message-${index}`, index === 0
+          ? childMarker
+          : `${childMarker}_${index}`),
         surfaceOp: 'append',
       },
     ]
     const handle = await agents.create({
       sessionId: childId,
       meta: {
-        ...(typeof cwd === 'string' && cwd !== '' ? { cwd } : {}),
+        ...(typeof cwd === 'string' && cwd !== ''
+          ? { cwd }
+          : {}),
         parentSession: PARENT_ID,
         isSeeded: true,
         origin: 'subagent',
@@ -153,17 +181,24 @@ async function seed(ctx) {
           let settled = false
           let timer
           const finish = (status, detail) => {
-            if (settled) return
+            if (settled)
+              return
             settled = true
             clearTimeout(timer)
-            settle(detail === undefined ? { status } : { status, detail })
+            settle(detail === undefined
+              ? { status }
+              : { status, detail })
           }
           timer = setTimeout(() => {
             job.append('e2e context fixture job done\n', { channel: 'stdout' })
             finish('completed', 'exit code: 0')
           }, JOB_TTL_MS)
           return {
-            cancel: (reason) => { finish('killed', typeof reason === 'string' ? reason : 'canceled by fixture') },
+            cancel: (reason) => {
+              finish('killed', typeof reason === 'string'
+                ? reason
+                : 'canceled by fixture')
+            },
             done,
           }
         },
@@ -188,12 +223,14 @@ export function apply(ctx) {
   let running = false
 
   const stop = () => {
-    if (timer !== undefined) clearInterval(timer)
+    if (timer !== undefined)
+      clearInterval(timer)
     timer = undefined
   }
 
   const tick = async () => {
-    if (running) return
+    if (running)
+      return
     running = true
     try {
       polls += 1
@@ -205,14 +242,18 @@ export function apply(ctx) {
         stop()
         log(`gave up waiting for ${PARENT_ID} after ${POLL_LIMIT} polls`)
       }
-    } catch (error) {
+    }
+    catch (error) {
       failures += 1
-      log(`seeding attempt ${failures} failed: ${error instanceof Error ? error.message : String(error)}`)
+      log(`seeding attempt ${failures} failed: ${error instanceof Error
+        ? error.message
+        : String(error)}`)
       if (failures >= MAX_FAILURES) {
         stop()
         log(`gave up after ${MAX_FAILURES} failed seeding attempts`)
       }
-    } finally {
+    }
+    finally {
       running = false
     }
   }

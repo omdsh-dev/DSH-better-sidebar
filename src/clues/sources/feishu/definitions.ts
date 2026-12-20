@@ -52,15 +52,23 @@ import type {
   ClueDependencyDefinition,
   ClueRuntime,
   ConnectionAdapterContext,
+  ConnectionCancelInput,
   DependencyDistribution,
   DependencyTarget,
-  ConnectionCancelInput,
 } from '../../runtime/types.ts'
-import { ClueError, type JsonValue } from '../../types.ts'
+import type { JsonValue } from '../../types.ts'
+import type { LarkCompletion, LarkFailure, LarkSuccess } from './lark.ts'
+import { ClueError } from '../../types.ts'
 import {
+  capabilitiesForScopes,
+  grantedScopesOf,
+  missingConfigurationInspection,
+  scopesForCapabilities,
+} from './auth.ts'
+import {
+  FEISHU_CLI_COMMAND,
   FEISHU_CONNECTION_CAPABILITIES,
   FEISHU_CONNECTION_ID,
-  FEISHU_CLI_COMMAND,
   FEISHU_DEPENDENCY_ID,
   FEISHU_PLUGIN_ID,
   isRecord,
@@ -69,21 +77,14 @@ import {
   stringOf,
 } from './format.ts'
 import {
-  capabilitiesForScopes,
-  grantedScopesOf,
-  missingConfigurationInspection,
-  scopesForCapabilities,
-} from './auth.ts'
-import {
   classifyLarkFailure,
   executeLark,
-  larkFailureError,
-  larkScopeDetail,
   LARK_AUTH_POLL_TIMEOUT_MS,
   LARK_CLI_ENV,
-  type LarkCompletion,
-  type LarkFailure,
-  type LarkSuccess,
+
+  larkFailureError,
+  larkScopeDetail,
+
 } from './lark.ts'
 
 /** The auth-status argv (explicit status only; no `--verify`). */
@@ -93,7 +94,14 @@ export function larkAuthStatusArgs(): string[] {
 
 /** The explicitly selected scope union; domain aliases also grant writes. */
 export function larkAuthLoginArgs(capabilities?: readonly string[]): string[] {
-  return ['auth', 'login', '--scope', scopesForCapabilities(capabilities).join(' '), '--no-wait', '--json']
+  return [
+    'auth',
+    'login',
+    '--scope',
+    scopesForCapabilities(capabilities).join(' '),
+    '--no-wait',
+    '--json',
+  ]
 }
 
 /**
@@ -101,7 +109,13 @@ export function larkAuthLoginArgs(capabilities?: readonly string[]): string[] {
  * element (never through a shell string) and is never projected/logged.
  */
 export function larkAuthPollArgs(deviceCode: string): string[] {
-  return ['auth', 'login', '--device-code', deviceCode, '--json']
+  return [
+    'auth',
+    'login',
+    '--device-code',
+    deviceCode,
+    '--json',
+  ]
 }
 
 /** Manual guidance for a host where managed installation is not used. */
@@ -145,40 +159,66 @@ interface LarkArchive {
  */
 const LARK_ARCHIVES: readonly LarkArchive[] = [
   {
-    platform: 'darwin', arch: 'arm64', releasePlatform: 'darwin', releaseArch: 'arm64',
-    archive: 'tar.gz', executable: 'lark-cli',
+    platform: 'darwin',
+    arch: 'arm64',
+    releasePlatform: 'darwin',
+    releaseArch: 'arm64',
+    archive: 'tar.gz',
+    executable: 'lark-cli',
     sha256: 'd2e3d8cf0b055144606904b503ae1379e3d50a6dac90b0643912fd2e9072c1f2',
   },
   {
-    platform: 'darwin', arch: 'x64', releasePlatform: 'darwin', releaseArch: 'amd64',
-    archive: 'tar.gz', executable: 'lark-cli',
+    platform: 'darwin',
+    arch: 'x64',
+    releasePlatform: 'darwin',
+    releaseArch: 'amd64',
+    archive: 'tar.gz',
+    executable: 'lark-cli',
     sha256: '575be44bf803a94f81b5fb30bb8653841e4a4c9b1931a5d62adf4807dbac06aa',
   },
   {
-    platform: 'linux', arch: 'x64', releasePlatform: 'linux', releaseArch: 'amd64',
-    archive: 'tar.gz', executable: 'lark-cli',
+    platform: 'linux',
+    arch: 'x64',
+    releasePlatform: 'linux',
+    releaseArch: 'amd64',
+    archive: 'tar.gz',
+    executable: 'lark-cli',
     sha256: 'd345e54527b37575d33e0b860550d4e49034c97a193a5b4810fb684d247677f9',
   },
   {
-    platform: 'linux', arch: 'arm64', releasePlatform: 'linux', releaseArch: 'arm64',
-    archive: 'tar.gz', executable: 'lark-cli',
+    platform: 'linux',
+    arch: 'arm64',
+    releasePlatform: 'linux',
+    releaseArch: 'arm64',
+    archive: 'tar.gz',
+    executable: 'lark-cli',
     sha256: 'b5ca0b25d6e87744c38280b837a6473d01fb063c3598ec5beaf6051a803c3dfb',
   },
   {
-    platform: 'win32', arch: 'x64', releasePlatform: 'windows', releaseArch: 'amd64',
-    archive: 'zip', executable: 'lark-cli.exe',
+    platform: 'win32',
+    arch: 'x64',
+    releasePlatform: 'windows',
+    releaseArch: 'amd64',
+    archive: 'zip',
+    executable: 'lark-cli.exe',
     sha256: 'afd8114bf53e6b150dc22358d347502c55a347b29a00212351225e52151ab9ef',
   },
   {
-    platform: 'win32', arch: 'arm64', releasePlatform: 'windows', releaseArch: 'arm64',
-    archive: 'zip', executable: 'lark-cli.exe',
+    platform: 'win32',
+    arch: 'arm64',
+    releasePlatform: 'windows',
+    releaseArch: 'arm64',
+    archive: 'zip',
+    executable: 'lark-cli.exe',
     sha256: '0cdd542687c4d520c48bc3aef1fd691e800298af01a0401b2b268f7dc184fe34',
   },
 ]
 
 /** The official GitHub release URL of one archive. */
 function larkArchiveUrl(entry: LarkArchive): string {
-  const extension = entry.archive === 'zip' ? 'zip' : 'tar.gz'
+  const extension = entry.archive === 'zip'
+    ? 'zip'
+    : 'tar.gz'
   return `https://github.com/larksuite/cli/releases/download/v${LARK_CLI_VERSION}/`
     + `lark-cli-${LARK_CLI_VERSION}-${entry.releasePlatform}-${entry.releaseArch}.${extension}`
 }
@@ -198,7 +238,9 @@ export function feishuDependencyDefinition(): ClueDependencyDefinition {
   const distributions: DependencyDistribution[] = LARK_ARCHIVES.map(entry => ({
     kind: 'archive',
     source: 'GitHub releases',
-    platforms: [{ platform: entry.platform, arch: entry.arch }],
+    platforms: [
+      { platform: entry.platform, arch: entry.arch },
+    ],
     url: larkArchiveUrl(entry),
     sha256: entry.sha256,
     archive: entry.archive,
@@ -224,15 +266,21 @@ export function feishuDependencyDefinition(): ClueDependencyDefinition {
 function userIdentityOf(success: LarkSuccess): Record<string, JsonValue> | undefined {
   const identities = isRecord(success.data.identities)
     ? success.data.identities
-    : isRecord(success.envelope.identities) ? success.envelope.identities : undefined
-  if (identities === undefined) return undefined
+    : isRecord(success.envelope.identities)
+      ? success.envelope.identities
+      : undefined
+  if (identities === undefined)
+    return undefined
   const user = identities.user
-  return isRecord(user) ? user : undefined
+  return isRecord(user)
+    ? user
+    : undefined
 }
 
 /** Whether one identity object explicitly reports the app configuration absent. */
 function identityConfigMissing(value: JsonValue | undefined): boolean {
-  if (!isRecord(value)) return false
+  if (!isRecord(value))
+    return false
   const text = `${stringOf(value.status) ?? ''} ${stringOf(value.message) ?? ''}`.toLowerCase()
   return text.includes('missing app config')
     || text.includes('not_configured')
@@ -243,7 +291,8 @@ function identityConfigMissing(value: JsonValue | undefined): boolean {
 /** Whether the status payload explicitly says the app configuration is absent. */
 function statusConfigMissing(success: LarkSuccess): boolean {
   const data = success.data
-  if (data.configured === false || data.config === null || data.app === null) return true
+  if (data.configured === false || data.config === null || data.app === null)
+    return true
   // The real bare `auth status` payload has no `configured` field; it reports
   // the two identities instead. The unconfigured app is visible as
   // `identities.bot.status/message` (e.g. “Bot identity: not configured
@@ -252,8 +301,11 @@ function statusConfigMissing(success: LarkSuccess): boolean {
   // authorized after B1.
   const identities = isRecord(data.identities)
     ? data.identities
-    : isRecord(success.envelope.identities) ? success.envelope.identities : undefined
-  if (identities === undefined) return false
+    : isRecord(success.envelope.identities)
+      ? success.envelope.identities
+      : undefined
+  if (identities === undefined)
+    return false
   return identityConfigMissing(identities.bot) || identityConfigMissing(identities.user)
 }
 
@@ -264,9 +316,12 @@ function statusConfigMissing(success: LarkSuccess): boolean {
  * CLI reports (`identities.user.scope`).
  */
 function inspectionOfStatus(success: LarkSuccess): ConnectionInspection {
-  if (statusConfigMissing(success)) return missingConfigurationInspection()
+  if (statusConfigMissing(success))
+    return missingConfigurationInspection()
   const user = userIdentityOf(success)
-  const account = user === undefined ? undefined : stringOf(user.userName) ?? stringOf(user.openId)
+  const account = user === undefined
+    ? undefined
+    : stringOf(user.userName) ?? stringOf(user.openId)
   if (user === undefined) {
     return {
       configuration: 'ready',
@@ -287,8 +342,12 @@ function inspectionOfStatus(success: LarkSuccess): ConnectionInspection {
   if (!ready) {
     return {
       configuration: 'ready',
-      authorization: expired ? 'expired' : denied ? 'denied' : 'not-authorized',
-      ...(account === undefined ? {} : { account }),
+      authorization: expired
+        ? 'expired'
+        : denied ? 'denied' : 'not-authorized',
+      ...(account === undefined
+        ? {}
+        : { account }),
       detail: expired
         ? 'The Feishu authorization expired; connect the account again.'
         : denied
@@ -303,7 +362,9 @@ function inspectionOfStatus(success: LarkSuccess): ConnectionInspection {
     return {
       configuration: 'ready',
       authorization: 'scope-insufficient',
-      ...(account === undefined ? {} : { account }),
+      ...(account === undefined
+        ? {}
+        : { account }),
       detail: 'lark-cli did not report the granted scopes; re-run authorization to confirm '
         + 'the docs and task scopes.',
     }
@@ -312,7 +373,9 @@ function inspectionOfStatus(success: LarkSuccess): ConnectionInspection {
   return {
     configuration: 'ready',
     authorization: 'ready',
-    ...(account === undefined ? {} : { account }),
+    ...(account === undefined
+      ? {}
+      : { account }),
     capabilities,
   }
 }
@@ -322,10 +385,13 @@ function expiresAtOf(success: LarkSuccess, context: ConnectionAdapterContext): s
   const explicit = stringOf(success.data.expires_at)
   if (explicit !== undefined) {
     const parsed = Date.parse(explicit)
-    if (Number.isFinite(parsed)) return new Date(parsed).toISOString()
+    if (Number.isFinite(parsed))
+      return new Date(parsed).toISOString()
   }
   const seconds = success.data.expires_in
-  const numeric = typeof seconds === 'number' ? seconds : Number(stringOf(seconds) ?? Number.NaN)
+  const numeric = typeof seconds === 'number'
+    ? seconds
+    : Number(stringOf(seconds) ?? Number.NaN)
   if (Number.isFinite(numeric) && numeric > 0) {
     return new Date(Date.parse(context.now()) + numeric * 1000).toISOString()
   }
@@ -337,11 +403,17 @@ function expiresAtOf(success: LarkSuccess, context: ConnectionAdapterContext): s
 /** The suggested poll interval, when the CLI reports one (OAuth `interval` seconds). */
 function pollAfterMsOf(success: LarkSuccess): number | undefined {
   const explicit = success.data.poll_after_ms
-  const numeric = typeof explicit === 'number' ? explicit : Number(stringOf(explicit) ?? Number.NaN)
-  if (Number.isFinite(numeric) && numeric > 0) return numeric
+  const numeric = typeof explicit === 'number'
+    ? explicit
+    : Number(stringOf(explicit) ?? Number.NaN)
+  if (Number.isFinite(numeric) && numeric > 0)
+    return numeric
   const interval = success.data.interval
-  const seconds = typeof interval === 'number' ? interval : Number(stringOf(interval) ?? Number.NaN)
-  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000
+  const seconds = typeof interval === 'number'
+    ? interval
+    : Number(stringOf(interval) ?? Number.NaN)
+  if (Number.isFinite(seconds) && seconds > 0)
+    return seconds * 1000
   return undefined
 }
 
@@ -364,9 +436,13 @@ function connectStartOf(success: LarkSuccess, context: ConnectionAdapterContext,
     prompt: {
       // The URL is opaque: copied verbatim, never re-parsed/re-encoded.
       verificationUrl,
-      ...(userCode === undefined ? {} : { userCode }),
+      ...(userCode === undefined
+        ? {}
+        : { userCode }),
       expiresAt,
-      ...(pollAfterMs === undefined ? {} : { pollAfterMs }),
+      ...(pollAfterMs === undefined
+        ? {}
+        : { pollAfterMs }),
       // The QR encodes the SAME string for a client-side encoder.
       qr: { uri: verificationUrl },
       instructions:
@@ -374,7 +450,10 @@ function connectStartOf(success: LarkSuccess, context: ConnectionAdapterContext,
         + 'then choose “Check authorization”.',
     },
     // Host-side only: S2 keeps this in memory and never projects it.
-    state: { deviceCode, requestedScopes: [...requestedScopes] },
+    state: {
+      deviceCode,
+      requestedScopes: [...requestedScopes],
+    },
   }
 }
 
@@ -405,7 +484,9 @@ function readyInspectionOf(success: LarkSuccess, requestedScopes?: readonly stri
   return {
     configuration: 'ready',
     authorization: 'ready',
-    ...(account === undefined ? {} : { account }),
+    ...(account === undefined
+      ? {}
+      : { account }),
     capabilities,
   }
 }
@@ -427,11 +508,19 @@ function pollResultOf(success: LarkSuccess, requestedScopes?: readonly string[])
       const granted = grantedScopesOf(userIdentityOf(success)) ?? grantedScopesOf(success.data)
         ?? requestedScopes?.filter(scope => !missing.includes(scope))
       if (granted !== undefined && granted.length > 0) {
-        return { complete: true, inspection: readyInspectionOf(success, granted) }
+        return {
+          complete: true,
+          inspection: readyInspectionOf(success, granted),
+        }
       }
-      return { complete: true, inspection: {
-        configuration: 'ready', authorization: 'scope-insufficient', detail: larkScopeDetail(missing),
-      } }
+      return {
+        complete: true,
+        inspection: {
+          configuration: 'ready',
+          authorization: 'scope-insufficient',
+          detail: larkScopeDetail(missing),
+        },
+      }
     }
   }
   const status = (
@@ -452,10 +541,16 @@ function pollResultOf(success: LarkSuccess, requestedScopes?: readonly string[])
       }
     }
     if (status.includes('denied') || status.includes('revoked') || status.includes('access_denied')) {
-      return { complete: true, inspection: { configuration: 'ready', authorization: 'denied' } }
+      return {
+        complete: true,
+        inspection: { configuration: 'ready', authorization: 'denied' },
+      }
     }
     if (status.includes('expired') || status.includes('timeout')) {
-      return { complete: true, inspection: { configuration: 'ready', authorization: 'expired' } }
+      return {
+        complete: true,
+        inspection: { configuration: 'ready', authorization: 'expired' },
+      }
     }
     if (status.includes('not_authorized') || status.includes('unauthorized')) {
       return {
@@ -464,7 +559,14 @@ function pollResultOf(success: LarkSuccess, requestedScopes?: readonly string[])
       }
     }
     const readyStatus = [
-      'ready', 'authorized', 'active', 'valid', 'done', 'success', 'complete', 'completed',
+      'ready',
+      'authorized',
+      'active',
+      'valid',
+      'done',
+      'success',
+      'complete',
+      'completed',
       // A token that must be refreshed on the next call is still authorized.
       'needs_refresh',
     ]
@@ -483,7 +585,10 @@ function pollResultOf(success: LarkSuccess, requestedScopes?: readonly string[])
       inspection: { configuration: 'ready', authorization: 'authorizing' },
     }
   }
-  return { complete: true, inspection: readyInspectionOf(success, requestedScopes) }
+  return {
+    complete: true,
+    inspection: readyInspectionOf(success, requestedScopes),
+  }
 }
 
 /**
@@ -496,7 +601,12 @@ function pollCompletionOf(completion: LarkCompletion, requestedScopes?: readonly
     if (completion.missingScopes.length > 0 && requestedScopes !== undefined) {
       const granted = requestedScopes.filter(scope => !completion.missingScopes.includes(scope))
       const capabilities = capabilitiesForScopes(granted)
-      if (capabilities.length > 0) return { complete: true, inspection: { configuration: 'ready', authorization: 'ready', capabilities } }
+      if (capabilities.length > 0) {
+        return {
+          complete: true,
+          inspection: { configuration: 'ready', authorization: 'ready', capabilities },
+        }
+      }
     }
     return {
       complete: true,
@@ -508,10 +618,16 @@ function pollCompletionOf(completion: LarkCompletion, requestedScopes?: readonly
     }
   }
   if (status.includes('denied') || status.includes('access_denied')) {
-    return { complete: true, inspection: { configuration: 'ready', authorization: 'denied' } }
+    return {
+      complete: true,
+      inspection: { configuration: 'ready', authorization: 'denied' },
+    }
   }
   if (status.includes('expired') || status.includes('expiration')) {
-    return { complete: true, inspection: { configuration: 'ready', authorization: 'expired' } }
+    return {
+      complete: true,
+      inspection: { configuration: 'ready', authorization: 'expired' },
+    }
   }
   if (status.includes('pending') || status.includes('waiting') || status.includes('authorizing')) {
     return {
@@ -522,7 +638,11 @@ function pollCompletionOf(completion: LarkCompletion, requestedScopes?: readonly
   if (status.includes('complete') || status.includes('success') || status.includes('ready')) {
     return {
       complete: true,
-      inspection: { configuration: 'ready', authorization: 'ready', capabilities: [...FEISHU_CONNECTION_CAPABILITIES] },
+      inspection: {
+        configuration: 'ready',
+        authorization: 'ready',
+        capabilities: [...FEISHU_CONNECTION_CAPABILITIES],
+      },
     }
   }
   return {
@@ -540,7 +660,10 @@ function pollFailureOf(failure: LarkFailure): ConnectionPollResult | undefined {
   const failureClass = classifyLarkFailure(failure)
   const subtype = failure.subtype.toLowerCase()
   if (failureClass === 'config-missing') {
-    return { complete: true, inspection: missingConfigurationInspection() }
+    return {
+      complete: true,
+      inspection: missingConfigurationInspection(),
+    }
   }
   if (failureClass === 'missing-scope') {
     return {
@@ -567,7 +690,10 @@ function pollFailureOf(failure: LarkFailure): ConnectionPollResult | undefined {
       }
     }
     if (failure.marker === 'denied' || subtype.includes('denied') || subtype.includes('access_denied')) {
-      return { complete: true, inspection: { configuration: 'ready', authorization: 'denied' } }
+      return {
+        complete: true,
+        inspection: { configuration: 'ready', authorization: 'denied' },
+      }
     }
     if (
       failure.marker === 'expired'
@@ -575,9 +701,15 @@ function pollFailureOf(failure: LarkFailure): ConnectionPollResult | undefined {
       || subtype.includes('expiration')
       || subtype.includes('timeout')
     ) {
-      return { complete: true, inspection: { configuration: 'ready', authorization: 'expired' } }
+      return {
+        complete: true,
+        inspection: { configuration: 'ready', authorization: 'expired' },
+      }
     }
-    return { complete: true, inspection: { configuration: 'ready', authorization: 'not-authorized' } }
+    return {
+      complete: true,
+      inspection: { configuration: 'ready', authorization: 'not-authorized' },
+    }
   }
   return undefined
 }
@@ -603,15 +735,19 @@ export function feishuConnectionDefinition(getRuntime: () => ClueRuntime): ClueC
         bareSuccess: true,
         args: larkAuthStatusArgs(),
         cwd: process.cwd(),
-        ...(context.signal === undefined ? {} : { signal: context.signal }),
+        ...(context.signal === undefined
+          ? {}
+          : { signal: context.signal }),
         timeoutMs: 30_000,
       })
-      if (outcome.success !== undefined) return inspectionOfStatus(outcome.success)
+      if (outcome.success !== undefined)
+        return inspectionOfStatus(outcome.success)
       if (outcome.failure === undefined) {
         throw new ClueError('failed', 'lark-cli auth status returned no usable status envelope')
       }
       const failureClass = classifyLarkFailure(outcome.failure)
-      if (failureClass === 'config-missing') return missingConfigurationInspection()
+      if (failureClass === 'config-missing')
+        return missingConfigurationInspection()
       if (failureClass === 'missing-scope') {
         return {
           configuration: 'ready',
@@ -649,45 +785,59 @@ export function feishuConnectionDefinition(getRuntime: () => ClueRuntime): ClueC
         bareSuccess: true,
         args: larkAuthStatusArgs(),
         cwd: process.cwd(),
-        ...(context.signal === undefined ? {} : { signal: context.signal }),
+        ...(context.signal === undefined
+          ? {}
+          : { signal: context.signal }),
         timeoutMs: 30_000,
       })
       if (status.success !== undefined && statusConfigMissing(status.success)) {
-        return { inspection: missingConfigurationInspection() }
+        return {
+          inspection: missingConfigurationInspection(),
+        }
       }
       if (
         status.failure !== undefined
         && classifyLarkFailure(status.failure) === 'config-missing'
       ) {
-        return { inspection: missingConfigurationInspection() }
+        return {
+          inspection: missingConfigurationInspection(),
+        }
       }
       const outcome = await executeLark({
         runtime: runtime(),
         bareSuccess: true,
         args: larkAuthLoginArgs(input.capabilities),
         cwd: process.cwd(),
-        ...(context.signal === undefined ? {} : { signal: context.signal }),
+        ...(context.signal === undefined
+          ? {}
+          : { signal: context.signal }),
         timeoutMs: 30_000,
       })
-      if (outcome.success !== undefined) return connectStartOf(outcome.success, context, requestedScopes)
+      if (outcome.success !== undefined)
+        return connectStartOf(outcome.success, context, requestedScopes)
       if (outcome.failure === undefined) {
         throw new ClueError('failed', 'lark-cli auth login returned no usable authorization envelope')
       }
       if (classifyLarkFailure(outcome.failure) === 'config-missing') {
-        return { inspection: missingConfigurationInspection() }
+        return {
+          inspection: missingConfigurationInspection(),
+        }
       }
       throw larkFailureError(outcome.failure)
     },
     async poll(input, context) {
       const deviceCode = deviceCodeOf(input.state)
       const requested = isRecord(input.state) && Array.isArray(input.state.requestedScopes)
-        ? input.state.requestedScopes.filter((scope): scope is string => typeof scope === 'string') : undefined
+        ? input.state.requestedScopes.filter((scope): scope is string => typeof scope === 'string')
+        : undefined
       const outcome = await executeLark({
         runtime: runtime(),
         bareSuccess: true,
         args: larkAuthPollArgs(deviceCode),
         cwd: process.cwd(),
-        ...(context.signal === undefined ? {} : { signal: context.signal }),
+        ...(context.signal === undefined
+          ? {}
+          : { signal: context.signal }),
         timeoutMs: LARK_AUTH_POLL_TIMEOUT_MS,
       })
       if (outcome.success !== undefined) {
@@ -696,12 +846,14 @@ export function feishuConnectionDefinition(getRuntime: () => ClueRuntime): ClueC
       // The device-flow terminal result is written to STDOUT with exit 3 when
       // the user completed the flow without granting every scope. It must be
       // projected before the generic failure path (which reads stderr).
-      if (outcome.completion !== undefined) return pollCompletionOf(outcome.completion, requested)
+      if (outcome.completion !== undefined)
+        return pollCompletionOf(outcome.completion, requested)
       if (outcome.failure === undefined) {
         throw new ClueError('failed', 'lark-cli device authorization returned no usable envelope')
       }
       const projected = pollFailureOf(outcome.failure)
-      if (projected !== undefined) return projected
+      if (projected !== undefined)
+        return projected
       throw larkFailureError(outcome.failure)
     },
     async cancel(input: ConnectionCancelInput) {

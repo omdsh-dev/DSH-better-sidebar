@@ -92,9 +92,9 @@ export interface ZipWriteOptions {
   readonly limits?: Partial<ZipReadLimits>
 }
 
-const LOCAL_HEADER_SIGNATURE = 0x0403_4b50
-const CENTRAL_HEADER_SIGNATURE = 0x0201_4b50
-const EOCD_SIGNATURE = 0x0605_4b50
+const LOCAL_HEADER_SIGNATURE = 0x0403_4B50
+const CENTRAL_HEADER_SIGNATURE = 0x0201_4B50
+const EOCD_SIGNATURE = 0x0605_4B50
 const UTF8_FLAG = 0x0800
 const ENCRYPTED_FLAG = 0x0001
 /**
@@ -114,8 +114,8 @@ const LOCAL_HEADER_SIZE = 30
 const CENTRAL_HEADER_SIZE = 46
 const EOCD_SIZE = 22
 /** ZIP's 32-bit fields cap a non-ZIP64 archive at 4 GiB / 65 535 entries. */
-const MAX_UINT16 = 0xffff
-const MAX_UINT32 = 0xffff_ffff
+const MAX_UINT16 = 0xFFFF
+const MAX_UINT32 = 0xFFFF_FFFF
 
 /** The standard CRC32 table (IEEE 802.3), computed once. */
 const CRC_TABLE = ((): Uint32Array => {
@@ -123,7 +123,9 @@ const CRC_TABLE = ((): Uint32Array => {
   for (let index = 0; index < 256; index += 1) {
     let value = index
     for (let bit = 0; bit < 8; bit += 1) {
-      value = (value & 1) === 1 ? 0xedb8_8320 ^ (value >>> 1) : value >>> 1
+      value = (value & 1) === 1
+        ? 0xEDB8_8320 ^ (value >>> 1)
+        : value >>> 1
     }
     table[index] = value >>> 0
   }
@@ -132,12 +134,12 @@ const CRC_TABLE = ((): Uint32Array => {
 
 /** CRC32 of arbitrary bytes (the value ZIP stores in both headers). */
 export function crc32(data: Uint8Array): number {
-  let value = 0xffff_ffff
+  let value = 0xFFFF_FFFF
   for (let index = 0; index < data.length; index += 1) {
     const byte = data[index]!
-    value = CRC_TABLE[(value ^ byte) & 0xff]! ^ (value >>> 8)
+    value = CRC_TABLE[(value ^ byte) & 0xFF]! ^ (value >>> 8)
   }
-  return (value ^ 0xffff_ffff) >>> 0
+  return (value ^ 0xFFFF_FFFF) >>> 0
 }
 
 /** UTF-8 encoder shared by the writer and the manifest layer. */
@@ -159,11 +161,16 @@ export function assertZipEntryName(name: string, maxNameBytes = DEFAULT_ZIP_LIMI
   const fail = (reason: string): never => {
     throw new ClueError('invalid-request', `unsafe archive entry name "${name}": ${reason}`)
   }
-  if (typeof name !== 'string' || name === '') fail('the name is empty')
-  if (name.includes('\0')) fail('the name contains a NUL byte')
-  if (name.includes('\\')) fail('backslash separators are not portable')
-  if (name.startsWith('/')) fail('absolute paths are not allowed')
-  if (/^[A-Za-z]:/.test(name)) fail('drive paths are not allowed')
+  if (typeof name !== 'string' || name === '')
+    fail('the name is empty')
+  if (name.includes('\0'))
+    fail('the name contains a NUL byte')
+  if (name.includes('\\'))
+    fail('backslash separators are not portable')
+  if (name.startsWith('/'))
+    fail('absolute paths are not allowed')
+  if (/^[A-Z]:/i.test(name))
+    fail('drive paths are not allowed')
   if (name.length > maxNameBytes || UTF8_ENCODER.encode(name).length > maxNameBytes) {
     fail(`the name exceeds ${maxNameBytes} bytes`)
   }
@@ -172,21 +179,29 @@ export function assertZipEntryName(name: string, maxNameBytes = DEFAULT_ZIP_LIMI
   // (the writer would emit duplicates its own reader rejects).
   for (let index = 0; index < name.length; index += 1) {
     const code = name.charCodeAt(index)
-    if (code >= 0xd800 && code <= 0xdbff) {
+    if (code >= 0xD800 && code <= 0xDBFF) {
       const next = name.charCodeAt(index + 1)
-      if (!(next >= 0xdc00 && next <= 0xdfff)) fail('the name contains an unpaired surrogate')
+      if (!(next >= 0xDC00 && next <= 0xDFFF))
+        fail('the name contains an unpaired surrogate')
       index += 1
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
+    }
+    else if (code >= 0xDC00 && code <= 0xDFFF) {
       fail('the name contains an unpaired surrogate')
     }
   }
   const directory = name.endsWith('/')
-  const body = directory ? name.slice(0, -1) : name
-  if (body === '') fail('the name is empty')
+  const body = directory
+    ? name.slice(0, -1)
+    : name
+  if (body === '')
+    fail('the name is empty')
   for (const segment of body.split('/')) {
-    if (segment === '') fail('empty path segments are not allowed')
-    if (segment === '.' || segment === '..') fail('path traversal is not allowed')
-    if (segment.trim() !== segment) fail('segments must not have surrounding whitespace')
+    if (segment === '')
+      fail('empty path segments are not allowed')
+    if (segment === '.' || segment === '..')
+      fail('path traversal is not allowed')
+    if (segment.trim() !== segment)
+      fail('segments must not have surrounding whitespace')
   }
 }
 
@@ -194,13 +209,14 @@ export function assertZipEntryName(name: string, maxNameBytes = DEFAULT_ZIP_LIMI
 function decodeEntryName(bytes: Uint8Array): string {
   try {
     return UTF8_DECODER.decode(bytes)
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', 'an archive entry name is not valid UTF-8')
   }
 }
 
 /** DOS date/time pair of one JS date (clamped to the representable range). */
-function dosDateTime(date: Date): { time: number; date: number } {
+function dosDateTime(date: Date): { time: number, date: number } {
   const year = Math.min(2107, Math.max(1980, date.getUTCFullYear()))
   const month = date.getUTCMonth() + 1
   const day = date.getUTCDate()
@@ -208,14 +224,17 @@ function dosDateTime(date: Date): { time: number; date: number } {
   const minutes = date.getUTCMinutes()
   const seconds = Math.floor(date.getUTCSeconds() / 2)
   return {
-    time: ((hours & 0x1f) << 11) | ((minutes & 0x3f) << 5) | (seconds & 0x1f),
-    date: (((year - 1980) & 0x7f) << 9) | ((month & 0x0f) << 5) | (day & 0x1f),
+    time: ((hours & 0x1F) << 11) | ((minutes & 0x3F) << 5) | (seconds & 0x1F),
+    date: (((year - 1980) & 0x7F) << 9) | ((month & 0x0F) << 5) | (day & 0x1F),
   }
 }
 
- /** Resolve the effective limits (partial overrides, validated once). */
+/** Resolve the effective limits (partial overrides, validated once). */
 function resolveLimits(overrides: Partial<ZipReadLimits> | undefined): ZipReadLimits {
-  const limits: ZipReadLimits = { ...DEFAULT_ZIP_LIMITS, ...overrides }
+  const limits: ZipReadLimits = {
+    ...DEFAULT_ZIP_LIMITS,
+    ...overrides,
+  }
   for (const [key, value] of Object.entries(limits)) {
     if (!Number.isInteger(value) || value < 1) {
       throw new ClueError('invalid-request', `archive limit "${key}" must be a positive integer`)
@@ -278,7 +297,9 @@ export function createZip(entries: readonly ZipEntryInput[], options: ZipWriteOp
       throw new ClueError('invalid-request', `duplicate archive entry "${entry.name}"`)
     }
     seen.add(canonical)
-    const data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data)
+    const data = entry.data instanceof Uint8Array
+      ? entry.data
+      : new Uint8Array(entry.data)
     if (entry.name.endsWith('/') && data.length > 0) {
       throw new ClueError('invalid-request', `directory archive entry "${entry.name}" must not carry data`)
     }
@@ -300,14 +321,28 @@ export function createZip(entries: readonly ZipEntryInput[], options: ZipWriteOp
     }
     // Deflate only wins when it actually shrinks the payload; a stored entry
     // is both smaller on disk and cheaper to read for already-compressed data.
-    const deflated = entry.compress === false ? undefined : deflateRawSync(data)
-    const compressed = deflated !== undefined && deflated.length < data.length ? deflated : data
-    const method = compressed === data ? METHOD_STORED : METHOD_DEFLATE
+    const deflated = entry.compress === false
+      ? undefined
+      : deflateRawSync(data)
+    const compressed = deflated !== undefined && deflated.length < data.length
+      ? deflated
+      : data
+    const method = compressed === data
+      ? METHOD_STORED
+      : METHOD_DEFLATE
     const nameBytes = Buffer.from(UTF8_ENCODER.encode(entry.name))
     if (nameBytes.length > MAX_UINT16) {
       throw new ClueError('invalid-request', `archive entry "${entry.name}" has a name too long for a ZIP file`)
     }
-    prepared.push({ name: entry.name, nameBytes, data, method, crc: crc32(data), compressed, offset })
+    prepared.push({
+      name: entry.name,
+      nameBytes,
+      data,
+      method,
+      crc: crc32(data),
+      compressed,
+      offset,
+    })
     offset += LOCAL_HEADER_SIZE + nameBytes.length + compressed.length
     // Checked per entry, i.e. while the archive is being prepared: the output
     // buffer is never allocated once the bound is already broken.
@@ -369,7 +404,9 @@ export function createZip(entries: readonly ZipEntryInput[], options: ZipWriteOp
     archive.writeUInt16LE(0, cursor + 32) // comment
     archive.writeUInt16LE(0, cursor + 34) // disk start
     archive.writeUInt16LE(0, cursor + 36) // internal attributes
-    const unixMode = entry.name.endsWith('/') ? UNIX_DIRECTORY_MODE : UNIX_REGULAR_FILE_MODE
+    const unixMode = entry.name.endsWith('/')
+      ? UNIX_DIRECTORY_MODE
+      : UNIX_REGULAR_FILE_MODE
     archive.writeUInt32LE((unixMode << 16) >>> 0, cursor + 38)
     archive.writeUInt32LE(entry.offset, cursor + 42)
     entry.nameBytes.copy(archive, cursor + CENTRAL_HEADER_SIZE)
@@ -393,9 +430,11 @@ function findEocd(buffer: Buffer): number {
   }
   const minimum = Math.max(0, buffer.length - EOCD_SIZE - MAX_UINT16)
   for (let offset = buffer.length - EOCD_SIZE; offset >= minimum; offset -= 1) {
-    if (buffer.readUInt32LE(offset) !== EOCD_SIGNATURE) continue
+    if (buffer.readUInt32LE(offset) !== EOCD_SIGNATURE)
+      continue
     const commentLength = buffer.readUInt16LE(offset + 20)
-    if (offset + EOCD_SIZE + commentLength === buffer.length) return offset
+    if (offset + EOCD_SIZE + commentLength === buffer.length)
+      return offset
   }
   throw new ClueError('invalid-request', 'the file is not a zip archive')
 }
@@ -403,8 +442,11 @@ function findEocd(buffer: Buffer): number {
 /** Read one deflated payload with a hard output bound. */
 function inflateEntry(compressed: Uint8Array, expectedBytes: number, name: string): Uint8Array {
   try {
-    return inflateRawSync(compressed, { maxOutputLength: Math.max(1, expectedBytes) })
-  } catch {
+    return inflateRawSync(compressed, {
+      maxOutputLength: Math.max(1, expectedBytes),
+    })
+  }
+  catch {
     throw new ClueError('invalid-request', `archive entry "${name}" is corrupt or exceeds its declared size`)
   }
 }
@@ -423,7 +465,9 @@ export function readZip(input: Uint8Array, overrides?: Partial<ZipReadLimits>): 
       `the zip archive is too large (${input.byteLength} bytes; limit ${limits.maxArchiveBytes})`,
     )
   }
-  const buffer = Buffer.isBuffer(input) ? input : Buffer.from(input.buffer, input.byteOffset, input.byteLength)
+  const buffer = Buffer.isBuffer(input)
+    ? input
+    : Buffer.from(input.buffer, input.byteOffset, input.byteLength)
   const eocd = findEocd(buffer)
   const diskNumber = buffer.readUInt16LE(eocd + 4)
   const centralDisk = buffer.readUInt16LE(eocd + 6)
@@ -570,7 +614,8 @@ export function readZip(input: Uint8Array, overrides?: Partial<ZipReadLimits>): 
           `archive entry "${name}" has a local header that disagrees with its data descriptor`,
         )
       }
-    } else if (
+    }
+    else if (
       localCrc !== recordedCrc
       || localCompressedSize !== compressedSize
       || localUncompressedSize !== uncompressedSize
@@ -592,7 +637,8 @@ export function readZip(input: Uint8Array, overrides?: Partial<ZipReadLimits>): 
         throw new ClueError('invalid-request', `archive entry "${name}" has inconsistent stored sizes`)
       }
       data = new Uint8Array(buffer.buffer, buffer.byteOffset + dataStart, compressedSize)
-    } else {
+    }
+    else {
       const inflated = inflateEntry(compressed, uncompressedSize, name)
       data = new Uint8Array(inflated.buffer, inflated.byteOffset, inflated.byteLength)
       if (data.length !== uncompressedSize) {

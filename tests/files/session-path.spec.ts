@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { resolveSessionPath } from '../../src/host/session-path.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -96,7 +96,12 @@ describe('resolveSessionPath (dsh-remote mirror)', () => {
     mkdirSync(mirrorRoot, { recursive: true })
     writeFileSync(
       join(mirrorRoot, '.dsh-remote-meta.json'),
-      JSON.stringify({ host: '192.168.8.6', port: 22, username: 'yangheng', remotePath: REMOTE_PATH }),
+      JSON.stringify({
+        host: '192.168.8.6',
+        port: 22,
+        username: 'yangheng',
+        remotePath: REMOTE_PATH,
+      }),
     )
   })
 

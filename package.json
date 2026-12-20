@@ -1,8 +1,10 @@
 {
   "name": "dsh-better-sidebar",
-  "version": "0.35.1",
-  "description": "A genuinely better sidebar & bottom workbench for DeepSeek Harness — an out-of-the-box dev workbench, deeply customizable in Settings → Side card with one-click fallback to official tabs.",
   "type": "module",
+  "version": "0.35.1",
+  "packageManager": "pnpm@11.8.0",
+  "description": "A genuinely better sidebar & bottom workbench for DeepSeek Harness — an out-of-the-box dev workbench, deeply customizable in Settings → Side card with one-click fallback to official tabs.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/omdsh-dev/DSH-better-sidebar"
@@ -10,8 +12,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "main": "lib/index.js",
-  "types": "lib/types/index.d.ts",
   "exports": {
     ".": {
       "types": "./lib/types/index.d.ts",
@@ -34,11 +34,8 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "engines": {
-    "dsh": ">=0.3.0-rc.1 <0.4.0",
-    "node": ">=20"
-  },
-  "packageManager": "pnpm@11.8.0",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -55,27 +52,32 @@
     },
     "manifestVersion": 1
   },
+  "icon": "./icon.svg",
   "files": [
-    "lib/index.js",
-    "lib/client.js",
+    "LICENSE",
+    "README.md",
+    "README_ZH.md",
+    "cordis.patch.yml",
+    "detail",
     "lib/client-editor.js",
     "lib/client-locale.js",
     "lib/client-mermaid.js",
     "lib/client-terminal.js",
+    "lib/client.js",
     "lib/clues.js",
+    "lib/index.js",
     "lib/types/**/*.d.ts",
-    "src",
+    "locale/*.json",
     "scripts/check-profile-host-tree.mjs",
     "scripts/install.sh",
     "scripts/install.ps1",
-    "cordis.patch.yml",
-    "detail",
-    "README.md",
-    "README_ZH.md",
-    "LICENSE",
-    "icon.svg",
-    "locale/*.json"
+    "src",
+    "icon.svg"
   ],
+  "engines": {
+    "dsh": ">=0.3.0-rc.1 <0.4.0",
+    "node": ">=20"
+  },
   "scripts": {
     "build": "node scripts/build-mermaid-frame-asset.mjs && node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsdown",
     "build:asset": "node scripts/build-mermaid-frame-asset.mjs",
@@ -85,18 +87,18 @@
     "watch": "node scripts/build-mermaid-frame-asset.mjs && tsdown --watch",
     "prepare": "node scripts/build-mermaid-frame-asset.mjs && tsdown",
     "test": "vitest run",
+    "test:fast": "vitest related",
     "test:windows": "vitest run --maxWorkers=1",
     "test:mount": "bash scripts/e2e-mount.sh",
+    "test:mount:one": "bash scripts/e2e-mount.sh --grep",
     "test:mount:aggregate": "bash scripts/e2e-aggregate-mount.sh",
     "clean": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\"",
     "check:consumer-types": "bash scripts/check-consumer-types.sh",
     "check:engines": "node --experimental-strip-types scripts/win-engine-check.mjs --assert",
     "lint": "eslint ."
   },
-  "license": "MIT",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.0",
-    "@deepseek-ai/schemastery": ">=3.20.0 <4",
     "@deepseek-ai/dsh-agent": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-client-ui-conversation": "^0.3.0-rc.1",
@@ -111,8 +113,9 @@
     "@deepseek-ai/dsh-settings": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-subagent": "^0.3.0-rc.1",
     "@deepseek-ai/dsh-tools": "^0.3.0-rc.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "@deepseek-ai/schemastery": ">=3.20.0 <4",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-ui-sidebar-right": {
@@ -123,6 +126,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@antfu/eslint-config": "^10.0.0",
     "@codemirror/commands": "^6.10.4",
     "@codemirror/lang-cpp": "^6.0.3",
     "@codemirror/lang-css": "^6.3.1",
@@ -179,7 +183,7 @@
     "@deepseek-ai/dsh-util-time": "0.3.0-rc.1",
     "@deepseek-ai/dsh-util-workspace-path": "0.3.0-rc.1",
     "@deepseek-ai/dsh-working-directory": "0.3.0-rc.1",
-    "@eslint/js": "^10.0.1",
+    "@eslint-react/eslint-plugin": "^5.30.9",
     "@formkit/auto-animate": "^0.10.0",
     "@lezer/highlight": "^1.2.3",
     "@playwright/test": "^1.62.1",
@@ -197,8 +201,7 @@
     "diff": "^9.0.0",
     "dompurify": "^3.4.14",
     "eslint": "^10.9.1",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.12.0",
+    "eslint-plugin-react-refresh": "^0.5.8",
     "immer": "^10.1.1",
     "jsdom": "^29.1.1",
     "katex": "^0.16.47",
@@ -224,11 +227,9 @@
     "simple-icons": "^16.32.0",
     "tsdown": "^0.22.2",
     "typescript": "^5.6.0",
-    "typescript-eslint": "^8.69.0",
     "unrun": "^0.2.39",
     "uqr": "0.1.3",
     "vitest": "^4.1.8",
     "zustand": "~4.4.7"
-  },
-  "icon": "./icon.svg"
+  }
 }

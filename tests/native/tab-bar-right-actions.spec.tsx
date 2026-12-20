@@ -1,3 +1,11 @@
+import type { Root } from 'react-dom/client'
+import type { SidebarState, SidebarTab, SplitNode } from '../../src/client/shell/state.ts'
+import type { WorkbenchActions } from '../../src/client/shell/workbench.tsx'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import { act } from 'react-dom/test-utils'
+
 /**
  * TabBar / Workbench right-actions tests (TabDescriptor.rightActions, the
  * 'rightActions' capability):
@@ -19,21 +27,18 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-
+import { TabBar } from '../../src/client/shell/tab-bar.tsx'
+import { Workbench } from '../../src/client/shell/workbench.tsx'
 // The act() environment flag (React 18.2 reads it before flushing effects).
 import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
 
-import { TabBar } from '../../src/client/shell/TabBar.tsx'
-import { Workbench, type WorkbenchActions } from '../../src/client/shell/Workbench.tsx'
-import type { SidebarState, SidebarTab, SplitNode } from '../../src/client/shell/state.ts'
+setupReactAct()
 
 /** The strip's right-actions wrappers (empty when nothing renders). */
 function rightActionsEls(root: ParentNode): HTMLElement[] {
-  return [...root.querySelectorAll<HTMLElement>('[class*="tabBarRightActions"]')]
+  return [
+    ...root.querySelectorAll<HTMLElement>('[class*="tabBarRightActions"]'),
+  ]
 }
 
 function twoTabs(): SidebarTab[] {
@@ -47,7 +52,7 @@ function mountBar(opts: {
   tabs: SidebarTab[]
   active: string | null
   getTabRightActions?: (tab: SidebarTab, paneId: string) => React.ReactNode
-}): { container: HTMLDivElement; rerender: (active: string | null) => void; unmount: () => void } {
+}): { container: HTMLDivElement, rerender: (active: string | null) => void, unmount: () => void } {
   const container = document.createElement('div')
   document.body.append(container)
   const root: Root = createRoot(container)
@@ -62,7 +67,9 @@ function mountBar(opts: {
         onNewTab: () => {},
         newTabOptions: [],
         onDropTab: () => {},
-        ...(opts.getTabRightActions !== undefined ? { getTabRightActions: opts.getTabRightActions } : {}),
+        ...(opts.getTabRightActions !== undefined
+          ? { getTabRightActions: opts.getTabRightActions }
+          : {}),
       }))
     })
   }
@@ -82,11 +89,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('TabBar right-actions area', () => {
+describe('tabBar right-actions area', () => {
   it('renders the resolved node as the tab bar’s last child and passes the active tab + paneId', () => {
     const resolver = vi.fn((tab: SidebarTab, _paneId: string) =>
-      createElement('button', { type: 'button', 'data-testid': 'restart' }, `restart ${tab.id}`))
-    const { container, unmount } = mountBar({ tabs: twoTabs(), active: 't2', getTabRightActions: resolver })
+      createElement('button', { 'type': 'button', 'data-testid': 'restart' }, `restart ${tab.id}`))
+    const { container, unmount } = mountBar({
+      tabs: twoTabs(),
+      active: 't2',
+      getTabRightActions: resolver,
+    })
     try {
       // The resolver saw the ACTIVE tab and this strip's pane id.
       expect(resolver).toHaveBeenCalledWith(expect.objectContaining({ id: 't2' }), 'pane:1')
@@ -96,21 +107,27 @@ describe('TabBar right-actions area', () => {
       // The area sits at the strip's right end: the last child of the bar.
       const bar = container.querySelector<HTMLElement>('[class*="tabBar"]')!
       expect(bar.lastElementChild).toBe(areas[0])
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
 
   it('follows the active tab across re-renders', () => {
     const resolver = vi.fn((tab: SidebarTab) => createElement('span', null, `actions:${tab.id}`))
-    const { container, rerender, unmount } = mountBar({ tabs: twoTabs(), active: 't1', getTabRightActions: resolver })
+    const { container, rerender, unmount } = mountBar({
+      tabs: twoTabs(),
+      active: 't1',
+      getTabRightActions: resolver,
+    })
     try {
       expect(rightActionsEls(container)[0]!.textContent).toBe('actions:t1')
       rerender('t2')
       expect(rightActionsEls(container)[0]!.textContent).toBe('actions:t2')
       // One call per render, always for the then-active tab.
       expect(resolver.mock.calls.map(call => call[0].id)).toEqual(['t1', 't2'])
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -123,23 +140,33 @@ describe('TabBar right-actions area', () => {
     })
     try {
       expect(rightActionsEls(container)).toHaveLength(0)
-    } finally {
+    }
+    finally {
       unmount()
     }
 
-    const undef = mountBar({ tabs: twoTabs(), active: 't1', getTabRightActions: () => undefined })
+    const undef = mountBar({
+      tabs: twoTabs(),
+      active: 't1',
+      getTabRightActions: () => undefined,
+    })
     try {
       expect(rightActionsEls(undef.container)).toHaveLength(0)
-    } finally {
+    }
+    finally {
       undef.unmount()
     }
   })
 
   it('mounts nothing when no resolver is supplied (every pre-rightActions strip)', () => {
-    const { container, unmount } = mountBar({ tabs: twoTabs(), active: 't1' })
+    const { container, unmount } = mountBar({
+      tabs: twoTabs(),
+      active: 't1',
+    })
     try {
       expect(rightActionsEls(container)).toHaveLength(0)
-    } finally {
+    }
+    finally {
       unmount()
     }
   })
@@ -157,8 +184,10 @@ function stubActions(): WorkbenchActions {
   }
 }
 
-/** A split-inside-a-split tree: p1 | (p2 / p3) — the nested split is the
- *  regression path (the recursive NodeView call once dropped the resolver). */
+/**
+ * A split-inside-a-split tree: p1 | (p2 / p3) — the nested split is the
+ *  regression path (the recursive NodeView call once dropped the resolver).
+ */
 function nestedSplitTree(): SplitNode {
   return {
     kind: 'split',
@@ -166,22 +195,43 @@ function nestedSplitTree(): SplitNode {
     dir: 'row',
     sizes: [0.5, 0.5],
     children: [
-      { kind: 'leaf', id: 'p1', tabs: [{ id: 'a1', type: 'demo:tool', title: 'A' }], active: 'a1' },
+      {
+        kind: 'leaf',
+        id: 'p1',
+        tabs: [
+          { id: 'a1', type: 'demo:tool', title: 'A' },
+        ],
+        active: 'a1',
+      },
       {
         kind: 'split',
         id: 's2',
         dir: 'col',
         sizes: [0.5, 0.5],
         children: [
-          { kind: 'leaf', id: 'p2', tabs: [{ id: 'b1', type: 'demo:tool', title: 'B' }], active: 'b1' },
-          { kind: 'leaf', id: 'p3', tabs: [{ id: 'c1', type: 'demo:tool', title: 'C' }], active: 'c1' },
+          {
+            kind: 'leaf',
+            id: 'p2',
+            tabs: [
+              { id: 'b1', type: 'demo:tool', title: 'B' },
+            ],
+            active: 'b1',
+          },
+          {
+            kind: 'leaf',
+            id: 'p3',
+            tabs: [
+              { id: 'c1', type: 'demo:tool', title: 'C' },
+            ],
+            active: 'c1',
+          },
         ],
       },
     ],
   }
 }
 
-describe('Workbench right-actions forwarding', () => {
+describe('workbench right-actions forwarding', () => {
   it('renders each pane’s own actions with its own active tab and paneId, through nested splits', () => {
     const state: SidebarState = {
       activePane: 'p1',
@@ -218,7 +268,8 @@ describe('Workbench right-actions forwarding', () => {
         ['p2', 'b1'],
         ['p3', 'c1'],
       ])
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }

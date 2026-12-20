@@ -54,15 +54,19 @@ const STRIP_ELEMENTS = new Set([
 
 /** A parse failure keeps nothing of the input: the caller shows the error. */
 export function sanitizeSvg(svg: string): string {
-  if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined') return ''
+  if (typeof DOMParser === 'undefined' || typeof XMLSerializer === 'undefined')
+    return ''
   let doc: Document
   try {
     doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
-  } catch {
+  }
+  catch {
     return ''
   }
-  if (doc.querySelector('parsererror') !== null) return ''
-  if (doc.documentElement === null || doc.documentElement.localName !== 'svg') return ''
+  if (doc.querySelector('parsererror') !== null)
+    return ''
+  if (doc.documentElement === null || doc.documentElement.localName !== 'svg')
+    return ''
   doc.querySelectorAll('*').forEach((node) => {
     // XML element names preserve case; the string is later re-parsed as HTML
     // whose parser normalizes tag casing — so mixed-case spellings of the

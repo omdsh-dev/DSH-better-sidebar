@@ -1,3 +1,4 @@
+import type { Context } from '../../src/shared/context-types.ts'
 /**
  * `openSidebarFile` (the shared entry of the file explorer, the changes tab
  * and the editor's new-tab gesture) must let a tab type that explicitly
@@ -15,7 +16,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { claimingNativeKind, openClaimedNativeFile, openSidebarFile } from '../../src/client/explorer/sidebar-file.ts'
-import type { Context } from '../../src/shared/context-types.ts'
 
 interface Claimant {
   readonly kind?: string
@@ -42,23 +42,39 @@ function makeCtx(options: CtxOptions = {}): Harness {
   const opened: Record<string, unknown>[] = []
   const resources: string[] = []
   const ctx = {
-    sessions: { list: { getSnapshot: () => ({ byId: { 'session-1': { cwd: '/ws' } } }) } },
+    sessions: {
+      list: {
+        getSnapshot: () => ({
+          byId: {
+            'session-1': { cwd: '/ws' },
+          },
+        }),
+      },
+    },
     get: (name: string) => {
       if (name === 'sidebarRightTabs') {
-        if (options.candidates === undefined) return undefined
+        if (options.candidates === undefined)
+          return undefined
         const candidates = options.candidates
         return {
           candidates: (address: string): readonly Claimant[] => {
-            if (options.probeThrows === true) throw new Error('incompatible registry')
+            if (options.probeThrows === true)
+              throw new Error('incompatible registry')
             return candidates(address)
           },
         }
       }
       if (name === 'sidebarRight') {
-        return options.openerMissing === true ? {} : { openResource: (address: string): void => void resources.push(address) }
+        return options.openerMissing === true
+          ? {}
+          : {
+              openResource: (address: string): void => void resources.push(address),
+            }
       }
       if (name === 'betterSidebar') {
-        return { openTab: (seed: Record<string, unknown>): void => void opened.push(seed) }
+        return {
+          openTab: (seed: Record<string, unknown>): void => void opened.push(seed),
+        }
       }
       return undefined
     },
@@ -70,7 +86,11 @@ const EXPECTED_ADDRESS = 'dsh-resource://file/session/session-1/out/coedit-sampl
 
 describe('claimingNativeKind', () => {
   it('names the best candidate unless it is this plugin\'s editor', () => {
-    const { ctx } = makeCtx({ candidates: () => [{ kind: 'drawio' }] })
+    const { ctx } = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+    })
     expect(claimingNativeKind(ctx, EXPECTED_ADDRESS)).toBe('drawio')
   })
 
@@ -78,12 +98,19 @@ describe('claimingNativeKind', () => {
     // `editor` first is the normal case: our type registers
     // `dsh-resource://file/**` in the extension band, so it beats the
     // built-in `text` fallback for every file it has not yielded.
-    const { ctx } = makeCtx({ candidates: () => [{ kind: 'editor' }, { kind: 'text' }] })
+    const { ctx } = makeCtx({
+      candidates: () => [
+        { kind: 'editor' },
+        { kind: 'text' },
+      ],
+    })
     expect(claimingNativeKind(ctx, 'dsh-resource://file/session/session-1/out/notes.md')).toBeUndefined()
   })
 
   it('answers undefined when nothing claims the address or there is no registry', () => {
-    const empty = makeCtx({ candidates: () => [] })
+    const empty = makeCtx({
+      candidates: () => [],
+    })
     expect(claimingNativeKind(empty.ctx, EXPECTED_ADDRESS)).toBeUndefined()
     const bare = makeCtx({})
     expect(claimingNativeKind(bare.ctx, EXPECTED_ADDRESS)).toBeUndefined()
@@ -92,13 +119,21 @@ describe('claimingNativeKind', () => {
 
 describe('openClaimedNativeFile', () => {
   it('opens the address through the native surface and reports true', () => {
-    const { ctx, resources } = makeCtx({ candidates: () => [{ kind: 'drawio' }] })
+    const { ctx, resources } = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+    })
     expect(openClaimedNativeFile(ctx, 'session-1', '/ws', '/ws/out/coedit-sample.drawio')).toBe(true)
     expect(resources).toEqual([EXPECTED_ADDRESS])
   })
 
   it('reports false for an unclaimed file without touching the surface', () => {
-    const { ctx, resources } = makeCtx({ candidates: () => [{ kind: 'editor' }] })
+    const { ctx, resources } = makeCtx({
+      candidates: () => [
+        { kind: 'editor' },
+      ],
+    })
     expect(openClaimedNativeFile(ctx, 'session-1', '/ws', '/ws/out/notes.md')).toBe(false)
     expect(resources).toEqual([])
   })
@@ -106,7 +141,11 @@ describe('openClaimedNativeFile', () => {
 
 describe('openSidebarFile', () => {
   it('hands the file to the type that claims it', () => {
-    const harness = makeCtx({ candidates: () => [{ kind: 'drawio' }] })
+    const harness = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+    })
 
     openSidebarFile(harness.ctx, 'session-1', 'out/coedit-sample.drawio')
 
@@ -117,12 +156,22 @@ describe('openSidebarFile', () => {
   it('carries a reference\'s landing line into the open, and omits it otherwise (#826)', () => {
     // The line is a transient navigation seed, not part of the file identity:
     // present only when the open came from `#L42` / `a.c:42`.
-    const harness = makeCtx({ candidates: () => [{ kind: 'editor' }] })
+    const harness = makeCtx({
+      candidates: () => [
+        { kind: 'editor' },
+      ],
+    })
 
     openSidebarFile(harness.ctx, 'session-1', 'out/notes.md', { line: 42 })
 
     expect(harness.opened).toEqual([
-      { type: 'editor', title: 'notes.md', path: '/ws/out/notes.md', id: 'editor:/ws/out/notes.md', line: 42 },
+      {
+        type: 'editor',
+        title: 'notes.md',
+        path: '/ws/out/notes.md',
+        id: 'editor:/ws/out/notes.md',
+        line: 42,
+      },
     ])
     openSidebarFile(harness.ctx, 'session-1', 'out/other.md')
     expect('line' in harness.opened[1]!).toBe(false)
@@ -132,18 +181,30 @@ describe('openSidebarFile', () => {
     // `editor` first is the normal case (our type registers
     // `dsh-resource://file/**` in the extension band, so it beats the
     // built-in `text` fallback).
-    const harness = makeCtx({ candidates: () => [{ kind: 'editor' }, { kind: 'text' }] })
+    const harness = makeCtx({
+      candidates: () => [
+        { kind: 'editor' },
+        { kind: 'text' },
+      ],
+    })
 
     openSidebarFile(harness.ctx, 'session-1', 'out/notes.md')
 
     expect(harness.opened).toEqual([
-      { type: 'editor', title: 'notes.md', path: '/ws/out/notes.md', id: 'editor:/ws/out/notes.md' },
+      {
+        type: 'editor',
+        title: 'notes.md',
+        path: '/ws/out/notes.md',
+        id: 'editor:/ws/out/notes.md',
+      },
     ])
     expect(harness.resources).toEqual([])
   })
 
   it('keeps the editor when nothing claims the address', () => {
-    const harness = makeCtx({ candidates: () => [] })
+    const harness = makeCtx({
+      candidates: () => [],
+    })
 
     openSidebarFile(harness.ctx, 'session-1', 'out/notes.md')
 
@@ -157,21 +218,32 @@ describe('openSidebarFile', () => {
     expect(withoutRegistry.opened).toHaveLength(1)
     expect(withoutRegistry.resources).toEqual([])
 
-    const withoutOpener = makeCtx({ candidates: () => [{ kind: 'drawio' }], openerMissing: true })
+    const withoutOpener = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+      openerMissing: true,
+    })
     openSidebarFile(withoutOpener.ctx, 'session-1', 'out/coedit-sample.drawio')
     expect(withoutOpener.opened).toHaveLength(1)
     expect(withoutOpener.resources).toEqual([])
   })
 
   it('never lets a failing probe break opening', () => {
-    const harness = makeCtx({ candidates: () => [{ kind: 'drawio' }], probeThrows: true })
+    const harness = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+      probeThrows: true,
+    })
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     try {
       openSidebarFile(harness.ctx, 'session-1', 'out/coedit-sample.drawio')
       // Assert inside the spy's lifetime: mockRestore also clears the calls.
       expect(logged).toHaveBeenCalledTimes(1)
-    } finally {
+    }
+    finally {
       logged.mockRestore()
     }
 
@@ -183,7 +255,11 @@ describe('openSidebarFile', () => {
     // The cwd-ful spelling matches what the host's conversation file links
     // produce, so a claimed file opened here dedupes against the tab the
     // chat path already opened for the same file.
-    const harness = makeCtx({ candidates: () => [{ kind: 'drawio' }] })
+    const harness = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+    })
 
     openSidebarFile(harness.ctx, 'session-1', '/ws/out/coedit-sample.drawio')
 
@@ -191,7 +267,11 @@ describe('openSidebarFile', () => {
   })
 
   it('addresses a path outside the workspace in that session scope as well', () => {
-    const harness = makeCtx({ candidates: () => [{ kind: 'drawio' }] })
+    const harness = makeCtx({
+      candidates: () => [
+        { kind: 'drawio' },
+      ],
+    })
 
     openSidebarFile(harness.ctx, 'session-1', '/elsewhere/plan.drawio')
 

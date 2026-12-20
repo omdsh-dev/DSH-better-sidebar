@@ -2,9 +2,7 @@
  * 宿主右侧面板全屏态的镜像（issue #1365）。
  *
  * 契约三条：
- *   1. 宿主的 `data-sidebar-right-panel` 是**唯一**权威 —— 本模块只读它、只判断
- *      「有没有元素带着 fullscreen」，不看可见性（与原来那条 `body:has(...)` 规则
- *      的匹配条件逐字一致，宿主流下的不可见副本同样算数）；
+ *   1. 只镜像当前会话的全屏面板；归属未知时仍按全屏标记判断。
  *   2. 只在**答案变化**时写 `<body data-dsh-sidebar-fullscreen>` —— 标签本身是
  *      body 的属性变更，多写一次就会让 `.bottomPanel` 一族失效一次，正是这条
  *      优化要省掉的开销；
@@ -24,16 +22,18 @@ const PANEL_ATTR = 'data-sidebar-right-panel'
 /** Let the MutationObserver callback run (it is a microtask, not a frame). */
 const flush = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0) })
 
-const mountPanel = (mode: string): HTMLDivElement => {
+function mountPanel(mode: string, sessionId?: string): HTMLDivElement {
   const element = document.createElement('div')
   element.setAttribute(PANEL_ATTR, mode)
+  if (sessionId !== undefined)
+    element.dataset.sidebarRightSession = sessionId
   document.body.append(element)
   return element
 }
 
 const disposers: (() => void)[] = []
-const install = (): (() => void) => {
-  const dispose = installRightPanelFullscreenFlag()
+function install(getOwnerSessionId?: () => string | undefined): (() => void) {
+  const dispose = installRightPanelFullscreenFlag(getOwnerSessionId)
   disposers.push(dispose)
   return dispose
 }
@@ -57,13 +57,36 @@ describe('right-panel fullscreen mirror', () => {
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
   })
 
-  it('counts a retained (invisible) copy, exactly like the :has() rule did', () => {
-    mountPanel('push')
-    const retained = mountPanel('fullscreen')
-    retained.style.display = 'none'
-    retained.hidden = true
+  it('resyncs on conversation switches without any panel mutation', () => {
+    mountPanel('fullscreen', 'A')
+    mountPanel('push', 'B')
+    expect(syncRightPanelFullscreen('A')).toBe(true)
+    expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
+    expect(syncRightPanelFullscreen('B')).toBe(false)
+    expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(false)
     expect(syncRightPanelFullscreen()).toBe(true)
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
+  })
+
+  it.each([undefined, ''])('includes a fullscreen panel with session marker %s', (marker) => {
+    mountPanel('fullscreen', marker)
+    expect(syncRightPanelFullscreen('B')).toBe(true)
+    expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
+  })
+
+  it('reads the current owner on install and when host markers change', async () => {
+    const panel = mountPanel('fullscreen', 'A')
+    const other = mountPanel('push', 'B')
+    let owner = 'B'
+    install(() => owner)
+    expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(false)
+    owner = 'A'
+    other.setAttribute(PANEL_ATTR, 'fullscreen')
+    await flush()
+    expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
+    panel.dataset.sidebarRightSession = 'B'
+    await flush()
+    expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(false)
   })
 
   it('follows the host attribute both ways', async () => {
@@ -99,7 +122,7 @@ describe('right-panel fullscreen mirror', () => {
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(true)
     dispose()
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(false)
-    panel.setAttribute(PANEL_ATTR, 'push')
+    panel.dataset.sidebarRightSession = 'A'
     await flush()
     expect(document.body.hasAttribute(FULLSCREEN_BODY_ATTR)).toBe(false)
   })

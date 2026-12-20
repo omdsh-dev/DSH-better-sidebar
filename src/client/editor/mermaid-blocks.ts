@@ -9,8 +9,8 @@
  * tests/mermaid-blocks.spec.ts).
  */
 
-import type { MarkdownCopyLabels } from './markdown-labels.tsx'
 import type { MarkdownPathImages } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { MarkdownCopyLabels } from './markdown-labels.tsx'
 
 /** One fenced mermaid diagram lifted out of the markdown source. */
 export interface MermaidBlock {
@@ -39,11 +39,13 @@ export interface MermaidMarkdownProps {
 /** CommonMark opening fence: 0-3 spaces indent + a run of 3+ backticks or tildes. */
 export const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})/
 
-/** A closing-fence line: 0-3 spaces indent + 3+ backticks/tildes + trailing
+/**
+ * A closing-fence line: 0-3 spaces indent + 3+ backticks/tildes + trailing
  *  spaces only. The optional `\r` is a CRLF line's terminator, not content: a
  *  CRLF document reaches this regex with its line endings intact, and without
  *  the `\r` no fence would ever close (the block would swallow the rest of the
- *  file). */
+ *  file).
+ */
 export const CLOSE_FENCE_RE = /^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/
 
 /** Parse the info string from the line tail after the fence run; null when invalid. */
@@ -51,7 +53,8 @@ export function fenceInfo(rest: string, fence: string): string | null {
   const info = rest.trimStart().split(/\s+/)[0] ?? ''
   // CommonMark: a backtick fence's info string may not contain backticks —
   // such a line is not an opening fence at all.
-  if (fence.charAt(0) === '`' && info.includes('`')) return null
+  if (fence.charAt(0) === '`' && info.includes('`'))
+    return null
   return info
 }
 
@@ -71,14 +74,19 @@ function isMermaidInfo(info: string): boolean {
  * recovery CommonMark applies to open fences).
  */
 export function splitMermaidBlocks(text: string): MdBlock[] {
-  if (text === '') return []
+  if (text === '')
+    return []
   const lines = text.split('\n')
   const blocks: MdBlock[] = []
   let markdown: string[] = []
   let index = 0
   const flushMarkdown = (): void => {
-    if (markdown.length === 0) return
-    blocks.push({ kind: 'markdown', text: markdown.join('\n') })
+    if (markdown.length === 0)
+      return
+    blocks.push({
+      kind: 'markdown',
+      text: markdown.join('\n'),
+    })
     markdown = []
   }
   while (index < lines.length) {
@@ -106,13 +114,17 @@ export function splitMermaidBlocks(text: string): MdBlock[] {
     while (index < lines.length) {
       const candidate = lines[index] ?? ''
       const close = CLOSE_FENCE_RE.exec(candidate)
-      if (close !== null && close[1]!.charAt(0) === char && close[1]!.length >= length) break
+      if (close !== null && close[1]!.charAt(0) === char && close[1]!.length >= length)
+        break
       code.push(candidate)
       index += 1
     }
     // Consume the closing fence (or run off the end on an open fence).
     index += 1
-    blocks.push({ kind: 'mermaid', code: code.join('\n') })
+    blocks.push({
+      kind: 'mermaid',
+      code: code.join('\n'),
+    })
   }
   flushMarkdown()
   return blocks

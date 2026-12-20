@@ -40,7 +40,8 @@ function run(label, binary, args, { checkUnicode = false } = {}) {
   let stdout
   try {
     stdout = execFileSync(binary, args, { cwd: scratch, encoding: 'buffer' })
-  } catch (error) {
+  }
+  catch (error) {
     // A missing engine is a SKIP, not a failure: fd is absent on the ubuntu
     // lane and on most dev machines.
     console.log(`=== ${label} (${binary}) SKIPPED ===`)
@@ -53,7 +54,8 @@ function run(label, binary, args, { checkUnicode = false } = {}) {
   console.log(`=== ${label} (${binary}) ===`)
   console.log('backslash:', hasBackslash, '| CR:', hasCR)
   console.log('raw:', JSON.stringify(text))
-  if (!assertMode) return
+  if (!assertMode)
+    return
   if (hasBackslash || hasCR) {
     console.error(`ASSERT FAIL: ${label} leaked backslash/CR into output`)
     failed = true
@@ -69,7 +71,8 @@ if (process.argv.includes('--probe')) {
   // directory, a file and a non-ASCII name. Manual, not asserted.
   run('rg argv (query=util)', 'rg', rgArgv('util'), { checkUnicode: false })
   run('fd argv (query=util)', 'fd', fdArgv(10, 'util'))
-} else {
+}
+else {
   run('rg argv (query=中文)', 'rg', rgArgv('中文'), { checkUnicode: true })
   run('fd argv (query=中文)', 'fd', fdArgv(10, '中文'), { checkUnicode: true })
   // A query with no non-ASCII bytes still exercises the path-separator pin.
@@ -78,4 +81,5 @@ if (process.argv.includes('--probe')) {
 }
 
 rmSync(scratch, { recursive: true, force: true })
-if (failed) process.exit(1)
+if (failed)
+  process.exit(1)

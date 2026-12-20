@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 /**
  * Changelog completeness spec: both changelogs are shipped documents (the
  * Chinese one is also the source for GitHub Releases), so a merge that drops
@@ -11,9 +14,6 @@
  *   lacks — it may lag in wording, not in which releases exist.
  */
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -28,7 +28,9 @@ const RELEASE_HEADING = /^### (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)/gm
 
 function releases(file: string): string[] {
   const text = readFileSync(resolve(ROOT, file), 'utf8')
-  return [...text.matchAll(RELEASE_HEADING)].map(match => match[1]!)
+  return [
+    ...text.matchAll(RELEASE_HEADING),
+  ].map(match => match[1]!)
 }
 
 describe('changelog integrity', () => {
@@ -36,7 +38,10 @@ describe('changelog integrity', () => {
   const en = releases('CHANGELOG_EN.md')
 
   it('keeps the full release history in both files', () => {
-    for (const [file, list] of [['CHANGELOG.md', zh], ['CHANGELOG_EN.md', en]] as const) {
+    for (const [file, list] of [
+      ['CHANGELOG.md', zh],
+      ['CHANGELOG_EN.md', en],
+    ] as const) {
       expect(list, `${file} has no release headings`).not.toHaveLength(0)
       expect(list, `${file} lost its oldest release`).toContain(OLDEST_RELEASE)
       expect(new Set(list).size, `${file} dropped below the historical release floor`)

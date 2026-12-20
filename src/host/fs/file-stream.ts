@@ -1,3 +1,6 @@
+import type { ServerResponse } from 'node:http'
+import type { SidebarHttpResponse } from '../../shared/context-types.ts'
+import { once } from 'node:events'
 /**
  * One-shot file streaming for the plugin's raw byte routes.
  *
@@ -16,10 +19,7 @@
  * the client aborted) destroy the socket, which is the only honest signal left.
  */
 import { createReadStream } from 'node:fs'
-import { once } from 'node:events'
-import type { ServerResponse } from 'node:http'
 import { pipeline } from 'node:stream/promises'
-import type { SidebarHttpResponse } from '../../shared/context-types.ts'
 import { fileReadError } from './fs-read-error.ts'
 
 /** One satisfiable byte window, inclusive on both ends (`start <= end < size`). */
@@ -38,25 +38,36 @@ export interface ByteRange {
  *
  * @returns the window to send (206), `'unsatisfiable'` when the header asked
  *  for a window past EOF (the caller answers 416 with `content-range: bytes
- *  *\/size`), or `undefined` when there is nothing to honour (no header, a
+ *  \/size`), or `undefined` when there is nothing to honour (no header, a
  *  malformed one, or a unit other than bytes) — the caller then sends 200.
  */
 export function byteRangeOf(header: string | undefined, size: number): ByteRange | 'unsatisfiable' | undefined {
-  if (header === undefined) return undefined
+  if (header === undefined)
+    return undefined
   const match = /^bytes=(\d*)-(\d*)$/u.exec(header.trim())
-  if (match === null) return undefined
+  if (match === null)
+    return undefined
   const [, rawStart = '', rawEnd = ''] = match
   // `bytes=-` names no range at all; anything else that found no digits is a
   // spelling we refuse to guess about.
-  if (rawStart === '' && rawEnd === '') return undefined
-  if (size === 0) return 'unsatisfiable'
+  if (rawStart === '' && rawEnd === '')
+    return undefined
+  if (size === 0)
+    return 'unsatisfiable'
   // A suffix range (`bytes=-500`) counts back from EOF; a missing end is EOF.
   const suffix = rawStart === ''
-  const start = suffix ? Math.max(0, size - Number(rawEnd)) : Number(rawStart)
-  const end = suffix || rawEnd === '' ? size - 1 : Math.min(Number(rawEnd), size - 1)
-  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return undefined
-  if (start >= size) return 'unsatisfiable'
-  if (start > end) return undefined
+  const start = suffix
+    ? Math.max(0, size - Number(rawEnd))
+    : Number(rawStart)
+  const end = suffix || rawEnd === ''
+    ? size - 1
+    : Math.min(Number(rawEnd), size - 1)
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end))
+    return undefined
+  if (start >= size)
+    return 'unsatisfiable'
+  if (start > end)
+    return undefined
   return { start, end }
 }
 
@@ -90,16 +101,23 @@ export async function streamFileToResponse(
   // and the declaration graph deliberately cannot name it (see
   // context-types.ts). This is the one place the cast is needed.
   const node = res as unknown as ServerResponse
-  const stream = range === undefined ? createReadStream(path) : createReadStream(path, { start: range.start, end: range.end })
+  const stream = range === undefined
+    ? createReadStream(path)
+    : createReadStream(path, { start: range.start, end: range.end })
   try {
     await once(stream, 'open')
-  } catch (error: unknown) {
+  }
+  catch (error: unknown) {
     stream.destroy()
     throw fileReadError(path, error)
   }
   if (range === undefined) {
-    res.writeHead(200, { ...headers, 'content-length': String(size) })
-  } else {
+    res.writeHead(200, {
+      ...headers,
+      'content-length': String(size),
+    })
+  }
+  else {
     res.writeHead(206, {
       ...headers,
       'content-range': `bytes ${range.start}-${range.end}/${size}`,
@@ -108,7 +126,8 @@ export async function streamFileToResponse(
   }
   try {
     await pipeline(stream, node)
-  } catch {
+  }
+  catch {
     // Either the peer went away or the source failed mid-flight. The status
     // line is already on the wire, so there is no envelope to write and no
     // recovery to attempt — tear the socket down and let the client's own

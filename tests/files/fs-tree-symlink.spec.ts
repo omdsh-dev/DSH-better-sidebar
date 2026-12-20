@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * fs-tree symlink listing: the explorer must show a symlink as what it
  * points at (a symlink to a directory expands like a directory) and flag
@@ -5,9 +8,6 @@
  * only entries that are actually symlinks are stat'ed.
  */
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { listDirectory } from '../../src/host/fs/fs-tree.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -20,9 +20,11 @@ const canSymlink = (() => {
   try {
     symlinkSync('target', join(dir, 'link'))
     return true
-  } catch {
+  }
+  catch {
     return false
-  } finally {
+  }
+  finally {
     removeTree(dir)
   }
 })()
@@ -45,7 +47,8 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
       const listing = await listDirectory(dir)
       const row = listing.entries.find(entry => entry.name === 'link-to-dir')
       expect(row).toMatchObject({ isDir: true, isSymlink: true, broken: false })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -56,7 +59,8 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
       const listing = await listDirectory(dir)
       const row = listing.entries.find(entry => entry.name === 'link-to-file')
       expect(row).toMatchObject({ isDir: false, isSymlink: true, broken: false })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -67,7 +71,8 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
       const listing = await listDirectory(dir)
       const row = listing.entries.find(entry => entry.name === 'broken-link')
       expect(row).toMatchObject({ isDir: false, isSymlink: true, broken: true })
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -83,7 +88,8 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
       // Directory-first ordering counts a symlinked directory as a directory.
       const dirs = listing.entries.filter(entry => entry.isDir).map(entry => entry.name)
       expect(dirs).toEqual(['link-to-dir', 'real-dir'])
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
@@ -107,7 +113,8 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
         expect(listing.entries.find(entry => entry.name === `file-link-${index}`))
           .toMatchObject({ isDir: false, isSymlink: true, broken: false })
       }
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })

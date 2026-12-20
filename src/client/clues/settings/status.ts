@@ -28,17 +28,17 @@ import type {
 } from '../../../clues/runtime/types.ts'
 
 /** The state one source row shows. */
-export type ClueSourceStatusKind =
-  | 'unchecked'
-  | 'missing'
-  | 'incompatible'
-  | 'installing'
-  | 'not-configured'
-  | 'not-authorized'
-  | 'authorizing'
-  | 'auth-expired'
-  | 'request-failed'
-  | 'ready'
+export type ClueSourceStatusKind
+  = | 'unchecked'
+    | 'missing'
+    | 'incompatible'
+    | 'installing'
+    | 'not-configured'
+    | 'not-authorized'
+    | 'authorizing'
+    | 'auth-expired'
+    | 'request-failed'
+    | 'ready'
 
 /** Everything needed to derive one source's state. */
 export interface ClueSourceStatusInput {
@@ -79,9 +79,9 @@ export interface ClueSourceStatus {
  * registered — it cannot be resolved on this host, so it is reported as
  * missing without fabricating a full DTO.
  */
-type DependencyVerdict =
-  | { readonly kind: 'status'; readonly status: DependencyStatus }
-  | { readonly kind: 'unregistered'; readonly dependencyId: string }
+type DependencyVerdict
+  = | { readonly kind: 'status', readonly status: DependencyStatus }
+    | { readonly kind: 'unregistered', readonly dependencyId: string }
 
 /** The dependency whose state decides the row (first non-ready in id order). */
 function worstDependency(
@@ -93,15 +93,23 @@ function worstDependency(
   let unchecked: DependencyStatus | undefined
   for (const id of ids) {
     const status = byId.get(id)
-    if (status === undefined) return { kind: 'unregistered', dependencyId: id }
-    if (status.state === 'failed') return { kind: 'status', status }
-    if (status.state === 'missing') return { kind: 'status', status }
-    if (status.state === 'incompatible') return { kind: 'status', status }
-    if (status.state === 'installing') installing ??= status
-    if (status.state === 'unknown') unchecked ??= status
+    if (status === undefined)
+      return { kind: 'unregistered', dependencyId: id }
+    if (status.state === 'failed')
+      return { kind: 'status', status }
+    if (status.state === 'missing')
+      return { kind: 'status', status }
+    if (status.state === 'incompatible')
+      return { kind: 'status', status }
+    if (status.state === 'installing')
+      installing ??= status
+    if (status.state === 'unknown')
+      unchecked ??= status
   }
   const decided = installing ?? unchecked
-  return decided === undefined ? undefined : { kind: 'status', status: decided }
+  return decided === undefined
+    ? undefined
+    : { kind: 'status', status: decided }
 }
 
 /**
@@ -115,14 +123,20 @@ export function deriveClueSourceStatus(input: ClueSourceStatusInput): ClueSource
       ? { kind: 'request-failed' }
       : { kind: 'request-failed', detail: input.requestFailedDetail }
   }
-  if (input.checked !== true) return { kind: 'unchecked' }
+  if (input.checked !== true)
+    return { kind: 'unchecked' }
 
   const dependencies = input.dependencies ?? []
   const ids = input.dependencyIds ?? []
-  const verdict = ids.length === 0 ? undefined : worstDependency(ids, dependencies)
-  const dependency = verdict?.kind === 'status' ? verdict.status : undefined
+  const verdict = ids.length === 0
+    ? undefined
+    : worstDependency(ids, dependencies)
+  const dependency = verdict?.kind === 'status'
+    ? verdict.status
+    : undefined
 
-  if (verdict?.kind === 'unregistered') return { kind: 'missing' }
+  if (verdict?.kind === 'unregistered')
+    return { kind: 'missing' }
 
   if (verdict?.kind === 'status') {
     const decided = verdict.status
@@ -130,25 +144,33 @@ export function deriveClueSourceStatus(input: ClueSourceStatusInput): ClueSource
       return {
         kind: 'request-failed',
         dependency: decided,
-        ...(decided.error === undefined ? {} : { detail: decided.error.message }),
+        ...(decided.error === undefined
+          ? {}
+          : { detail: decided.error.message }),
       }
     }
     if (decided.state === 'missing') {
       return {
         kind: 'missing',
         dependency: decided,
-        ...(decided.error === undefined ? {} : { detail: decided.error.message }),
+        ...(decided.error === undefined
+          ? {}
+          : { detail: decided.error.message }),
       }
     }
     if (decided.state === 'incompatible') {
       return {
         kind: 'incompatible',
         dependency: decided,
-        ...(decided.error === undefined ? {} : { detail: decided.error.message }),
+        ...(decided.error === undefined
+          ? {}
+          : { detail: decided.error.message }),
       }
     }
-    if (decided.state === 'installing') return { kind: 'installing', dependency: decided }
-    if (decided.state === 'unknown') return { kind: 'unchecked', dependency: decided }
+    if (decided.state === 'installing')
+      return { kind: 'installing', dependency: decided }
+    if (decided.state === 'unknown')
+      return { kind: 'unchecked', dependency: decided }
     // Every declared dependency is ready: fall through to the connection half.
   }
 
@@ -158,11 +180,23 @@ export function deriveClueSourceStatus(input: ClueSourceStatusInput): ClueSource
     // A declared connection the runtime never registered has no application
     // configuration on this machine: not configured, never ready.
     if (connection === undefined) {
-      return { kind: 'not-configured', ...(dependency === undefined ? {} : { dependency }) }
+      return {
+        kind: 'not-configured',
+        ...(dependency === undefined
+          ? {}
+          : { dependency }),
+      }
     }
-    const withDependency = dependency === undefined ? {} : { dependency }
+    const withDependency = dependency === undefined
+      ? {}
+      : { dependency }
     if (connection.error !== undefined) {
-      return { kind: 'request-failed', connection, detail: connection.error.message, ...withDependency }
+      return {
+        kind: 'request-failed',
+        connection,
+        detail: connection.error.message,
+        ...withDependency,
+      }
     }
     if (connection.configuration === 'missing') {
       return { kind: 'not-configured', connection, ...withDependency }
@@ -195,5 +229,7 @@ export function deriveClueSourceStatus(input: ClueSourceStatusInput): ClueSource
     }
   }
 
-  return dependency === undefined ? { kind: 'ready' } : { kind: 'ready', dependency }
+  return dependency === undefined
+    ? { kind: 'ready' }
+    : { kind: 'ready', dependency }
 }

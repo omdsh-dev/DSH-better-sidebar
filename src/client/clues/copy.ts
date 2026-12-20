@@ -1,3 +1,4 @@
+import type { ClueErrorCategory } from '../../clues/types.ts'
 /**
  * Shared clue error copy (S9 glue).
  *
@@ -9,7 +10,6 @@
  * leaves the rest to the caller's fallback.
  */
 import { CLUE_ERROR_CATEGORIES, ClueError } from '../../clues/error.ts'
-import type { ClueErrorCategory } from '../../clues/types.ts'
 import { t } from '../locales/index.ts'
 
 /** Whether a rejected value is the shared clue error class. */
@@ -28,7 +28,8 @@ export function isClueError(error: unknown): error is ClueError {
  * actionable copy. Accept both shapes.
  */
 function normalizedCategoryOf(error: unknown): ClueErrorCategory | undefined {
-  if (isClueError(error)) return error.category
+  if (isClueError(error))
+    return error.category
   const code = (error as { readonly code?: unknown } | null | undefined)?.code
   if (typeof code === 'string' && (CLUE_ERROR_CATEGORIES as readonly string[]).includes(code)) {
     return code as ClueErrorCategory
@@ -69,15 +70,18 @@ export function clueErrorHint(category: string): string | undefined {
  */
 export function clueErrorMessage(error: unknown, fallback: string): string {
   const category = normalizedCategoryOf(error)
-  if (category === undefined) return fallback
+  if (category === undefined)
+    return fallback
   const hint = clueErrorHint(category)
-  if (hint !== undefined) return `${t('error')}: ${hint}`
+  if (hint !== undefined)
+    return `${t('error')}: ${hint}`
   // Both ClueError and the wire SidebarApiError promise a sanitized message.
   // Only the generic `failed` category carries a useful one; every unknown
   // Error is a potential raw CLI/stdout leak and stays behind the fallback.
   if (category === 'failed' && error instanceof Error) {
     const message = error.message.trim()
-    if (message !== '') return message
+    if (message !== '')
+      return message
   }
   return fallback
 }

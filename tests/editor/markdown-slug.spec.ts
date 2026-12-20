@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 /**
  * `githubHeadingSlug` must produce the id GITHUB gives a heading — that is the
  * whole contract, because the anchors the repo's own READMEs carry were written
@@ -19,8 +21,6 @@
  */
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { assignHeadingIds, githubHeadingSlug } from '../../src/client/editor/markdown-navigation.ts'
 import { referenceHeadingIds, referenceSlug, scanDocumentAnchors } from '../helpers/github-slug-reference.ts'
 
@@ -178,11 +178,35 @@ describe('githubHeadingSlug', () => {
       '<h3>🚀 安装</h3>',
     ].join('')
     assignHeadingIds(root)
-    expect([...root.querySelectorAll('h1, h2, h3, h4, h5, h6')].map(heading => heading.id))
-      .toEqual(['hello-world', 'hello-world-1', 'hello-world-2', '', 'authored', 'authored-1', '-安装'])
+    expect([
+      ...root.querySelectorAll('h1, h2, h3, h4, h5, h6'),
+    ].map(heading => heading.id))
+      .toEqual([
+        'hello-world',
+        'hello-world-1',
+        'hello-world-2',
+        '',
+        'authored',
+        'authored-1',
+        '-安装',
+      ])
     // The generated ids are the ones the reference slugger would produce.
-    expect(referenceHeadingIds(['Hello, World!', 'Hello, World!', 'Hello, World!', '', 'Authored', 'Authored']))
-      .toEqual(['hello-world', 'hello-world-1', 'hello-world-2', '', 'authored', 'authored-1'])
+    expect(referenceHeadingIds([
+      'Hello, World!',
+      'Hello, World!',
+      'Hello, World!',
+      '',
+      'Authored',
+      'Authored',
+    ]))
+      .toEqual([
+        'hello-world',
+        'hello-world-1',
+        'hello-world-2',
+        '',
+        'authored',
+        'authored-1',
+      ])
   })
 })
 

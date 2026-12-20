@@ -7,14 +7,14 @@
  * activation while bounding memory (`MAX_SESSIONS = 32`, FIFO eviction).
  */
 import type { TimelineFoldLevel } from '../../shared/prefs-shared.ts'
-import type { TimelineAnnotationTarget } from './model.ts'
 import type { ChronicleFilter } from './chronicle-model.ts'
+import type { TimelineAnnotationTarget } from './model.ts'
 
 export type TimelineSection = 'tasks' | 'reports'
 
-export type TimelineDetailTarget =
-  | TimelineAnnotationTarget
-  | { kind: 'tree'; tree: string }
+export type TimelineDetailTarget
+  = | TimelineAnnotationTarget
+    | { kind: 'tree', tree: string }
 
 export interface AnnotationDraft {
   open: boolean
@@ -69,18 +69,20 @@ function defaultSessionState(): TimelineSessionViewState {
 const DEFAULT_SESSION_STATE: TimelineSessionViewState = defaultSessionState()
 
 export function targetDraftKey(target: TimelineDetailTarget): string {
-  if (target.kind === 'tree') return `tree:${target.tree}`
-  if (target.kind === 'task') return `task:${target.tree}:${target.task}`
+  if (target.kind === 'tree')
+    return `tree:${target.tree}`
+  if (target.kind === 'task')
+    return `task:${target.tree}:${target.task}`
   return `report:${target.report}`
 }
 
 export interface TimelineViewStore {
-  get(sessionId: string): TimelineSessionViewState
-  update(sessionId: string, patch: Partial<TimelineSessionViewState>): void
-  updateDraft(sessionId: string, key: string, patch: Partial<AnnotationDraft>): void
-  resetDraft(sessionId: string, key: string): void
-  subscribe(listener: () => void): () => void
-  forgetTree(sessionId: string, treeId: string): void
+  get: (sessionId: string) => TimelineSessionViewState
+  update: (sessionId: string, patch: Partial<TimelineSessionViewState>) => void
+  updateDraft: (sessionId: string, key: string, patch: Partial<AnnotationDraft>) => void
+  resetDraft: (sessionId: string, key: string) => void
+  subscribe: (listener: () => void) => () => void
+  forgetTree: (sessionId: string, treeId: string) => void
 }
 
 export function createTimelineViewStore(): TimelineViewStore {
@@ -96,7 +98,8 @@ export function createTimelineViewStore(): TimelineViewStore {
     if (entry === undefined) {
       if (states.size >= MAX_SESSIONS) {
         const oldest = states.keys().next()
-        if (oldest.done !== true) states.delete(oldest.value)
+        if (oldest.done !== true)
+          states.delete(oldest.value)
       }
       entry = defaultSessionState()
       states.set(sessionId, entry)
@@ -105,10 +108,13 @@ export function createTimelineViewStore(): TimelineViewStore {
   }
 
   return {
-    get: (sessionId) => states.get(sessionId) ?? DEFAULT_SESSION_STATE,
+    get: sessionId => states.get(sessionId) ?? DEFAULT_SESSION_STATE,
     update: (sessionId, patch) => {
       const current = ensure(sessionId)
-      states.set(sessionId, { ...current, ...patch })
+      states.set(sessionId, {
+        ...current,
+        ...patch,
+      })
       notify()
     },
     updateDraft: (sessionId, key, patch) => {
@@ -116,7 +122,10 @@ export function createTimelineViewStore(): TimelineViewStore {
       const prev = current.drafts[key] ?? EMPTY_DRAFT
       const nextDrafts: Record<string, AnnotationDraft> = {
         ...current.drafts,
-        [key]: { ...prev, ...patch },
+        [key]: {
+          ...prev,
+          ...patch,
+        },
       }
       const keys = Object.keys(nextDrafts)
       if (keys.length > MAX_DRAFTS_PER_SESSION) {
@@ -127,7 +136,8 @@ export function createTimelineViewStore(): TimelineViewStore {
     },
     resetDraft: (sessionId, key) => {
       const current = ensure(sessionId)
-      if (!(key in current.drafts)) return
+      if (!(key in current.drafts))
+        return
       const nextDrafts = { ...current.drafts }
       delete nextDrafts[key]
       states.set(sessionId, { ...current, drafts: nextDrafts })
@@ -139,10 +149,13 @@ export function createTimelineViewStore(): TimelineViewStore {
     },
     forgetTree: (sessionId, treeId) => {
       const current = states.get(sessionId)
-      if (current === undefined) return
+      if (current === undefined)
+        return
       states.set(sessionId, {
         ...current,
-        selectedTreeId: current.selectedTreeId === treeId ? null : current.selectedTreeId,
+        selectedTreeId: current.selectedTreeId === treeId
+          ? null
+          : current.selectedTreeId,
       })
       notify()
     },

@@ -1,3 +1,4 @@
+import type { Context, SidebarHttpRequest, SidebarHttpResponse } from '../shared/context-types.ts'
 /**
  * Lazy chunk route: serves the client bundle's chunk scripts
  * (/sidebar/bundle/<name>.js). The official /plugins/<id>/client.js route
@@ -16,13 +17,17 @@
  * names are servable (no path traversal).
  */
 import { createHash } from 'node:crypto'
-import { stat, readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Context, SidebarHttpRequest, SidebarHttpResponse } from '../shared/context-types.ts'
 
 /** The chunk names the client may request (mirror of src/client/chunk-loader.ts). */
-export const CHUNK_NAMES = ['editor', 'mermaid', 'locale', 'terminal'] as const
+export const CHUNK_NAMES = [
+  'editor',
+  'mermaid',
+  'locale',
+  'terminal',
+] as const
 export type ChunkName = (typeof CHUNK_NAMES)[number]
 
 /** Directory of this host-half module (lib/ — the chunk scripts live next to it). */
@@ -48,7 +53,7 @@ const etags = new Map<string, ChunkEtag>()
  * multi-MB chunk per request is wasteful); the size comes from the same stat,
  * so a HEAD never has to read the body.
  */
-async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string; size: number } | undefined> {
+async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string, size: number } | undefined> {
   const path = join(chunkDir, `client-${name}.js`)
   const key = `${chunkDir}:${name}`
   try {
@@ -60,7 +65,8 @@ async function etagOf(name: ChunkName, chunkDir: string): Promise<{ etag: string
     const etag = `"${shortHash(await readFile(path))}"`
     etags.set(key, { mtimeMs: info.mtimeMs, size: info.size, etag })
     return { etag, size: info.size }
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -103,7 +109,7 @@ export function createBundleRouteHandler(
     if (req.headers['if-none-match'] === info.etag) {
       // Revalidation hit: unchanged chunk, no body — avoids re-downloading
       // multi-MB scripts on page refresh / HMR re-activation.
-      res.writeHead(304, { 'cache-control': 'no-cache', etag: info.etag })
+      res.writeHead(304, { 'cache-control': 'no-cache', 'etag': info.etag })
       res.end()
       return
     }
@@ -113,7 +119,7 @@ export function createBundleRouteHandler(
       res.writeHead(200, {
         'content-type': 'text/javascript; charset=utf-8',
         'cache-control': 'no-cache',
-        etag: info.etag,
+        'etag': info.etag,
         'content-length': String(info.size),
       })
       res.end()
@@ -124,10 +130,11 @@ export function createBundleRouteHandler(
       res.writeHead(200, {
         'content-type': 'text/javascript; charset=utf-8',
         'cache-control': 'no-cache',
-        etag: info.etag,
+        'etag': info.etag,
       })
       res.end(body)
-    } catch {
+    }
+    catch {
       // Read raced a delete/rebuild between the stat and the read.
       res.writeHead(404)
       res.end('not found')

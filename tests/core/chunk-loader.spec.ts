@@ -1,3 +1,4 @@
+import type { ChunkExports } from '../../src/client/shell/chunk-loader.ts'
 /**
  * Chunk loader tests: the lazy chunk machinery (src/client/chunk-loader.ts).
  * Pins the caching contract that makes the lazy mechanism correct:
@@ -14,17 +15,17 @@
  * script by assigning the plugin-owned global factory registry.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import '../browser-globals.ts'
 import {
   CHUNK_EXTERNALS,
   loadChunk,
   registerChunkForTests,
-  revalidateChunksOnReactivate,
   resetChunks,
+  revalidateChunksOnReactivate,
   setChunkModuleSystem,
   setChunkScriptLoaderForTests,
 } from '../../src/client/shell/chunk-loader.ts'
-import type { ChunkExports } from '../../src/client/shell/chunk-loader.ts'
+import { mountStyles } from '../../src/client/shell/styles.ts'
+import '../browser-globals.ts'
 
 interface FakeModuleSystem {
   import: (specifier: string) => Promise<unknown>
@@ -39,7 +40,7 @@ function installModuleSystem(): FakeModuleSystem {
 }
 
 /** Simulate a chunk script executing: it assigns its factory to the registry. */
-function simulateScript(name: string, factory: (require: (spec: string) => unknown) => ChunkExports): void {
+function simulateScript(name: string, factory: (require: (spec: string) => unknown, collectStyle: (id: string, css: string) => void) => ChunkExports): void {
   const g = globalThis as { __dshChunks__?: Record<string, unknown> }
   g.__dshChunks__ = g.__dshChunks__ ?? {}
   g.__dshChunks__[name] = factory
@@ -59,7 +60,11 @@ describe('test-registry path (vitest / jsdom-less environments)', () => {
       calls += 1
       return { TextEditor: 'text-editor' }
     })
-    const [a, b, c] = await Promise.all([loadChunk('editor'), loadChunk('editor'), loadChunk('editor')])
+    const [a, b, c] = await Promise.all([
+      loadChunk('editor'),
+      loadChunk('editor'),
+      loadChunk('editor'),
+    ])
     expect(a).toEqual({ TextEditor: 'text-editor' })
     expect(b).toBe(a)
     expect(c).toBe(a)
@@ -73,7 +78,8 @@ describe('test-registry path (vitest / jsdom-less environments)', () => {
     let calls = 0
     registerChunkForTests('locale', async () => {
       calls += 1
-      if (calls === 1) throw new Error('boom')
+      if (calls === 1)
+        throw new Error('boom')
       return { localeDicts: 'locale-dicts' }
     })
     await expect(loadChunk('locale')).rejects.toThrow('boom')
@@ -83,11 +89,54 @@ describe('test-registry path (vitest / jsdom-less environments)', () => {
 })
 
 describe('production path (script injection + global registry + externals require)', () => {
+  it('removes lazy styles on disposal and remounts them from cached exports', async () => {
+    installModuleSystem()
+    const create = vi.spyOn(document, 'createElement')
+    const append = vi.spyOn(document.head, 'appendChild')
+    const first = {
+      dataset: {},
+      remove: vi.fn(),
+    }
+    const second = {
+      dataset: {},
+      remove: vi.fn(),
+    }
+    create.mockReturnValueOnce(first as unknown as HTMLStyleElement)
+    create.mockReturnValueOnce(second as unknown as HTMLStyleElement)
+    const fetchStyles = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null))
+    const script = vi.fn(async () => simulateScript('editor', (_require, collect) => {
+      collect('sidebar/editor', '.editor{}')
+      return { editor: true }
+    }))
+    setChunkScriptLoaderForTests(script)
+    let dispose = mountStyles()
+    try {
+      const chunk = await loadChunk('editor')
+      expect(append).toHaveBeenCalledExactlyOnceWith(first)
+      dispose()
+      expect(first.remove).toHaveBeenCalledTimes(1)
+      dispose = mountStyles()
+      expect(await loadChunk('editor')).toBe(chunk)
+      expect(append).toHaveBeenLastCalledWith(second)
+      expect(script).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      dispose()
+      create.mockRestore()
+      append.mockRestore()
+      fetchStyles.mockRestore()
+    }
+    expect(second.remove).toHaveBeenCalledTimes(1)
+  })
   it('injects the chunk script under the page prefix (reverse proxy, issue #753)', async () => {
     installModuleSystem()
     // The loader's fire-and-forget ETag HEAD rides along; stub it so no real
     // request to the fake prefix host outlives this case.
-    vi.stubGlobal('fetch', vi.fn(async () => ({ headers: { get: () => null } }) as unknown as Response))
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      headers: {
+        get: () => null,
+      },
+    }) as unknown as Response))
     const loaded: string[] = []
     setChunkScriptLoaderForTests(async (src) => {
       loaded.push(src)
@@ -105,7 +154,8 @@ describe('production path (script injection + global registry + externals requir
     })
     try {
       await loadChunk('editor')
-    } finally {
+    }
+    finally {
       Object.defineProperty(document, 'baseURI', { value: previous, configurable: true, writable: true })
     }
     expect(loaded).toEqual(['https://host.test/dataops/proxy/3080/sidebar/bundle/editor.js'])
@@ -116,7 +166,7 @@ describe('production path (script injection + global registry + externals requir
     const loaded: string[] = []
     setChunkScriptLoaderForTests(async (src) => {
       loaded.push(src)
-      simulateScript('editor', (require) => ({ TextEditor: `view:${String(require('react'))}` }))
+      simulateScript('editor', require => ({ TextEditor: `view:${String(require('react'))}` }))
     })
     const exports = await loadChunk('editor')
     expect(loaded).toEqual(['http://localhost/sidebar/bundle/editor.js'])
@@ -141,7 +191,7 @@ describe('production path (script injection + global registry + externals requir
     const loaded: string[] = []
     setChunkScriptLoaderForTests(async (src) => {
       loaded.push(src)
-      simulateScript('editor', (require) => ({ TextEditor: `view:${String(require('react'))}` }))
+      simulateScript('editor', require => ({ TextEditor: `view:${String(require('react'))}` }))
     })
     const exports = await loadChunk('editor')
     expect(loaded).toEqual(['http://localhost/sidebar/bundle/editor.js'])
@@ -159,7 +209,9 @@ describe('production path (script injection + global registry + externals requir
     const seen: string[] = []
     setChunkScriptLoaderForTests(async (src) => {
       seen.push(src)
-      simulateScript(src.endsWith('editor.js') ? 'editor' : 'locale', () => ({}))
+      simulateScript(src.endsWith('editor.js')
+        ? 'editor'
+        : 'locale', () => ({}))
     })
     await loadChunk('locale')
     await loadChunk('editor')
@@ -197,7 +249,8 @@ describe('production path (script injection + global registry + externals requir
     setChunkScriptLoaderForTests(async () => {
       calls += 1
       simulateScript('editor', () => {
-        if (calls === 1) throw new Error('materialize boom')
+        if (calls === 1)
+          throw new Error('materialize boom')
         return { TextEditor: 'text-editor' }
       })
     })
@@ -244,17 +297,24 @@ describe('revalidateChunksOnReactivate (HMR re-activation keeps unchanged chunks
   function stubBundleHead(etagFor: (name: string) => string | null | Error): void {
     vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
       const url = String(input)
-      const name = url.endsWith('locale.js') ? 'locale' : 'editor'
+      const name = url.endsWith('locale.js')
+        ? 'locale'
+        : 'editor'
       const etag = etagFor(name)
-      if (etag instanceof Error) throw etag
+      if (etag instanceof Error)
+        throw etag
       return {
-        headers: { get: (key: string) => (key.toLowerCase() === 'etag' ? etag : null) },
+        headers: {
+          get: (key: string) => (key.toLowerCase() === 'etag'
+            ? etag
+            : null),
+        },
       } as unknown as Response
     }))
   }
 
   /** Let the fire-and-forget ETag recorder (recordEtag) settle. */
-  const settleEtag = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5))
+  const settleEtag = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 5))
 
   it('keeps the resolved exports of an unchanged chunk — no re-inject / re-execute', async () => {
     installModuleSystem()
@@ -325,13 +385,17 @@ describe('revalidateChunksOnReactivate (HMR re-activation keeps unchanged chunks
     const gate = new Promise<void>((resolve) => { release = resolve })
     vi.stubGlobal('fetch', vi.fn(async () => {
       await gate
-      return { headers: { get: () => etag } } as unknown as Response
+      return {
+        headers: {
+          get: () => etag,
+        },
+      } as unknown as Response
     }))
     const revalidating = revalidateChunksOnReactivate()
     // A lazy open DURING the pending revalidation must NOT get the old cache.
     let resolved = false
     const pendingLoad = loadChunk('editor').then((exports) => { resolved = true; return exports })
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await new Promise(resolve => setTimeout(resolve, 5))
     expect(resolved, 'loadChunk must await the pending revalidation').toBe(false)
     // Release the HEAD; the barrier lifts and the load re-injects fresh exports.
     release?.()
@@ -366,7 +430,7 @@ describe('revalidateChunksOnReactivate (HMR re-activation keeps unchanged chunks
     const revalidating = revalidateChunksOnReactivate()
     let resolved = false
     const pendingLoad = loadChunk('editor').then((exports) => { resolved = true; return exports })
-    await new Promise((resolve) => setTimeout(resolve, 5))
+    await new Promise(resolve => setTimeout(resolve, 5))
     expect(resolved, 'loadChunk must await the pending revalidation').toBe(false)
     controller.abort() // the timeout fires
     await revalidating
@@ -393,7 +457,11 @@ describe('revalidateChunksOnReactivate (HMR re-activation keeps unchanged chunks
     const gate = new Promise<void>((resolve) => { release = resolve })
     vi.stubGlobal('fetch', vi.fn(async () => {
       await gate
-      return { headers: { get: () => etag } } as unknown as Response
+      return {
+        headers: {
+          get: () => etag,
+        },
+      } as unknown as Response
     }))
     const revalidating = revalidateChunksOnReactivate()
     // resetChunks mid-revalidation: the barrier guarded only the state being

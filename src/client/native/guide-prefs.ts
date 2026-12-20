@@ -1,3 +1,5 @@
+import type { SidebarPrefs } from '../shell/prefs.ts'
+import type { SidebarStore } from '../shell/state.ts'
 /**
  * Local-first, coalesced writes for the start page's own preferences from the
  * guide card's "Reorder" dialog. The settings section has its own
@@ -11,8 +13,7 @@
  * adopting that document wholesale is what made the rows snap back (#1339).
  */
 import { api } from '../shell/api.ts'
-import { parsePrefs, type SidebarPrefs } from '../shell/prefs.ts'
-import type { SidebarStore } from '../shell/state.ts'
+import { parsePrefs } from '../shell/prefs.ts'
 
 /** One wire write per burst of presses; every extra press only re-arms it. */
 const DEBOUNCE_MS = 200
@@ -77,21 +78,27 @@ export function writeGuidePrefs(store: SidebarStore, patch: Record<string, unkno
   // Coalesce the burst into one request; a newer press supersedes older
   // replies even when they answer first.
   generation += 1
-  pending = pending === null ? { ...patch } : mergeWirePatch(pending, patch)
-  if (timer !== null) clearTimeout(timer)
+  pending = pending === null
+    ? { ...patch }
+    : mergeWirePatch(pending, patch)
+  if (timer !== null)
+    clearTimeout(timer)
   timer = setTimeout(() => {
     timer = null
     const out = pending
     pending = null
-    if (out === null) return
+    if (out === null)
+      return
     const mine = generation
     queue = queue.then(async () => {
       const view = await api.settingsUpdate(out)
       // A newer press is already on its way: this reply is history.
-      if (mine !== generation) return
+      if (mine !== generation)
+        return
       const value: unknown = view.value
       // A malformed answer must not reset a well-formed store to the defaults.
-      if (value === null || typeof value !== 'object') return
+      if (value === null || typeof value !== 'object')
+        return
       store.setPrefs(adoptReply(value, store.getPrefs()))
     }).catch((error: unknown) => {
       console.error('start page settings write failed', error)
@@ -101,7 +108,9 @@ export function writeGuidePrefs(store: SidebarStore, patch: Record<string, unkno
 
 /** Persist the full explicit order. */
 export function saveGuideOrder(store: SidebarStore, order: readonly string[]): void {
-  writeGuidePrefs(store, { guideOrder: [...order] })
+  writeGuidePrefs(store, {
+    guideOrder: [...order],
+  })
 }
 
 /** Persist one card's start-page visibility. */
@@ -110,13 +119,17 @@ export function setGuideEntryHidden(store: SidebarStore, key: string, hidden: bo
   // patch cannot express "shown": the stored true would survive the merge.
   // Send the explicit boolean for the touched key instead. Every reader asks
   // `guideHidden[key] === true`, so the stored false already reads as shown.
-  writeGuidePrefs(store, { guideHidden: { [key]: hidden } })
+  writeGuidePrefs(store, {
+    guideHidden: { [key]: hidden },
+  })
 }
 
 /** Persist one Better Sidebar type's feature switch (the sidebar-content state). */
 export function setGuideEntryEnabled(store: SidebarStore, descriptorId: string, enabled: boolean): void {
   const current = store.getPrefs().tabsEnabled
-  writeGuidePrefs(store, { tabsEnabled: { ...current, [descriptorId]: enabled } })
+  writeGuidePrefs(store, {
+    tabsEnabled: { ...current, [descriptorId]: enabled },
+  })
 }
 
 /** Persist the maximum row count. */

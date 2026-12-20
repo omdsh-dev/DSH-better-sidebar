@@ -7,7 +7,7 @@
  * Session panel section renders) and opens it through one resource address.
  * These helpers are shared by the two surfaces the plugin still owns: the
  * Session-header actions of a side tab (`sidechat-header.tsx`) and the plugin's
- * own hub page (`SideChatHome.tsx`).
+ * own hub page (`side-chat-home.tsx`).
  */
 import type { Context } from '../../shared/context-types.ts'
 
@@ -34,18 +34,18 @@ export interface SidechatList {
 /** The client sessions face these surfaces use. */
 export interface SidechatSessionsFace {
   list?: {
-    getSnapshot(): SidechatList
-    subscribe(listener: () => void): () => void
+    getSnapshot: () => SidechatList
+    subscribe: (listener: () => void) => () => void
   }
-  fork?(opts: { sessionId: string }): Promise<string>
-  binding?(id: string): { session: { rename(title: string): Promise<unknown> } } | undefined
-  open?(id: string): void
+  fork?: (opts: { sessionId: string }) => Promise<string>
+  binding?: (id: string) => { session: { rename: (title: string) => Promise<unknown> } } | undefined
+  open?: (id: string) => void
 }
 
 /** The right-Sidebar face that opens one child's tab. */
 interface SidechatSidebarRight {
-  readonly mounted?: { getSnapshot(): string | undefined }
-  openResourceIn?(sessionId: string, address: string): void
+  readonly mounted?: { getSnapshot: () => string | undefined }
+  openResourceIn?: (sessionId: string, address: string) => void
 }
 
 /** An empty snapshot for a context without the sessions service. */
@@ -72,10 +72,12 @@ export function sidechatChildrenOf(list: SidechatList, parentId: string | undefi
   const seen = new Set<string>()
   const rows: SidechatListRow[] = []
   for (const id of ids) {
-    if (seen.has(id)) continue
+    if (seen.has(id))
+      continue
     seen.add(id)
     const row = list.byId[id]
-    if (row !== undefined) rows.push(row)
+    if (row !== undefined)
+      rows.push(row)
   }
   return rows
 }
@@ -105,8 +107,11 @@ export function sidechatSiblingsOf(
  */
 export function openSidechatTab(ctx: Context, fallbackSessionId: string, childId: string): void {
   const right = ctx.get('sidebarRight') as unknown as SidechatSidebarRight | undefined
-  if (right?.openResourceIn === undefined) return
+  if (right?.openResourceIn === undefined)
+    return
   const mounted = right.mounted?.getSnapshot()
-  const host = mounted !== undefined && mounted !== '' ? mounted : fallbackSessionId
+  const host = mounted !== undefined && mounted !== ''
+    ? mounted
+    : fallbackSessionId
   right.openResourceIn(host, `${SIDECHAT_ADDRESS}${encodeURIComponent(childId)}`)
 }

@@ -1,3 +1,4 @@
+import type { Context } from '../../shared/context-types.ts'
 /**
  * Workspace identity for the clue surfaces (S9 glue).
  *
@@ -14,7 +15,6 @@
  * empty state and refuses to persist anything under a guessed id.
  */
 import { call } from '../shell/api.ts'
-import type { Context } from '../../shared/context-types.ts'
 
 /** The workspace-list item subset this module reads (rc.1 view + optional id). */
 interface WorkspaceListSnapshot {
@@ -31,7 +31,7 @@ interface WorkspaceListSnapshot {
 
 /** The client workspaces face (structural; the host may not provide it). */
 interface WorkspacesFace {
-  readonly list: { getSnapshot(): WorkspaceListSnapshot }
+  readonly list: { getSnapshot: () => WorkspaceListSnapshot }
 }
 
 /** Result of the host fallback (`CLUES_WORKSPACE_FOR_SESSION_API`). */
@@ -43,8 +43,11 @@ interface WorkspaceForSessionResult {
 function workspacesOf(ctx: Context): WorkspacesFace | undefined {
   try {
     const face = ctx.get('workspaces') as WorkspacesFace | undefined
-    return face !== null && typeof face === 'object' ? face : undefined
-  } catch {
+    return face !== null && typeof face === 'object'
+      ? face
+      : undefined
+  }
+  catch {
     return undefined
   }
 }
@@ -57,12 +60,16 @@ function workspacesOf(ctx: Context): WorkspacesFace | undefined {
  *  carries no id (call {@link resolveWorkspaceIdForSession} for the fallback).
  */
 export function workspaceIdOfSession(ctx: Context, sessionId: string): string | undefined {
-  if (sessionId === '') return undefined
+  if (sessionId === '')
+    return undefined
   const snapshot = workspacesOf(ctx)?.list.getSnapshot()
-  if (snapshot === undefined || snapshot.phase !== 'ready') return undefined
+  if (snapshot === undefined || snapshot.phase !== 'ready')
+    return undefined
   const item = snapshot.items.find(candidate => candidate.sessionIds.includes(sessionId))
   const id = item?.workspaceId
-  return typeof id === 'string' && id !== '' ? id : undefined
+  return typeof id === 'string' && id !== ''
+    ? id
+    : undefined
 }
 
 /**
@@ -79,13 +86,18 @@ export async function resolveWorkspaceIdForSession(
   signal?: AbortSignal,
 ): Promise<string | undefined> {
   const local = workspaceIdOfSession(ctx, sessionId)
-  if (local !== undefined) return local
-  if (sessionId === '') return undefined
+  if (local !== undefined)
+    return local
+  if (sessionId === '')
+    return undefined
   try {
     const result = await call<WorkspaceForSessionResult>('clues.workspaceForSession', { sessionId }, signal)
     const id = result?.workspaceId
-    return typeof id === 'string' && id !== '' ? id : undefined
-  } catch {
+    return typeof id === 'string' && id !== ''
+      ? id
+      : undefined
+  }
+  catch {
     // A host without the lookup, a removed workspace or a network failure all
     // answer "no workspace": the tab shows the explicit empty state.
     return undefined
@@ -100,17 +112,25 @@ export interface ClueWorkspaceLocation {
 
 /** Resolve locator identity only from the live workspace catalogue, never a cwd fallback. */
 export function workspaceLocationOf(ctx: Context, workspaceId: string): ClueWorkspaceLocation | undefined {
-  if (workspaceId === '') return undefined
+  if (workspaceId === '')
+    return undefined
   const snapshot = workspacesOf(ctx)?.list.getSnapshot()
-  if (snapshot === undefined || snapshot.phase !== 'ready' || snapshot.state === 'error') return undefined
+  if (snapshot === undefined || snapshot.phase !== 'ready' || snapshot.state === 'error')
+    return undefined
   const matches = snapshot.items.filter(item => item.workspaceId === workspaceId)
-  if (matches.length !== 1) return undefined
+  if (matches.length !== 1)
+    return undefined
   const item = matches[0]!
-  if (typeof item.path !== 'string' || item.path === '') return undefined
+  if (typeof item.path !== 'string' || item.path === '')
+    return undefined
   // Missing archive state cannot prove that a background member is usable.
-  if (!Array.isArray(snapshot.archivedSessionIds)) return undefined
+  if (!Array.isArray(snapshot.archivedSessionIds))
+    return undefined
   const archived = new Set(snapshot.archivedSessionIds)
-  return { root: item.path, sessionIds: item.sessionIds.filter(id => id !== '' && !archived.has(id)) }
+  return {
+    root: item.path,
+    sessionIds: item.sessionIds.filter(id => id !== '' && !archived.has(id)),
+  }
 }
 
 /** One workspace the clue surfaces may browse (id + display title). */
@@ -127,11 +147,13 @@ export interface ClueWorkspaceChoice {
  */
 export function listClueWorkspaces(ctx: Context): readonly ClueWorkspaceChoice[] {
   const snapshot = workspacesOf(ctx)?.list.getSnapshot()
-  if (snapshot === undefined || snapshot.phase !== 'ready') return []
+  if (snapshot === undefined || snapshot.phase !== 'ready')
+    return []
   const choices: ClueWorkspaceChoice[] = []
   for (const item of snapshot.items) {
     const id = item.workspaceId
-    if (typeof id !== 'string' || id === '') continue
+    if (typeof id !== 'string' || id === '')
+      continue
     choices.push({ workspaceId: id, title: item.path })
   }
   return choices

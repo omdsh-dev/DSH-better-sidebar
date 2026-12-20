@@ -1,3 +1,7 @@
+import type { CluesService } from '../service.ts'
+import type { Clue, ClueDiscussionPage, CluePack, CluePortableRef, ClueSnapshotMeta, JsonValue, Locator } from '../types.ts'
+import type { CluepackClue, CluepackIssue, CluepackManifest, CluepackMode, CluepackSnapshot, CluepackSource } from './manifest.ts'
+import type { ZipReadLimits } from './zip.ts'
 /**
  * S7 import: validate a `.cluepack` archive and commit it into the local S1
  * clue library.
@@ -53,30 +57,21 @@
  */
 import { createHash } from 'node:crypto'
 import { localFileLocatorKey, normalizeLocalFileLocator } from '../local-files.ts'
-import { stableLocatorKey, type CluesService } from '../service.ts'
+import { stableLocatorKey } from '../service.ts'
 import { parseClueDiscussion } from '../store.ts'
 import {
   BUILTIN_SOURCE_IDS,
+
   ClueError,
+
   isClueError,
-  type Clue,
-  type ClueDiscussionPage,
-  type CluePack,
-  type CluePortableRef,
-  type ClueSnapshotMeta,
-  type JsonValue,
-  type Locator,
+
 } from '../types.ts'
 import {
-  CLUEPACK_MANIFEST_PATH,
   assertLocatorValue,
+  CLUEPACK_MANIFEST_PATH,
+
   parseCluepackManifestBytes,
-  type CluepackClue,
-  type CluepackIssue,
-  type CluepackManifest,
-  type CluepackMode,
-  type CluepackSnapshot,
-  type CluepackSource,
 } from './manifest.ts'
 import {
   SAFE_ADOPTED_REASON,
@@ -90,12 +85,14 @@ import {
   SAFE_WORKSPACE_REMAP_REASON,
   safeFailureOf,
 } from './reasons.ts'
-import { readZip, type ZipReadLimits } from './zip.ts'
+import { readZip } from './zip.ts'
 
 /** Maximum pack name S1 accepts (mirrors the service's own UTF-16 bound). */
 const MAX_PACK_NAME = 200
 /** The path dialect of THIS host (local-file locators are dialect-bound). */
-const HOST_DIALECT = process.platform === 'win32' ? 'win32' : 'posix'
+const HOST_DIALECT = process.platform === 'win32'
+  ? 'win32'
+  : 'posix'
 /**
  * Fixed reason of a remap whose target is already owned by another local row.
  *
@@ -151,7 +148,8 @@ export interface ClueShareLocatorRemap {
 
 /** Validate + copy a JSON-safe remap list from an API/route payload. */
 export function parseClueShareRemap(value: unknown): ClueShareLocatorRemap[] | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (!Array.isArray(value)) {
     throw new ClueError('invalid-request', '"remap" must be an array of receiving-side locator choices')
   }
@@ -182,7 +180,9 @@ export function parseClueShareRemap(value: unknown): ClueShareLocatorRemap[] | u
     return {
       clueKey,
       locator,
-      ...(entry.connectionId === undefined ? {} : { connectionId: entry.connectionId as string }),
+      ...(entry.connectionId === undefined
+        ? {}
+        : { connectionId: entry.connectionId as string }),
     }
   })
 }
@@ -363,8 +363,8 @@ interface ParsedAsset {
 }
 
 /** Parsed snapshot payload, already integrity-checked. */
-type ParsedSnapshotContent =
-  | {
+type ParsedSnapshotContent
+  = | {
     readonly kind: 'json'
     readonly format: string
     readonly data: JsonValue
@@ -411,7 +411,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Truncate one pack name to S1's UTF-16 bound without splitting a surrogate
  * pair (or keeping a lone surrogate the archive smuggled in via a JSON escape).
  */
-function packNameForImport(name: string): { readonly name: string; readonly shortened: boolean } {
+function packNameForImport(name: string): { readonly name: string, readonly shortened: boolean } {
   let result = ''
   let units = 0
   let index = 0
@@ -419,21 +419,23 @@ function packNameForImport(name: string): { readonly name: string; readonly shor
   while (index < name.length) {
     const code = name.charCodeAt(index)
     let length = 1
-    if (code >= 0xd800 && code <= 0xdbff) {
+    if (code >= 0xD800 && code <= 0xDBFF) {
       const next = name.charCodeAt(index + 1)
-      if (next < 0xdc00 || next > 0xdfff) {
+      if (next < 0xDC00 || next > 0xDFFF) {
         // Drop the ill-formed code unit but keep scanning the rest.
         index += 1
         shortened = true
         continue
       }
       length = 2
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
+    }
+    else if (code >= 0xDC00 && code <= 0xDFFF) {
       index += 1
       shortened = true
       continue
     }
-    if (units + length > MAX_PACK_NAME) return { name: result, shortened: true }
+    if (units + length > MAX_PACK_NAME)
+      return { name: result, shortened: true }
     result += name.slice(index, index + length)
     units += length
     index += length
@@ -442,7 +444,7 @@ function packNameForImport(name: string): { readonly name: string; readonly shor
 }
 
 /** One verified JSON snapshot body (the archive's separate discussion is attached by the caller). */
-type ParsedJsonBody = {
+interface ParsedJsonBody {
   readonly kind: 'json'
   readonly format: string
   readonly data: JsonValue
@@ -455,7 +457,8 @@ function parseJsonContent(bytes: Uint8Array, snapshotFormat: string, path: strin
   let value: unknown
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as unknown
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', `archive content "${path}" is not valid UTF-8 JSON`)
   }
   if (!isRecord(value) || typeof value.format !== 'string' || !('data' in value)) {
@@ -471,7 +474,9 @@ function parseJsonContent(bytes: Uint8Array, snapshotFormat: string, path: strin
     kind: 'json',
     format: value.format,
     data: value.data as JsonValue,
-    ...(value.text === undefined ? {} : { text: value.text }),
+    ...(value.text === undefined
+      ? {}
+      : { text: value.text }),
     assets: [],
   }
 }
@@ -488,10 +493,15 @@ function parseJsonContent(bytes: Uint8Array, snapshotFormat: string, path: strin
 function snapshotDataOf(
   content: ParsedSnapshotContent,
   snapshot: CluepackSnapshot,
-): { readonly data: JsonValue; readonly text?: string } {
+): { readonly data: JsonValue, readonly text?: string } {
   if (content.assets.length === 0) {
     if (content.kind === 'json') {
-      return { data: content.data, ...(content.text === undefined ? {} : { text: content.text }) }
+      return {
+        data: content.data,
+        ...(content.text === undefined
+          ? {}
+          : { text: content.text }),
+      }
     }
     return {
       data: {
@@ -507,12 +517,12 @@ function snapshotDataOf(
   const primary: JsonValue = content.kind === 'json'
     ? { encoding: 'json', data: content.data }
     : {
-      encoding: 'raw',
-      mediaType: snapshot.mediaType,
-      size: snapshot.bytes,
-      sha256: snapshot.sha256,
-      base64: Buffer.from(content.bytes).toString('base64'),
-    }
+        encoding: 'raw',
+        mediaType: snapshot.mediaType,
+        size: snapshot.bytes,
+        sha256: snapshot.sha256,
+        base64: Buffer.from(content.bytes).toString('base64'),
+      }
   const assets = content.assets.map(asset => ({
     kind: asset.kind,
     mediaType: asset.mediaType,
@@ -527,7 +537,9 @@ function snapshotDataOf(
       primary,
       assets,
     } as JsonValue,
-    ...(content.kind === 'json' && content.text !== undefined ? { text: content.text } : {}),
+    ...(content.kind === 'json' && content.text !== undefined
+      ? { text: content.text }
+      : {}),
   }
 }
 
@@ -541,7 +553,13 @@ function snapshotDataOf(
  * @param fetchedAt - the snapshot body's real acquisition instant.
  */
 function absentDiscussion(fetchedAt: string): ClueDiscussionPage {
-  return { status: 'not-captured', items: [], fetchedAt, complete: false, coverage: 'document' }
+  return {
+    status: 'not-captured',
+    items: [],
+    fetchedAt,
+    complete: false,
+    coverage: 'document',
+  }
 }
 
 /**
@@ -562,7 +580,8 @@ function parseArchiveDiscussion(
   entries: ReadonlyMap<string, Uint8Array>,
 ): ClueDiscussionPage {
   const descriptor = snapshot.discussion
-  if (descriptor === undefined) return absentDiscussion(snapshot.fetchedAt)
+  if (descriptor === undefined)
+    return absentDiscussion(snapshot.fetchedAt)
   const data = entries.get(descriptor.path)
   if (data === undefined) {
     throw new ClueError('invalid-request', `archive discussion "${descriptor.path}" is missing`)
@@ -583,7 +602,8 @@ function parseArchiveDiscussion(
   let value: unknown
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data)) as unknown
-  } catch {
+  }
+  catch {
     throw new ClueError(
       'invalid-request',
       `archive discussion "${descriptor.path}" is not valid UTF-8 JSON`,
@@ -607,7 +627,8 @@ function loadArchive(deps: ClueShareImportDeps, bytes: Uint8Array): ParsedArchiv
   const byName = new Map(entries.map(entry => [entry.name, entry.data]))
   const contents = new Map<string, ParsedSnapshotContent>()
   for (const clue of manifest.clues) {
-    if (clue.snapshot === undefined) continue
+    if (clue.snapshot === undefined)
+      continue
     const snapshot = clue.snapshot
     const data = byName.get(snapshot.path)
     if (data === undefined) {
@@ -639,12 +660,23 @@ function loadArchive(deps: ClueShareImportDeps, bytes: Uint8Array): ParsedArchiv
       if (assetDigest !== asset.sha256) {
         throw new ClueError('invalid-request', `archive content "${asset.path}" failed the checksum check`)
       }
-      assets.push({ kind: asset.kind, mediaType: asset.mediaType, bytes: assetData, sha256: asset.sha256 })
+      assets.push({
+        kind: asset.kind,
+        mediaType: asset.mediaType,
+        bytes: assetData,
+        sha256: asset.sha256,
+      })
     }
     const discussion = parseArchiveDiscussion(snapshot, byName)
     if (snapshot.encoding === 'raw') {
-      contents.set(snapshot.path, { kind: 'raw', bytes: data, assets, discussion })
-    } else {
+      contents.set(snapshot.path, {
+        kind: 'raw',
+        bytes: data,
+        assets,
+        discussion,
+      })
+    }
+    else {
       const parsed = parseJsonContent(data, snapshot.format, snapshot.path)
       contents.set(snapshot.path, { ...parsed, assets, discussion })
     }
@@ -691,20 +723,26 @@ interface RemappedLocator {
  * always fails.
  */
 function crossDialectReason(sourceId: string, locator: Locator): string | undefined {
-  if (sourceId !== BUILTIN_SOURCE_IDS.files) return undefined
+  if (sourceId !== BUILTIN_SOURCE_IDS.files)
+    return undefined
   const dialect = (locator as Record<string, JsonValue>).dialect
-  if (dialect !== 'posix' && dialect !== 'win32') return undefined
-  if (dialect === HOST_DIALECT) return undefined
+  if (dialect !== 'posix' && dialect !== 'win32')
+    return undefined
+  if (dialect === HOST_DIALECT)
+    return undefined
   return SAFE_CROSS_DIALECT_REASON
 }
 
 /** Reject a mapped locator that this host could never read (keeps it unresolved). */
 function settleLocator(sourceId: string, remapped: RemappedLocator): RemappedLocator {
-  if (remapped.locator === undefined) return remapped
+  if (remapped.locator === undefined)
+    return remapped
   const reason = crossDialectReason(sourceId, remapped.locator)
   // Keep the (unusable but storeable) address as a labelled hint so a later
   // re-import can still find and adopt this row instead of orphaning it.
-  return reason === undefined ? remapped : { hint: remapped.locator, reason }
+  return reason === undefined
+    ? remapped
+    : { hint: remapped.locator, reason }
 }
 
 /**
@@ -713,10 +751,18 @@ function settleLocator(sourceId: string, remapped: RemappedLocator): RemappedLoc
  * silently opened on this machine (the user must choose a target explicitly).
  */
 function defaultRemapLocator(sourceId: string, locator: Locator, workspaceId: string): RemappedLocator {
-  if (sourceId !== BUILTIN_SOURCE_IDS.files) return { locator }
-  const root = isRecord(locator.root) ? locator.root : undefined
+  if (sourceId !== BUILTIN_SOURCE_IDS.files)
+    return { locator }
+  const root = isRecord(locator.root)
+    ? locator.root
+    : undefined
   if (root?.kind === 'workspace') {
-    return { locator: { ...locator, root: { ...root, workspaceId } } }
+    return {
+      locator: {
+        ...locator,
+        root: { ...root, workspaceId },
+      },
+    }
   }
   if (root?.kind === 'external') {
     return { reason: SAFE_EXTERNAL_PATH_REASON }
@@ -770,7 +816,9 @@ function remapForImport(
     const defaulted = defaultRemapLocator(source.sourceId, locator, params.workspaceId)
     const hint = defaulted.locator ?? locator
     return {
-      ...(Object.keys(hint).length === 0 ? {} : { hint }),
+      ...(Object.keys(hint).length === 0
+        ? {}
+        : { hint }),
       reason: SAFE_NON_PORTABLE_REASON,
     }
   }
@@ -787,8 +835,10 @@ function unresolvedReasonOf(
   source: CluepackSource,
   remapped: RemappedLocator,
 ): string {
-  if (remapped.reason !== undefined) return remapped.reason
-  if (deps.clues.getSource(source.sourceId) === undefined) return SAFE_SOURCE_NOT_INSTALLED
+  if (remapped.reason !== undefined)
+    return remapped.reason
+  if (deps.clues.getSource(source.sourceId) === undefined)
+    return SAFE_SOURCE_NOT_INSTALLED
   if (!deps.clues.getTypes(source.sourceId).some(type => type.typeId === clue.typeId)) {
     return SAFE_TYPE_NOT_OFFERED
   }
@@ -806,7 +856,8 @@ function remapMapOf(
   value: unknown,
 ): ReadonlyMap<string, ClueShareLocatorRemap> | undefined {
   const entries = parseClueShareRemap(value)
-  if (entries === undefined) return undefined
+  if (entries === undefined)
+    return undefined
   const known = new Set(manifest.clues.map(clue => clue.key))
   for (const entry of entries) {
     if (!known.has(entry.clueKey)) {
@@ -860,7 +911,8 @@ function locatorKeyOfAddress(
       // Exactly `createLocalFileSource().operations.locatorKey`: normalize
       // with the locator's own dialect, then fold win32 case.
       return localFileLocatorKey(normalizeLocalFileLocator(locator))
-    } catch {
+    }
+    catch {
       // An unnormalizable stored/importer value can never equal a normalized
       // one; fall through to the canonical JSON key (best effort only).
     }
@@ -892,9 +944,11 @@ function indexStoredClues(deps: ClueShareImportDeps, clues: readonly Clue[]): Re
   const byAddress = new Map<string, Clue>()
   for (const clue of clues) {
     for (const locator of [clue.locator, clue.unresolved?.portable?.locator]) {
-      if (locator === undefined) continue
+      if (locator === undefined)
+        continue
       const key = addressKey(deps, clue.sourceId, locator)
-      if (!byAddress.has(key)) byAddress.set(key, clue)
+      if (!byAddress.has(key))
+        byAddress.set(key, clue)
     }
   }
   return byAddress
@@ -937,21 +991,31 @@ export async function previewImport(
     const installed = descriptor !== undefined
     const missingTypes = installed
       ? (deps.clues.getTypes(source.sourceId).some(type => type.typeId === clue.typeId)
-        ? []
-        : [clue.typeId])
+          ? []
+          : [clue.typeId])
       : [clue.typeId]
     const existing = sourceRows.get(source.key)
     if (existing === undefined) {
       sourceRows.set(source.key, {
         key: source.key,
         sourceId: source.sourceId,
-        ...(source.name === undefined ? {} : { name: source.name }),
+        ...(source.name === undefined
+          ? {}
+          : { name: source.name }),
         installed,
-        ...(descriptor?.connectionId === undefined ? {} : { connectionId: descriptor.connectionId }),
+        ...(descriptor?.connectionId === undefined
+          ? {}
+          : { connectionId: descriptor.connectionId }),
         missingTypeIds: missingTypes,
       })
-    } else {
-      const merged = [...new Set([...existing.missingTypeIds, ...missingTypes])]
+    }
+    else {
+      const merged = [
+        ...new Set([
+          ...existing.missingTypeIds,
+          ...missingTypes,
+        ]),
+      ]
       if (merged.length !== existing.missingTypeIds.length) {
         sourceRows.set(source.key, { ...existing, missingTypeIds: merged })
       }
@@ -969,23 +1033,36 @@ export async function previewImport(
     const unresolvedReason = willBeUnresolved
       ? unresolvedReasonOf(deps, clue, source, remapped)
       : undefined
-    if (willBeUnresolved) unresolvedCount += 1
+    if (willBeUnresolved)
+      unresolvedCount += 1
     items.push({
       key: clue.key,
       title: clue.title,
       sourceId: source.sourceId,
       typeId: clue.typeId,
       portable: clue.portable.portable === true && clue.portable.locator !== undefined,
-      ...(clue.portable.locator === undefined ? {} : { locator: clue.portable.locator }),
+      ...(clue.portable.locator === undefined
+        ? {}
+        : { locator: clue.portable.locator }),
       snapshot: clue.snapshot !== undefined,
-      ...(clue.snapshot === undefined ? {} : { snapshotFetchedAt: clue.snapshot.fetchedAt }),
+      ...(clue.snapshot === undefined
+        ? {}
+        : { snapshotFetchedAt: clue.snapshot.fetchedAt }),
       willBeUnresolved,
-      ...(unresolvedReason === undefined ? {} : { unresolvedReason }),
+      ...(unresolvedReason === undefined
+        ? {}
+        : { unresolvedReason }),
     })
   }
-  const sources = [...sourceRows.values()]
-  const missingSources = [...new Set(sources.filter(source => !source.installed).map(source => source.sourceId))]
-  const warnings = [...manifest.issues.map(issue => issue.reason)]
+  const sources = [
+    ...sourceRows.values(),
+  ]
+  const missingSources = [
+    ...new Set(sources.filter(source => !source.installed).map(source => source.sourceId)),
+  ]
+  const warnings = [
+    ...manifest.issues.map(issue => issue.reason),
+  ]
   for (const source of missingSources) {
     warnings.push(`source "${source}" is not installed on this machine; its references stay unresolved`)
   }
@@ -1062,7 +1139,12 @@ export async function importPack(
   const total = manifest.clues.length
   const packTotal = manifest.packs.length
   progress({ phase: 'validate', completed: 0, total })
-  const options = { caller: 'ui' as const, ...(params.signal === undefined ? {} : { signal: params.signal }) }
+  const options = {
+    caller: 'ui' as const,
+    ...(params.signal === undefined
+      ? {}
+      : { signal: params.signal }),
+  }
   /**
    * Existing UNRESOLVED rows indexed by the address their archived hint names.
    *
@@ -1076,23 +1158,25 @@ export async function importPack(
   const localIndex = remapByKey === undefined && params.remapLocator === undefined
     ? undefined
     : await (async () => {
-      const unresolvedByAddress = new Map<string, Clue>()
-      const byAddress = new Map<string, Clue>()
-      for (const existing of (await deps.clues.listClues(workspaceId)).clues) {
-        for (const locator of [existing.locator, existing.unresolved?.portable?.locator]) {
-          if (locator === undefined || Object.keys(locator).length === 0) continue
-          const key = addressKey(deps, existing.sourceId, locator)
-          if (!byAddress.has(key)) byAddress.set(key, existing)
-          if (existing.unresolved !== undefined && !unresolvedByAddress.has(key)) {
-            unresolvedByAddress.set(key, existing)
+        const unresolvedByAddress = new Map<string, Clue>()
+        const byAddress = new Map<string, Clue>()
+        for (const existing of (await deps.clues.listClues(workspaceId)).clues) {
+          for (const locator of [existing.locator, existing.unresolved?.portable?.locator]) {
+            if (locator === undefined || Object.keys(locator).length === 0)
+              continue
+            const key = addressKey(deps, existing.sourceId, locator)
+            if (!byAddress.has(key))
+              byAddress.set(key, existing)
+            if (existing.unresolved !== undefined && !unresolvedByAddress.has(key)) {
+              unresolvedByAddress.set(key, existing)
+            }
           }
         }
-      }
-      return { unresolvedByAddress, byAddress }
-    })()
+        return { unresolvedByAddress, byAddress }
+      })()
   throwIfAborted(params.signal)
   /** The item currently being committed (for a post-commit failure reason). */
-  let active: { readonly target: 'clue' | 'pack'; readonly key: string } | undefined
+  let active: { readonly target: 'clue' | 'pack', readonly key: string } | undefined
 
   /** How many existing unresolved rows a remap adoption updated in place. */
   let seedCommits = 0
@@ -1122,12 +1206,25 @@ export async function importPack(
     }
     const seedNote = seedCommits === 0
       ? ''
-      : `; ${seedCommits} existing unresolved reference${seedCommits === 1 ? '' : 's'} updated in place`
+      : `; ${seedCommits} existing unresolved reference${seedCommits === 1
+        ? ''
+        : 's'} updated in place`
     const reason = cancelled
       ? `the clue pack import was cancelled after committing ${clues.length} of ${total} clues and ${packs.length} of ${packTotal} packs${seedNote}; the committed items remain in the library and need explicit acceptance`
       : `the clue pack import failed after committing ${clues.length} of ${total} clues and ${packs.length} of ${packTotal} packs${seedNote}: ${failure.reason}`
-    const reasons = [...new Set([...issues.map(issue => issue.reason), reason])]
-    progress({ phase: 'done', completed: total, total, status: 'issue', reason })
+    const reasons = [
+      ...new Set([
+        ...issues.map(issue => issue.reason),
+        reason,
+      ]),
+    ]
+    progress({
+      phase: 'done',
+      completed: total,
+      total,
+      status: 'issue',
+      reason,
+    })
     return {
       workspaceId,
       mode: manifest.mode,
@@ -1164,11 +1261,14 @@ export async function importPack(
     // path, ambiguous connection) is a HINT, never a portable address.
     const portable = remapped.reason === undefined && clue.portable.portable === true
     const portableReason = remapped.reason ?? (portable ? undefined : reason)
-    if (locator === undefined) return { portable: false, reason: portableReason ?? reason }
+    if (locator === undefined)
+      return { portable: false, reason: portableReason ?? reason }
     return {
       portable,
       locator,
-      ...(portableReason === undefined ? {} : { reason: portableReason }),
+      ...(portableReason === undefined
+        ? {}
+        : { reason: portableReason }),
     }
   }
 
@@ -1204,27 +1304,37 @@ export async function importPack(
       // receiver-rooted hint), so importUnresolved updates it in place.
       locator: adopt === undefined
         ? {}
-        : adopt.unresolved?.portable?.locator ?? (Object.keys(adopt.locator).length === 0 ? {} : adopt.locator),
+        : adopt.unresolved?.portable?.locator ?? (Object.keys(adopt.locator).length === 0
+          ? {}
+          : adopt.locator),
       title: clue.title,
       reason,
     }
     const attempt = (portable: CluePortableRef | undefined) => deps.clues.importUnresolved({
       ...common,
-      ...(portable === undefined ? {} : { portable }),
+      ...(portable === undefined
+        ? {}
+        : { portable }),
     }, options)
     const preferred = unresolvedPortableOf(clue, remapped, reason)
     let imported
     let droppedLocator = false
     try {
       imported = await attempt(preferred)
-    } catch (error) {
-      if (aborted(params.signal)) throw error
-      if (!isClueError(error) || error.category !== 'invalid-request' || preferred.locator === undefined) throw error
+    }
+    catch (error) {
+      if (aborted(params.signal))
+        throw error
+      if (!isClueError(error) || error.category !== 'invalid-request' || preferred.locator === undefined)
+        throw error
       try {
         imported = await attempt({ portable: false, locator: preferred.locator, reason })
-      } catch (retry) {
-        if (aborted(params.signal)) throw retry
-        if (!isClueError(retry) || retry.category !== 'invalid-request') throw retry
+      }
+      catch (retry) {
+        if (aborted(params.signal))
+          throw retry
+        if (!isClueError(retry) || retry.category !== 'invalid-request')
+          throw retry
         // The address itself is unstorable by this source (for example a
         // foreign workspace root). Keep the clue, but do not silently pretend
         // the address survived: the caller records an explicit issue.
@@ -1257,15 +1367,18 @@ export async function importPack(
       if (archivedLocator !== undefined) {
         priorAddresses.push(archivedLocator)
         const defaulted = defaultRemapLocator(source.sourceId, archivedLocator, params.workspaceId).locator
-        if (defaulted !== undefined) priorAddresses.push(defaulted)
+        if (defaulted !== undefined)
+          priorAddresses.push(defaulted)
       }
-      if (remapped.locator !== undefined) priorAddresses.push(remapped.locator)
-      if (remapped.hint !== undefined) priorAddresses.push(remapped.hint)
+      if (remapped.locator !== undefined)
+        priorAddresses.push(remapped.locator)
+      if (remapped.hint !== undefined)
+        priorAddresses.push(remapped.hint)
       const prior = localIndex === undefined
         ? undefined
         : priorAddresses
-          .map(locator => localIndex.unresolvedByAddress.get(addressKey(deps, source.sourceId, locator)))
-          .find(candidate => candidate !== undefined)
+            .map(locator => localIndex.unresolvedByAddress.get(addressKey(deps, source.sourceId, locator)))
+            .find(candidate => candidate !== undefined)
       active = { target: 'clue', key: clue.key }
       let clueId: string
       let title: string
@@ -1332,7 +1445,9 @@ export async function importPack(
               // Use the stored hint when available: an archived
               // foreign-workspace locator cannot be normalized by S1.
               locator: prior.unresolved?.portable?.locator
-                ?? (archivedLocator !== undefined && Object.keys(archivedLocator).length > 0 ? archivedLocator : {}),
+                ?? (archivedLocator !== undefined && Object.keys(archivedLocator).length > 0
+                  ? archivedLocator
+                  : {}),
               title: clue.title,
               reason: prior.unresolved?.reason ?? SAFE_ADOPTED_REASON,
               portable: {
@@ -1344,8 +1459,10 @@ export async function importPack(
             // this write must be counted: an abort before the ensure below
             // has already changed the library and cannot be a bare throw.
             seedCommits += 1
-          } catch (error) {
-            if (aborted(params.signal)) throw error
+          }
+          catch (error) {
+            if (aborted(params.signal))
+              throw error
             // Let `ensure` decide: if the address is invalid the normal
             // unresolved fallback below still runs.
           }
@@ -1378,8 +1495,10 @@ export async function importPack(
               reason: SAFE_ADOPTION_FAILED_REASON,
             })
           }
-        } catch (error) {
-          if (aborted(params.signal)) throw error
+        }
+        catch (error) {
+          if (aborted(params.signal))
+            throw error
           const failure = safeFailureOf(error)
           // The source is present but could not even normalize/store the
           // reference. Preserve the data as unresolved and surface the
@@ -1390,7 +1509,12 @@ export async function importPack(
           created = imported.created
           unresolved = imported.unresolved
           itemIssue = true
-          issues.push({ target: 'clue', key: clue.key, category: failure.category, reason: failure.reason })
+          issues.push({
+            target: 'clue',
+            key: clue.key,
+            category: failure.category,
+            reason: failure.reason,
+          })
           if (prior !== undefined && imported.clueId !== prior.id) {
             issues.push({
               target: 'clue',
@@ -1408,7 +1532,8 @@ export async function importPack(
             })
           }
         }
-      } else {
+      }
+      else {
         const reason = unresolvedReasonOf(deps, clue, source, remapped)
         const imported = await commitUnresolved(source, clue, remapped, reason, prior)
         clueId = imported.clueId
@@ -1460,10 +1585,14 @@ export async function importPack(
             clueId,
             format: clue.snapshot.format,
             fetchedAt: clue.snapshot.fetchedAt,
-            ...(clue.snapshot.sourceVersion === undefined ? {} : { sourceVersion: clue.snapshot.sourceVersion }),
+            ...(clue.snapshot.sourceVersion === undefined
+              ? {}
+              : { sourceVersion: clue.snapshot.sourceVersion }),
             integrity: 'verified',
             data: projected.data,
-            ...(projected.text === undefined ? {} : { text: projected.text }),
+            ...(projected.text === undefined
+              ? {}
+              : { text: projected.text }),
             // Shared-service integration (UI19 parent): `ClueSnapshotInput`
             // gains this field and `putSnapshot` copies it into the stored
             // `ClueSnapshotContent.discussion`. Import always supplies the
@@ -1477,12 +1606,25 @@ export async function importPack(
             fetchedAt: meta.fetchedAt,
             format: meta.format,
           })
-          progress({ phase: 'snapshot', completed: index + 1, total, key: clue.key, status: 'ok' })
-        } catch (error) {
-          if (aborted(params.signal)) throw error
+          progress({
+            phase: 'snapshot',
+            completed: index + 1,
+            total,
+            key: clue.key,
+            status: 'ok',
+          })
+        }
+        catch (error) {
+          if (aborted(params.signal))
+            throw error
           itemIssue = true
           const failure = safeFailureOf(error)
-          issues.push({ target: 'clue', key: clue.key, category: failure.category, reason: failure.reason })
+          issues.push({
+            target: 'clue',
+            key: clue.key,
+            category: failure.category,
+            reason: failure.reason,
+          })
           progress({
             phase: 'snapshot',
             completed: index + 1,
@@ -1493,14 +1635,17 @@ export async function importPack(
           })
         }
       }
-      if (snapshotId !== undefined) record.snapshotId = snapshotId
+      if (snapshotId !== undefined)
+        record.snapshotId = snapshotId
       progress({
         phase: 'clue',
         completed: index + 1,
         total,
         key: clue.key,
         status: itemIssue ? 'issue' : 'ok',
-        ...(unresolved ? { reason: 'imported unresolved' } : {}),
+        ...(unresolved
+          ? { reason: 'imported unresolved' }
+          : {}),
       })
     }
 
@@ -1537,19 +1682,33 @@ export async function importPack(
         }, options)).pack
         // Report the ACTUAL stored name (S1 trims/validates it), not the
         // archive's pre-normalization string.
-        packs.push({ key: pack.key, name: created.name, packId: created.id, members: created.members.length })
+        packs.push({
+          key: pack.key,
+          name: created.name,
+          packId: created.id,
+          members: created.members.length,
+        })
         progress({
           phase: 'pack',
           completed: index + 1,
           total: packTotal,
           key: pack.key,
           status: localName.shortened ? 'issue' : 'ok',
-          ...(localName.shortened ? { reason: `the pack name was shortened to the local ${MAX_PACK_NAME}-character limit` } : {}),
+          ...(localName.shortened
+            ? { reason: `the pack name was shortened to the local ${MAX_PACK_NAME}-character limit` }
+            : {}),
         })
-      } catch (error) {
-        if (aborted(params.signal)) throw error
+      }
+      catch (error) {
+        if (aborted(params.signal))
+          throw error
         const failure = safeFailureOf(error)
-        issues.push({ target: 'pack', key: pack.key, category: failure.category, reason: failure.reason })
+        issues.push({
+          target: 'pack',
+          key: pack.key,
+          category: failure.category,
+          reason: failure.reason,
+        })
         progress({
           phase: 'pack',
           completed: index + 1,
@@ -1560,12 +1719,14 @@ export async function importPack(
         })
       }
     }
-  } catch (error) {
+  }
+  catch (error) {
     // Any failure/cancellation after a committed write is reported, never
     // thrown away: the committed rows are real and the caller must see them.
     // Before the first write there is nothing to accept, so the original
     // typed error is preserved.
-    if (committedCount() > 0) return partialResult(error)
+    if (committedCount() > 0)
+      return partialResult(error)
     throw error
   }
 
@@ -1574,7 +1735,9 @@ export async function importPack(
   // throw: a retry would create duplicate packs and the caller could not tell
   // "cancelled before writing" from "cancelled after everything applied".
   const cancelledAtEnd = aborted(params.signal)
-  const reasons = [...new Set(issues.map(issue => issue.reason))]
+  const reasons = [
+    ...new Set(issues.map(issue => issue.reason)),
+  ]
   if (cancelledAtEnd) {
     reasons.push('the clue pack import completed before the cancellation was observed')
   }
@@ -1582,7 +1745,12 @@ export async function importPack(
   // `manifestIssues`), not a local commit failure: a confirmed partial export
   // imports completely, with its missing items still listed.
   const complete = issues.length === 0
-  progress({ phase: 'done', completed: total, total, status: complete ? 'ok' : 'issue' })
+  progress({
+    phase: 'done',
+    completed: total,
+    total,
+    status: complete ? 'ok' : 'issue',
+  })
   return {
     workspaceId,
     mode: manifest.mode,

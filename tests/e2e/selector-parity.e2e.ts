@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 /**
  * 「换掉 `:has()` 之后视觉没变」的对照（issue #1365）。
  *
@@ -12,10 +13,11 @@
  *
  * 运行方式与其它 lane 相同：`bash scripts/e2e-mount.sh --grep "parity:"`。
  */
-import { test, expect, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 /** 一份自足的页面：基础样式 + 变体规则 + 标记。 */
-const scene = (rules: string, markup: string): string => `<!doctype html><html><head><meta charset="utf-8"><style>
+function scene(rules: string, markup: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
   .bottomPanel { width: 240px; height: 40px; }
   .explorerRow { border-radius: 4px; height: 22px; }
   .jobsKillSlot { position: relative; display: block; width: 28px; }
@@ -23,6 +25,7 @@ const scene = (rules: string, markup: string): string => `<!doctype html><html><
   .jobsMeta { display: inline; }
 ${rules}
 </style></head><body>${markup}</body></html>`
+}
 
 interface Probe {
   /** 选择器（场景内唯一）。 */
@@ -37,10 +40,14 @@ async function readProbes(page: Page, probes: Probe[]): Promise<Record<string, R
     const out: Record<string, Record<string, string>> = {}
     for (const probe of list) {
       const element = document.querySelector(probe.selector)
-      if (element === null) throw new Error(`scene is missing ${probe.selector}`)
+      if (element === null)
+        throw new Error(`scene is missing ${probe.selector}`)
       const computed = getComputedStyle(element)
       out[probe.selector] = Object.fromEntries(
-        probe.props.map(prop => [prop, computed.getPropertyValue(prop)]),
+        probe.props.map(prop => [
+          prop,
+          computed.getPropertyValue(prop),
+        ]),
       )
     }
     return out
@@ -64,7 +71,8 @@ async function expectSameComputed(
   await page.setContent(oldHtml)
   const before = await readProbes(page, probes)
   await page.setContent(newHtml)
-  if (afterLoad !== undefined) await page.evaluate(afterLoad)
+  if (afterLoad !== undefined)
+    await page.evaluate(afterLoad)
   const after = await readProbes(page, probes)
   expect(after).toEqual(before)
 }
@@ -72,7 +80,9 @@ async function expectSameComputed(
 test.describe('parity: dropped :has() rules vs their replacements', () => {
   test('parity: the fullscreen-collapse rule', async ({ page }) => {
     const props = ['transform', 'pointer-events', 'visibility']
-    const probes: Probe[] = [{ selector: '.bottomPanel', props }]
+    const probes: Probe[] = [
+      { selector: '.bottomPanel', props },
+    ]
     const panel = '<div data-sidebar-right-panel="MODE"></div><div class="bottomPanel">workbench</div>'
     const oldRules = 'body:has([data-sidebar-right-panel="fullscreen"]) .bottomPanel { transform: translateY(102%); pointer-events: none; visibility: hidden; }'
     const newRules = 'body[data-dsh-sidebar-fullscreen] .bottomPanel { transform: translateY(102%); pointer-events: none; visibility: hidden; }'
@@ -83,7 +93,7 @@ test.describe('parity: dropped :has() rules vs their replacements', () => {
       scene(oldRules, panel.replace('MODE', 'fullscreen')),
       scene(newRules, panel.replace('MODE', 'push')),
       probes,
-      "document.body.setAttribute('data-dsh-sidebar-fullscreen', '')",
+      'document.body.setAttribute(\'data-dsh-sidebar-fullscreen\', \'\')',
     )
     // 非全屏态：两边都必须**不**收起（标签缺席 = 规则不匹配）。
     await expectSameComputed(
@@ -96,9 +106,18 @@ test.describe('parity: dropped :has() rules vs their replacements', () => {
 
   test('parity: the jobs kill-confirmation rules', async ({ page }) => {
     const probes: Probe[] = [
-      { selector: '.jobsKillSlot', props: ['display', 'align-items', 'width'] },
-      { selector: '.jobsKill', props: ['position'] },
-      { selector: '.jobsMeta', props: ['display'] },
+      {
+        selector: '.jobsKillSlot',
+        props: ['display', 'align-items', 'width'],
+      },
+      {
+        selector: '.jobsKill',
+        props: ['position'],
+      },
+      {
+        selector: '.jobsMeta',
+        props: ['display'],
+      },
     ]
     const oldRules = `
 .jobsRow:has(.jobsKill[data-armed='true']) .jobsKillSlot { display: flex; align-items: center; width: auto; }
@@ -120,7 +139,12 @@ test.describe('parity: dropped :has() rules vs their replacements', () => {
   })
 
   test('parity: the revealed-row merge', async ({ page }) => {
-    const props = ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-left-radius', 'border-bottom-right-radius']
+    const props = [
+      'border-top-left-radius',
+      'border-top-right-radius',
+      'border-bottom-left-radius',
+      'border-bottom-right-radius',
+    ]
     const probes: Probe[] = [
       { selector: '#a', props },
       { selector: '#b', props },

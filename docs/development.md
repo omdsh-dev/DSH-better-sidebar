@@ -8,7 +8,7 @@
 - **修根因**：把坏值追到被违反的假设上，不打只盖住症状的补丁。
 - **边界校验一次**：输入在拥有它的那一层校验一遍，进到内层就当已成立，不要层层重查。
 - **测试钉行为**：新用例要在去掉修复后变红；不要复刻实现逻辑当断言，也不要为了让测试过而放宽到失去意义。
-- **提交前自查**：git status 干净无多余文件；改动有对应的 spec；用户可见变更进 CHANGELOG。
+- **提交前自查**：git status 干净无多余文件；改动有对应的 spec；用户可见变更按[发版手册](release.md#pending)新增中英文日志文件。
 
 ## 2. 构建与打包
 
@@ -130,14 +130,25 @@ tests/core/steady-state.spec.tsx 与 perf lane 守护这些约束。
 | Lint | pnpm lint |
 | 全量单测 | pnpm test |
 | 单文件 / 单用例 | pnpm exec vitest run tests/<name>.spec.ts |
+| 改了哪些文件就测哪些（5s 级） | pnpm test:fast src/client/changes/git-graph-section.tsx |
+| 挂载冒烟单跑一条 e2e（~16s） | pnpm test:mount:one git-graph |
 | Windows 串行单测 | pnpm test:windows |
 | 构建 | pnpm build |
 | 打包 | pnpm pack |
 | 消费方类型面 | pnpm check:consumer-types |
 | 搜索引擎输出形状 | pnpm check:engines |
 | 挂载冒烟 | pnpm test:mount |
+| 挂载冒烟（单条用例） | pnpm test:mount:one <playwright filter> |
 | 双挂载回归 | pnpm test:mount:aggregate |
 | 依赖 peer 体检 | pnpm peers check |
+
+**快速循环**：全量单测在这台机器约 4.5–6.5 分钟（324 个 spec、4200+ 例，其中真起 git 的集成 spec 占大头），日常改动**不要**每轮都跑全量：
+
+- `pnpm test:fast <改过的文件…>` 走 `vitest related`，只跑依赖到这些文件的 spec（实测改一个组件 → 11 个文件 / 158 例 / 5.3s）。不带参数时是空跑（退出码 0）。
+- `pnpm test:mount:one <filter>` 只跑匹配的 e2e（实测 `git-graph` 一条 → 16s；整条 lane 3.5 分钟）。
+- 收尾再跑 `pnpm test` + `pnpm test:mount` 作为门禁证据。
+- **不要在全量跑的同一工作树里切分支或改文件**：vitest 读的是实时文件，中途切换会得到「混合工作树」的假失败（本项目已踩过：rebase 期间跑全量，`tests/search-select.spec.tsx` 直接报文件不存在）。
+- `vitest --changed HEAD` 在本仓**不会**收窄范围（实测仍跑满 323 个文件），别拿它当快跑。
 
 ## 7. 分支、门禁与宿主边界
 

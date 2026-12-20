@@ -1,3 +1,7 @@
+import type { ReactNode } from 'react'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The client half of the file tree's live refresh: one socket per session,
  * the expanded set announced as `watch` frames, directories that left the
@@ -19,12 +23,11 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
 import { useDirectoryWatch } from '../../src/client/explorer/use-dir-watch.ts'
+import { DIRECTORY_CACHE_TTL_MS } from '../../src/shared/fs-batch.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 /** The smallest WebSocket the hook talks to: `send` records the frames. */
@@ -46,18 +49,24 @@ class FakeSocket {
   }
 
   send(frame: string): void { this.sent.push(frame) }
+  disconnect(): void { this.close(); this.onclose?.() }
   close(): void { this.closed = true; this.readyState = 3 }
   /** The host's connection acknowledgement. */
   open(): void { this.readyState = FakeSocket.OPEN; this.onopen?.() }
   /** One host frame (a watch confirmation, a refusal, or a stale notice). */
-  frame(payload: unknown): void { this.onmessage?.({ data: JSON.stringify(payload) }) }
+  frame(payload: unknown): void {
+    this.onmessage?.({
+      data: JSON.stringify(payload),
+    })
+  }
+
   /** The frames the hook sent, as parsed objects. */
-  frames(): { op: string; path: string }[] {
-    return this.sent.map(frame => JSON.parse(frame) as { op: string; path: string })
+  frames(): { op: string, path: string }[] {
+    return this.sent.map(frame => JSON.parse(frame) as { op: string, path: string })
   }
 }
 
-function Probe(props: { dirs: string[]; root: string | undefined; visible: boolean; onStale: (dirs: readonly string[]) => void }): ReactNode {
+function Probe(props: { dirs: string[], root: string | undefined, visible: boolean, onStale: (dirs: readonly string[]) => void }): ReactNode {
   useDirectoryWatch({
     sessionId: 's1',
     root: props.root,
@@ -77,23 +86,31 @@ interface Harness {
 
 function mountProbe(
   onStale: (dirs: readonly string[]) => void,
-  options: { visible?: boolean; dirs?: string[]; root?: string | undefined } = {},
+  options: { visible?: boolean, dirs?: string[], root?: string | undefined } = {},
 ): Harness {
   const { visible = true, dirs = ['/tmp/a'] } = options
   // `'root' in options` distinguishes "no root yet" from "the default root".
-  const root: string | undefined = 'root' in options ? options.root : '/tmp'
+  const root: string | undefined = 'root' in options
+    ? options.root
+    : '/tmp'
   const container = document.createElement('div')
   document.body.append(container)
   const reactRoot = createRoot(container)
   const render = (nextDirs: string[], shown: boolean): void => {
-    reactRoot.render(createElement(Probe, { dirs: nextDirs, root, visible: shown, onStale }))
+    reactRoot.render(createElement(Probe, {
+      dirs: nextDirs,
+      root,
+      visible: shown,
+      onStale,
+    }))
   }
   act(() => { render(dirs, visible) })
   return {
     rerender: (nextDirs: string[], shown = visible) => { act(() => { render(nextDirs, shown) }) },
     socket: () => {
       const socket = FakeSocket.instances[0]
-      if (socket === undefined) throw new Error('no socket opened')
+      if (socket === undefined)
+        throw new Error('no socket opened')
       return socket
     },
     unmount: () => { act(() => { reactRoot.unmount() }); container.remove() },
@@ -141,7 +158,8 @@ describe('useDirectoryWatch', () => {
       expect(harness.socket().url)
         .toBe('wss://host.test/dataops/proxy/3080/sidebar/ws/fs-watch?sessionId=s1')
       harness.unmount()
-    } finally {
+    }
+    finally {
       Object.defineProperty(page, 'baseURI', { value: previous, configurable: true, writable: true })
     }
   })
@@ -199,6 +217,75 @@ describe('useDirectoryWatch', () => {
     expect(socket.closed).toBe(true)
   })
 
+  it('refreshes the current expanded set once after an interrupted connection reopens', () => {
+    vi.useFakeTimers()
+    const onStale = vi.fn()
+    const harness = mountProbe(onStale)
+    try {
+      const first = harness.socket()
+      act(() => { first.open(); first.disconnect() })
+      harness.rerender(['/tmp/b'])
+      act(() => { vi.advanceTimersByTime(1000) })
+      const reopened = FakeSocket.instances[1]!
+      expect(onStale).not.toHaveBeenCalled()
+
+      act(() => { reopened.open() })
+      expect(reopened.frames()).toEqual([
+        { op: 'watch', path: '/tmp' },
+        { op: 'watch', path: '/tmp/b' },
+      ])
+      act(() => { vi.advanceTimersByTime(DIRECTORY_CACHE_TTL_MS - 1) })
+      expect(onStale).not.toHaveBeenCalled()
+      act(() => { vi.advanceTimersByTime(1) })
+      expect(onStale.mock.calls).toEqual([
+        [
+          ['/tmp', '/tmp/b'],
+        ],
+      ])
+
+      act(() => { first.frame({ dir: '/tmp/a' }) })
+      expect(onStale).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      harness.unmount()
+      vi.useRealTimers()
+    }
+  })
+
+  it('coalesces failed retries and cancels a pending refresh when parked', () => {
+    vi.useFakeTimers()
+    const onStale = vi.fn()
+    const harness = mountProbe(onStale)
+    try {
+      act(() => {
+        harness.socket().disconnect()
+        vi.advanceTimersByTime(1000)
+        FakeSocket.instances[1]!.disconnect()
+        vi.advanceTimersByTime(2000)
+        FakeSocket.instances[2]!.open()
+      })
+      harness.rerender(['/tmp/current'])
+      act(() => { vi.advanceTimersByTime(DIRECTORY_CACHE_TTL_MS) })
+      expect(onStale.mock.calls).toEqual([
+        [
+          ['/tmp', '/tmp/current'],
+        ],
+      ])
+      act(() => {
+        FakeSocket.instances[2]!.disconnect()
+        vi.advanceTimersByTime(1000)
+        FakeSocket.instances[3]!.open()
+      })
+      harness.rerender(['/tmp/current'], false)
+      act(() => { vi.advanceTimersByTime(DIRECTORY_CACHE_TTL_MS) })
+      expect(onStale).toHaveBeenCalledTimes(1)
+    }
+    finally {
+      harness.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('opens no socket while parked, and a frame from the dropped one re-lists nothing', () => {
     const onStale = vi.fn()
     // Parked from the start: no connection, so the host holds no `fs.watch`
@@ -244,7 +331,9 @@ describe('useDirectoryWatch', () => {
     ])
     // ...and every level is re-listed once: whatever changed while parked was
     // seen by nobody, so the parked listing may be minutes old.
-    expect(onStale.mock.calls.map(([dirs]) => dirs)).toEqual([['/tmp', '/tmp/a', '/tmp/a/b']])
+    expect(onStale.mock.calls.map(([dirs]) => dirs)).toEqual([
+      ['/tmp', '/tmp/a', '/tmp/a/b'],
+    ])
 
     // Re-rendering the same inputs refreshes nothing again.
     harness.rerender(['/tmp/a', '/tmp/a/b'], true)

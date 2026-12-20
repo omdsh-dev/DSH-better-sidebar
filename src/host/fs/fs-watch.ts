@@ -1,3 +1,4 @@
+import type { FSWatcher } from 'node:fs'
 /**
  * Directory change watching behind the file tree's live refresh.
  *
@@ -17,7 +18,7 @@
  * cannot be answered from a level cached before the change.
  * @module dsh-better-sidebar/fs-watch
  */
-import { watch, type FSWatcher } from 'node:fs'
+import { watch } from 'node:fs'
 import { invalidateDirectoryCache } from './fs-tree.ts'
 
 /** How long a burst of filesystem events is folded into a single push. */
@@ -43,14 +44,14 @@ export interface DirectoryWatchers {
    * @param dir - absolute directory to watch; already-watched paths are a no-op.
    * @returns true when the directory is now watched (or already was).
    */
-  add(dir: string): boolean
+  add: (dir: string) => boolean
   /**
    * Stop watching one directory; idempotent.
    * @param dir - absolute directory that was passed to {@link add}.
    */
-  remove(dir: string): void
+  remove: (dir: string) => void
   /** Stop watching everything. */
-  close(): void
+  close: () => void
 }
 
 /**
@@ -68,13 +69,15 @@ export function createDirectoryWatchers(
   push: (event: DirectoryWatchEvent) => void,
   onError: (dir: string, error: unknown) => void,
 ): DirectoryWatchers {
-  const watchers = new Map<string, { watcher: FSWatcher; timer: NodeJS.Timeout | undefined }>()
+  const watchers = new Map<string, { watcher: FSWatcher, timer: NodeJS.Timeout | undefined }>()
 
   const drop = (dir: string): void => {
     const entry = watchers.get(dir)
-    if (entry === undefined) return
+    if (entry === undefined)
+      return
     watchers.delete(dir)
-    if (entry.timer !== undefined) clearTimeout(entry.timer)
+    if (entry.timer !== undefined)
+      clearTimeout(entry.timer)
     entry.watcher.close()
   }
 
@@ -82,10 +85,12 @@ export function createDirectoryWatchers(
     const entry = watchers.get(dir)
     // A burst is folded into one push: editors emit several events per save,
     // and the tree re-lists the whole directory either way.
-    if (entry === undefined || entry.timer !== undefined) return
+    if (entry === undefined || entry.timer !== undefined)
+      return
     entry.timer = setTimeout(() => {
       entry.timer = undefined
-      if (!watchers.has(dir)) return
+      if (!watchers.has(dir))
+        return
       // The host's listing cache would otherwise answer the re-list with the
       // pre-change level for up to its TTL. The write routes invalidate
       // themselves; this covers everything that changed BEHIND the plugin
@@ -100,12 +105,15 @@ export function createDirectoryWatchers(
 
   return {
     add(dir) {
-      if (watchers.has(dir)) return true
-      if (watchers.size >= MAX_WATCHES) return false
+      if (watchers.has(dir))
+        return true
+      if (watchers.size >= MAX_WATCHES)
+        return false
       let watcher: FSWatcher
       try {
         watcher = watch(dir, { persistent: false })
-      } catch (error) {
+      }
+      catch (error) {
         onError(dir, error)
         return false
       }
@@ -119,7 +127,9 @@ export function createDirectoryWatchers(
     },
     remove: drop,
     close() {
-      for (const dir of [...watchers.keys()]) drop(dir)
+      for (const dir of [
+        ...watchers.keys(),
+      ]) drop(dir)
     },
   }
 }

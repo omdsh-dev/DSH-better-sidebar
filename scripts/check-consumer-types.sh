@@ -74,7 +74,14 @@ import type { SidebarPrefs } from 'dsh-better-sidebar/client/service'
 // never needs to import this package's own Context type.
 import type { Context as VendoredContext } from '@deepseek-ai/cordis'
 
+import type { AgentCardBadgeDescriptor, AgentCardBadgeProps } from 'dsh-better-sidebar/client/service'
+const badge: AgentCardBadgeDescriptor = {
+  id: 'x:badge',
+  Component: (_props: AgentCardBadgeProps) => null,
+}
+
 declare const ctx: { betterSidebar: BetterSidebarService }
+ctx.betterSidebar.registerAgentCardBadge(badge)()
 const tab: TabDescriptor = {
   id: 'x:tab',
   title: 'X',

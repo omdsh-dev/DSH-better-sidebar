@@ -27,8 +27,11 @@
 export function hostTransportBase(): string {
   const transport = (globalThis as { __DSH_TRANSPORT__?: { streamBaseUrl?: string } }).__DSH_TRANSPORT__
   const base = transport?.streamBaseUrl
-  if (base !== undefined && base !== '') return base
-  return typeof document !== 'undefined' && typeof document.baseURI === 'string' ? document.baseURI : ''
+  if (base !== undefined && base !== '')
+    return base
+  return typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : ''
 }
 
 /**
@@ -51,8 +54,11 @@ export function hostTransportBase(): string {
  * base only when no page base exists (specs, SSR).
  */
 export function hostHttpBase(): string {
-  const base = typeof document !== 'undefined' ? document.baseURI : undefined
-  if (typeof base === 'string' && base !== '') return base
+  const base = typeof document !== 'undefined'
+    ? document.baseURI
+    : undefined
+  if (typeof base === 'string' && base !== '')
+    return base
   return hostTransportBase()
 }
 
@@ -67,8 +73,8 @@ export function hostHttpBase(): string {
 export function isDesktopShell(baseUrl: string = hostHttpBase()): boolean {
   try {
     return new URL(baseUrl).protocol === 'dsh-app:'
-  } catch {
+  }
+  catch {
     return false
   }
 }
-

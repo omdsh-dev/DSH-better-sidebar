@@ -1,14 +1,15 @@
-import { afterAll, describe, expect, it } from 'vitest'
+import type { TextEncoding } from '../../src/host/fs/text-encoding.ts'
 import { mkdtempSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   decodeTextBytes,
   detectEol,
   encodeText,
   fileFormatOf,
   restoreEol,
-  type TextEncoding,
+
 } from '../../src/host/fs/text-encoding.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -66,8 +67,14 @@ describe('text encoding', () => {
     const samples = Buffer.alloc(4096)
     for (let index = 0; index < 2048; index += 1) samples.writeUInt16LE(100 + (index % 100), index * 2)
     expect(decodeTextBytes(samples)).toBeNull()
-    expect(decodeTextBytes(Buffer.concat([samples, Buffer.from([0x7f])]))).toBeNull()
-    expect(decodeTextBytes(Buffer.concat([Buffer.from('RIFF....WAVEfmt data'), samples.subarray(0, 4000)]))).toBeNull()
+    expect(decodeTextBytes(Buffer.concat([
+      samples,
+      Buffer.from([0x7F]),
+    ]))).toBeNull()
+    expect(decodeTextBytes(Buffer.concat([
+      Buffer.from('RIFF....WAVEfmt data'),
+      samples.subarray(0, 4000),
+    ]))).toBeNull()
     // The same NUL lane spelled as text still reads as UTF-16: the lane vote
     // alone must not decide.
     expect(decodeTextBytes(Buffer.from('echo off\n', 'utf16le')))
@@ -81,7 +88,10 @@ describe('text encoding', () => {
     // mojibake. The cap must not vote on the encoding.
     const cjk = Buffer.from('中文测试内容', 'utf8')
     const cutCjk = cjk.subarray(0, cjk.length - 2)
-    expect(decodeTextBytes(cutCjk, true)).toEqual({ content: cutCjk.toString('utf8'), encoding: 'utf8' })
+    expect(decodeTextBytes(cutCjk, true)).toEqual({
+      content: cutCjk.toString('utf8'),
+      encoding: 'utf8',
+    })
     // Without the truncation flag the same bytes fall through to the legacy
     // probe — that fall-through is what the flag exists to suppress.
     expect(decodeTextBytes(cutCjk)?.encoding).toBe('gbk')
@@ -93,7 +103,7 @@ describe('text encoding', () => {
     // A complete (invalid) sequence at the tail is real evidence about the
     // encoding, so the legacy probe still wins there: 0xC0 0x80 is an
     // overlong UTF-8 pair the GBK decoder accepts.
-    expect(decodeTextBytes(Buffer.from([0x41, 0xc0, 0x80]), true)?.encoding).toBe('gbk')
+    expect(decodeTextBytes(Buffer.from([0x41, 0xC0, 0x80]), true)?.encoding).toBe('gbk')
   })
 
   it('sniffs a > window UTF-8 file whose window boundary cuts a character', async () => {

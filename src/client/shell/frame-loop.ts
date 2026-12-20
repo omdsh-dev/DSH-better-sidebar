@@ -41,9 +41,9 @@ export interface FrameLoopOptions {
 
 export interface FrameLoop {
   /** Arm the loop, or re-arm it after {@link FrameLoop.stop}; idempotent. */
-  start(): void
+  start: () => void
   /** Cancel the pending frame; idempotent, and safe before {@link FrameLoop.start}. */
-  stop(): void
+  stop: () => void
   /** Whether a frame is armed right now (false again once the loop stopped itself). */
   readonly running: boolean
 }
@@ -74,7 +74,8 @@ export function createFrameLoop(pass: () => boolean, options: FrameLoopOptions =
 
   const step = (now: number): void => {
     frame = null
-    if (!alive) return
+    if (!alive)
+      return
     if (hidden()) {
       // A hidden page owes the loop nothing: drop the budget so the first
       // frame back pays immediately instead of waiting out an old timestamp.
@@ -87,20 +88,23 @@ export function createFrameLoop(pass: () => boolean, options: FrameLoopOptions =
       return
     }
     paidAt = now
-    if (!pass() || !alive) return
+    if (!pass() || !alive)
+      return
     frame = requestAnimationFrame(step)
   }
 
   return {
     start() {
-      if (alive) return
+      if (alive)
+        return
       alive = true
       paidAt = Number.NEGATIVE_INFINITY
       frame = requestAnimationFrame(step)
     },
     stop() {
       alive = false
-      if (frame === null) return
+      if (frame === null)
+        return
       cancelAnimationFrame(frame)
       frame = null
     },

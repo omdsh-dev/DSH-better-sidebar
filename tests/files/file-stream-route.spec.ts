@@ -1,3 +1,8 @@
+import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * The raw byte routes are STREAMED, and there is no size cap left.
  *
@@ -16,13 +21,8 @@
  *   prevent on the failure side.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { apply } from '../../src/index.ts'
 import { writeError, writeJson } from '../../src/host/wire.ts'
-import type { SidebarWebRoute } from '../../src/shared/context-types.ts'
+import { apply } from '../../src/index.ts'
 import { removeTree } from '../temp-tree.ts'
 
 interface FakeContext {
@@ -48,7 +48,7 @@ afterEach(async () => {
   for (const server of servers.splice(0)) {
     // Drop the keep-alive sockets before closing: `close()` alone waits for
     // them, and undici holds them open far longer than a test should.
-    await new Promise<void>(resolve => {
+    await new Promise<void>((resolve) => {
       server.close(() => resolve())
       server.closeAllConnections()
     })
@@ -64,16 +64,33 @@ function workspace(name: string): string {
 }
 
 /** Mount the plugin and expose its routes over a real HTTP port. */
-async function serve(workspace: string): Promise<{ origin: string; routes: SidebarWebRoute[] }> {
+async function serve(workspace: string): Promise<{ origin: string, routes: SidebarWebRoute[] }> {
   const routes: SidebarWebRoute[] = []
   const ctx: FakeContext = {
-    connection: { admit: () => ({ peer: null }) },
-    webServer: { register: (route) => { routes.push(route); return () => {} }, registerUpgrade: () => () => {} },
-    sessions: { get: () => ({ header: { cwd: workspace } }) },
-    tools: { register: () => () => {} },
+    connection: {
+      admit: () => ({ peer: null }),
+    },
+    webServer: {
+      register: (route) => { routes.push(route); return () => {} },
+      registerUpgrade: () => () => {},
+    },
+    sessions: {
+      get: () => ({
+        header: { cwd: workspace },
+      }),
+    },
+    tools: {
+      register: () => () => {},
+    },
     effect: (fn) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } } as never)
+      if (deps.includes('connection.authentication')) {
+        callback({
+          connection: {
+            admit: () => ({ peer: null }),
+          },
+        } as never)
+      }
       return () => {}
     },
     on: () => () => {},
@@ -84,7 +101,9 @@ async function serve(workspace: string): Promise<{ origin: string; routes: Sideb
     const pathname = new URL(req.url ?? '/', 'http://dsh.internal').pathname
     // Longest prefix first: `/sidebar/file` must not swallow `/sidebar/files`.
     const matched = routes
-      .filter(route => (route.kind === 'exact' ? route.path === pathname : pathname === route.path || pathname.startsWith(`${route.path}/`)))
+      .filter(route => (route.kind === 'exact'
+        ? route.path === pathname
+        : pathname === route.path || pathname.startsWith(`${route.path}/`)))
       .sort((a, b) => b.path.length - a.path.length)[0]
     if (matched === undefined) {
       res.writeHead(404)
@@ -97,13 +116,19 @@ async function serve(workspace: string): Promise<{ origin: string; routes: Sideb
   servers.push(server)
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const address = server.address()
-  if (address === null || typeof address === 'string') throw new Error('test setup: no port')
+  if (address === null || typeof address === 'string')
+    throw new Error('test setup: no port')
   return { origin: `http://127.0.0.1:${address.port}`, routes }
 }
 
 /** The `/sidebar/file` URL for one path. */
 function fileUrl(origin: string, workspace: string, path: string, extra: Record<string, string> = {}): string {
-  const params = new URLSearchParams({ sessionId: 's', cwd: workspace, path, ...extra })
+  const params = new URLSearchParams({
+    sessionId: 's',
+    cwd: workspace,
+    path,
+    ...extra,
+  })
   return `${origin}/sidebar/file?${params.toString()}`
 }
 
@@ -165,12 +190,12 @@ describe('/sidebar/file streams without a size cap', () => {
 
     const response = await fetch(fileUrl(origin, ws, target))
     expect(response.status).toBe(200)
-    expect(response.headers.get('content-security-policy')).toBe("sandbox; object-src 'none'")
+    expect(response.headers.get('content-security-policy')).toBe('sandbox; object-src \'none\'')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
     expect(response.headers.get('referrer-policy')).toBe('no-referrer')
   })
 
-  it.each(['html', 'htm', 'HTML'])('keeps scriptable file previews in an opaque origin (%s)', async extension => {
+  it.each(['html', 'htm', 'HTML'])('keeps scriptable file previews in an opaque origin (%s)', async (extension) => {
     const ws = workspace('opaque-preview')
     const target = join(ws, `preview.${extension}`)
     writeFileSync(target, '<script>window.fixture = true</script>')
@@ -185,7 +210,7 @@ describe('/sidebar/file streams without a size cap', () => {
     expect(await response.text()).toContain('window.fixture')
   })
 
-  it.each(['png', 'bin'])('keeps an inert preview free of the CSP sandbox (%s)', async extension => {
+  it.each(['png', 'bin'])('keeps an inert preview free of the CSP sandbox (%s)', async (extension) => {
     // The guard is scoped to scriptable documents: a PNG/unknown binary must
     // not gain a sandbox directive (nothing to sandbox, and it would be a
     // behaviour change for existing image previews). nosniff is the real
@@ -209,7 +234,7 @@ describe('/sidebar/file streams without a size cap', () => {
     const response = await fetch(fileUrl(origin, ws, join(ws, 'nope.bin')))
     expect(response.status).toBe(400)
     expect(response.headers.get('content-type')).toContain('application/json')
-    const body = await response.json() as { ok: boolean; error?: { code?: string } }
+    const body = await response.json() as { ok: boolean, error?: { code?: string } }
     expect(body.ok).toBe(false)
     expect(body.error?.code).toBe('fs-error')
   })
@@ -289,10 +314,12 @@ describe('/sidebar/html streams without a size cap', () => {
     // the client does rather than inventing a third spelling.
     const { encodeHtmlUrl } = await import('../../src/shared/html-route.ts')
     const url = new URL(encodeHtmlUrl('s', target), origin)
-    const response = await fetch(url, { headers: { host: '127.0.0.1' } })
+    const response = await fetch(url, {
+      headers: { host: '127.0.0.1' },
+    })
     expect(response.status).toBe(200)
     expect(response.headers.get('content-security-policy'))
-      .toBe("sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'")
+      .toBe('sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src \'none\'')
     expect(Number(response.headers.get('content-length'))).toBeGreaterThan(20 * 1024 * 1024)
     await response.body!.cancel()
   })
@@ -327,7 +354,9 @@ describe('/sidebar/file honours HTTP Range', () => {
     writeFileSync(target, '0123456789')
     const { origin } = await serve(ws)
 
-    const response = await fetch(fileUrl(origin, ws, target), { headers: { range: 'bytes=2-5' } })
+    const response = await fetch(fileUrl(origin, ws, target), {
+      headers: { range: 'bytes=2-5' },
+    })
     expect(response.status).toBe(206)
     expect(response.headers.get('content-range')).toBe('bytes 2-5/10')
     expect(response.headers.get('content-length')).toBe('4')
@@ -353,7 +382,9 @@ describe('/sidebar/file honours HTTP Range', () => {
     writeFileSync(target, '0123456789')
     const { origin } = await serve(ws)
 
-    const response = await fetch(fileUrl(origin, ws, target), { headers: { range: 'bytes=-3' } })
+    const response = await fetch(fileUrl(origin, ws, target), {
+      headers: { range: 'bytes=-3' },
+    })
     expect(response.status).toBe(206)
     expect(response.headers.get('content-range')).toBe('bytes 7-9/10')
     expect(await response.text()).toBe('789')
@@ -365,12 +396,16 @@ describe('/sidebar/file honours HTTP Range', () => {
     writeFileSync(target, '0123456789')
     const { origin } = await serve(ws)
 
-    const response = await fetch(fileUrl(origin, ws, target), { headers: { range: 'bytes=5-99' } })
+    const response = await fetch(fileUrl(origin, ws, target), {
+      headers: { range: 'bytes=5-99' },
+    })
     expect(response.status).toBe(206)
     expect(response.headers.get('content-range')).toBe('bytes 5-9/10')
     expect(await response.text()).toBe('56789')
 
-    const openEnded = await fetch(fileUrl(origin, ws, target), { headers: { range: 'bytes=7-' } })
+    const openEnded = await fetch(fileUrl(origin, ws, target), {
+      headers: { range: 'bytes=7-' },
+    })
     expect(openEnded.status).toBe(206)
     expect(openEnded.headers.get('content-range')).toBe('bytes 7-9/10')
     expect(await openEnded.text()).toBe('789')
@@ -382,7 +417,9 @@ describe('/sidebar/file honours HTTP Range', () => {
     writeFileSync(target, '0123456789')
     const { origin } = await serve(ws)
 
-    const response = await fetch(fileUrl(origin, ws, target), { headers: { range: 'bytes=20-' } })
+    const response = await fetch(fileUrl(origin, ws, target), {
+      headers: { range: 'bytes=20-' },
+    })
     expect(response.status).toBe(416)
     expect(response.headers.get('content-range')).toBe('bytes */10')
     expect(await response.text()).toBe('')
@@ -394,7 +431,9 @@ describe('/sidebar/file honours HTTP Range', () => {
     writeFileSync(target, '0123456789')
     const { origin } = await serve(ws)
 
-    const response = await fetch(fileUrl(origin, ws, target), { headers: { range: 'bytes=0-' } })
+    const response = await fetch(fileUrl(origin, ws, target), {
+      headers: { range: 'bytes=0-' },
+    })
     expect(response.status).toBe(206)
     // The demuxer is picked from this header: octet-stream is the bug.
     expect(response.headers.get('content-type')).toBe('video/mp4')
@@ -409,7 +448,9 @@ describe('/sidebar/file honours HTTP Range', () => {
     const { origin } = await serve(ws)
 
     for (const range of ['bytes=0-1,4-5', 'items=0-1', 'bytes=abc']) {
-      const response = await fetch(fileUrl(origin, ws, target), { headers: { range } })
+      const response = await fetch(fileUrl(origin, ws, target), {
+        headers: { range },
+      })
       expect(response.status, range).toBe(200)
       expect(await response.text(), range).toBe('0123456789')
     }
@@ -467,7 +508,7 @@ describe('writeJson after the header committed', () => {
       headersSent: false,
       writeHead: (code: number) => { status = code },
       write: () => true,
-      end: (chunk?: string) => { written.push(String(chunk ?? '')) },
+      end: (chunk?: string | Uint8Array) => { written.push(String(chunk ?? '')) },
     }
     writeJson(res, 418, { ok: false })
     expect(status).toBe(418)

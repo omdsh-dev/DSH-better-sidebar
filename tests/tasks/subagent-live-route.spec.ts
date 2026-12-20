@@ -1,3 +1,10 @@
+import type { SidebarError } from '../../src/host/wire.ts'
+import type {
+  Context,
+  SidebarSessionEvent,
+  SidebarSubagentDescendantEntry,
+  SidebarSubagentsService,
+} from '../../src/shared/context-types.ts'
 /**
  * Host route tests for the Subagent live-preview batch API ('subagents.live').
  * The route must enumerate the tree ONCE, keep only catalog-running
@@ -6,13 +13,6 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { buildSubagentLiveApi } from '../../src/host/routes/subagent-live-route.ts'
-import { SidebarError } from '../../src/host/wire.ts'
-import type {
-  Context,
-  SidebarSessionEvent,
-  SidebarSubagentDescendantEntry,
-  SidebarSubagentsService,
-} from '../../src/shared/context-types.ts'
 
 /** One child descendant row. */
 function child(
@@ -33,33 +33,72 @@ function child(
 
 /** One diagnostic descendant row. */
 function diagnostic(id: string): SidebarSubagentDescendantEntry {
-  return { kind: 'diagnostic', id, reason: 'corrupt', parentId: 'root', depth: 1 }
+  return {
+    kind: 'diagnostic',
+    id,
+    reason: 'corrupt',
+    parentId: 'root',
+    depth: 1,
+  }
 }
 
 /** A session with the given raw events. */
-function session(events: SidebarSessionEvent[]): { header: { cwd: string }; snapshotEvents(): readonly SidebarSessionEvent[] } {
-  return { header: { cwd: '/p' }, snapshotEvents: () => events }
+function session(events: SidebarSessionEvent[]): { header: { cwd: string }, snapshotEvents: () => readonly SidebarSessionEvent[] } {
+  return {
+    header: { cwd: '/p' },
+    snapshotEvents: () => events,
+  }
 }
 
 /** A context whose `get` serves only the subagents face, with a session store. */
 function ctxWith(subagents: unknown, sessions: unknown): Context {
   return {
     sessions,
-    get: (key: string) => (key === 'subagents' ? subagents : undefined),
+    get: (key: string) => (key === 'subagents'
+      ? subagents
+      : undefined),
   } as unknown as Context
 }
 
 /** One tool call event. */
-const call = (callId: string, name: string, args = '{}', seq = 0, time = 0): SidebarSessionEvent =>
-  ({ type: 'tool/call', seq, time, data: { callId, name, arguments: args } })
+function call(callId: string, name: string, args = '{}', seq = 0, time = 0): SidebarSessionEvent {
+  return {
+    type: 'tool/call',
+    seq,
+    time,
+    data: { callId, name, arguments: args },
+  }
+}
 
 /** A settled tool result for one call id. */
-const result = (callId: string, seq = 0, time = 0): SidebarSessionEvent =>
-  ({ type: 'tool/result', seq, time, data: { message: { source: { kind: 'tool', callId } } } })
+function result(callId: string, seq = 0, time = 0): SidebarSessionEvent {
+  return {
+    type: 'tool/result',
+    seq,
+    time,
+    data: {
+      message: {
+        source: { kind: 'tool', callId },
+      },
+    },
+  }
+}
 
 /** An assistant message carrying text. */
-const reply = (text: string, seq = 0, time = 0): SidebarSessionEvent =>
-  ({ type: 'assistant/message', seq, time, data: { message: { content: [{ type: 'text', text }] } } })
+function reply(text: string, seq = 0, time = 0): SidebarSessionEvent {
+  return {
+    type: 'assistant/message',
+    seq,
+    time,
+    data: {
+      message: {
+        content: [
+          { type: 'text', text },
+        ],
+      },
+    },
+  }
+}
 
 describe('subagents.live route', () => {
   it('reports every child with its catalog flag and folded range', async () => {
@@ -74,8 +113,16 @@ describe('subagents.live route', () => {
     }
     const sessions = {
       get: (id: string) => {
-        if (id === 'running-a') return session([reply('hello', 1, 1)])
-        if (id === 'running-b') return session([call('c1', 'bash', '{"command":"ls"}', 1, 1)])
+        if (id === 'running-a') {
+          return session([
+            reply('hello', 1, 1),
+          ])
+        }
+        if (id === 'running-b') {
+          return session([
+            call('c1', 'bash', '{"command":"ls"}', 1, 1),
+          ])
+        }
         return session([])
       },
     }
@@ -86,7 +133,9 @@ describe('subagents.live route', () => {
     expect(live['running-a']?.running).toBe(true)
     expect(live['running-a']?.text).toBe('hello')
     expect(live['running-b']?.summary).toEqual({
-      counts: [{ kind: 'commands', count: 1 }],
+      counts: [
+        { kind: 'commands', count: 1 },
+      ],
       running: 'commands',
       runningDetail: 'ls',
     })
@@ -100,17 +149,23 @@ describe('subagents.live route', () => {
 
   it('folds a settled child from its last range that did something', async () => {
     const subagents: SidebarSubagentsService = {
-      listDescendants: vi.fn(async () => [child('done', { activity: 'inactive', label: 'D' })]),
+      listDescendants: vi.fn(async () => [
+        child('done', { activity: 'inactive', label: 'D' }),
+      ]),
     }
     const events = [
       call('c1', 'bash', '{"command":"npm test"}', 1, 1),
       result('c1', 2, 2),
       reply('all green', 3, 3),
     ]
-    const api = buildSubagentLiveApi(ctxWith(subagents, { get: () => session(events) }))
+    const api = buildSubagentLiveApi(ctxWith(subagents, {
+      get: () => session(events),
+    }))
     const live = (await api.live({ rootSessionId: 'root' })).live
     expect(live.done?.summary).toEqual({
-      counts: [{ kind: 'commands', count: 1 }],
+      counts: [
+        { kind: 'commands', count: 1 },
+      ],
       runningDetail: '',
     })
     expect(live.done?.text).toBe('all green')
@@ -121,17 +176,23 @@ describe('subagents.live route', () => {
     // One stale tool call sits in an earlier range: the newest range is the
     // tail after the reply, so the stale call must not be counted.
     const subagents: SidebarSubagentsService = {
-      listDescendants: vi.fn(async () => [child('windowed', { label: 'W' })]),
+      listDescendants: vi.fn(async () => [
+        child('windowed', { label: 'W' }),
+      ]),
     }
     const events = [
       call('stale', 'bash', '{"command":"old"}', 1, 1),
       reply('done with the old work', 2, 2),
       call('fresh', 'read', '{"path":"a"}', 3, 3),
     ]
-    const api = buildSubagentLiveApi(ctxWith(subagents, { get: () => session(events) }))
+    const api = buildSubagentLiveApi(ctxWith(subagents, {
+      get: () => session(events),
+    }))
     const live = (await api.live({ rootSessionId: 'root' })).live
     expect(live.windowed?.summary).toEqual({
-      counts: [{ kind: 'read', count: 1 }],
+      counts: [
+        { kind: 'read', count: 1 },
+      ],
       running: 'read',
       runningDetail: 'a',
     })
@@ -146,7 +207,11 @@ describe('subagents.live route', () => {
     }
     const sessions = {
       get: (id: string) => {
-        if (id === 'good') return session([reply('ok', 0, 0)])
+        if (id === 'good') {
+          return session([
+            reply('ok', 0, 0),
+          ])
+        }
         throw new Error('missing')
       },
     }
@@ -157,7 +222,9 @@ describe('subagents.live route', () => {
   })
 
   it('degrades to a 503 when the subagent runtime is absent', async () => {
-    const api = buildSubagentLiveApi(ctxWith(undefined, { get: () => undefined }))
+    const api = buildSubagentLiveApi(ctxWith(undefined, {
+      get: () => undefined,
+    }))
     await expect(api.live({ rootSessionId: 'root' })).rejects.toThrowError(
       expect.objectContaining<Partial<SidebarError>>({ code: 'subagents-unavailable', status: 503 }),
     )
@@ -167,14 +234,18 @@ describe('subagents.live route', () => {
     const subagents: SidebarSubagentsService = {
       listDescendants: vi.fn(async () => { throw new Error('projection unavailable') }),
     }
-    const api = buildSubagentLiveApi(ctxWith(subagents, { get: () => undefined }))
+    const api = buildSubagentLiveApi(ctxWith(subagents, {
+      get: () => undefined,
+    }))
     await expect(api.live({ rootSessionId: 'root' })).rejects.toThrowError(
       expect.objectContaining<Partial<SidebarError>>({ code: 'subagents-unavailable', status: 503 }),
     )
   })
 
   it('rejects a missing rootSessionId as bad-request', async () => {
-    const api = buildSubagentLiveApi(ctxWith(undefined, { get: () => undefined }))
+    const api = buildSubagentLiveApi(ctxWith(undefined, {
+      get: () => undefined,
+    }))
     await expect(api.live({})).rejects.toThrowError(
       expect.objectContaining<Partial<SidebarError>>({ code: 'bad-request' }),
     )

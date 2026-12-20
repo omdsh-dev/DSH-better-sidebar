@@ -14,7 +14,7 @@
  * present on disk but not listed, both look fine in the source tree).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -37,22 +37,26 @@ const ICON = 'icon.svg'
 const LOCALE_DIR = 'locale'
 
 /** Every locale document, as `[filename, parsed]` pairs. */
-function locales(): Array<[string, { meta?: { title?: unknown; description?: unknown; detail?: unknown } }]> {
+function locales(): Array<[string, { meta?: { title?: unknown, description?: unknown, detail?: unknown } }]> {
   const dir = resolve(ROOT, LOCALE_DIR)
-  return readdirSync(dir).filter(name => name.endsWith('.json')).sort()
-    .map(name => [name, JSON.parse(readFileSync(join(dir, name), 'utf8')) as { meta?: { title?: unknown; description?: unknown; detail?: unknown } }])
+  return readdirSync(dir).filter(name => name.endsWith('.json')).sort().map(name => [
+    name,
+    JSON.parse(readFileSync(join(dir, name), 'utf8')) as { meta?: { title?: unknown, description?: unknown, detail?: unknown } },
+  ])
 }
 
 /** Every package-relative image destination a detail document references. */
 function detailImages(document: string): string[] {
-  return [...readFileSync(resolve(ROOT, document), 'utf8').matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)]
+  return [
+    ...readFileSync(resolve(ROOT, document), 'utf8').matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g),
+  ]
     .map(match => match[1]!)
 }
 
 /** `package.json#icon`, resolved against the manifest directory. */
 const iconPath = (): string => resolve(ROOT, pkg.icon!.replace(/^\.\//u, ''))
 
-describe('DSH plugin presentation metadata', () => {
+describe('dSH plugin presentation metadata', () => {
   it('declares a relative icon that exists inside the package', () => {
     expect(pkg.icon, 'package.json#icon').toBeDefined()
     // readPluginMeta rejects an absolute path or a `scheme:` outright.
@@ -92,7 +96,7 @@ describe('DSH plugin presentation metadata', () => {
     // the directory at all, so every other locale would go unread too.
     expect(baseline, `${LOCALE_DIR}/en.json must exist`).toBeDefined()
 
-    const shapeOf = (value: { meta?: { title?: unknown; description?: unknown } }): string[] =>
+    const shapeOf = (value: { meta?: { title?: unknown, description?: unknown } }): string[] =>
       Object.keys(value.meta ?? {}).sort()
 
     for (const [name, document] of documents) {
@@ -144,7 +148,8 @@ describe('DSH plugin presentation metadata', () => {
         // plugin page's long description; a locale that points at a file the
         // tarball omits degrades to an empty description silently.
         const detail = document.meta?.detail
-        if (typeof detail !== 'string') continue
+        if (typeof detail !== 'string')
+          continue
         expect(files, `${detail} must be published`).toContain(`package/${detail}`)
         for (const destination of detailImages(detail)) {
           const image = posix.normalize(posix.join(posix.dirname(detail), destination))
@@ -152,7 +157,8 @@ describe('DSH plugin presentation metadata', () => {
           expect(files, `${image} must be published`).toContain(`package/${image}`)
         }
       }
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   }, 120_000)

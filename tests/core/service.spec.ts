@@ -2,7 +2,10 @@
  * Tests for the BetterSidebar service registry: register/dispose lifecycle,
  * matchFileViewer priority/exts/detect algorithm, and openTab dedupe.
  */
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
+
+import { createBetterSidebarService, matchUrlTarget, SIDEBAR_FEATURES, SIDEBAR_SERVICE_VERSION } from '../../src/client/service.ts'
+import { allLeaves, createSidebarStore, makeDefaultState, openDiffTab, openTabInBottomPane, sanitizeState } from '../../src/client/shell/state.ts'
 
 // Mock browser globals (SidebarStore.reduce → schedulePersist uses window.setTimeout)
 const g = globalThis as Record<string, unknown>
@@ -20,10 +23,7 @@ if (g.localStorage === undefined) {
   }
 }
 
-import { createBetterSidebarService, matchUrlTarget, SIDEBAR_FEATURES, SIDEBAR_SERVICE_VERSION } from '../../src/client/service.ts'
-import { createSidebarStore, allLeaves, makeDefaultState, openDiffTab, openTabInBottomPane, sanitizeState } from '../../src/client/shell/state.ts'
-
-describe('BetterSidebar service', () => {
+describe('betterSidebar service', () => {
   it('registerTab adds to the registry and dispose removes it', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
@@ -43,8 +43,16 @@ describe('BetterSidebar service', () => {
   it('registerTab throws on duplicate id', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'dup', title: 'A', component: () => null })
-    expect(() => service.registerTab({ id: 'dup', title: 'B', component: () => null })).toThrow()
+    service.registerTab({
+      id: 'dup',
+      title: 'A',
+      component: () => null,
+    })
+    expect(() => service.registerTab({
+      id: 'dup',
+      title: 'B',
+      component: () => null,
+    })).toThrow()
   })
 
   it('registerFileViewer adds and dispose removes', () => {
@@ -67,12 +75,20 @@ describe('BetterSidebar service', () => {
     const service = createBetterSidebarService(store)
     let calls = 0
     const unsub = service.subscribe(() => { calls++ })
-    const dispose = service.registerTab({ id: 'x', title: 'X', component: () => null })
+    const dispose = service.registerTab({
+      id: 'x',
+      title: 'X',
+      component: () => null,
+    })
     expect(calls).toBe(1)
     dispose()
     expect(calls).toBe(2)
     unsub()
-    service.registerTab({ id: 'y', title: 'Y', component: () => null })
+    service.registerTab({
+      id: 'y',
+      title: 'Y',
+      component: () => null,
+    })
     expect(calls).toBe(2)
   })
 })
@@ -82,8 +98,17 @@ describe('enable switches (declarative settings)', () => {
   const setup = () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'explorer', title: 'Explorer', component: () => null })
-    service.registerFileViewer({ id: 'image', exts: ['png'], fetchStrategy: 'mediaUrl', component: () => null })
+    service.registerTab({
+      id: 'explorer',
+      title: 'Explorer',
+      component: () => null,
+    })
+    service.registerFileViewer({
+      id: 'image',
+      exts: ['png'],
+      fetchStrategy: 'mediaUrl',
+      component: () => null,
+    })
     return { store, service }
   }
 
@@ -97,15 +122,24 @@ describe('enable switches (declarative settings)', () => {
 
   it('only an explicit false disables a tab type', () => {
     const { store, service } = setup()
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { explorer: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { explorer: false },
+    })
     expect(service.isTabEnabled('explorer')).toBe(false)
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { explorer: true } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { explorer: true },
+    })
     expect(service.isTabEnabled('explorer')).toBe(true)
   })
 
   it('openTab refuses a disabled tab type (no tab lands, no createTab)', () => {
     const { store, service } = setup()
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { explorer: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { explorer: false },
+    })
     store.setSession('s1')
     service.openTab({ type: 'explorer', title: 'Explorer' })
     // No EXPLORER tab landed.
@@ -115,8 +149,16 @@ describe('enable switches (declarative settings)', () => {
 
   it('a hidden type is always enabled: the settings inventory offers no switch for it', () => {
     const { store, service } = setup()
-    service.registerTab({ id: 'helper', title: 'Helper', hidden: true, component: () => null })
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { helper: false } })
+    service.registerTab({
+      id: 'helper',
+      title: 'Helper',
+      hidden: true,
+      component: () => null,
+    })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { helper: false },
+    })
     // A hidden type never reaches the side card grid (there is no sidebar
     // presence to switch), so a stale `false` — written by an older build
     // that did inventory hidden types — must not keep refusing its opens.
@@ -130,16 +172,31 @@ describe('enable switches (declarative settings)', () => {
 
   it('matchFileViewer skips a disabled viewer (files fall through)', () => {
     const { store, service } = setup()
-    service.registerFileViewer({ id: 'code', exts: [], priority: -100, fetchStrategy: 'fsRead', component: () => null })
+    service.registerFileViewer({
+      id: 'code',
+      exts: [],
+      priority: -100,
+      fetchStrategy: 'fsRead',
+      component: () => null,
+    })
     // image claims .png; disabling it lets the catch-all take over.
     expect(service.matchFileViewer('photo.png')?.id).toBe('image')
-    store.setPrefs({ ...store.getPrefs(), viewersEnabled: { image: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      viewersEnabled: { image: false },
+    })
     expect(service.matchFileViewer('photo.png')?.id).toBe('code')
     // Disabling the catch-all too → no viewer at all.
-    store.setPrefs({ ...store.getPrefs(), viewersEnabled: { image: false, code: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      viewersEnabled: { image: false, code: false },
+    })
     expect(service.matchFileViewer('photo.png')).toBeUndefined()
     // Re-enabling restores the image viewer.
-    store.setPrefs({ ...store.getPrefs(), viewersEnabled: {} })
+    store.setPrefs({
+      ...store.getPrefs(),
+      viewersEnabled: {},
+    })
     expect(service.matchFileViewer('photo.png')?.id).toBe('image')
   })
 })
@@ -148,7 +205,12 @@ describe('matchFileViewer', () => {
   it('matches by extension', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'img', exts: ['png', 'jpg'], fetchStrategy: 'mediaUrl', component: () => null })
+    service.registerFileViewer({
+      id: 'img',
+      exts: ['png', 'jpg'],
+      fetchStrategy: 'mediaUrl',
+      component: () => null,
+    })
     expect(service.matchFileViewer('photo.png')?.id).toBe('img')
     expect(service.matchFileViewer('photo.JPG')?.id).toBe('img')
     expect(service.matchFileViewer('doc.txt')).toBeUndefined()
@@ -157,16 +219,40 @@ describe('matchFileViewer', () => {
   it('higher priority wins on extension conflict', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'basic', exts: ['png'], priority: 0, fetchStrategy: 'mediaUrl', component: () => null })
-    service.registerFileViewer({ id: 'advanced', exts: ['png'], priority: 10, fetchStrategy: 'custom', component: () => null })
+    service.registerFileViewer({
+      id: 'basic',
+      exts: ['png'],
+      priority: 0,
+      fetchStrategy: 'mediaUrl',
+      component: () => null,
+    })
+    service.registerFileViewer({
+      id: 'advanced',
+      exts: ['png'],
+      priority: 10,
+      fetchStrategy: 'custom',
+      component: () => null,
+    })
     expect(service.matchFileViewer('x.png')?.id).toBe('advanced')
   })
 
   it('catch-all (exts: []) matches anything at lowest priority', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'catchall', exts: [], priority: -100, fetchStrategy: 'fsRead', component: () => null })
-    service.registerFileViewer({ id: 'img', exts: ['png'], priority: 0, fetchStrategy: 'mediaUrl', component: () => null })
+    service.registerFileViewer({
+      id: 'catchall',
+      exts: [],
+      priority: -100,
+      fetchStrategy: 'fsRead',
+      component: () => null,
+    })
+    service.registerFileViewer({
+      id: 'img',
+      exts: ['png'],
+      priority: 0,
+      fetchStrategy: 'mediaUrl',
+      component: () => null,
+    })
     expect(service.matchFileViewer('x.png')?.id).toBe('img')
     expect(service.matchFileViewer('x.txt')?.id).toBe('catchall')
   })
@@ -176,7 +262,13 @@ describe('matchFileViewer', () => {
     const service = createBetterSidebarService(store)
     // by-magic does not match 'bin' by extension; only its detect (PNG magic)
     // can claim it — and only when head bytes are available.
-    service.registerFileViewer({ id: 'by-ext', exts: ['bin'], priority: 5, fetchStrategy: 'fsRead', component: () => null })
+    service.registerFileViewer({
+      id: 'by-ext',
+      exts: ['bin'],
+      priority: 5,
+      fetchStrategy: 'fsRead',
+      component: () => null,
+    })
     service.registerFileViewer({
       id: 'by-magic',
       exts: ['mag'],
@@ -197,7 +289,13 @@ describe('matchFileViewer', () => {
   it('priority decides first: a higher-priority exts match beats a lower-priority detect', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'by-ext', exts: ['bin'], priority: 10, fetchStrategy: 'fsRead', component: () => null })
+    service.registerFileViewer({
+      id: 'by-ext',
+      exts: ['bin'],
+      priority: 10,
+      fetchStrategy: 'fsRead',
+      component: () => null,
+    })
     service.registerFileViewer({
       id: 'by-magic',
       exts: ['mag'],
@@ -214,7 +312,13 @@ describe('matchFileViewer', () => {
   it('a catch-all with detect is sniff-only: it never blind-claims without head', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'img', exts: ['png'], priority: 0, fetchStrategy: 'mediaUrl', component: () => null })
+    service.registerFileViewer({
+      id: 'img',
+      exts: ['png'],
+      priority: 0,
+      fetchStrategy: 'mediaUrl',
+      component: () => null,
+    })
     service.registerFileViewer({
       id: 'magic-sniffer',
       exts: [],
@@ -234,7 +338,12 @@ describe('matchFileViewer', () => {
   it('returns undefined when no viewer matches and no catch-all', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'img', exts: ['png'], fetchStrategy: 'mediaUrl', component: () => null })
+    service.registerFileViewer({
+      id: 'img',
+      exts: ['png'],
+      fetchStrategy: 'mediaUrl',
+      component: () => null,
+    })
     expect(service.matchFileViewer('doc.txt')).toBeUndefined()
   })
 })
@@ -250,8 +359,16 @@ describe('matchUrlTarget (v0.13.0)', () => {
 
   it('returns undefined when no tab declares urlTarget', () => {
     const tabs = [
-      { id: 'explorer', title: 'E', component: () => null },
-      { id: 'git', title: 'G', component: () => null },
+      {
+        id: 'explorer',
+        title: 'E',
+        component: () => null,
+      },
+      {
+        id: 'git',
+        title: 'G',
+        component: () => null,
+      },
     ]
     expect(matchUrlTarget(tabs, new URL('http://example.com/'))).toBeUndefined()
   })
@@ -272,7 +389,12 @@ describe('matchUrlTarget (v0.13.0)', () => {
 
   it('skips a throwing predicate (the next claim still wins)', () => {
     const tabs = [
-      { id: 'my:broken', title: 'B', urlTarget: () => { throw new Error('boom') }, component: () => null },
+      {
+        id: 'my:broken',
+        title: 'B',
+        urlTarget: () => { throw new Error('boom') },
+        component: () => null,
+      },
       claimingTab('my:ok', 'example.com'),
     ]
     expect(matchUrlTarget(tabs, new URL('https://example.com/x'))?.id).toBe('my:ok')
@@ -280,11 +402,26 @@ describe('matchUrlTarget (v0.13.0)', () => {
 
   it('never matches the built-in browser (no urlTarget declared — the caller falls back)', () => {
     const tabs = [
-      { id: 'browser', title: 'Browser', component: () => null },
-      { id: 'my:ok', title: 'OK', urlTarget: () => true, component: () => null },
+      {
+        id: 'browser',
+        title: 'Browser',
+        component: () => null,
+      },
+      {
+        id: 'my:ok',
+        title: 'OK',
+        urlTarget: () => true,
+        component: () => null,
+      },
     ]
     expect(matchUrlTarget(tabs, new URL('http://example.com/'))?.id).toBe('my:ok')
-    expect(matchUrlTarget([{ id: 'browser', title: 'Browser', component: () => null }], new URL('http://example.com/'))).toBeUndefined()
+    expect(matchUrlTarget([
+      {
+        id: 'browser',
+        title: 'Browser',
+        component: () => null,
+      },
+    ], new URL('http://example.com/'))).toBeUndefined()
   })
 })
 
@@ -344,7 +481,7 @@ describe('service.openTab dedupe', () => {
     service.registerTab({
       id: 'counter',
       title: 'Counter',
-      createTab: (state) => ({
+      createTab: state => ({
         tab: { id: `counter:${state.nextBrowser}`, type: 'counter', title: `C${state.nextBrowser}` },
         patch: { nextBrowser: state.nextBrowser + 1 },
       }),
@@ -364,7 +501,11 @@ describe('service.openTab dedupe', () => {
   it('a caller-provided title wins over the descriptor title (editor shows the file name)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: () => 'Editor', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: () => 'Editor',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'editor', title: 'main.ts', path: '/p/main.ts' })
     const state = store.getSnapshot().state!
@@ -379,7 +520,7 @@ describe('service.openTab dedupe', () => {
     service.registerTab({
       id: 'browser',
       title: () => 'Browser',
-      createTab: (state) => ({
+      createTab: state => ({
         tab: { id: `browser:${state.nextBrowser}`, type: 'browser', title: 'Browser' },
         patch: { nextBrowser: state.nextBrowser + 1 },
       }),
@@ -398,7 +539,11 @@ describe('service.openTab dedupe', () => {
   it('the descriptor title is the default when no title is given', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'plain', title: () => 'Plain', component: () => null })
+    service.registerTab({
+      id: 'plain',
+      title: () => 'Plain',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'plain' })
     const state = store.getSnapshot().state!
@@ -409,7 +554,12 @@ describe('service.openTab dedupe', () => {
   it('single: true dedupes like dedupeKey: () => id (sugar)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'singleton', title: 'Singleton', single: true, component: () => null })
+    service.registerTab({
+      id: 'singleton',
+      title: 'Singleton',
+      single: true,
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'singleton' })
     service.openTab({ type: 'singleton', id: 'singleton:extra' })
@@ -425,7 +575,7 @@ describe('service.openTab dedupe', () => {
       id: 'multi',
       title: 'Multi',
       single: true,
-      dedupeKey: (tab) => tab.id, // per-id, not per-type: two tabs coexist
+      dedupeKey: tab => tab.id, // per-id, not per-type: two tabs coexist
       component: () => null,
     })
     store.setSession('s1')
@@ -464,17 +614,27 @@ describe('service.openTab dedupe', () => {
     service.registerTab({
       id: 'diff',
       title: 'Diff',
-      dedupeKey: (tab) => tab.id,
+      dedupeKey: tab => tab.id,
       component: () => null,
     })
     store.setSession('s1')
     const seed = { kind: 'worktree' as const, path: '/p/a.ts', staged: false }
     const paneId = store.getSnapshot().state!.activePane!
     // The git view's placement path (split surgery) opens the diff tab...
-    store.reduce(s => openDiffTab(s, paneId, { id: 'diff:1', type: 'diff', title: 'a.ts', diff: seed }))
+    store.reduce(s => openDiffTab(s, paneId, {
+      id: 'diff:1',
+      type: 'diff',
+      title: 'a.ts',
+      diff: seed,
+    }))
     // ...and a service open of the same change focuses the existing tab
     // (the descriptor's dedupeKey is the same per-change id rule).
-    service.openTab({ type: 'diff', title: 'a.ts', diff: seed, id: 'diff:1' })
+    service.openTab({
+      type: 'diff',
+      title: 'a.ts',
+      diff: seed,
+      id: 'diff:1',
+    })
     const state = store.getSnapshot().state!
     const tabs = allLeaves(state.bottomSplits).flatMap(l => l.tabs).filter(t => t.type === 'diff')
     expect(tabs).toHaveLength(1)
@@ -485,7 +645,11 @@ describe('service.openTab in the bottom workbench', () => {
   it('openTab lands the tab in the bottom tree (the plugin workbench)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'git', title: 'Git', component: () => null })
+    service.registerTab({
+      id: 'git',
+      title: 'Git',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'git', title: 'Git' })
     const state = store.getSnapshot().state!
@@ -495,7 +659,11 @@ describe('service.openTab in the bottom workbench', () => {
   it('closeTab by id closes a tab living in the bottom tree', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'git', title: 'Git', component: () => null })
+    service.registerTab({
+      id: 'git',
+      title: 'Git',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'git', title: 'Git' })
     const state = store.getSnapshot().state!
@@ -511,19 +679,26 @@ describe('service.openTab target: side (native split)', () => {
   function nativeSetup(): {
     store: ReturnType<typeof createSidebarStore>
     service: ReturnType<typeof createBetterSidebarService>
-    placed: Array<{ address: string; preferNewPane?: boolean; revealIfOpened?: boolean }>
+    placed: Array<{ address: string, preferNewPane?: boolean, revealIfOpened?: boolean }>
   } {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Editor',
+      dedupeKey: tab => tab.path,
+      component: () => null,
+    })
     store.setSession('s1')
-    const placed: Array<{ address: string; preferNewPane?: boolean; revealIfOpened?: boolean }> = []
+    const placed: Array<{ address: string, preferNewPane?: boolean, revealIfOpened?: boolean }> = []
     service.setSurface({
       openTab: () => {},
       openResource: (input) => {
         placed.push({
           address: input.address,
-          ...(input.preferNewPane === undefined ? {} : { preferNewPane: input.preferNewPane }),
+          ...(input.preferNewPane === undefined
+            ? {}
+            : { preferNewPane: input.preferNewPane }),
           revealIfOpened: input.revealIfOpened,
         })
       },
@@ -575,7 +750,11 @@ describe('service.openTab auto-expand for content opens', () => {
   it('expands the collapsed workbench for a path (file) open', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Editor', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Editor',
+      component: () => null,
+    })
     store.setSession('s1')
     collapseWorkbench(store)
     service.openTab({ type: 'editor', title: 'main.ts', path: '/p/main.ts' })
@@ -587,7 +766,11 @@ describe('service.openTab auto-expand for content opens', () => {
   it('expands the collapsed workbench for a URL (browser) open', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'browser', title: 'Browser', component: () => null })
+    service.registerTab({
+      id: 'browser',
+      title: 'Browser',
+      component: () => null,
+    })
     store.setSession('s1')
     collapseWorkbench(store)
     service.openTab({ type: 'browser', url: 'https://example.com', title: 'example.com' })
@@ -597,7 +780,11 @@ describe('service.openTab auto-expand for content opens', () => {
   it('expands the collapsed workbench even when the open focuses an existing tab (id dedupe)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Editor', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Editor',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'editor', title: 'main.ts', path: '/p/main.ts' })
     collapseWorkbench(store)
@@ -610,7 +797,6 @@ describe('service.openTab auto-expand for content opens', () => {
 
 describe('version and feature detection (v0.12.0)', () => {
   it('reports the plugin version in lockstep with package.json', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const pkg = JSON.parse(require('node:fs').readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }
     expect(SIDEBAR_SERVICE_VERSION).toBe(pkg.version)
     expect(createBetterSidebarService(createSidebarStore()).version).toBe(SIDEBAR_SERVICE_VERSION)
@@ -641,10 +827,18 @@ describe('state subscription (v0.12.0)', () => {
     store.setSession('s1')
     let calls = 0
     const unsub = service.subscribeState(() => { calls++ })
-    service.registerTab({ id: 'explorer', title: 'Explorer', component: () => null })
+    service.registerTab({
+      id: 'explorer',
+      title: 'Explorer',
+      component: () => null,
+    })
     service.openTab({ type: 'explorer', title: 'Explorer' })
     expect(calls).toBe(1)
-    service.registerTab({ id: 'x', title: 'X', component: () => null })
+    service.registerTab({
+      id: 'x',
+      title: 'X',
+      component: () => null,
+    })
     expect(calls).toBe(1) // registry changes are the registry subscription's job
     unsub()
     service.openTab({ type: 'explorer', title: 'Explorer' })
@@ -656,10 +850,17 @@ describe('updateTab (v0.12.0)', () => {
   it('patches title / path / meta of an open tab', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'doc', title: 'Doc', component: () => null })
+    service.registerTab({
+      id: 'doc',
+      title: 'Doc',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'doc', title: 'Doc', id: 'doc:1' })
-    service.updateTab('doc:1', { title: 'Compiling…', meta: { progress: 42 } })
+    service.updateTab('doc:1', {
+      title: 'Compiling…',
+      meta: { progress: 42 },
+    })
     const tab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(l => l.tabs).find(t => t.id === 'doc:1')!
     expect(tab.title).toBe('Compiling…')
     expect(tab.meta).toEqual({ progress: 42 })
@@ -672,7 +873,7 @@ describe('activateTab (v0.12.0)', () => {
   it('activates a tab and fires onActivate with the session scope', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    const seen: Array<{ tab: string; sessionId: string }> = []
+    const seen: Array<{ tab: string, sessionId: string }> = []
     service.registerTab({
       id: 'git',
       title: 'Git',
@@ -685,7 +886,9 @@ describe('activateTab (v0.12.0)', () => {
     const gitTab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(l => l.tabs).find(t => t.type === 'git')!
     expect(gitTab).toBeDefined()
     service.activateTab(gitTab.id)
-    expect(seen).toEqual([{ tab: gitTab.id, sessionId: 's1' }])
+    expect(seen).toEqual([
+      { tab: gitTab.id, sessionId: 's1' },
+    ])
     // The active pane is the bottom leaf hosting the tab.
     expect(store.getSnapshot().state!.activePane).toBe(allLeaves(store.getSnapshot().state!.bottomSplits).find(l => l.tabs.some(t => t.id === gitTab.id))!.id)
   })
@@ -695,7 +898,11 @@ describe('targeted openTab (v0.12.0)', () => {
   it('lands the open in the target session without switching the UI session', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'notes', title: 'Notes', component: () => null })
+    service.registerTab({
+      id: 'notes',
+      title: 'Notes',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'notes', title: 'Notes', id: 'notes:1' }, { sessionId: 's2' })
     // The UI snapshot still shows s1, untouched (no notes tab landed there).
@@ -711,7 +918,11 @@ describe('targeted openTab (v0.12.0)', () => {
   it('a scope naming the active session behaves exactly like a plain open (notify included)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'explorer', title: 'Explorer', component: () => null })
+    service.registerTab({
+      id: 'explorer',
+      title: 'Explorer',
+      component: () => null,
+    })
     store.setSession('s1')
     let calls = 0
     store.subscribe(() => { calls++ })
@@ -723,7 +934,12 @@ describe('targeted openTab (v0.12.0)', () => {
   it('dedupe runs against the TARGET session (opens there focus an existing tab of that session)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'notes', title: 'Notes', single: true, component: () => null })
+    service.registerTab({
+      id: 'notes',
+      title: 'Notes',
+      single: true,
+      component: () => null,
+    })
     store.setSession('s1')
     service.openTab({ type: 'notes', title: 'Notes' }, { sessionId: 's2' })
     service.openTab({ type: 'notes', title: 'Notes' }, { sessionId: 's2' })
@@ -737,7 +953,11 @@ describe('openFile (v0.12.0)', () => {
   it('opens the file in the editor tab of the scope session with a basename title', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: () => 'Editor', component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: () => 'Editor',
+      component: () => null,
+    })
     store.setSession('s1')
     service.openFile({ sessionId: 's1', cwd: '/p' }, '/p/src/main.ts')
     const state = store.getSnapshot().state!
@@ -797,7 +1017,7 @@ describe('tab lifecycle callbacks (v0.12.0)', () => {
   it('lifecycle callbacks receive the session scope (cwd included when given)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    let seen: { sessionId: string; cwd?: string } | undefined
+    let seen: { sessionId: string, cwd?: string } | undefined
     service.registerTab({
       id: 'scoped',
       title: 'Scoped',
@@ -828,7 +1048,10 @@ describe('tab lifecycle callbacks (v0.12.0)', () => {
   it('a disabled tab type still refuses to open and fires no callbacks', () => {
     const { store, service, events } = setup()
     store.setSession('s1')
-    store.setPrefs({ ...store.getPrefs(), tabsEnabled: { life: false } })
+    store.setPrefs({
+      ...store.getPrefs(),
+      tabsEnabled: { life: false },
+    })
     service.openTab({ type: 'life', title: 'Life' })
     expect(events).toEqual([])
     expect(allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(l => l.tabs).filter(t => t.type === 'life')).toHaveLength(0)
@@ -839,9 +1062,18 @@ describe('tab meta (v0.12.0)', () => {
   it('a seed meta rides onto the minted tab and survives a reload round-trip', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'db', title: 'DB', component: () => null })
+    service.registerTab({
+      id: 'db',
+      title: 'DB',
+      component: () => null,
+    })
     store.setSession('s1')
-    service.openTab({ type: 'db', title: 'DB', id: 'db:1', meta: { table: 'users', page: 3 } })
+    service.openTab({
+      type: 'db',
+      title: 'DB',
+      id: 'db:1',
+      meta: { table: 'users', page: 3 },
+    })
     const tab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(l => l.tabs).find(t => t.id === 'db:1')!
     expect(tab.meta).toEqual({ table: 'users', page: 3 })
     // Reload round-trip: the persisted shape sanitizes back with meta intact.
@@ -863,23 +1095,35 @@ describe('lifecycle classification vs dedupe (codex review fixes)', () => {
   it('a key-dedupe focus with a NEW id fires onActivate with the REAL tab (no phantom onOpen)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    const events: Array<{ kind: string; tabId?: string }> = []
+    const events: Array<{ kind: string, tabId?: string }> = []
     service.registerTab({
       id: 'doc',
       title: 'Doc',
       // Dedupe by PATH like the editor builtin — the focused tab's id
       // differs from the newly requested id.
-      dedupeKey: (tab) => tab.path ?? '',
+      dedupeKey: tab => tab.path ?? '',
       onOpen: (tab) => { events.push({ kind: 'open', tabId: tab.id }) },
       onActivate: (tab) => { events.push({ kind: 'activate', tabId: tab.id }) },
       component: () => null,
     })
     store.setSession('s1')
-    service.openTab({ type: 'doc', title: 'Doc', id: 'doc:1', path: '/a.md' })
-    expect(events).toEqual([{ kind: 'open', tabId: 'doc:1' }])
+    service.openTab({
+      type: 'doc',
+      title: 'Doc',
+      id: 'doc:1',
+      path: '/a.md',
+    })
+    expect(events).toEqual([
+      { kind: 'open', tabId: 'doc:1' },
+    ])
     // Same path, NEW id: the existing tab is focused — onActivate must
     // carry the EXISTING tab, and onOpen must NOT fire with doc:2.
-    service.openTab({ type: 'doc', title: 'Doc', id: 'doc:2', path: '/a.md' })
+    service.openTab({
+      type: 'doc',
+      title: 'Doc',
+      id: 'doc:2',
+      path: '/a.md',
+    })
     expect(events).toEqual([
       { kind: 'open', tabId: 'doc:1' },
       { kind: 'activate', tabId: 'doc:1' },
@@ -945,7 +1189,11 @@ describe('independent CR follow-up fixes', () => {
   it('closing / activating an unknown tab id is a strict no-op (no notify)', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'x', title: 'X', component: () => null })
+    service.registerTab({
+      id: 'x',
+      title: 'X',
+      component: () => null,
+    })
     store.setSession('s1')
     let calls = 0
     store.subscribe(() => { calls++ })
@@ -957,7 +1205,7 @@ describe('independent CR follow-up fixes', () => {
   it('closeTab/activateTab accept an optional scope that rides to the callback', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    const seen: Array<{ kind: string; cwd?: string }> = []
+    const seen: Array<{ kind: string, cwd?: string }> = []
     service.registerTab({
       id: 'life',
       title: 'Life',
@@ -977,7 +1225,7 @@ describe('independent CR follow-up fixes', () => {
     ])
   })
 
-  it('SIDEBAR_FEATURES snapshot and service version checks', () => {
+  it('sIDEBAR_FEATURES snapshot and service version checks', () => {
     expect(SIDEBAR_FEATURES).toContain('urlTarget')
     expect(SIDEBAR_FEATURES).toContain('pluginSettings')
     expect(SIDEBAR_FEATURES).toContain('tabLifecycle')
@@ -993,7 +1241,17 @@ describe('independent CR follow-up fixes', () => {
   it('registerFileViewer throws on duplicate id', () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerFileViewer({ id: 'csv', exts: ['csv'], fetchStrategy: 'custom', component: () => null })
-    expect(() => service.registerFileViewer({ id: 'csv', exts: ['csv'], fetchStrategy: 'custom', component: () => null })).toThrow(/already registered/)
+    service.registerFileViewer({
+      id: 'csv',
+      exts: ['csv'],
+      fetchStrategy: 'custom',
+      component: () => null,
+    })
+    expect(() => service.registerFileViewer({
+      id: 'csv',
+      exts: ['csv'],
+      fetchStrategy: 'custom',
+      component: () => null,
+    })).toThrow(/already registered/)
   })
 })

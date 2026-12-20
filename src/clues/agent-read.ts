@@ -42,25 +42,25 @@ import type {
   SidebarWebRoute,
   SidebarWebServer,
 } from '../shared/context-types.ts'
-import { ClueError } from './error.ts'
 import type { CluesService } from './service.ts'
+import type { ClueReaderRegistry, ClueReaderValue } from './tools.ts'
+import { clueStatusOf, readJsonBody, SidebarError, writeJson, writeOk } from '../host/wire.ts'
+import { ClueError } from './error.ts'
 import {
   CLUE_AGENT_READ_ROUTE_PATH,
+
   isLoopbackAddress,
   parseReaderReference,
   readClueReference,
   requestedWorkspaceScope,
-  type ClueReaderRegistry,
-  type ClueReaderValue,
 } from './tools.ts'
-import { clueStatusOf, readJsonBody, SidebarError, writeJson, writeOk } from '../host/wire.ts'
 
 export { CLUE_AGENT_READ_ROUTE_PATH, isLoopbackAddress }
 
 /** The listener facts this route consumes (dynamic getters supply them). */
 export interface ClueAgentReadWebServer {
   readonly port?: number
-  getOrigin?(): string
+  getOrigin?: () => string
 }
 
 /** Dependencies of {@link createClueAgentReadRoute}. */
@@ -73,7 +73,7 @@ export interface ClueAgentReadDeps {
   readonly getWebServer?: () => ClueAgentReadWebServer | undefined
   /** Dynamic workspace registry (the service may appear after this plugin). */
   readonly getWorkspaceRegistry?: () => ClueReaderRegistry | undefined
-  readonly logger?: { warn?(message: string): void }
+  readonly logger?: { warn?: (message: string) => void }
 }
 
 /** One safe rejection of the request gate. */
@@ -90,7 +90,9 @@ function rejection(status: number, code: string, message: string): Rejection {
 
 /** First header value, or undefined for an absent/array header. */
 function headerValue(value: string | string[] | undefined): string | undefined {
-  return typeof value === 'string' ? value : undefined
+  return typeof value === 'string'
+    ? value
+    : undefined
 }
 
 /** Whether a URL host literal is `localhost` or a loopback IP. */
@@ -106,37 +108,51 @@ interface ParsedHost {
 
 /** Parse a Host port strictly (decimal digits only, valid range). */
 function parsePortText(text: string): number | undefined {
-  if (!/^\d{1,5}$/u.test(text)) return undefined
+  if (!/^\d{1,5}$/u.test(text))
+    return undefined
   const port = Number(text)
-  return port >= 1 && port <= 65_535 ? port : undefined
+  return port >= 1 && port <= 65_535
+    ? port
+    : undefined
 }
 
 /** Parse one `Host` header value; bracketed IPv6 must use `[::1]:port`. */
 function parseHostHeader(value: string): ParsedHost | undefined {
   const text = value.trim().toLowerCase()
-  if (text === '') return undefined
+  if (text === '')
+    return undefined
   if (text.startsWith('[')) {
     const close = text.indexOf(']')
-    if (close < 0) return undefined
+    if (close < 0)
+      return undefined
     const hostname = text.slice(1, close)
     const rest = text.slice(close + 1)
-    if (!rest.startsWith(':')) return { hostname }
+    if (!rest.startsWith(':'))
+      return { hostname }
     const port = parsePortText(rest.slice(1))
-    return port === undefined ? undefined : { hostname, port }
+    return port === undefined
+      ? undefined
+      : { hostname, port }
   }
   const firstColon = text.indexOf(':')
-  if (firstColon < 0) return { hostname: text }
+  if (firstColon < 0)
+    return { hostname: text }
   // A second colon before the port means a raw IPv6 literal without brackets.
-  if (text.indexOf(':', firstColon + 1) >= 0) return undefined
+  if (text.includes(':', firstColon + 1))
+    return undefined
   const hostname = text.slice(0, firstColon)
   const port = parsePortText(text.slice(firstColon + 1))
-  return port === undefined ? undefined : { hostname, port }
+  return port === undefined
+    ? undefined
+    : { hostname, port }
 }
 
 /** The actual listening port, when the host exposes a bound number. */
 function listeningPortOf(webServer: ClueAgentReadWebServer | undefined): number | undefined {
   const port = webServer?.port
-  return typeof port === 'number' && Number.isInteger(port) && port > 0 ? port : undefined
+  return typeof port === 'number' && Number.isInteger(port) && port > 0
+    ? port
+    : undefined
 }
 
 /**
@@ -163,12 +179,14 @@ function gateRequest(
   if (rawUrl.includes('?') || rawUrl.includes('#')) {
     return rejection(403, 'forbidden', 'forbidden')
   }
-  if (!pathMatched) return rejection(404, 'not-found', 'not found')
+  if (!pathMatched)
+    return rejection(404, 'not-found', 'not found')
   if (port === undefined) {
     return rejection(503, 'unavailable', 'the local web server port is unavailable')
   }
   const host = headerValue(req.headers.host)
-  if (host === undefined) return rejection(403, 'forbidden', 'forbidden')
+  if (host === undefined)
+    return rejection(403, 'forbidden', 'forbidden')
   const parsedHost = parseHostHeader(host)
   if (
     parsedHost === undefined
@@ -179,8 +197,10 @@ function gateRequest(
   }
   for (const key of Object.keys(req.headers)) {
     const lower = key.toLowerCase()
-    if (lower === 'origin') return rejection(403, 'forbidden', 'forbidden')
-    if (lower.startsWith('sec-fetch-')) return rejection(403, 'forbidden', 'forbidden')
+    if (lower === 'origin')
+      return rejection(403, 'forbidden', 'forbidden')
+    if (lower.startsWith('sec-fetch-'))
+      return rejection(403, 'forbidden', 'forbidden')
     if (lower === 'forwarded' || lower.startsWith('x-forwarded-')) {
       return rejection(403, 'forbidden', 'forbidden')
     }
@@ -225,7 +245,8 @@ const READ_BODY_KEYS = new Set([
 /** Parse one optional non-negative safe-integer field. */
 function optionalOffset(payload: Record<string, unknown>, key: string): number | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
     throw new SidebarError('bad-request', `"${key}" must be a non-negative integer`)
   }
@@ -241,7 +262,8 @@ function optionalOffset(payload: Record<string, unknown>, key: string): number |
  */
 function optionalBodyString(payload: Record<string, unknown>, key: string): string | undefined {
   const value = payload[key]
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   if (typeof value !== 'string' || value.trim() === '') {
     throw new SidebarError('bad-request', `"${key}" must be a non-empty string`)
   }
@@ -279,16 +301,27 @@ async function parseReadBody(req: SidebarHttpRequest): Promise<{
     workspaceId,
     reference,
     sessionId,
-    ...(offset === undefined ? {} : { offset }),
-    ...(snapshotOffset === undefined ? {} : { snapshotOffset }),
-    ...(commentsCursor === undefined ? {} : { commentsCursor }),
-    ...(parentId === undefined ? {} : { parentId }),
+    ...(offset === undefined
+      ? {}
+      : { offset }),
+    ...(snapshotOffset === undefined
+      ? {}
+      : { snapshotOffset }),
+    ...(commentsCursor === undefined
+      ? {}
+      : { commentsCursor }),
+    ...(parentId === undefined
+      ? {}
+      : { parentId }),
   }
 }
 
 /** Write one safe failure envelope (never an unknown error message). */
 function writeRejection(res: SidebarHttpResponse, value: Rejection): void {
-  writeJson(res, value.status, { ok: false, error: { code: value.code, message: value.message } })
+  writeJson(res, value.status, {
+    ok: false,
+    error: { code: value.code, message: value.message },
+  })
 }
 
 /**
@@ -300,7 +333,8 @@ export function createClueAgentReadRoute(deps: ClueAgentReadDeps): SidebarWebRou
     const pathMatched = ((): boolean => {
       try {
         return new URL(req.url ?? '/', 'http://dsh.internal').pathname === CLUE_AGENT_READ_ROUTE_PATH
-      } catch {
+      }
+      catch {
         return false
       }
     })()
@@ -320,7 +354,8 @@ export function createClueAgentReadRoute(deps: ClueAgentReadDeps): SidebarWebRou
     try {
       req.once?.('aborted', onClose)
       res.once?.('close', onClose)
-    } catch {
+    }
+    catch {
       // A structural fake without event support simply cannot be aborted.
     }
     try {
@@ -339,10 +374,18 @@ export function createClueAgentReadRoute(deps: ClueAgentReadDeps): SidebarWebRou
         {
           workspaceId: body.workspaceId,
           token,
-          ...(body.offset === undefined ? {} : { offset: body.offset }),
-          ...(body.snapshotOffset === undefined ? {} : { snapshotOffset: body.snapshotOffset }),
-          ...(body.commentsCursor === undefined ? {} : { commentsCursor: body.commentsCursor }),
-          ...(body.parentId === undefined ? {} : { parentId: body.parentId }),
+          ...(body.offset === undefined
+            ? {}
+            : { offset: body.offset }),
+          ...(body.snapshotOffset === undefined
+            ? {}
+            : { snapshotOffset: body.snapshotOffset }),
+          ...(body.commentsCursor === undefined
+            ? {}
+            : { commentsCursor: body.commentsCursor }),
+          ...(body.parentId === undefined
+            ? {}
+            : { parentId: body.parentId }),
         },
         {
           clues: deps.clues,
@@ -351,12 +394,18 @@ export function createClueAgentReadRoute(deps: ClueAgentReadDeps): SidebarWebRou
           signal: controller.signal,
         },
       )
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted)
+        return
       writeOk(res, value)
-    } catch (error) {
-      if (controller.signal.aborted) return
+    }
+    catch (error) {
+      if (controller.signal.aborted)
+        return
       if (error instanceof SidebarError) {
-        writeJson(res, error.status, { ok: false, error: { code: error.code, message: error.message } })
+        writeJson(res, error.status, {
+          ok: false,
+          error: { code: error.code, message: error.message },
+        })
         return
       }
       if (error instanceof ClueError) {
@@ -369,18 +418,28 @@ export function createClueAgentReadRoute(deps: ClueAgentReadDeps): SidebarWebRou
       // Unknown transport/store failure: log a fixed sentence, never the raw
       // error text (it can carry stdout, credentials or host paths).
       deps.logger?.warn?.('dsh-better-sidebar: the local clue read failed')
-      writeJson(res, 500, { ok: false, error: { code: 'internal', message: 'the clue read failed' } })
+      writeJson(res, 500, {
+        ok: false,
+        error: { code: 'internal', message: 'the clue read failed' },
+      })
       return
-    } finally {
+    }
+    finally {
       try {
         req.off?.('aborted', onClose)
         res.off?.('close', onClose)
-      } catch {
+      }
+      catch {
         // Best-effort cleanup on a structural fake.
       }
     }
   }
-  return { kind: 'exact', path: CLUE_AGENT_READ_ROUTE_PATH, auth: 'anonymous', handler }
+  return {
+    kind: 'exact',
+    path: CLUE_AGENT_READ_ROUTE_PATH,
+    auth: 'anonymous',
+    handler,
+  }
 }
 
 /**
@@ -391,29 +450,34 @@ export function createClueAgentReadRoute(deps: ClueAgentReadDeps): SidebarWebRou
  * @returns the route disposer (Cordis effect owns it in the host entry).
  */
 export function installClueAgentRead(
-  ctx: { readonly webServer: SidebarWebServer; get?(name: string): unknown },
+  ctx: { readonly webServer: SidebarWebServer, get?: (name: string) => unknown },
   clues: CluesService,
 ): () => void {
   const lookup = (name: string): unknown => {
     try {
       return ctx.get?.(name)
-    } catch {
+    }
+    catch {
       return undefined
     }
   }
   const webServer = (): ClueAgentReadWebServer | undefined => {
     const value = lookup('webServer')
-    return value === null || typeof value !== 'object' ? ctx.webServer : value as ClueAgentReadWebServer
+    return value === null || typeof value !== 'object'
+      ? ctx.webServer
+      : value as ClueAgentReadWebServer
   }
   const registry = (): ClueReaderRegistry | undefined => {
     const value = lookup('workspaceRegistry')
-    return value === null || typeof value !== 'object' ? undefined : value as ClueReaderRegistry
+    return value === null || typeof value !== 'object'
+      ? undefined
+      : value as ClueReaderRegistry
   }
   return ctx.webServer.register(createClueAgentReadRoute({
     clues,
     getWebServer: webServer,
     getWorkspaceRegistry: registry,
-    logger: (ctx as { logger?: { warn?(message: string): void } }).logger,
+    logger: (ctx as { logger?: { warn?: (message: string) => void } }).logger,
   }))
 }
 

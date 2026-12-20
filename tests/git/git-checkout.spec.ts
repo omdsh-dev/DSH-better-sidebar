@@ -10,34 +10,46 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
+import { checkout } from '../../src/host/git/git.ts'
+
+const { spawnMock } = vi.hoisted(() => ({
+  spawnMock: vi.fn(),
+}))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
-
-import { checkout } from '../../src/host/git/git.ts'
 
 afterEach(() => {
   spawnMock.mockReset()
 })
 
-/** Fake git: `rev-parse --show-toplevel` answers the cwd as the repository
- *  root, every other subcommand succeeds with no output. */
+/**
+ * Fake git: `rev-parse --show-toplevel` answers the cwd as the repository
+ *  root, every other subcommand succeeds with no output.
+ */
 function fakeGit(_file: string, args: string[]): EventEmitter {
   const child = new EventEmitter()
   const stdout = new PassThrough()
   const stderr = new PassThrough()
-  Object.assign(child, { stdout, stderr, kill: vi.fn() })
+  Object.assign(child, {
+    stdout,
+    stderr,
+    kill: vi.fn(),
+  })
   const cwd = args[args.indexOf('-C') + 1] ?? ''
   queueMicrotask(() => {
-    stdout.end(args.includes('rev-parse') ? `${cwd}\n` : '')
+    stdout.end(args.includes('rev-parse')
+      ? `${cwd}\n`
+      : '')
     stderr.end()
     child.emit('close', 0)
   })
   return child
 }
 
-/** The subcommand tail checkout actually handed to git; everything before
- *  `switch` is runGit's global `-C` / `-c` prefix. */
+/**
+ * The subcommand tail checkout actually handed to git; everything before
+ *  `switch` is runGit's global `-C` / `-c` prefix.
+ */
 async function switchArgv(branch: string): Promise<string[]> {
   spawnMock.mockImplementation(fakeGit)
   await checkout('/repo', branch)

@@ -14,18 +14,24 @@ export const PLUGIN_TOPIC_URL = 'https://github.com/topics/dsh-better-sidebar'
 export interface PluginEntry {
   /** Unique id (the npm package name). */
   id: string
-  /** Short display name (i18n friendly: string or () => string — the plain
+  /**
+   * Short display name (i18n friendly: string or () => string — the plain
    *  string form is the raw-name fallback when no dictionary key covers the
-   *  entry, mirroring `description`). */
+   *  entry, mirroring `description`).
+   */
   name: string | (() => string)
   /** GitHub repository URL. */
   url: string
   /** One-line description (i18n friendly: string or () => string). */
   description: string | (() => string)
-  /** Optional catalog group heading (i18n friendly); entries without one
-   *  render under the plain list (a flat catalog stays flat). */
+  /**
+   * Optional catalog group heading (i18n friendly); entries without one
+   *  render under the plain list (a flat catalog stays flat).
+   */
   category?: string | (() => string)
-  /** The full shell command pre-filled into the install terminal (not
-   *  executed until the user presses Enter). */
+  /**
+   * The full shell command pre-filled into the install terminal (not
+   *  executed until the user presses Enter).
+   */
   install: string
 }

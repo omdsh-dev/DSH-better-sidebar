@@ -1,3 +1,4 @@
+import type { GraphBox, GraphLayout } from './tasks-graph-layout.ts'
 /**
  * The Tasks graph's layout TWEEN: the canvas animates in ITS OWN coordinate
  * space (each card's `x` / `y` / height), not with screen-space transforms.
@@ -22,7 +23,6 @@
  * and the aggregate that replaces the members is itself an entering card.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { GraphBox, GraphLayout } from './tasks-graph-layout.ts'
 
 /** How long one layout change takes to settle (ms). */
 export const TWEEN_MS = 220
@@ -43,7 +43,14 @@ interface BoxGeometry {
 
 /** Geometry of one box, or undefined when the tween has no previous slot for it. */
 function geometryOf(box: GraphBox | undefined): BoxGeometry | undefined {
-  return box === undefined ? undefined : { x: box.x, y: box.y, w: box.w, h: box.h }
+  return box === undefined
+    ? undefined
+    : {
+        x: box.x,
+        y: box.y,
+        w: box.w,
+        h: box.h,
+      }
 }
 
 /**
@@ -56,7 +63,8 @@ function geometryOf(box: GraphBox | undefined): BoxGeometry | undefined {
  * @param progress - 0…1, already eased by the caller.
  */
 export function tweenBox(from: BoxGeometry | undefined, to: GraphBox, progress: number): GraphBox {
-  if (from === undefined) return to
+  if (from === undefined)
+    return to
   const mix = (a: number, b: number): number => a + (b - a) * progress
   return {
     id: to.id,
@@ -102,9 +110,12 @@ export function useTweenedLayout(layout: GraphLayout): GraphLayout {
       // The ref follows the DRAWN state, not the target: a layout change that
       // interrupts a running tween then resumes from where the cards actually
       // are instead of snapping them back to the previous target.
-      fromRef.current = progress < 1 ? next : layout.boxes
+      fromRef.current = progress < 1
+        ? next
+        : layout.boxes
       setDrawnBoxes(next)
-      if (progress < 1) frame = requestAnimationFrame(step)
+      if (progress < 1)
+        frame = requestAnimationFrame(step)
     }
     frame = requestAnimationFrame(step)
     return () => { cancelAnimationFrame(frame) }
@@ -120,10 +131,15 @@ export function useTweenedLayout(layout: GraphLayout): GraphLayout {
    * render before the effect runs would blink the whole node away).
    */
   const boxes = useMemo(() => {
-    for (const id of layout.boxes.keys()) if (!drawnBoxes.has(id)) {
-      const merged = new Map(drawnBoxes)
-      for (const [targetId, box] of layout.boxes) if (!merged.has(targetId)) merged.set(targetId, box)
-      return merged
+    for (const id of layout.boxes.keys()) {
+      if (!drawnBoxes.has(id)) {
+        const merged = new Map(drawnBoxes)
+        for (const [targetId, box] of layout.boxes) {
+          if (!merged.has(targetId))
+            merged.set(targetId, box)
+        }
+        return merged
+      }
     }
     return drawnBoxes
   }, [drawnBoxes, layout])
@@ -148,10 +164,12 @@ function sameGeometry(
   a: ReadonlyMap<string, GraphBox>,
   b: ReadonlyMap<string, GraphBox>,
 ): boolean {
-  if (a.size !== b.size) return false
+  if (a.size !== b.size)
+    return false
   for (const [id, box] of b) {
     const previous = a.get(id)
-    if (previous === undefined) return false
+    if (previous === undefined)
+      return false
     if (previous.x !== box.x || previous.y !== box.y || previous.w !== box.w || previous.h !== box.h) {
       return false
     }

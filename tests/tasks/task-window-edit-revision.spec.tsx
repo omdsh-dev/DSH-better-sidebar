@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The task window's edit save is a CAS write: `expectedRevision` must be the
  * revision the draft was OPENED against, not the live one the projection keeps
@@ -6,11 +11,7 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { TaskWindow } from '../../src/client/tasks/TaskWindow.tsx'
-import type { Context, SidebarTeamTaskView } from '../../src/shared/context-types.ts'
+import { TaskWindow } from '../../src/client/tasks/task-window.tsx'
 import { setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
@@ -26,7 +27,10 @@ const { teamsTaskUpdate } = vi.hoisted(() => ({
 
 vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
-  return { ...actual, api: { ...actual.api, teamsTaskUpdate } }
+  return {
+    ...actual,
+    api: { ...actual.api, teamsTaskUpdate },
+  }
 })
 
 function taskView(revision: number, subject: string): SidebarTeamTaskView {
@@ -46,8 +50,10 @@ function taskView(revision: number, subject: string): SidebarTeamTaskView {
 let container: HTMLDivElement
 let root: Root
 
-/** Render — or RE-render in place — the one window, as the projection does
- *  when a teammate's write lands during an open edit. */
+/**
+ * Render — or RE-render in place — the one window, as the projection does
+ *  when a teammate's write lands during an open edit.
+ */
 async function render(task: SidebarTeamTaskView): Promise<void> {
   await act(async () => {
     root.render(createElement(TaskWindow, {
@@ -62,9 +68,12 @@ async function render(task: SidebarTeamTaskView): Promise<void> {
 
 /** One footer button by its copy (the window is body-portaled). */
 function button(label: string): HTMLElement {
-  const found = [...document.querySelectorAll<HTMLElement>('button')]
+  const found = [
+    ...document.querySelectorAll<HTMLElement>('button'),
+  ]
     .find(el => el.textContent?.trim() === label)
-  if (found === undefined) throw new Error(`button not found: ${label}`)
+  if (found === undefined)
+    throw new Error(`button not found: ${label}`)
   return found
 }
 
@@ -75,7 +84,7 @@ afterEach(() => {
   teamsTaskUpdate.mockClear()
 })
 
-describe('TaskWindow edit revision snapshot', () => {
+describe('taskWindow edit revision snapshot', () => {
   beforeEach(() => {
     container = document.createElement('div')
     document.body.append(container)

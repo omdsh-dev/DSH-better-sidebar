@@ -1,11 +1,15 @@
 /**
  * Tasks tree-mode stylesheet: compact indented rows with hairline elbows,
- * 32px row rhythm, and shadowless selection bars.
+ * two-line summaries and shadowless selection bars.
  */
 
 /* ── Tree mode ─────────────────────────────────────────────────────────── */
 
 .treeView {
+  --ds-sidebar-tree-row-padding: 3px;
+  --ds-sidebar-tree-line-gap: 2px;
+  --ds-sidebar-tree-row-gap: 4px;
+  --ds-sidebar-tree-summary-height: calc(18px + var(--ds-sidebar-tree-line-gap) + 14px);
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -14,15 +18,14 @@
   user-select: none;
 }
 
-/* One tree row: title over mono meta, on the page's 32px row rhythm (18px title
-   + 14px meta, no vertical padding) — the row pitch stays uniform whatever the
-   row carries, and the live / task lines extend it. */
+/* Keep the summary and its controls aligned even when live activity or
+   task details add lines below it. */
 .treeRow {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  padding: 0 8px;
+  padding: var(--ds-sidebar-tree-row-padding) 8px;
   border-radius: 4px;
   cursor: pointer;
 }
@@ -58,6 +61,10 @@
   opacity: 0.62;
 }
 
+.treeRowSettled:has([data-model]) {
+  opacity: 0.85;
+}
+
 /* The leading marks of a tree row (state dot + node glyph) ride the FIRST text
    line — the 18px title line — so a row that grows with a live / task line
    keeps them where the eye reads the node, not glued to the row's top edge. */
@@ -76,8 +83,17 @@
 /* Children hang on a hairline thread, never a box. The indent is what the
    CHILD rows measure their elbow against (see .treeChild). */
 .treeKids {
+  margin-top: var(--ds-sidebar-tree-row-gap);
   margin-left: 11px;
   padding-left: 14px;
+}
+
+/* Sibling subtrees get their own vertical lane. Without this the transparent
+   rows share one flush stack; with it the tree reads as separate cards while
+   the connector threads still hang from the row markers. */
+.treeView > .treeChild + .treeChild,
+.treeKids > .treeChild + .treeChild {
+  margin-top: var(--ds-sidebar-tree-row-gap);
 }
 
 /* The row's own disclosure control: at the row's END, the same 16px cell and
@@ -90,7 +106,7 @@
   align-self: flex-start;
   width: 16px;
   height: 16px;
-  margin: 8px 0 0 auto;
+  margin: calc(var(--ds-sidebar-tree-summary-height) / 2 - 8px) 0 0 auto;
   padding: 0;
   border: none;
   border-radius: 2px;
@@ -121,8 +137,8 @@
 
 .treeChildLast::before {
   bottom: auto;
-  /* The 32px row rhythm's midline: the thread meets the marker it belongs to. */
-  height: 16px;
+  /* The wrapper also contains descendants. Stop halfway down the summary. */
+  height: calc(var(--ds-sidebar-tree-row-padding) + var(--ds-sidebar-tree-summary-height) / 2);
 }
 
 /* The mode chip on a tree row: same word, same place as a canvas card's chip. */
@@ -142,11 +158,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: 32px;
+  min-height: var(--ds-sidebar-tree-summary-height);
 }
 
 .treeTitle {
   display: flex;
+  margin-bottom: var(--ds-sidebar-tree-line-gap);
   align-items: center;
   gap: 6px;
   font: var(--dsw-font-xxs-strong-12);
@@ -163,6 +180,10 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.modelText {
+  color: var(--dsw-alias-label-primary);
 }
 
 .treeFoldRow {

@@ -1,3 +1,9 @@
+import type { TransactionSpec } from '@codemirror/state'
+import type { SidebarStore, SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { EditorView } from '@codemirror/view'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * A markdown reference that names a line must not own the file's mode forever
  * (#826, second half — the forced edit-mode flip).
@@ -15,17 +21,12 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { EditorView } from '@codemirror/view'
-import type { TransactionSpec } from '@codemirror/state'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { createBetterSidebarService } from '../../src/client/service.ts'
+import { allLeaves, createSidebarStore } from '../../src/client/shell/state.ts'
 import { quoteFlashEffect } from '../../src/client/sidechat/quote-flash.ts'
-import { allLeaves, createSidebarStore, type SidebarStore, type SidebarTab } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -70,7 +71,12 @@ interface Harness {
 function harness(): Harness {
   const store = createSidebarStore()
   const service = createBetterSidebarService(store)
-  service.registerTab({ id: 'editor', title: 'Editor', dedupeKey: (tab) => tab.path, component: () => null })
+  service.registerTab({
+    id: 'editor',
+    title: 'Editor',
+    dedupeKey: tab => tab.path,
+    component: () => null,
+  })
   service.registerFileViewer({
     id: 'markdown',
     exts: ['md'],
@@ -81,17 +87,34 @@ function harness(): Harness {
   store.setSession(SESSION)
   const ctx = {
     betterSidebar: service,
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({ byId: { [SESSION]: { cwd: '/tmp' } } }) } },
-    get: (name: string) => name === 'betterSidebar' ? service : undefined,
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => ({
+          byId: {
+            [SESSION]: { cwd: '/tmp' },
+          },
+        }),
+      },
+    },
+    get: (name: string) => name === 'betterSidebar'
+      ? service
+      : undefined,
   } as unknown as Context
   return {
     ctx,
     store,
     tabOf: (path, line): SidebarTab => {
-      ctx.betterSidebar.openTab({ type: 'editor', title: path.split('/').pop()!, path, id: `editor:${path}` })
-      const tab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
-        .find(item => item.path === path)!
-      return line === undefined ? tab : { ...tab, line }
+      ctx.betterSidebar.openTab({
+        type: 'editor',
+        title: path.split('/').pop()!,
+        path,
+        id: `editor:${path}`,
+      })
+      const tab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(item => item.path === path)!
+      return line === undefined
+        ? tab
+        : { ...tab, line }
     },
   }
 }
@@ -146,7 +169,8 @@ describe('a referenced line does not own the file mode (#826)', () => {
 
       // ...and the remount must not flip the file back into the editor.
       expect(editing(view.container)).toBe(false)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -168,7 +192,8 @@ describe('a referenced line does not own the file mode (#826)', () => {
       expect(reads()).toBe(3)
 
       expect(editing(view.container)).toBe(false)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -188,7 +213,10 @@ describe('a referenced line does not own the file mode (#826)', () => {
         ctx,
         store,
         scope: { sessionId: SESSION, cwd: '/tmp' },
-        tab: { ...tabOf('/tmp/readme.md', 5), line: 5 },
+        tab: {
+          ...tabOf('/tmp/readme.md', 5),
+          line: 5,
+        },
         visible: true,
         expanded: [],
         revealed: [],
@@ -198,7 +226,8 @@ describe('a referenced line does not own the file mode (#826)', () => {
       await settle()
 
       expect(editing(view.container)).toBe(true)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -231,15 +260,15 @@ describe('a spent line must not ride along to the next file', () => {
       // The real retarget path (`EditorHost.openFile` merged mode / a rename),
       // then the tab the store actually holds after it.
       ctx.betterSidebar.updateTab(tab.id, { path: '/tmp/b.md', title: 'b.md' }, SESSION)
-      const retargeted = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
-        .find(item => item.id === tab.id)!
+      const retargeted = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(item => item.id === tab.id)!
       expect(retargeted.line).toBeUndefined()
 
       view.rerender(host(retargeted))
       await settle()
 
       expect(editing(view.container)).toBe(false)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -247,7 +276,7 @@ describe('a spent line must not ride along to the next file', () => {
 
 /** Landings (selection dispatches) and quote flashes the editor applied. */
 const landings: number[] = []
-const flashes: { from: number; to: number }[] = []
+const flashes: { from: number, to: number }[] = []
 const originalDispatch = EditorView.prototype.dispatch
 
 describe('clicking the same chip twice lands and flashes both times', () => {
@@ -258,11 +287,17 @@ describe('clicking the same chip twice lands and flashes both times', () => {
       this: EditorView,
       transaction: TransactionSpec,
     ) {
-      const spec = transaction as { selection?: { anchor?: number }; effects?: unknown }
-      if (spec.selection?.anchor !== undefined) landings.push(spec.selection.anchor)
-      const effects = Array.isArray(spec.effects) ? spec.effects : spec.effects === undefined ? [] : [spec.effects]
-      for (const effect of effects as { is?: (type: unknown) => boolean; value?: unknown }[]) {
-        if (effect?.is?.(quoteFlashEffect) === true) flashes.push(effect.value as { from: number; to: number })
+      const spec = transaction as { selection?: { anchor?: number }, effects?: unknown }
+      if (spec.selection?.anchor !== undefined)
+        landings.push(spec.selection.anchor)
+      const effects = Array.isArray(spec.effects)
+        ? spec.effects
+        : spec.effects === undefined
+          ? []
+          : [spec.effects]
+      for (const effect of effects as { is?: (type: unknown) => boolean, value?: unknown }[]) {
+        if (effect?.is?.(quoteFlashEffect) === true)
+          flashes.push(effect.value as { from: number, to: number })
       }
       return originalDispatch.call(this, transaction)
     })
@@ -320,7 +355,8 @@ describe('clicking the same chip twice lands and flashes both times', () => {
       expect(flashes[1]).toEqual(flashes[0])
       expect(flashes[0]?.from).toBe(landings[0])
       expect(flashes[1]?.from).toBe(landings[1])
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -333,10 +369,15 @@ describe('markdown preview mode keyboard focus', () => {
     try {
       await settle()
       const preview = modeButton(view.container, 'Preview')
+      const live = modeButton(view.container, 'Live')
       const edit = modeButton(view.container, 'Edit')
       preview.focus()
+      // Markdown now sits between the two historical tabs, so the strip is
+      // Preview -> Live -> Edit and each arrow moves one tab.
       act(() => { preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
       expect(editing(view.container)).toBe(true)
+      expect(document.activeElement).toBe(live)
+      act(() => { live.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
       expect(document.activeElement).toBe(edit)
       act(() => { edit.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })) })
       await settle()
@@ -345,7 +386,8 @@ describe('markdown preview mode keyboard focus', () => {
       expect(modeButton(view.container, 'Preview')).toBe(preview)
       expect(preview.getAttribute('aria-selected')).toBe('true')
       expect(document.activeElement).toBe(preview)
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })

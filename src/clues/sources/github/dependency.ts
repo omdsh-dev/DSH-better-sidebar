@@ -52,10 +52,14 @@ function archive(
   return {
     kind: 'archive',
     source: 'GitHub releases',
-    platforms: [{ platform, arch }],
+    platforms: [
+      { platform, arch },
+    ],
     url: `${RELEASE_ROOT}${file}`,
     sha256,
-    archive: file.endsWith('.zip') ? 'zip' : 'tar.gz',
+    archive: file.endsWith('.zip')
+      ? 'zip'
+      : 'tar.gz',
     executable,
     stripComponents,
   }
@@ -78,16 +82,11 @@ export function githubGhInstallTargets(): readonly DependencyTarget[] {
 /** Each distribution is the official asset of one matrix target. */
 function distributions(): readonly DependencyDistribution[] {
   return [
-    archive('darwin', 'arm64', 'gh_2.102.0_macOS_arm64.zip',
-      'da922c20d1792e5b2cbf375593d7a658acf034c12c84e007e71c76ef959c337e', 'bin/gh', 1),
-    archive('darwin', 'x64', 'gh_2.102.0_macOS_amd64.zip',
-      'b245f24eb2bf5f75b426b4c26da3651a107f8d5b6f4fddfbfccc5679041378b3', 'bin/gh', 1),
-    archive('linux', 'x64', 'gh_2.102.0_linux_amd64.tar.gz',
-      'bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386', 'bin/gh', 1),
-    archive('linux', 'arm64', 'gh_2.102.0_linux_arm64.tar.gz',
-      '7862c86c72f43df3a2d93ddde6f473285b4e2af61b494849846827e513ef6484', 'bin/gh', 1),
-    archive('win32', 'x64', 'gh_2.102.0_windows_amd64.zip',
-      'ae64e556ecc240b200f7eba60d550e4bb60d78e860e69dd88c449405b86067f4', 'bin/gh.exe', 0),
+    archive('darwin', 'arm64', 'gh_2.102.0_macOS_arm64.zip', 'da922c20d1792e5b2cbf375593d7a658acf034c12c84e007e71c76ef959c337e', 'bin/gh', 1),
+    archive('darwin', 'x64', 'gh_2.102.0_macOS_amd64.zip', 'b245f24eb2bf5f75b426b4c26da3651a107f8d5b6f4fddfbfccc5679041378b3', 'bin/gh', 1),
+    archive('linux', 'x64', 'gh_2.102.0_linux_amd64.tar.gz', 'bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386', 'bin/gh', 1),
+    archive('linux', 'arm64', 'gh_2.102.0_linux_arm64.tar.gz', '7862c86c72f43df3a2d93ddde6f473285b4e2af61b494849846827e513ef6484', 'bin/gh', 1),
+    archive('win32', 'x64', 'gh_2.102.0_windows_amd64.zip', 'ae64e556ecc240b200f7eba60d550e4bb60d78e860e69dd88c449405b86067f4', 'bin/gh.exe', 0),
   ]
 }
 
@@ -110,9 +109,18 @@ export function githubGhDependency(): ClueDependencyDefinition {
     // helper would not find the user's session; these NAMES (never secret
     // values) are all the clipboard path needs. A truly headless host still
     // has no clipboard and falls back to the prompt's terminal instruction.
-    envAllowlist: ['DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR'],
+    envAllowlist: [
+      'DISPLAY',
+      'WAYLAND_DISPLAY',
+      'XAUTHORITY',
+      'XDG_RUNTIME_DIR',
+    ],
     supportedPlatforms: githubGhInstallTargets().map(target => ({ ...target })),
-    install: { distributions: [...distributions()] },
+    install: {
+      distributions: [
+        ...distributions(),
+      ],
+    },
     manualInstall: {
       instructions:
         `Install GitHub CLI ${GITHUB_GH_RELEASE} from the official release for your platform, `

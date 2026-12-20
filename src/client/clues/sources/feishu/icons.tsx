@@ -20,8 +20,8 @@ export interface FeishuGlyphProps {
 }
 
 /** Document body: a rounded sheet with the top-right corner cut for the fold. */
-const DOC_SHEET =
-  'M3.2 3.1C3.2 2.2 3.9 1.5 4.8 1.5H9.7L12.8 4.6V12.9C12.8 13.8 12.1 14.5 11.2 14.5H4.8C3.9 14.5 3.2 13.8 3.2 12.9V3.1Z'
+const DOC_SHEET
+  = 'M3.2 3.1C3.2 2.2 3.9 1.5 4.8 1.5H9.7L12.8 4.6V12.9C12.8 13.8 12.1 14.5 11.2 14.5H4.8C3.9 14.5 3.2 13.8 3.2 12.9V3.1Z'
 
 /** The turned-down corner that closes the sheet. */
 const DOC_FOLD = 'M9.7 1.5L12.8 4.6H10.7C10.15 4.6 9.7 4.15 9.7 3.6V1.5Z'

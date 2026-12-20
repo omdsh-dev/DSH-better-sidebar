@@ -1,3 +1,10 @@
+import type {
+  SidebarChildLiveView,
+  SidebarSessionList,
+  SidebarSessionSummary,
+  SidebarSubagentCatalogEntry,
+  SidebarTeamProjection,
+} from '../../src/shared/context-types.ts'
 /**
  * Unit tests for the `agentTeam` projection adapter: reading the Lead
  * Session's board off the client snapshot, and building the roster from the
@@ -11,13 +18,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { teamMembersOf, teamProjectionOf } from '../../src/client/tasks/team-projection.ts'
-import type {
-  SidebarChildLiveView,
-  SidebarSessionList,
-  SidebarSessionSummary,
-  SidebarSubagentCatalogEntry,
-  SidebarTeamProjection,
-} from '../../src/shared/context-types.ts'
 
 /** One Lead Session projection. */
 function team(over: Partial<SidebarTeamProjection> = {}): SidebarTeamProjection {
@@ -29,12 +29,23 @@ function projections(
   rootId: string,
   teamValue: SidebarTeamProjection,
 ): SidebarSessionList['projectionsBySession'] {
-  return { [rootId]: { values: { agentTeam: teamValue }, state: 'ready', error: null } }
+  return {
+    [rootId]: {
+      values: { agentTeam: teamValue },
+      state: 'ready',
+      error: null,
+    },
+  }
 }
 
 /** One direct-child catalog row. */
 function entry(id: string, over: Partial<SidebarSubagentCatalogEntry> = {}): SidebarSubagentCatalogEntry {
-  return { id, createdAt: 1, mode: 'one-shot', ...over }
+  return {
+    id,
+    createdAt: 1,
+    mode: 'one-shot',
+    ...over,
+  }
 }
 
 /** A summary row. */
@@ -74,22 +85,44 @@ describe('teamMembersOf', () => {
   const noLive: Record<string, SidebarChildLiveView | undefined> = {}
 
   it('answers an empty roster without a team or without a root', () => {
-    expect(teamMembersOf(undefined, 'root', [entry('w')], noLive, {})).toEqual([])
-    expect(teamMembersOf(team(), undefined, [entry('w')], noLive, {})).toEqual([])
+    expect(teamMembersOf(undefined, 'root', [
+      entry('w'),
+    ], noLive, {})).toEqual([])
+    expect(teamMembersOf(team(), undefined, [
+      entry('w'),
+    ], noLive, {})).toEqual([])
   })
 
   it('puts the Lead first and takes its children from the catalog', () => {
     const rows = teamMembersOf(
       team(),
       'root',
-      [entry('w', { name: 'writer' }), entry('r', { name: 'reviewer' })],
+      [
+        entry('w', { name: 'writer' }),
+        entry('r', { name: 'reviewer' }),
+      ],
       noLive,
       {},
     )
     expect(rows).toEqual([
-      { id: 'root', name: 'lead', role: 'lead', status: 'idle' },
-      { id: 'w', name: 'writer', role: 'teammate', status: 'idle' },
-      { id: 'r', name: 'reviewer', role: 'teammate', status: 'idle' },
+      {
+        id: 'root',
+        name: 'lead',
+        role: 'lead',
+        status: 'idle',
+      },
+      {
+        id: 'w',
+        name: 'writer',
+        role: 'teammate',
+        status: 'idle',
+      },
+      {
+        id: 'r',
+        name: 'reviewer',
+        role: 'teammate',
+        status: 'idle',
+      },
     ])
   })
 
@@ -97,7 +130,10 @@ describe('teamMembersOf', () => {
     const rows = teamMembersOf(
       team(),
       'root',
-      [entry('w', { label: '子代理 0' }), entry('x')],
+      [
+        entry('w', { label: '子代理 0' }),
+        entry('x'),
+      ],
       noLive,
       {},
     )
@@ -105,13 +141,19 @@ describe('teamMembersOf', () => {
   })
 
   it('reads an active member activity from the live channel', () => {
-    const live: Record<string, SidebarChildLiveView | undefined> = { w: { running: true } }
-    const rows = teamMembersOf(team(), 'root', [entry('w')], live, {})
+    const live: Record<string, SidebarChildLiveView | undefined> = {
+      w: { running: true },
+    }
+    const rows = teamMembersOf(team(), 'root', [
+      entry('w'),
+    ], live, {})
     expect(rows[1]?.status).toBe('running')
   })
 
   it('falls back to the session list running flag (the Lead is no live child)', () => {
-    const byId = { root: summary('root', { running: true }) }
+    const byId = {
+      root: summary('root', { running: true }),
+    }
     const rows = teamMembersOf(team(), 'root', [], noLive, byId)
     expect(rows[0]?.status).toBe('running')
   })
@@ -120,22 +162,38 @@ describe('teamMembersOf', () => {
     // The live flag is the catalog's SESSION RESIDENCY: a retained session
     // whose agent died in a crash-restart reads `running` there while the
     // authoritative summary stays false. The summary wins.
-    const live: Record<string, SidebarChildLiveView | undefined> = { w: { running: true } }
-    const byId = { w: summary('w', { running: false }) }
-    const rows = teamMembersOf(team(), 'root', [entry('w')], live, byId)
+    const live: Record<string, SidebarChildLiveView | undefined> = {
+      w: { running: true },
+    }
+    const byId = {
+      w: summary('w', { running: false }),
+    }
+    const rows = teamMembersOf(team(), 'root', [
+      entry('w'),
+    ], live, byId)
     expect(rows[1]?.status).toBe('idle')
   })
 
   it('takes the Summary running bit even when the live channel says otherwise', () => {
-    const live: Record<string, SidebarChildLiveView | undefined> = { w: { running: false } }
-    const byId = { w: summary('w', { running: true }) }
-    const rows = teamMembersOf(team(), 'root', [entry('w')], live, byId)
+    const live: Record<string, SidebarChildLiveView | undefined> = {
+      w: { running: false },
+    }
+    const byId = {
+      w: summary('w', { running: true }),
+    }
+    const rows = teamMembersOf(team(), 'root', [
+      entry('w'),
+    ], live, byId)
     expect(rows[1]?.status).toBe('running')
   })
 
   it('treats a member the live channel has not mentioned as idle', () => {
-    const live: Record<string, SidebarChildLiveView | undefined> = { other: { running: true } }
-    const rows = teamMembersOf(team(), 'root', [entry('w')], live, {})
+    const live: Record<string, SidebarChildLiveView | undefined> = {
+      other: { running: true },
+    }
+    const rows = teamMembersOf(team(), 'root', [
+      entry('w'),
+    ], live, {})
     expect(rows[1]?.status).toBe('idle')
   })
 })

@@ -1,9 +1,8 @@
-import '../browser-globals.ts'
 import { describe, expect, it } from 'vitest'
-import { decodeHtmlUrl } from '../../src/shared/html-route.ts'
-import { isAbsolutePath, isWithinWorkspace, relativeTo, workspaceRelativePath } from '../../src/client/explorer/paths.ts'
-import { resolveNativeSidebarPath, resolveSidebarPath } from '../../src/client/explorer/paths.ts'
+import { isAbsolutePath, isWithinWorkspace, relativeTo, resolveNativeSidebarPath, resolveSidebarPath, workspaceRelativePath } from '../../src/client/explorer/paths.ts'
 import { downloadUrl, htmlUrl, mediaUrl } from '../../src/client/shell/api.ts'
+import { decodeHtmlUrl } from '../../src/shared/html-route.ts'
+import '../browser-globals.ts'
 
 describe('path helpers', () => {
   it('derives relative paths under the cwd (and "." for the cwd itself)', () => {
@@ -124,19 +123,30 @@ describe('preview URL path resolution', () => {
   ])('resolves %s + %s before encoding', (cwd, path, expected) => {
     const scope = { sessionId: 'session #1', cwd }
     const decoded = decodeHtmlUrl(new URL(htmlUrl(scope, path), 'http://localhost').pathname)
-    expect(decoded).toEqual({ ok: true, ref: { sessionId: scope.sessionId, path: expected } })
+    expect(decoded).toEqual({
+      ok: true,
+      ref: { sessionId: scope.sessionId, path: expected },
+    })
     for (const build of [mediaUrl, downloadUrl]) {
       const url = new URL(build(scope, path), 'http://localhost')
       expect(url.searchParams.get('path')?.replace(/\\/g, '/')).toBe(expected)
       expect(url.searchParams.get('cwd')).toBe(cwd)
-      expect(url.searchParams.get('download')).toBe(build === downloadUrl ? '1' : null)
+      expect(url.searchParams.get('download')).toBe(build === downloadUrl
+        ? '1'
+        : null)
     }
   })
 
   it('keeps nested relative assets in the same session and document directory', () => {
     const page = new URL(htmlUrl({ sessionId: 's', cwd: '/work/project' }, 'pages/report.html'), 'http://localhost')
-    for (const [asset, expected] of [['./style.css', '/work/project/pages/style.css'], ['../img/pic.png', '/work/project/img/pic.png']] as const) {
-      expect(decodeHtmlUrl(new URL(asset, page).pathname)).toEqual({ ok: true, ref: { sessionId: 's', path: expected } })
+    for (const [asset, expected] of [
+      ['./style.css', '/work/project/pages/style.css'],
+      ['../img/pic.png', '/work/project/img/pic.png'],
+    ] as const) {
+      expect(decodeHtmlUrl(new URL(asset, page).pathname)).toEqual({
+        ok: true,
+        ref: { sessionId: 's', path: expected },
+      })
     }
   })
 

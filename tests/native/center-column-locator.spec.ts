@@ -1,13 +1,14 @@
+import type { ReactElement } from 'react'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
 import {
   CENTER_COLUMN_REVALIDATE_MS,
   resolveCenterColumn,
 } from '../../src/client/shell/center-column.ts'
 import { useCenterColumn } from '../../src/client/shell/use-center-column.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -30,7 +31,7 @@ function connectedColumn(doc = document.implementation.createHTMLDocument()): Fi
 // contents-skip walk needs a live defaultView.getComputedStyle (inline
 // `display: contents` on the wrapper). Build:
 // #root > col > wrapper[display: contents] > host[data-slot="main.conversation"].
-function alphaColumn(): { col: HTMLDivElement; host: HTMLDivElement } {
+function alphaColumn(): { col: HTMLDivElement, host: HTMLDivElement } {
   const root = document.createElement('div')
   root.id = 'root'
   const col = document.createElement('div')
@@ -53,7 +54,9 @@ afterEach(() => {
 describe('center-column anchor key (main.conversation)', () => {
   it('skips display:contents slot hosts above a main.conversation host', () => {
     const { col } = alphaColumn()
-    expect(resolveCenterColumn(null, { now: () => 0 })).toBe(col)
+    expect(resolveCenterColumn(null, {
+      now: () => 0,
+    })).toBe(col)
   })
 })
 
@@ -62,7 +65,11 @@ describe('center-column locator (issue #403)', () => {
     const { doc, col, slot } = connectedColumn()
     let now = 0
     const query = vi.fn<() => Element | null>(() => slot)
-    const options = { document: doc, query, now: () => now }
+    const options = {
+      document: doc,
+      query,
+      now: () => now,
+    }
 
     expect(resolveCenterColumn(col, options)).toBe(col)
     now = CENTER_COLUMN_REVALIDATE_MS - 1
@@ -74,7 +81,11 @@ describe('center-column locator (issue #403)', () => {
     const { doc, col, slot } = connectedColumn()
     let now = 0
     const query = vi.fn<() => Element | null>(() => slot)
-    const options = { document: doc, query, now: () => now }
+    const options = {
+      document: doc,
+      query,
+      now: () => now,
+    }
 
     expect(resolveCenterColumn(col, options)).toBe(col)
     expect(query).not.toHaveBeenCalled()
@@ -88,7 +99,11 @@ describe('center-column locator (issue #403)', () => {
     const { doc, col, slot } = connectedColumn()
     let now = 0
     const query = vi.fn<() => Element | null>(() => slot)
-    const options = { document: doc, query, now: () => now }
+    const options = {
+      document: doc,
+      query,
+      now: () => now,
+    }
 
     expect(resolveCenterColumn(col, options)).toBe(col)
     expect(query).not.toHaveBeenCalled()
@@ -112,7 +127,11 @@ describe('center-column locator (issue #403)', () => {
     const { col: replacement, slot } = connectedColumn(first.doc)
     const query = vi.fn<() => Element | null>(() => slot)
 
-    expect(resolveCenterColumn(stale, { document: first.doc, query, now: () => 1 })).toBe(replacement)
+    expect(resolveCenterColumn(stale, {
+      document: first.doc,
+      query,
+      now: () => 1,
+    })).toBe(replacement)
     expect(query).toHaveBeenCalledTimes(1)
   })
 
@@ -120,13 +139,21 @@ describe('center-column locator (issue #403)', () => {
     const { doc, col, slot } = connectedColumn()
     const query = vi.fn<() => Element | null>(() => slot)
 
-    expect(resolveCenterColumn(null, { document: doc, query, now: () => 0 })).toBe(col)
+    expect(resolveCenterColumn(null, {
+      document: doc,
+      query,
+      now: () => 0,
+    })).toBe(col)
     expect(query).toHaveBeenCalledTimes(1)
   })
 
   it('rejects a missing or detached query result', () => {
     const doc = document.implementation.createHTMLDocument()
-    expect(resolveCenterColumn(null, { document: doc, query: () => null, now: () => 0 })).toBeUndefined()
+    expect(resolveCenterColumn(null, {
+      document: doc,
+      query: () => null,
+      now: () => 0,
+    })).toBeUndefined()
 
     const detachedCol = doc.createElement('div')
     const detachedSlot = doc.createElement('div')
@@ -158,7 +185,7 @@ class FakeResizeObserver {
 }
 
 /** 账本式定时器：`window.setInterval` 的 id 是假的，起没起表直接断言。 */
-const timers = new Map<number, { fn: () => void; ms: number | undefined }>()
+const timers = new Map<number, { fn: () => void, ms: number | undefined }>()
 let timerSeq = 0
 
 /** 确定性 rAF：只有 flushFrame() 才推进一帧（观察者回调是微任务，先 await 一拍）。 */
@@ -166,13 +193,17 @@ const frames = new Map<number, FrameRequestCallback>()
 let frameSeq = 0
 
 function flushFrame(): void {
-  const callbacks = [...frames.values()]
+  const callbacks = [
+    ...frames.values(),
+  ]
   frames.clear()
   for (const callback of callbacks) callback(0)
 }
 
 function retryTables(): number {
-  return [...timers.values()].filter(entry => entry.ms === 1500).length
+  return [
+    ...timers.values(),
+  ].filter(entry => entry.ms === 1500).length
 }
 
 const bottomElement = document.createElement('div')
@@ -185,10 +216,11 @@ function CenterColumnProbe(): ReactElement {
 }
 
 /** 把上面的 alpha.2 fixture（#root > col > wrapper[contents] > host）建好。 */
-function renderTrackedColumn(): { unmount: () => void; col: HTMLDivElement; root: HTMLElement } {
+function renderTrackedColumn(): { unmount: () => void, col: HTMLDivElement, root: HTMLElement } {
   const { col } = alphaColumn()
   const root = document.getElementById('root')
-  if (root === null) throw new Error('missing element: #root fixture')
+  if (root === null)
+    throw new Error('missing element: #root fixture')
   const view = renderRoot(createElement(CenterColumnProbe))
   return { unmount: view.unmount, col, root }
 }
@@ -230,7 +262,8 @@ describe('useCenterColumn retry ladder', () => {
       .finally(() => {
         vi.unstubAllGlobals()
         vi.restoreAllMocks()
-        if (originalResizeObserver === undefined) Reflect.deleteProperty(globalThis, 'ResizeObserver')
+        if (originalResizeObserver === undefined)
+          Reflect.deleteProperty(globalThis, 'ResizeObserver')
         else globalThis.ResizeObserver = originalResizeObserver
         timers.clear()
         frames.clear()
@@ -245,7 +278,8 @@ describe('useCenterColumn retry ladder', () => {
         // 所以「没有周期表」不是因为压根没找到列。
         expect(resizeObservers, '列必须已被采纳').toContain(col)
         expect(retryTables(), '缓存到可用列就不该有周期表').toBe(0)
-      } finally {
+      }
+      finally {
         unmount()
       }
     })
@@ -268,7 +302,8 @@ describe('useCenterColumn retry ladder', () => {
         }
         expect(query, '列还在 → 缓存命中，一次 document.querySelector 都不该有').not.toHaveBeenCalled()
         expect(retryTables(), '列还在 → 兜底表也不该建').toBe(0)
-      } finally {
+      }
+      finally {
         unmount()
       }
     })
@@ -290,7 +325,8 @@ describe('useCenterColumn retry ladder', () => {
         await Promise.resolve()
         act(() => { flushFrame() })
         expect(retryTables(), '重新缓存到列 → 兜底表停掉').toBe(0)
-      } finally {
+      }
+      finally {
         unmount()
       }
     })

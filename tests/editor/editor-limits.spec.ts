@@ -27,14 +27,14 @@ describe('hasOverlongLine', () => {
   })
 
   it('measures the longest line, not the document', () => {
-    const justUnder = 'a\n' + 'x'.repeat(MAX_EDITABLE_LINE_CHARS - 1) + '\n'
+    const justUnder = `a\n${'x'.repeat(MAX_EDITABLE_LINE_CHARS - 1)}\n`
     expect(hasOverlongLine(justUnder)).toBe(false)
-    const atLimit = 'a\n' + 'x'.repeat(MAX_EDITABLE_LINE_CHARS) + '\n'
+    const atLimit = `a\n${'x'.repeat(MAX_EDITABLE_LINE_CHARS)}\n`
     expect(hasOverlongLine(atLimit)).toBe(true)
   })
 
   it('treats CRLF as one line separator', () => {
-    const text = 'x'.repeat(MAX_EDITABLE_LINE_CHARS + 1) + '\r\nnext\r\n'
+    const text = `${'x'.repeat(MAX_EDITABLE_LINE_CHARS + 1)}\r\nnext\r\n`
     expect(hasOverlongLine(text)).toBe(true)
   })
 

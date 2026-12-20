@@ -45,24 +45,28 @@
  * semantics alone.
  */
 import type { Dirent } from 'node:fs'
-import { opendir, stat } from 'node:fs/promises'
-import { isAbsolute, join, sep } from 'node:path'
-import { homedir } from 'node:os'
 import type { ExcludeTest } from './exclude-patterns.ts'
-import { resolveTarget } from './path-security.ts'
-import { SKIP_DIR_NAMES, runEngine, usableEngines } from './search-engines.ts'
-import { debugLog } from './search-debug.ts'
+import { opendir, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { isAbsolute, join, sep } from 'node:path'
 import { SidebarError } from '../wire.ts'
+import { resolveTarget } from './path-security.ts'
+import { debugLog } from './search-debug.ts'
+import { runEngine, SKIP_DIR_NAMES, usableEngines } from './search-engines.ts'
 
-/** One search: the paths of the matching entries (root-relative,
+/**
+ * One search: the paths of the matching entries (root-relative,
  * '/'-separated for tree searches; a direct-path query yields the RESOLVED
- * absolute target) plus the truncation flag. */
+ * absolute target) plus the truncation flag.
+ */
 export interface FsSearchResult {
   matches: string[]
-  /** The subset of `matches` that are DIRECTORIES (same form as their match
+  /**
+   * The subset of `matches` that are DIRECTORIES (same form as their match
    *  row). The client navigates the tree for these instead of opening them:
    *  `fs.read` refuses a directory, so treating a hit as a file surfaces a
-   *  bare `"…" is a directory` error. */
+   *  bare `"…" is a directory` error.
+   */
   dirs: string[]
   truncated: boolean
 }
@@ -73,9 +77,11 @@ export interface FsSearchOptions {
   maxMatches?: number
   /** Total entries visited before the walk gives up (default 100_000). */
   maxVisited?: number
-  /** Compiled exclude-pattern probe (the explorerExclude pref): matched
+  /**
+   * Compiled exclude-pattern probe (the explorerExclude pref): matched
    *  entries never match AND are never descended — the search surface stays
-   *  in lockstep with the tree listing. */
+   *  in lockstep with the tree listing.
+   */
   exclude?: ExcludeTest
 }
 
@@ -99,9 +105,14 @@ function relRoot(root: string): string {
   const home = process.env.DSH_HOME !== undefined && process.env.DSH_HOME.trim() !== ''
     ? process.env.DSH_HOME
     : homedir()
-  if (root === home) return '~'
-  const boundary = home.endsWith(sep) ? home : home + sep
-  return root.startsWith(boundary) ? `~${root.slice(home.length)}` : root
+  if (root === home)
+    return '~'
+  const boundary = home.endsWith(sep)
+    ? home
+    : home + sep
+  return root.startsWith(boundary)
+    ? `~${root.slice(home.length)}`
+    : root
 }
 
 /**
@@ -111,8 +122,10 @@ function relRoot(root: string): string {
  * a file), and an unresolvable link stays a plain entry.
  */
 async function isDirectoryEntry(absolute: string, dirent: Dirent): Promise<boolean> {
-  if (dirent.isDirectory()) return true
-  if (!dirent.isSymbolicLink()) return false
+  if (dirent.isDirectory())
+    return true
+  if (!dirent.isSymbolicLink())
+    return false
   const info = await stat(absolute).catch(() => undefined)
   return info?.isDirectory() === true
 }
@@ -124,7 +137,9 @@ async function isDirectoryEntry(absolute: string, dirent: Dirent): Promise<boole
  * name like `back\slash.ts` or `.\notes.md`), and reading one as a separator
  * both steals the query from name matching and costs it engine eligibility.
  */
-const SEPARATOR_RE = process.platform === 'win32' ? /[/\\]/ : /\//
+const SEPARATOR_RE = process.platform === 'win32'
+  ? /[/\\]/
+  : /\//
 
 /**
  * A dot-anchored relative path (`./x`, `../x`) — the separator after the dots
@@ -133,7 +148,9 @@ const SEPARATOR_RE = process.platform === 'win32' ? /[/\\]/ : /\//
  * counting its backslash here would stat a path that cannot exist instead of
  * matching the name.
  */
-const DOT_ANCHORED_RE = process.platform === 'win32' ? /^\.+[/\\]/ : /^\.+\//
+const DOT_ANCHORED_RE = process.platform === 'win32'
+  ? /^\.+[/\\]/
+  : /^\.+\//
 
 /**
  * Whether `query` carries a path separator: such a query can never hit an
@@ -184,13 +201,16 @@ function isDirectPathQuery(query: string): boolean {
  */
 export async function searchFilesPlain(root: string, query: string, opts: FsSearchOptions = {}): Promise<FsSearchResult> {
   const needle = query.trim().toLowerCase()
-  if (needle === '') return { matches: [], dirs: [], truncated: false }
+  if (needle === '')
+    return { matches: [], dirs: [], truncated: false }
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
   const maxVisited = opts.maxVisited ?? DEFAULT_MAX_VISITED
   // Path-fragment matching folds the needle's '/' onto the platform's own
   // separator (Windows users paste both styles); POSIX backslashes inside
   // the needle stay literal name characters.
-  const pathNeedle = hasSeparator(needle) ? needle.replace(/\//g, sep) : undefined
+  const pathNeedle = hasSeparator(needle)
+    ? needle.replace(/\//g, sep)
+    : undefined
 
   const matches: string[] = []
   const dirs: string[] = []
@@ -198,7 +218,8 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
   let truncated = false
 
   const walk = async (dir: string, relDir: string): Promise<void> => {
-    if (truncated) return
+    if (truncated)
+      return
     const level = await opendir(dir).catch((error: unknown) => {
       // A subdirectory that cannot be opened is skipped; a PERMISSION-denied
       // ROOT cannot be (see the contract above). Keep the OS error as the
@@ -209,7 +230,9 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
       if (dir === root && (code === 'EACCES' || code === 'EPERM')) {
         throw new SidebarError(
           'fs-error',
-          `cannot search "${root}": ${error instanceof Error ? error.message : String(error)}`,
+          `cannot search "${root}": ${error instanceof Error
+            ? error.message
+            : String(error)}`,
           400,
           undefined,
           error,
@@ -217,14 +240,19 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
       }
       return undefined
     })
-    if (level === undefined) return
+    if (level === undefined)
+      return
     // Iterate in name order: `maxMatches` truncates the walk, so the page a
     // caller sees must not depend on the filesystem's readdir order (Linux
     // hashes directory entries; macOS returns creation order). The sorted
     // match list alone does not help once the walk stopped early.
     const entries: Dirent[] = []
     for await (const dirent of level) entries.push(dirent)
-    entries.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    entries.sort((left, right) => (left.name < right.name
+      ? -1
+      : left.name > right.name
+        ? 1
+        : 0))
     for (const dirent of entries) {
       visited += 1
       if (visited > maxVisited) {
@@ -235,18 +263,23 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
       // descended. A worktree-style `.git` FILE (pointer to the real
       // gitdir) is VCS noise too — the name check covers both shapes,
       // parity with the engines' .git exclusion (SKIP_DIR_NAMES).
-      if (SEARCH_SKIP_DIRS.has(dirent.name.toLowerCase())) continue
-      const relativePath = relDir === '' ? dirent.name : `${relDir}${sep}${dirent.name}`
+      if (SEARCH_SKIP_DIRS.has(dirent.name.toLowerCase()))
+        continue
+      const relativePath = relDir === ''
+        ? dirent.name
+        : `${relDir}${sep}${dirent.name}`
       const absolute = join(dir, dirent.name)
       // The user's exclude list removes entries from search exactly like the
       // tree listing (no match, no descent).
-      if (opts.exclude !== undefined && opts.exclude(absolute, dirent.name)) continue
+      if (opts.exclude !== undefined && opts.exclude(absolute, dirent.name))
+        continue
       const hit = pathNeedle === undefined
         ? dirent.name.toLowerCase().includes(needle)
         : relativePath.toLowerCase().includes(pathNeedle)
       if (hit) {
         matches.push(relativePath)
-        if (await isDirectoryEntry(absolute, dirent)) dirs.push(relativePath)
+        if (await isDirectoryEntry(absolute, dirent))
+          dirs.push(relativePath)
         if (matches.length >= maxMatches) {
           truncated = true
           return
@@ -256,14 +289,19 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
       // up the tree (cycle).
       if (dirent.isDirectory() && !dirent.isSymbolicLink()) {
         await walk(absolute, relativePath)
-        if (truncated) return
+        if (truncated)
+          return
       }
     }
   }
   await walk(root, '')
   // '/' separators on every platform: the client joins onto the cwd itself.
   const normalize = (path: string): string => path.split(sep).join('/')
-  return { matches: matches.sort().map(normalize), dirs: dirs.sort().map(normalize), truncated }
+  return {
+    matches: matches.sort().map(normalize),
+    dirs: dirs.sort().map(normalize),
+    truncated,
+  }
 }
 
 /**
@@ -277,23 +315,35 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
  */
 function engineExcludeProbe(root: string, exclude: ExcludeTest): (relativePath: string) => boolean {
   const excludedDirs = new Map<string, boolean>()
-  /** Whether the directory at `relativeDir` ('' = the search root) is
-   *  excluded, itself or through an ancestor. */
+  /**
+   * Whether the directory at `relativeDir` ('' = the search root) is
+   *  excluded, itself or through an ancestor.
+   */
   const dirExcluded = (relativeDir: string): boolean => {
-    if (relativeDir === '') return false
+    if (relativeDir === '')
+      return false
     const cached = excludedDirs.get(relativeDir)
-    if (cached !== undefined) return cached
+    if (cached !== undefined)
+      return cached
     const cut = relativeDir.lastIndexOf('/')
-    const parent = cut === -1 ? '' : relativeDir.slice(0, cut)
-    const name = cut === -1 ? relativeDir : relativeDir.slice(cut + 1)
+    const parent = cut === -1
+      ? ''
+      : relativeDir.slice(0, cut)
+    const name = cut === -1
+      ? relativeDir
+      : relativeDir.slice(cut + 1)
     const verdict = dirExcluded(parent) || exclude(join(root, ...relativeDir.split('/')), name)
     excludedDirs.set(relativeDir, verdict)
     return verdict
   }
   return (relativePath) => {
     const cut = relativePath.lastIndexOf('/')
-    const parent = cut === -1 ? '' : relativePath.slice(0, cut)
-    const name = cut === -1 ? relativePath : relativePath.slice(cut + 1)
+    const parent = cut === -1
+      ? ''
+      : relativePath.slice(0, cut)
+    const name = cut === -1
+      ? relativePath
+      : relativePath.slice(cut + 1)
     return dirExcluded(parent) || exclude(join(root, ...relativePath.split('/')), name)
   }
 }
@@ -314,7 +364,8 @@ function engineExcludeProbe(root: string, exclude: ExcludeTest): (relativePath: 
  */
 export async function searchFiles(root: string, query: string, opts: FsSearchOptions = {}): Promise<FsSearchResult> {
   const needle = query.trim()
-  if (needle === '') return { matches: [], dirs: [], truncated: false }
+  if (needle === '')
+    return { matches: [], dirs: [], truncated: false }
   const started = performance.now()
   // #879: a query that NAMES one path is a direct-open gesture. Name
   // matching is guaranteed-empty for it (names never contain separators),
@@ -334,8 +385,16 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
     const result: FsSearchResult = info === undefined
       ? { matches: [], dirs: [], truncated: false }
       : info.isDirectory()
-        ? { matches: [target], dirs: [target], truncated: false }
-        : { matches: [target], dirs: [], truncated: false }
+        ? {
+            matches: [target],
+            dirs: [target],
+            truncated: false,
+          }
+        : {
+            matches: [target],
+            dirs: [],
+            truncated: false,
+          }
     debugLog(`[dsh-search] engine=stat root=${relRoot(root)} query="${needle}" hits=${result.matches.length} truncated=${result.truncated} ${(performance.now() - started).toFixed(0)}ms`)
     return result
   }
@@ -349,7 +408,9 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
     return result
   }
   const maxMatches = opts.maxMatches ?? DEFAULT_MAX_MATCHES
-  const isExcluded = opts.exclude === undefined ? undefined : engineExcludeProbe(root, opts.exclude)
+  const isExcluded = opts.exclude === undefined
+    ? undefined
+    : engineExcludeProbe(root, opts.exclude)
   for (const probe of await usableEngines()) {
     try {
       const result = await runEngine(probe, root, needle, maxMatches)
@@ -357,17 +418,22 @@ export async function searchFiles(root: string, query: string, opts: FsSearchOpt
       // argv cannot express the compiled glob subset, and duplicating the
       // grammar would let the two surfaces disagree). It runs before the
       // budget slice so an excluded row never eats one of the caller's rows.
-      const paths = isExcluded === undefined ? result.paths : result.paths.filter(path => !isExcluded(path))
+      const paths = isExcluded === undefined
+        ? result.paths
+        : result.paths.filter(path => !isExcluded(path))
       // The engine's own cap is a sentinel (maxMatches + 1) proving there is
       // more; slice back to the caller's budget and re-derive the directory
       // subset from what was kept, so dirs never names a dropped row.
       const matches = [...paths].sort().slice(0, maxMatches)
       const truncated = result.truncated || paths.length > maxMatches
       const kept = new Set(matches)
-      const dirs = [...new Set(result.dirs)].filter(dir => kept.has(dir)).sort()
+      const dirs = [
+        ...new Set(result.dirs),
+      ].filter(dir => kept.has(dir)).sort()
       debugLog(`[dsh-search] engine=${probe.engine} bin=${probe.binary} root=${relRoot(root)} query="${needle}" hits=${matches.length} truncated=${truncated} ${(performance.now() - started).toFixed(0)}ms`)
       return { matches, dirs, truncated }
-    } catch {
+    }
+    catch {
       // runEngine already recorded the failure (broken engine or timeout);
       // the next engine — or the walk below — gets its turn.
     }

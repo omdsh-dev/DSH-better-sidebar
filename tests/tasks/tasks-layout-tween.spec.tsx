@@ -1,3 +1,7 @@
+import type { ReactNode } from 'react'
+import type { GraphBox, GraphLayout } from '../../src/client/tasks/tasks-graph-layout.ts'
+import { createElement, useState } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * Unit tests for the canvas layout tween: the geometry interpolation, the
  * easing, and the hook that hides every screen-space FLIP problem by animating
@@ -5,11 +9,8 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useState, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
+import { easeOut, TWEEN_MS, tweenBox, useTweenedLayout } from '../../src/client/tasks/tasks-layout-tween.ts'
 import { renderRoot } from '../test-utils.ts'
-import { TWEEN_MS, easeOut, tweenBox, useTweenedLayout } from '../../src/client/tasks/tasks-layout-tween.ts'
-import type { GraphBox, GraphLayout } from '../../src/client/tasks/tasks-graph-layout.ts'
 
 /** One box. */
 function box(id: string, x: number, y: number, h = 87): GraphBox {
@@ -18,7 +19,11 @@ function box(id: string, x: number, y: number, h = 87): GraphBox {
 
 /** One layout. */
 function layout(boxes: GraphBox[]): GraphLayout {
-  return { boxes: new Map(boxes.map(entry => [entry.id, entry])), width: 400, height: 300 }
+  return {
+    boxes: new Map(boxes.map(entry => [entry.id, entry])),
+    width: 400,
+    height: 300,
+  }
 }
 
 afterEach(() => {
@@ -55,7 +60,7 @@ describe('easeOut', () => {
 })
 
 /** Renders the tweened layout and lets a test swap the target layout. */
-function Harness(props: { initial: GraphLayout; onDrawn?: (layout: GraphLayout) => void }): ReactNode {
+function Harness(props: { initial: GraphLayout, onDrawn?: (layout: GraphLayout) => void }): ReactNode {
   const [target, setTarget] = useState(props.initial)
   const drawn = useTweenedLayout(target)
   props.onDrawn?.(drawn)
@@ -72,14 +77,20 @@ describe('useTweenedLayout', () => {
     let drawn: GraphLayout = layout([])
     const { unmount } = renderRoot(
       createElement(Harness, {
-        initial: layout([box('a', 0, 0)]),
+        initial: layout([
+          box('a', 0, 0),
+        ]),
         onDrawn: (value) => { drawn = value },
       }),
     )
     // First paint: no animation, the cards are where the layout put them.
     expect(drawn.boxes.get('a')?.x).toBe(0)
 
-    await act(async () => { swap(layout([box('a', 100, 0)])) })
+    await act(async () => {
+      swap(layout([
+        box('a', 100, 0),
+      ]))
+    })
     // One frame in, the card is on its way — not teleported, not waiting.
     await act(async () => { await vi.advanceTimersByTimeAsync(16) })
     const midway = drawn.boxes.get('a')?.x ?? 0
@@ -96,11 +107,15 @@ describe('useTweenedLayout', () => {
     let drawn: GraphLayout = layout([])
     const { unmount } = renderRoot(
       createElement(Harness, {
-        initial: layout([box('a', 0, 0)]),
+        initial: layout([
+          box('a', 0, 0),
+        ]),
         onDrawn: (value) => { drawn = value },
       }),
     )
-    const next = layout([box('a', 0, 0)])
+    const next = layout([
+      box('a', 0, 0),
+    ])
     next.width = 900
     next.height = 700
     await act(async () => { swap(next) })

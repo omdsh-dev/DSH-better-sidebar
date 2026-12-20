@@ -1,3 +1,4 @@
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 /**
  * Shared fixtures of the Context-diagnostics lane
  * (`scripts/e2e-context.sh` → `./context-diagnostics.e2e.ts`).
@@ -27,12 +28,15 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
-import { hostRpc } from './host'
-export { dismissOnboarding } from './host'
+import { expect } from '@playwright/test'
+import { hostRpc } from './host.ts'
 
-/** The parent session the SPEC creates through `session/create` (the fixture
- *  plugin attaches to exactly this id — see the module header). */
+export { dismissOnboarding } from './host.ts'
+
+/**
+ * The parent session the SPEC creates through `session/create` (the fixture
+ *  plugin attaches to exactly this id — see the module header).
+ */
 export const PARENT_SESSION_ID = 'session-e2e-context-parent'
 
 /** The child (subagent-origin) session the fixture row creates. */
@@ -79,8 +83,10 @@ export function sessionOwner(page: Page, sessionId: string): Locator {
   return page.locator(`[data-sidebar-right-session="${sessionId}"]`)
 }
 
-/** The host's workspace-tree row for one session (subagent rows are absent by
- *  the HOST's own rule — `origin === 'subagent'` rows are filtered out). */
+/**
+ * The host's workspace-tree row for one session (subagent rows are absent by
+ *  the HOST's own rule — `origin === 'subagent'` rows are filtered out).
+ */
 export function sessionRow(page: Page, sessionId: string): Locator {
   return page.locator(`[data-row-key="session:${sessionId}"]`)
 }
@@ -97,7 +103,9 @@ export async function seedParentSession(api: APIRequestContext, workspacePath: s
   mkdirSync(workspacePath, { recursive: true })
   writeFileSync(join(workspacePath, SEED_FILE), 'context diagnostics lane\n')
   const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(
-    api, 'workspace.create', { path: workspacePath },
+    api,
+    'workspace.create',
+    { path: workspacePath },
   )
   await hostRpc(api, 'session.create', {
     workspaceId: workspace.value.workspace.workspaceId,
@@ -121,7 +129,9 @@ export async function onScreenCount(page: Page, selector: string): Promise<numbe
       const rect = element.getBoundingClientRect()
       if (rect.width > 0 && rect.height > 0
         && rect.bottom > 0 && rect.right > 0
-        && rect.top < window.innerHeight && rect.left < window.innerWidth) seen += 1
+        && rect.top < window.innerHeight && rect.left < window.innerWidth) {
+        seen += 1
+      }
     }
     return seen
   }, selector)

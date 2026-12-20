@@ -1,3 +1,5 @@
+import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { SelectionTranslationHandler, SelectionTranslationRoute } from '../../src/host/routes/selection-translation.ts'
 /**
  * The selection-translation handler's own contract: boundary validation, the
  * default/override provider/model route, the direct one-message generation over
@@ -11,11 +13,9 @@
  * the way the host route would see them.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import {
   createSelectionTranslationHandler,
-  type SelectionTranslationHandler,
-  type SelectionTranslationRoute,
+
 } from '../../src/host/routes/selection-translation.ts'
 import { SidebarError } from '../../src/host/wire.ts'
 
@@ -24,7 +24,10 @@ const ROUTE: SelectionTranslationRoute = { provider: 'test-provider', model: 'te
 const DEFAULT_CHUNKS: readonly StreamChunk[] = [
   { type: 'text-delta', index: 0, text: '你好' },
   { type: 'text-delta', index: 0, text: '，世界' },
-  { type: 'finish', reason: { kind: 'stop' } },
+  {
+    type: 'finish',
+    reason: { kind: 'stop' },
+  },
 ]
 
 function streamOf(chunks: readonly StreamChunk[]): AsyncIterable<StreamChunk> {
@@ -81,9 +84,12 @@ function payload(overrides: Record<string, unknown> = {}): unknown {
 /** The user half of one recorded request (the route sends exactly one message). */
 function userTextOf(options: GenerateOptions | undefined): string {
   const message = options?.messages[0]
-  if (message === undefined) return ''
+  if (message === undefined)
+    return ''
   return message.content
-    .map(block => (block.type === 'text' ? block.text : ''))
+    .map(block => (block.type === 'text'
+      ? block.text
+      : ''))
     .join('')
 }
 
@@ -114,7 +120,8 @@ describe('createSelectionTranslationHandler', () => {
 
     const call = h.calls[0]
     expect(call).toBeDefined()
-    if (call === undefined) throw new Error('no LLM call was recorded')
+    if (call === undefined)
+      throw new Error('no LLM call was recorded')
     expect(call.provider).toBe(ROUTE.provider)
     expect(call.model).toBe(ROUTE.model)
     expect(call.messages).toHaveLength(1)
@@ -159,7 +166,10 @@ describe('createSelectionTranslationHandler', () => {
     const fenced = '  ```ts\nconst x = 1\n```  \n'
     const h = harness(async () => ROUTE, () => streamOf([
       { type: 'text-delta', index: 0, text: fenced },
-      { type: 'finish', reason: { kind: 'stop' } },
+      {
+        type: 'finish',
+        reason: { kind: 'stop' },
+      },
     ]))
     const result = await h.handle(payload({ text: fenced, language: 'en' }))
 
@@ -170,7 +180,10 @@ describe('createSelectionTranslationHandler', () => {
   it('treats source==target as an ordinary generation whose prompt preserves identity', async () => {
     const h = harness(async () => ROUTE, () => streamOf([
       { type: 'text-delta', index: 0, text: 'Same text' },
-      { type: 'finish', reason: { kind: 'stop' } },
+      {
+        type: 'finish',
+        reason: { kind: 'stop' },
+      },
     ]))
     const result = await h.handle(payload({ text: 'Same text', language: 'en' }))
 
@@ -202,24 +215,96 @@ describe('createSelectionTranslationHandler', () => {
     const invalid: readonly [string, unknown][] = [
       ['non-object payload', null],
       ['array payload', []],
-      ['missing sessionId', payload({ sessionId: undefined })],
-      ['empty sessionId', payload({ sessionId: '' })],
-      ['non-string sessionId', payload({ sessionId: 42 })],
-      ['missing text', payload({ text: undefined })],
-      ['empty text', payload({ text: '' })],
-      ['whitespace text', payload({ text: ' \n\t ' })],
-      ['text over 32768 characters', payload({ text: 'x'.repeat(32_769) })],
-      ['missing language', payload({ language: undefined })],
-      ['empty language', payload({ language: '' })],
-      ['whitespace language', payload({ language: '  ' })],
-      ['language over 100 characters', payload({ language: 'x'.repeat(101) })],
-      ['non-object model', payload({ model: 'test-provider/test-model' })],
-      ['null model', payload({ model: null })],
-      ['array model', payload({ model: [] })],
-      ['empty model provider', payload({ model: { provider: '', model: 'm' } })],
-      ['empty model id', payload({ model: { provider: 'p', model: ' ' } })],
-      ['model provider over 200 characters', payload({ model: { provider: 'x'.repeat(201), model: 'm' } })],
-      ['model id over 200 characters', payload({ model: { provider: 'p', model: 'x'.repeat(201) } })],
+      [
+        'missing sessionId',
+        payload({ sessionId: undefined }),
+      ],
+      [
+        'empty sessionId',
+        payload({ sessionId: '' }),
+      ],
+      [
+        'non-string sessionId',
+        payload({ sessionId: 42 }),
+      ],
+      [
+        'missing text',
+        payload({ text: undefined }),
+      ],
+      [
+        'empty text',
+        payload({ text: '' }),
+      ],
+      [
+        'whitespace text',
+        payload({ text: ' \n\t ' }),
+      ],
+      [
+        'text over 32768 characters',
+        payload({
+          text: 'x'.repeat(32_769),
+        }),
+      ],
+      [
+        'missing language',
+        payload({ language: undefined }),
+      ],
+      [
+        'empty language',
+        payload({ language: '' }),
+      ],
+      [
+        'whitespace language',
+        payload({ language: '  ' }),
+      ],
+      [
+        'language over 100 characters',
+        payload({
+          language: 'x'.repeat(101),
+        }),
+      ],
+      [
+        'non-object model',
+        payload({ model: 'test-provider/test-model' }),
+      ],
+      [
+        'null model',
+        payload({ model: null }),
+      ],
+      [
+        'array model',
+        payload({ model: [] }),
+      ],
+      [
+        'empty model provider',
+        payload({
+          model: { provider: '', model: 'm' },
+        }),
+      ],
+      [
+        'empty model id',
+        payload({
+          model: { provider: 'p', model: ' ' },
+        }),
+      ],
+      [
+        'model provider over 200 characters',
+        payload({
+          model: {
+            provider: 'x'.repeat(201),
+            model: 'm',
+          },
+        }),
+      ],
+      [
+        'model id over 200 characters',
+        payload({
+          model: {
+            provider: 'p',
+            model: 'x'.repeat(201),
+          },
+        }),
+      ],
     ]
 
     for (const [, value] of invalid) {
@@ -251,7 +336,7 @@ describe('createSelectionTranslationHandler', () => {
 
   it('never reports a partial answer as success for a non-stop finish', async () => {
     const partial: StreamChunk = { type: 'text-delta', index: 0, text: 'partial answer' }
-    const cases: readonly { chunks: readonly StreamChunk[]; message: RegExp }[] = [
+    const cases: readonly { chunks: readonly StreamChunk[], message: RegExp }[] = [
       {
         chunks: [
           partial,
@@ -279,11 +364,23 @@ describe('createSelectionTranslationHandler', () => {
         message: /aborted/i,
       },
       {
-        chunks: [partial, { type: 'finish', reason: { kind: 'max-tokens' } }],
+        chunks: [
+          partial,
+          {
+            type: 'finish',
+            reason: { kind: 'max-tokens' },
+          },
+        ],
         message: /truncat|output limit/i,
       },
       {
-        chunks: [partial, { type: 'finish', reason: { kind: 'tool-calls' } }],
+        chunks: [
+          partial,
+          {
+            type: 'finish',
+            reason: { kind: 'tool-calls' },
+          },
+        ],
         message: /did not finish cleanly/i,
       },
     ]
@@ -299,14 +396,25 @@ describe('createSelectionTranslationHandler', () => {
 
   it('rejects empty and whitespace-only output', async () => {
     const cases: readonly (readonly StreamChunk[])[] = [
-      [{ type: 'finish', reason: { kind: 'stop' } }],
+      [
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
+      ],
       [
         { type: 'text-delta', index: 0, text: ' \n\t ' },
-        { type: 'finish', reason: { kind: 'stop' } },
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
       ],
       [
         { type: 'reasoning-delta', index: 0, text: 'thinking, not a translation' },
-        { type: 'finish', reason: { kind: 'stop' } },
+        {
+          type: 'finish',
+          reason: { kind: 'stop' },
+        },
       ],
     ]
 
@@ -341,7 +449,8 @@ describe('createSelectionTranslationHandler', () => {
     })
     const h = harness(async () => ROUTE, (options) => {
       const signal = options.signal
-      if (signal === undefined) throw new Error('the handler did not pass an abort signal')
+      if (signal === undefined)
+        throw new Error('the handler did not pass an abort signal')
       observed = signal
       return (async function* () {
         yield { type: 'text-delta', index: 0, text: 'partial answer' } satisfies StreamChunk
@@ -388,7 +497,8 @@ describe('createSelectionTranslationHandler', () => {
       })
       const h = harness(async () => ROUTE, (options) => {
         const signal = options.signal
-        if (signal === undefined) throw new Error('the handler did not pass an abort signal')
+        if (signal === undefined)
+          throw new Error('the handler did not pass an abort signal')
         observed = signal
         return (async function* () {
           yield { type: 'text-delta', index: 0, text: 'partial answer' } satisfies StreamChunk
@@ -407,7 +517,8 @@ describe('createSelectionTranslationHandler', () => {
       timeoutController.abort(new DOMException('selection translation timed out', 'TimeoutError'))
       await expectation
       expect(observed?.aborted).toBe(true)
-    } finally {
+    }
+    finally {
       timeout.mockRestore()
     }
   })

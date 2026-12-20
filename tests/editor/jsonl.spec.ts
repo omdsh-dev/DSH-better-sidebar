@@ -28,8 +28,14 @@ describe('isJsonlPath', () => {
 
 describe('parseRecord', () => {
   it('parses each line as its own document', () => {
-    expect(parseRecord('{"a":1}')).toEqual({ ok: true, value: { a: 1 } })
-    expect(parseRecord('[1,2,3]')).toEqual({ ok: true, value: [1, 2, 3] })
+    expect(parseRecord('{"a":1}')).toEqual({
+      ok: true,
+      value: { a: 1 },
+    })
+    expect(parseRecord('[1,2,3]')).toEqual({
+      ok: true,
+      value: [1, 2, 3],
+    })
     expect(parseRecord('42')).toEqual({ ok: true, value: 42 })
     expect(parseRecord('"a string"')).toEqual({ ok: true, value: 'a string' })
     expect(parseRecord('null')).toEqual({ ok: true, value: null })
@@ -37,8 +43,14 @@ describe('parseRecord', () => {
   })
 
   it('tolerates surrounding whitespace (the host trims at a line break, not a token)', () => {
-    expect(parseRecord('  {"a": 1}  ')).toEqual({ ok: true, value: { a: 1 } })
-    expect(parseRecord('\t{"a": 1}')).toEqual({ ok: true, value: { a: 1 } })
+    expect(parseRecord('  {"a": 1}  ')).toEqual({
+      ok: true,
+      value: { a: 1 },
+    })
+    expect(parseRecord('\t{"a": 1}')).toEqual({
+      ok: true,
+      value: { a: 1 },
+    })
   })
 
   it('reports a blank line as an empty failure, so the caller can SKIP it', () => {
@@ -53,7 +65,8 @@ describe('parseRecord', () => {
   it('reports a broken line with its reason', () => {
     const broken = parseRecord('{"a": }')
     expect(broken.ok).toBe(false)
-    if (!broken.ok) expect(broken.error.length).toBeGreaterThan(0)
+    if (!broken.ok)
+      expect(broken.error.length).toBeGreaterThan(0)
   })
 
   it('is not fooled by a JSON value that spans lines', () => {
@@ -79,9 +92,17 @@ describe('isTreeRecord', () => {
 
 describe('summarizeRecord', () => {
   it('inlines first-level primitives and elides nesting', () => {
-    expect(summarizeRecord({ type: 'assistant', n: 3, ok: true, none: null }))
+    expect(summarizeRecord({
+      type: 'assistant',
+      n: 3,
+      ok: true,
+      none: null,
+    }))
       .toBe('{type: "assistant", n: 3, ok: true, none: null}')
-    expect(summarizeRecord({ a: { deep: 1 }, b: [1, 2, 3] })).toBe('{a: {…}, b: […3]}')
+    expect(summarizeRecord({
+      a: { deep: 1 },
+      b: [1, 2, 3],
+    })).toBe('{a: {…}, b: […3]}')
   })
 
   it('names arrays by length and empty objects literally', () => {
@@ -97,14 +118,20 @@ describe('summarizeRecord', () => {
   })
 
   it('caps the summary at one scannable line', () => {
-    const wide = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`key${i}`, 'v'.repeat(20)]))
+    const wide = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [
+      `key${i}`,
+      'v'.repeat(20),
+    ]))
     const summary = summarizeRecord(wide)
     expect(summary.length).toBeLessThanOrEqual(200)
     expect(summary.endsWith('…}')).toBe(true)
   })
 
   it('marks an elided object with an ellipsis tail and no trailing comma', () => {
-    const summary = summarizeRecord({ a: 1, b: { deep: true } })
+    const summary = summarizeRecord({
+      a: 1,
+      b: { deep: true },
+    })
     expect(summary).toBe('{a: 1, b: {…}}')
   })
 })

@@ -1,3 +1,4 @@
+import type { FitInput } from '../../src/client/tasks/tasks-view-glide.ts'
 /**
  * Unit tests for the canvas's auto-fit arithmetic and its glide — the two
  * pieces of the view transform that a jsdom test can reach (a container there
@@ -5,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  fitTransform, lerpTransform, type FitInput,
+  fitTransform,
+  lerpTransform,
 } from '../../src/client/tasks/tasks-view-glide.ts'
 
 /** The graph's own fit inputs, centred on a small tree in a narrow panel. */

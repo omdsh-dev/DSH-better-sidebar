@@ -1,3 +1,19 @@
+import type {
+  CliRunner,
+  ClueDependencyDefinition,
+  ClueFetch,
+  ClueFetchResponse,
+  DependencyDistribution,
+  DependencyInstallActionId,
+  DependencyInstallPlan,
+  DependencyInstallProgress,
+  DependencyInstallState,
+  DependencyInstallTask,
+  DependencyInstallTaskSummary,
+  DependencySystemInstall,
+  InstallTransport,
+  RuntimeErrorInfo,
+} from './types.ts'
 /**
  * The S2 one-click installation pipeline.
  *
@@ -29,22 +45,6 @@ import { access, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, win32 } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { ClueError, isClueError } from '../types.ts'
-import type {
-  ClueDependencyDefinition,
-  CliRunner,
-  ClueFetch,
-  ClueFetchResponse,
-  DependencyDistribution,
-  DependencyInstallActionId,
-  DependencyInstallPlan,
-  DependencyInstallProgress,
-  DependencyInstallState,
-  DependencyInstallTask,
-  DependencyInstallTaskSummary,
-  DependencySystemInstall,
-  InstallTransport,
-  RuntimeErrorInfo,
-} from './types.ts'
 
 /** Whether an optional signal has been aborted (opaque to TS narrowing). */
 function isAborted(signal: AbortSignal | undefined): boolean {
@@ -60,7 +60,7 @@ const MAX_RETAINED_TASKS = 64
 
 /** Whether a string is an exact release version (never a tag or a range). */
 export function isPinnedVersion(version: string): boolean {
-  return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)
+  return /^\d+\.\d+\.\d+(?:-[0-9A-Z.-]+)?(?:\+[0-9A-Z.-]+)?$/i.test(version)
 }
 
 /**
@@ -70,7 +70,7 @@ export function isPinnedVersion(version: string): boolean {
  * path component (a registry-supplied id may not escape the tools root).
  */
 export function isSafePathSegment(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(value)
+  return typeof value === 'string' && /^\w[\w.-]*$/.test(value)
 }
 
 /** Reject a relative/unknown profile home before it is used as an install root. */
@@ -124,7 +124,7 @@ export function confinedPath(root: string, relativePath: string): string {
   if (typeof relativePath !== 'string' || relativePath.trim() === '') {
     throw new Error('[clues] a distribution needs a non-empty relative executable path')
   }
-  if (isAbsolute(relativePath) || /^[A-Za-z]:[\\/]/.test(relativePath)) {
+  if (isAbsolute(relativePath) || /^[A-Z]:[\\/]/i.test(relativePath)) {
     throw new Error('[clues] a distribution executable path must be relative to its managed root')
   }
   const parts = relativePath.split(/[\\/]+/)
@@ -141,7 +141,8 @@ export function confinedPath(root: string, relativePath: string): string {
 
 /** Whether one distribution serves the given platform/arch. */
 function distributionServes(distribution: DependencyDistribution, platform: string, arch: string): boolean {
-  if (distribution.platforms === undefined || distribution.platforms.length === 0) return true
+  if (distribution.platforms === undefined || distribution.platforms.length === 0)
+    return true
   return distribution.platforms.some(target => target.platform === platform && target.arch === arch)
 }
 
@@ -176,8 +177,16 @@ export function targetSupported(
 export function snapshotTask(task: DependencyInstallTask): DependencyInstallTask {
   return {
     ...task,
-    ...(task.progress === undefined ? {} : { progress: { ...task.progress } }),
-    ...(task.error === undefined ? {} : { error: { ...task.error } }),
+    ...(task.progress === undefined
+      ? {}
+      : {
+          progress: { ...task.progress },
+        }),
+    ...(task.error === undefined
+      ? {}
+      : {
+          error: { ...task.error },
+        }),
   }
 }
 
@@ -186,10 +195,14 @@ export function taskSummary(task: DependencyInstallTask): DependencyInstallTaskS
   return {
     taskId: task.taskId,
     state: task.state,
-    ...(task.progress === undefined ? {} : { stage: task.progress.stage }),
+    ...(task.progress === undefined
+      ? {}
+      : { stage: task.progress.stage }),
     version: task.version,
     startedAt: task.startedAt,
-    ...(task.finishedAt === undefined ? {} : { finishedAt: task.finishedAt }),
+    ...(task.finishedAt === undefined
+      ? {}
+      : { finishedAt: task.finishedAt }),
   }
 }
 
@@ -200,23 +213,28 @@ const MAX_TAR_INSPECT_BYTES = 128 << 20
 
 /** Whether an archive entry name would escape the extraction directory. */
 export function unsafeArchiveName(name: string): boolean {
-  if (typeof name !== 'string' || name === '' || name.includes('\0')) return true
+  if (typeof name !== 'string' || name === '' || name.includes('\0'))
+    return true
   const normalized = name.replace(/\\/g, '/')
-  if (normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized)) return true
-  return normalized.split('/').some(part => part === '..')
+  if (normalized.startsWith('/') || /^[A-Z]:/i.test(normalized))
+    return true
+  return normalized.split('/').includes('..')
 }
 
 /** Decode one NUL-terminated tar header field. */
 function tarField(header: Buffer, offset: number, length: number): string {
   const end = header.indexOf(0, offset)
-  const stop = end === -1 || end > offset + length ? offset + length : end
+  const stop = end === -1 || end > offset + length
+    ? offset + length
+    : end
   return header.subarray(offset, stop).toString('utf8')
 }
 
 /** Octal size field; a base-256/large variant is refused (unsupported archive). */
 function tarSize(header: Buffer): number {
   const text = tarField(header, 124, 12).trim()
-  if (text === '') return 0
+  if (text === '')
+    return 0
   if (!/^[0-7]+$/.test(text)) {
     throw new ClueError('failed', 'the archive uses an unsupported entry size encoding')
   }
@@ -236,7 +254,8 @@ function validateTarBytes(raw: Buffer): void {
   let paxPath: string | undefined
   while (offset + 512 <= raw.length) {
     const header = raw.subarray(offset, offset + 512)
-    if (header.every(byte => byte === 0)) return
+    if (header.every(byte => byte === 0))
+      return
     const type = String.fromCharCode(header[156] ?? 0)
     const size = tarSize(header)
     const dataStart = offset + 512
@@ -251,35 +270,44 @@ function validateTarBytes(raw: Buffer): void {
     const data = raw.subarray(dataStart, dataEnd)
     if (type === 'L') {
       longName = tarField(data, 0, data.length)
-    } else if (type === 'x') {
+    }
+    else if (type === 'x') {
       const match = /^path=(.*)$/m.exec(data.toString('utf8'))
-      if (match !== null) paxPath = match[1]
-    } else if (type === 'g') {
+      if (match !== null)
+        paxPath = match[1]
+    }
+    else if (type === 'g') {
       // A global pax header may set metadata for every following entry. A
       // global `path=` would rewrite the names just validated, so refuse it
       // (metadata-only global headers are harmless and accepted).
       if (/^path=/m.test(data.toString('utf8'))) {
         throw new ClueError('failed', 'the archive contains an unsupported global path header')
       }
-    } else if (type === 'K' || type === '1' || type === '2') {
+    }
+    else if (type === 'K' || type === '1' || type === '2') {
       // A link entry can point outside the extraction root and a later entry
       // could write through it. Official CLI bundles do not need links.
       throw new ClueError('failed', 'the archive contains a link entry')
-    } else if (type === '3' || type === '4' || type === '6' || type === 'S'
+    }
+    else if (type === '3' || type === '4' || type === '6' || type === 'S'
       || type === 'D' || type === 'M' || type === 'N' || type === 'V') {
       // Character/block devices, FIFOs, GNU sparse files and the multi-volume
       // metadata entries cannot be confined by a later extraction check.
       throw new ClueError('failed', 'the archive contains an unsupported special entry')
-    } else if (type === '0' || type === '\0' || type === '5' || type === '7') {
+    }
+    else if (type === '0' || type === '\0' || type === '5' || type === '7') {
       const prefix = tarField(header, 345, 155)
       const shortName = tarField(header, 0, 100)
-      const name = longName ?? paxPath ?? (prefix === '' ? shortName : `${prefix}/${shortName}`)
+      const name = longName ?? paxPath ?? (prefix === ''
+        ? shortName
+        : `${prefix}/${shortName}`)
       if (unsafeArchiveName(name)) {
         throw new ClueError('failed', 'the archive contains an entry outside its target directory')
       }
       longName = undefined
       paxPath = undefined
-    } else {
+    }
+    else {
       // Never assume an unknown type is metadata: reject it.
       throw new ClueError('failed', 'the archive contains an unsupported entry type')
     }
@@ -292,7 +320,8 @@ function validateTarBytes(raw: Buffer): void {
 function findZipEocd(buffer: Buffer): number {
   const earliest = Math.max(0, buffer.length - 65_557)
   for (let offset = buffer.length - 22; offset >= earliest; offset -= 1) {
-    if (buffer.readUInt32LE(offset) === 0x06054b50) return offset
+    if (buffer.readUInt32LE(offset) === 0x06054B50)
+      return offset
   }
   return -1
 }
@@ -309,13 +338,14 @@ function findZipEocd(buffer: Buffer): number {
  */
 function validateZipBytes(raw: Buffer): void {
   const eocd = findZipEocd(raw)
-  if (eocd < 0) throw new ClueError('failed', 'the archive is not a valid zip file')
+  if (eocd < 0)
+    throw new ClueError('failed', 'the archive is not a valid zip file')
   const entriesOnDisk = raw.readUInt16LE(eocd + 8)
   const entries = raw.readUInt16LE(eocd + 10)
   const centralSize = raw.readUInt32LE(eocd + 12)
   const centralOffset = raw.readUInt32LE(eocd + 16)
-  if (entries === 0xffff || entriesOnDisk === 0xffff
-    || centralOffset === 0xffffffff || centralSize === 0xffffffff) {
+  if (entries === 0xFFFF || entriesOnDisk === 0xFFFF
+    || centralOffset === 0xFFFFFFFF || centralSize === 0xFFFFFFFF) {
     throw new ClueError('failed', 'the archive uses an unsupported zip64 layout')
   }
   if (entries !== entriesOnDisk) {
@@ -331,7 +361,7 @@ function validateZipBytes(raw: Buffer): void {
   let offset = centralOffset
   let parsed = 0
   while (offset < centralEnd) {
-    if (offset + 46 > centralEnd || raw.readUInt32LE(offset) !== 0x02014b50) {
+    if (offset + 46 > centralEnd || raw.readUInt32LE(offset) !== 0x02014B50) {
       throw new ClueError('failed', 'the archive has an invalid central directory')
     }
     const madeByHost = raw.readUInt16LE(offset + 4) >> 8
@@ -353,7 +383,7 @@ function validateZipBytes(raw: Buffer): void {
     // so no extractor can create a link and write through it later.
     const externalAttributes = raw.readUInt32LE(offset + 38)
     if (madeByHost === 3) {
-      const fileType = (externalAttributes >>> 16) & 0xf000
+      const fileType = (externalAttributes >>> 16) & 0xF000
       if (fileType !== 0 && fileType !== 0x8000 && fileType !== 0x4000) {
         throw new ClueError('failed', 'the archive contains a link or special file entry')
       }
@@ -365,7 +395,7 @@ function validateZipBytes(raw: Buffer): void {
     // A local header can disagree with the central directory; validate the
     // local header and name too so no extractor can be tricked by the mismatch.
     const localOffset = raw.readUInt32LE(offset + 42)
-    if (localOffset + 30 > raw.length || raw.readUInt32LE(localOffset) !== 0x04034b50) {
+    if (localOffset + 30 > raw.length || raw.readUInt32LE(localOffset) !== 0x04034B50) {
       throw new ClueError('failed', 'the archive has an invalid local header')
     }
     const localFlags = raw.readUInt16LE(localOffset + 6)
@@ -404,8 +434,10 @@ export function validateArchiveEntries(archive: 'zip' | 'tar.gz', data: Uint8Arr
     }
     const raw = gunzipSync(Buffer.from(data), { maxOutputLength: MAX_TAR_INSPECT_BYTES })
     validateTarBytes(raw)
-  } catch (error) {
-    if (isClueError(error)) throw error
+  }
+  catch (error) {
+    if (isClueError(error))
+      throw error
     throw new ClueError('failed', 'the archive could not be validated')
   }
 }
@@ -426,7 +458,8 @@ async function pathExists(path: string): Promise<boolean> {
   try {
     await access(path)
     return true
-  } catch {
+  }
+  catch {
     return false
   }
 }
@@ -438,9 +471,15 @@ async function removePath(path: string): Promise<void> {
 
 /** Sanitized failure info: never carries transport output or a filesystem dump. */
 function installErrorInfo(error: unknown): RuntimeErrorInfo {
-  if (isClueError(error)) return { category: error.category, message: error.message }
+  if (isClueError(error))
+    return { category: error.category, message: error.message }
   if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
-    return { category: error.name === 'TimeoutError' ? 'timeout' : 'cancelled', message: 'the installation was cancelled' }
+    return {
+      category: error.name === 'TimeoutError'
+        ? 'timeout'
+        : 'cancelled',
+      message: 'the installation was cancelled',
+    }
   }
   return { category: 'failed', message: 'the installation failed' }
 }
@@ -462,9 +501,11 @@ interface PlanRecord {
 function copyDistribution(distribution: DependencyDistribution): DependencyDistribution {
   return {
     ...distribution,
-    ...(distribution.platforms === undefined ? {} : {
-      platforms: distribution.platforms.map(target => ({ ...target })),
-    }),
+    ...(distribution.platforms === undefined
+      ? {}
+      : {
+          platforms: distribution.platforms.map(target => ({ ...target })),
+        }),
   }
 }
 
@@ -473,7 +514,8 @@ function sameDistribution(
   planned: DependencyDistribution | undefined,
   live: DependencyDistribution | undefined,
 ): boolean {
-  if (planned === undefined || live === undefined) return planned === live
+  if (planned === undefined || live === undefined)
+    return planned === live
   return planned.kind === live.kind
     && planned.source === live.source
     && planned.url === live.url
@@ -489,7 +531,8 @@ function sameDistribution(
 
 /** Whether a reported version is the exact planned release (build metadata is ignored). */
 function sameReleaseVersion(reported: string | undefined, planned: string): boolean {
-  if (reported === undefined) return false
+  if (reported === undefined)
+    return false
   const release = (version: string): string => version.replace(/\+.*$/, '')
   return release(reported) === release(planned)
 }
@@ -502,15 +545,15 @@ interface RunningTask {
 
 /** The install manager seam consumed by the dependency runtime. */
 export interface InstallManager {
-  plan(definition: ClueDependencyDefinition, signal?: AbortSignal): Promise<DependencyInstallPlan>
-  start(definition: ClueDependencyDefinition, planId: string, signal?: AbortSignal): Promise<DependencyInstallTask>
+  plan: (definition: ClueDependencyDefinition, signal?: AbortSignal) => Promise<DependencyInstallPlan>
+  start: (definition: ClueDependencyDefinition, planId: string, signal?: AbortSignal) => Promise<DependencyInstallTask>
   /** Latest task of one dependency (running or settled). */
-  latest(dependencyId: string): DependencyInstallTask | undefined
+  latest: (dependencyId: string) => DependencyInstallTask | undefined
   /** The latest task per dependency (newest first), not a full history. */
-  list(): readonly DependencyInstallTask[]
-  cancel(dependencyId: string, taskId?: string): Promise<DependencyInstallTask>
+  list: () => readonly DependencyInstallTask[]
+  cancel: (dependencyId: string, taskId?: string) => Promise<DependencyInstallTask>
   /** Abort in-flight transports and forget plans (HMR unmount). */
-  dispose(): void
+  dispose: () => void
 }
 
 /** Options of {@link createInstallManager}. */
@@ -531,7 +574,7 @@ export interface InstallManagerOptions {
     executablePath: string,
     definition: ClueDependencyDefinition,
     signal?: AbortSignal,
-  ) => Promise<{ readonly version?: string; readonly compatible: boolean; readonly error?: RuntimeErrorInfo }>
+  ) => Promise<{ readonly version?: string, readonly compatible: boolean, readonly error?: RuntimeErrorInfo }>
   /** Detect an unrelated PATH/system copy for the plan's context row. */
   readonly detectSystemInstall: (
     definition: ClueDependencyDefinition,
@@ -551,8 +594,11 @@ export interface InstallManagerOptions {
  */
 export function createInstallManager(options: InstallManagerOptions): InstallManager {
   const now = options.now ?? (() => Date.now())
-  if (options.home !== undefined) assertAbsoluteHome(options.home)
-  const toolsRoot = options.home === undefined ? undefined : join(options.home, 'tools')
+  if (options.home !== undefined)
+    assertAbsoluteHome(options.home)
+  const toolsRoot = options.home === undefined
+    ? undefined
+    : join(options.home, 'tools')
   let sequence = 0
   const newId = options.newId ?? (() => `${now().toString(36)}-${++sequence}`)
   const planTtlMs = options.planTtlMs ?? DEFAULT_PLAN_TTL_MS
@@ -569,26 +615,36 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
   const prunePlans = (): void => {
     const timestamp = now()
     for (const [planId, record] of plans) {
-      if (record.expiresAt <= timestamp) plans.delete(planId)
+      if (record.expiresAt <= timestamp)
+        plans.delete(planId)
     }
     while (plans.size > MAX_RETAINED_PLANS) {
       const oldest = plans.keys().next().value
-      if (oldest === undefined) break
+      if (oldest === undefined)
+        break
       plans.delete(oldest)
     }
   }
 
   /** Forget the settled oldest task rows once the retention bound is exceeded. */
   const pruneTasks = (): void => {
-    if (latestTask.size <= MAX_RETAINED_TASKS) return
-    const evictable = [...latestTask.entries()]
+    if (latestTask.size <= MAX_RETAINED_TASKS)
+      return
+    const evictable = [
+      ...latestTask.entries(),
+    ]
       .flatMap(([dependencyId, taskId]) => {
         const task = tasks.get(taskId)
-        return task === undefined || task.state === 'running' ? [] : [{ dependencyId, task }]
+        return task === undefined || task.state === 'running'
+          ? []
+          : [
+              { dependencyId, task },
+            ]
       })
       .sort((a, b) => a.task.startedAt.localeCompare(b.task.startedAt))
     for (const entry of evictable) {
-      if (latestTask.size <= MAX_RETAINED_TASKS) break
+      if (latestTask.size <= MAX_RETAINED_TASKS)
+        break
       latestTask.delete(entry.dependencyId)
       tasks.delete(entry.task.taskId)
     }
@@ -599,7 +655,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     const previous = latestTask.get(task.dependencyId)
     tasks.set(task.taskId, task)
     latestTask.set(task.dependencyId, task.taskId)
-    if (previous !== undefined && previous !== task.taskId) tasks.delete(previous)
+    if (previous !== undefined && previous !== task.taskId)
+      tasks.delete(previous)
     pruneTasks()
   }
 
@@ -607,7 +664,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     definition: ClueDependencyDefinition,
     signal: AbortSignal | undefined,
   ): Promise<DependencyInstallPlan> => {
-    if (isAborted(signal)) throw new ClueError('cancelled', 'the installation plan was cancelled')
+    if (isAborted(signal))
+      throw new ClueError('cancelled', 'the installation plan was cancelled')
     const version = definition.version.recommended
     const platform = options.platform
     const arch = options.arch
@@ -617,19 +675,23 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     const distribution = selectDistribution(definition, platform, arch)
     const supported = targetSupported(definition, platform, arch)
     const systemInstall = await options.detectSystemInstall(definition, signal)
-    if (isAborted(signal)) throw new ClueError('cancelled', 'the installation plan was cancelled')
+    if (isAborted(signal))
+      throw new ClueError('cancelled', 'the installation plan was cancelled')
     let installable = true
     let unavailableReason: string | undefined
     if (options.home === undefined) {
       installable = false
       unavailableReason = 'the DSH profile home is unknown; configure a manual path or install the CLI yourself'
-    } else if (!supported) {
+    }
+    else if (!supported) {
       installable = false
       unavailableReason = `this platform (${platform}/${arch}) is not in the verified support matrix`
-    } else if (distribution === undefined) {
+    }
+    else if (distribution === undefined) {
       installable = false
       unavailableReason = `no official distribution is declared for ${platform}/${arch}`
-    } else if (!isPinnedVersion(version)) {
+    }
+    else if (!isPinnedVersion(version)) {
       installable = false
       unavailableReason = 'the recommended version is not a fixed release version'
     }
@@ -655,7 +717,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     if (distribution !== undefined && targetDir !== '') {
       try {
         executablePath = confinedPath(targetDir, distribution.executable)
-      } catch {
+      }
+      catch {
         installable = false
         unavailableReason = 'the distribution executable path is not confined to the managed directory'
       }
@@ -672,13 +735,16 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
         actionIds.push('verify-sha256')
         actions.push('extract it into a staging directory')
         actionIds.push('extract-archive')
-      } else if (distribution?.kind === 'npm') {
+      }
+      else if (distribution?.kind === 'npm') {
         actions.push(`install ${distribution.packageName}@${distribution.packageVersion} locally (no lifecycle scripts)`)
         actionIds.push('install-npm-local')
       }
       actions.push('probe the new executable with --version')
       actionIds.push('probe-version')
-      actions.push(`atomically replace ${targetDir === '' ? 'the managed copy' : targetDir}`)
+      actions.push(`atomically replace ${targetDir === ''
+        ? 'the managed copy'
+        : targetDir}`)
       actionIds.push('replace-managed-copy')
     }
     const createdAt = now()
@@ -695,19 +761,37 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
         : {
             kind: distribution.kind,
             source: distribution.source,
-            ...(distribution.url === undefined ? {} : { url: distribution.url }),
-            ...(distribution.sha256 === undefined ? {} : { sha256: distribution.sha256 }),
-            ...(distribution.archive === undefined ? {} : { archive: distribution.archive }),
-            ...(distribution.packageName === undefined ? {} : { packageName: distribution.packageName }),
-            ...(distribution.packageVersion === undefined ? {} : { packageVersion: distribution.packageVersion }),
-            ...(distribution.sizeBytes === undefined ? {} : { sizeBytes: distribution.sizeBytes }),
+            ...(distribution.url === undefined
+              ? {}
+              : { url: distribution.url }),
+            ...(distribution.sha256 === undefined
+              ? {}
+              : { sha256: distribution.sha256 }),
+            ...(distribution.archive === undefined
+              ? {}
+              : { archive: distribution.archive }),
+            ...(distribution.packageName === undefined
+              ? {}
+              : { packageName: distribution.packageName }),
+            ...(distribution.packageVersion === undefined
+              ? {}
+              : { packageVersion: distribution.packageVersion }),
+            ...(distribution.sizeBytes === undefined
+              ? {}
+              : { sizeBytes: distribution.sizeBytes }),
           },
       targetDir,
       executablePath,
-      ...(systemInstall === undefined ? {} : { systemInstall }),
-      ...(definition.manualInstall === undefined ? {} : { manualInstall: definition.manualInstall }),
+      ...(systemInstall === undefined
+        ? {}
+        : { systemInstall }),
+      ...(definition.manualInstall === undefined
+        ? {}
+        : { manualInstall: definition.manualInstall }),
       installable,
-      ...(unavailableReason === undefined ? {} : { unavailableReason }),
+      ...(unavailableReason === undefined
+        ? {}
+        : { unavailableReason }),
       actions,
       actionIds,
       createdAt: new Date(createdAt).toISOString(),
@@ -717,7 +801,9 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
       plan,
       expiresAt: createdAt + planTtlMs,
       version,
-      distribution: distribution === undefined ? undefined : copyDistribution(distribution),
+      distribution: distribution === undefined
+        ? undefined
+        : copyDistribution(distribution),
     })
     prunePlans()
     return plan
@@ -742,7 +828,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
       finishedAt: new Date(now()).toISOString(),
     }
     rememberTask(next)
-    if (patch.state === 'succeeded') options.onInstalled?.(task.dependencyId)
+    if (patch.state === 'succeeded')
+      options.onInstalled?.(task.dependencyId)
     return next
   }
 
@@ -757,9 +844,12 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     payloadDir: string,
     hadPrevious: boolean,
     signal: AbortSignal,
-  ): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: RuntimeErrorInfo }> => {
+  ): Promise<{ readonly ok: true } | { readonly ok: false, readonly error: RuntimeErrorInfo }> => {
     if (signal.aborted) {
-      return { ok: false, error: { category: 'cancelled', message: 'the installation was cancelled' } }
+      return {
+        ok: false,
+        error: { category: 'cancelled', message: 'the installation was cancelled' },
+      }
     }
     const targetDir = task.targetDir
     const executablePath = confinedPath(targetDir, distribution.executable)
@@ -768,37 +858,57 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     if (hadPrevious) {
       try {
         await rename(targetDir, backupDir)
-      } catch {
-        return { ok: false, error: { category: 'failed', message: 'the previous managed copy could not be moved aside' } }
+      }
+      catch {
+        return {
+          ok: false,
+          error: { category: 'failed', message: 'the previous managed copy could not be moved aside' },
+        }
       }
     }
     try {
       await rename(payloadDir, targetDir)
-    } catch {
-      if (hadPrevious) await rename(backupDir, targetDir).catch(() => undefined)
-      return { ok: false, error: { category: 'failed', message: 'the staged payload could not be moved into place' } }
+    }
+    catch {
+      if (hadPrevious)
+        await rename(backupDir, targetDir).catch(() => undefined)
+      return {
+        ok: false,
+        error: { category: 'failed', message: 'the staged payload could not be moved into place' },
+      }
     }
     const rollback = async (): Promise<void> => {
       await remove(targetDir).catch(() => undefined)
-      if (hadPrevious) await rename(backupDir, targetDir).catch(() => undefined)
+      if (hadPrevious)
+        await rename(backupDir, targetDir).catch(() => undefined)
     }
     let probe: Awaited<ReturnType<typeof options.probeExecutable>>
     try {
       probe = await options.probeExecutable(executablePath, definition, signal)
-    } catch (error) {
+    }
+    catch (error) {
       // A cancelled/thrown probe is not a verdict on the new copy, but the
       // previous working copy must still come back.
       await rollback()
       if (signal.aborted) {
-        return { ok: false, error: { category: 'cancelled', message: 'the installation was cancelled' } }
+        return {
+          ok: false,
+          error: { category: 'cancelled', message: 'the installation was cancelled' },
+        }
       }
-      return { ok: false, error: installErrorInfo(error) }
+      return {
+        ok: false,
+        error: installErrorInfo(error),
+      }
     }
     if (signal.aborted) {
       // Cancellation arrived while the swap was being probed: restore the old
       // copy rather than reporting a completed upgrade the user cancelled.
       await rollback()
-      return { ok: false, error: { category: 'cancelled', message: 'the installation was cancelled' } }
+      return {
+        ok: false,
+        error: { category: 'cancelled', message: 'the installation was cancelled' },
+      }
     }
     if (probe.compatible && !sameReleaseVersion(probe.version, task.version)) {
       // The plan promised one fixed release. A different (even compatible)
@@ -828,7 +938,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     if (hadPrevious) {
       try {
         await remove(backupDir)
-      } catch {
+      }
+      catch {
         // The install itself already succeeded; keep the failure visible
         // instead of silently leaking a `.previous-*` directory.
         log(`[clues] could not remove the previous managed copy at ${backupDir}`)
@@ -849,8 +960,12 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
       stagingRoot = options.home === undefined
         ? undefined
         : managedStagingDir(options.home, definition.dependencyId, task.taskId)
-    } catch (error) {
-      return settle(task, { state: 'failed', error: installErrorInfo(error) })
+    }
+    catch (error) {
+      return settle(task, {
+        state: 'failed',
+        error: installErrorInfo(error),
+      })
     }
     if (stagingRoot === undefined) {
       return settle(task, {
@@ -871,11 +986,13 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     let current = task
     let outcome: (Partial<DependencyInstallTask> & { state: DependencyInstallState }) | undefined
     try {
-      if (controller.signal.aborted) throw new ClueError('cancelled', 'the installation was cancelled')
+      if (controller.signal.aborted)
+        throw new ClueError('cancelled', 'the installation was cancelled')
       await mkdir(stagingRoot, { recursive: true })
       current = updateProgress(task, { stage: 'queued' })
       const throwIfAborted = (): void => {
-        if (controller.signal.aborted) throw new ClueError('cancelled', 'the installation was cancelled')
+        if (controller.signal.aborted)
+          throw new ClueError('cancelled', 'the installation was cancelled')
       }
       const transport = definition.install?.transport ?? defaultTransport
       if (transport === undefined) {
@@ -895,15 +1012,18 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
           onProgress: (receivedBytes, totalBytes) => {
             // Coalesce noisy progress callbacks; the stage is always explicit.
             const timestamp = now()
-            if (timestamp - lastProgressAt < 50 && receivedBytes !== totalBytes) return
+            if (timestamp - lastProgressAt < 50 && receivedBytes !== totalBytes)
+              return
             lastProgressAt = timestamp
             current = updateProgress(current, {
               stage: 'downloading',
               receivedBytes,
-              ...(totalBytes === undefined || totalBytes <= 0 ? {} : {
-                totalBytes,
-                fraction: Math.min(1, receivedBytes / totalBytes),
-              }),
+              ...(totalBytes === undefined || totalBytes <= 0
+                ? {}
+                : {
+                    totalBytes,
+                    fraction: Math.min(1, receivedBytes / totalBytes),
+                  }),
             })
           },
         })
@@ -922,7 +1042,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
           stripComponents: distribution.stripComponents ?? 0,
           signal: controller.signal,
         })
-      } else {
+      }
+      else {
         current = updateProgress(current, { stage: 'installing' })
         await transport.npmInstall({
           packageName: distribution.packageName!,
@@ -946,19 +1067,28 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
           error: cancelled
             ? { category: 'cancelled', message: 'the installation was cancelled' }
             : commit.error,
-          ...(hadPrevious ? { preservedPrevious: true } : {}),
+          ...(hadPrevious
+            ? { preservedPrevious: true }
+            : {}),
         }
-      } else {
-        outcome = { state: 'succeeded', progress: { stage: 'completed' } }
       }
-    } catch (error) {
+      else {
+        outcome = {
+          state: 'succeeded',
+          progress: { stage: 'completed' },
+        }
+      }
+    }
+    catch (error) {
       const cancelled = controller.signal.aborted
       outcome = {
         state: cancelled ? 'cancelled' : 'failed',
         error: cancelled
           ? { category: 'cancelled', message: 'the installation was cancelled' }
           : installErrorInfo(error),
-        ...(hadPrevious ? { preservedPrevious: true } : {}),
+        ...(hadPrevious
+          ? { preservedPrevious: true }
+          : {}),
       }
     }
     // Cleanup happens BEFORE the settled state is published: an observer must
@@ -975,7 +1105,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     definition: ClueDependencyDefinition,
     signal?: AbortSignal,
   ): Promise<DependencyInstallPlan> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     return await buildPlan(definition, signal)
   }
 
@@ -984,7 +1115,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     planId: string,
     signal?: AbortSignal,
   ): Promise<DependencyInstallTask> => {
-    if (disposed) throw new ClueError('failed', 'the clue runtime has been disposed')
+    if (disposed)
+      throw new ClueError('failed', 'the clue runtime has been disposed')
     prunePlans()
     const existing = running.get(definition.dependencyId)
     if (existing !== undefined) {
@@ -1002,8 +1134,11 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
         throw new ClueError('conflict', 'the dependency version changed; confirm a new installation plan')
       }
       const taskId = latestTask.get(definition.dependencyId)
-      const task = taskId === undefined ? undefined : tasks.get(taskId)
-      if (task === undefined) return snapshotTask(await existing.promise)
+      const task = taskId === undefined
+        ? undefined
+        : tasks.get(taskId)
+      if (task === undefined)
+        return snapshotTask(await existing.promise)
       if (requested.version !== task.version) {
         throw new ClueError(
           'conflict',
@@ -1059,7 +1194,8 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     latestTask.set(definition.dependencyId, task.taskId)
     const controller = new AbortController()
     if (signal !== undefined) {
-      if (signal.aborted) controller.abort()
+      if (signal.aborted)
+        controller.abort()
       else signal.addEventListener('abort', () => controller.abort(), { once: true })
     }
     const promise = execute(task, definition, distribution, controller)
@@ -1071,15 +1207,20 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
 
   const latest = (dependencyId: string): DependencyInstallTask | undefined => {
     const taskId = latestTask.get(dependencyId)
-    const task = taskId === undefined ? undefined : tasks.get(taskId)
-    return task === undefined ? undefined : snapshotTask(task)
+    const task = taskId === undefined
+      ? undefined
+      : tasks.get(taskId)
+    return task === undefined
+      ? undefined
+      : snapshotTask(task)
   }
 
   const list = (): readonly DependencyInstallTask[] => {
     const rows: DependencyInstallTask[] = []
     for (const taskId of latestTask.values()) {
       const task = tasks.get(taskId)
-      if (task !== undefined) rows.push(snapshotTask(task))
+      if (task !== undefined)
+        rows.push(snapshotTask(task))
     }
     return rows.sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   }
@@ -1094,20 +1235,29 @@ export function createInstallManager(options: InstallManagerOptions): InstallMan
     if (task === undefined) {
       throw new ClueError('not-found', `installation task "${wanted}" does not exist`)
     }
-    if (task.state !== 'running' || active === undefined) return snapshotTask(task)
+    if (task.state !== 'running' || active === undefined)
+      return snapshotTask(task)
     active.controller.abort()
     return snapshotTask(await active.promise)
   }
 
   const dispose = (): void => {
-    if (disposed) return
+    if (disposed)
+      return
     disposed = true
     for (const active of running.values()) active.controller.abort()
     running.clear()
     plans.clear()
   }
 
-  return { plan, start, latest, list, cancel, dispose }
+  return {
+    plan,
+    start,
+    latest,
+    list,
+    cancel,
+    dispose,
+  }
 }
 
 // ── Default node transport ─────────────────────────────────────────────────
@@ -1119,12 +1269,18 @@ export function archiveExtractCommand(
   archivePath: string,
   destination: string,
   stripComponents: number,
-  options: { env?: NodeJS.ProcessEnv; exists?: (path: string) => boolean } = {},
-): { command: string; args: string[] } | undefined {
-  const strip = stripComponents > 0 ? [`--strip-components=${stripComponents}`] : []
+  options: { env?: NodeJS.ProcessEnv, exists?: (path: string) => boolean } = {},
+): { command: string, args: string[] } | undefined {
+  const strip = stripComponents > 0
+    ? [`--strip-components=${stripComponents}`]
+    : []
   if (archive === 'zip' && platform !== 'darwin' && platform !== 'win32') {
-    if (stripComponents > 0) return undefined
-    return { command: 'unzip', args: ['-q', archivePath, '-d', destination] }
+    if (stripComponents > 0)
+      return undefined
+    return {
+      command: 'unzip',
+      args: ['-q', archivePath, '-d', destination],
+    }
   }
   let command = 'tar'
   if (platform === 'win32') {
@@ -1135,10 +1291,22 @@ export function archiveExtractCommand(
     if (root !== undefined && win32.isAbsolute(root)) {
       const systemTar = win32.join(root, 'System32', 'tar.exe')
       const exists = options.exists ?? existsSync
-      if (exists(systemTar)) command = systemTar
+      if (exists(systemTar))
+        command = systemTar
     }
   }
-  return { command, args: [archive === 'zip' ? '-xf' : '-xzf', archivePath, '-C', destination, ...strip] }
+  return {
+    command,
+    args: [
+      archive === 'zip'
+        ? '-xf'
+        : '-xzf',
+      archivePath,
+      '-C',
+      destination,
+      ...strip,
+    ],
+  }
 }
 
 /** Exact local-only npm argv (never `-g`, never a profile dependency tree). */
@@ -1180,7 +1348,8 @@ export interface NpmLaunchOptions {
  */
 export function npmLaunch(options: NpmLaunchOptions = {}): NpmLaunch {
   const platform = options.platform ?? process.platform
-  if (platform !== 'win32') return { command: 'npm', args: [] }
+  if (platform !== 'win32')
+    return { command: 'npm', args: [] }
   const env = options.env ?? process.env
   const nodeExecutable = options.nodeExecutable ?? process.execPath
   const exists = options.exists ?? existsSync
@@ -1190,14 +1359,20 @@ export function npmLaunch(options: NpmLaunchOptions = {}): NpmLaunch {
   const api = win32
   const candidates: string[] = []
   const execpath = env.npm_execpath
-  if (execpath !== undefined && /npm-cli\.js$/i.test(execpath)) candidates.push(execpath)
+  if (execpath !== undefined && /npm-cli\.js$/i.test(execpath))
+    candidates.push(execpath)
   // Official Node installer / nvm / global-npm layouts keep npm here.
   candidates.push(api.join(api.dirname(nodeExecutable), 'node_modules', 'npm', 'bin', 'npm-cli.js'))
   if (env.APPDATA !== undefined) {
     candidates.push(api.join(env.APPDATA, 'npm', 'node_modules', 'npm', 'bin', 'npm-cli.js'))
   }
   for (const candidate of candidates) {
-    if (exists(candidate)) return { command: nodeExecutable, args: [candidate] }
+    if (exists(candidate)) {
+      return {
+        command: nodeExecutable,
+        args: [candidate],
+      }
+    }
   }
   return { command: 'npm.cmd', args: [] }
 }
@@ -1218,11 +1393,11 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
     }
     signal.addEventListener('abort', onAbort, { once: true })
     promise.then(
-      value => {
+      (value) => {
         signal.removeEventListener('abort', onAbort)
         resolvePromise(value)
       },
-      error => {
+      (error) => {
         signal.removeEventListener('abort', onAbort)
         rejectPromise(error)
       },
@@ -1276,18 +1451,21 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
         timeoutMs: 120_000,
         maxOutputBytes: 64 << 10,
       })
-    } catch (error) {
+    }
+    catch (error) {
       if (isClueError(error) && error.category === 'dependency-missing') {
         throw new ClueError('unsupported', `${command} is not available on this host`)
       }
       throw error
     }
-    if (result.exitCode !== 0) throw new ClueError('failed', failure)
+    if (result.exitCode !== 0)
+      throw new ClueError('failed', failure)
   }
 
   return {
     async download(input): Promise<void> {
-      if (isAborted(input.signal)) throw new ClueError('cancelled', 'the download was cancelled')
+      if (isAborted(input.signal))
+        throw new ClueError('cancelled', 'the download was cancelled')
       const controller = new AbortController()
       let timedOut = false
       const timer = setTimeout(() => {
@@ -1298,9 +1476,12 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
       const onAbort = (): void => controller.abort()
       input.signal?.addEventListener('abort', onAbort, { once: true })
       const failure = (error: unknown): ClueError => {
-        if (isAborted(input.signal)) return new ClueError('cancelled', 'the download was cancelled')
-        if (timedOut) return new ClueError('timeout', 'the download timed out')
-        if (isClueError(error)) return error
+        if (isAborted(input.signal))
+          return new ClueError('cancelled', 'the download was cancelled')
+        if (timedOut)
+          return new ClueError('timeout', 'the download timed out')
+        if (isClueError(error))
+          return error
         return new ClueError('failed', 'the official distribution could not be downloaded')
       }
       try {
@@ -1312,15 +1493,20 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
             redirect: 'follow',
             signal: controller.signal,
           }), controller.signal)
-        } catch (error) {
+        }
+        catch (error) {
           throw failure(error)
         }
         if (response.status < 200 || response.status >= 300) {
           throw new ClueError('failed', `the official distribution download answered HTTP ${response.status}`)
         }
         const headerLength = response.headers.get('content-length')
-        const parsedLength = headerLength === null ? Number.NaN : Number.parseInt(headerLength, 10)
-        const totalBytes = Number.isFinite(parsedLength) && parsedLength >= 0 ? parsedLength : undefined
+        const parsedLength = headerLength === null
+          ? Number.NaN
+          : Number.parseInt(headerLength, 10)
+        const totalBytes = Number.isFinite(parsedLength) && parsedLength >= 0
+          ? parsedLength
+          : undefined
         if (totalBytes !== undefined && totalBytes > downloadMaxBytes) {
           throw new ClueError('failed', 'the official distribution is larger than the download limit')
         }
@@ -1330,16 +1516,19 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
           if (response.body !== undefined && response.body !== null) {
             const reader = response.body.getReader()
             while (true) {
-              let chunk: { done: boolean; value?: Uint8Array }
+              let chunk: { done: boolean, value?: Uint8Array }
               try {
                 chunk = await abortable(reader.read(), controller.signal)
-              } catch (error) {
+              }
+              catch (error) {
                 await reader.cancel().catch(() => undefined)
                 throw failure(error)
               }
-              if (chunk.done) break
+              if (chunk.done)
+                break
               const value = chunk.value
-              if (value === undefined) continue
+              if (value === undefined)
+                continue
               receivedBytes += value.byteLength
               if (receivedBytes > downloadMaxBytes) {
                 await reader.cancel().catch(() => undefined)
@@ -1348,11 +1537,13 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
               await file.write(value)
               input.onProgress?.(receivedBytes, totalBytes)
             }
-          } else if (response.text !== undefined) {
+          }
+          else if (response.text !== undefined) {
             let text: string
             try {
               text = await abortable(response.text(), controller.signal)
-            } catch (error) {
+            }
+            catch (error) {
               throw failure(error)
             }
             const buffer = Buffer.from(text, 'utf8')
@@ -1362,15 +1553,19 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
             await file.write(buffer)
             receivedBytes = buffer.length
             input.onProgress?.(receivedBytes, totalBytes)
-          } else {
+          }
+          else {
             throw new ClueError('failed', 'the official distribution returned no body')
           }
-        } finally {
+        }
+        finally {
           await file.close()
         }
-      } catch (error) {
+      }
+      catch (error) {
         throw failure(error)
-      } finally {
+      }
+      finally {
         clearTimeout(timer)
         input.signal?.removeEventListener('abort', onAbort)
       }
@@ -1380,7 +1575,8 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
       let archiveBytes: Buffer
       try {
         archiveBytes = await readFile(input.archivePath)
-      } catch {
+      }
+      catch {
         throw new ClueError('failed', 'the downloaded archive could not be read')
       }
       validateArchiveEntries(input.archive, archiveBytes)
@@ -1404,13 +1600,22 @@ export function createNodeInstallTransport(options: NodeInstallTransportOptions)
       }
       const launch = npmLaunch({
         platform,
-        ...(options.env === undefined ? {} : { env: options.env }),
-        ...(options.nodeExecutable === undefined ? {} : { nodeExecutable: options.nodeExecutable }),
-        ...(options.npmCliExists === undefined ? {} : { exists: options.npmCliExists }),
+        ...(options.env === undefined
+          ? {}
+          : { env: options.env }),
+        ...(options.nodeExecutable === undefined
+          ? {}
+          : { nodeExecutable: options.nodeExecutable }),
+        ...(options.npmCliExists === undefined
+          ? {}
+          : { exists: options.npmCliExists }),
       })
       await runChecked(
         launch.command,
-        [...launch.args, ...npmInstallArgs(input.packageName, input.packageVersion, input.directory)],
+        [
+          ...launch.args,
+          ...npmInstallArgs(input.packageName, input.packageVersion, input.directory),
+        ],
         input.directory,
         input.signal,
         'the local npm installation failed',

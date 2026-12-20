@@ -1,3 +1,8 @@
+import type { ComponentProps } from 'react'
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * The files panel's search surface and level-cache life-cycle:
  *
@@ -11,13 +16,11 @@
  *   directory.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ComponentProps } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { TreePanel } from '../../src/client/explorer/TreePanel.tsx'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { TreePanel } from '../../src/client/explorer/tree-panel.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the panel's copy is English.
@@ -27,19 +30,31 @@ beforeAll(() => {
 
 interface Listing {
   path: string
-  entries: { name: string; path: string; isDir: boolean }[]
+  entries: { name: string, path: string, isDir: boolean }[]
   truncated: boolean
 }
 
 /** The default host answer: one file at /tmp. */
 function defaultListing(path: string): Listing {
-  return { path, entries: [{ name: 'a.ts', path: '/tmp/a.ts', isDir: false }], truncated: false }
+  return {
+    path,
+    entries: [
+      { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+    ],
+    truncated: false,
+  }
 }
 
 const { fsTrees, fsSearch } = vi.hoisted(() => ({
-  fsTrees: vi.fn(async (_scope: unknown, paths: readonly string[]) => ({ levels: paths.map(path => defaultListing(path)) })),
-  fsSearch: vi.fn(async (): Promise<{ matches: string[]; dirs: string[]; truncated: boolean }> =>
-    ({ matches: ['a.ts'], dirs: [], truncated: false })),
+  fsTrees: vi.fn(async (_scope: unknown, paths: readonly string[]) => ({
+    levels: paths.map(path => defaultListing(path)),
+  })),
+  fsSearch: vi.fn(async (): Promise<{ matches: string[], dirs: string[], truncated: boolean }> =>
+    ({
+      matches: ['a.ts'],
+      dirs: [],
+      truncated: false,
+    })),
 }))
 
 vi.mock('../../src/client/shell/api.ts', () => ({
@@ -87,17 +102,23 @@ function mountPanel(overrides: Partial<ComponentProps<typeof TreePanel>> = {}): 
  * Finding it while parked is itself the "still mounted" probe.
  */
 function treeBody(container: HTMLElement): HTMLElement {
-  const body = [...container.querySelectorAll<HTMLElement>('div[class*="explorerBody"]')]
+  const body = [
+    ...container.querySelectorAll<HTMLElement>('div[class*="explorerBody"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]') !== null)
-  if (body === undefined) throw new Error('tree body not mounted')
+  if (body === undefined)
+    throw new Error('tree body not mounted')
   return body
 }
 
 function resultsBody(container: HTMLElement): HTMLElement {
   const tree = treeBody(container)
-  const body = [...container.querySelectorAll<HTMLElement>('div[class*="explorerBody"]')]
+  const body = [
+    ...container.querySelectorAll<HTMLElement>('div[class*="explorerBody"]'),
+  ]
     .find(el => el !== tree)
-  if (body === undefined) throw new Error('results body not mounted')
+  if (body === undefined)
+    throw new Error('results body not mounted')
   return body
 }
 
@@ -109,7 +130,7 @@ async function search(container: HTMLElement, query: string): Promise<void> {
     setter.call(input, query)
     input.dispatchEvent(new Event('input', { bubbles: true }))
   })
-  await act(async () => { await new Promise<void>(resolve => { window.setTimeout(resolve, 350) }) })
+  await act(async () => { await new Promise<void>((resolve) => { window.setTimeout(resolve, 350) }) })
 }
 
 let harness: Harness
@@ -117,12 +138,18 @@ afterEach(() => {
   harness.unmount()
   document.body.innerHTML = ''
   fsTrees.mockReset()
-  fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({ levels: paths.map(path => defaultListing(path)) }))
+  fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
+    levels: paths.map(path => defaultListing(path)),
+  }))
   fsSearch.mockReset()
-  fsSearch.mockImplementation(async () => ({ matches: ['a.ts'], dirs: [], truncated: false }))
+  fsSearch.mockImplementation(async () => ({
+    matches: ['a.ts'],
+    dirs: [],
+    truncated: false,
+  }))
 })
 
-describe('TreePanel search keeps the tree mounted', () => {
+describe('treePanel search keeps the tree mounted', () => {
   it('parks the tree instead of unmounting it, so clearing the query keeps the level cache', async () => {
     harness = mountPanel()
     await act(async () => {})
@@ -160,12 +187,12 @@ describe('TreePanel search keeps the tree mounted', () => {
   })
 })
 
-describe('TreePanel refresh and truncated levels', () => {
+describe('treePanel refresh and truncated levels', () => {
   it('drops a level response that lands after the cache was wiped', async () => {
     // The FIRST listing never settles until the test resolves it; the refresh
     // click starts the second one, which answers immediately.
     let resolveStale: (result: { levels: Listing[] }) => void = () => {}
-    fsTrees.mockImplementationOnce(async () => await new Promise<{ levels: Listing[] }>(resolve => { resolveStale = resolve }))
+    fsTrees.mockImplementationOnce(async () => await new Promise<{ levels: Listing[] }>((resolve) => { resolveStale = resolve }))
     harness = mountPanel()
     await act(async () => {})
     // The pending level shows nothing yet (its rows are not known).
@@ -183,7 +210,17 @@ describe('TreePanel refresh and truncated levels', () => {
 
     // The stale first answer arrives LAST and must be discarded.
     await act(async () => {
-      resolveStale({ levels: [{ path: '/tmp', entries: [{ name: 'stale.ts', path: '/tmp/stale.ts', isDir: false }], truncated: false }] })
+      resolveStale({
+        levels: [
+          {
+            path: '/tmp',
+            entries: [
+              { name: 'stale.ts', path: '/tmp/stale.ts', isDir: false },
+            ],
+            truncated: false,
+          },
+        ],
+      })
       await Promise.resolve()
       await Promise.resolve()
     })
@@ -193,24 +230,38 @@ describe('TreePanel refresh and truncated levels', () => {
 
   it('surfaces a truncated level instead of hiding it', async () => {
     fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
-      levels: paths.map(path => ({ path, entries: [{ name: 'a.ts', path: '/tmp/a.ts', isDir: false }], truncated: true })),
+      levels: paths.map(path => ({
+        path,
+        entries: [
+          { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+        ],
+        truncated: true,
+      })),
     }))
     harness = mountPanel()
     await act(async () => {})
-    const notice = [...harness.container.querySelectorAll<HTMLElement>('[data-kind="hint"]')]
+    const notice = [
+      ...harness.container.querySelectorAll<HTMLElement>('[data-kind="hint"]'),
+    ]
       .find(el => el.textContent?.includes('too many entries'))
     expect(notice).toBeDefined()
   })
 })
 
-describe('TreePanel directory hits navigate instead of opening', () => {
+describe('treePanel directory hits navigate instead of opening', () => {
   /** The search rows, in list order (the tree's own rows are not buttons here). */
   function resultRows(container: HTMLElement): HTMLButtonElement[] {
-    return [...resultsBody(container).querySelectorAll<HTMLButtonElement>('button[class*="editorSearchResult"]')]
+    return [
+      ...resultsBody(container).querySelectorAll<HTMLButtonElement>('button[class*="editorSearchResult"]'),
+    ]
   }
 
   it('expands a directory hit in the tree and never asks to open it as a file', async () => {
-    fsSearch.mockResolvedValue({ matches: ['src', 'src/a.ts'], dirs: ['src'], truncated: false })
+    fsSearch.mockResolvedValue({
+      matches: ['src', 'src/a.ts'],
+      dirs: ['src'],
+      truncated: false,
+    })
     const onToggle = vi.fn()
     const onOpenFile = vi.fn()
     harness = mountPanel({ onToggle, onOpenFile })
@@ -233,9 +284,17 @@ describe('TreePanel directory hits navigate instead of opening', () => {
   })
 
   it('expands every ancestor of a nested hit, but only collapsed ones', async () => {
-    fsSearch.mockResolvedValue({ matches: ['src/deep', 'src/deep/a.ts'], dirs: ['src/deep'], truncated: false })
+    fsSearch.mockResolvedValue({
+      matches: ['src/deep', 'src/deep/a.ts'],
+      dirs: ['src/deep'],
+      truncated: false,
+    })
     const onToggle = vi.fn()
-    harness = mountPanel({ cwd: '/w/app', expanded: ['/w/app/src'], onToggle })
+    harness = mountPanel({
+      cwd: '/w/app',
+      expanded: ['/w/app/src'],
+      onToggle,
+    })
     await act(async () => {})
     await search(harness.container, 'deep')
 
@@ -248,7 +307,11 @@ describe('TreePanel directory hits navigate instead of opening', () => {
   })
 
   it('still opens a file hit, leaving the expansion state untouched', async () => {
-    fsSearch.mockResolvedValue({ matches: ['src', 'src/a.ts'], dirs: ['src'], truncated: false })
+    fsSearch.mockResolvedValue({
+      matches: ['src', 'src/a.ts'],
+      dirs: ['src'],
+      truncated: false,
+    })
     const onToggle = vi.fn()
     const onOpenFile = vi.fn()
     harness = mountPanel({ onToggle, onOpenFile })
@@ -269,7 +332,11 @@ describe('TreePanel directory hits navigate instead of opening', () => {
   // would otherwise synthesize cwd-length prefixes of the foreign path that
   // match no tree row and persist as junk `expanded` entries.
   it('clears the query for a directory hit outside the cwd without toggling anything', async () => {
-    fsSearch.mockResolvedValue({ matches: ['/elsewhere/records'], dirs: ['/elsewhere/records'], truncated: false })
+    fsSearch.mockResolvedValue({
+      matches: ['/elsewhere/records'],
+      dirs: ['/elsewhere/records'],
+      truncated: false,
+    })
     const onToggle = vi.fn()
     harness = mountPanel({ onToggle })
     await act(async () => {})

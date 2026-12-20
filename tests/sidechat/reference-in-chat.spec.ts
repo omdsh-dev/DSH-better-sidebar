@@ -1,3 +1,4 @@
+import type { Context } from '../../src/shared/context-types.ts'
 /**
  * reference-in-chat spec — the explorer's `@`-reference button (issue #479).
  *
@@ -24,13 +25,12 @@
  * tokens together.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/shared/context-types.ts'
 import { referenceInChat } from '../../src/client/sidechat/reference-in-chat.ts'
 
 /** `FOLDER_REF_RE` — the composer's folder token scan. */
 const HOST_FOLDER_REF_RE = /(^|\s)(@(?:"[^"\n]*\/|[^\s"]+\/))/g
 /** The message bubble's reference tokenizer. */
-const HOST_BUBBLE_REF_RE = /(^|\s)(\/[\w-]+(?=\s|$)|@"[^"\n]+"|@[^\s]+)/gu
+const HOST_BUBBLE_REF_RE = /(^|\s)(\/[\w-]+(?=\s|$)|@"[^"\n]+"|@\S+)/gu
 
 /** The host folder token inside `text`, or undefined when it reads none. */
 function hostFolderToken(text: string): string | undefined {
@@ -42,8 +42,11 @@ function hostFolderToken(text: string): string | undefined {
 function hostBubbleKind(text: string): 'folder' | 'file' | undefined {
   HOST_BUBBLE_REF_RE.lastIndex = 0
   const label = HOST_BUBBLE_REF_RE.exec(text)?.[2]
-  if (label === undefined || !label.startsWith('@')) return undefined
-  return label.replace(/^@"|"$/gu, '').endsWith('/') ? 'folder' : 'file'
+  if (label === undefined || !label.startsWith('@'))
+    return undefined
+  return label.replace(/^@"|"$/gu, '').endsWith('/')
+    ? 'folder'
+    : 'file'
 }
 
 /** One reference the plugin handed to the host as a structured chip. */
@@ -75,7 +78,9 @@ function fakeComposer(initial = ''): {
   let text = initial
   let draftRev = 0
   const input = {
-    state: { getSnapshot: (): { draft: string; draftRev: number; occurrences: [] } => ({ draft: text, draftRev, occurrences: [] }) },
+    state: {
+      getSnapshot: (): { draft: string, draftRev: number, occurrences: [] } => ({ draft: text, draftRev, occurrences: [] }),
+    },
     setDraft: (next: string): void => {
       text = next
       drafts.push(next)
@@ -87,21 +92,45 @@ function fakeComposer(initial = ''): {
       return true
     },
   }
-  const scope = { emit: (): void => undefined }
+  const scope = {
+    emit: (): void => undefined,
+  }
   const workspaces = {
     list: {
-      getSnapshot: (): unknown => ({ phase: 'ready', state: 'idle', items: [{ path: '/w', sessionIds: ['s1'] }] }),
+      getSnapshot: (): unknown => ({
+        phase: 'ready',
+        state: 'idle',
+        items: [
+          {
+            path: '/w',
+            sessionIds: ['s1'],
+          },
+        ],
+      }),
     },
   }
   const ctx = {
-    sessions: { scope: (): unknown => scope },
+    sessions: {
+      scope: (): unknown => scope,
+    },
     get: (name: string): unknown => (
       name === 'conversation'
-        ? { input: { for: (): unknown => input } }
-        : name === 'workspaces' ? workspaces : undefined
+        ? {
+            input: {
+              for: (): unknown => input,
+            },
+          }
+        : name === 'workspaces'
+          ? workspaces
+          : undefined
     ),
   } as unknown as Context
-  return { ctx, drafts, emitted, read: () => text }
+  return {
+    ctx,
+    drafts,
+    emitted,
+    read: () => text,
+  }
 }
 
 describe('referenceInChat folder mentions', () => {
@@ -152,7 +181,7 @@ describe('referenceInChat file mentions (unchanged)', () => {
   it('inserts a file with whitespace as one quoted chip reference', () => {
     const composer = fakeComposer()
     referenceInChat(composer.ctx, 's1', '/w/my notes.md', false)
-    expect(composer.emitted.map((reference) => reference.ref)).toEqual(['@"my notes.md"'])
+    expect(composer.emitted.map(reference => reference.ref)).toEqual(['@"my notes.md"'])
     expect(composer.drafts).toEqual([]) // the chip path, not a plain append
     expect(composer.read()).toBe('@"my notes.md"')
     expect(hostBubbleKind(composer.read())).toBe('file')
@@ -161,7 +190,7 @@ describe('referenceInChat file mentions (unchanged)', () => {
   it('inserts a file without whitespace unchanged', () => {
     const composer = fakeComposer()
     referenceInChat(composer.ctx, 's1', '/w/notes.md', false)
-    expect(composer.emitted.map((reference) => reference.ref)).toEqual(['@notes.md'])
+    expect(composer.emitted.map(reference => reference.ref)).toEqual(['@notes.md'])
     expect(composer.read()).toBe('@notes.md')
   })
 })

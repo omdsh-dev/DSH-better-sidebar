@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree in-flight level rendering: the `{}` marker `loadLevels` stores while
  * a listing request is running must draw the LOADING row, not an empty level.
@@ -14,25 +18,24 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 import { t } from '../../src/client/locales/index.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 interface Listing {
-  entries: Array<{ name: string; path: string; isDir: boolean }>
+  entries: Array<{ name: string, path: string, isDir: boolean }>
 }
 
 /** One gate per requested directory: the test decides when each settles. */
 const gates = vi.hoisted(() => {
-  const pending = new Map<string, { promise: Promise<Listing>; resolve: (listing: Listing) => void; reject: (error: Error) => void }>()
+  const pending = new Map<string, { promise: Promise<Listing>, resolve: (listing: Listing) => void, reject: (error: Error) => void }>()
   const gate = (dir: string): Promise<Listing> => {
     const existing = pending.get(dir)
-    if (existing !== undefined) return existing.promise
+    if (existing !== undefined)
+      return existing.promise
     let resolve!: (listing: Listing) => void
     let reject!: (error: Error) => void
     const promise = new Promise<Listing>((res, rej) => { resolve = res; reject = rej })
@@ -70,14 +73,20 @@ class FakeSocket {
     this.url = url
     FakeSocket.instances.push(this)
   }
+
   send(): void {}
   close(): void { this.readyState = 3 }
   open(): void { this.readyState = FakeSocket.OPEN; this.onopen?.() }
-  frame(payload: unknown): void { this.onmessage?.({ data: JSON.stringify(payload) }) }
+  frame(payload: unknown): void {
+    this.onmessage?.({
+      data: JSON.stringify(payload),
+    })
+  }
 }
 
-const DIR_ENTRY = (name: string): { name: string; path: string; isDir: boolean } =>
-  ({ name, path: `/tmp/${name}`, isDir: true })
+function DIR_ENTRY(name: string): { name: string, path: string, isDir: boolean } {
+  return { name, path: `/tmp/${name}`, isDir: true }
+}
 
 interface Harness {
   container: HTMLDivElement
@@ -114,21 +123,25 @@ function mountTree(expanded: string[]): Harness {
 
 /** Every rendered row (entry rows and the plain loading/error rows). */
 function rows(container: HTMLElement): HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  return [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
 }
 
 /** The row whose name span matches (entry rows carry `.explorerName`). */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
   const row = rows(container).find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
 /** Plain rows render no name span; the loading one shows exactly `t('loading')`. */
-const loadingRows = (container: HTMLElement): HTMLElement[] =>
-  rows(container)
+function loadingRows(container: HTMLElement): HTMLElement[] {
+  return rows(container)
     .filter(row => row.querySelector('[class*="explorerName"]') === null)
     .filter(row => row.textContent === t('loading'))
+}
 
 /** Settle one directory's listing and flush the batch promise chain. */
 async function release(dir: string, listing: Listing): Promise<void> {
@@ -140,8 +153,10 @@ async function release(dir: string, listing: Listing): Promise<void> {
   })
 }
 
-/** Fail one directory's listing (the whole batch rejects — the loadLevels
- * catch turns it into per-level error rows for levels with nothing cached). */
+/**
+ * Fail one directory's listing (the whole batch rejects — the loadLevels
+ * catch turns it into per-level error rows for levels with nothing cached).
+ */
 async function fail(dir: string, message: string): Promise<void> {
   await act(async () => {
     gates.pending.get(dir)!.reject(new Error(message))
@@ -164,7 +179,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('FileTree in-flight level rendering', () => {
+describe('fileTree in-flight level rendering', () => {
   it('keeps the loading row under a freshly expanded folder until its listing lands', async () => {
     harness = mountTree([])
     // Mount batch (root only) in flight: exactly one loading row under the
@@ -176,21 +191,34 @@ describe('FileTree in-flight level rendering', () => {
     // (the root level is cached). While that batch is in flight src keeps ONE
     // loading row nested under its own row. Before the fix this frame rendered
     // ZERO rows under src — the "folder collapsed again" flash.
-    await release('/tmp', { entries: [DIR_ENTRY('src'), { name: 'a.ts', path: '/tmp/a.ts', isDir: false }] })
+    await release('/tmp', {
+      entries: [
+        DIR_ENTRY('src'),
+        { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
+      ],
+    })
     harness.rerender(['/tmp/src'])
     const loading = loadingRows(harness.container)
     expect(loading).toHaveLength(1)
     expect(loading[0]!.parentElement).toBe(rowByName(harness.container, 'src').parentElement)
 
     // The listing lands: rows swap in, no loading row remains.
-    await release('/tmp/src', { entries: [{ name: 'inner.ts', path: '/tmp/src/inner.ts', isDir: false }] })
+    await release('/tmp/src', {
+      entries: [
+        { name: 'inner.ts', path: '/tmp/src/inner.ts', isDir: false },
+      ],
+    })
     expect(loadingRows(harness.container)).toHaveLength(0)
     expect(() => rowByName(harness.container, 'inner.ts')).not.toThrow()
   })
 
   it('renders a truly empty directory as zero rows, not a stuck loading row', async () => {
     harness = mountTree([])
-    await release('/tmp', { entries: [DIR_ENTRY('empty')] })
+    await release('/tmp', {
+      entries: [
+        DIR_ENTRY('empty'),
+      ],
+    })
     harness.rerender(['/tmp/empty'])
     // In flight: the empty folder still shows its loading row.
     expect(loadingRows(harness.container)).toHaveLength(1)
@@ -204,7 +232,11 @@ describe('FileTree in-flight level rendering', () => {
 
   it('shows the error row when the listing request fails', async () => {
     harness = mountTree([])
-    await release('/tmp', { entries: [DIR_ENTRY('boom')] })
+    await release('/tmp', {
+      entries: [
+        DIR_ENTRY('boom'),
+      ],
+    })
     harness.rerender(['/tmp/boom'])
     await fail('/tmp/boom', 'boom')
     expect(loadingRows(harness.container)).toHaveLength(0)

@@ -51,7 +51,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 | **🧭 Clues Hub & Selection** | **🕒 Enhanced Timeline (`@deepseek-ai/dsh-timeline`)** |
 |---|---|
 | <img alt="Clues Hub with multi-source browser and curated collections" src="./docs/screenshots/v034/clues.png" /> | <img alt="Enhanced Timeline task hierarchy and progress view" src="./docs/screenshots/v034/timeline.png" /> |
-| - **Multi-source context hub**: organize **local files, Feishu, and GitHub** into Resources & Collections with persistent floating detail windows.<br/>- **Cross-session `@` mentions & `.cluepack`**: stable tokens usable across sessions and exportable/importable packs.<br/>- **Inline selection menu**: direct LLM **Translate**, **Rewrite** submenu, and **Insert to main / side** without overlapping selected text. | - **In-place upgrade for official Timeline**: keeps all official data, `timeline_*` tools, `TaskDock`, and `/timeline` command (toggleable off anytime).<br/>- **Unified hierarchy & chronicle**: L0 segmented progress & ETA, L1 stages, L2+ serial tree + parallel swimlanes, 2-column chronicle rollups, and `.timeline.json` import/export. |
+| - **Multi-source context hub**: organize **local files, Feishu, and GitHub** into Resources & Collections with persistent floating detail windows.<br/>- **Cross-session `@` mentions & `.cluepack`**: stable tokens usable across sessions and exportable/importable packs.<br/>- **Official quote-pill selection bar**: **Quote / Quote in sidebar / Translate / Edit**, with prompt + quick chips and a diff Reject/Accept flow, never overlapping selected text. | - **In-place upgrade for official Timeline**: keeps all official data, `timeline_*` tools, `TaskDock`, and `/timeline` command (toggleable off anytime).<br/>- **Unified hierarchy & chronicle**: L0 segmented progress & ETA, L1 stages, L2+ serial tree + parallel swimlanes, 2-column chronicle rollups, and `.timeline.json` import/export. |
 
 ### 💬 Side Chat · 🧩 Tasks · 🖥️ Bottom Workbench
 
@@ -81,6 +81,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 </div>
 
 - **🖥️ Bottom Workbench**: self-drawn bottom panel coexisting with the native right sidebar — drag-to-split panes, multiple terminal tabs per session, fullscreen auto-collapse, and automatic mobile drawer fallback (`<768px`).
+- **🪟 macOS-desktop-only "Close Window" button**: a one-click close control at the right end of the session header, beside the bottom-workbench toggle, tucks the window away; rendered only on macOS desktop, absent on Web and on Windows / Linux desktop, which keep their native title bars.
 
 ---
 

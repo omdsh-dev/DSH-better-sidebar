@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react'
+import type { ClueFormatRenderer, ClueFormatRendererProps, ClueSourceDisplayDescriptor } from '../../../../clues/types.ts'
+import type { FeishuClientLabels } from './labels.ts'
 /**
  * Client registration seam for the two built-in Feishu sources.
  *
@@ -21,31 +24,29 @@
  * is safe inside the browser bundle. It does not touch the locale dictionaries;
  * S9 supplies localized labels through the options.
  */
-import { createElement, type ReactNode } from 'react'
-import type { ClueFormatRenderer, ClueFormatRendererProps } from '../../../../clues/types.ts'
+import { createElement } from 'react'
 import {
   FEISHU_FORMATS,
   FEISHU_SOURCE_IDS,
 } from '../../../../clues/sources/feishu/format.ts'
-import type { ClueSourceDisplayDescriptor } from '../../../../clues/types.ts'
-import { FeishuDocsPreview } from './DocsPreview.tsx'
+import { FeishuDocsPreview } from './docs-preview.tsx'
 import { feishuDocsIcon, feishuTasksIcon } from './icons.tsx'
 import {
+
   resolveFeishuLabels,
-  type FeishuClientLabels,
 } from './labels.ts'
-import { FeishuTaskEditor } from './TaskEditor.tsx'
+import { FeishuTaskEditor } from './task-editor.tsx'
 
 /** The registration subset of `ctx.betterSidebar.clues` this module needs. */
 export interface FeishuClientRegistrationFace {
-  registerSourceDisplay(descriptor: ClueSourceDisplayDescriptor): () => void
-  registerFormatRenderer(format: string, renderer: ClueFormatRenderer): () => void
+  registerSourceDisplay: (descriptor: ClueSourceDisplayDescriptor) => () => void
+  registerFormatRenderer: (format: string, renderer: ClueFormatRenderer) => () => void
 }
 
 /** The localized labels, either a snapshot or a live getter. */
-export type FeishuLabelsSource =
-  | Partial<FeishuClientLabels>
-  | (() => Partial<FeishuClientLabels> | undefined)
+export type FeishuLabelsSource
+  = | Partial<FeishuClientLabels>
+    | (() => Partial<FeishuClientLabels> | undefined)
 
 /** Options of {@link registerFeishuSourceClient}. */
 export interface RegisterFeishuSourceClientOptions {
@@ -68,7 +69,8 @@ export interface RegisterFeishuSourceClientOptions {
 
 /** Resolve one labels source at the current moment. */
 function labelsOf(source: FeishuLabelsSource | undefined): FeishuClientLabels {
-  if (typeof source === 'function') return resolveFeishuLabels(source())
+  if (typeof source === 'function')
+    return resolveFeishuLabels(source())
   return resolveFeishuLabels(source)
 }
 
@@ -81,7 +83,9 @@ function docsRenderer(
     createElement(FeishuDocsPreview, {
       ...props,
       labels: getLabels(),
-      ...(formatDateTime === undefined ? {} : { formatDateTime }),
+      ...(formatDateTime === undefined
+        ? {}
+        : { formatDateTime }),
     })
 }
 
@@ -94,7 +98,9 @@ function taskRenderer(
     createElement(FeishuTaskEditor, {
       ...props,
       labels: getLabels(),
-      ...(formatDateTime === undefined ? {} : { formatDateTime }),
+      ...(formatDateTime === undefined
+        ? {}
+        : { formatDateTime }),
     })
 }
 
@@ -104,9 +110,18 @@ function formatRenderersOf(
   formatDateTime: ((value: string) => string) | undefined,
 ): ReadonlyMap<string, ClueFormatRenderer> {
   return new Map([
-    [FEISHU_FORMATS.docsXml, docsRenderer(getLabels, formatDateTime)],
-    [FEISHU_FORMATS.docsMarkdown, docsRenderer(getLabels, formatDateTime)],
-    [FEISHU_FORMATS.taskDocument, taskRenderer(getLabels, formatDateTime)],
+    [
+      FEISHU_FORMATS.docsXml,
+      docsRenderer(getLabels, formatDateTime),
+    ],
+    [
+      FEISHU_FORMATS.docsMarkdown,
+      docsRenderer(getLabels, formatDateTime),
+    ],
+    [
+      FEISHU_FORMATS.taskDocument,
+      taskRenderer(getLabels, formatDateTime),
+    ],
   ])
 }
 
@@ -149,7 +164,8 @@ function disposeAll(disposers: Array<() => void>): void {
     const dispose = disposers.pop()
     try {
       dispose?.()
-    } catch {
+    }
+    catch {
       // Best-effort per registration; a broken disposer must not strand the rest.
     }
   }
@@ -169,7 +185,8 @@ export function registerFeishuSourceClient(
   const getLabels = (): FeishuClientLabels => {
     // A getter is re-resolved on every render, so even without `subscribe` a
     // parent re-render picks the new language. A snapshot stays stable.
-    if (typeof options.labels === 'function') currentLabels = labelsOf(options.labels)
+    if (typeof options.labels === 'function')
+      currentLabels = labelsOf(options.labels)
     return currentLabels
   }
   let displayDisposers: Array<() => void> = []
@@ -181,7 +198,8 @@ export function registerFeishuSourceClient(
     const renderers = formatRenderersOf(getLabels, options.formatDateTime)
     try {
       installFormats(face, renderers, next)
-    } catch (error) {
+    }
+    catch (error) {
       disposeAll(next)
       throw error
     }
@@ -195,7 +213,8 @@ export function registerFeishuSourceClient(
     disposeAll(displayDisposers)
     try {
       installDisplays(face, currentLabels, displayDisposers)
-    } catch (error) {
+    }
+    catch (error) {
       // Remove any partially installed new row before restoring the old copy,
       // otherwise re-registering the same sourceId would be rejected as a
       // duplicate and leave the sidebar with a broken/partial display set.
@@ -203,7 +222,8 @@ export function registerFeishuSourceClient(
       currentLabels = previous
       try {
         installDisplays(face, previous, displayDisposers)
-      } catch {
+      }
+      catch {
         displayDisposers = []
       }
       throw error
@@ -216,7 +236,8 @@ export function registerFeishuSourceClient(
     currentFormats = new Map()
     try {
       installCurrentFormats()
-    } catch (error) {
+    }
+    catch (error) {
       // The previous closures still read the live label getter, so restoring
       // them keeps open windows correct even if the new registration failed.
       const restored: Array<() => void> = []
@@ -224,7 +245,8 @@ export function registerFeishuSourceClient(
         installFormats(face, previous, restored)
         formatDisposers.push(...restored)
         currentFormats = previous
-      } catch {
+      }
+      catch {
         disposeAll(restored)
       }
       throw error
@@ -240,33 +262,39 @@ export function registerFeishuSourceClient(
         unsubscribe = options.subscribe(() => {
           try {
             refreshDisplays()
-          } catch {
+          }
+          catch {
             // A locale refresh failure must not break the whole sidebar; the
             // previous display rows remain registered.
           }
           try {
             refreshFormats()
-          } catch {
+          }
+          catch {
             // Same contract for the renderers; open windows keep the previous
             // (live-label-reading) closures.
           }
         })
-      } catch {
+      }
+      catch {
         unsubscribe = undefined
       }
     }
-  } catch (error) {
+  }
+  catch (error) {
     disposeAll(displayDisposers)
     disposeAll(formatDisposers)
     throw error
   }
   let disposed = false
   return () => {
-    if (disposed) return
+    if (disposed)
+      return
     disposed = true
     try {
       unsubscribe?.()
-    } catch {
+    }
+    catch {
       // Best-effort unsubscribe; disposal below still runs.
     }
     unsubscribe = undefined

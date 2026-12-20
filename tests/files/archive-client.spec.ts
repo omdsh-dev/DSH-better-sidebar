@@ -1,3 +1,6 @@
+import type { SessionScope } from '../../src/client/shell/api.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { archiveBuild, archiveDownloadUrl, archiveStatus } from '../../src/client/shell/api.ts'
 /**
  * The archive client's WIRE payloads.
  *
@@ -17,8 +20,6 @@
  * progress, so there is no `done`/`total` left to carry.
  */
 import '../browser-globals.ts'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { archiveBuild, archiveDownloadUrl, archiveStatus, type SessionScope } from '../../src/client/shell/api.ts'
 
 const scope: SessionScope = { sessionId: 's1', cwd: '/w' }
 
@@ -31,7 +32,10 @@ interface Posted {
 function stubFetch(value: unknown): Posted[] {
   const posted: Posted[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    posted.push({ url, body: JSON.parse(String(init?.body)) as Record<string, unknown> })
+    posted.push({
+      url,
+      body: JSON.parse(String(init?.body)) as Record<string, unknown>,
+    })
     return {
       ok: true,
       status: 200,
@@ -50,7 +54,12 @@ describe('archive client payloads', () => {
     // The exact new shape: a module still answering `done`/`total` fails here.
     const posted = stubFetch({ state: 'ready', bytes: 8 })
     await expect(archiveStatus(scope, 'job-1')).resolves.toEqual({ state: 'ready', bytes: 8 })
-    expect(posted).toEqual([{ url: 'http://localhost/sidebar/api/archive.status', body: { sessionId: 's1', cwd: '/w', id: 'job-1' } }])
+    expect(posted).toEqual([
+      {
+        url: 'http://localhost/sidebar/api/archive.status',
+        body: { sessionId: 's1', cwd: '/w', id: 'job-1' },
+      },
+    ])
   })
 
   it('carries the scope on archive.build, plus the selection and the STEM', async () => {
@@ -59,11 +68,19 @@ describe('archive client payloads', () => {
     // VERBATIM — appending a guessed suffix here would be a lie.
     const posted = stubFetch({ id: 'job-2', name: 'selection.tar.gz', entries: 2 })
     await expect(archiveBuild(scope, ['/w/a.ts', '/w/b.ts'], 'selection'))
-      .resolves.toEqual({ id: 'job-2', name: 'selection.tar.gz', entries: 2 })
-    expect(posted).toEqual([{
-      url: 'http://localhost/sidebar/api/archive.build',
-      body: { sessionId: 's1', cwd: '/w', paths: ['/w/a.ts', '/w/b.ts'], name: 'selection' },
-    }])
+      .resolves
+      .toEqual({ id: 'job-2', name: 'selection.tar.gz', entries: 2 })
+    expect(posted).toEqual([
+      {
+        url: 'http://localhost/sidebar/api/archive.build',
+        body: {
+          sessionId: 's1',
+          cwd: '/w',
+          paths: ['/w/a.ts', '/w/b.ts'],
+          name: 'selection',
+        },
+      },
+    ])
   })
 
   it('puts the session on the download URL (it answers only the session that built it)', () => {

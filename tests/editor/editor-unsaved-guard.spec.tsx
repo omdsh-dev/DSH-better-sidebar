@@ -1,3 +1,10 @@
+import type { Root } from 'react-dom/client'
+import type { BetterSidebarService, FileViewerProps } from '../../src/client/service.ts'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * Unsaved-draft protection: the dirty registry itself plus the close guard it
  * arms. The registry is fed by the editor host's toolbar report; the guard is
@@ -10,23 +17,24 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useEffect } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import { EditorHost } from '../../src/client/editor/EditorHost.tsx'
-import { Sidebar } from '../../src/client/shell/Sidebar.tsx'
-import { createBetterSidebarService, type BetterSidebarService, type FileViewerProps } from '../../src/client/service.ts'
-import { allLeaves, createSidebarStore, toggleBottomPanel, type SidebarStore } from '../../src/client/shell/state.ts'
 import {
-  clearEditorDirty, confirmDiscardDraft, dirtyCount, editorDirtyRevision,
-  isEditorDirty, setEditorDirty, subscribeEditorDirty,
+  clearEditorDirty,
+  confirmDiscardDraft,
+  dirtyCount,
+  editorDirtyRevision,
+  isEditorDirty,
+  setEditorDirty,
+  subscribeEditorDirty,
 } from '../../src/client/editor/editor-dirty.ts'
-import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from '../../src/client/explorer/tree-mutations.ts'
 import { flushDraftBackups, readDraftBackup, registerDraftSource, scheduleDraftBackup } from '../../src/client/editor/editor-draft-backup.ts'
+import { EditorHost } from '../../src/client/editor/editor-host.tsx'
+import { clearRetargetedPath, closePathTabs, consumeRetargetedPath, pathTabKey, retargetPathTabs } from '../../src/client/explorer/tree-mutations.ts'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
-import { createNativeTabRecords } from '../../src/client/native/TabAdapter.tsx'
+import { createNativeTabRecords } from '../../src/client/native/tab-adapter.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { Sidebar } from '../../src/client/shell/sidebar.tsx'
+import { allLeaves, createSidebarStore, toggleBottomPanel } from '../../src/client/shell/state.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -58,7 +66,13 @@ class FakeWebSocket {
 /** A viewer that reports a dirty toolbar and renders nothing else. */
 function DirtyViewer({ onToolbarState }: FileViewerProps) {
   useEffect(() => {
-    onToolbarState?.({ modes: false, mode: 'edit', dirty: true, editable: true, saveState: 'idle' })
+    onToolbarState?.({
+      modes: false,
+      mode: 'edit',
+      dirty: true,
+      editable: true,
+      saveState: 'idle',
+    })
   }, [onToolbarState])
   return createElement('div', null, 'dirty-viewer')
 }
@@ -83,16 +97,25 @@ function mountSidebarWithEditor(): Mounted {
   service.registerTab({
     id: 'editor',
     title: 'Files',
-    dedupeKey: (tab) => tab.path,
+    dedupeKey: tab => tab.path,
     component: ({ ctx, store: tabStore, scope, tab, expanded, revealed, onToggleDir, onReferenceFile }) =>
       createElement(EditorHost, {
-        ctx, store: tabStore, scope, tab,
-        expanded: expanded ?? [], revealed: revealed ?? [],
-        onToggleDir: onToggleDir ?? (() => {}), onReferenceFile: onReferenceFile ?? (() => {}),
+        ctx,
+        store: tabStore,
+        scope,
+        tab,
+        expanded: expanded ?? [],
+        revealed: revealed ?? [],
+        onToggleDir: onToggleDir ?? (() => {}),
+        onReferenceFile: onReferenceFile ?? (() => {}),
       }),
   })
   service.registerFileViewer({
-    id: 'mock-text', exts: ['ts'], priority: 0, fetchStrategy: 'fsRead', component: DirtyViewer,
+    id: 'mock-text',
+    exts: ['ts'],
+    priority: 0,
+    fetchStrategy: 'fsRead',
+    component: DirtyViewer,
   })
   const sessionId = `dirty-${++sessionSeq}`
   store.setSession(sessionId)
@@ -102,21 +125,46 @@ function mountSidebarWithEditor(): Mounted {
   const localeSnapshot = { active: 'en' }
   // The session-list snapshot never carried a current-session field: the shell
   // binds its per-session state to the native surface's mounted seat.
-  const sessionsSnapshot = { byId: { [sessionId]: { cwd: '/tmp' } } }
-  const mounted = { getSnapshot: () => sessionId, subscribe: () => () => {} }
+  const sessionsSnapshot = {
+    byId: {
+      [sessionId]: { cwd: '/tmp' },
+    },
+  }
+  const mounted = {
+    getSnapshot: () => sessionId,
+    subscribe: () => () => {},
+  }
   const ctx = {
-    locale: { subscribe: () => () => {}, getSnapshot: () => localeSnapshot },
-    sessions: { list: { subscribe: () => () => {}, getSnapshot: () => sessionsSnapshot } },
+    locale: {
+      subscribe: () => () => {},
+      getSnapshot: () => localeSnapshot,
+    },
+    sessions: {
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => sessionsSnapshot,
+      },
+    },
     betterSidebar: service,
     get: (name: string) => name === 'betterSidebar'
       ? service
-      : name === 'sidebarRight' ? { mounted } : undefined,
+      : name === 'sidebarRight'
+        ? { mounted }
+        : undefined,
   } as unknown as Context
-  service.openTab({ type: 'editor', title: 'a.ts', path: '/tmp/a.ts', id: 'editor:/tmp/a.ts' })
+  service.openTab({
+    type: 'editor',
+    title: 'a.ts',
+    path: '/tmp/a.ts',
+    id: 'editor:/tmp/a.ts',
+  })
   const root: Root = createRoot(container)
   act(() => { root.render(createElement(Sidebar, { ctx, store })) })
   return {
-    container, store, service, sessionId,
+    container,
+    store,
+    service,
+    sessionId,
     unmount: () => {
       act(() => { root.unmount() })
       container.remove()
@@ -124,12 +172,16 @@ function mountSidebarWithEditor(): Mounted {
   }
 }
 
-/** The a.ts tab's close button (the seeded Files home tab also has one). */
+/**
+ * The a.ts tab's close button (the seeded Files home tab also has one; the
+ *  a.ts tab's tooltip now names its absolute path, so locate it by path).
+ */
 function closeButton(container: HTMLDivElement): HTMLButtonElement {
-  const tabNode = Array.from(container.querySelectorAll('[title="a.ts"]'))
+  const tabNode = Array.from(container.querySelectorAll('[title="/tmp/a.ts"]'))
     .find(node => node.querySelector('button') !== null)
   const button = tabNode?.querySelector('button[aria-label="Close"], button[aria-label="关闭"]')
-  if (button === undefined || button === null) throw new Error('close button not found')
+  if (button === undefined || button === null)
+    throw new Error('close button not found')
   return button as HTMLButtonElement
 }
 
@@ -139,7 +191,8 @@ function click(button: HTMLElement): void {
 
 function openTabIds(store: SidebarStore): string[] {
   const state = store.getSnapshot().state
-  if (state === undefined) return []
+  if (state === undefined)
+    return []
   // The plugin's tabs live in its own bottom workbench (the main column
   // belongs to DSH's native right sidebar).
   return allLeaves(state.bottomSplits).flatMap(leaf => leaf.tabs).map(tab => tab.id)
@@ -273,7 +326,8 @@ describe('sidebar unload guard', () => {
       act(() => { window.dispatchEvent(event) })
       expect(readDraftBackup(mounted.sessionId, '/tmp/a.ts', 'hello')).toBe('pending draft')
       expect(event.defaultPrevented, 'a dirty draft still arms the browser prompt').toBe(true)
-    } finally {
+    }
+    finally {
       release()
       mounted.unmount()
     }
@@ -286,10 +340,25 @@ describe('tree close-on-delete', () => {
     vi.stubGlobal('confirm', confirmSpy)
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Files', dedupeKey: (tab) => tab.path, component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      dedupeKey: tab => tab.path,
+      component: () => null,
+    })
     store.setSession('tree-close')
-    const ctx = { betterSidebar: service, get: (name: string) => name === 'betterSidebar' ? service : undefined } as unknown as Context
-    service.openTab({ type: 'editor', title: 'a.ts', path: '/tmp/a.ts', id: 'editor:/tmp/a.ts' })
+    const ctx = {
+      betterSidebar: service,
+      get: (name: string) => name === 'betterSidebar'
+        ? service
+        : undefined,
+    } as unknown as Context
+    service.openTab({
+      type: 'editor',
+      title: 'a.ts',
+      path: '/tmp/a.ts',
+      id: 'editor:/tmp/a.ts',
+    })
     setEditorDirty('editor:/tmp/a.ts', true, 'tree-close', '/tmp/a.ts')
 
     closePathTabs(ctx, store, '/tmp/a.ts', 'discard?')
@@ -319,31 +388,64 @@ describe('tree rename/delete reconciliation', () => {
   } {
     const close = vi.fn()
     const controller = {
-      openTab: () => {}, openResource: () => {}, close, focus: () => {},
-      mounted: { getSnapshot: () => 'native-scope', subscribe: () => () => {} },
-      openTabIn: () => {}, openResourceIn: () => {}, closeIn: () => {},
+      openTab: () => {},
+      openResource: () => {},
+      close,
+      focus: () => {},
+      mounted: {
+        getSnapshot: () => 'native-scope',
+        subscribe: () => () => {},
+      },
+      openTabIn: () => {},
+      openResourceIn: () => {},
+      closeIn: () => {},
     }
     const records = createNativeTabRecords()
     const surfaceCtx = {
-      get: (name: string) => (name === 'sidebarRight' ? controller : undefined),
-      sessions: { list: { subscribe: () => () => {}, getSnapshot: () => ({}) } },
+      get: (name: string) => (name === 'sidebarRight'
+        ? controller
+        : undefined),
+      sessions: {
+        list: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({}),
+        },
+      },
     }
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Files', dedupeKey: (tab) => tab.path, component: () => null })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      dedupeKey: tab => tab.path,
+      component: () => null,
+    })
     service.setSurface(createNativeSurface(surfaceCtx as never, records))
     store.setSession('native-scope')
-    const context = { betterSidebar: service, get: (name: string) => name === 'betterSidebar' ? service : undefined } as unknown as Context
-    return { store, service, records, close, context }
+    const context = {
+      betterSidebar: service,
+      get: (name: string) => name === 'betterSidebar'
+        ? service
+        : undefined,
+    } as unknown as Context
+    return {
+      store,
+      service,
+      records,
+      close,
+      context,
+    }
   }
 
-  /** One editor record bound to a file, as a native open would mint it. The
-   *  title defaults to the file name, i.e. what an open derives on its own. */
+  /**
+   * One editor record bound to a file, as a native open would mint it. The
+   *  title defaults to the file name, i.e. what an open derives on its own.
+   */
   const openNativeFile = (
     records: ReturnType<typeof createNativeTabRecords>,
     id: string,
     path: string,
-    seat: { sessionId?: string; cwd?: string; title?: string } = {},
+    seat: { sessionId?: string, cwd?: string, title?: string } = {},
   ): void => {
     const sessionId = seat.sessionId ?? 'native-scope'
     records.ensure({
@@ -352,7 +454,9 @@ describe('tree rename/delete reconciliation', () => {
       kind: 'editor',
       title: seat.title ?? path.slice(path.lastIndexOf('/') + 1),
       params: { path },
-      scope: seat.cwd === undefined ? { sessionId } : { sessionId, cwd: seat.cwd },
+      scope: seat.cwd === undefined
+        ? { sessionId }
+        : { sessionId, cwd: seat.cwd },
     })
   }
 
@@ -396,7 +500,12 @@ describe('tree rename/delete reconciliation', () => {
     const { store, service, records, context } = mountNativeSession()
     openNativeFile(records, 'tab1', '/ws/a.ts')
     openNativeFile(records, 'tab2', '/ws/a.ts', { title: 'Plan draft' })
-    service.openTab({ type: 'editor', title: 'Plan draft', path: '/ws/a.ts', target: 'bottom' })
+    service.openTab({
+      type: 'editor',
+      title: 'Plan draft',
+      path: '/ws/a.ts',
+      target: 'bottom',
+    })
 
     retargetPathTabs(context, store, '/ws/a.ts', '/ws/b.ts')
 
@@ -405,7 +514,8 @@ describe('tree rename/delete reconciliation', () => {
     // …authored: the path moves, the label stays.
     expect(records.get('native-scope', 'tab2')?.tab).toMatchObject({ path: '/ws/b.ts', title: 'Plan draft' })
     const bottom = allLeaves(store.getSnapshot().state!.bottomSplits)
-      .flatMap(leaf => leaf.tabs).find(tab => tab.path !== undefined)
+      .flatMap(leaf => leaf.tabs)
+      .find(tab => tab.path !== undefined)
     expect(bottom).toMatchObject({ path: '/ws/b.ts', title: 'Plan draft' })
   })
 
@@ -455,13 +565,16 @@ describe('tree rename/delete reconciliation', () => {
     try {
       await act(async () => { await Promise.resolve() })
       const readsBefore = fsRead.mock.calls.length
-      const tabOf = (): { id: string; path?: string } => allLeaves(mounted.store.getSnapshot().state!.bottomSplits)
-        .flatMap(leaf => leaf.tabs).find(candidate => candidate.path !== undefined)!
+      const tabOf = (): { id: string, path?: string } => allLeaves(mounted.store.getSnapshot().state!.bottomSplits)
+        .flatMap(leaf => leaf.tabs)
+        .find(candidate => candidate.path !== undefined)!
       const id = tabOf().id
       expect(isEditorDirty(id)).toBe(true)
 
       const context = {
-        get: (name: string) => name === 'betterSidebar' ? mounted.service : undefined,
+        get: (name: string) => name === 'betterSidebar'
+          ? mounted.service
+          : undefined,
       } as unknown as Context
       act(() => { retargetPathTabs(context, mounted.store, '/tmp/a.ts', '/tmp/b.ts') })
       await act(async () => { await Promise.resolve() })
@@ -472,7 +585,8 @@ describe('tree rename/delete reconciliation', () => {
       // same bytes and drop the draft, which lives only in the editor.
       expect(fsRead.mock.calls.length).toBe(readsBefore)
       expect(isEditorDirty(id)).toBe(true)
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -483,7 +597,12 @@ describe('tree rename/delete reconciliation', () => {
     // …and one in the bottom workbench (`target: 'bottom'` is the one open that
     // stays in the plugin's own layout), which the old code DID walk but only
     // for an exact path match.
-    service.openTab({ type: 'editor', title: 'c.ts', path: '/ws/dir/c.ts', target: 'bottom' })
+    service.openTab({
+      type: 'editor',
+      title: 'c.ts',
+      path: '/ws/dir/c.ts',
+      target: 'bottom',
+    })
     const before = records.get('native-scope', 'tab2')?.tab.path
 
     retargetPathTabs(context, store, '/ws/dir', '/ws/renamed')
@@ -491,7 +610,8 @@ describe('tree rename/delete reconciliation', () => {
     expect(before).toBe('/ws/dir/deep/a.ts')
     expect(records.get('native-scope', 'tab2')?.tab.path).toBe('/ws/renamed/deep/a.ts')
     const bottom = allLeaves(store.getSnapshot().state!.bottomSplits)
-      .flatMap(leaf => leaf.tabs).find(tab => tab.path !== undefined)
+      .flatMap(leaf => leaf.tabs)
+      .find(tab => tab.path !== undefined)
     expect(bottom?.path).toBe('/ws/renamed/c.ts')
   })
 
@@ -530,10 +650,13 @@ describe('tree rename/delete reconciliation', () => {
   /** The file paths one session's bottom workbench has open (tree order). */
   const bottomPaths = (store: SidebarStore, sessionId: string): string[] => {
     const state = store.getSessionStates().get(sessionId)
-    if (state === undefined) return []
+    if (state === undefined)
+      return []
     return allLeaves(state.bottomSplits)
       .flatMap(leaf => leaf.tabs)
-      .flatMap(tab => (tab.path === undefined ? [] : [tab.path]))
+      .flatMap(tab => (tab.path === undefined
+        ? []
+        : [tab.path]))
   }
 
   it('retargets a BACKGROUND session\'s bottom-workbench page (every cached session is walked)', () => {
@@ -545,7 +668,12 @@ describe('tree rename/delete reconciliation', () => {
     // conversation over.
     const { store, service, context } = mountNativeSession()
     service.openTab(
-      { type: 'editor', title: 'a.ts', path: '/ws/a.ts', target: 'bottom' },
+      {
+        type: 'editor',
+        title: 'a.ts',
+        path: '/ws/a.ts',
+        target: 'bottom',
+      },
       { sessionId: 'other-scope' },
     )
     expect(bottomPaths(store, 'other-scope')).toEqual(['/ws/a.ts'])
@@ -566,11 +694,17 @@ describe('tree rename/delete reconciliation', () => {
     vi.stubGlobal('confirm', confirmSpy)
     const { store, service, context } = mountNativeSession()
     service.openTab(
-      { type: 'editor', title: 'a.ts', path: '/ws/a.ts', target: 'bottom' },
+      {
+        type: 'editor',
+        title: 'a.ts',
+        path: '/ws/a.ts',
+        target: 'bottom',
+      },
       { sessionId: 'other-scope' },
     )
     const row = allLeaves(store.getSessionStates().get('other-scope')!.bottomSplits)
-      .flatMap(leaf => leaf.tabs).find(tab => tab.path === '/ws/a.ts')!
+      .flatMap(leaf => leaf.tabs)
+      .find(tab => tab.path === '/ws/a.ts')!
     // The editor behind that page registered its draft in ITS session, so the
     // question has to be asked there — read against the active session the
     // record would not be found and the tab would close unprompted.
@@ -584,20 +718,45 @@ describe('tree rename/delete reconciliation', () => {
   })
 })
 
-describe('EditorHost dirty registration', () => {
+describe('editorHost dirty registration', () => {
   it('registers the open tab and clears it when the host unmounts', async () => {
     const store = createSidebarStore()
     const service = createBetterSidebarService(store)
-    service.registerTab({ id: 'editor', title: 'Files', dedupeKey: (tab) => tab.path, component: () => null })
-    service.registerFileViewer({ id: 'mock-text', exts: ['ts'], fetchStrategy: 'fsRead', component: DirtyViewer })
+    service.registerTab({
+      id: 'editor',
+      title: 'Files',
+      dedupeKey: tab => tab.path,
+      component: () => null,
+    })
+    service.registerFileViewer({
+      id: 'mock-text',
+      exts: ['ts'],
+      fetchStrategy: 'fsRead',
+      component: DirtyViewer,
+    })
     store.setSession('editor-host-dirty')
-    const ctx = { betterSidebar: service, get: (name: string) => name === 'betterSidebar' ? service : undefined } as unknown as Context
-    service.openTab({ type: 'editor', title: 'a.ts', path: '/tmp/a.ts', id: 'editor:/tmp/a.ts' })
-    const tab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs)
-      .find(candidate => candidate.path === '/tmp/a.ts')!
+    const ctx = {
+      betterSidebar: service,
+      get: (name: string) => name === 'betterSidebar'
+        ? service
+        : undefined,
+    } as unknown as Context
+    service.openTab({
+      type: 'editor',
+      title: 'a.ts',
+      path: '/tmp/a.ts',
+      id: 'editor:/tmp/a.ts',
+    })
+    const tab = allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(candidate => candidate.path === '/tmp/a.ts')!
     const mounted = renderRoot(createElement(EditorHost, {
-      ctx, store, scope: { sessionId: 'editor-host-dirty' }, tab,
-      expanded: [], revealed: [], onToggleDir: () => {}, onReferenceFile: () => {},
+      ctx,
+      store,
+      scope: { sessionId: 'editor-host-dirty' },
+      tab,
+      expanded: [],
+      revealed: [],
+      onToggleDir: () => {},
+      onReferenceFile: () => {},
     }))
     await act(async () => { await Promise.resolve() })
     expect(isEditorDirty(tab.id, 'editor-host-dirty')).toBe(true)
@@ -628,7 +787,8 @@ describe('close guard', () => {
       click(closeButton(mounted.container))
       expect(confirmSpy).toHaveBeenCalledTimes(2)
       expect(openTabIds(mounted.store)).not.toContain('editor:/tmp/a.ts')
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })
@@ -643,7 +803,8 @@ describe('close guard', () => {
       click(closeButton(mounted.container))
       expect(confirmSpy).not.toHaveBeenCalled()
       expect(openTabIds(mounted.store)).not.toContain('editor:/tmp/a.ts')
-    } finally {
+    }
+    finally {
       mounted.unmount()
     }
   })

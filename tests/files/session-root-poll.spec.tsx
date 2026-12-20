@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 /**
  * The shared session-root store's OWNERSHIP contract.
  *
@@ -21,18 +24,21 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, type ReactNode } from 'react'
-import { act } from 'react-dom/test-utils'
 
-const { sessionCwd } = vi.hoisted(() => ({ sessionCwd: vi.fn() }))
+import { useSessionRoot } from '../../src/client/shell/use-session-root.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
+
+const { sessionCwd } = vi.hoisted(() => ({
+  sessionCwd: vi.fn(),
+}))
 
 vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
-  return { ...actual, api: { ...actual.api, sessionCwd } }
+  return {
+    ...actual,
+    api: { ...actual.api, sessionCwd },
+  }
 })
-
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { useSessionRoot } from '../../src/client/shell/use-session-root.ts'
 
 setupReactAct()
 
@@ -45,7 +51,11 @@ type Ctx = Parameters<typeof useSessionRoot>[0]
  */
 function fakeContext(): Ctx {
   const listeners = new Set<() => void>()
-  const snapshot = { byId: { shared: { cwd: '/summary/shared' } } as Record<string, { cwd: string }> }
+  const snapshot = {
+    byId: {
+      shared: { cwd: '/summary/shared' },
+    } as Record<string, { cwd: string }>,
+  }
   return {
     sessions: {
       list: {
@@ -60,7 +70,7 @@ function fakeContext(): Ctx {
 }
 
 /** Renders the resolved root, so the parked-keeps-its-answer case is visible. */
-function Probe(props: { ctx: Ctx; sessionId: string; visible?: boolean }): ReactNode {
+function Probe(props: { ctx: Ctx, sessionId: string, visible?: boolean }): ReactNode {
   const cwd = useSessionRoot(props.ctx, props.sessionId, { visible: props.visible })
   return createElement('span', null, cwd ?? '')
 }
@@ -125,7 +135,8 @@ describe('the shared session root store', () => {
       await flush()
       expect(sessionCwd).toHaveBeenCalledTimes(3)
       expect(mounted.container.textContent).toBe('/work/shared/work/shared/work/shared')
-    } finally {
+    }
+    finally {
       spy.mockRestore()
     }
   })
@@ -194,7 +205,9 @@ describe('the shared session root store', () => {
     const both = (withA: boolean): ReactNode => createElement(
       'div',
       null,
-      withA ? createElement(Probe, { ctx, sessionId: 'iso-a' }) : null,
+      withA
+        ? createElement(Probe, { ctx, sessionId: 'iso-a' })
+        : null,
       createElement(Probe, { ctx, sessionId: 'iso-b' }),
     )
     mounted = renderRoot(both(true))

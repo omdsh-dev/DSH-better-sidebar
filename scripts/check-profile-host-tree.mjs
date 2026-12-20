@@ -41,12 +41,13 @@ import { join, resolve, sep } from 'node:path'
 const PLUGIN = 'dsh-better-sidebar'
 const SUBAGENT = '@deepseek-ai/dsh-subagent'
 const ATTACHMENT = '@deepseek-ai/dsh-attachment'
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Z.-]+)?$/i
 
 function realOrUndefined(path) {
   try {
     return realpathSync(path)
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -63,9 +64,11 @@ function manifestOf(dir) {
 function shadowOf(anchor, name, profileDir) {
   const prefix = profileDir + sep
   for (const searchPath of createRequire(anchor).resolve.paths(name) ?? []) {
-    if (!searchPath.startsWith(prefix)) continue
+    if (!searchPath.startsWith(prefix))
+      continue
     const dir = join(searchPath, name)
-    if (existsSync(join(dir, 'package.json'))) return dir
+    if (existsSync(join(dir, 'package.json')))
+      return dir
   }
   return undefined
 }
@@ -73,20 +76,32 @@ function shadowOf(anchor, name, profileDir) {
 /** The broken pairing, or undefined when the profile cannot break this import. */
 function tornPair(profileDir) {
   const profile = realOrUndefined(profileDir)
-  if (profile === undefined) return undefined
+  if (profile === undefined)
+    return undefined
   const pluginDir = realOrUndefined(join(profile, 'node_modules', PLUGIN))
   // A `link:` install resolves outside the profile tree and is not intercepted
   // as a profile-layer importer, so the shadow rule does not apply to it.
-  if (pluginDir === undefined || !pluginDir.startsWith(profile + sep)) return undefined
+  if (pluginDir === undefined || !pluginDir.startsWith(profile + sep))
+    return undefined
   const subagentDir = shadowOf(join(pluginDir, 'package.json'), SUBAGENT, profile)
-  if (subagentDir === undefined) return undefined
+  if (subagentDir === undefined)
+    return undefined
   const expected = manifestOf(subagentDir).peerDependencies?.[ATTACHMENT]
-  if (typeof expected !== 'string' || !EXACT_VERSION.test(expected)) return undefined
+  if (typeof expected !== 'string' || !EXACT_VERSION.test(expected))
+    return undefined
   const attachmentDir = shadowOf(join(subagentDir, 'package.json'), ATTACHMENT, profile)
-  if (attachmentDir === undefined) return undefined
+  if (attachmentDir === undefined)
+    return undefined
   const subagent = manifestOf(subagentDir).version
   const attachment = manifestOf(attachmentDir).version
-  return attachment === expected ? undefined : { profile, subagent, expected, attachment }
+  return attachment === expected
+    ? undefined
+    : {
+        profile,
+        subagent,
+        expected,
+        attachment,
+      }
 }
 
 const profileArg = process.argv[2]

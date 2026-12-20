@@ -1,7 +1,8 @@
+import type { ClueComment, ClueCommentAnchor, ClueDiscussionPage, ClueErrorCategory, CluePerson, JsonObject, JsonValue } from './types.ts'
 /** One discussion schema shared by sources, HTTP, snapshots and cluepack import/export. */
 import { CLUE_ERROR_CATEGORIES, ClueError } from './error.ts'
 import { normalizeClueResourceInfo } from './resource-info.ts'
-import type { ClueComment, ClueCommentAnchor, ClueDiscussionPage, ClueErrorCategory, CluePerson, JsonObject, JsonValue } from './types.ts'
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -24,9 +25,24 @@ const DISCUSSION_ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2
 /** Days in one proleptic Gregorian month. */
 function daysInMonth(year: number, month: number): number {
   if (month === 2) {
-    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28
+    return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+      ? 29
+      : 28
   }
-  return [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]!
+  return [
+    31,
+    28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1]!
 }
 
 /**
@@ -38,7 +54,8 @@ function daysInMonth(year: number, month: number): number {
  */
 function isDiscussionIsoTimestamp(value: string): boolean {
   const match = DISCUSSION_ISO_TIMESTAMP.exec(value)
-  if (match === null || Number.isNaN(Date.parse(value))) return false
+  if (match === null || Number.isNaN(Date.parse(value)))
+    return false
   const year = Number(match[1])
   const month = Number(match[2])
   const day = Number(match[3])
@@ -46,12 +63,15 @@ function isDiscussionIsoTimestamp(value: string): boolean {
   const minute = Number(match[5])
   const second = Number(match[6])
   const zone = match[7]!
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return false
-  if (hour > 23 || minute > 59 || second > 59) return false
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month))
+    return false
+  if (hour > 23 || minute > 59 || second > 59)
+    return false
   if (zone !== 'Z') {
     const zoneHour = Number(zone.slice(1, 3))
     const zoneMinute = Number(zone.slice(4, 6))
-    if (zoneHour > 14 || zoneMinute > 59 || (zoneHour === 14 && zoneMinute !== 0)) return false
+    if (zoneHour > 14 || zoneMinute > 59 || (zoneHour === 14 && zoneMinute !== 0))
+      return false
   }
   return true
 }
@@ -83,30 +103,36 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     throw new ClueError('invalid-request', `the ${source} is not a valid clue discussion page: ${detail}`)
   }
   const recordOf = (raw: unknown, what: string): Record<string, unknown> => {
-    if (!isRecord(raw)) fail(`${what} must be a JSON object`)
+    if (!isRecord(raw))
+      fail(`${what} must be a JSON object`)
     return raw as Record<string, unknown>
   }
   const optionalString = (raw: Record<string, unknown>, key: string, what: string): string | undefined => {
     const field = raw[key]
-    if (field === undefined) return undefined
-    if (typeof field !== 'string') fail(`${what}.${key} must be a string`)
+    if (field === undefined)
+      return undefined
+    if (typeof field !== 'string')
+      fail(`${what}.${key} must be a string`)
     return field as string
   }
   const requiredString = (raw: Record<string, unknown>, key: string, what: string): string => {
     const field = raw[key]
-    if (typeof field !== 'string') fail(`${what}.${key} must be a string`)
+    if (typeof field !== 'string')
+      fail(`${what}.${key} must be a string`)
     return field as string
   }
   const requiredNonBlankString = (raw: Record<string, unknown>, key: string, what: string): string => {
     const field = requiredString(raw, key, what)
     // Preserve the caller's exact spelling (opaque ids/cursors may contain
     // meaningful spaces) but never accept a value that is only whitespace.
-    if (field.trim() === '') fail(`${what}.${key} must not be blank`)
+    if (field.trim() === '')
+      fail(`${what}.${key} must not be blank`)
     return field
   }
   const optionalCount = (raw: Record<string, unknown>, key: string, what: string): number | undefined => {
     const field = raw[key]
-    if (field === undefined) return undefined
+    if (field === undefined)
+      return undefined
     if (typeof field !== 'number' || !Number.isSafeInteger(field) || field < 0) {
       fail(`${what}.${key} must be a non-negative safe integer`)
     }
@@ -114,8 +140,10 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
   }
   const optionalBoolean = (raw: Record<string, unknown>, key: string, what: string): boolean | undefined => {
     const field = raw[key]
-    if (field === undefined) return undefined
-    if (typeof field !== 'boolean') fail(`${what}.${key} must be a boolean`)
+    if (field === undefined)
+      return undefined
+    if (typeof field !== 'boolean')
+      fail(`${what}.${key} must be a boolean`)
     return field as boolean
   }
   /**
@@ -136,14 +164,18 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     if (depth > MAX_DISCUSSION_JSON_DEPTH) {
       fail(`${what} is nested too deeply (limit ${MAX_DISCUSSION_JSON_DEPTH})`)
     }
-    if (raw === null || typeof raw === 'string' || typeof raw === 'boolean') return raw
+    if (raw === null || typeof raw === 'string' || typeof raw === 'boolean')
+      return raw
     if (typeof raw === 'number') {
-      if (!Number.isFinite(raw)) fail(`${what} must be a finite JSON number`)
+      if (!Number.isFinite(raw))
+        fail(`${what} must be a finite JSON number`)
       return raw
     }
-    if (typeof raw !== 'object' || raw === null) fail(`${what} must be a JSON value`)
+    if (typeof raw !== 'object' || raw === null)
+      fail(`${what} must be a JSON value`)
     const objectValue = raw as object
-    if (seen.has(objectValue)) fail(`${what} must not contain cycles`)
+    if (seen.has(objectValue))
+      fail(`${what} must not contain cycles`)
     seen.add(objectValue)
     if (Array.isArray(objectValue)) {
       const clone = objectValue.map((item, index) => jsonClone(item, `${what}[${index}]`, depth + 1, seen))
@@ -174,11 +206,21 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     const url = optionalString(record, 'url', what)
     const avatarUrl = optionalString(record, 'avatarUrl', what)
     return {
-      ...(id === undefined ? {} : { id }),
-      ...(name === undefined ? {} : { name }),
-      ...(handle === undefined ? {} : { handle }),
-      ...(url === undefined ? {} : { url }),
-      ...(avatarUrl === undefined ? {} : { avatarUrl }),
+      ...(id === undefined
+        ? {}
+        : { id }),
+      ...(name === undefined
+        ? {}
+        : { name }),
+      ...(handle === undefined
+        ? {}
+        : { handle }),
+      ...(url === undefined
+        ? {}
+        : { url }),
+      ...(avatarUrl === undefined
+        ? {}
+        : { avatarUrl }),
     }
   }
   const anchorOf = (raw: unknown, what: string): ClueCommentAnchor => {
@@ -196,12 +238,18 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     }
     return {
       kind: kind as ClueCommentAnchor['kind'],
-      ...(quote === undefined ? {} : { quote }),
-      ...(revision === undefined ? {} : { revision }),
-      ...(locator === undefined ? {} : { locator }),
+      ...(quote === undefined
+        ? {}
+        : { quote }),
+      ...(revision === undefined
+        ? {}
+        : { revision }),
+      ...(locator === undefined
+        ? {}
+        : { locator }),
     }
   }
-  const errorOf = (raw: unknown, what: string): { category: ClueErrorCategory; message: string } => {
+  const errorOf = (raw: unknown, what: string): { category: ClueErrorCategory, message: string } => {
     const record = recordOf(raw, what)
     const category = record.category
     if (typeof category !== 'string' || !CLUE_ERROR_CATEGORY_SET.has(category)) {
@@ -223,13 +271,19 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     }
     const rawBody = record.body
     let body: string
-    if (typeof rawBody === 'string') body = rawBody
-    else if (rawBody === undefined && kind === 'review') body = ''
+    if (typeof rawBody === 'string') {
+      body = rawBody
+    }
+    else if (rawBody === undefined && kind === 'review') {
+      body = ''
+    }
     else {
       fail(`${what}.body must be a string`)
       body = ''
     }
-    const author = record.author === undefined ? undefined : personOf(record.author, `${what}.author`)
+    const author = record.author === undefined
+      ? undefined
+      : personOf(record.author, `${what}.author`)
     const createdAt = optionalString(record, 'createdAt', what)
     const updatedAt = optionalString(record, 'updatedAt', what)
     const url = optionalString(record, 'url', what)
@@ -240,22 +294,44 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     const nextRepliesCursor = record.nextRepliesCursor === undefined
       ? undefined
       : requiredNonBlankString(record, 'nextRepliesCursor', what)
-    const anchor = record.anchor === undefined ? undefined : anchorOf(record.anchor, `${what}.anchor`)
+    const anchor = record.anchor === undefined
+      ? undefined
+      : anchorOf(record.anchor, `${what}.anchor`)
     return {
       id,
       kind: kind as ClueComment['kind'],
       format: format as ClueComment['format'],
       body,
-      ...(author === undefined ? {} : { author }),
-      ...(createdAt === undefined ? {} : { createdAt }),
-      ...(updatedAt === undefined ? {} : { updatedAt }),
-      ...(url === undefined ? {} : { url }),
-      ...(replyToId === undefined ? {} : { replyToId }),
-      ...(resolved === undefined ? {} : { resolved }),
-      ...(reviewState === undefined ? {} : { reviewState }),
-      ...(replyCount === undefined ? {} : { replyCount }),
-      ...(nextRepliesCursor === undefined ? {} : { nextRepliesCursor }),
-      ...(anchor === undefined ? {} : { anchor }),
+      ...(author === undefined
+        ? {}
+        : { author }),
+      ...(createdAt === undefined
+        ? {}
+        : { createdAt }),
+      ...(updatedAt === undefined
+        ? {}
+        : { updatedAt }),
+      ...(url === undefined
+        ? {}
+        : { url }),
+      ...(replyToId === undefined
+        ? {}
+        : { replyToId }),
+      ...(resolved === undefined
+        ? {}
+        : { resolved }),
+      ...(reviewState === undefined
+        ? {}
+        : { reviewState }),
+      ...(replyCount === undefined
+        ? {}
+        : { replyCount }),
+      ...(nextRepliesCursor === undefined
+        ? {}
+        : { nextRepliesCursor }),
+      ...(anchor === undefined
+        ? {}
+        : { anchor }),
     }
   }
 
@@ -271,15 +347,18 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     fail(`items must contain at most ${MAX_DISCUSSION_PAGE_ITEMS} comments`)
   }
   const fetchedAt = requiredNonBlankString(page, 'fetchedAt', 'discussion')
-  if (!isDiscussionIsoTimestamp(fetchedAt)) fail('fetchedAt must be a strict ISO-8601 timestamp')
+  if (!isDiscussionIsoTimestamp(fetchedAt))
+    fail('fetchedAt must be a strict ISO-8601 timestamp')
   const complete: boolean = typeof page.complete === 'boolean'
     ? page.complete
     : fail('complete must be a boolean')
-  if (page.coverage !== 'document') fail('coverage must be "document"')
+  if (page.coverage !== 'document')
+    fail('coverage must be "document"')
   const seenCommentIds = new Set<string>()
   const items = itemsValue.map((item: unknown, index: number) => {
     const comment = commentOf(item, `items[${index}]`)
-    if (seenCommentIds.has(comment.id)) fail('items must not contain duplicate comment ids')
+    if (seenCommentIds.has(comment.id))
+      fail('items must not contain duplicate comment ids')
     seenCommentIds.add(comment.id)
     return comment
   })
@@ -287,13 +366,18 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     ? undefined
     : requiredNonBlankString(page, 'nextCursor', 'discussion')
   const total = optionalCount(page, 'total', 'discussion')
-  const error = page.error === undefined ? undefined : errorOf(page.error, 'error')
+  const error = page.error === undefined
+    ? undefined
+    : errorOf(page.error, 'error')
   // A page may claim completeness only when no operation remains: no later
   // comment page, no reply page and no error/unavailable state.
   if (complete) {
-    if (status !== 'ok') fail('complete cannot be true for an unavailable or not-captured discussion')
-    if (error !== undefined) fail('complete cannot be true when the discussion carries an error')
-    if (nextCursor !== undefined) fail('complete cannot be true when a comment page remains')
+    if (status !== 'ok')
+      fail('complete cannot be true for an unavailable or not-captured discussion')
+    if (error !== undefined)
+      fail('complete cannot be true when the discussion carries an error')
+    if (nextCursor !== undefined)
+      fail('complete cannot be true when a comment page remains')
     if (items.some(comment => comment.nextRepliesCursor !== undefined)) {
       fail('complete cannot be true when a reply page remains')
     }
@@ -302,36 +386,55 @@ export function parseClueDiscussion(value: unknown, source = 'discussion'): Clue
     status: status as ClueDiscussionPage['status'],
     items,
     fetchedAt,
-    ...(nextCursor === undefined ? {} : { nextCursor }),
-    ...(total === undefined ? {} : { total }),
+    ...(nextCursor === undefined
+      ? {}
+      : { nextCursor }),
+    ...(total === undefined
+      ? {}
+      : { total }),
     complete,
     coverage: 'document',
-    ...(error === undefined ? {} : { error }),
+    ...(error === undefined
+      ? {}
+      : { error }),
   }
 }
 
-
 /** Live source pages are smaller than complete captured discussions. */
 export function normalizeClueComment(value: unknown): ClueComment {
-  const item = parseClueDiscussion({ status: 'ok', items: [value], fetchedAt: '1970-01-01T00:00:00.000Z', complete: false, coverage: 'document' }).items[0]!
+  const item = parseClueDiscussion({
+    status: 'ok',
+    items: [value],
+    fetchedAt: '1970-01-01T00:00:00.000Z',
+    complete: false,
+    coverage: 'document',
+  }).items[0]!
   const fail = (): never => { throw new ClueError('invalid-request', 'the source comment exceeds its limit or has an unsafe display field') }
-  if (item.id.length > 2048 || new TextEncoder().encode(item.body).byteLength > (1 << 20)) fail()
+  if (item.id.length > 2048 || new TextEncoder().encode(item.body).byteLength > (1 << 20))
+    fail()
   const checked = { ...item }
-  if (item.author !== undefined) Object.assign(checked, { author: normalizeClueResourceInfo({ author: item.author }).author })
+  if (item.author !== undefined)
+    Object.assign(checked, { author: normalizeClueResourceInfo({ author: item.author }).author })
   for (const key of ['createdAt', 'updatedAt'] as const) {
     const timestamp = item[key]
     if (timestamp !== undefined) {
-      if (!isDiscussionIsoTimestamp(timestamp)) fail()
-      Object.assign(checked, { [key]: new Date(timestamp).toISOString() })
+      if (!isDiscussionIsoTimestamp(timestamp))
+        fail()
+      Object.assign(checked, {
+        [key]: new Date(timestamp).toISOString(),
+      })
     }
   }
   if (item.url !== undefined) {
     let url: URL
-    try { url = new URL(item.url) } catch { return fail() }
-    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username !== '' || url.password !== '') fail()
+    try { url = new URL(item.url) }
+    catch { return fail() }
+    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username !== '' || url.password !== '')
+      fail()
     Object.assign(checked, { url: url.href })
   }
-  if (item.anchor !== undefined && JSON.stringify(item.anchor).length > 16_384) fail()
+  if (item.anchor !== undefined && JSON.stringify(item.anchor).length > 16_384)
+    fail()
   return checked
 }
 export function normalizeClueDiscussion(value: unknown): ClueDiscussionPage {

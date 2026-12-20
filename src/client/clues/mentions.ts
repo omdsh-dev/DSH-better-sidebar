@@ -1,3 +1,8 @@
+import type { ComponentType, ReactNode } from 'react'
+import type { Clue, ClueAsset, ClueDisplayIcon, ClueErrorCategory, ClueListResult, ClueReadResult, CluesLibraryResult, ClueSourceDisplayDescriptor, CluesPacksResult, CluesPinsResult, CluesSourcesCatalogResult, Locator } from '../../clues/types.ts'
+import type { Context } from '../../shared/context-types.ts'
+import type { CluesClientApi } from './api.ts'
+import type { BetterSidebarCluesClientFace } from './registry.ts'
 /**
  * S5 composer integration: the two `@` trigger sources (client half).
  *
@@ -31,35 +36,22 @@
  * This module is node-free; host packages are restated structurally because
  * `@deepseek-ai/dsh-client-ui-input-trigger` is not a peer of this package.
  */
-import { Fragment, createElement } from 'react'
-import type { ComponentType, ReactNode } from 'react'
-import {
-  CLUE_CODEC_SOURCE,
-  PACK_CODEC_SOURCE,
-  CLUE_ERROR_CATEGORIES,
-  ClueError,
-  type Clue,
-  type ClueAsset,
-  type ClueDisplayIcon,
-  type ClueErrorCategory,
-  type ClueListResult,
-  type ClueReadResult,
-  type CluesLibraryResult,
-  type CluesPacksResult,
-  type CluesPinsResult,
-  type CluesSourcesCatalogResult,
-  type ClueSourceDisplayDescriptor,
-  type Locator,
-} from '../../clues/types.ts'
-import type { CluesClientApi } from './api.ts'
-import type { BetterSidebarCluesClientFace } from './registry.ts'
-import type { Context } from '../../shared/context-types.ts'
+import { createElement, Fragment } from 'react'
 import {
   clueTokenOrUndefined,
   escapeClueTitle,
   isValidClueReferenceId,
   serializeClueToken,
 } from '../../clues/context/tokens.ts'
+import {
+
+  CLUE_CODEC_SOURCE,
+  CLUE_ERROR_CATEGORIES,
+
+  ClueError,
+
+  PACK_CODEC_SOURCE,
+} from '../../clues/types.ts'
 
 // ── Structural mirror of the host input-trigger contract ───────────────────
 //
@@ -79,11 +71,11 @@ export interface ClueReferenceInsert {
 }
 
 /** A pick settling outcome (subset of the host `PickOutcome`). */
-export type CluePickOutcome =
-  | { readonly insert: ClueReferenceInsert }
-  | { readonly text: string; readonly continue?: boolean }
-  | 'handled'
-  | undefined
+export type CluePickOutcome
+  = | { readonly insert: ClueReferenceInsert }
+    | { readonly text: string, readonly continue?: boolean }
+    | 'handled'
+    | undefined
 
 /** The host pick-time detect span (`TokenSpan`), mirrored structurally. */
 export interface ClueReferenceSpan {
@@ -134,8 +126,8 @@ export interface ClueInputPick {
 
 /** The reference codec contract (clipboard + model serialization). */
 export interface ClueReferenceCodec {
-  clipboardText(ref: string): string
-  serialize(ref: string, signal: AbortSignal): Promise<string>
+  clipboardText: (ref: string) => string
+  serialize: (ref: string, signal: AbortSignal) => Promise<string>
 }
 
 /** One registered trigger source. */
@@ -144,36 +136,38 @@ export interface ClueInputTriggerSource {
   readonly name: string
   readonly order?: number
   readonly showGroupTitle?: boolean
-  candidates(session: ClueSessionContext, request: ClueCandidateRequest): Promise<readonly ClueInputCandidate[]>
-  onPick(pick: ClueInputPick): CluePickOutcome
-  openReference?(session: ClueSessionContext, reference: { readonly ref: string; readonly appearance?: ClueReferenceAppearance }): boolean
+  candidates: (session: ClueSessionContext, request: ClueCandidateRequest) => Promise<readonly ClueInputCandidate[]>
+  onPick: (pick: ClueInputPick) => CluePickOutcome
+  openReference?: (session: ClueSessionContext, reference: { readonly ref: string, readonly appearance?: ClueReferenceAppearance }) => boolean
   readonly codec?: ClueReferenceCodec
-  warm?(session: ClueSessionContext): void
+  warm?: (session: ClueSessionContext) => void
 }
 
 /** The `ctx.inputTriggers` service slice. */
 interface InputTriggerServiceLike {
-  registerSource(source: ClueInputTriggerSource): () => void
+  registerSource: (source: ClueInputTriggerSource) => () => void
 }
 
 /** The injected-context slice `ctx.inject` hands back. */
 interface InjectedTriggerContext {
-  get?(name: string): unknown
+  get?: (name: string) => unknown
   inputTriggers?: InputTriggerServiceLike
 }
 
 /** The host-owned Fiber `ctx.inject` returns (structural subset). */
 interface InjectedTriggerFiber {
   /** Cordis unloads the injected child scope through this method. */
-  dispose?(): Promise<void> | void
+  dispose?: () => Promise<void> | void
 }
 
 /** Release the injected child scope; a failed unload never blocks cleanup. */
 function disposeInjectedFiber(fiber: InjectedTriggerFiber | undefined): void {
   try {
     const unloaded = fiber?.dispose?.()
-    if (unloaded !== undefined) void unloaded.catch(() => {})
-  } catch {
+    if (unloaded !== undefined)
+      void unloaded.catch(() => {})
+  }
+  catch {
     // The plugin is unloading either way; the parent scope still unwinds.
   }
 }
@@ -185,7 +179,7 @@ interface MentionsContext {
    * Cordis `ctx.inject` returns a Fiber (also PromiseLike), NOT a callable
    * disposer. Disposing the Fiber releases the injected child scope.
    */
-  inject?(deps: readonly string[], callback: (injected: unknown) => (() => void) | void): InjectedTriggerFiber
+  inject?: (deps: readonly string[], callback: (injected: unknown) => (() => void) | void) => InjectedTriggerFiber
   logger?: { warn?: (message: string) => void }
 }
 
@@ -194,10 +188,10 @@ interface MentionsContext {
 /** The clue face slice the trigger sources consume. */
 export interface ClueMentionsFace {
   readonly api: CluesClientApi
-  getSourceDisplays(): readonly ClueSourceDisplayDescriptor[]
-  isSourceEnabled(sourceId: string): boolean
-  isSourceMentionEnabled(sourceId: string): boolean
-  isPacksMentionEnabled(): boolean
+  getSourceDisplays: () => readonly ClueSourceDisplayDescriptor[]
+  isSourceEnabled: (sourceId: string) => boolean
+  isSourceMentionEnabled: (sourceId: string) => boolean
+  isPacksMentionEnabled: () => boolean
 }
 
 /**
@@ -259,30 +253,34 @@ export interface ClueMentionsCopy {
 }
 
 /** Why a content-mode reference cannot be encoded or parsed. */
-export type ClueContentReferenceErrorReason =
-  | 'malformed'
-  | 'unknown-kind'
-  | 'unserializable-id'
-  | 'missing-workspace'
-  | 'invalid-session'
-  | 'empty-workspace'
-  | 'empty-session'
-  | 'kind-mismatch'
+export type ClueContentReferenceErrorReason
+  = | 'malformed'
+    | 'unknown-kind'
+    | 'unserializable-id'
+    | 'missing-workspace'
+    | 'invalid-session'
+    | 'empty-workspace'
+    | 'empty-session'
+    | 'kind-mismatch'
 
 /** The English defaults (S9 replaces the user-visible ones with `t()` calls). */
 const DEFAULT_COPY: ClueMentionsCopy = {
   includeContentSuffix: ' (include content)',
   clueReferenceDescription: (source, type) => `${source} · ${type}`,
   clueContentDescription: (source, type) => `At send: current content from ${source} · ${type}`,
-  packContentDescription: count => `At send: current content of ${count} member${count === 1 ? '' : 's'}`,
+  packContentDescription: count => `At send: current content of ${count} member${count === 1
+    ? ''
+    : 's'}`,
   clueInsertFailed: 'That clue could not be inserted; the draft was left unchanged.',
   packInsertFailed: 'That clue pack could not be inserted; the draft was left unchanged.',
   clueInsertStale: 'The draft changed before the clue was ready; the draft was left unchanged. Type @ again to insert it.',
   contentFailure: (what, _category, detail) =>
-    `${what} could not be read${detail === '' ? '' : `: ${detail}`}; no content was sent and the draft was kept`,
+    `${what} could not be read${detail === ''
+      ? ''
+      : `: ${detail}`}; no content was sent and the draft was kept`,
   contentLimit: (size, max) =>
     `the included content is ${size} characters, over the ${max}-character limit; nothing was sent and the draft was kept`,
-  contentReferenceError: reason => {
+  contentReferenceError: (reason) => {
     switch (reason) {
       case 'malformed':
         return 'the content reference is malformed; the draft was kept'
@@ -314,7 +312,9 @@ const DEFAULT_COPY: ClueMentionsCopy = {
 
 /** Resolve one localized string that may be a getter. */
 function textOf(value: LocalizedText | undefined): string {
-  return typeof value === 'function' ? value() : value ?? ''
+  return typeof value === 'function'
+    ? value()
+    : value ?? ''
 }
 
 /** Options of {@link createClueInputTriggers}. */
@@ -383,7 +383,7 @@ export interface CreateClueInputTriggersOptions {
 /** The created sources plus their disposer. */
 export interface CreatedClueInputTriggers {
   readonly sources: readonly ClueInputTriggerSource[]
-  dispose(): void
+  dispose: () => void
 }
 
 /** Defaults. */
@@ -402,19 +402,22 @@ const CONTENT_REF_PREFIX = 'dsh-clue-content:v1:'
 
 /** Clamp the caller's row budget. */
 function limitOf(value: number | undefined): number {
-  if (value === undefined || !Number.isFinite(value)) return DEFAULT_LIMIT
+  if (value === undefined || !Number.isFinite(value))
+    return DEFAULT_LIMIT
   return Math.max(1, Math.min(MAX_LIMIT, Math.floor(value)))
 }
 
 /** Clamp a positive bound. */
 function positiveOf(value: number | undefined, fallback: number): number {
-  if (value === undefined || !Number.isFinite(value)) return fallback
+  if (value === undefined || !Number.isFinite(value))
+    return fallback
   return Math.max(1, Math.floor(value))
 }
 
 /** Clamp the search debounce; 0 disables it and `undefined` keeps the default. */
 function debounceOf(value: number | undefined): number {
-  if (value === undefined || !Number.isFinite(value)) return DEFAULT_SEARCH_DEBOUNCE_MS
+  if (value === undefined || !Number.isFinite(value))
+    return DEFAULT_SEARCH_DEBOUNCE_MS
   return Math.max(0, Math.floor(value))
 }
 
@@ -430,7 +433,8 @@ async function mapWithLimit<T, R>(
     while (true) {
       const index = cursor
       cursor += 1
-      if (index >= items.length) return
+      if (index >= items.length)
+        return
       results[index] = await worker(items[index]!, index)
     }
   }
@@ -450,13 +454,17 @@ function throwIfAborted(signal: AbortSignal): void {
 
 /** Escape one untrusted metadata value for display (never a token). */
 function displayText(value: unknown, fallback = 'unknown'): string {
-  return typeof value === 'string' ? escapeClueTitle(value) || fallback : fallback
+  return typeof value === 'string'
+    ? escapeClueTitle(value) || fallback
+    : fallback
 }
 
 /** Stable JSON for a locator-shaped value (key order is not identity). */
 function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'undefined'
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  if (value === null || typeof value !== 'object')
+    return JSON.stringify(value) ?? 'undefined'
+  if (Array.isArray(value))
+    return `[${value.map(canonicalJson).join(',')}]`
   const record = value as Record<string, unknown>
   return `{${Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`
 }
@@ -468,7 +476,8 @@ function storedLocatorKey(sourceId: string, locator: unknown): string {
 
 /** Map one clue error (or unknown failure) to a stable category. */
 function categoryOf(error: unknown): ClueErrorCategory {
-  if (error instanceof ClueError) return error.category
+  if (error instanceof ClueError)
+    return error.category
   const code = (error as { readonly code?: unknown } | null)?.code
   if (typeof code === 'string' && (CLUE_ERROR_CATEGORIES as readonly string[]).includes(code)) {
     return code as ClueErrorCategory
@@ -478,9 +487,14 @@ function categoryOf(error: unknown): ClueErrorCategory {
 
 /** A safe message for a content failure (never raw transport output). */
 function messageOf(error: unknown): string {
-  if (error instanceof ClueError) return error.message
+  if (error instanceof ClueError)
+    return error.message
   const code = (error as { readonly code?: unknown } | null)?.code
-  if (typeof code === 'string') return error instanceof Error ? error.message : 'the source read failed'
+  if (typeof code === 'string') {
+    return error instanceof Error
+      ? error.message
+      : 'the source read failed'
+  }
   return 'the source read failed'
 }
 
@@ -519,17 +533,19 @@ interface ContentReference {
  * silently emitting a non-token.
  */
 function parseContentReference(ref: string, copy: ClueMentionsCopy): ContentReference | undefined {
-  if (!ref.startsWith(CONTENT_REF_PREFIX)) return undefined
+  if (!ref.startsWith(CONTENT_REF_PREFIX))
+    return undefined
   let raw: unknown
   try {
     raw = JSON.parse(ref.slice(CONTENT_REF_PREFIX.length))
-  } catch {
+  }
+  catch {
     throw new ClueError('invalid-request', copy.contentReferenceError('malformed'))
   }
   if (raw === null || typeof raw !== 'object') {
     throw new ClueError('invalid-request', copy.contentReferenceError('malformed'))
   }
-  const record = raw as { kind?: unknown; id?: unknown; workspaceId?: unknown; sessionId?: unknown }
+  const record = raw as { kind?: unknown, id?: unknown, workspaceId?: unknown, sessionId?: unknown }
   if (record.kind !== 'clue' && record.kind !== 'pack') {
     throw new ClueError('invalid-request', copy.contentReferenceError('unknown-kind'))
   }
@@ -546,14 +562,17 @@ function parseContentReference(ref: string, copy: ClueMentionsCopy): ContentRefe
     kind: record.kind,
     id: record.id,
     workspaceId: record.workspaceId,
-    ...(record.sessionId === undefined ? {} : { sessionId: record.sessionId }),
+    ...(record.sessionId === undefined
+      ? {}
+      : { sessionId: record.sessionId }),
   }
 }
 
 /** The stable token named by one ref, refusing a corrupt id loudly. */
 function tokenOfReference(kind: 'clue' | 'pack', ref: string, copy: ClueMentionsCopy): string {
   const content = parseContentReference(ref, copy)
-  if (content === undefined) return serializeClueToken(kind, ref)
+  if (content === undefined)
+    return serializeClueToken(kind, ref)
   if (content.kind !== kind) {
     throw new ClueError('invalid-request', copy.contentReferenceError('kind-mismatch'))
   }
@@ -565,10 +584,12 @@ function tokenOfReference(kind: 'clue' | 'pack', ref: string, copy: ClueMentions
  * travels with the read so a session-scoped MCP/CLI source keeps its
  * approval/route context (S2 §MCP); it is never an access grant.
  */
-function contentReadInput(reference: ContentReference, clueId: string): { clueId: string; sessionId?: string } {
+function contentReadInput(reference: ContentReference, clueId: string): { clueId: string, sessionId?: string } {
   return {
     clueId,
-    ...(reference.sessionId === undefined ? {} : { sessionId: reference.sessionId }),
+    ...(reference.sessionId === undefined
+      ? {}
+      : { sessionId: reference.sessionId }),
   }
 }
 
@@ -593,10 +614,12 @@ function isLocator(value: unknown): value is Locator {
 
 /** Parse one candidate payload produced by this module. */
 function parseCandidateValue(value: string | undefined): ParsedCandidateValue | undefined {
-  if (value === undefined) return undefined
+  if (value === undefined)
+    return undefined
   try {
     const raw = JSON.parse(value) as unknown
-    if (raw === null || typeof raw !== 'object') return undefined
+    if (raw === null || typeof raw !== 'object')
+      return undefined
     const record = raw as {
       kind?: unknown
       id?: unknown
@@ -607,12 +630,19 @@ function parseCandidateValue(value: string | undefined): ParsedCandidateValue | 
       title?: unknown
       workspaceId?: unknown
     }
-    if (record.kind !== 'clue' && record.kind !== 'pack') return undefined
+    if (record.kind !== 'clue' && record.kind !== 'pack')
+      return undefined
     const appearance = record.appearance === 'file' || record.appearance === 'folder'
       ? record.appearance
       : undefined
     if (typeof record.id === 'string' && record.id !== '') {
-      return { kind: record.kind, id: record.id, ...(appearance === undefined ? {} : { appearance }) }
+      return {
+        kind: record.kind,
+        id: record.id,
+        ...(appearance === undefined
+          ? {}
+          : { appearance }),
+      }
     }
     if (
       record.kind === 'clue'
@@ -629,23 +659,29 @@ function parseCandidateValue(value: string | undefined): ParsedCandidateValue | 
         locator: record.locator,
         title: record.title,
         workspaceId: record.workspaceId,
-        ...(appearance === undefined ? {} : { appearance }),
+        ...(appearance === undefined
+          ? {}
+          : { appearance }),
       }
     }
     return undefined
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
 
 /** The appearance a clue's content type maps to (host-supported values only). */
 function appearanceOf(typeId: string): 'file' | 'folder' {
-  return typeId.endsWith('.directory') ? 'folder' : 'file'
+  return typeId.endsWith('.directory')
+    ? 'folder'
+    : 'file'
 }
 
 /** Wrap a client display icon (node or size-aware factory) as a candidate icon component. */
 function wrapDisplayIcon(icon: ClueDisplayIcon | undefined, fallback: 'file' | 'folder'): ClueInputCandidate['icon'] {
-  if (icon === undefined) return fallback
+  if (icon === undefined)
+    return fallback
   if (typeof icon === 'function') {
     const factory = icon
     // The host menu passes its own `size` (14px in the installed menu); the
@@ -704,7 +740,8 @@ function clueCandidate(
   workspaceId: string,
 ): ClueInputCandidate | undefined {
   const title = clueTitleOf(entry)
-  if (title === '') return undefined
+  if (title === '')
+    return undefined
   const appearance = appearanceOf(entry.typeId)
   const icon = wrapDisplayIcon(displayById.get(entry.sourceId)?.icon, appearance)
   if (isStoredRow(entry)) {
@@ -735,10 +772,11 @@ function clueCandidate(
 
 /** Build the composer candidate row for one stable pack. */
 function packCandidate(
-  pack: { readonly id: string; readonly name: string },
+  pack: { readonly id: string, readonly name: string },
 ): ClueInputCandidate | undefined {
   const name = escapeClueTitle(pack.name)
-  if (name === '') return undefined
+  if (name === '')
+    return undefined
   return {
     name,
     label: name,
@@ -763,7 +801,8 @@ interface ContentProjection {
 function jsonText(value: unknown): string {
   try {
     return JSON.stringify(value, null, 2)
-  } catch {
+  }
+  catch {
     return String(value)
   }
 }
@@ -772,8 +811,12 @@ function jsonText(value: unknown): string {
 function assetsText(assets: readonly ClueAsset[]): string {
   return assets.map(asset => [
     displayText(asset.kind, 'unknown asset'),
-    asset.mime === undefined ? '' : displayText(asset.mime, 'unknown type'),
-    asset.size === undefined ? '' : `${asset.size} bytes`,
+    asset.mime === undefined
+      ? ''
+      : displayText(asset.mime, 'unknown type'),
+    asset.size === undefined
+      ? ''
+      : `${asset.size} bytes`,
   ].filter(part => part !== '').join(' ')).join(', ')
 }
 
@@ -786,9 +829,11 @@ function bodyOf(result: ClueReadResult): string {
     if (hasAssets) {
       parts.push(`[assets are not inlined: ${assetsText(result.assets!)}; open the reference to use the host resource entry]`)
     }
-  } else if (hasAssets) {
+  }
+  else if (hasAssets) {
     parts.push(`[no text projection; ${result.assets!.length} asset(s) are not inlined: ${assetsText(result.assets!)}. Open the reference to use the host resource entry.]`)
-  } else {
+  }
+  else {
     parts.push(jsonText(result.data))
   }
   if (result.discussion !== undefined) {
@@ -802,18 +847,23 @@ function bodyOf(result: ClueReadResult): string {
 /** One model-facing clue content header. */
 function clueContentHeader(
   token: string,
-  clue: { readonly title: string; readonly sourceId: string; readonly typeId: string },
+  clue: { readonly title: string, readonly sourceId: string, readonly typeId: string },
   result: ClueReadResult,
 ): string {
   const title = escapeClueTitle(clue.title)
   // Source-owned freshness/format are metadata on a model-facing line: escape
   // them like every other third-party value, never interpolate raw.
-  return `${token} ${result.freshness === 'snapshot' ? 'snapshot content' : 'live content'}${title === '' ? '' : ` ${JSON.stringify(title)}`} — source ${displayText(clue.sourceId)} · ${displayText(clue.typeId)}; fetched ${displayText(result.fetchedAt)} (freshness: ${displayText(result.freshness ?? 'live', 'live')}, format: ${displayText(result.format)})`
+  return `${token} ${result.freshness === 'snapshot'
+    ? 'snapshot content'
+    : 'live content'}${title === ''
+    ? ''
+    : ` ${JSON.stringify(title)}`} — source ${displayText(clue.sourceId)} · ${displayText(clue.typeId)}; fetched ${displayText(result.fetchedAt)} (freshness: ${displayText(result.freshness ?? 'live', 'live')}, format: ${displayText(result.format)})`
 }
 
 /** Refuse a partial page instead of silently truncating included content. */
 function refusePartial(token: string, result: ClueReadResult, copy: ClueMentionsCopy): void {
-  if (result.limited !== true) return
+  if (result.limited !== true)
+    return
   throw new ClueError('invalid-request', copy.partialRead(token, result.nextOffset ?? 'unknown'))
 }
 
@@ -830,17 +880,21 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
   const searchDebounceMs = debounceOf(options.searchDebounceMs)
   /** Pending debounce windows; `dispose()` cancels every one of them. */
   const debounces = new Set<AbortController>()
-  const copy: ClueMentionsCopy = { ...DEFAULT_COPY, ...options.copy }
+  const copy: ClueMentionsCopy = {
+    ...DEFAULT_COPY,
+    ...options.copy,
+  }
   const includeContentMaxChars = positiveOf(options.includeContentMaxChars, DEFAULT_INCLUDE_CONTENT_MAX_CHARS)
   const includeContentMaxMembers = positiveOf(options.includeContentMaxMembers, DEFAULT_INCLUDE_CONTENT_MAX_MEMBERS)
   /** Single-entry bounded catalogue cache (ids are persisted elsewhere). */
-  let catalogue: { readonly at: number; readonly value: CluesSourcesCatalogResult } | undefined
+  let catalogue: { readonly at: number, readonly value: CluesSourcesCatalogResult } | undefined
   let disposed = false
 
   const report = (error: unknown, sourceId?: string): void => {
     try {
       options.onError?.(error, sourceId)
-    } catch {
+    }
+    catch {
       // An observer must never break the composer.
     }
   }
@@ -848,7 +902,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
   const notify = (message: string): void => {
     try {
       options.onNotice?.(message)
-    } catch {
+    }
+    catch {
       // An observer must never break the composer.
     }
   }
@@ -864,20 +919,23 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
    * @returns whether the caller should issue the search round.
    */
   const debounceSearch = (signal: AbortSignal): Promise<boolean> => {
-    if (searchDebounceMs <= 0) return Promise.resolve(!disposed && !signal.aborted)
-    return new Promise<boolean>(resolve => {
+    if (searchDebounceMs <= 0)
+      return Promise.resolve(!disposed && !signal.aborted)
+    return new Promise<boolean>((resolve) => {
       if (disposed || signal.aborted) {
         resolve(false)
         return
       }
       const controller = new AbortController()
       debounces.add(controller)
-      let timer: ReturnType<typeof setTimeout> | undefined = undefined
+      let timer: ReturnType<typeof setTimeout> | undefined
       let settled = false
       const finish = (proceed: boolean): void => {
-        if (settled) return
+        if (settled)
+          return
         settled = true
-        if (timer !== undefined) clearTimeout(timer)
+        if (timer !== undefined)
+          clearTimeout(timer)
         signal.removeEventListener('abort', onAbort)
         controller.signal.removeEventListener('abort', onDispose)
         debounces.delete(controller)
@@ -885,7 +943,7 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
       }
       const onAbort = (): void => finish(false)
       const onDispose = (): void => finish(false)
-      timer = setTimeout(() => finish(true), searchDebounceMs)
+      timer = setTimeout(finish, searchDebounceMs, true)
       signal.addEventListener('abort', onAbort, { once: true })
       controller.signal.addEventListener('abort', onDispose, { once: true })
     })
@@ -894,22 +952,32 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
   const workspaceOf = async (session: ClueSessionContext, signal: AbortSignal): Promise<string | undefined> => {
     try {
       const value = await options.resolveWorkspaceId(session)
-      if (signal.aborted) return undefined
-      return typeof value === 'string' && value !== '' ? value : undefined
-    } catch (error) {
+      if (signal.aborted)
+        return undefined
+      return typeof value === 'string' && value !== ''
+        ? value
+        : undefined
+    }
+    catch (error) {
       report(error)
       return undefined
     }
   }
 
   const catalogueOf = async (signal: AbortSignal): Promise<CluesSourcesCatalogResult | undefined> => {
-    if (catalogue !== undefined && Date.now() - catalogue.at <= catalogueTtlMs) return catalogue.value
+    if (catalogue !== undefined && Date.now() - catalogue.at <= catalogueTtlMs)
+      return catalogue.value
     try {
       const value = await face.api.sources(signal)
-      catalogue = { at: Date.now(), value }
+      catalogue = {
+        at: Date.now(),
+        value,
+      }
       return value
-    } catch (error) {
-      if (!signal.aborted) report(error)
+    }
+    catch (error) {
+      if (!signal.aborted)
+        report(error)
       return undefined
     }
   }
@@ -927,11 +995,21 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
         face.api.pinsList(workspaceId),
         face.api.clues(workspaceId),
       ])
-      if (signal.aborted) return { pins: { pins: [], revision: 0 }, library: { clues: [], revision: 0 } }
+      if (signal.aborted) {
+        return {
+          pins: { pins: [], revision: 0 },
+          library: { clues: [], revision: 0 },
+        }
+      }
       return { pins, library }
-    } catch (error) {
-      if (!signal.aborted) report(error)
-      return { pins: { pins: [], revision: 0 }, library: { clues: [], revision: 0 } }
+    }
+    catch (error) {
+      if (!signal.aborted)
+        report(error)
+      return {
+        pins: { pins: [], revision: 0 },
+        library: { clues: [], revision: 0 },
+      }
     }
   }
 
@@ -941,7 +1019,9 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     title: clue.title,
     sourceId: clue.sourceId,
     typeId: clue.typeId,
-    ...(clue.unresolved === undefined ? {} : { unresolved: true }),
+    ...(clue.unresolved === undefined
+      ? {}
+      : { unresolved: true }),
   })
 
   /** Whether both the source switch and its @ switch show the source's rows. */
@@ -954,11 +1034,14 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     const rows: ClueRow[] = []
     for (const pin of local.pins.pins) {
       const clue = byId.get(pin.clueId)
-      if (clue === undefined) continue
-      if (query !== '' && !clue.title.toLowerCase().includes(query)) continue
+      if (clue === undefined)
+        continue
+      if (query !== '' && !clue.title.toLowerCase().includes(query))
+        continue
       // A per-source @ switch also hides that source's pinned rows; the
       // switch is presentation only, so explicit reads stay available.
-      if (!mentionableOf(clue.sourceId)) continue
+      if (!mentionableOf(clue.sourceId))
+        continue
       rows.push(rowOf(clue))
     }
     return rows
@@ -979,7 +1062,7 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
       .map(rowOf)
 
   /** The workspace library indexed by stable id and by source identity + locator. */
-  const libraryIndexOf = (local: LocalLibrary): { byId: Map<string, Clue>; byLocator: Map<string, Clue> } => {
+  const libraryIndexOf = (local: LocalLibrary): { byId: Map<string, Clue>, byLocator: Map<string, Clue> } => {
     const byId = new Map<string, Clue>()
     const byLocator = new Map<string, Clue>()
     for (const clue of local.library.clues) {
@@ -1000,10 +1083,12 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     const merged: ClueEntry[] = []
     for (const entry of entries) {
       const key = entryKeyOf(entry)
-      if (seen.has(key)) continue
+      if (seen.has(key))
+        continue
       seen.add(key)
       merged.push(entry)
-      if (merged.length >= limit) break
+      if (merged.length >= limit)
+        break
     }
     return merged
   }
@@ -1021,22 +1106,28 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     query: string,
     signal: AbortSignal,
     perSourceLimit: number,
-    library: { byId: Map<string, Clue>; byLocator: Map<string, Clue> },
+    library: { byId: Map<string, Clue>, byLocator: Map<string, Clue> },
   ): Promise<ClueEntry[]> => {
     let result: ClueListResult
     try {
       result = await face.api.search(workspaceId, { sourceId, query, limit: perSourceLimit }, signal)
-    } catch (error) {
-      if (!signal.aborted) report(error, sourceId)
+    }
+    catch (error) {
+      if (!signal.aborted)
+        report(error, sourceId)
       return []
     }
-    if (signal.aborted) return []
+    if (signal.aborted)
+      return []
     const entries: ClueEntry[] = []
     const seen = new Set<string>()
     for (const candidate of result.items.slice(0, perSourceLimit)) {
-      if (signal.aborted) return []
+      if (signal.aborted)
+        return []
       const stored = library.byLocator.get(storedLocatorKey(candidate.sourceId, candidate.locator))
-        ?? (candidate.clueId === undefined ? undefined : library.byId.get(candidate.clueId))
+        ?? (candidate.clueId === undefined
+          ? undefined
+          : library.byId.get(candidate.clueId))
       const entry: ClueEntry = stored === undefined
         ? {
             sourceId: candidate.sourceId,
@@ -1046,7 +1137,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
           }
         : rowOf(stored)
       const key = entryKeyOf(entry)
-      if (seen.has(key)) continue
+      if (seen.has(key))
+        continue
       seen.add(key)
       entries.push(entry)
     }
@@ -1058,25 +1150,29 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     entries: readonly ClueEntry[],
     displays: ReadonlyMap<string, ClueSourceDisplayDescriptor>,
     workspaceId: string,
-  ): ClueInputCandidate[] => entries.flatMap(entry => {
+  ): ClueInputCandidate[] => entries.flatMap((entry) => {
     if (isStoredRow(entry) && clueTokenOrUndefined('clue', entry.id) === undefined) {
       report(new ClueError('invalid-request', 'a workspace clue id cannot be represented as a stable token; the row was hidden'))
       return []
     }
     const candidate = clueCandidate(entry, displays, workspaceId)
-    return candidate === undefined ? [] : [candidate]
+    return candidate === undefined
+      ? []
+      : [candidate]
   })
 
   /** Project one bounded pack list into composer rows (pack ids must be token-safe). */
   const packCandidateRows = (
-    packs: readonly { readonly id: string; readonly name: string }[],
-  ): ClueInputCandidate[] => packs.flatMap(pack => {
+    packs: readonly { readonly id: string, readonly name: string }[],
+  ): ClueInputCandidate[] => packs.flatMap((pack) => {
     if (clueTokenOrUndefined('pack', pack.id) === undefined) {
       report(new ClueError('invalid-request', 'a workspace pack id cannot be represented as a stable token; the row was hidden'))
       return []
     }
     const candidate = packCandidate(pack)
-    return candidate === undefined ? [] : [candidate]
+    return candidate === undefined
+      ? []
+      : [candidate]
   })
 
   /** Enforce the configured content boundary. */
@@ -1107,7 +1203,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     let library: CluesLibraryResult
     try {
       library = await face.api.clues(reference.workspaceId)
-    } catch (error) {
+    }
+    catch (error) {
       throw contentFailure(`clue ${token}`, error, copy)
     }
     const clue = library.clues.find(candidate => candidate.id === reference.id)
@@ -1117,8 +1214,10 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     let result: ClueReadResult
     try {
       result = await readFreshContent(reference.workspaceId, contentReadInput(reference, reference.id), signal)
-    } catch (error) {
-      if (signal.aborted) throwIfAborted(signal)
+    }
+    catch (error) {
+      if (signal.aborted)
+        throwIfAborted(signal)
       throw contentFailure(`clue ${token} (${displayText(clue.sourceId)})`, error, copy)
     }
     throwIfAborted(signal)
@@ -1137,7 +1236,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
         face.api.clues(reference.workspaceId),
         face.api.packsList(reference.workspaceId),
       ])
-    } catch (error) {
+    }
+    catch (error) {
       throw contentFailure(`pack ${token}`, error, copy)
     }
     const pack = packs.packs.find(candidate => candidate.id === reference.id)
@@ -1167,16 +1267,22 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
       let result: ClueReadResult
       try {
         result = await readFreshContent(reference.workspaceId, contentReadInput(reference, clue.id), signal)
-      } catch (error) {
-        if (signal.aborted) throwIfAborted(signal)
+      }
+      catch (error) {
+        if (signal.aborted)
+          throwIfAborted(signal)
         throw contentFailure(`pack ${token} member ${memberToken} (${displayText(clue.sourceId)})`, error, copy)
       }
       throwIfAborted(signal)
       refusePartial(memberToken, result, copy)
       chunks.push(`${clueContentHeader(memberToken, clue, result)}\n\n${bodyOf(result)}`)
     }
-    const header = `${token} pack ${JSON.stringify(escapeClueTitle(pack.name))} — ${pack.members.length} current member${pack.members.length === 1 ? '' : 's'}, revision ${pack.revision}; content fetched at send time`
-    return boundedProjection(`${header}\n\n${chunks.length === 0 ? '(the pack has no current members)' : chunks.join('\n\n')}`)
+    const header = `${token} pack ${JSON.stringify(escapeClueTitle(pack.name))} — ${pack.members.length} current member${pack.members.length === 1
+      ? ''
+      : 's'}, revision ${pack.revision}; content fetched at send time`
+    return boundedProjection(`${header}\n\n${chunks.length === 0
+      ? '(the pack has no current members)'
+      : chunks.join('\n\n')}`)
   }
 
   /**
@@ -1216,7 +1322,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
           locator: hit.locator,
           title: hit.title,
         })
-        if (disposed) return
+        if (disposed)
+          return
         const token = serializeClueToken('clue', ensured.clue.id)
         const outcome = insert({
           source: CLUE_CODEC_SOURCE,
@@ -1225,10 +1332,14 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
           appearance: hit.appearance,
           clipboardText: token,
         }, session, span)
-        if (outcome === 'stale') notify(textOf(copy.clueInsertStale))
-        else if (outcome !== 'inserted') notify(textOf(copy.clueInsertFailed))
-      } catch (error) {
-        if (disposed) return
+        if (outcome === 'stale')
+          notify(textOf(copy.clueInsertStale))
+        else if (outcome !== 'inserted')
+          notify(textOf(copy.clueInsertFailed))
+      }
+      catch (error) {
+        if (disposed)
+          return
         report(error)
         notify(textOf(copy.clueInsertFailed))
       }
@@ -1241,22 +1352,30 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     order: 0,
     showGroupTitle: false,
     async candidates(session, request): Promise<readonly ClueInputCandidate[]> {
-      if (disposed) return []
+      if (disposed)
+        return []
       throwIfAborted(request.signal)
       const query = request.query.trim().toLowerCase()
       // Empty query = local recent/pins and must paint instantly. A keyword
       // burst is debounced so only the query the user stopped on searches.
-      if (query !== '' && !(await debounceSearch(request.signal))) return []
-      if (disposed) return []
+      if (query !== '' && !(await debounceSearch(request.signal)))
+        return []
+      if (disposed)
+        return []
       const workspaceId = await workspaceOf(session, request.signal)
-      if (workspaceId === undefined) return []
+      if (workspaceId === undefined)
+        return []
       const displays = displayMap()
       if (query === '') {
         const local = await localLibraryOf(workspaceId, request.signal)
-        if (request.signal.aborted) return []
+        if (request.signal.aborted)
+          return []
         // Explicit pins first, then the bounded recent library slice.
         return clueCandidateRows(
-          mergeEntries([...pinnedRowsOf(local, ''), ...recentRowsOf(local, '')]),
+          mergeEntries([
+            ...pinnedRowsOf(local, ''),
+            ...recentRowsOf(local, ''),
+          ]),
           displays,
           workspaceId,
         )
@@ -1265,7 +1384,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
         localLibraryOf(workspaceId, request.signal),
         catalogueOf(request.signal),
       ])
-      if (request.signal.aborted) return []
+      if (request.signal.aborted)
+        return []
       const pins = pinnedRowsOf(local, query)
       const library = libraryIndexOf(local)
       const sources = (catalog?.sources ?? []).filter(source =>
@@ -1278,12 +1398,17 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
       const perSourceLimit = Math.max(1, Math.ceil(limit / Math.max(1, sources.length)))
       const perSource = await mapWithLimit(sources, concurrency, async source =>
         searchSource(workspaceId, source.sourceId, request.query.trim(), request.signal, perSourceLimit, library))
-      if (request.signal.aborted) return []
-      return clueCandidateRows(mergeEntries([...pins, ...perSource.flat()]), displays, workspaceId)
+      if (request.signal.aborted)
+        return []
+      return clueCandidateRows(mergeEntries([
+        ...pins,
+        ...perSource.flat(),
+      ]), displays, workspaceId)
     },
     onPick({ candidate, session, span }): CluePickOutcome {
       const value = parseCandidateValue(candidate.value)
-      if (value === undefined || value.kind !== 'clue') return undefined
+      if (value === undefined || value.kind !== 'clue')
+        return undefined
       try {
         if (value.id !== undefined) {
           // Already stored: the host applies the chip with its own pick span.
@@ -1301,7 +1426,9 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
         if (
           value.sourceId === undefined || value.typeId === undefined || value.locator === undefined
           || value.title === undefined || value.workspaceId === undefined
-        ) return undefined
+        ) {
+          return undefined
+        }
         if (span === undefined) {
           notify(textOf(copy.clueInsertFailed))
           return 'handled'
@@ -1319,14 +1446,16 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
           label: candidate.label ?? escapeClueTitle(value.title),
         }, span)
         return 'handled'
-      } catch (error) {
+      }
+      catch (error) {
         report(error)
         notify(textOf(copy.clueInsertFailed))
         return undefined
       }
     },
     openReference(session, reference): boolean {
-      if (options.openReference === undefined) return false
+      if (options.openReference === undefined)
+        return false
       try {
         const parsed = parseContentReference(reference.ref, copy)
         return options.openReference({
@@ -1334,7 +1463,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
           id: parsed?.id ?? reference.ref,
           sessionId: session.sessionId,
         }) === true
-      } catch (error) {
+      }
+      catch (error) {
         report(error)
         return false
       }
@@ -1365,29 +1495,36 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
     order: 1,
     showGroupTitle: false,
     async candidates(session, request): Promise<readonly ClueInputCandidate[]> {
-      if (disposed) return []
+      if (disposed)
+        return []
       throwIfAborted(request.signal)
-      if (!face.isPacksMentionEnabled()) return []
+      if (!face.isPacksMentionEnabled())
+        return []
       const workspaceId = await workspaceOf(session, request.signal)
-      if (workspaceId === undefined) return []
+      if (workspaceId === undefined)
+        return []
       const query = request.query.trim().toLowerCase()
       try {
         const result = await face.api.packsList(workspaceId)
-        if (request.signal.aborted) return []
+        if (request.signal.aborted)
+          return []
         const packs = result.packs
           .filter(pack => query === '' || pack.name.toLowerCase().includes(query))
           .sort((left, right) =>
             right.updatedAt.localeCompare(left.updatedAt) || left.id.localeCompare(right.id))
           .slice(0, limit)
         return packCandidateRows(packs)
-      } catch (error) {
-        if (!request.signal.aborted) report(error)
+      }
+      catch (error) {
+        if (!request.signal.aborted)
+          report(error)
         return []
       }
     },
     onPick({ candidate }): CluePickOutcome {
       const value = parseCandidateValue(candidate.value)
-      if (value === undefined || value.kind !== 'pack' || value.id === undefined) return undefined
+      if (value === undefined || value.kind !== 'pack' || value.id === undefined)
+        return undefined
       try {
         const token = serializeClueToken('pack', value.id)
         return {
@@ -1399,14 +1536,16 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
             clipboardText: token,
           },
         }
-      } catch (error) {
+      }
+      catch (error) {
         report(error)
         notify(textOf(copy.packInsertFailed))
         return undefined
       }
     },
     openReference(session, reference): boolean {
-      if (options.openReference === undefined) return false
+      if (options.openReference === undefined)
+        return false
       try {
         const parsed = parseContentReference(reference.ref, copy)
         return options.openReference({
@@ -1414,7 +1553,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
           id: parsed?.id ?? reference.ref,
           sessionId: session.sessionId,
         }) === true
-      } catch (error) {
+      }
+      catch (error) {
         report(error)
         return false
       }
@@ -1424,7 +1564,8 @@ export function createClueInputTriggers(options: CreateClueInputTriggersOptions)
       async serialize(ref: string, signal: AbortSignal): Promise<string> {
         throwIfAborted(signal)
         const content = parseContentReference(ref, copy)
-        if (content === undefined) return serializeClueToken('pack', ref)
+        if (content === undefined)
+          return serializeClueToken('pack', ref)
         if (content.kind !== 'pack') {
           throw new ClueError('invalid-request', copy.contentReferenceError('kind-mismatch'))
         }
@@ -1487,13 +1628,15 @@ export function installClueInputTriggers(
   })
   let disposed = false
   return () => {
-    if (disposed) return
+    if (disposed)
+      return
     disposed = true
     // `ctx.inject` hands back a Fiber, not a disposer function: calling it
     // threw a TypeError and skipped `created.dispose()` on HMR/plugin unload.
     try {
       disposeInjectedFiber(offInject)
-    } finally {
+    }
+    finally {
       created.dispose()
     }
   }

@@ -1,3 +1,9 @@
+import type {
+  ConnectionStatusProjection,
+  DependencyInstallPlan,
+  DependencyInstallTask,
+  DependencyStatus,
+} from '../../clues/runtime/types.ts'
 /**
  * Typed client wrapper of the S2 runtime methods (S8 owns this file).
  *
@@ -28,12 +34,6 @@ import {
   notifyClueDataChange,
   peekClueRequest,
 } from './request-cache.ts'
-import type {
-  ConnectionStatusProjection,
-  DependencyInstallPlan,
-  DependencyInstallTask,
-  DependencyStatus,
-} from '../../clues/runtime/types.ts'
 
 /** One dependency inspection request (both fields optional). */
 export interface DependencyInspectInput {
@@ -45,53 +45,53 @@ export interface DependencyInspectInput {
 /** The typed dependency/connection face consumed by the settings UI. */
 export interface ClueRuntimeApi {
   /** `clues.dependencies.inspect` — probe (explicit request only; no timer). */
-  dependenciesInspect(
+  dependenciesInspect: (
     input?: DependencyInspectInput,
     signal?: AbortSignal,
-  ): Promise<readonly DependencyStatus[]>
+  ) => Promise<readonly DependencyStatus[]>
   /** `clues.dependencies.plan` — build an expiring install plan (never starts work). */
-  dependenciesPlan(dependencyId: string, signal?: AbortSignal): Promise<DependencyInstallPlan>
+  dependenciesPlan: (dependencyId: string, signal?: AbortSignal) => Promise<DependencyInstallPlan>
   /** `clues.dependencies.start` — start the confirmed plan (human caller only). */
-  dependenciesStart(
+  dependenciesStart: (
     dependencyId: string,
     planId: string,
     signal?: AbortSignal,
-  ): Promise<DependencyInstallTask>
+  ) => Promise<DependencyInstallTask>
   /** `clues.dependencies.status` — latest task per dependency. */
-  dependenciesStatus(
+  dependenciesStatus: (
     dependencyId?: string,
     signal?: AbortSignal,
-  ): Promise<readonly DependencyInstallTask[]>
+  ) => Promise<readonly DependencyInstallTask[]>
   /** `clues.dependencies.cancel` — cancel the running install task. */
-  dependenciesCancel(
+  dependenciesCancel: (
     dependencyId: string,
     taskId?: string,
     signal?: AbortSignal,
-  ): Promise<DependencyInstallTask>
+  ) => Promise<DependencyInstallTask>
   /** `clues.dependencies.setPath` — explicit executable override (highest precedence). */
-  dependenciesSetPath(
+  dependenciesSetPath: (
     dependencyId: string,
     path: string,
     signal?: AbortSignal,
-  ): Promise<DependencyStatus>
+  ) => Promise<DependencyStatus>
   /** `clues.dependencies.clearPath` — drop the override and re-resolve. */
-  dependenciesClearPath(dependencyId: string, signal?: AbortSignal): Promise<DependencyStatus>
+  dependenciesClearPath: (dependencyId: string, signal?: AbortSignal) => Promise<DependencyStatus>
   /** `clues.connections.status` — explicit observation read (never a timer). */
-  connectionsStatus(
+  connectionsStatus: (
     connectionId?: string,
     signal?: AbortSignal,
     refresh?: boolean,
-  ): Promise<readonly ConnectionStatusProjection[]>
+  ) => Promise<readonly ConnectionStatusProjection[]>
   /** `clues.connections.connect` — explicit user authorization action. */
-  connectionsConnect(connectionId: string, signal?: AbortSignal, capabilities?: readonly string[]): Promise<ConnectionStatusProjection>
+  connectionsConnect: (connectionId: string, signal?: AbortSignal, capabilities?: readonly string[]) => Promise<ConnectionStatusProjection>
   /**
    * `clues.connections.poll` — one device-code check. The runtime never
    * schedules it; the settings page repeats this same call while the attempt
    * it started is authorizing (see SourceConfigPage's auto-check).
    */
-  connectionsPoll(connectionId: string, signal?: AbortSignal): Promise<ConnectionStatusProjection>
+  connectionsPoll: (connectionId: string, signal?: AbortSignal) => Promise<ConnectionStatusProjection>
   /** `clues.connections.cancel` — abandon the attempt, keep existing login state. */
-  connectionsCancel(connectionId: string, signal?: AbortSignal): Promise<ConnectionStatusProjection>
+  connectionsCancel: (connectionId: string, signal?: AbortSignal) => Promise<ConnectionStatusProjection>
 }
 
 /** Runtime actions can change CLI/auth access even when they fail partway through. */
@@ -126,7 +126,9 @@ function connectionAuthSignature(connection: ConnectionStatusProjection): string
     connection.authorization,
     connection.credentialOwner,
     connection.account ?? null,
-    Array.isArray(connection.capabilities) ? [...connection.capabilities].sort() : [],
+    Array.isArray(connection.capabilities)
+      ? [...connection.capabilities].sort()
+      : [],
     connection.action,
     connection.error?.category ?? null,
   ])
@@ -140,7 +142,8 @@ const connectionAuthFailures = new Set<string>()
 /** Only the FIRST auth-required observation of one connection publishes. */
 function markAuthFailure(connectionId: string | undefined): boolean {
   const key = connectionId ?? '*'
-  if (connectionAuthFailures.has(key)) return false
+  if (connectionAuthFailures.has(key))
+    return false
   connectionAuthFailures.add(key)
   return true
 }
@@ -161,7 +164,8 @@ export function observeClueConnectionStatuses(
  * happened; that is the only status-read case that evicts business bodies.
  */
 function observeConnectionStatuses(connections: readonly ConnectionStatusProjection[]): boolean {
-  if (!Array.isArray(connections)) return false
+  if (!Array.isArray(connections))
+    return false
   let transition = false
   for (const connection of connections) {
     const signature = connectionAuthSignature(connection)
@@ -172,13 +176,17 @@ function observeConnectionStatuses(connections: readonly ConnectionStatusProject
       // first observation so a detail onAuth status refetch cannot loop.
       const firstFailure = previous === undefined || previous !== signature
       markAuthFailure(connection.connectionId)
-      if (firstFailure) transition = true
-    } else {
+      if (firstFailure)
+        transition = true
+    }
+    else {
       connectionAuthFailures.delete(connection.connectionId)
-      if (previous !== undefined && previous !== signature) transition = true
+      if (previous !== undefined && previous !== signature)
+        transition = true
     }
   }
-  if (transition) invalidateBusinessReads()
+  if (transition)
+    invalidateBusinessReads()
   return transition
 }
 
@@ -197,7 +205,8 @@ async function mutateRuntime<T>(
   try { return await call<T>(method, payload, signal) }
   finally {
     invalidateClueRequests(undefined, reads)
-    if (business) invalidateBusinessReads()
+    if (business)
+      invalidateBusinessReads()
   }
 }
 
@@ -206,7 +215,8 @@ export function peekClueDependencies(
   dependencyId?: string,
 ): readonly DependencyStatus[] | undefined {
   const payload: Record<string, unknown> = {}
-  if (dependencyId !== undefined) payload.dependencyId = dependencyId
+  if (dependencyId !== undefined)
+    payload.dependencyId = dependencyId
   return peekClueRequest<readonly DependencyStatus[]>('clues.dependencies.inspect', undefined, payload)
 }
 
@@ -215,7 +225,8 @@ export function peekClueConnections(
   connectionId?: string,
 ): readonly ConnectionStatusProjection[] | undefined {
   const payload: Record<string, unknown> = {}
-  if (connectionId !== undefined) payload.connectionId = connectionId
+  if (connectionId !== undefined)
+    payload.connectionId = connectionId
   return peekClueRequest<readonly ConnectionStatusProjection[]>('clues.connections.status', undefined, payload)
 }
 
@@ -223,12 +234,15 @@ export function peekClueConnections(
 export const clueRuntimeApi: ClueRuntimeApi = {
   async dependenciesInspect(input, signal) {
     const payload: Record<string, unknown> = {}
-    if (input?.dependencyId !== undefined) payload.dependencyId = input.dependencyId
+    if (input?.dependencyId !== undefined)
+      payload.dependencyId = input.dependencyId
     const refresh = input?.refresh === true
-    return cachedClueRequest('clues.dependencies.inspect', undefined, payload, async wireSignal => {
+    return cachedClueRequest('clues.dependencies.inspect', undefined, payload, async (wireSignal) => {
       const result = await call<{ dependencies: readonly DependencyStatus[] }>(
         'clues.dependencies.inspect',
-        refresh ? { ...payload, refresh: true } : payload,
+        refresh
+          ? { ...payload, refresh: true }
+          : payload,
         wireSignal,
       )
       return result.dependencies
@@ -256,7 +270,8 @@ export const clueRuntimeApi: ClueRuntimeApi = {
 
   async dependenciesStatus(dependencyId, signal) {
     const payload: Record<string, unknown> = {}
-    if (dependencyId !== undefined) payload.dependencyId = dependencyId
+    if (dependencyId !== undefined)
+      payload.dependencyId = dependencyId
     const result = await call<{ tasks: readonly DependencyInstallTask[] }>(
       'clues.dependencies.status',
       payload,
@@ -267,7 +282,8 @@ export const clueRuntimeApi: ClueRuntimeApi = {
 
   async dependenciesCancel(dependencyId, taskId, signal) {
     const payload: Record<string, unknown> = { dependencyId }
-    if (taskId !== undefined) payload.taskId = taskId
+    if (taskId !== undefined)
+      payload.taskId = taskId
     const result = await mutateRuntime<{ task: DependencyInstallTask }>(
       'clues.dependencies.cancel',
       payload,
@@ -303,8 +319,9 @@ export const clueRuntimeApi: ClueRuntimeApi = {
 
   async connectionsStatus(connectionId, signal, refresh = false) {
     const payload: Record<string, unknown> = {}
-    if (connectionId !== undefined) payload.connectionId = connectionId
-    return cachedClueRequest('clues.connections.status', undefined, payload, async wireSignal => {
+    if (connectionId !== undefined)
+      payload.connectionId = connectionId
+    return cachedClueRequest('clues.connections.status', undefined, payload, async (wireSignal) => {
       try {
         const result = await call<{ connections: readonly ConnectionStatusProjection[] }>(
           'clues.connections.status',
@@ -314,13 +331,17 @@ export const clueRuntimeApi: ClueRuntimeApi = {
         observeConnectionStatuses(result.connections)
         connectionAuthFailures.delete('*')
         return result.connections
-      } catch (error) {
+      }
+      catch (error) {
         // A failed auth observation invalidates bodies read under the old
         // identity instead of letting the next account reuse them. Only the
         // first failure publishes; a status retry must not echo the auth event.
         if ((error as { code?: string } | undefined)?.code === 'auth-required') {
-          const key = typeof payload.connectionId === 'string' ? payload.connectionId : '*'
-          if (markAuthFailure(key)) invalidateBusinessReads()
+          const key = typeof payload.connectionId === 'string'
+            ? payload.connectionId
+            : '*'
+          if (markAuthFailure(key))
+            invalidateBusinessReads()
         }
         throw error
       }
@@ -330,7 +351,12 @@ export const clueRuntimeApi: ClueRuntimeApi = {
   async connectionsConnect(connectionId, signal, capabilities) {
     const result = await mutateRuntime<{ connection: ConnectionStatusProjection }>(
       'clues.connections.connect',
-      { connectionId, ...(capabilities === undefined ? {} : { capabilities }) },
+      {
+        connectionId,
+        ...(capabilities === undefined
+          ? {}
+          : { capabilities }),
+      },
       CONNECTION_READS,
       signal,
       // The explicit connect/reconnect gesture may target another account;
@@ -353,7 +379,8 @@ export const clueRuntimeApi: ClueRuntimeApi = {
       // changed; repeated polling of the same ready account stays warm.
       observeConnectionStatuses([result.connection])
       return result.connection
-    } catch (error) {
+    }
+    catch (error) {
       // An expired/required auth poll is an identity boundary exactly like an
       // auth-required status read. The first failure publishes; retries do not.
       if ((error as { code?: string } | undefined)?.code === 'auth-required'

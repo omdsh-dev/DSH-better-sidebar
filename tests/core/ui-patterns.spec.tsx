@@ -1,3 +1,5 @@
+import type { RenderedRoot } from '../test-utils.ts'
+import { createElement } from 'react'
 /**
  * Shared page patterns (`src/client/ui/patterns.tsx`).
  *
@@ -16,11 +18,19 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
 import {
-  ActionFooter, ChoiceCard, EmptyState, ErrorBlock, FactList, FactRow, FallbackPane, Field, ListRow, StatusLine,
+  ActionFooter,
+  ChoiceCard,
+  EmptyState,
+  ErrorBlock,
+  FactList,
+  FactRow,
+  FallbackPane,
+  Field,
+  ListRow,
+  StatusLine,
 } from '../../src/client/ui/patterns.tsx'
-import { renderRoot, setupReactAct, type RenderedRoot } from '../test-utils.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 let view: RenderedRoot | undefined
@@ -31,7 +41,7 @@ function byClass(container: HTMLElement, fragment: string): HTMLElement | null {
   return container.querySelector<HTMLElement>(`[class*="${fragment}"]`)
 }
 
-describe('FactRow / FactList', () => {
+describe('factRow / FactList', () => {
   it('renders the label in the quiet rung and the value in the primary one', () => {
     view = renderRoot(createElement(FactRow, { label: 'Changes', value: '+12 −3' }))
     expect(byClass(view.container, 'factLabel')!.textContent).toBe('Changes')
@@ -77,7 +87,7 @@ describe('FactRow / FactList', () => {
   })
 })
 
-describe('ListRow', () => {
+describe('listRow', () => {
   it('renders no selection or dimming state by default', () => {
     view = renderRoot(createElement(ListRow, { title: 'Fix the thing' }))
     const row = byClass(view.container, 'listRow')!
@@ -124,7 +134,7 @@ describe('ListRow', () => {
       leading: createElement('span', { 'data-slot': 'leading' }),
       subtitle: 'subtitle copy',
       meta: createElement('span', { 'data-slot': 'meta' }, '5 comments'),
-      actions: createElement('button', { type: 'button', 'data-slot': 'action' }, 'pin'),
+      actions: createElement('button', { 'type': 'button', 'data-slot': 'action' }, 'pin'),
       selected: true,
     }))
     expect(view.container.querySelector('[data-slot="leading"]')).not.toBeNull()
@@ -135,14 +145,14 @@ describe('ListRow', () => {
   })
 
   it('passes data attributes through for a stable e2e locator', () => {
-    view = renderRoot(createElement(ListRow, { title: 'Row', 'data-clue-result-row': 'clue-1' }))
+    view = renderRoot(createElement(ListRow, { 'title': 'Row', 'data-clue-result-row': 'clue-1' }))
     expect(view.container.querySelector('[data-clue-result-row]')).not.toBeNull()
   })
 
   it('carries a collapsible header expanded state on its one button', () => {
     view = renderRoot(createElement(ListRow, {
-      title: 'Environment',
-      titleAs: 'button',
+      'title': 'Environment',
+      'titleAs': 'button',
       'aria-expanded': true,
       'aria-controls': 'panel-body',
       'aria-label': 'Environment section',
@@ -163,7 +173,7 @@ describe('ListRow', () => {
   })
 })
 
-describe('EmptyState', () => {
+describe('emptyState', () => {
   it('renders the title alone when nothing else is known', () => {
     view = renderRoot(createElement(EmptyState, { title: 'No clues yet' }))
     expect(byClass(view.container, 'emptyTitle')!.textContent).toBe('No clues yet')
@@ -179,7 +189,7 @@ describe('EmptyState', () => {
   })
 })
 
-describe('ErrorBlock', () => {
+describe('errorBlock', () => {
   it('announces the failure and pairs the retry with its own message', () => {
     const onRetry = vi.fn()
     view = renderRoot(createElement(ErrorBlock, { message: 'Request failed', retryLabel: 'Retry', onRetry }))
@@ -199,7 +209,10 @@ describe('ErrorBlock', () => {
   it('locks the retry while one is in flight without dropping its focus', () => {
     const onRetry = vi.fn()
     view = renderRoot(createElement(ErrorBlock, {
-      message: 'Request failed', retryLabel: 'Retry', onRetry, busy: true,
+      message: 'Request failed',
+      retryLabel: 'Retry',
+      onRetry,
+      busy: true,
     }))
     const retry = view.container.querySelector('button')!
     expect(retry.disabled).toBe(false)
@@ -215,7 +228,7 @@ describe('ErrorBlock', () => {
   })
 })
 
-describe('Field', () => {
+describe('field', () => {
   it('ties the label to the control through a real label element', () => {
     view = renderRoot(createElement(Field, {
       label: 'Task name',
@@ -228,14 +241,19 @@ describe('Field', () => {
   })
 
   it('renders the label as text when no control id exists', () => {
-    view = renderRoot(createElement(Field, { label: 'Group', children: createElement('span', null, 'x') }))
+    view = renderRoot(createElement(Field, {
+      label: 'Group',
+      children: createElement('span', null, 'x'),
+    }))
     expect(view.container.querySelector('label')).toBeNull()
     expect(byClass(view.container, 'fieldLabel')!.textContent).toBe('Group')
   })
 
   it('puts the error under the control, in the alert role', () => {
     view = renderRoot(createElement(Field, {
-      label: 'Url', error: 'Not a valid URL', children: createElement('input'),
+      label: 'Url',
+      error: 'Not a valid URL',
+      children: createElement('input'),
     }))
     const error = view.container.querySelector('[role="alert"]')!
     expect(error.textContent).toBe('Not a valid URL')
@@ -243,12 +261,16 @@ describe('Field', () => {
   })
 
   it('switches the label beside the control for an inline field', () => {
-    view = renderRoot(createElement(Field, { label: 'Name', layout: 'inline', children: createElement('input') }))
+    view = renderRoot(createElement(Field, {
+      label: 'Name',
+      layout: 'inline',
+      children: createElement('input'),
+    }))
     expect(byClass(view.container, 'field')!.className).toContain('fieldInline')
   })
 })
 
-describe('ChoiceCard', () => {
+describe('choiceCard', () => {
   const options = [
     { value: 'snapshot', title: 'Snapshot', meta: 'Copies the content' },
     { value: 'references', title: 'References only', meta: 'Smaller archive' },
@@ -256,7 +278,11 @@ describe('ChoiceCard', () => {
 
   it('keeps the native input so form and keyboard semantics survive', () => {
     view = renderRoot(createElement(ChoiceCard, {
-      type: 'radio', name: 'mode', options, selected: ['snapshot'], onChange: () => {},
+      type: 'radio',
+      name: 'mode',
+      options,
+      selected: ['snapshot'],
+      onChange: () => {},
     }))
     const inputs = view.container.querySelectorAll<HTMLInputElement>('input[type="radio"]')
     expect(inputs).toHaveLength(2)
@@ -268,7 +294,11 @@ describe('ChoiceCard', () => {
   it('reports the value and the requested state, never a toggle of its own guess', () => {
     const onChange = vi.fn()
     view = renderRoot(createElement(ChoiceCard, {
-      type: 'checkbox', name: 'caps', options, selected: [], onChange,
+      type: 'checkbox',
+      name: 'caps',
+      options,
+      selected: [],
+      onChange,
     }))
     const input = view.container.querySelectorAll<HTMLInputElement>('input')[1]!
     input.click()
@@ -277,39 +307,67 @@ describe('ChoiceCard', () => {
 
   it('carries the title and the explanation as two separate rungs', () => {
     view = renderRoot(createElement(ChoiceCard, {
-      type: 'radio', name: 'mode', options, selected: ['snapshot'], onChange: () => {},
+      type: 'radio',
+      name: 'mode',
+      options,
+      selected: ['snapshot'],
+      onChange: () => {},
     }))
-    const titles = [...view.container.querySelectorAll('[class*="choiceTitle"]')].map(node => node.textContent)
-    const metas = [...view.container.querySelectorAll('[class*="choiceMeta"]')].map(node => node.textContent)
+    const titles = [
+      ...view.container.querySelectorAll('[class*="choiceTitle"]'),
+    ].map(node => node.textContent)
+    const metas = [
+      ...view.container.querySelectorAll('[class*="choiceMeta"]'),
+    ].map(node => node.textContent)
     expect(titles).toEqual(['Snapshot', 'References only'])
     expect(metas).toEqual(['Copies the content', 'Smaller archive'])
   })
 
   it('keeps the explanation slot empty when the option has none', () => {
     view = renderRoot(createElement(ChoiceCard, {
-      type: 'radio', name: 'x', options: [{ value: 'a', title: 'A' }], selected: [], onChange: () => {},
+      type: 'radio',
+      name: 'x',
+      options: [
+        { value: 'a', title: 'A' },
+      ],
+      selected: [],
+      onChange: () => {},
     }))
     expect(view.container.querySelector('[class*="choiceMeta"]')).toBeNull()
   })
 
   it('locks every option through the native fieldset when the group is disabled', () => {
     view = renderRoot(createElement(ChoiceCard, {
-      type: 'radio', name: 'mode', label: 'Mode', options, selected: ['snapshot'], onChange: () => {}, disabled: true,
+      type: 'radio',
+      name: 'mode',
+      label: 'Mode',
+      options,
+      selected: ['snapshot'],
+      onChange: () => {},
+      disabled: true,
     }))
     expect(view.container.querySelector<HTMLFieldSetElement>('fieldset[aria-label="Mode"]')!.disabled).toBe(true)
-    expect([...view.container.querySelectorAll<HTMLInputElement>('input')].every(input => input.matches(':disabled'))).toBe(true)
+    expect([
+      ...view.container.querySelectorAll<HTMLInputElement>('input'),
+    ].every(input => input.matches(':disabled'))).toBe(true)
   })
 
   it('refuses a disabled option without hiding it', () => {
     view = renderRoot(createElement(ChoiceCard, {
-      type: 'checkbox', name: 'cap', options: [{ value: 'a', title: 'A', disabled: true }], selected: [], onChange: () => {},
+      type: 'checkbox',
+      name: 'cap',
+      options: [
+        { value: 'a', title: 'A', disabled: true },
+      ],
+      selected: [],
+      onChange: () => {},
     }))
     expect(view.container.querySelector<HTMLInputElement>('input')!.disabled).toBe(true)
     expect(byClass(view.container, 'choiceTitle')!.textContent).toBe('A')
   })
 })
 
-describe('StatusLine', () => {
+describe('statusLine', () => {
   it('carries no tone by default', () => {
     view = renderRoot(createElement(StatusLine, { text: '3 selected' }))
     expect(byClass(view.container, 'statusLine')!.hasAttribute('data-tone')).toBe(false)
@@ -333,15 +391,16 @@ describe('StatusLine', () => {
 
   it('separates the trailing action from the text', () => {
     view = renderRoot(createElement(StatusLine, {
-      text: 'Failed', tone: 'error',
-      action: createElement('button', { type: 'button', 'data-slot': 'retry' }, 'Retry'),
+      text: 'Failed',
+      tone: 'error',
+      action: createElement('button', { 'type': 'button', 'data-slot': 'retry' }, 'Retry'),
     }))
     expect(byClass(view.container, 'statusLine')!.dataset.tone).toBe('error')
     expect(view.container.querySelector('[data-slot="retry"]')).not.toBeNull()
   })
 })
 
-describe('ActionFooter', () => {
+describe('actionFooter', () => {
   it('renders only the seats the caller fills', () => {
     view = renderRoot(createElement(ActionFooter, {}))
     expect(view.container.firstElementChild!.children).toHaveLength(0)
@@ -350,7 +409,7 @@ describe('ActionFooter', () => {
   it('keeps the leading fact and the trailing actions apart', () => {
     view = renderRoot(createElement(ActionFooter, {
       start: '2 of 12 selected',
-      end: createElement('button', { type: 'button', 'data-slot': 'save' }, 'Save'),
+      end: createElement('button', { 'type': 'button', 'data-slot': 'save' }, 'Save'),
     }))
     const footer = view.container.firstElementChild!
     expect(footer.firstElementChild!.textContent).toBe('2 of 12 selected')
@@ -367,7 +426,7 @@ describe('ActionFooter', () => {
   })
 })
 
-describe('FallbackPane', () => {
+describe('fallbackPane', () => {
   it('centres the caller sentence and its way out in a pane-filling block', () => {
     view = renderRoot(createElement(FallbackPane, { title: 'No preview', actions: 'Download' }))
     const pane = byClass(view.container, 'fallbackPane')!

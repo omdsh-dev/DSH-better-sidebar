@@ -129,35 +129,45 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
   const childrenByParent = new Map<string | null, TimelineTask[]>()
   for (const task of activeTasks) {
     const list = childrenByParent.get(task.parent)
-    if (list === undefined) childrenByParent.set(task.parent, [task])
+    if (list === undefined)
+      childrenByParent.set(task.parent, [task])
     else list.push(task)
   }
 
   // Determine which tasks match the active status filter (leaves directly, groups if any descendant matches).
   const matchesFilter = (taskId: string): boolean => {
-    if (statusFilter === 'all') return true
+    if (statusFilter === 'all')
+      return true
     const kids = childrenByParent.get(taskId) ?? []
-    if (kids.length > 0) return kids.some(kid => matchesFilter(kid.id))
+    if (kids.length > 0)
+      return kids.some(kid => matchesFilter(kid.id))
     const status = measures.get(taskId)?.status ?? activeTasks.find(item => item.id === taskId)?.status ?? 'pending'
-    if (statusFilter === 'unfinished') return status !== 'done'
-    if (statusFilter === 'active') return status === 'active'
-    if (statusFilter === 'blocked') return status === 'blocked' || status === 'paused'
+    if (statusFilter === 'unfinished')
+      return status !== 'done'
+    if (statusFilter === 'active')
+      return status === 'active'
+    if (statusFilter === 'blocked')
+      return status === 'blocked' || status === 'paused'
     return true
   }
 
-  const discussionCounts = new Map<string, { total: number; unresolved: number }>()
+  const discussionCounts = new Map<string, { total: number, unresolved: number }>()
   let planDiscussions = 0
   let planUnresolved = 0
   for (const note of annotations) {
-    if (note.target.kind === 'report' || note.target.tree !== tree.id) continue
+    if (note.target.kind === 'report' || note.target.tree !== tree.id)
+      continue
     const unresolved = note.reply === null && (note.control === undefined || note.control.outcome === null)
     if (note.target.kind === 'tree') {
       planDiscussions += 1
-      if (unresolved) planUnresolved += 1
-    } else if (note.target.kind === 'task') {
+      if (unresolved)
+        planUnresolved += 1
+    }
+    else if (note.target.kind === 'task') {
       const prev = discussionCounts.get(note.target.task) ?? { total: 0, unresolved: 0 }
       prev.total += 1
-      if (unresolved) prev.unresolved += 1
+      if (unresolved)
+        prev.unresolved += 1
       discussionCounts.set(note.target.task, prev)
     }
   }
@@ -197,16 +207,22 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
     const children = statusFilter === 'all'
       ? allChildren
       : allChildren.filter(child => matchesFilter(child.id))
-    if (children.length === 0) return
+    if (children.length === 0)
+      return
 
     const totalShare = allChildren.reduce((sum, item) => sum + item.timeShare, 0)
     const firstShare = allChildren[0]?.timeShare ?? 1
     const hasEqualSiblingWeights = allChildren.every(item => Math.abs(item.timeShare - firstShare) < 0.001)
-    const countSubtreeLeaves = (taskId: string): { done: number; total: number } => {
+    const countSubtreeLeaves = (taskId: string): { done: number, total: number } => {
       const kids = childrenByParent.get(taskId) ?? []
       if (kids.length === 0) {
         const leaf = activeTasks.find(item => item.id === taskId)
-        return { done: leaf?.status === 'done' ? 1 : 0, total: 1 }
+        return {
+          done: leaf?.status === 'done'
+            ? 1
+            : 0,
+          total: 1,
+        }
       }
       let done = 0
       let total = 0
@@ -244,19 +260,25 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
       const kids = childrenByParent.get(child.id) ?? []
       const isGroup = kids.length > 0
       const measure = measures.get(child.id) ?? {
-        progress: child.status === 'done' ? 1 : Math.min(1, child.done[0] / child.done[1]),
-        remaining: child.status === 'done' ? 0 : child.remaining,
+        progress: child.status === 'done'
+          ? 1
+          : Math.min(1, child.done[0] / child.done[1]),
+        remaining: child.status === 'done'
+          ? 0
+          : child.remaining,
         status: child.status,
       }
       const effectivePriority = priorities.get(child.id) ?? null
-      const inheritedPriority = child.parent === null ? null : (priorities.get(child.parent) ?? null)
+      const inheritedPriority = child.parent === null
+        ? null
+        : (priorities.get(child.parent) ?? null)
       const counts = discussionCounts.get(child.id)
       const leafCounts = countSubtreeLeaves(child.id)
       const autoCollapseDoneStage = isGroup && depth === 1 && measure.status === 'done' && autoFoldStages && statusFilter === 'all'
       const collapsed = isGroup && statusFilter === 'all'
         ? (autoCollapseDoneStage
-          ? !(toggledStageIds?.has(child.id) ?? false)
-          : collapsedIds.has(child.id))
+            ? !(toggledStageIds?.has(child.id) ?? false)
+            : collapsedIds.has(child.id))
         : false
       const explicitRemaining = measure.status !== 'done'
         && measure.remaining !== null
@@ -279,7 +301,9 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
         hasEqualSiblingWeights,
         collapsed,
         siblingIndex,
-        weightShare: totalShare > 0 ? child.timeShare / totalShare : 0,
+        weightShare: totalShare > 0
+          ? child.timeShare / totalShare
+          : 0,
         estimatedRemainingMs: explicitRemaining,
         parentMode,
         discussionCount: counts?.total ?? 0,
@@ -291,14 +315,18 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
     }
 
     const flushFoldRun = (): void => {
-      if (foldRun.length === 0) return
-      const groupId = runIndex === 0 ? baseGroupId : `${baseGroupId}:${runIndex}`
+      if (foldRun.length === 0)
+        return
+      const groupId = runIndex === 0
+        ? baseGroupId
+        : `${baseGroupId}:${runIndex}`
       runIndex += 1
       if (expandedGroups.has(groupId)) {
         for (const member of foldRun) {
           emitTask(member, memberPositions.get(member.id) ?? 1)
         }
-      } else {
+      }
+      else {
         nodes.push({
           kind: 'fold',
           id: groupId,
@@ -330,7 +358,9 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
   // Unwrap a lone root container whose title duplicates the plan title so we don't
   // waste an entire indentation level and repeat the plan title three times.
   const topLevel = childrenByParent.get(null) ?? []
-  const loneRoot = topLevel.length === 1 ? topLevel[0] : undefined
+  const loneRoot = topLevel.length === 1
+    ? topLevel[0]
+    : undefined
   const shouldUnwrap = unwrapSingleRoot
     && loneRoot !== undefined
     && (childrenByParent.get(loneRoot.id)?.length ?? 0) > 0
@@ -338,7 +368,8 @@ export function buildTimelineGraphModel(options: BuildTimelineGraphOptions): Tim
 
   if (shouldUnwrap) {
     appendChildren(loneRoot.id, rootId, 1, loneRoot.mode)
-  } else {
+  }
+  else {
     appendChildren(null, rootId, 1, 'serial')
   }
   return nodes

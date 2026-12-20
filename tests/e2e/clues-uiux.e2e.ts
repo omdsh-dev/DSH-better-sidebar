@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test'
 /**
  * Real-host clue workbench visual/interaction gate. Uses only local fixture
  * files and the public clue API in the mount lane's isolated HOME: no remote
@@ -13,11 +14,11 @@
  * current GUI installation.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { test, expect, type Locator, type Page } from '@playwright/test'
-import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, selectionMode, setTheme } from './ui-helpers'
-import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, gotoPage, hostRpc, sendFirstMessage, sidebarApi } from './host.ts'
+import { clueView, expectNoOverflow, floatClueWindow, selectClueSource, selectionMode, setTheme } from './ui-helpers.ts'
 
 /** One measured workbench layout, written to the test artifact for tuning. */
 interface ClueLayoutMetric {
@@ -35,8 +36,8 @@ const CLUE_HELP_SEEN_KEY = 'dsh-better-sidebar:clues-help-seen-v2'
 /** Keep one list request pending until the test releases it to the real host. */
 async function holdNextListRequest(page: Page): Promise<() => void> {
   let release!: () => void
-  const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/sidebar/api/clues.list', async route => {
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/sidebar/api/clues.list', async (route) => {
     await gate
     await route.continue()
   }, { times: 1 })
@@ -52,7 +53,8 @@ async function markHelpSeen(page: Page): Promise<void> {
   await page.addInitScript((key) => {
     // Init scripts run in every frame; a sandboxed preview frame has no
     // same-origin storage, so only the top document writes the flag.
-    if (window === window.top) window.localStorage.setItem(key, '1')
+    if (window === window.top)
+      window.localStorage.setItem(key, '1')
   }, CLUE_HELP_SEEN_KEY)
 }
 
@@ -65,29 +67,46 @@ test('clues workbench stays usable across column widths and host themes', async 
   let clueReadRequests = 0
   let clueLoadEditRequests = 0
   const requestMetrics: Record<string, unknown> = {}
-  page.on('request', request => {
-    if (request.url().endsWith('/sidebar/api/clues.list')) clueListRequests += 1
-    if (request.url().endsWith('/sidebar/api/clues.read')) clueReadRequests += 1
-    if (request.url().endsWith('/sidebar/api/clues.loadEdit')) clueLoadEditRequests += 1
-    if (/\/sidebar\/api\/clues\.(dependencies\.inspect|connections\.status)$/.test(request.url())) clueStatusRequests += 1
+  page.on('request', (request) => {
+    if (request.url().endsWith('/sidebar/api/clues.list'))
+      clueListRequests += 1
+    if (request.url().endsWith('/sidebar/api/clues.read'))
+      clueReadRequests += 1
+    if (request.url().endsWith('/sidebar/api/clues.loadEdit'))
+      clueLoadEditRequests += 1
+    if (/\/sidebar\/api\/clues\.(dependencies\.inspect|connections\.status)$/.test(request.url()))
+      clueStatusRequests += 1
   })
   const api = await createHostApi()
   try {
     const path = join(process.env.DSH_E2E_WORKSPACE ?? tmpdir(), `clues-uiux-${Date.now()}`)
     mkdirSync(path, { recursive: true })
-    const documents = ['api-contract.md', 'architecture-decisions.md', 'design-system.md', 'implementation-notes.md', 'launch-checklist.md', 'product-brief.md', 'research-summary.md', 'team-onboarding.md']
+    const documents = [
+      'api-contract.md',
+      'architecture-decisions.md',
+      'design-system.md',
+      'implementation-notes.md',
+      'launch-checklist.md',
+      'product-brief.md',
+      'research-summary.md',
+      'team-onboarding.md',
+    ]
     for (let index = 0; index < 30; index += 1) {
       writeFileSync(join(path, documents[index] ?? `reference-${String(index).padStart(2, '0')}-long-resource-name.md`), `# Reference ${index}\n\nLocal fixture content.\n`)
     }
     const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(api, 'workspace.create', { path })
     const workspaceId = workspace.value.workspace.workspaceId
     await hostRpc(api, 'session.create', { workspaceId })
-    const listing = await api.post(sidebarApi('clues.list'), { data: { workspaceId, sourceId: 'builtin.files' } })
-    const listed = await listing.json() as { value: { items: { sourceId: string; typeId: string; title: string; locator: unknown }[] } }
+    const listing = await api.post(sidebarApi('clues.list'), {
+      data: { workspaceId, sourceId: 'builtin.files' },
+    })
+    const listed = await listing.json() as { value: { items: { sourceId: string, typeId: string, title: string, locator: unknown }[] } }
     const memberIds: string[] = []
     const memberIdByTitle = new Map<string, string>()
     for (const item of listed.value.items.slice(0, 6)) {
-      const ensured = await api.post(sidebarApi('clues.ensure'), { data: { workspaceId, ...item } })
+      const ensured = await api.post(sidebarApi('clues.ensure'), {
+        data: { workspaceId, ...item },
+      })
       expect(ensured.ok()).toBe(true)
       const body = await ensured.json() as { value: { clue: { id: string } } }
       memberIds.push(body.value.clue.id)
@@ -95,10 +114,23 @@ test('clues workbench stays usable across column widths and host themes', async 
     }
     // Product decisions is created FIRST so it is the OLDEST pack and therefore
     // the last row in the newest-first progressive list.
-    const names = ['Product decisions', 'Architecture notes', 'Integration checklist', 'Release context and implementation references']
+    const names = [
+      'Product decisions',
+      'Architecture notes',
+      'Integration checklist',
+      'Release context and implementation references',
+    ]
     for (let index = 0; index < 12; index += 1) {
       const result = await api.post(sidebarApi('clues.packs.create'), {
-        data: { workspaceId, name: names[index] ?? `Reference pack ${index}`, members: index === 3 ? memberIds.slice(2, 6) : memberIds.slice(0, index % 4 === 0 ? 0 : index % 4 + 1) },
+        data: {
+          workspaceId,
+          name: names[index] ?? `Reference pack ${index}`,
+          members: index === 3
+            ? memberIds.slice(2, 6)
+            : memberIds.slice(0, index % 4 === 0
+                ? 0
+                : index % 4 + 1),
+        },
       })
       expect(result.ok()).toBe(true)
       expect((await result.json() as { ok: boolean }).ok).toBe(true)
@@ -124,7 +156,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(help.locator('[data-clue-help-step]')).toHaveCount(3)
     await expect(help.locator('[data-clue-help-flow], [data-clue-help-pin], [data-clue-help-binding], [data-clue-help-share]')).toHaveCount(0)
     await expect.poll(() => page.evaluate(key => window.localStorage.getItem(key), CLUE_HELP_SEEN_KEY)).toBeNull()
-    await help.screenshot({ path: testInfo.outputPath('clues-help.png') })
+    await help.screenshot({
+      path: testInfo.outputPath('clues-help.png'),
+    })
     const helpTrigger = tab.getByRole('button', { name: 'Show clues help', exact: true })
     await page.keyboard.press('Escape')
     await expect(help).toHaveCount(0)
@@ -143,9 +177,11 @@ test('clues workbench stays usable across column widths and host themes', async 
     const packFilter = packs.getByRole('searchbox', { name: 'Search clue packs', exact: true })
     const results = browser.getByRole('region', { name: 'Browse sources', exact: true })
     const packScroll = packs.locator('[data-clue-pack-scroll]')
-    const toggleBrowser = async (): Promise<void> => clueView(tab, await browser.isVisible() ? 'packs' : 'browse')
+    const toggleBrowser = async (): Promise<void> => clueView(tab, await browser.isVisible()
+      ? 'packs'
+      : 'browse')
     /** Resolve one DSH theme alias to the browser's computed color. */
-    const resolveToken = async (token: string): Promise<string> => page.evaluate(name => {
+    const resolveToken = async (token: string): Promise<string> => page.evaluate((name) => {
       const probe = document.createElement('span')
       probe.style.background = `var(${name})`
       document.querySelector('[data-clue-tab]')!.append(probe)
@@ -162,11 +198,12 @@ test('clues workbench stays usable across column widths and host themes', async 
       return color
     }, token)
     /** Walk to the first painted ancestor: transparent panes still show the surface below. */
-    const effectiveBackground = async (target: Locator): Promise<string> => target.evaluate(node => {
+    const effectiveBackground = async (target: Locator): Promise<string> => target.evaluate((node) => {
       let element: Element | null = node
       while (element !== null) {
         const color = getComputedStyle(element).backgroundColor
-        if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') return color
+        if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent')
+          return color
         element = element.parentElement
       }
       return ''
@@ -175,7 +212,8 @@ test('clues workbench stays usable across column widths and host themes', async 
     const colorMetrics: Record<string, unknown>[] = []
     await expect(tab.getByRole('button', { name: 'Resources', exact: true })).toHaveAttribute('aria-expanded', 'true')
     const packHeading = tab.getByRole('button', { name: 'Collections', exact: true })
-    if (await packHeading.getAttribute('aria-expanded') === 'false') await packHeading.click()
+    if (await packHeading.getAttribute('aria-expanded') === 'false')
+      await packHeading.click()
     await expect(packs).toBeVisible()
     await expect(browser.getByRole('region', { name: 'Resources', exact: true })).toBeVisible()
     const sash = tab.getByRole('separator', { name: 'Resources / Collections', exact: true })
@@ -212,7 +250,7 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(browser.getByRole('search')).toHaveCSS('height', '32px')
     await expect(query).toHaveCSS('font-size', '13px')
     await expect(query).toHaveCSS('line-height', '20px')
-    const searchGutter = await browser.getByRole('search').evaluate(node => {
+    const searchGutter = await browser.getByRole('search').evaluate((node) => {
       const tab = node.closest('[data-clue-tab]')!
       return node.getBoundingClientRect().left - tab.getBoundingClientRect().left
     })
@@ -261,7 +299,9 @@ test('clues workbench stays usable across column widths and host themes', async 
         const y = grip.y + grip.height / 2
         const hit = await page.evaluate(({ x, y }) =>
           document.elementFromPoint(x, y)?.closest('[data-side="rightbar"]') !== null, { x, y })
-        return hit ? Math.abs(x - panel.x) : 9999
+        return hit
+          ? Math.abs(x - panel.x)
+          : 9999
       }).toBeLessThanOrEqual(1)
       const panelWidth = await panelClientWidth()
       const handleBounds = (await handle.boundingBox())!
@@ -281,7 +321,9 @@ test('clues workbench stays usable across column widths and host themes', async 
       await setTheme(page, theme)
       for (const view of ['browse', 'packs'] as const) {
         await clueView(tab, view)
-        const active = view === 'browse' ? browser : packs
+        const active = view === 'browse'
+          ? browser
+          : packs
         const tabBox = (await tab.boundingBox())!
         const box = (await active.boundingBox())!
         expect(Math.abs(box.width - tabBox.width)).toBeLessThanOrEqual(1)
@@ -292,7 +334,9 @@ test('clues workbench stays usable across column widths and host themes', async 
           await expect(sourceTabs.first()).toBeVisible()
           await expect(sourceSelect).toHaveCount(0)
         }
-        await tab.screenshot({ path: testInfo.outputPath('clues-wide-1100-' + theme + '-' + view + '.png') })
+        await tab.screenshot({
+          path: testInfo.outputPath(`clues-wide-1100-${theme}-${view}.png`),
+        })
       }
     }
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -300,17 +344,23 @@ test('clues workbench stays usable across column widths and host themes', async 
     for (const theme of ['light', 'dark'] as const) {
       await setTheme(page, theme)
       for (const width of [320, 390, 640]) {
-        await tab.evaluate((node, value) => { (node as HTMLElement).style.width = value + 'px' }, width)
+        await tab.evaluate((node, value) => { (node as HTMLElement).style.width = `${value}px` }, width)
         for (const view of ['browse', 'packs'] as const) {
           await clueView(tab, view)
-          const active = view === 'browse' ? browser : packs
-          const scroll = view === 'browse' ? results : packScroll
-          await scroll.evaluate(node => { node.scrollTop = 0 })
+          const active = view === 'browse'
+            ? browser
+            : packs
+          const scroll = view === 'browse'
+            ? results
+            : packScroll
+          await scroll.evaluate((node) => { node.scrollTop = 0 })
           await expectNoOverflow(tab)
           await expectNoOverflow(active)
           await expectNoOverflow(scroll)
           const tabBox = (await tab.boundingBox())!
-          const first = view === 'browse' ? results.locator('li').first() : packs.getByRole('button', { name: /^Manage pack:/ }).first()
+          const first = view === 'browse'
+            ? results.locator('li').first()
+            : packs.getByRole('button', { name: /^Manage pack:/ }).first()
           await expect(first).toBeVisible()
           const firstBox = (await first.boundingBox())!
           expect(firstBox.y + firstBox.height).toBeLessThan(tabBox.y + tabBox.height * 0.58)
@@ -324,12 +374,13 @@ test('clues workbench stays usable across column widths and host themes', async 
             if (width < 544) {
               await expect(sourceSelect).toBeVisible()
               await expect(sourceTabs).toHaveCount(0)
-            } else {
+            }
+            else {
               await expect(sourceTabs).toHaveCount(5)
               await expect(sourceSelect).toHaveCount(0)
               const rows = await sourceTabs.evaluateAll(nodes => new Set(nodes.map(node => node.getBoundingClientRect().top)).size)
               expect(rows).toBe(1)
-              const clipped = await sourceTabs.evaluateAll(nodes => nodes.some(node => {
+              const clipped = await sourceTabs.evaluateAll(nodes => nodes.some((node) => {
                 const label = node.firstElementChild?.lastElementChild ?? null
                 return label !== null && label.scrollWidth > label.clientWidth + 1
               }))
@@ -337,7 +388,8 @@ test('clues workbench stays usable across column widths and host themes', async 
             }
             // Progressive results end in a scroll sentinel, not a pager.
             await expect(browser.locator('[data-clue-result-sentinel]')).toBeAttached()
-          } else {
+          }
+          else {
             await expect(packs.getByRole('button', { name: /^Manage pack:/ })).toHaveCount(12)
             await expect(packs.locator('[data-clue-pack-sentinel]')).toBeAttached()
             const title = packs.getByRole('button', { name: 'Manage pack: Release context and implementation references', exact: true })
@@ -346,21 +398,36 @@ test('clues workbench stays usable across column widths and host themes', async 
             // its one name span. 30px rows: one line with an ellipsis (the full
             // name stays in the tooltip).
             await expect(title).toHaveAttribute('data-clue-pack-name', 'Release context and implementation references')
-            const packNameStyle = await title.locator(':scope > span').first().evaluate(node => {
+            const packNameStyle = await title.locator(':scope > span').first().evaluate((node) => {
               const s = getComputedStyle(node)
               return { clamp: s.webkitLineClamp, overflow: s.textOverflow, whiteSpace: s.whiteSpace }
             })
             expect(packNameStyle).toEqual({ clamp: 'none', overflow: 'ellipsis', whiteSpace: 'nowrap' })
           }
-          const sectionBar = tab.getByRole('button', { name: view === 'browse' ? 'Resources' : 'Collections', exact: true })
+          const sectionBar = tab.getByRole('button', {
+            name: view === 'browse'
+              ? 'Resources'
+              : 'Collections',
+            exact: true,
+          })
           const before = (await sectionBar.boundingBox())!.y
           const overflows = await scroll.evaluate(node => node.scrollHeight > node.clientHeight)
-          await scroll.evaluate(node => { node.scrollTop = node.scrollHeight })
-          if (overflows) expect(await scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(0)
+          await scroll.evaluate((node) => { node.scrollTop = node.scrollHeight })
+          if (overflows)
+            expect(await scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(0)
           else expect(await scroll.evaluate(node => node.scrollTop)).toBe(0)
           expect((await sectionBar.boundingBox())!.y).toBe(before)
-          layoutMetrics.push({ theme, width, view, height: tabBox.height, firstRowHeight: firstBox.height, scrollHeight: (await scroll.boundingBox())!.height })
-          await tab.screenshot({ path: testInfo.outputPath('clues-' + view + '-' + theme + '-' + width + '.png') })
+          layoutMetrics.push({
+            theme,
+            width,
+            view,
+            height: tabBox.height,
+            firstRowHeight: firstBox.height,
+            scrollHeight: (await scroll.boundingBox())!.height,
+          })
+          await tab.screenshot({
+            path: testInfo.outputPath(`clues-${view}-${theme}-${width}.png`),
+          })
         }
       }
     }
@@ -399,14 +466,16 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(githubSource).toBeFocused()
     await expect(githubSource).toHaveAttribute('aria-selected', 'true')
     await expect(sourceNavigation).toHaveAttribute('data-clue-active-source', 'builtin.github.issues')
-    await tab.evaluate(node => { (node as HTMLElement).style.width = '390px' })
+    await tab.evaluate((node) => { (node as HTMLElement).style.width = '390px' })
     await expect(sourceSelect).toBeVisible()
     await expect(sourceSelect).toContainText('GitHub Issues')
-    await tab.evaluate(node => { (node as HTMLElement).style.width = '640px' })
+    await tab.evaluate((node) => { (node as HTMLElement).style.width = '640px' })
     await expect(githubSource).toHaveAttribute('aria-selected', 'true')
     // The scope editor is still a locally owned floating task window.
     const scopeWindow = (): Locator => page.locator('[data-floating-window]')
-      .filter({ has: page.locator('[data-clue-scope-window]') })
+      .filter({
+        has: page.locator('[data-clue-scope-window]'),
+      })
     await expect(scopeWindow()).toHaveCount(0)
     await browser.getByRole('button', { name: /^Choose range/ }).first().click()
     await expect(scopeWindow()).toBeVisible()
@@ -414,7 +483,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     await githubScope.getByRole('textbox', { name: 'GitHub repository', exact: true }).fill('acme/widgets')
     await githubScope.getByRole('radio', { name: 'Closed', exact: true }).check()
     await page.mouse.move(0, 0)
-    await githubScope.screenshot({ path: testInfo.outputPath('clues-scope-github.png') })
+    await githubScope.screenshot({
+      path: testInfo.outputPath('clues-scope-github.png'),
+    })
     await githubScope.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(scopeWindow()).toHaveCount(0)
     // The unsaved draft survives a source round trip; saving is explicit.
@@ -435,7 +506,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     await feishuScope.getByRole('radio', { name: 'A wiki space', exact: true }).check()
     await feishuScope.getByRole('textbox', { name: 'A wiki space', exact: true }).fill('space-42')
     await page.mouse.move(0, 0)
-    await feishuScope.screenshot({ path: testInfo.outputPath('clues-scope-feishu.png') })
+    await feishuScope.screenshot({
+      path: testInfo.outputPath('clues-scope-feishu.png'),
+    })
     await feishuScope.getByRole('button', { name: 'Close', exact: true }).click()
     await selectClueSource(browser, 'builtin.files')
     await selectClueSource(browser, 'builtin.feishu.docs')
@@ -480,11 +553,11 @@ test('clues workbench stays usable across column widths and host themes', async 
 
     // A short workbench still contains the last pack row inside the 158px
     // pack viewport: geometry, not just visibility/scrollHeight.
-    await tab.evaluate(node => { (node as HTMLElement).style.height = '400px' })
+    await tab.evaluate((node) => { (node as HTMLElement).style.height = '400px' })
     await expect.poll(() => tab.evaluate(node => Math.round(node.getBoundingClientRect().height))).toBe(400)
     await expect(packs).toBeVisible()
     await packFilter.fill('')
-    await packScroll.evaluate(node => { node.scrollTop = node.scrollHeight })
+    await packScroll.evaluate((node) => { node.scrollTop = node.scrollHeight })
     const lastPack = packs.getByRole('button', { name: 'Manage pack: Product decisions', exact: true })
     await expect(lastPack).toBeVisible()
     // The progressive reveal keeps appending rows while the scroll lands;
@@ -493,13 +566,15 @@ test('clues workbench stays usable across column widths and host themes', async 
     // ancestor instead) so the reveal appends and the row settles inside the
     // 158px viewport before the box is sampled.
     const scrollShelfToEnd = async (): Promise<void> => {
-      await packScroll.evaluate(node => { node.scrollTop = node.scrollHeight })
+      await packScroll.evaluate((node) => { node.scrollTop = node.scrollHeight })
     }
     await expect.poll(async () => {
       await scrollShelfToEnd()
       const row = await lastPack.boundingBox()
       const box = await tab.boundingBox()
-      return row === null || box === null ? Number.POSITIVE_INFINITY : row.y + row.height - (box.y + box.height)
+      return row === null || box === null
+        ? Number.POSITIVE_INFINITY
+        : row.y + row.height - (box.y + box.height)
     }).toBeLessThanOrEqual(1)
     const lastPackBounds = (await lastPack.boundingBox())!
     const packScrollBounds = (await packScroll.boundingBox())!
@@ -520,8 +595,10 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(packs.getByRole('region', { name: 'Collections', exact: true })).toBeVisible()
     await expect(packFilter).toBeVisible()
     await page.mouse.move(0, 0)
-    await tab.screenshot({ path: testInfo.outputPath('clues-short-height-search.png') })
-    await tab.evaluate(node => { (node as HTMLElement).style.height = '' })
+    await tab.screenshot({
+      path: testInfo.outputPath('clues-short-height-search.png'),
+    })
+    await tab.evaluate((node) => { (node as HTMLElement).style.height = '' })
     await expect(packFilter).toBeVisible()
 
     await clueView(tab, 'browse')
@@ -533,9 +610,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     const resultRows = browser.locator('[data-clue-browser-state="page"] li')
     await expect(resultRows).toHaveCount(25)
     await expect.poll(() => results.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true)
-    await results.evaluate(node => { node.scrollTop = 0 })
-    await packScroll.evaluate(node => { node.scrollTop = 0 })
-    await resultRows.first().evaluate(node => { (node as HTMLElement).dataset.e2eFirst = 'true' })
+    await results.evaluate((node) => { node.scrollTop = 0 })
+    await packScroll.evaluate((node) => { node.scrollTop = 0 })
+    await resultRows.first().evaluate((node) => { (node as HTMLElement).dataset.e2eFirst = 'true' })
     const firstPageLabels = await resultRows.evaluateAll(nodes => nodes.slice(0, 25).map(node => node.textContent))
     await expect(browser.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0)
     await expect(browser.getByRole('button', { name: 'Previous', exact: true })).toHaveCount(0)
@@ -546,14 +623,16 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(results).toHaveAttribute('data-clue-request-busy', 'false')
     // Scroll and measure atomically: between two evaluates the fast loopback
     // append may already land five rows above the sentinel.
-    const appendProbe = await results.evaluate(node => {
+    const appendProbe = await results.evaluate((node) => {
       node.scrollTop = node.scrollHeight
       const sentinel = node.querySelector('[data-clue-result-sentinel]')
       const box = node.getBoundingClientRect()
       return {
         scrollTop: node.scrollTop,
         clientHeight: node.clientHeight,
-        sentinelTop: sentinel === null ? null : sentinel.getBoundingClientRect().top,
+        sentinelTop: sentinel === null
+          ? null
+          : sentinel.getBoundingClientRect().top,
         boxBottom: box.bottom,
       }
     })
@@ -564,7 +643,8 @@ test('clues workbench stays usable across column widths and host themes', async 
     // A loaded host can batch the first scroll event; nudge the bottom again
     // while the owner's in-flight guard keeps the append exactly-once.
     await expect.poll(async () => {
-      if (await resultRows.count() < 30) await results.evaluate(node => { node.scrollTop = node.scrollHeight })
+      if (await resultRows.count() < 30)
+        await results.evaluate((node) => { node.scrollTop = node.scrollHeight })
       return resultRows.count()
     }, { timeout: 20_000 }).toBe(30)
     await expect(resultRows.first()).toHaveAttribute('data-e2e-first', 'true')
@@ -573,20 +653,23 @@ test('clues workbench stays usable across column widths and host themes', async 
     expect(await results.evaluate(node => node.scrollTop)).toBeGreaterThanOrEqual(scrollBeforeAppend - 2)
     expect(clueListRequests).toBe(requestsBeforeAppend + 1)
     const lateListRequest = await page.waitForRequest(request => request.url().endsWith('/sidebar/api/clues.list'), { timeout: 750 })
-      .then(() => true).catch(() => false)
+      .then(() => true)
+      .catch(() => false)
     expect(lateListRequest).toBe(false)
     expect(clueListRequests).toBe(requestsBeforeAppend + 1)
     await expect(browser.locator('[data-clue-result-sentinel]')).toBeAttached()
-    await results.evaluate(node => { node.scrollTop = 0 })
+    await results.evaluate((node) => { node.scrollTop = 0 })
 
     // Runtime query flow: keyword search is trailing-edge debounced (300ms),
     // explicit Refresh invalidates exactly the page family, and a hidden or
     // revisited warm list is served without another network round trip.
     const searchRequests: string[] = []
     const resolveRequests: string[] = []
-    page.on('request', request => {
-      if (request.url().endsWith('/sidebar/api/clues.search')) searchRequests.push(request.url())
-      if (request.url().endsWith('/sidebar/api/clues.resolve')) resolveRequests.push(request.url())
+    page.on('request', (request) => {
+      if (request.url().endsWith('/sidebar/api/clues.search'))
+        searchRequests.push(request.url())
+      if (request.url().endsWith('/sidebar/api/clues.resolve'))
+        resolveRequests.push(request.url())
     })
     // Links/paths stay explicit: Enter resolves immediately, never through the
     // debounced keyword search.
@@ -623,7 +706,8 @@ test('clues workbench stays usable across column widths and host themes', async 
       await toggleBrowser()
       await expect(loading).toBeVisible()
       requestMetrics.pendingViewTimeAwayMs = Date.now() - leftAt
-    } finally {
+    }
+    finally {
       releaseList()
     }
     await expect(loading).toHaveCount(0)
@@ -650,7 +734,8 @@ test('clues workbench stays usable across column widths and host themes', async 
       await expect(loading).toBeVisible()
       expect(await loading.evaluate(node => getComputedStyle(node.querySelector('[aria-hidden="true"]') ?? node).animationName)).toBe('none')
       await expect.poll(() => clueListRequests).toBe(beforeReduced + 1)
-    } finally {
+    }
+    finally {
       releaseReduced()
     }
     await expect(loading).toHaveCount(0)
@@ -675,7 +760,7 @@ test('clues workbench stays usable across column widths and host themes', async 
     requestMetrics.cachedFilesReturnListRequests = clueListRequests - afterFeishuRequests
 
     // Pinned strip uses the same WorkbenchSection bar and keeps results usable.
-    await tab.evaluate(node => { (node as HTMLElement).style.width = '390px' })
+    await tab.evaluate((node) => { (node as HTMLElement).style.width = '390px' })
     await expect.poll(() => tab.evaluate(node => Math.round(node.getBoundingClientRect().width))).toBe(390)
     const pinnedTitles = ['api-contract.md', 'architecture-decisions.md', 'design-system.md']
     for (const title of pinnedTitles) {
@@ -697,9 +782,11 @@ test('clues workbench stays usable across column widths and host themes', async 
     await page.keyboard.press('Escape')
     await expect(popupMenu).toHaveCount(0)
     const pinnedResultsBounds = await results.boundingBox()
-    await results.evaluate(node => { node.scrollTop = 0 })
+    await results.evaluate((node) => { node.scrollTop = 0 })
     await page.mouse.move(0, 0)
-    await tab.screenshot({ path: testInfo.outputPath('clues-pinned-390.png') })
+    await tab.screenshot({
+      path: testInfo.outputPath('clues-pinned-390.png'),
+    })
     expect(pinnedResultsBounds!.height).toBeGreaterThanOrEqual(96)
     for (const title of pinnedTitles) {
       await results.getByRole('button', { name: `More actions: ${title}`, exact: true }).click()
@@ -710,7 +797,7 @@ test('clues workbench stays usable across column widths and host themes', async 
 
     await clueView(tab, 'packs')
     // Pack management opens a real floating surface.
-    await tab.evaluate(node => { (node as HTMLElement).style.width = '' })
+    await tab.evaluate((node) => { (node as HTMLElement).style.width = '' })
     await packFilter.fill('Release context')
     // The shelf row carries the same native menu as the browser/pins rows.
     const shelfPack = packs.getByRole('button', { name: 'Manage pack: Release context and implementation references', exact: true })
@@ -728,7 +815,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     await shelfPack.click()
     const packWindow = await floatClueWindow(page, page.locator('[data-clue-pack-window]'))
     await page.mouse.move(0, 0)
-    await packWindow.screenshot({ path: testInfo.outputPath('clues-pack-management.png') })
+    await packWindow.screenshot({
+      path: testInfo.outputPath('clues-pack-management.png'),
+    })
     const packFooter = packWindow.locator('[data-clue-pack-footer]')
     const insertPackAction = packFooter.getByRole('button', { name: 'Insert pack reference', exact: true })
     await expect(insertPackAction).toBeVisible()
@@ -739,7 +828,6 @@ test('clues workbench stays usable across column widths and host themes', async 
     expect(packFrameBounds.y + packFrameBounds.height - insertPackBounds.y - insertPackBounds.height).toBeCloseTo(14, 0)
     expect(await packWindow.locator('[data-window-handle]').getByRole('button', { name: 'Insert pack reference', exact: true }).count()).toBe(0)
     expect(await packWindow.locator('[data-clue-pack-window]').evaluate(node => getComputedStyle(node).paddingLeft)).toBe('12px')
-
 
     // Member row menu (mouse + keyboard) uses the same host Menu.
     const memberRow = packWindow.locator('li').first()
@@ -759,10 +847,14 @@ test('clues workbench stays usable across column widths and host themes', async 
 
     // Add page: single Back, no pins, no footer until a selection exists, and
     // the pack identity header is hidden. Candidates use the same menu.
-    const packMembersBefore = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
-    const packMembersBeforeJson = await packMembersBefore.json() as { value: { packs: { name: string; members: string[] }[] } }
+    const packMembersBefore = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
+    const packMembersBeforeJson = await packMembersBefore.json() as { value: { packs: { name: string, members: string[] }[] } }
     const releaseMembersBefore = packMembersBeforeJson.value.packs
-      .find(pack => pack.name === 'Release context and implementation references')!.members.length
+      .find(pack => pack.name === 'Release context and implementation references')!
+      .members
+      .length
     await packWindow.getByRole('button', { name: 'Add members', exact: true }).click()
     const addPage = packWindow.locator('[data-clue-add-member]')
     await expect(addPage).toBeVisible()
@@ -773,14 +865,16 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(addPage.getByRole('button', { name: 'Add selected', exact: true })).toHaveCount(0)
     const addNav = addPage.locator('[data-clue-source-navigation]')
     const beforeWide = await packWindow.evaluate(node => (node as HTMLElement).style.width)
-    await packWindow.evaluate(node => { (node as HTMLElement).style.width = '680px' })
+    await packWindow.evaluate((node) => { (node as HTMLElement).style.width = '680px' })
     await expect(addNav.getByRole('tablist')).toBeVisible()
     await selectClueSource(addPage, 'builtin.files')
     await packWindow.evaluate((node, width) => { (node as HTMLElement).style.width = width }, beforeWide)
     const addSearch = addPage.getByRole('textbox').first()
     await expect(addSearch.locator('..')).toHaveCSS('height', '32px')
     await expect(addSearch).toHaveCSS('font-size', '13px')
-    const addRow = addPage.locator('ul li').filter({ has: page.getByRole('checkbox', { name: 'Select reference-08-long-resource-name.md', exact: true }) })
+    const addRow = addPage.locator('ul li').filter({
+      has: page.getByRole('checkbox', { name: 'Select reference-08-long-resource-name.md', exact: true }),
+    })
     await expect(addRow).toBeVisible()
     await addRow.click({ button: 'right' })
     await expect(shelfMenu).toBeVisible()
@@ -793,20 +887,24 @@ test('clues workbench stays usable across column widths and host themes', async 
     const addAction = packWindow.locator('[data-clue-pack-add-footer]').getByRole('button', { name: 'Add selected', exact: true })
     await expect(addAction).toBeVisible()
     const originalPackSize = await packWindow.evaluate(node => ({ width: (node as HTMLElement).style.width, height: (node as HTMLElement).style.height }))
-    await packWindow.evaluate(node => { (node as HTMLElement).style.width = '320px'; (node as HTMLElement).style.height = '240px' })
+    await packWindow.evaluate((node) => { (node as HTMLElement).style.width = '320px'; (node as HTMLElement).style.height = '240px' })
     await expect(addNav.getByRole('button', { name: 'Source', exact: true })).toContainText('Local files')
     await expect(addNav.getByRole('tablist')).toHaveCount(0)
     const compactPackBounds = (await packWindow.boundingBox())!
     const compactAddBounds = (await addAction.boundingBox())!
     expect(compactAddBounds.y).toBeGreaterThanOrEqual(compactPackBounds.y)
     expect(compactAddBounds.y + compactAddBounds.height).toBeLessThanOrEqual(compactPackBounds.y + compactPackBounds.height)
-    await packWindow.screenshot({ path: testInfo.outputPath('clues-pack-add-320x240.png') })
+    await packWindow.screenshot({
+      path: testInfo.outputPath('clues-pack-add-320x240.png'),
+    })
     await packWindow.evaluate((node, size) => { (node as HTMLElement).style.width = size.width; (node as HTMLElement).style.height = size.height }, originalPackSize)
     await addAction.click()
     await expect(addPage).toHaveCount(0)
     await expect(packWindow.getByRole('textbox', { name: 'Pack name', exact: true })).toBeVisible()
-    const packMembersAfter = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
-    const packMembersAfterJson = await packMembersAfter.json() as { value: { packs: { name: string; members: string[] }[] } }
+    const packMembersAfter = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
+    const packMembersAfterJson = await packMembersAfter.json() as { value: { packs: { name: string, members: string[] }[] } }
     expect(packMembersAfterJson.value.packs
       .find(pack => pack.name === 'Release context and implementation references')!.members.length)
       .toBe(releaseMembersBefore + 1)
@@ -819,15 +917,20 @@ test('clues workbench stays usable across column widths and host themes', async 
     // Candidate context menu is the real host Menu: Preview opens the SAME
     // detail window; the keyboard path (Shift+F10 on the focused row) opens it
     // too and Escape closes it without navigating.
-    await results.evaluate(node => { node.scrollTop = 0 })
+    await results.evaluate((node) => { node.scrollTop = 0 })
     const detailRow = results.locator('li')
-      .filter({ has: page.getByRole('button', { name: 'api-contract.md', exact: true }) }).first()
+      .filter({
+        has: page.getByRole('button', { name: 'api-contract.md', exact: true }),
+      })
+      .first()
     await detailRow.click({ button: 'right' })
     const rowMenu = popupMenu
     await expect(rowMenu).toBeVisible()
     await expect(rowMenu.getByRole('menuitem', { name: 'Preview', exact: true })).toBeVisible()
     await page.mouse.move(0, 0)
-    await rowMenu.screenshot({ path: testInfo.outputPath('clues-context-menu.png') })
+    await rowMenu.screenshot({
+      path: testInfo.outputPath('clues-context-menu.png'),
+    })
     const readsBeforeDetail = clueReadRequests
     const editsBeforeDetail = clueLoadEditRequests
     await rowMenu.getByRole('menuitem', { name: 'Preview', exact: true }).click()
@@ -884,7 +987,7 @@ test('clues workbench stays usable across column widths and host themes', async 
     const windowBody = detailWindow.locator('[data-window-body]')
     await expect(windowBody).toHaveAttribute('data-window-body-layout', 'fill')
     expect(await windowBody.evaluate(node => getComputedStyle(node).padding)).toBe('0px')
-    const documentGeometry = await detailWindow.evaluate(node => {
+    const documentGeometry = await detailWindow.evaluate((node) => {
       const body = node.querySelector<HTMLElement>('[data-window-body]')!
       const documentRoot = node.querySelector<HTMLElement>('[data-window-document]')!
       const status = node.querySelector<HTMLElement>('[data-window-loading], [data-window-saved], [data-window-error]')
@@ -915,7 +1018,8 @@ test('clues workbench stays usable across column widths and host themes', async 
       detailHeader,
     ]
     const toolbar = detailWindow.locator('[data-window-toolbar]')
-    if (await toolbar.count() > 0) floatingSurfaces.push(toolbar)
+    if (await toolbar.count() > 0)
+      floatingSurfaces.push(toolbar)
     for (const surface of floatingSurfaces) {
       expect(await effectiveBackground(surface), await surface.getAttribute('class') ?? 'surface').toBe(layer1)
     }
@@ -959,8 +1063,10 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(editorPane).toBeHidden()
     await expect(previewHeading).toContainText('Edited title')
     await page.mouse.move(0, 0)
-    await detailWindow.screenshot({ path: testInfo.outputPath('clues-detail-window.png') })
-    const retainedDraft = await editorHandle!.evaluate(node => {
+    await detailWindow.screenshot({
+      path: testInfo.outputPath('clues-detail-window.png'),
+    })
+    const retainedDraft = await editorHandle!.evaluate((node) => {
       const textarea = node as HTMLTextAreaElement
       return { value: textarea.value, start: textarea.selectionStart, end: textarea.selectionEnd }
     })
@@ -984,7 +1090,7 @@ test('clues workbench stays usable across column widths and host themes', async 
     await resizeWindowX(detailWindow, 320)
     await expect(previewPane).toBeVisible()
     await expect(editorPane).toBeHidden()
-    expect(await detailWindow.evaluate(node => {
+    expect(await detailWindow.evaluate((node) => {
       const body = node.querySelector<HTMLElement>('[data-window-body]')!
       const documentRoot = node.querySelector<HTMLElement>('[data-window-document]')!
       const preview = node.querySelector<HTMLElement>('[data-window-document-preview]')!
@@ -994,7 +1100,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     })).toBe(true)
     expect(await detailWindow.getByRole('tablist').evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
     await page.mouse.move(0, 0)
-    await detailWindow.screenshot({ path: testInfo.outputPath('clues-detail-narrow-320.png') })
+    await detailWindow.screenshot({
+      path: testInfo.outputPath('clues-detail-narrow-320.png'),
+    })
 
     // Close is not discard: the current mode and the draft stay; only the
     // explicit Discard action leaves. Save is never pressed (no fixture write).
@@ -1018,7 +1126,9 @@ test('clues workbench stays usable across column widths and host themes', async 
 
     // Server-maximum destination name created through the public pack API.
     const longName = '长'.repeat(200)
-    const longPack = await api.post(sidebarApi('clues.packs.create'), { data: { workspaceId, name: longName, members: [] } })
+    const longPack = await api.post(sidebarApi('clues.packs.create'), {
+      data: { workspaceId, name: longName, members: [] },
+    })
     expect(longPack.ok()).toBe(true)
     expect((await longPack.json() as { ok: boolean }).ok).toBe(true)
     await clueView(tab, 'packs')
@@ -1039,20 +1149,27 @@ test('clues workbench stays usable across column widths and host themes', async 
     expect(await insertPrimary.evaluate(node => getComputedStyle(node).backgroundColor))
       .toBe(await resolveToken('--dsw-alias-button-primary-fill'))
     for (const dark of [false, true]) {
-      await page.evaluate(value => { document.body.toggleAttribute('data-ds-dark-theme', value); document.documentElement.style.colorScheme = value ? 'dark' : 'light' }, dark)
+      await page.evaluate((value) => { document.body.toggleAttribute('data-ds-dark-theme', value); document.documentElement.style.colorScheme = value ? 'dark' : 'light' }, dark)
       const primaryFill = await resolveToken('--dsw-alias-button-primary-fill')
       const primaryHover = await resolveToken('--dsw-alias-button-primary-hover')
       const primaryText = await resolveToken('--dsw-alias-label-primary-foreground')
       for (const hovered of [false, true]) {
-        if (hovered) await insertPrimary.hover()
+        if (hovered)
+          await insertPrimary.hover()
         else await page.mouse.move(0, 0)
-        const paint = await insertPrimary.evaluate(node => {
+        const paint = await insertPrimary.evaluate((node) => {
           const style = getComputedStyle(node)
           const context = document.createElement('canvas').getContext('2d')!
           const luminance = (value: string): number => {
             context.fillStyle = value; context.fillRect(0, 0, 1, 1)
-            const channels = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
-            const linear = channels.map(channel => { const c = channel / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+            const channels = [
+              ...context.getImageData(0, 0, 1, 1).data,
+            ].slice(0, 3)
+            const linear = channels.map((channel) => {
+              const c = channel / 255; return c <= 0.04045
+                ? c / 12.92
+                : ((c + 0.055) / 1.055) ** 2.4
+            })
             return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722
           }
           const bg = luminance(style.backgroundColor); const fg = luminance(style.color)
@@ -1061,7 +1178,11 @@ test('clues workbench stays usable across column widths and host themes', async 
         expect(paint.foreground).toBe(primaryText)
         expect(paint.fill).toBe(hovered ? primaryHover : primaryFill)
         expect(paint.contrast).toBeGreaterThanOrEqual(4.5)
-        colorMetrics.push({ theme: dark ? 'dark' : 'light', hovered, ...paint })
+        colorMetrics.push({
+          theme: dark ? 'dark' : 'light',
+          hovered,
+          ...paint,
+        })
       }
     }
     await page.mouse.move(0, 0)
@@ -1078,15 +1199,22 @@ test('clues workbench stays usable across column widths and host themes', async 
     expect((await composer.textContent())?.trim() ?? '').toBe(composerBeforeCollection)
     const collectionWindow = await floatClueWindow(page, page.locator('[data-clue-collection]'))
     await page.mouse.move(0, 0)
-    await collectionWindow.screenshot({ path: testInfo.outputPath('clues-collection-window.png') })
+    await collectionWindow.screenshot({
+      path: testInfo.outputPath('clues-collection-window.png'),
+    })
     const collectionForm = collectionWindow.locator('form[data-clue-collection]')
     const destinationSearch = collectionWindow.getByRole('searchbox', { name: 'Search clue packs', exact: true })
-    const destinationSearchLayout = await destinationSearch.evaluate(node => {
+    const destinationSearchLayout = await destinationSearch.evaluate((node) => {
       const input = node as HTMLElement
       const wrapper = input.parentElement!
-      return { inputHeight: input.getBoundingClientRect().height, wrapperHeight: wrapper.getBoundingClientRect().height,
-        inputBorder: getComputedStyle(input).borderWidth, inputFontSize: getComputedStyle(input).fontSize,
-        inputLineHeight: getComputedStyle(input).lineHeight, wrapperBorder: getComputedStyle(wrapper).borderWidth }
+      return {
+        inputHeight: input.getBoundingClientRect().height,
+        wrapperHeight: wrapper.getBoundingClientRect().height,
+        inputBorder: getComputedStyle(input).borderWidth,
+        inputFontSize: getComputedStyle(input).fontSize,
+        inputLineHeight: getComputedStyle(input).lineHeight,
+        wrapperBorder: getComputedStyle(wrapper).borderWidth,
+      }
     })
     writeFileSync(testInfo.outputPath('clues-destination-search-metrics.json'), JSON.stringify(destinationSearchLayout, null, 2))
     // SearchField's wrapper owns the control frame; the searchbox inside is unframed.
@@ -1115,7 +1243,7 @@ test('clues workbench stays usable across column widths and host themes', async 
     await resizeWindowX(collectionWindow, 320)
     await longTarget.scrollIntoViewIfNeeded()
     const longNameSpan = longTarget.locator('span:not([data-clue-artwork])').first()
-    const longNameStyle = await longNameSpan.evaluate(node => {
+    const longNameStyle = await longNameSpan.evaluate((node) => {
       const style = getComputedStyle(node)
       const parsedLineHeight = Number.parseFloat(style.lineHeight)
       return {
@@ -1139,7 +1267,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     expect(longTargetBounds.y + longTargetBounds.height).toBeLessThanOrEqual(longFrameBounds.y + longFrameBounds.height + 1)
     expect(await longTarget.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
     await page.mouse.move(0, 0)
-    await collectionWindow.screenshot({ path: testInfo.outputPath('clues-collection-long-name-320.png') })
+    await collectionWindow.screenshot({
+      path: testInfo.outputPath('clues-collection-long-name-320.png'),
+    })
 
     // Closing is not cancellation: the tray selection survives, and the New
     // name draft survives a close/reopen round trip.
@@ -1161,8 +1291,10 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(draftedCollection.getByRole('textbox', { name: 'Pack name', exact: true })).toHaveValue('Review context')
     await expect(draftedCollection.getByRole('button', { name: 'Create', exact: true })).toBeVisible()
 
-    const packsBeforeAdd = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
-    const packsBeforeJson = await packsBeforeAdd.json() as { value: { packs: { name: string; members: string[] }[] } }
+    const packsBeforeAdd = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
+    const packsBeforeJson = await packsBeforeAdd.json() as { value: { packs: { name: string, members: string[] }[] } }
     const releaseBefore = packsBeforeJson.value.packs.find(pack => pack.name === 'Release context and implementation references')!
     const selectedIds = ['api-contract.md', 'architecture-decisions.md'].map(title => memberIdByTitle.get(title)!)
     expect(selectedIds.every(id => id !== undefined && !releaseBefore.members.includes(id))).toBe(true)
@@ -1176,7 +1308,10 @@ test('clues workbench stays usable across column widths and host themes', async 
     await page.route(addMemberRoute, route => route.fulfill({
       status: 409,
       contentType: 'application/json',
-      body: JSON.stringify({ ok: false, error: { code: 'conflict', message: 'forced add failure' } }),
+      body: JSON.stringify({
+        ok: false,
+        error: { code: 'conflict', message: 'forced add failure' },
+      }),
     }))
     const failedAdd = page.waitForResponse(response => response.url().endsWith('/clues.packs.addMember') && response.status() === 409)
     await releaseTarget.getByRole('radio').check()
@@ -1195,14 +1330,18 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(draftedCollection).toHaveCount(0)
     await expect(tray).toHaveCount(0)
     expect((await composer.textContent())?.trim() ?? '').toBe(composerBeforeCollection)
-    const packsAfterAdd = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
-    const packsAfterJson = await packsAfterAdd.json() as { value: { packs: { name: string; members: string[] }[] } }
+    const packsAfterAdd = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
+    const packsAfterJson = await packsAfterAdd.json() as { value: { packs: { name: string, members: string[] }[] } }
     const releaseAfter = packsAfterJson.value.packs.find(pack => pack.name === 'Release context and implementation references')!
     expect(releaseAfter.members.length).toBe(releaseBefore.members.length + 2)
     expect(releaseAfter.members).toEqual(expect.arrayContaining(selectedIds))
 
     // The inline create row writes nothing before its explicit submit.
-    const listBeforeCreate = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
+    const listBeforeCreate = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
     expect(JSON.stringify(await listBeforeCreate.json())).not.toContain('Window-created pack')
     await clueView(tab, 'packs')
     await packs.getByRole('button', { name: 'New', exact: true }).click()
@@ -1211,14 +1350,20 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(createInput).toBeVisible()
     await createInput.fill('Window-created pack')
     await page.mouse.move(0, 0)
-    await tab.screenshot({ path: testInfo.outputPath('clues-pack-create-window.png') })
-    const listDuringCreate = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
+    await tab.screenshot({
+      path: testInfo.outputPath('clues-pack-create-window.png'),
+    })
+    const listDuringCreate = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
     expect(JSON.stringify(await listDuringCreate.json())).not.toContain('Window-created pack')
     await createForm.getByRole('button', { name: 'Create', exact: true }).click()
     await expect(createForm).toHaveCount(0)
     await expect(packs.getByRole('button', { name: 'Manage pack: Window-created pack', exact: true })).toBeVisible()
-    const listAfterCreate = await api.post(sidebarApi('clues.packs.list'), { data: { workspaceId } })
-    const createdPacks = await listAfterCreate.json() as { value: { packs: { name: string; members: string[] }[] } }
+    const listAfterCreate = await api.post(sidebarApi('clues.packs.list'), {
+      data: { workspaceId },
+    })
+    const createdPacks = await listAfterCreate.json() as { value: { packs: { name: string, members: string[] }[] } }
     expect(createdPacks.value.packs.find(pack => pack.name === 'Window-created pack')?.members).toEqual([])
 
     // The gear opens the full shared settings component on Clue sources.
@@ -1227,7 +1372,15 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(settingsWindow).toContainText('Sidebar settings')
     const gearGroups = settingsWindow.getByRole('tablist', { name: 'Settings groups', exact: true })
     await expect(gearGroups.getByRole('tab')).toHaveCount(7)
-    for (const group of ['General', 'Tabs', 'Start page', 'Selection actions', 'File viewers', 'Clue sources', 'Appearance']) {
+    for (const group of [
+      'General',
+      'Tabs',
+      'Start page',
+      'Selection actions',
+      'File viewers',
+      'Clue sources',
+      'Appearance',
+    ]) {
       await expect(gearGroups.getByRole('tab', { name: group, exact: true })).toBeVisible()
     }
     await expect(gearGroups.getByRole('tab', { name: 'Clue sources', exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -1240,7 +1393,9 @@ test('clues workbench stays usable across column widths and host themes', async 
     await expect(settingsWindow.getByRole('button', { name: 'Configure source: GitHub Issues', exact: true })).toBeVisible()
     await expect(settingsWindow.getByRole('button', { name: 'Configure source: Feishu docs', exact: true })).toBeVisible()
     await page.mouse.move(0, 0)
-    await settingsWindow.screenshot({ path: testInfo.outputPath('clues-settings-window.png') })
+    await settingsWindow.screenshot({
+      path: testInfo.outputPath('clues-settings-window.png'),
+    })
     await expect(settingsWindow.locator('[data-clue-source-status="unchecked"]')).toHaveCount(0)
     const statusRequestsBeforeReopen = clueStatusRequests
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1254,19 +1409,27 @@ test('clues workbench stays usable across column widths and host themes', async 
     requestMetrics.settingsReopenStatusRequests = clueStatusRequests - statusRequestsBeforeReopen
     writeFileSync(testInfo.outputPath('clues-request-metrics.json'), `${JSON.stringify(requestMetrics, null, 2)}\n`)
 
-
     // Feishu returns its declared permission choices from a plain status read,
     // before (and without) authorization. Opening the config shows all eleven
     // translated checkboxes; Connect is NEVER clicked here.
     const connectionStatus = await api.post(sidebarApi('clues.connections.status'), { data: {} })
     const connectionStatusJson = await connectionStatus.json() as {
-      value: { connections: { connectionId: string; availableCapabilities?: string[]; selectableCapabilities?: string[] }[] }
+      value: { connections: { connectionId: string, availableCapabilities?: string[], selectableCapabilities?: string[] }[] }
     }
     const feishuConnection = connectionStatusJson.value.connections
       .find(connection => connection.connectionId === 'feishu.lark.auth')
     const declaredCapabilities = [
-      'docs.read', 'docs.search', 'docs.edit', 'wiki.read', 'tasks.read', 'tasks.edit',
-      'docs.comments.read', 'docs.comments.write', 'tasks.comments.read', 'tasks.comments.write', 'people.read',
+      'docs.read',
+      'docs.search',
+      'docs.edit',
+      'wiki.read',
+      'tasks.read',
+      'tasks.edit',
+      'docs.comments.read',
+      'docs.comments.write',
+      'tasks.comments.read',
+      'tasks.comments.write',
+      'people.read',
     ]
     expect(feishuConnection?.availableCapabilities).toEqual(expect.arrayContaining(declaredCapabilities))
     expect(feishuConnection?.selectableCapabilities).toEqual(expect.arrayContaining(declaredCapabilities))
@@ -1287,13 +1450,15 @@ test('clues workbench stays usable across column widths and host themes', async 
       'Post document comments',
       'Read task comments',
       'Post task comments and replies',
-      "Resolve people's display names",
+      'Resolve people\'s display names',
     ]) {
       await expect(configWindow.getByText(label, { exact: true })).toBeVisible()
     }
     await expect(configWindow.getByRole('checkbox')).toHaveCount(11)
     await page.mouse.move(0, 0)
-    await configWindow.locator('fieldset').screenshot({ path: testInfo.outputPath('clues-feishu-permissions.png') })
+    await configWindow.locator('fieldset').screenshot({
+      path: testInfo.outputPath('clues-feishu-permissions.png'),
+    })
     await configWindow.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(configWindow).toHaveCount(0)
     await settingsWindow.getByRole('button', { name: 'Close', exact: true }).click()
@@ -1303,17 +1468,34 @@ test('clues workbench stays usable across column widths and host themes', async 
     // have gh installed/authorized. The host, source UI and action wiring stay real.
     // Nothing is installed/authorized here and no install button is clicked.
     const catalogueResponse = await api.post(sidebarApi('clues.sources'), { data: {} })
-    const catalogueBody = await catalogueResponse.json() as { value: { sources: { sourceId: string; dependencyIds?: string[] }[] } }
+    const catalogueBody = await catalogueResponse.json() as { value: { sources: { sourceId: string, dependencyIds?: string[] }[] } }
     const githubDependency = catalogueBody.value.sources.find(source => source.sourceId === 'builtin.github.issues')?.dependencyIds?.[0]
     expect(githubDependency).toBeTruthy()
     const inspectPattern = '**/sidebar/api/clues.dependencies.inspect'
-    await page.route(inspectPattern, async route => {
+    await page.route(inspectPattern, async (route) => {
       if (route.request().postDataJSON()?.dependencyId !== githubDependency) { await route.continue(); return }
-      await route.fulfill({ status: 200, json: { ok: true, value: { dependencies: [{
-        dependencyId: githubDependency, name: 'GitHub CLI', command: 'gh', state: 'missing',
-        platform: 'darwin', arch: 'arm64', supported: true, installable: true,
-        minimumVersion: '2.81.0', recommendedVersion: '2.102.0',
-      }] } } })
+      await route.fulfill({
+        status: 200,
+        json: {
+          ok: true,
+          value: {
+            dependencies: [
+              {
+                dependencyId: githubDependency,
+                name: 'GitHub CLI',
+                command: 'gh',
+                state: 'missing',
+                platform: 'darwin',
+                arch: 'arm64',
+                supported: true,
+                installable: true,
+                minimumVersion: '2.81.0',
+                recommendedVersion: '2.102.0',
+              },
+            ],
+          },
+        },
+      })
     })
     // The dependency was already inspected above. Changing a route fixture is
     // not a runtime mutation: use the same explicit Recheck as a real user so
@@ -1333,19 +1515,25 @@ test('clues workbench stays usable across column widths and host themes', async 
     const readinessEntry = readiness.getByRole('button', { name: 'One-click install', exact: true })
     await expect(readinessEntry).toBeVisible()
     await expect(readinessEntry).toBeEnabled()
-    await readiness.screenshot({ path: testInfo.outputPath('clues-source-install-entry.png') })
+    await readiness.screenshot({
+      path: testInfo.outputPath('clues-source-install-entry.png'),
+    })
     await page.unroute(inspectPattern)
     await selectClueSource(browser, 'builtin.files')
     await expect(browser.locator('[data-clue-browser-state="page"]')).toBeVisible()
 
     // Restore native geometry for the complete DSH integration screenshot.
-    await tab.evaluate(node => { (node as HTMLElement).style.width = '' })
+    await tab.evaluate((node) => { (node as HTMLElement).style.width = '' })
     await resizePanel(initialPanelWidth)
     await page.evaluate(() => { document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = 'light' })
     await page.mouse.move(0, 0)
-    await tab.screenshot({ path: testInfo.outputPath('clues-workbench-overview.png') })
+    await tab.screenshot({
+      path: testInfo.outputPath('clues-workbench-overview.png'),
+    })
     await page.evaluate(() => { document.body.setAttribute('data-ds-dark-theme', ''); document.documentElement.style.colorScheme = 'dark' })
-    await page.screenshot({ path: testInfo.outputPath('clues-integrated-shell-dark.png') })
+    await page.screenshot({
+      path: testInfo.outputPath('clues-integrated-shell-dark.png'),
+    })
     await page.evaluate(() => { document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = 'light' })
 
     await clueView(tab, 'packs')
@@ -1370,11 +1558,13 @@ test('clues workbench stays usable across column widths and host themes', async 
     const action = share.getByRole('button', { name: 'Export .cluepack', exact: true })
     await expect(action).toBeVisible()
     const before = await action.boundingBox()
-    await panel.evaluate(node => { node.scrollTop = node.scrollHeight })
+    await panel.evaluate((node) => { node.scrollTop = node.scrollHeight })
     expect(await panel.evaluate(node => node.scrollTop)).toBeGreaterThan(0)
     const after = await action.boundingBox()
     expect(after?.y).toBe(before?.y)
-    await share.screenshot({ path: testInfo.outputPath('clues-share-fixed-actions.png') })
+    await share.screenshot({
+      path: testInfo.outputPath('clues-share-fixed-actions.png'),
+    })
     await shareWindow.getByRole('button', { name: 'Close', exact: true }).click()
 
     // The plugin's same full settings component is also available in Settings.
@@ -1389,13 +1579,17 @@ test('clues workbench stays usable across column widths and host themes', async 
     expect((await generalHeading.locator('..').boundingBox())!.width).toBeLessThanOrEqual(800)
     const settingsColumns = await fullSettings.evaluate(node => ({ width: node.getBoundingClientRect().width, overflow: node.scrollWidth - node.clientWidth }))
     expect(settingsColumns.overflow).toBeLessThanOrEqual(1)
-    await fullSettings.screenshot({ path: testInfo.outputPath('settings-unified-general.png') })
+    await fullSettings.screenshot({
+      path: testInfo.outputPath('settings-unified-general.png'),
+    })
     // The host's default Settings dialog gives plugins a 564px content column,
     // so the tab row uses its bounded horizontal scroller.
     const hostSettings = page.getByRole('dialog', { name: 'Settings', exact: true })
-    await hostSettings.evaluate(node => { (node as HTMLElement).style.width = '1280px'; (node as HTMLElement).style.maxWidth = 'calc(100vw - 48px)' })
+    await hostSettings.evaluate((node) => { (node as HTMLElement).style.width = '1280px'; (node as HTMLElement).style.maxWidth = 'calc(100vw - 48px)' })
     await expect(groups).toBeVisible()
-    await fullSettings.screenshot({ path: testInfo.outputPath('settings-unified-wide.png') })
+    await fullSettings.screenshot({
+      path: testInfo.outputPath('settings-unified-wide.png'),
+    })
     await groups.getByRole('tab', { name: 'Tabs', exact: true }).click()
     const featureRows = fullSettings.locator('[data-settings-row]')
     expect(await featureRows.count()).toBeGreaterThan(3)
@@ -1406,63 +1600,84 @@ test('clues workbench stays usable across column widths and host themes', async 
     const switches = fullSettings.locator('[data-settings-toggle="on"]')
     await expect(switches.first()).toBeVisible()
     for (const dark of [false, true]) {
-      await page.evaluate(value => { document.body.toggleAttribute('data-ds-dark-theme', value); document.documentElement.style.colorScheme = value ? 'dark' : 'light' }, dark)
+      await page.evaluate((value) => { document.body.toggleAttribute('data-ds-dark-theme', value); document.documentElement.style.colorScheme = value ? 'dark' : 'light' }, dark)
       const expectedThumb = await resolveWithin(fullSettings, '--dsw-alias-label-primary-foreground')
       const expectedTrack = await resolveWithin(fullSettings, '--dsw-alias-label-primary')
       for (const candidate of await switches.all()) {
         await expect(candidate).toHaveAttribute('role', 'switch')
         await expect(candidate).toHaveAttribute('aria-checked', 'true')
         await expect(candidate.locator(':scope > span > span')).toHaveCSS('background-color', expectedThumb)
-        const paint = await candidate.evaluate(node => {
+        const paint = await candidate.evaluate((node) => {
           const track = node.querySelector('span')!
           return { track: getComputedStyle(track).backgroundColor, thumb: getComputedStyle(track.querySelector('span')!).backgroundColor }
         })
         expect(paint.track).toBe(expectedTrack)
         expect(paint.thumb).toBe(expectedThumb)
-        colorMetrics.push({ control: 'inventory-switch', theme: dark ? 'dark' : 'light', ...paint })
+        colorMetrics.push({
+          control: 'inventory-switch',
+          theme: dark ? 'dark' : 'light',
+          ...paint,
+        })
       }
-      await fullSettings.screenshot({ path: testInfo.outputPath(`settings-neutral-features-${dark ? 'dark' : 'light'}.png`) })
+      await fullSettings.screenshot({
+        path: testInfo.outputPath(`settings-neutral-features-${dark ? 'dark' : 'light'}.png`),
+      })
     }
     await page.evaluate(() => { document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = 'light' })
-    await fullSettings.screenshot({ path: testInfo.outputPath('settings-unified-features.png') })
-    await fullSettings.evaluate(node => { (node as HTMLElement).style.width = '390px' })
+    await fullSettings.screenshot({
+      path: testInfo.outputPath('settings-unified-features.png'),
+    })
+    await fullSettings.evaluate((node) => { (node as HTMLElement).style.width = '390px' })
     // At 390px the rail collapses to one group select over the same rows.
     const narrowGroupSelect = fullSettings.getByRole('button', { name: 'Settings groups', exact: true })
     await expect(narrowGroupSelect).toBeVisible()
     await expect(groups.getByRole('tab')).toHaveCount(0)
     expect(await fullSettings.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
-    await fullSettings.screenshot({ path: testInfo.outputPath('settings-unified-narrow.png') })
-    await fullSettings.evaluate(node => { (node as HTMLElement).style.width = '' })
+    await fullSettings.screenshot({
+      path: testInfo.outputPath('settings-unified-narrow.png'),
+    })
+    await fullSettings.evaluate((node) => { (node as HTMLElement).style.width = '' })
     await expect(groups).toBeVisible()
     await groups.getByRole('tab', { name: 'Clue sources', exact: true }).click()
     await expect(fullSettings.locator('[data-clue-source]')).toHaveCount(5)
     const nativeSwitch = fullSettings.locator('[data-clue-source="builtin.files"] button[role="switch"][aria-checked="true"]')
     for (const dark of [false, true]) {
-      await page.evaluate(value => { document.body.toggleAttribute('data-ds-dark-theme', value); document.documentElement.style.colorScheme = value ? 'dark' : 'light' }, dark)
+      await page.evaluate((value) => { document.body.toggleAttribute('data-ds-dark-theme', value); document.documentElement.style.colorScheme = value ? 'dark' : 'light' }, dark)
       const expectedThumb = await resolveWithin(fullSettings, '--dsw-alias-label-primary-foreground')
       const expectedTrack = await resolveWithin(fullSettings, '--dsw-alias-label-primary')
       await expect(nativeSwitch).toHaveAttribute('aria-checked', 'true')
-      const paint = await nativeSwitch.evaluate(node => {
+      const paint = await nativeSwitch.evaluate((node) => {
         const track = node.querySelector('span')!
         return { track: getComputedStyle(track).backgroundColor, thumb: getComputedStyle(track.querySelector('span')!).backgroundColor }
       })
       expect(paint.track).toBe(expectedTrack)
       expect(paint.thumb).toBe(expectedThumb)
-      colorMetrics.push({ control: 'native-switch', theme: dark ? 'dark' : 'light', ...paint })
-      await fullSettings.screenshot({ path: testInfo.outputPath(`settings-neutral-sources-${dark ? 'dark' : 'light'}.png`) })
+      colorMetrics.push({
+        control: 'native-switch',
+        theme: dark ? 'dark' : 'light',
+        ...paint,
+      })
+      await fullSettings.screenshot({
+        path: testInfo.outputPath(`settings-neutral-sources-${dark ? 'dark' : 'light'}.png`),
+      })
     }
     await page.evaluate(() => { document.body.removeAttribute('data-ds-dark-theme'); document.documentElement.style.colorScheme = 'light' })
     writeFileSync(testInfo.outputPath('clues-color-metrics.json'), `${JSON.stringify(colorMetrics, null, 2)}\n`)
-    await fullSettings.screenshot({ path: testInfo.outputPath('settings-unified-sources.png') })
+    await fullSettings.screenshot({
+      path: testInfo.outputPath('settings-unified-sources.png'),
+    })
     expect(errors).toEqual([])
-  } finally {
+  }
+  finally {
     await api.dispose()
   }
 })
 
-
 test('clues share actions remain reachable in a minimum touch window', async ({ browser }, testInfo) => {
-  const context = await browser.newContext({ hasTouch: true, viewport: { width: 1440, height: 900 } })
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 1440, height: 900 },
+  })
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   const api = await createHostApi()
@@ -1487,7 +1702,9 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
     await expect(packs.getByText('Collect related files, documents and issues into a pack to reference together.', { exact: true })).toBeVisible()
     const emptyPacksBounds = await packs.boundingBox()
     await page.mouse.move(0, 0)
-    await tab.screenshot({ path: testInfo.outputPath('clues-empty-packs-touch.png') })
+    await tab.screenshot({
+      path: testInfo.outputPath('clues-empty-packs-touch.png'),
+    })
     expect(emptyPacksBounds!.height).toBeGreaterThan(120)
     await clueView(tab, 'browse')
     // Touch targets inside the selection tray stay at least 44px.
@@ -1521,7 +1738,9 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
       expect((await action.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     }
     await page.mouse.move(0, 0)
-    await tab.screenshot({ path: testInfo.outputPath('clues-selection-actions-touch.png') })
+    await tab.screenshot({
+      path: testInfo.outputPath('clues-selection-actions-touch.png'),
+    })
     await tray.getByRole('button', { name: 'Cancel', exact: true }).click()
     await expect(tray).toHaveCount(0)
     await expect(clueBrowser.locator('[data-clue-selection-mode]')).toHaveAttribute('aria-pressed', 'false')
@@ -1532,13 +1751,15 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
     await expect(tray).toHaveCount(0)
     await clueBrowser.locator('[data-clue-selection-mode]').click()
     await expect(touchRow).toHaveCount(0)
-    const createdPack = await api.post(sidebarApi('clues.packs.create'), { data: { workspaceId: workspace.value.workspace.workspaceId, name: 'Touch pack' } })
+    const createdPack = await api.post(sidebarApi('clues.packs.create'), {
+      data: { workspaceId: workspace.value.workspace.workspaceId, name: 'Touch pack' },
+    })
     expect(createdPack.ok()).toBe(true)
     await clueView(tab, 'packs')
     await packs.getByRole('button', { name: 'Refresh', exact: true }).click()
     await packs.getByRole('button', { name: 'Manage pack: Touch pack', exact: true }).click()
     const touchPackWindow = await floatClueWindow(page, page.locator('[data-clue-pack-window]'))
-    await touchPackWindow.evaluate(node => { (node as HTMLElement).style.width = '320px'; (node as HTMLElement).style.height = '240px' })
+    await touchPackWindow.evaluate((node) => { (node as HTMLElement).style.width = '320px'; (node as HTMLElement).style.height = '240px' })
     await touchPackWindow.getByRole('button', { name: 'Add members', exact: true }).click()
     const touchAddPage = touchPackWindow.locator('[data-clue-add-member]')
     await selectClueSource(touchAddPage, 'builtin.files')
@@ -1546,15 +1767,19 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
     await addCheckbox.scrollIntoViewIfNeeded()
     const addLabel = addCheckbox.locator('..')
     expect((await addLabel.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    await addLabel.click({ position: { x: (await addLabel.boundingBox())!.width - 3, y: 22 } })
+    await addLabel.click({
+      position: { x: (await addLabel.boundingBox())!.width - 3, y: 22 },
+    })
     await expect(addCheckbox).toBeChecked()
     const touchAdd = touchPackWindow.locator('[data-clue-pack-add-footer]').getByRole('button', { name: 'Add selected', exact: true })
     const touchAddBounds = (await touchAdd.boundingBox())!
     const touchPackBounds = (await touchPackWindow.boundingBox())!
     expect(touchAddBounds.height).toBeGreaterThanOrEqual(44)
     expect(touchAddBounds.y + touchAddBounds.height).toBeLessThanOrEqual(touchPackBounds.y + touchPackBounds.height)
-    expect(await touchAdd.evaluate(node => { const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })).toBe(true)
-    await touchPackWindow.screenshot({ path: testInfo.outputPath('clues-pack-add-touch-320x240.png') })
+    expect(await touchAdd.evaluate((node) => { const r = node.getBoundingClientRect(); return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })).toBe(true)
+    await touchPackWindow.screenshot({
+      path: testInfo.outputPath('clues-pack-add-touch-320x240.png'),
+    })
     await touchAdd.click()
     await expect(touchAddPage).toHaveCount(0)
     await touchPackWindow.getByRole('button', { name: 'Close', exact: true }).click()
@@ -1563,7 +1788,7 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
     const share = page.locator('[data-clue-share-window]')
     const window = await floatClueWindow(page, share)
     await share.getByRole('tab', { name: 'Export', exact: true }).click()
-    await window.evaluate(node => {
+    await window.evaluate((node) => {
       const element = node as HTMLElement
       element.style.width = '320px'
       element.style.height = '240px'
@@ -1579,14 +1804,26 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
       expect(bounds!.y).toBeGreaterThanOrEqual(frame!.y)
       expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(frame!.y + frame!.height)
     }
-    await window.screenshot({ path: testInfo.outputPath('clues-share-touch-320x240.png') })
+    await window.screenshot({
+      path: testInfo.outputPath('clues-share-touch-320x240.png'),
+    })
     await share.getByRole('checkbox', { name: /Touch pack/ }).check()
     const previewRoute = '**/sidebar/api/clues.share.exportPreview'
     let releasePreview!: () => void
-    const previewGate = new Promise<void>(resolve => { releasePreview = resolve })
-    await page.route(previewRoute, async route => {
+    const previewGate = new Promise<void>((resolve) => { releasePreview = resolve })
+    await page.route(previewRoute, async (route) => {
       await previewGate
-      await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, error: { code: 'request-failed', message: 'Unable to preview this selection. Please retry after reviewing the selected resources. '.repeat(6) } }) })
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: false,
+          error: {
+            code: 'request-failed',
+            message: 'Unable to preview this selection. Please retry after reviewing the selected resources. '.repeat(6),
+          },
+        }),
+      })
     })
     const previewAction = share.getByRole('button', { name: 'Preview selection', exact: true })
     await expect(previewAction).toHaveAccessibleName('Preview selection')
@@ -1602,7 +1839,9 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
     expect(await busyFooter.getByRole('button').count()).toBe(2)
     const busyBounds = (await busyFooter.boundingBox())!
     expect(busyBounds.y + busyBounds.height).toBeLessThanOrEqual((await window.boundingBox())!.y + (await window.boundingBox())!.height)
-    await window.screenshot({ path: testInfo.outputPath('clues-share-busy-touch-320x240.png') })
+    await window.screenshot({
+      path: testInfo.outputPath('clues-share-busy-touch-320x240.png'),
+    })
     releasePreview()
     await expect(share.getByRole('alert')).toBeVisible()
     await expect(previewAction).toBeEnabled()
@@ -1611,10 +1850,12 @@ test('clues share actions remain reachable in a minimum touch window', async ({ 
       const bounds = (await share.getByRole('button', { name, exact: true }).boundingBox())!
       expect(bounds.y + bounds.height).toBeLessThanOrEqual((await window.boundingBox())!.y + (await window.boundingBox())!.height)
     }
-    await window.screenshot({ path: testInfo.outputPath('clues-share-error-touch-320x240.png') })
+    await window.screenshot({
+      path: testInfo.outputPath('clues-share-error-touch-320x240.png'),
+    })
     await page.unroute(previewRoute)
-
-  } finally {
+  }
+  finally {
     await api.dispose()
     await context.close()
   }

@@ -11,11 +11,13 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }))
+import { blame, diff, diffHead, discard, stage, unstage } from '../../src/host/git/git.ts'
+
+const { spawnMock } = vi.hoisted(() => ({
+  spawnMock: vi.fn(),
+}))
 
 vi.mock('node:child_process', () => ({ spawn: spawnMock }))
-
-import { blame, diff, diffHead, discard, stage, unstage } from '../../src/host/git/git.ts'
 
 /** `a[1].txt` 是两平台都合法的良构方括号名；`a1.txt` 是它会被误伤的同伴。 */
 const LITERAL = 'a[1].txt'
@@ -31,24 +33,58 @@ function fakeGit(_file: string, args: string[]): EventEmitter {
   const child = new EventEmitter()
   const stdout = new PassThrough()
   const stderr = new PassThrough()
-  Object.assign(child, { stdout, stderr, kill: vi.fn() })
+  Object.assign(child, {
+    stdout,
+    stderr,
+    kill: vi.fn(),
+  })
   const cwd = args[args.indexOf('-C') + 1] ?? ''
   queueMicrotask(() => {
-    stdout.end(args.includes('rev-parse') ? `${cwd}\n` : '')
+    stdout.end(args.includes('rev-parse')
+      ? `${cwd}\n`
+      : '')
     stderr.end()
     child.emit('close', 0)
   })
   return child
 }
 
-const cases: { name: string; subcommand: string; run: () => Promise<unknown> }[] = [
-  { name: 'discard', subcommand: 'checkout', run: () => discard(CWD, LITERAL) },
-  { name: 'stage', subcommand: 'add', run: () => stage(CWD, LITERAL) },
-  { name: 'unstage', subcommand: 'reset', run: () => unstage(CWD, LITERAL) },
-  { name: 'diff (unstaged)', subcommand: 'diff', run: () => diff(CWD, LITERAL, false) },
-  { name: 'diff (staged)', subcommand: 'diff', run: () => diff(CWD, LITERAL, true) },
-  { name: 'diffHead', subcommand: 'diff', run: () => diffHead(CWD, LITERAL) },
-  { name: 'blame', subcommand: 'blame', run: () => blame(CWD, LITERAL, 1, 1) },
+const cases: { name: string, subcommand: string, run: () => Promise<unknown> }[] = [
+  {
+    name: 'discard',
+    subcommand: 'checkout',
+    run: () => discard(CWD, LITERAL),
+  },
+  {
+    name: 'stage',
+    subcommand: 'add',
+    run: () => stage(CWD, LITERAL),
+  },
+  {
+    name: 'unstage',
+    subcommand: 'reset',
+    run: () => unstage(CWD, LITERAL),
+  },
+  {
+    name: 'diff (unstaged)',
+    subcommand: 'diff',
+    run: () => diff(CWD, LITERAL, false),
+  },
+  {
+    name: 'diff (staged)',
+    subcommand: 'diff',
+    run: () => diff(CWD, LITERAL, true),
+  },
+  {
+    name: 'diffHead',
+    subcommand: 'diff',
+    run: () => diffHead(CWD, LITERAL),
+  },
+  {
+    name: 'blame',
+    subcommand: 'blame',
+    run: () => blame(CWD, LITERAL, 1, 1),
+  },
 ]
 
 describe('字面 pathspec（防止误伤同名文件）', () => {

@@ -72,7 +72,7 @@
   left: 0;
 }
 
-/* 空白会话（宿主不渲染会话头）时的底部工作台入口（shell/DockFallback.tsx）：
+/* 空白会话（宿主不渲染会话头）时的底部工作台入口（shell/dock-fallback.tsx）：
    fixed 定位到宿主「Open right sidebar」按钮左侧紧邻，top/left 由 JS 按 rect 对齐。 */
 .dockFallback {
   position: fixed;
@@ -205,7 +205,7 @@ body[data-dsh-sidebar-dragging] .bottomPanel {
 /* The bottom panel's close control, pinned to the tab strip's right end. */
 .bottomClose {
   position: absolute;
-  top: 3px;
+  top: 10px;
   right: 6px;
   z-index: 4;
   display: inline-flex;

@@ -1,3 +1,4 @@
+import type { WindowControlsOverlayLike } from '../../src/client/shell/viewport-inset.ts'
 /**
  * The viewport's top inset (viewport-inset.ts): the band the desktop shell
  * paints its native window controls over, which floating surfaces must stay
@@ -13,19 +14,19 @@ import {
   getViewportInset,
   setViewportInsetSourceForTests,
   subscribeViewportInset,
-  type WindowControlsOverlayLike,
+
 } from '../../src/client/shell/viewport-inset.ts'
 
-interface Rect { x: number; y: number; width: number; height: number }
+interface Rect { x: number, y: number, width: number, height: number }
 
 /** A controllable WCO source: `emit()` plays the browser's geometrychange. */
 function overlay(initial: Rect, visible = true): {
   source: WindowControlsOverlayLike
-  set(next: Partial<Rect>): void
-  setVisible(next: boolean): void
-  emit(): void
-  listenerCount(): number
-  boom(): void
+  set: (next: Partial<Rect>) => void
+  setVisible: (next: boolean) => void
+  emit: () => void
+  listenerCount: () => number
+  boom: () => void
 } {
   let rect = { ...initial }
   let isVisible = visible
@@ -35,13 +36,19 @@ function overlay(initial: Rect, visible = true): {
     source: {
       get visible() { return isVisible },
       getTitlebarAreaRect() {
-        if (throws) throw new Error('geometry raced the layout')
+        if (throws)
+          throw new Error('geometry raced the layout')
         return { ...rect }
       },
       addEventListener(_type, listener) { listeners.add(listener) },
       removeEventListener(_type, listener) { listeners.delete(listener) },
     },
-    set(next) { rect = { ...rect, ...next } },
+    set(next) {
+      rect = {
+        ...rect,
+        ...next,
+      }
+    },
     setVisible(next) { isVisible = next },
     emit() { for (const listener of listeners) listener() },
     listenerCount: () => listeners.size,
@@ -68,7 +75,12 @@ describe('viewport inset: the shape of the native control band', () => {
   })
 
   it('rounds a fractional height', () => {
-    setViewportInsetSourceForTests(overlay({ x: 0, y: 0, width: 1_000, height: 35.6 }).source)
+    setViewportInsetSourceForTests(overlay({
+      x: 0,
+      y: 0,
+      width: 1_000,
+      height: 35.6,
+    }).source)
     expect(getViewportInset()).toBe(36)
   })
 

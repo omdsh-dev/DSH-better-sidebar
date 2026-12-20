@@ -41,11 +41,16 @@ let clues
 try {
   host = await import(pathToFileURL(join(repoRoot, 'lib', 'index.js')).href)
   clues = await import(pathToFileURL(join(repoRoot, 'lib', 'clues.js')).href)
-} catch (error) {
-  fail(`cannot load the built artifacts (run 'pnpm build' first): ${error instanceof Error ? error.message : String(error)}`)
 }
-if (typeof host.apply !== 'function') fail('lib/index.js does not export apply()')
-if (typeof clues.ClueError !== 'function') fail('lib/clues.js does not export ClueError')
+catch (error) {
+  fail(`cannot load the built artifacts (run 'pnpm build' first): ${error instanceof Error
+    ? error.message
+    : String(error)}`)
+}
+if (typeof host.apply !== 'function')
+  fail('lib/index.js does not export apply()')
+if (typeof clues.ClueError !== 'function')
+  fail('lib/clues.js does not export ClueError')
 
 const base = mkdtempSync(join(tmpdir(), 'dsh-clue-artifact-'))
 const home = join(base, 'home')
@@ -57,9 +62,15 @@ mkdirSync(workspace, { recursive: true })
 const provided = new Map()
 const effects = []
 const routes = []
-const registry = { get: id => (id === 'ws-1' ? { path: workspace } : undefined) }
+const registry = {
+  get: id => (id === 'ws-1'
+    ? { path: workspace }
+    : undefined),
+}
 const ctx = {
-  connection: { admit: () => ({ peer: null }) },
+  connection: {
+    admit: () => ({ peer: null }),
+  },
   webServer: {
     register(route) {
       routes.push(route)
@@ -69,22 +80,35 @@ const ctx = {
       return () => {}
     },
   },
-  sessions: { get: () => undefined },
-  tools: { register: () => () => {} },
+  sessions: {
+    get: () => undefined,
+  },
+  tools: {
+    register: () => () => {},
+  },
   effect(fn) {
     const cleanup = fn()
-    if (typeof cleanup === 'function') effects.push(cleanup)
+    if (typeof cleanup === 'function')
+      effects.push(cleanup)
   },
   inject(deps, callback) {
-    if (deps.includes('connection.authentication')) callback({ connection: { admit: () => ({ peer: null }) } })
+    if (deps.includes('connection.authentication')) {
+      callback({
+        connection: {
+          admit: () => ({ peer: null }),
+        },
+      })
+    }
     return () => {}
   },
   on() {
     return () => {}
   },
   get(key) {
-    if (key === 'betterSidebarClues') return provided.get(key)
-    if (key === 'workspaceRegistry') return registry
+    if (key === 'betterSidebarClues')
+      return provided.get(key)
+    if (key === 'workspaceRegistry')
+      return registry
     return undefined
   },
   provide(name, value) {
@@ -92,7 +116,10 @@ const ctx = {
   },
   profileContext: { home },
   workspaceRegistry: registry,
-  logger: { warn() {}, info() {} },
+  logger: {
+    warn() {},
+    info() {},
+  },
 }
 
 /** POST one raw body through a captured route; return {status, body}. */
@@ -101,7 +128,7 @@ async function request(route, url, body) {
     url,
     method: 'POST',
     headers: {},
-    async *[Symbol.asyncIterator]() {
+    async* [Symbol.asyncIterator]() {
       yield Buffer.from(body)
     },
   }
@@ -119,7 +146,9 @@ async function request(route, url, body) {
       return true
     },
     end(chunk) {
-      raw += chunk === undefined ? '' : String(chunk)
+      raw += chunk === undefined
+        ? ''
+        : String(chunk)
     },
     destroy() {},
     once() {},
@@ -129,7 +158,8 @@ async function request(route, url, body) {
   let parsed
   try {
     parsed = JSON.parse(raw)
-  } catch {
+  }
+  catch {
     fail(`${url} answered a non-JSON body: ${raw.slice(0, 200)}`)
   }
   return { status, body: parsed }
@@ -143,9 +173,11 @@ async function post(route, method, payload) {
 try {
   host.apply(ctx)
   const route = routes.find(candidate => candidate.path === '/sidebar/api')
-  if (route === undefined) fail('apply() did not register /sidebar/api')
+  if (route === undefined)
+    fail('apply() did not register /sidebar/api')
   const service = provided.get('betterSidebarClues')
-  if (service === undefined) fail('apply() did not provide the betterSidebarClues service')
+  if (service === undefined)
+    fail('apply() did not provide the betterSidebarClues service')
 
   // An external source plugin raises the class it imported from ./clues.
   service.registerApi('probe.external-clue-error', () => {
@@ -165,7 +197,8 @@ try {
     throw new Error(secret)
   })
   const raw = await post(route, 'probe.raw-error', {})
-  if (raw.status !== 500) fail(`a raw handler error should be a 500 clue failure, got ${raw.status}`)
+  if (raw.status !== 500)
+    fail(`a raw handler error should be a 500 clue failure, got ${raw.status}`)
   if (raw.body?.error?.message?.includes('top-secret')) {
     fail('a raw handler error leaked its message into the 500 envelope')
   }
@@ -175,16 +208,20 @@ try {
   // of fs-tree, and a host-side write would not invalidate the directory cache
   // the clue listing reads (the listing would stay stale for its 1.5 s TTL).
   const writeRoute = routes.find(candidate => candidate.path === '/sidebar/write')
-  if (writeRoute === undefined) fail('apply() did not register /sidebar/write')
+  if (writeRoute === undefined)
+    fail('apply() did not register /sidebar/write')
   const warm = await post(route, 'clues.list', { workspaceId: 'ws-1', sourceId: 'builtin.files' })
-  if (warm.status !== 200) fail(`clues.list failed before the cache probe: ${warm.status}`)
+  if (warm.status !== 200)
+    fail(`clues.list failed before the cache probe: ${warm.status}`)
   const params = new URLSearchParams({ sessionId: 'probe', path: 'cache-probe.txt', cwd: workspace })
   const written = await request(writeRoute, `/sidebar/write?${params.toString()}`, 'probe\n')
   if (written.status !== 200) {
     fail(`the host write route failed during the cache probe: ${written.status} ${JSON.stringify(written.body)}`)
   }
   const listed = await post(route, 'clues.list', { workspaceId: 'ws-1', sourceId: 'builtin.files' })
-  const items = Array.isArray(listed.body?.value?.items) ? listed.body.value.items : []
+  const items = Array.isArray(listed.body?.value?.items)
+    ? listed.body.value.items
+    : []
   if (!items.some(item => item.title === 'cache-probe.txt')) {
     fail(
       'a host-side write did not invalidate the fs-tree cache the clue list reads '
@@ -193,13 +230,20 @@ try {
   }
 
   console.log(`${label} OK: lib/index.js and lib/clues.js share ONE ClueError (categories survive the wire) and the host fs caches.`)
-} finally {
+}
+finally {
   for (const cleanup of effects.reverse()) {
     try {
       cleanup()
-    } catch {
+    }
+    catch {
       // Teardown of the probe must not mask the assertion result.
     }
   }
-  rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
+  rmSync(base, {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 50,
+  })
 }

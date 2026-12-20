@@ -1,3 +1,6 @@
+import type { CluePortableRef, Locator } from '../../types.ts'
+import type { GithubLocator, GithubRepoRef, GithubResource } from './ids.ts'
+import { escapeClueTitle } from '../../context/tokens.ts'
 /**
  * Canonical GitHub resource parsing and locator identity (S3).
  *
@@ -14,21 +17,18 @@
  *
  * This module has no `node:*` import: the client half reads the same ids.
  */
-import { ClueError, type CluePortableRef, type Locator } from '../../types.ts'
-import { escapeClueTitle } from '../../context/tokens.ts'
+import { ClueError } from '../../types.ts'
 import {
   GITHUB_HOST,
+
   isGithubKind,
-  type GithubLocator,
-  type GithubRepoRef,
-  type GithubResource,
 } from './ids.ts'
 
 /** GitHub account names: alphanumeric + hyphens, starting alphanumeric. */
-const OWNER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/
+const OWNER_PATTERN = /^[A-Z0-9][A-Z0-9-]{0,38}$/i
 
 /** GitHub repository names: alphanumeric plus `.`, `_`, `-`. */
-const REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/
+const REPO_PATTERN = /^[\w.-]{1,100}$/
 
 /** Canonical issue/PR numbers are positive integers without leading zeros. */
 const NUMBER_PATTERN = /^[1-9]\d*$/
@@ -37,9 +37,9 @@ const NUMBER_PATTERN = /^[1-9]\d*$/
 const MAX_NUMBER = 2_147_483_647
 
 /** The parsed forms of one user-supplied reference text. */
-export type GithubTextParse =
-  | { readonly kind: 'url'; readonly resource: GithubResource }
-  | { readonly kind: 'shorthand'; readonly owner: string; readonly repo: string; readonly number: number }
+export type GithubTextParse
+  = | { readonly kind: 'url', readonly resource: GithubResource }
+    | { readonly kind: 'shorthand', readonly owner: string, readonly repo: string, readonly number: number }
 
 /** Whether a value is a plain JSON object. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,9 +58,12 @@ function isRepoName(value: string): boolean {
 
 /** Parse one canonical positive resource number. */
 function parseNumber(value: string): number | undefined {
-  if (!NUMBER_PATTERN.test(value)) return undefined
+  if (!NUMBER_PATTERN.test(value))
+    return undefined
   const number = Number(value)
-  return Number.isSafeInteger(number) && number <= MAX_NUMBER ? number : undefined
+  return Number.isSafeInteger(number) && number <= MAX_NUMBER
+    ? number
+    : undefined
 }
 
 /**
@@ -74,28 +77,46 @@ function parseNumber(value: string): number | undefined {
  * @returns the resource, or undefined when the text is not this exact shape.
  */
 export function parseGithubUrl(text: string): GithubResource | undefined {
-  if (typeof text !== 'string') return undefined
+  if (typeof text !== 'string')
+    return undefined
   const trimmed = text.trim()
-  if (!/^https?:\/\//i.test(trimmed)) return undefined
+  if (!/^https?:\/\//i.test(trimmed))
+    return undefined
   let url: URL
   try {
     url = new URL(trimmed)
-  } catch {
+  }
+  catch {
     return undefined
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+  if (url.protocol !== 'http:' && url.protocol !== 'https:')
+    return undefined
   // Another host, an explicit non-default port, or an embedded user/password
   // is not a canonical GitHub URL (and credentials must never ride a locator).
-  if (url.hostname !== GITHUB_HOST || url.port !== '') return undefined
-  if (url.username !== '' || url.password !== '') return undefined
+  if (url.hostname !== GITHUB_HOST || url.port !== '')
+    return undefined
+  if (url.username !== '' || url.password !== '')
+    return undefined
   const match = /^\/([^/]+)\/([^/]+)\/(issues|pull)\/([^/]+)\/?$/.exec(url.pathname)
-  if (match === null) return undefined
+  if (match === null)
+    return undefined
   const [, owner, repo, resource, rawNumber] = match
-  if (owner === undefined || repo === undefined || resource === undefined || rawNumber === undefined) return undefined
-  if (!isOwner(owner) || !isRepoName(repo)) return undefined
+  if (owner === undefined || repo === undefined || resource === undefined || rawNumber === undefined)
+    return undefined
+  if (!isOwner(owner) || !isRepoName(repo))
+    return undefined
   const number = parseNumber(rawNumber)
-  if (number === undefined) return undefined
-  return { host: GITHUB_HOST, owner, repo, kind: resource === 'issues' ? 'issue' : 'pull', number }
+  if (number === undefined)
+    return undefined
+  return {
+    host: GITHUB_HOST,
+    owner,
+    repo,
+    kind: resource === 'issues'
+      ? 'issue'
+      : 'pull',
+    number,
+  }
 }
 
 /**
@@ -106,15 +127,20 @@ export function parseGithubUrl(text: string): GithubResource | undefined {
  */
 export function parseGithubShorthand(
   text: string,
-): { readonly owner: string; readonly repo: string; readonly number: number } | undefined {
-  if (typeof text !== 'string') return undefined
-  const match = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})#([1-9]\d*)$/.exec(text.trim())
-  if (match === null) return undefined
+): { readonly owner: string, readonly repo: string, readonly number: number } | undefined {
+  if (typeof text !== 'string')
+    return undefined
+  const match = /^([A-Z0-9][A-Z0-9-]{0,38})\/([\w.-]{1,100})#([1-9]\d*)$/i.exec(text.trim())
+  if (match === null)
+    return undefined
   const [, owner, repo, rawNumber] = match
-  if (owner === undefined || repo === undefined || rawNumber === undefined) return undefined
-  if (!isRepoName(repo)) return undefined
+  if (owner === undefined || repo === undefined || rawNumber === undefined)
+    return undefined
+  if (!isRepoName(repo))
+    return undefined
   const number = parseNumber(rawNumber)
-  if (number === undefined) return undefined
+  if (number === undefined)
+    return undefined
   return { owner, repo, number }
 }
 
@@ -124,9 +150,11 @@ export function parseGithubShorthand(
  */
 export function parseGithubText(text: string): GithubTextParse | undefined {
   const resource = parseGithubUrl(text)
-  if (resource !== undefined) return { kind: 'url', resource }
+  if (resource !== undefined)
+    return { kind: 'url', resource }
   const shorthand = parseGithubShorthand(text)
-  if (shorthand !== undefined) return { kind: 'shorthand', ...shorthand }
+  if (shorthand !== undefined)
+    return { kind: 'shorthand', ...shorthand }
   return undefined
 }
 
@@ -138,30 +166,39 @@ export function parseGithubText(text: string): GithubTextParse | undefined {
  * @param text - user-supplied range text.
  */
 export function parseGithubRepoRef(text: string): GithubRepoRef | undefined {
-  if (typeof text !== 'string') return undefined
+  if (typeof text !== 'string')
+    return undefined
   const trimmed = text.trim()
   if (/^https?:\/\//i.test(trimmed)) {
     let url: URL
     try {
       url = new URL(trimmed)
-    } catch {
+    }
+    catch {
       return undefined
     }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
-    if (url.hostname !== GITHUB_HOST || url.port !== '') return undefined
-    if (url.username !== '' || url.password !== '') return undefined
+    if (url.protocol !== 'http:' && url.protocol !== 'https:')
+      return undefined
+    if (url.hostname !== GITHUB_HOST || url.port !== '')
+      return undefined
+    if (url.username !== '' || url.password !== '')
+      return undefined
     const match = /^\/([^/]+)\/([^/]+)\/?$/.exec(url.pathname)
-    if (match === null) return undefined
+    if (match === null)
+      return undefined
     const owner = match[1]
     const repo = match[2]
-    if (owner === undefined || repo === undefined || !isOwner(owner) || !isRepoName(repo)) return undefined
+    if (owner === undefined || repo === undefined || !isOwner(owner) || !isRepoName(repo))
+      return undefined
     return { owner, repo }
   }
   const match = /^([^/\s#?]+)\/([^/\s#?]+)$/.exec(trimmed)
-  if (match === null) return undefined
+  if (match === null)
+    return undefined
   const owner = match[1]
   const repo = match[2]
-  if (owner === undefined || repo === undefined || !isOwner(owner) || !isRepoName(repo)) return undefined
+  if (owner === undefined || repo === undefined || !isOwner(owner) || !isRepoName(repo))
+    return undefined
   return { owner, repo }
 }
 
@@ -200,14 +237,18 @@ export function normalizeGithubLocator(locator: unknown): GithubLocator {
   if (rawTitle !== undefined && typeof rawTitle !== 'string') {
     throw new ClueError('invalid-request', 'a GitHub locator title must be a string when present')
   }
-  const title = rawTitle === undefined ? '' : escapeClueTitle(rawTitle)
+  const title = rawTitle === undefined
+    ? ''
+    : escapeClueTitle(rawTitle)
   return {
     host: GITHUB_HOST,
     owner,
     repo,
     kind,
     number,
-    ...(title === '' ? {} : { title }),
+    ...(title === ''
+      ? {}
+      : { title }),
   }
 }
 
@@ -223,7 +264,9 @@ export function githubLocatorOf(resource: GithubResource, title?: string): Githu
     repo: resource.repo,
     kind: resource.kind,
     number: resource.number,
-    ...(title === undefined ? {} : { title }),
+    ...(title === undefined
+      ? {}
+      : { title }),
   }
   return normalizeGithubLocator(raw)
 }
@@ -250,7 +293,10 @@ export function githubLocatorKey(locator: unknown): string {
  * @param locator - a GitHub locator.
  */
 export function portableGithubLocator(locator: unknown): CluePortableRef {
-  return { portable: true, locator: normalizeGithubLocator(locator) as unknown as Locator }
+  return {
+    portable: true,
+    locator: normalizeGithubLocator(locator) as unknown as Locator,
+  }
 }
 
 /**
@@ -260,7 +306,9 @@ export function portableGithubLocator(locator: unknown): CluePortableRef {
 export function githubLocatorTitle(locator: unknown): string | undefined {
   const normalized = normalizeGithubLocator(locator)
   const title = normalized.title
-  return typeof title === 'string' && title !== '' ? title : undefined
+  return typeof title === 'string' && title !== ''
+    ? title
+    : undefined
 }
 
 /** The display title used before the resource body has been read. */

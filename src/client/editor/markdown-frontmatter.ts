@@ -10,19 +10,30 @@
  */
 export function markdownPreviewSource(source: string): string {
   const firstLineEnd = source.indexOf('\n')
-  if (firstLineEnd === -1) return source
+  if (firstLineEnd === -1)
+    return source
 
-  const firstLineStart = source.charCodeAt(0) === 0xFEFF ? 1 : 0
+  const firstLineStart = source.charCodeAt(0) === 0xFEFF
+    ? 1
+    : 0
   const firstLine = source.slice(firstLineStart, firstLineEnd).replace(/\r$/u, '')
-  if (firstLine !== '---') return source
+  if (firstLine !== '---')
+    return source
 
   let lineStart = firstLineEnd + 1
   while (lineStart <= source.length) {
     const newline = source.indexOf('\n', lineStart)
-    const lineEnd = newline === -1 ? source.length : newline
+    const lineEnd = newline === -1
+      ? source.length
+      : newline
     const line = source.slice(lineStart, lineEnd).replace(/\r$/u, '')
-    if (line === '---') return newline === -1 ? '' : source.slice(newline + 1)
-    if (newline === -1) return source
+    if (line === '---') {
+      return newline === -1
+        ? ''
+        : source.slice(newline + 1)
+    }
+    if (newline === -1)
+      return source
     lineStart = newline + 1
   }
   return source

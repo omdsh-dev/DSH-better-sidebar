@@ -1,3 +1,5 @@
+import type { ChangeSide } from '../../src/client/changes/change-tree.ts'
+import type { GitLineCounts, GitStatusEntry } from '../../src/client/shell/api.ts'
 /**
  * Line counts in the change tree (#131).
  *
@@ -9,14 +11,17 @@
  * would make the header disagree with the numbers printed under it.
  */
 import { describe, expect, it } from 'vitest'
-import { buildChangeTree, sumLineCounts, type ChangeSide } from '../../src/client/changes/change-tree.ts'
-import type { GitLineCounts, GitStatusEntry } from '../../src/client/shell/api.ts'
+import { buildChangeTree, sumLineCounts } from '../../src/client/changes/change-tree.ts'
 
-/** One status entry carrying a reading on ONE side (the worktree by default).
+/**
+ * One status entry carrying a reading on ONE side (the worktree by default).
  *  `xy` decides which bands the entry lands in; each band's tree reads its own
- *  side off the entry. */
+ *  side off the entry.
+ */
 function entry(path: string, xy: string, counts?: GitLineCounts, side: ChangeSide = 'unstaged'): GitStatusEntry {
-  return counts === undefined ? { path, xy } : { path, xy, [side]: counts }
+  return counts === undefined
+    ? { path, xy }
+    : { path, xy, [side]: counts }
 }
 
 describe('change tree line counts', () => {
@@ -28,13 +33,22 @@ describe('change tree line counts', () => {
     ], 'unstaged')
     const src = tree.find(node => node.kind === 'dir' && node.path === 'src')!
     expect(src.kind).toBe('dir')
-    const leaves = src.kind === 'dir' ? src.children : []
+    const leaves = src.kind === 'dir'
+      ? src.children
+      : []
     expect(leaves.find(node => node.kind === 'file' && node.path === 'src/a.ts'))
-      .toMatchObject({ counts: { additions: 4, deletions: 2 } })
+      .toMatchObject({
+        counts: { additions: 4, deletions: 2 },
+      })
     // The binary leaf keeps the binary marker, never a count of 0.
     const nested = leaves.find(node => node.kind === 'dir')!
-    const nestedLeaves = nested.kind === 'dir' ? nested.children : []
-    expect(nestedLeaves[0]).toMatchObject({ path: 'src/deep/b.ts', counts: { binary: true } })
+    const nestedLeaves = nested.kind === 'dir'
+      ? nested.children
+      : []
+    expect(nestedLeaves[0]).toMatchObject({
+      path: 'src/deep/b.ts',
+      counts: { binary: true },
+    })
     // The untracked leaf has NO counts property at all.
     const untracked = tree.find(node => node.kind === 'file' && node.path === 'new.txt')!
     expect(untracked.kind === 'file' && 'counts' in untracked).toBe(false)
@@ -58,7 +72,9 @@ describe('change tree line counts', () => {
     // A side with no reading stays count-less in that band only.
     const stagedOnly = entry('b.txt', 'M ', { additions: 3, deletions: 0 }, 'staged')
     expect(buildChangeTree([stagedOnly], 'unstaged')[0]).not.toHaveProperty('counts')
-    expect(buildChangeTree([stagedOnly], 'staged')[0]).toMatchObject({ counts: { additions: 3, deletions: 0 } })
+    expect(buildChangeTree([stagedOnly], 'staged')[0]).toMatchObject({
+      counts: { additions: 3, deletions: 0 },
+    })
   })
 
   it('sums a group to exactly the numbers its members carry', () => {
@@ -80,7 +96,8 @@ describe('change tree line counts', () => {
     expect(sumLineCounts(tree)).toEqual({ additions: 4, deletions: 2, files: 1 })
     // A group with nothing to sum reports zero files, so its header stays bare.
     expect(sumLineCounts(buildChangeTree([
-      entry('blob.bin', ' M', { binary: true }), entry('n.txt', '??'),
+      entry('blob.bin', ' M', { binary: true }),
+      entry('n.txt', '??'),
     ], 'unstaged'))).toEqual({ additions: 0, deletions: 0, files: 0 })
   })
 

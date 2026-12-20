@@ -26,27 +26,12 @@
 import type { ClueConnectionDefinition, ClueDependencyDefinition } from '../../runtime/types.ts'
 import type { ClueRuntime } from '../../runtime/types.ts'
 import type { ClueSourceRegistration } from '../../service.ts'
-import { createFeishuDocsSource } from './docs.ts'
-import { createFeishuTasksSource } from './tasks.ts'
-import { feishuConnectionDefinition, feishuDependencyDefinition } from './definitions.ts'
-
 import type { FeishuSourcesBundle, FeishuSourcesOptions } from './types.ts'
+import { feishuConnectionDefinition, feishuDependencyDefinition } from './definitions.ts'
+import { createFeishuDocsSource } from './docs.ts'
 
-export * from './format.ts'
-export {
-  createFeishuDocsSource,
-  parseDocsListScope,
-  parseDocsSearchScope,
-  type DocsListScope,
-  type DocsSearchScope,
-} from './docs.ts'
-export {
-  createFeishuTasksSource,
-  parseFeishuTaskSearchScope,
-  parseFeishuTasksScope,
-  type TaskSearchScope,
-  type TasksScope,
-} from './tasks.ts'
+import { createFeishuTasksSource } from './tasks.ts'
+
 export {
   feishuConnectionDefinition,
   feishuDependencyDefinition,
@@ -54,6 +39,21 @@ export {
   larkAuthPollArgs,
   larkAuthStatusArgs,
 } from './definitions.ts'
+export {
+  createFeishuDocsSource,
+  type DocsListScope,
+  type DocsSearchScope,
+  parseDocsListScope,
+  parseDocsSearchScope,
+} from './docs.ts'
+export * from './format.ts'
+export {
+  createFeishuTasksSource,
+  parseFeishuTaskSearchScope,
+  parseFeishuTasksScope,
+  type TaskSearchScope,
+  type TasksScope,
+} from './tasks.ts'
 export type { FeishuSourcesBundle, FeishuSourcesOptions } from './types.ts'
 
 /**

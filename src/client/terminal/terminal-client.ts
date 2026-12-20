@@ -66,10 +66,10 @@ export interface HostTerminalEnvironment {
  * the emulator's screen), then ordered output; `state` frames only carry
  * metadata. This is why the view REPLAYS `screen` rather than appending it.
  */
-export type HostTerminalFrame =
-  | { readonly type: 'snapshot'; readonly sequence: number; readonly screen: string; readonly info: HostTerminalInfo }
-  | { readonly type: 'output'; readonly sequence: number; readonly data: string }
-  | { readonly type: 'state'; readonly info: HostTerminalInfo }
+export type HostTerminalFrame
+  = | { readonly type: 'snapshot', readonly sequence: number, readonly screen: string, readonly info: HostTerminalInfo }
+    | { readonly type: 'output', readonly sequence: number, readonly data: string }
+    | { readonly type: 'state', readonly info: HostTerminalInfo }
 
 /** Product error identifiers the host terminals UI translates. */
 export type HostTerminalIssue = 'missingTerminal' | 'inputFull' | 'attachmentEnded' | 'invalidOutput' | 'terminalLimit'
@@ -90,15 +90,15 @@ export interface HostTerminalViewState {
   /** Whether this view currently holds input/resize control. */
   readonly writable: boolean
   /** The next screen frame awaiting {@link HostTerminalView.acknowledge}. */
-  readonly render?: { readonly revision: number; readonly frame: HostRenderFrame } | undefined
+  readonly render?: { readonly revision: number, readonly frame: HostRenderFrame } | undefined
   readonly error?: string | undefined
   readonly issue?: HostTerminalIssue | undefined
 }
 
 /** The host's observable snapshot store face (a subset of `SnapshotStore`). */
 export interface HostSnapshot<T> {
-  getSnapshot(): T
-  subscribe(listener: () => void): () => void
+  getSnapshot: () => T
+  subscribe: (listener: () => void) => () => void
 }
 
 /** One terminal occurrence's model. A view survives DOM unmount. */
@@ -106,19 +106,19 @@ export interface HostTerminalView {
   readonly id: WebTerminalId
   readonly state: HostSnapshot<HostTerminalViewState>
   /** Attach the DOM lifetime; the returned detach leaves the process alive. */
-  mount(): () => void
+  mount: () => () => void
   /** Start or recover this tab (deduplicated by the service). */
-  refresh(): Promise<void>
+  refresh: () => Promise<void>
   /** Reattach with a fresh screen and regain input control. */
-  connect(): void
+  connect: () => void
   /** Release the next stream item after the emulator parsed this frame. */
-  acknowledge(revision: number): void
+  acknowledge: (revision: number) => void
   /** Serialize raw input (refused unless writable). */
-  write(data: string): void
+  write: (data: string) => void
   /** Resize only from the currently writable view. */
-  resize(cols: number, rows: number): void
+  resize: (cols: number, rows: number) => void
   /** Terminate the process; the DOM lifetime is irrelevant to it. */
-  close(): Promise<void>
+  close: () => Promise<void>
 }
 
 /** One shell the host offers for new terminals. */
@@ -141,24 +141,24 @@ export interface WebTerminalsFace {
    * Optional: a host that only exposes the terminal view leaves the plugin
    * card as a plain tile.
    */
-  launchShells?(sessionId: string, signal: AbortSignal): Promise<HostShellCatalog>
+  launchShells?: (sessionId: string, signal: AbortSignal) => Promise<HostShellCatalog>
   /** Remember the shell choice for terminals opened afterwards. */
-  selectShell?(path: string): void
-  view(
+  selectShell?: (path: string) => void
+  view: (
     sessionId: string,
     key: string,
     contentId: string,
     terminalId?: WebTerminalId,
     shellPath?: string,
-  ): HostTerminalView
+  ) => HostTerminalView
   /**
    * Save a close intent, release the occurrence immediately and drop the
    * `(sessionId, contentId)` binding; the process cleanup outlives DOM
    * unmount and a page reload (the plugin's tab `onClose`).
    */
-  close(sessionId: string, key: string, contentId: string, terminalId?: WebTerminalId): void
+  close: (sessionId: string, key: string, contentId: string, terminalId?: WebTerminalId) => void
   /** Query host terminals without a live view or unfinished close. */
-  recover(sessionId: string): Promise<HostTerminalInfo[]>
+  recover: (sessionId: string) => Promise<HostTerminalInfo[]>
 }
 
 /**
@@ -171,9 +171,12 @@ export interface WebTerminalsFace {
  */
 export function webTerminals(ctx: Context): WebTerminalsFace | undefined {
   const service = ctx.get('webTerminals') as unknown as Partial<WebTerminalsFace> | undefined
-  if (service === undefined || service === null) return undefined
-  if (typeof service.view !== 'function' || typeof service.close !== 'function') return undefined
-  if (typeof service.recover !== 'function') return undefined
+  if (service === undefined || service === null)
+    return undefined
+  if (typeof service.view !== 'function' || typeof service.close !== 'function')
+    return undefined
+  if (typeof service.recover !== 'function')
+    return undefined
   return service as WebTerminalsFace
 }
 
@@ -209,8 +212,12 @@ const RUN_FIELD = 'terminalRun'
  * @param instance - the tab's own instance id (`undefined` on legacy tabs).
  */
 export function bottomTerminalContentId(run: number, instance?: string): string {
-  const base = instance === undefined || instance === '' ? TERMINAL_NS : `${TERMINAL_NS}:${instance}`
-  return run === 0 ? base : `${base}#${run}`
+  const base = instance === undefined || instance === ''
+    ? TERMINAL_NS
+    : `${TERMINAL_NS}:${instance}`
+  return run === 0
+    ? base
+    : `${base}#${run}`
 }
 
 /** The per-tab instance id a tab carries (absent/legacy tabs read as `undefined`). */
@@ -219,7 +226,9 @@ export function terminalInstanceOf(tab: { meta?: unknown }): string | undefined 
     ? tab.meta as Record<string, unknown>
     : {}
   const instance = meta[INSTANCE_FIELD]
-  return typeof instance === 'string' && instance !== '' ? instance : undefined
+  return typeof instance === 'string' && instance !== ''
+    ? instance
+    : undefined
 }
 
 /** The content-identity generation a tab carries (absent/corrupt reads as 0). */
@@ -228,7 +237,9 @@ export function terminalRunOf(tab: { meta?: unknown }): number {
     ? tab.meta as Record<string, unknown>
     : {}
   const run = meta[RUN_FIELD]
-  return typeof run === 'number' && Number.isSafeInteger(run) && run >= 0 ? run : 0
+  return typeof run === 'number' && Number.isSafeInteger(run) && run >= 0
+    ? run
+    : 0
 }
 
 /**
@@ -244,7 +255,9 @@ export function terminalRunOf(tab: { meta?: unknown }): number {
 export function nextTerminalMeta(tab: { meta?: unknown }): Record<string, unknown> {
   const instance = terminalInstanceOf(tab)
   const run = { [RUN_FIELD]: terminalRunOf(tab) + 1 }
-  return instance === undefined ? run : { [INSTANCE_FIELD]: instance, ...run }
+  return instance === undefined
+    ? run
+    : { [INSTANCE_FIELD]: instance, ...run }
 }
 
 /**
@@ -258,7 +271,8 @@ export function nextTerminalMeta(tab: { meta?: unknown }): Record<string, unknow
  */
 export function closeBottomTerminal(ctx: Context, tab: { meta?: unknown }, sessionId: string): void {
   const service = webTerminals(ctx)
-  if (service === undefined) return
+  if (service === undefined)
+    return
   const id = bottomTerminalContentId(terminalRunOf(tab), terminalInstanceOf(tab))
   service.close(sessionId, id, id)
 }

@@ -187,12 +187,18 @@
 /* ── Tab strip ─────────────────────────────────────────────────────────── */
 
 .tabBar {
+  box-sizing: border-box;
+  /* The host dockkit chip's --dsw-radius-sm resolves to 8px in the sidebar;
+     this plugin's .surface rebinds that token to 6px, so the official chip
+     radius is pinned here for the strip's chips and controls. */
+  --ds-tab-radius: 8px;
   flex: none;
   display: flex;
-  align-items: stretch;
-  height: 34px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-1);
+  align-items: center;
+  gap: 4px;
+  height: 38px;
+  padding: 10px 6px 0 10px;
+  background: transparent;
   -webkit-app-region: no-drag;
 }
 
@@ -211,7 +217,9 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  align-items: center;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
 }
 
@@ -220,57 +228,153 @@
 }
 
 .tab {
-  flex: none;
-  max-width: 160px;
-  min-width: 64px;
+  /* Same chip recipe as the host dockkit's sidebar tab (dockkit.module.css
+     `.tab` / `.tabActive` / `.tabClose` / `.addTab`): token-only paint flat on
+     the pane surface. box-sizing stays content-box so the 80/170px width
+     bounds match the host's content box (100/190px outer). */
+  box-sizing: content-box;
+  position: relative;
+  flex: 0 1 auto;
+  max-width: 170px;
+  min-width: 80px;
+  height: 28px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 4px 0 10px;
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-secondary);
-  border-right: 1px solid var(--dsw-alias-border-l1);
+  padding: 0 10px;
+  border-radius: var(--ds-tab-radius);
   background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xs-13);
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   user-select: none;
 }
 
-.tab:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+.tab + .tab {
+  margin-left: 10px;
+}
+
+/* The slot between two chips: a 10px gap with a 14px hairline in its centre.
+   A slot touching the active chip goes blank, exactly like the official
+   sidebar's `.slot` rules. */
+.tab + .tab::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -5.25px;
+  width: 0.5px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: var(--dsw-alias-border-l4);
+}
+
+.tab.tabActive::before,
+.tab.tabActive + .tab::before {
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .tab:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  .tab:hover .tabClose {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .tab:hover .tabContent {
+    mask-image: linear-gradient(to right, black calc(100% - 30px), transparent calc(100% - 14px));
+  }
 }
 
 .tabActive {
   color: var(--dsw-alias-label-primary);
-  /* Native selected fill (Rows .sessionRow.selected) — no underline, no shadow. */
-  background: var(--dsw-alias-interactive-bg-active);
+  /* Official dockkit active chip: the tag fill, no underline, no shadow. */
+  background: var(--dsw-alias-markdown-tag);
 }
 
 .tabTitle {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: clip;
+  line-height: 1.4;
+}
+
+.tabTrigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ds-tab-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tabContent {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  line-height: 1.4;
+  mask-image: linear-gradient(to right, black calc(100% - 16px), transparent);
+}
+
+.tabContent > :not(.tabTitle) {
+  flex: none;
+}
+
+.tabContent svg {
+  display: block;
+}
+
+.tab:focus-within .tabContent,
+.tabActive .tabContent {
+  mask-image: linear-gradient(to right, black calc(100% - 30px), transparent calc(100% - 14px));
+}
+
+.tabDragging {
+  opacity: 0.5;
 }
 
 .tabClose {
-  display: inline-flex;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--ds-tab-radius);
   background: transparent;
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
   flex: none;
+  opacity: 0;
+  pointer-events: none;
+  line-height: 1;
 }
 
-.tabClose:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
+.tab:focus-within .tabClose,
+.tabActive .tabClose {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .tabBarPlus {
@@ -281,14 +385,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin: 0 6px;
+  width: 28px;
+  height: 28px;
+  margin: 0 0 0 4px;
   padding: 0;
   border: none;
-  border-radius: 5px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-tertiary);
+  border-radius: var(--ds-tab-radius);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
   cursor: pointer;
 }
 
@@ -377,7 +481,7 @@
 
 /* ── Shared interaction & responsive rules ─────────────────────────────── */
 
-.tab:focus-visible,
+.tabTrigger:focus-visible,
 .tabClose:focus-visible,
 .tabBarPlus:focus-visible,
 .paneCard:focus-visible {
@@ -394,13 +498,5 @@
   .dividerCol::after {
     transition: none;
     animation: none;
-  }
-}
-
-/* Pairs with NARROW_MAX_WIDTH = 768 in src/client/shell/breakpoints.ts. */
-@media (max-width: 767px) {
-  .tab {
-    min-width: 48px;
-    max-width: 128px;
   }
 }

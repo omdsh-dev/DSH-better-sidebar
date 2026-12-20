@@ -1,3 +1,7 @@
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 /**
  * Lazy chunk route tests (src/bundle-route.ts): the /sidebar/bundle handler
  * that serves the client's split bundles. Pins the trust fence, the name
@@ -6,10 +10,6 @@
  * re-downloading.
  */
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { IncomingMessage, ServerResponse } from 'node:http'
 import { CHUNK_NAMES, createBundleRouteHandler } from '../../src/host/bundle-route.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -17,8 +17,8 @@ interface FakeRes {
   status: number
   headers: Record<string, string>
   body: string
-  writeHead(status: number, headers?: Record<string, string>): void
-  end(body?: string | Buffer): void
+  writeHead: (status: number, headers?: Record<string, string>) => void
+  end: (body?: string | Buffer) => void
 }
 
 function fakeRes(): FakeRes {
@@ -31,7 +31,8 @@ function fakeRes(): FakeRes {
       this.headers = headers
     },
     end(body) {
-      if (body !== undefined) this.body = body.toString()
+      if (body !== undefined)
+        this.body = body.toString()
     },
   } as FakeRes
 }
@@ -41,11 +42,15 @@ function req(method: string, url: string, headers: Record<string, string> = {}):
 }
 
 /** One handler instance over a scratch dir with a fake chunk file. */
-function setup(): { handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>; dir: string; cleanup: () => void } {
+function setup(): { handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>, dir: string, cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-route-'))
   writeFileSync(join(dir, 'client-editor.js'), 'window.__ModuleLoader__ && 0;')
   const handler = createBundleRouteHandler(() => true, dir)
-  return { handler, dir, cleanup: () => { removeTree(dir) } }
+  return {
+    handler,
+    dir,
+    cleanup: () => { removeTree(dir) },
+  }
 }
 
 describe('/sidebar/bundle route', () => {
@@ -59,7 +64,8 @@ describe('/sidebar/bundle route', () => {
       expect(res.headers['cache-control']).toBe('no-cache')
       expect(res.headers.etag).toMatch(/^"[0-9a-f]{12}"$/)
       expect(res.body).toContain('window.__ModuleLoader__')
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -78,7 +84,8 @@ describe('/sidebar/bundle route', () => {
       expect(res.headers.etag).toMatch(/^"[0-9a-f]{12}"$/)
       expect(res.headers['content-length']).toBe(String('window.__ModuleLoader__ && 0;'.length))
       expect(res.body, 'HEAD must not read the chunk body').toBe('')
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -94,7 +101,8 @@ describe('/sidebar/bundle route', () => {
       expect(second.status).toBe(304)
       expect(second.body).toBe('')
       expect(second.headers.etag).toBe(etag)
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -115,7 +123,8 @@ describe('/sidebar/bundle route', () => {
       expect(second.status).toBe(200)
       expect(second.headers.etag).not.toBe(first.headers.etag)
       expect(second.body).toContain('&& 1')
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -123,12 +132,18 @@ describe('/sidebar/bundle route', () => {
   it('rejects unknown chunk names (including traversal attempts) with 404', async () => {
     const { handler, cleanup } = setup()
     try {
-      for (const url of ['/sidebar/bundle/evil.js', '/sidebar/bundle/xlsx', '/sidebar/bundle/../secret.js', '/sidebar/bundle/xlsx.js/extra']) {
+      for (const url of [
+        '/sidebar/bundle/evil.js',
+        '/sidebar/bundle/xlsx',
+        '/sidebar/bundle/../secret.js',
+        '/sidebar/bundle/xlsx.js/extra',
+      ]) {
         const res = fakeRes()
         await handler(req('GET', url), res as unknown as ServerResponse)
         expect(res.status, url).toBe(404)
       }
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -141,7 +156,8 @@ describe('/sidebar/bundle route', () => {
       // client-editor.js — the built file is missing → 404.
       await handler(req('GET', '/sidebar/bundle/locale.js'), res as unknown as ServerResponse)
       expect(res.status).toBe(404)
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -152,7 +168,8 @@ describe('/sidebar/bundle route', () => {
       const res = fakeRes()
       await handler(req('POST', '/sidebar/bundle/editor.js'), res as unknown as ServerResponse)
       expect(res.status).toBe(405)
-    } finally {
+    }
+    finally {
       cleanup()
     }
   })
@@ -164,12 +181,18 @@ describe('/sidebar/bundle route', () => {
       const res = fakeRes()
       await handler(req('GET', '/sidebar/bundle/editor.js'), res as unknown as ServerResponse)
       expect(res.status).toBe(403)
-    } finally {
+    }
+    finally {
       removeTree(dir)
     }
   })
 
   it('exports the chunk allowlist (mirror of src/client/chunk-loader.ts)', () => {
-    expect([...CHUNK_NAMES]).toEqual(['editor', 'mermaid', 'locale', 'terminal'])
+    expect([...CHUNK_NAMES]).toEqual([
+      'editor',
+      'mermaid',
+      'locale',
+      'terminal',
+    ])
   })
 })

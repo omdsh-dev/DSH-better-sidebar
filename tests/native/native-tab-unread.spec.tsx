@@ -1,3 +1,12 @@
+import type { Root } from 'react-dom/client'
+import type { NativeTabInfo } from '../../src/client/native/tab-adapter.tsx'
+import type { BetterSidebarService } from '../../src/client/service.ts'
+import type { SidebarStore } from '../../src/client/shell/state.ts'
+import { createElement } from 'react'
+
+import { createRoot } from 'react-dom/client'
+
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The unread dot on DSH's OWN tab chip (`NativeTabTitle`) — the second of the
@@ -18,21 +27,17 @@
  *   erase the dot the moment it was raised.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-
-import { setupReactAct } from '../test-utils.ts'
-setupReactAct()
-
-import {
-  NativeTabTitle,
-  createNativeTabRecords,
-  type NativeTabInfo,
-} from '../../src/client/native/TabAdapter.tsx'
-import { createBetterSidebarService, type BetterSidebarService } from '../../src/client/service.ts'
-import { createSidebarStore, type SidebarStore } from '../../src/client/shell/state.ts'
 import { t } from '../../src/client/locales/index.ts'
+import {
+  createNativeTabRecords,
+
+  NativeTabTitle,
+} from '../../src/client/native/tab-adapter.tsx'
+import { createBetterSidebarService } from '../../src/client/service.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { setupReactAct } from '../test-utils.ts'
+
+setupReactAct()
 
 const SESSION = 's1'
 
@@ -65,10 +70,12 @@ function createService(store: SidebarStore): BetterSidebarService {
 
 /** The unread dots currently drawn in a chip's host element. */
 function dots(host: HTMLElement): Element[] {
-  return [...host.querySelectorAll(`[aria-label="${t('tabUnread')}"]`)]
+  return [
+    ...host.querySelectorAll(`[aria-label="${t('tabUnread')}"]`),
+  ]
 }
 
-const mounted: Array<{ host: HTMLDivElement; root: Root }> = []
+const mounted: Array<{ host: HTMLDivElement, root: Root }> = []
 
 /**
  * Render one chip and hand back its host. `info` is re-read on every render
@@ -80,7 +87,7 @@ function renderChip(options: {
   store: SidebarStore
   service: BetterSidebarService
   initialVisible: boolean
-}): { host: HTMLDivElement; rerender: (visible: boolean) => void } {
+}): { host: HTMLDivElement, rerender: (visible: boolean) => void } {
   const { store, service } = options
   const records = createNativeTabRecords()
   records.attachStore(store)

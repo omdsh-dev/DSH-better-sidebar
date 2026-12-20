@@ -1,3 +1,6 @@
+import type { QuoteSelection, SidebarQuoteSource } from '../../src/client/sidechat/selection-quote.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 /**
  * The quote chip: registry lifecycle (the input-trigger source registers when
  * the host service shows up, and self-heals after a dispose), the insert path
@@ -13,9 +16,6 @@
  * instance (`vi.resetModules()` invalidates the top-level static imports).
  */
 import '../browser-globals.ts'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Context } from '../../src/shared/context-types.ts'
-import type { QuoteSelection, SidebarQuoteSource } from '../../src/client/sidechat/selection-quote.ts'
 
 type QuoteModule = typeof import('../../src/client/sidechat/selection-quote.ts')
 
@@ -34,7 +34,7 @@ async function freshModule(): Promise<QuoteModule> {
 /** The host's input-trigger service face, as the plugin consumes it. */
 interface FakeTriggers {
   captured: SidebarQuoteSource[]
-  registerSource(src: SidebarQuoteSource): () => void
+  registerSource: (src: SidebarQuoteSource) => () => void
 }
 
 function fakeTriggers(): FakeTriggers {
@@ -51,7 +51,8 @@ function fakeTriggers(): FakeTriggers {
       captured.push(src)
       return () => {
         const at = captured.indexOf(src)
-        if (at !== -1) captured.splice(at, 1)
+        if (at !== -1)
+          captured.splice(at, 1)
       }
     },
   }
@@ -65,18 +66,24 @@ function fakeTriggers(): FakeTriggers {
 function fakeComposer(landed = true) {
   const insertReference = vi.fn((_ref: unknown, _span: unknown) => landed)
   const input = {
-    state: { getSnapshot: (): { draft: string; draftRev: number } => ({ draft: '', draftRev: 1 }) },
+    state: {
+      getSnapshot: (): { draft: string, draftRev: number } => ({ draft: '', draftRev: 1 }),
+    },
     insertReference,
   }
   return {
     insertReference,
-    conversation: { input: { for: (): unknown => input } },
+    conversation: {
+      input: {
+        for: (): unknown => input,
+      },
+    },
   }
 }
 
 /** A fake plugin ctx: `get` answers the services, the rest is undefined. */
 function fakeCtx(opts: {
-  triggers?: FakeTriggers | { registerSource(src: SidebarQuoteSource): () => void }
+  triggers?: FakeTriggers | { registerSource: (src: SidebarQuoteSource) => () => void }
   composer?: ReturnType<typeof fakeComposer>
   sidebar?: { openFile: ReturnType<typeof vi.fn> }
   sessions?: boolean
@@ -84,29 +91,41 @@ function fakeCtx(opts: {
   const composer = opts.composer
   return {
     get: (name: string) => {
-      if (name === 'inputTriggers') return opts.triggers
-      if (name === 'conversation') return composer?.conversation
+      if (name === 'inputTriggers')
+        return opts.triggers
+      if (name === 'conversation')
+        return composer?.conversation
       return undefined
     },
-    sessions: opts.sessions === false ? undefined : { scope: (): unknown => ({}) },
+    sessions: opts.sessions === false
+      ? undefined
+      : {
+          scope: (): unknown => ({}),
+        },
     betterSidebar: opts.sidebar,
   } as unknown as Context
 }
 
-/** A real-shaped in-memory Storage (the node-environment stub in
+/**
+ * A real-shaped in-memory Storage (the node-environment stub in
  *  browser-globals only answers getItem/setItem; the store tests need the
- *  full contract incl. removeItem and durable reads). */
+ *  full contract incl. removeItem and durable reads).
+ */
 function installMemoryStorage(): void {
   const backing = new Map<string, string>()
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     writable: true,
     value: {
-      getItem: (key: string) => (backing.has(key) ? backing.get(key) as string : null),
+      getItem: (key: string) => (backing.has(key)
+        ? backing.get(key) as string
+        : null),
       setItem: (key: string, value: string) => { backing.set(key, String(value)) },
       removeItem: (key: string) => { backing.delete(key) },
       clear: () => { backing.clear() },
-      key: (index: number) => [...backing.keys()][index] ?? null,
+      key: (index: number) => [
+        ...backing.keys(),
+      ][index] ?? null,
       get length() { return backing.size },
     },
   })
@@ -121,7 +140,9 @@ function storedJson(mod: QuoteModule): unknown {
 function storedRecord(mod: QuoteModule): ReturnType<QuoteModule['resolveQuote']> {
   const all = storedJson(mod) as { id: string }[] | null
   const id = all?.at(-1)?.id
-  return id === undefined ? undefined : mod.resolveQuote(id)
+  return id === undefined
+    ? undefined
+    : mod.resolveQuote(id)
 }
 
 beforeEach(() => {
@@ -141,7 +162,10 @@ describe('quoteFallbackInsert', () => {
 
   it('falls back to the header-only line past the limit, like the legacy insert', async () => {
     const { quoteFallbackInsert } = await freshModule()
-    const big = { ...SELECTION, text: 'x'.repeat(501) }
+    const big = {
+      ...SELECTION,
+      text: 'x'.repeat(501),
+    }
     expect(quoteFallbackInsert(big)).toBe('src/a.ts:2-3')
   })
 
@@ -154,7 +178,9 @@ describe('quoteFallbackInsert', () => {
 describe('the record store (persistence is a prerequisite for a chip)', () => {
   it('skips the chip when the record cannot be written (the caller falls back)', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
     // Private mode / quota: writes throw. There is no readable store at all.
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
@@ -180,12 +206,19 @@ describe('the record store (persistence is a prerequisite for a chip)', () => {
 
   it('persists the size-reduced payload, not the raw selection', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
     // A large selection is exactly what used to blow the quota: the record
     // must carry the send payload (header only past the limit), never the raw
     // text (200 records of whole selections).
-    const huge = { ...SELECTION, text: 'x'.repeat(200_000) }
-    expect(mod.insertQuoteChip(fakeCtx({ composer: fakeComposer() }), 's1', huge)).toBe(true)
+    const huge = {
+      ...SELECTION,
+      text: 'x'.repeat(200_000),
+    }
+    expect(mod.insertQuoteChip(fakeCtx({
+      composer: fakeComposer(),
+    }), 's1', huge)).toBe(true)
     const record = storedRecord(mod)
     expect(record?.text).toBe('src/a.ts:2-3')
     const raw = localStorage.getItem(mod.QUOTE_STORE_KEY) ?? ''
@@ -195,8 +228,12 @@ describe('the record store (persistence is a prerequisite for a chip)', () => {
 
   it('stores the fenced block a normal selection sends, byte for byte', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
-    expect(mod.insertQuoteChip(fakeCtx({ composer: fakeComposer() }), 's1', SELECTION)).toBe(true)
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
+    expect(mod.insertQuoteChip(fakeCtx({
+      composer: fakeComposer(),
+    }), 's1', SELECTION)).toBe(true)
     expect(storedRecord(mod)?.text).toBe('```src/a.ts:2-3\nconst x = 1\n```')
   })
 })
@@ -204,7 +241,9 @@ describe('the record store (persistence is a prerequisite for a chip)', () => {
 describe('insertQuoteChip without a registered source', () => {
   it('refuses and leaves the store untouched (the caller falls back)', async () => {
     const mod = await freshModule()
-    expect(mod.insertQuoteChip(fakeCtx({ composer: fakeComposer() }), 's1', SELECTION)).toBe(false)
+    expect(mod.insertQuoteChip(fakeCtx({
+      composer: fakeComposer(),
+    }), 's1', SELECTION)).toBe(false)
     expect(storedJson(mod)).toBeNull()
   })
 })
@@ -230,7 +269,9 @@ describe('registerQuoteSource', () => {
     // insert path keeps refusing (the fallback takes over).
     for (let i = 0; i < 25; i++) await vi.advanceTimersByTimeAsync(500)
     dispose()
-    expect(mod.insertQuoteChip(fakeCtx({ composer: fakeComposer() }), 's1', SELECTION)).toBe(false)
+    expect(mod.insertQuoteChip(fakeCtx({
+      composer: fakeComposer(),
+    }), 's1', SELECTION)).toBe(false)
     expect(storedJson(mod)).toBeNull()
   })
 })
@@ -241,16 +282,22 @@ describe('lifecycle self-heal (a disposed fiber must not kill the feature silent
     const mod = await freshModule()
     const triggers = fakeTriggers()
     const composer = fakeComposer()
-    const ctx = fakeCtx({ triggers, composer, sidebar: { openFile: vi.fn() } })
+    const ctx = fakeCtx({
+      triggers,
+      composer,
+      sidebar: {
+        openFile: vi.fn(),
+      },
+    })
     const dispose = mod.registerQuoteSource(ctx)
     dispose() // the fiber went away (session switch, socket reconnect, HMR, …)
     expect(triggers.captured).toHaveLength(0)
     // The very next commit self-heals: re-registers (loudly) and inserts.
     expect(mod.insertQuoteChip(ctx, 's1', SELECTION)).toBe(true)
     expect(triggers.captured).toHaveLength(1)
-    const lines = infoSpy.mock.calls.map((calls) => calls.map(String).join(' '))
-    expect(lines.some((line) => line.includes('unregistered'))).toBe(true)
-    expect(lines.some((line) => line.includes('re-registering'))).toBe(true)
+    const lines = infoSpy.mock.calls.map(calls => calls.map(String).join(' '))
+    expect(lines.some(line => line.includes('unregistered'))).toBe(true)
+    expect(lines.some(line => line.includes('re-registering'))).toBe(true)
     expect(storedJson(mod)).toBeTruthy()
   })
 
@@ -263,7 +310,10 @@ describe('lifecycle self-heal (a disposed fiber must not kill the feature silent
         throw new Error('slash source "@betterSidebarQuote" is already registered')
       },
     }
-    const ctx = fakeCtx({ triggers: dup, composer: fakeComposer() })
+    const ctx = fakeCtx({
+      triggers: dup,
+      composer: fakeComposer(),
+    })
     mod.registerQuoteSource(ctx)
     // The gate passed → the insert path runs (and lands in the fake composer).
     expect(mod.insertQuoteChip(ctx, 's1', SELECTION)).toBe(true)
@@ -278,11 +328,19 @@ describe('lifecycle self-heal (a disposed fiber must not kill the feature silent
     // must commit through the BORROWED source and reach the same store.
     const core = await freshModule()
     const triggers = fakeTriggers()
-    core.registerQuoteSource(fakeCtx({ triggers, sidebar: { openFile: vi.fn() } }))
+    core.registerQuoteSource(fakeCtx({
+      triggers,
+      sidebar: {
+        openFile: vi.fn(),
+      },
+    }))
     expect(triggers.captured).toHaveLength(1)
 
     const editor = await freshModule() // a cold second instance of the module
-    expect(editor.insertQuoteChip(fakeCtx({ triggers, composer: fakeComposer() }), 's1', SELECTION)).toBe(true)
+    expect(editor.insertQuoteChip(fakeCtx({
+      triggers,
+      composer: fakeComposer(),
+    }), 's1', SELECTION)).toBe(true)
     expect(triggers.captured).toHaveLength(1) // no second source: the host refused it
     const record = storedRecord(editor)
     expect(record?.path).toBe('/w/src/a.ts')
@@ -295,7 +353,10 @@ describe('lifecycle self-heal (a disposed fiber must not kill the feature silent
   it('takes the source over after the owning instance disposes (a chip must never go dead)', async () => {
     const core = await freshModule()
     const triggers = fakeTriggers()
-    const ctx = fakeCtx({ triggers, composer: fakeComposer() })
+    const ctx = fakeCtx({
+      triggers,
+      composer: fakeComposer(),
+    })
     const disposeCore = core.registerQuoteSource(ctx)
     const editor = await freshModule()
     // The editor copy borrows the live source from the core bundle.
@@ -331,9 +392,14 @@ describe('several pages of one origin (one shared store, one memory per page)', 
   it('keeps the other page\'s records when a page rewrites the store (a chip must never go dead)', async () => {
     const pageA = await openPage()
     const pageB = await openPage()
-    const refs = [pageA.quote(), pageB.quote(), pageA.quote(), pageB.quote()]
+    const refs = [
+      pageA.quote(),
+      pageB.quote(),
+      pageA.quote(),
+      pageB.quote(),
+    ]
 
-    const stored = storedJson(pageA.mod) as { id: string; n: number }[]
+    const stored = storedJson(pageA.mod) as { id: string, n: number }[]
     expect(stored.map(record => record.id)).toEqual(refs)
     // The numbering keeps growing across pages instead of colliding.
     expect(stored.map(record => record.n)).toEqual([1, 2, 3, 4])
@@ -369,18 +435,27 @@ describe('the registered source', () => {
     const mod = await freshModule()
     const triggers = fakeTriggers()
     const composer = fakeComposer()
-    const sidebar = { openFile: vi.fn() }
+    const sidebar = {
+      openFile: vi.fn(),
+    }
     mod.registerQuoteSource(fakeCtx({ triggers, composer, sidebar }))
     const landed = mod.insertQuoteChip(fakeCtx({ composer, sidebar }), 's1', SELECTION)
     const record = storedRecord(mod)
-    return { mod, source: triggers.captured[0] as NonNullable<typeof triggers.captured[0]>, sidebar, composed: composer, landed, record }
+    return {
+      mod,
+      source: triggers.captured[0] as NonNullable<typeof triggers.captured[0]>,
+      sidebar,
+      composed: composer,
+      landed,
+      record,
+    }
   }
 
   it('mints a source-owned, clickable chip at the draft end', async () => {
     const { composed, landed, record } = await withChip()
     expect(landed).toBe(true)
     expect(composed.insertReference).toHaveBeenCalledTimes(1)
-    const [chip, span] = composed.insertReference.mock.calls[0] as [{ source: string; ref: string; label: string; appearance: string; clipboardText: string }, { start: number; end: number; draftRev: number }]
+    const [chip, span] = composed.insertReference.mock.calls[0] as [{ source: string, ref: string, label: string, appearance: string, clipboardText: string }, { start: number, end: number, draftRev: number }]
     // The chip belongs to THIS plugin's source (which answers its clicks) and
     // carries the short id, not the whole fenced payload.
     expect(chip.source).toBe('betterSidebarQuote')
@@ -394,14 +469,20 @@ describe('the registered source', () => {
 
   it('drops the record when the chip cannot land (no orphan ids in the store)', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
-    expect(mod.insertQuoteChip(fakeCtx({ composer: fakeComposer(false) }), 's1', SELECTION)).toBe(false)
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
+    expect(mod.insertQuoteChip(fakeCtx({
+      composer: fakeComposer(false),
+    }), 's1', SELECTION)).toBe(false)
     expect(storedJson(mod)).toBeNull()
   })
 
   it('refuses when the conversation service is unavailable', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
     expect(mod.insertQuoteChip(fakeCtx({ sessions: false }), 's1', SELECTION)).toBe(false)
     expect(storedJson(mod)).toBeNull()
   })
@@ -443,9 +524,18 @@ describe('the registered source', () => {
   it('opens a lineless quote without a range', async () => {
     const mod = await freshModule()
     const triggers = fakeTriggers()
-    const sidebar = { openFile: vi.fn() }
-    mod.registerQuoteSource(fakeCtx({ triggers, composer: fakeComposer(), sidebar }))
-    mod.insertQuoteChip(fakeCtx({ composer: fakeComposer(), sidebar }), 's1', { path: '/w/a.md', cwd: '/w', text: 'hi' })
+    const sidebar = {
+      openFile: vi.fn(),
+    }
+    mod.registerQuoteSource(fakeCtx({
+      triggers,
+      composer: fakeComposer(),
+      sidebar,
+    }))
+    mod.insertQuoteChip(fakeCtx({
+      composer: fakeComposer(),
+      sidebar,
+    }), 's1', { path: '/w/a.md', cwd: '/w', text: 'hi' })
     const record = storedRecord(mod)
     expect(triggers.captured[0]?.openReference?.({ sessionId: 's1' }, { ref: record?.id as string })).toBe(true)
     expect(sidebar.openFile).toHaveBeenCalledWith({ sessionId: 's1', cwd: '/w' }, '/w/a.md', undefined, undefined)
@@ -470,9 +560,13 @@ describe('the registered source', () => {
 
   it('varies the label shape with the line span', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
-    const commit = (lines?: { start: number; end: number }): string => {
-      mod.insertQuoteChip(fakeCtx({ composer: fakeComposer() }), 's1', { ...SELECTION, lines })
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
+    const commit = (lines?: { start: number, end: number }): string => {
+      mod.insertQuoteChip(fakeCtx({
+        composer: fakeComposer(),
+      }), 's1', { ...SELECTION, lines })
       const all = JSON.parse(localStorage.getItem(mod.QUOTE_STORE_KEY) ?? '[]') as { label: string }[]
       return all.at(-1)?.label as string
     }
@@ -483,9 +577,13 @@ describe('the registered source', () => {
 
   it('labels Windows-style paths by basename too', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
     mod.insertQuoteChip(
-      fakeCtx({ composer: fakeComposer() }),
+      fakeCtx({
+        composer: fakeComposer(),
+      }),
       's1',
       { ...SELECTION, path: 'C:\\Users\\x\\proj\\a.ts' },
     )
@@ -495,9 +593,13 @@ describe('the registered source', () => {
 
   it('caps the persisted store FIFO', async () => {
     const mod = await freshModule()
-    mod.registerQuoteSource(fakeCtx({ triggers: fakeTriggers() }))
+    mod.registerQuoteSource(fakeCtx({
+      triggers: fakeTriggers(),
+    }))
     for (let i = 0; i < mod.QUOTE_STORE_CAP + 10; i++) {
-      mod.insertQuoteChip(fakeCtx({ composer: fakeComposer() }), 's1', { ...SELECTION, text: `t${i}` })
+      mod.insertQuoteChip(fakeCtx({
+        composer: fakeComposer(),
+      }), 's1', { ...SELECTION, text: `t${i}` })
     }
     const stored = storedJson(mod) as unknown[]
     expect(stored).toHaveLength(mod.QUOTE_STORE_CAP)

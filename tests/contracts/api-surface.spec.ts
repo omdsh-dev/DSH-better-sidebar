@@ -8,7 +8,7 @@
  * - The version/features constants exist and are consistent (the detailed
  *   package.json lockstep assertion lives in service.spec.ts).
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SIDEBAR_FEATURES, SIDEBAR_SERVICE_VERSION } from '../../src/client/service.ts'
@@ -22,8 +22,10 @@ function clientGraphFiles(): string[] {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name)
       if (statSync(path).isDirectory()) {
-        if (name !== 'chunks') walk(path)
-      } else if (/\.(ts|tsx)$/.test(name)) {
+        if (name !== 'chunks')
+          walk(path)
+      }
+      else if (/\.(ts|tsx)$/.test(name)) {
         files.push(path)
       }
     }
@@ -35,7 +37,7 @@ function clientGraphFiles(): string[] {
 
 describe('public API surface (v0.12.0)', () => {
   it('the client-reachable graph imports no node:* modules', () => {
-    const offenders = clientGraphFiles().filter(path => {
+    const offenders = clientGraphFiles().filter((path) => {
       const text = readFileSync(path, 'utf8')
       return /from\s+['"]node:/.test(text)
     })
@@ -43,13 +45,13 @@ describe('public API surface (v0.12.0)', () => {
   })
 
   it('the client-reachable graph never references the Buffer global', () => {
-    const offenders = clientGraphFiles().filter(path => {
+    const offenders = clientGraphFiles().filter((path) => {
       const text = readFileSync(path, 'utf8')
       return text.split('\n').some(line =>
         /\bBuffer\b/.test(line)
-        && !/^\s*\*/.test(line)   // doc comments
+        && !/^\s*\*/.test(line) // doc comments
         && !/^\s*\/\//.test(line) // line comments
-        && !/\/\*/.test(line),    // block comment openers
+        && !/\/\*/.test(line), // block comment openers
       )
     })
     expect(offenders).toEqual([])
@@ -59,7 +61,16 @@ describe('public API surface (v0.12.0)', () => {
     // Full releases are bare x.y.z; pre-releases (beta) carry -<tag>.<n>.
     expect(SIDEBAR_SERVICE_VERSION).toMatch(/^\d+\.\d+\.\d+(-[a-z0-9.]+)?$/)
     expect(SIDEBAR_FEATURES.length).toBeGreaterThanOrEqual(8)
-    for (const feature of ['badge', 'tabLifecycle', 'updateTab', 'openFile', 'targetedOpen', 'stateSubscription', 'tabMeta', 'pluginSettings']) {
+    for (const feature of [
+      'badge',
+      'tabLifecycle',
+      'updateTab',
+      'openFile',
+      'targetedOpen',
+      'stateSubscription',
+      'tabMeta',
+      'pluginSettings',
+    ]) {
       expect(SIDEBAR_FEATURES).toContain(feature)
     }
   })

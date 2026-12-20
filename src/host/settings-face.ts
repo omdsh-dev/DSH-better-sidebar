@@ -5,8 +5,10 @@
  * `agentOpenTools` preference.
  */
 import type { Context } from '../shared/context-types.ts'
-import { SIDEBAR_PREFS_DEFAULTS, type SidebarPrefs } from './config.ts'
-import { registerOpenTool, type AgentOpenRegistry } from './routes/agent-opens.ts'
+import type { SidebarPrefs } from './config.ts'
+import type { AgentOpenRegistry } from './routes/agent-opens.ts'
+import { SIDEBAR_PREFS_DEFAULTS } from './config.ts'
+import { registerOpenTool } from './routes/agent-opens.ts'
 import { sessionCwdOf } from './session-cwd.ts'
 
 /** The npm package name of this plugin, exactly as its Loader row declares it. */
@@ -28,7 +30,7 @@ const AIONUI_PANEL_ENTRY = 'aionui-panel'
  */
 export interface SidebarSettingsFace {
   /** The current resolved value + revision (undefined while the settings service is absent). */
-  get(): { value?: unknown; revision?: number }
+  get: () => { value?: unknown, revision?: number }
   /**
    * Whether the dsh-web-ui family's aionui-panel has been selected as the
    * right-panel provider (the `aionui-panel` settings namespace resolves
@@ -36,9 +38,9 @@ export interface SidebarSettingsFace {
    * the two right panels are mutually exclusive. False when the namespace is
    * absent (no aionui installed) or the provider is anything else.
    */
-  externalDisable(): boolean
+  externalDisable: () => boolean
   /** Merge a patch (revision-guarded) and return the fresh resolved view. */
-  update(patch: Record<string, unknown>, expectedRevision?: number): Promise<{ value?: unknown; revision?: number }>
+  update: (patch: Record<string, unknown>, expectedRevision?: number) => Promise<{ value?: unknown, revision?: number }>
 }
 
 /**
@@ -58,11 +60,15 @@ export function ownEntryId(ctx: Context): string | undefined {
   try {
     for (const entry of ctx.loader.entries()) {
       const id = entry.options.id
-      if (entry.options.name !== SIDEBAR_PACKAGE_NAME || typeof id !== 'string' || id === '') continue
-      if (entry.fiber === ctx.fiber) return id
-      if (entry.disabled !== true && fallback === undefined) fallback = id
+      if (entry.options.name !== SIDEBAR_PACKAGE_NAME || typeof id !== 'string' || id === '')
+        continue
+      if (entry.fiber === ctx.fiber)
+        return id
+      if (entry.disabled !== true && fallback === undefined)
+        fallback = id
     }
-  } catch {
+  }
+  catch {
     // A loader that does not expose its entries leaves the settings face
     // absent; the client keeps the schema defaults, which is also what a
     // deployment without the settings service does.
@@ -72,9 +78,9 @@ export function ownEntryId(ctx: Context): string | undefined {
 }
 
 export interface BoundSettingsFace {
-  getSettings(): SidebarSettingsFace | undefined
-  readPrefs(): SidebarPrefs
-  disposeOpenTools(): void
+  getSettings: () => SidebarSettingsFace | undefined
+  readPrefs: () => SidebarPrefs
+  disposeOpenTools: () => void
 }
 
 /**
@@ -90,7 +96,9 @@ export function bindSidebarSettingsFace(
 
   const readPrefs = (): SidebarPrefs => {
     const value = settingsFace?.get().value
-    return value !== null && typeof value === 'object' ? value as SidebarPrefs : SIDEBAR_PREFS_DEFAULTS
+    return value !== null && typeof value === 'object'
+      ? value as SidebarPrefs
+      : SIDEBAR_PREFS_DEFAULTS
   }
 
   // DSH 0.1.7 replaced the registrable settings namespace with a forms
@@ -121,7 +129,7 @@ export function bindSidebarSettingsFace(
       () => sctx.settings.configure({ auto: false }, ctx.fiber),
       'dsh-better-sidebar: settings page policy',
     )
-    const viewOf = (): { value?: unknown; revision?: number } => {
+    const viewOf = (): { value?: unknown, revision?: number } => {
       const descriptor = sctx.settings.describe({ redactSecrets: true }).find(candidate => candidate.ns === ns)
       return descriptor === undefined
         ? { value: undefined, revision: undefined }
@@ -146,7 +154,9 @@ export function bindSidebarSettingsFace(
     // tabs — the tools' only lever is the queue, not the rendered state.
     const prefsOf = (): SidebarPrefs => {
       const value = viewOf().value
-      return value !== null && typeof value === 'object' ? value as SidebarPrefs : SIDEBAR_PREFS_DEFAULTS
+      return value !== null && typeof value === 'object'
+        ? value as SidebarPrefs
+        : SIDEBAR_PREFS_DEFAULTS
     }
     /**
      * The live `agentOpenTools` switch, or `undefined` when the form cannot be
@@ -162,12 +172,16 @@ export function bindSidebarSettingsFace(
       let value: unknown
       try {
         value = viewOf().value
-      } catch {
+      }
+      catch {
         return undefined
       }
-      if (value === null || typeof value !== 'object') return undefined
+      if (value === null || typeof value !== 'object')
+        return undefined
       const flag = (value as { agentOpenTools?: unknown }).agentOpenTools
-      return typeof flag === 'boolean' ? flag : undefined
+      return typeof flag === 'boolean'
+        ? flag
+        : undefined
     }
     const syncOpenToolsGate = (): void => {
       const enabled = openToolsSetting()
@@ -179,11 +193,12 @@ export function bindSidebarSettingsFace(
           openToolsDisposers = registerOpenTool(
             ctx,
             agentOpenRegistry,
-            (sessionId) => sessionCwdOf(ctx, sessionId),
+            sessionId => sessionCwdOf(ctx, sessionId),
             prefsOf,
           )
         }
-      } else if (enabled === false && openToolsDisposers !== null) {
+      }
+      else if (enabled === false && openToolsDisposers !== null) {
         openToolsDisposers()
         openToolsDisposers = null
         agentOpenRegistry.drainAll()

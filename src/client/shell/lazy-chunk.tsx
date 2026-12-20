@@ -1,3 +1,5 @@
+import type { ComponentType, ReactNode } from 'react'
+import type { ChunkExports, ChunkName } from './chunk-loader.ts'
 /**
  * Lazy chunk view wrapper: mounts a component that lives in a lazy chunk,
  * showing a loading placeholder while the chunk script loads and an error +
@@ -10,11 +12,11 @@
  * `createElement`. The wrapper function body therefore contains no hooks;
  * all state lives in the inner {@link LazyChunkView} component.
  */
-import { createElement, useEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { loadChunk, type ChunkExports, type ChunkName } from './chunk-loader.ts'
-import { ActionButton, LoadingIndicator } from '../ui/index.ts'
-import { t } from '../locales/index.ts'
+import { createElement, useEffect, useState } from 'react'
 import css from '../editor/editor.module.css'
+import { t } from '../locales/index.ts'
+import { ActionButton, LoadingIndicator } from '../ui/index.ts'
+import { loadChunk } from './chunk-loader.ts'
 
 interface LazyChunkViewProps<P> {
   chunk: ChunkName
@@ -27,15 +29,16 @@ function LazyChunkView<P extends object>({ chunk, pick, props }: LazyChunkViewPr
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<
     | { status: 'loading' }
-    | { status: 'error'; message: string }
-    | { status: 'ready'; Comp: ComponentType<P> }
+    | { status: 'error', message: string }
+    | { status: 'ready', Comp: ComponentType<P> }
   >({ status: 'loading' })
 
   useEffect(() => {
     let cancelled = false
     setState({ status: 'loading' })
     loadChunk(chunk).then((mod) => {
-      if (cancelled) return
+      if (cancelled)
+        return
       const Comp = pick(mod)
       if (Comp === undefined) {
         setState({ status: 'error', message: `[dsh-better-sidebar] chunk "${chunk}" is missing its component` })
@@ -43,8 +46,14 @@ function LazyChunkView<P extends object>({ chunk, pick, props }: LazyChunkViewPr
       }
       setState({ status: 'ready', Comp })
     }).catch((error: unknown) => {
-      if (cancelled) return
-      setState({ status: 'error', message: error instanceof Error ? error.message : String(error) })
+      if (cancelled)
+        return
+      setState({
+        status: 'error',
+        message: error instanceof Error
+          ? error.message
+          : String(error),
+      })
     })
     return () => { cancelled = true }
   }, [chunk, pick, attempt])

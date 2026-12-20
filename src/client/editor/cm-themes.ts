@@ -1,3 +1,5 @@
+import type { Tag } from '@lezer/highlight'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 /**
  * CodeMirror 6 theme pieces for the sidebar editor. The editor surface
  * (background, caret, gutter) rides the DSH theme tokens so it blends with
@@ -9,16 +11,17 @@
  * the document, undo history and scroll survive re-theming.
  */
 import { Compartment } from '@codemirror/state'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { tags, type Tag } from '@lezer/highlight'
 import { EditorView } from '@codemirror/view'
+import { tags } from '@lezer/highlight'
 import { ONE_DARK, ONE_LIGHT } from './one-dark-palette.ts'
 
 /** Token-driven surface shared by both schemes (pure CSS values). */
 export const cmSurfaceTheme = EditorView.theme({
   '&': {
     height: '100%',
-    fontSize: '13px',
+    // Markdown's edit/live surfaces ride the persisted reader size set on the
+    // viewer root (`--md-edit-font-size`); every other editor keeps 13px.
+    fontSize: 'var(--md-edit-font-size, 13px)',
     backgroundColor: 'transparent',
     color: 'var(--dsw-alias-label-primary)',
   },
@@ -67,7 +70,10 @@ const HIGHLIGHTS_DARK: HighlightRule[] = [
   { tag: tags.typeName, color: ONE_DARK.yellow },
   { tag: tags.className, color: ONE_DARK.yellow },
   { tag: tags.propertyName, color: ONE_DARK.red },
-  { tag: tags.function(tags.variableName), color: ONE_DARK.blue },
+  {
+    tag: tags.function(tags.variableName),
+    color: ONE_DARK.blue,
+  },
   { tag: tags.variableName, color: ONE_DARK.red },
   { tag: tags.operator, color: ONE_DARK.cyan },
   { tag: tags.tagName, color: ONE_DARK.red },
@@ -94,7 +100,10 @@ const HIGHLIGHTS_LIGHT: HighlightRule[] = [
   { tag: tags.typeName, color: ONE_LIGHT.yellow },
   { tag: tags.className, color: ONE_LIGHT.yellow },
   { tag: tags.propertyName, color: ONE_LIGHT.red },
-  { tag: tags.function(tags.variableName), color: ONE_LIGHT.yellow },
+  {
+    tag: tags.function(tags.variableName),
+    color: ONE_LIGHT.yellow,
+  },
   { tag: tags.variableName, color: ONE_LIGHT.red },
   { tag: tags.operator, color: ONE_LIGHT.black },
   { tag: tags.tagName, color: ONE_LIGHT.red },

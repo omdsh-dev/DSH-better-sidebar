@@ -1,3 +1,4 @@
+import type { PendingReference } from './conversation-draft.ts'
 /**
  * Pure payload builders for the "add selection to conversation" popup in the
  * text viewers (markdown preview + the catch-all code viewer). Everything
@@ -20,7 +21,6 @@
  * The two halves travel separately (see {@link PendingReference}).
  */
 import { relativeTo } from '../explorer/paths.ts'
-import type { PendingReference } from './conversation-draft.ts'
 
 /** The source line span a selection maps to (1-based, inclusive). */
 export interface SelectionLines {
@@ -33,9 +33,13 @@ export interface SelectionLines {
  * when unknown (the preview reverse-search missed).
  */
 export function headerOf(path: string, cwd: string | undefined, lines?: SelectionLines): string {
-  const rel = cwd !== undefined ? relativeTo(cwd, path) : path
-  if (lines === undefined) return rel
-  if (lines.end > lines.start) return `${rel}:${lines.start}-${lines.end}`
+  const rel = cwd !== undefined
+    ? relativeTo(cwd, path)
+    : path
+  if (lines === undefined)
+    return rel
+  if (lines.end > lines.start)
+    return `${rel}:${lines.start}-${lines.end}`
   return `${rel}:${lines.start}`
 }
 
@@ -48,8 +52,10 @@ export function headerOf(path: string, cwd: string | undefined, lines?: Selectio
  */
 export function whereOf(path: string, lines?: SelectionLines): string {
   const file = path.replace(/\\/g, '/').split('/').at(-1) ?? path
-  if (lines === undefined) return file
-  if (lines.end > lines.start) return `${file} L${lines.start}-${lines.end}`
+  if (lines === undefined)
+    return file
+  if (lines.end > lines.start)
+    return `${file} L${lines.start}-${lines.end}`
   return `${file} L${lines.start}`
 }
 
@@ -71,7 +77,8 @@ export function buildSelectionInsert(
 function lineAt(source: string, index: number): number {
   let line = 1
   for (let i = 0; i < index && i < source.length; i++) {
-    if (source[i] === '\n') line++
+    if (source[i] === '\n')
+      line++
   }
   return line
 }
@@ -85,11 +92,16 @@ function lineAt(source: string, index: number): number {
  * returns null (the header then carries the path without line numbers).
  */
 export function linesOfSelection(source: string, selected: string): SelectionLines | null {
-  const text = selected.endsWith('\n') ? selected.slice(0, -1) : selected
-  if (text === '') return null
+  const text = selected.endsWith('\n')
+    ? selected.slice(0, -1)
+    : selected
+  if (text === '')
+    return null
   const at = source.indexOf(text)
-  if (at === -1) return null
-  if (source.indexOf(text, at + 1) !== -1) return null
+  if (at === -1)
+    return null
+  if (source.includes(text, at + 1))
+    return null
   return {
     start: lineAt(source, at),
     end: lineAt(source, at + Math.max(text.length - 1, 0)),

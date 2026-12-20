@@ -1,5 +1,5 @@
 # =============================================================================
-# scripts/e2e-common.sh — e2e-mount.sh / e2e-aggregate-mount.sh 的共享骨架：
+# scripts/e2e-common.sh — e2e-mount.sh / e2e-aggregate-mount.sh / e2e-context.sh 的共享骨架：
 # 日志三件套、前置校验、DSH_CMD / tarball 解析、scratch home 与清理 trap、
 # scratch profile 三件套、dsh web 后台启动与就绪轮询。
 #
@@ -106,15 +106,85 @@ e2e_make_scratch() {
   fi
 }
 
-# EXIT trap 兜底清理：杀 dsh web 后台进程；清 aggregate lane 的 fixture 打包
-# 目录（TMP_DIR——mount lane 不设该变量即整段跳过）；最后按 KEEP_HOME 决定
+# ── 进程树清理 ───────────────────────────────────────────────────────────────
+# Windows/MSYS 下 npx 回退是 npx.exe → node(npx-cli) → cmd.exe → node(dsh) 的
+# 多层链，`kill "$SERVER_PID"` 只能结束最外层 npx 包装进程，真正监听端口的
+# node 服务会变成孤儿长期累积（issue #1462）。Windows 用 taskkill /T /F 结束
+# 整棵树；Unix 在启动时用 `set -m` 让服务成为独立进程组组长，清理时向整个
+# 进程组发信号。两者都只针对本次 `e2e_start_dsh_web` 记录的 SERVER_PID。
+e2e_is_windows_msys() {
+  local kernel=""
+  kernel="$(/usr/bin/uname -s 2>/dev/null || uname -s 2>/dev/null || true)"
+  case "$kernel" in
+    MINGW*|MSYS*|CYGWIN*) return 0 ;;
+  esac
+  case "${OSTYPE:-}" in
+    msys*|cygwin*|win32*) return 0 ;;
+  esac
+  return 1
+}
+
+# 把 MSYS/Cygwin PID 映射成 taskkill 需要的 Windows PID（WINPID）。
+# Git for Windows 的 `$!` 是 MSYS PID，而 `ps -W` 第 4 列才是 WINPID；
+# winuxcmd 的 bash 下两者相同，`ps -W` 同样给出该列。优先用 /usr/bin/ps，
+# 避免 PATH 里其他 `ps` 实现看不到 MSYS 进程。
+e2e_winpid() {
+  local pid="$1" winpid=""
+  if [ -x /usr/bin/ps ]; then
+    winpid="$(/usr/bin/ps -W 2>/dev/null | awk -v pid="$pid" '$1 == pid && $4 ~ /^[0-9]+$/ { print $4; exit }' || true)"
+  fi
+  if [ -z "$winpid" ] && command -v ps >/dev/null 2>&1; then
+    winpid="$(ps -W 2>/dev/null | awk -v pid="$pid" '$1 == pid && $4 ~ /^[0-9]+$/ { print $4; exit }' || true)"
+  fi
+  printf '%s\n' "${winpid:-$pid}"
+}
+
+# 结束 e2e_start_dsh_web 启动的整棵进程树（幂等；未启动时 no-op）。
+e2e_stop_dsh_web() {
+  local pid="${SERVER_PID:-}" winpid i
+  [ -n "$pid" ] || return 0
+  if e2e_is_windows_msys; then
+    # MSYS 会把 /PID /T /F 当路径改写，必须关闭参数路径转换。
+    if command -v taskkill >/dev/null 2>&1; then
+      winpid="$(e2e_winpid "$pid")"
+      MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' taskkill /PID "$winpid" /T /F >/dev/null 2>&1 || true
+    else
+      kill "$pid" 2>/dev/null || true
+    fi
+    wait "$pid" 2>/dev/null || true
+    return 0
+  fi
+  # 进程组组长退出后组内子孙仍凭同一 PGID 收信号；负 PID 即整个进程组。
+  kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if ! kill -0 -- "-$pid" 2>/dev/null && ! kill -0 "$pid" 2>/dev/null; then
+      break
+    fi
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  # 不肯响应 TERM 的子孙也必须在清理阶段收掉，不能留孤儿。
+  if kill -0 -- "-$pid" 2>/dev/null || kill -0 "$pid" 2>/dev/null; then
+    kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null || true
+}
+
+# 安装统一清理 trap：EXIT 覆盖正常结束与失败，INT/TERM/HUP 转成标准退出码的
+# `exit` 以触发 EXIT（e2e_cleanup），中断时同样结束进程树并删除 scratch。
+e2e_install_cleanup_traps() {
+  trap e2e_cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+}
+
+# EXIT trap 兜底清理：结束 dsh web 整棵进程树；清 aggregate lane 的 fixture
+# 打包目录（TMP_DIR——mount lane 不设该变量即整段跳过）；最后按 KEEP_HOME 决定
 # 是否删除 scratch。结尾显式 exit 回传 trap 触发时的退出码。
 e2e_cleanup() {
   local code=$?
-  if [ -n "${SERVER_PID:-}" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
-    kill "$SERVER_PID" 2>/dev/null || true
-    wait "$SERVER_PID" 2>/dev/null || true
-  fi
+  trap '' INT TERM HUP
+  e2e_stop_dsh_web || true
   if [ -n "${TMP_DIR:-}" ] && [ -d "${TMP_DIR:-}" ]; then
     rm -rf "$TMP_DIR"
   fi
@@ -169,12 +239,24 @@ EOF
 # $1 = stdout 日志；$2 = stderr 日志（缺省合并进 $1：mount lane 单文件，
 # aggregate lane 分 out/err 两个文件）。写入全局 SERVER_PID。
 e2e_start_dsh_web() {
+  local use_job_control=0
+  # POSIX：让后台服务成为独立进程组组长（$! 即 PGID）；Windows/MSYS 的
+  # 进程组不可靠，清理走 taskkill /T，无需 set -m。
+  if ! e2e_is_windows_msys; then
+    case "$-" in
+      *m*) ;;
+      *) set -m; use_job_control=1 ;;
+    esac
+  fi
   if [ $# -ge 2 ]; then
-    $DSH_CMD web --port "$PORT" --no-open >"$1" 2>"$2" &
+    $DSH_CMD web --port "$PORT" --no-open >"$1" 2>"$2" </dev/null &
   else
-    $DSH_CMD web --port "$PORT" --no-open >"$1" 2>&1 &
+    $DSH_CMD web --port "$PORT" --no-open >"$1" 2>&1 </dev/null &
   fi
   SERVER_PID=$!
+  if [ "$use_job_control" -eq 1 ]; then
+    set +m
+  fi
 }
 
 # 轮询日志等待就绪行（最多 120s）。$1 = 参与轮询的日志文件；就绪行 ERE 与

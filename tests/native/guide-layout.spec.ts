@@ -4,10 +4,10 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  GUIDE_DEFAULT_ROWS,
-  GUIDE_TWO_COLUMN_MIN_WIDTH,
   columnsForWidth,
   computeGuideLayout,
+  GUIDE_DEFAULT_ROWS,
+  GUIDE_TWO_COLUMN_MIN_WIDTH,
   moveGuideEntry,
   normalizeGuideRows,
   orderGuideEntries,
@@ -68,14 +68,24 @@ describe('start-page layout', () => {
   })
 
   it('reserves one cell for More once the list exceeds the row budget', () => {
-    const two = computeGuideLayout(entries, { order: [], hidden: {}, rows: 1, width: 600 })
+    const two = computeGuideLayout(entries, {
+      order: [],
+      hidden: {},
+      rows: 1,
+      width: 600,
+    })
     expect(two.columns).toBe(2)
     expect(two.capacity).toBe(2)
     expect(two.visible.map(entry => entry.key)).toEqual(['a'])
     expect(two.overflow.map(entry => entry.key)).toEqual(['b', 'c', 'd', 'e'])
     expect(two.showMore).toBe(true)
 
-    const one = computeGuideLayout(entries, { order: [], hidden: {}, rows: 1, width: 400 })
+    const one = computeGuideLayout(entries, {
+      order: [],
+      hidden: {},
+      rows: 1,
+      width: 400,
+    })
     expect(one.columns).toBe(1)
     expect(one.capacity).toBe(1)
     // At the minimum capacity the page shows the More card alone.
@@ -110,7 +120,12 @@ describe('start-page layout', () => {
   })
 
   it('shows everything when it fits, with no More card', () => {
-    const layout = computeGuideLayout(entries, { order: [], hidden: {}, rows: 6, width: 600 })
+    const layout = computeGuideLayout(entries, {
+      order: [],
+      hidden: {},
+      rows: 6,
+      width: 600,
+    })
     expect(layout.capacity).toBe(12)
     expect(layout.visible).toHaveLength(5)
     expect(layout.overflow).toEqual([])
@@ -120,7 +135,13 @@ describe('start-page layout', () => {
   it('has no More card when every card is hidden', () => {
     const layout = computeGuideLayout(entries, {
       order: [],
-      hidden: { a: true, b: true, c: true, d: true, e: true },
+      hidden: {
+        a: true,
+        b: true,
+        c: true,
+        d: true,
+        e: true,
+      },
       rows: 1,
       width: 400,
     })

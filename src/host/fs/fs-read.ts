@@ -1,3 +1,5 @@
+import type { EditLimitReason } from '../../shared/editor-limits.ts'
+import type { TextEncoding } from './text-encoding.ts'
 /**
  * Whole-file and paged text reads for the host filesystem API.
  *
@@ -11,19 +13,19 @@
  * bundle.
  */
 import { open, stat } from 'node:fs/promises'
+import { hasOverlongLine, MAX_EDITABLE_BYTES, PAGE_BYTES } from '../../shared/editor-limits.ts'
 import { SidebarError } from '../wire.ts'
 import { fileReadError } from './fs-read-error.ts'
-import { hasOverlongLine, MAX_EDITABLE_BYTES, PAGE_BYTES, type EditLimitReason } from '../../shared/editor-limits.ts'
-import { decodeTextAs, decodeTextBytes, isWideEncoding, lastLineBreakEnd, type TextEncoding } from './text-encoding.ts'
+import { decodeTextAs, decodeTextBytes, isWideEncoding, lastLineBreakEnd } from './text-encoding.ts'
 
 /** How many leading bytes a binary read returns for client-side detect sniffing. */
 export const READ_HEAD_LIMIT = 4096
 
 /** One file read, in the shape the client's viewer dispatch consumes. */
-export type SidebarReadResult =
-  | { kind: 'text'; content: string; size: number; mtimeMs: number }
-  | { kind: 'binary'; size: number; mtimeMs: number; head: string }
-  | { kind: 'too-large'; size: number; mtimeMs: number; head: string; reason: EditLimitReason }
+export type SidebarReadResult
+  = | { kind: 'text', content: string, size: number, mtimeMs: number }
+    | { kind: 'binary', size: number, mtimeMs: number, head: string }
+    | { kind: 'too-large', size: number, mtimeMs: number, head: string, reason: EditLimitReason }
 
 /**
  * Read one file for the editor host.
@@ -108,8 +110,14 @@ export async function readText(path: string): Promise<SidebarReadResult> {
         reason: 'line',
       }
     }
-    return { kind: 'text', content: decoded.content, size, mtimeMs: info.mtimeMs }
-  } finally {
+    return {
+      kind: 'text',
+      content: decoded.content,
+      size,
+      mtimeMs: info.mtimeMs,
+    }
+  }
+  finally {
     await handle.close()
   }
 }
@@ -216,14 +224,18 @@ export async function readPage(path: string, offset: number): Promise<ReadPageRe
       // BOM, and decodeTextBytes is the one that strips it, so page 0 keeps its
       // result while every later page decodes BOM-less under the locked verdict.
       encoding = locked
-      text = offset === 0 && decoded !== null ? decoded.content : decodeTextAs(slice, locked)
-    } else {
+      text = offset === 0 && decoded !== null
+        ? decoded.content
+        : decodeTextAs(slice, locked)
+    }
+    else {
       encoding = decoded?.encoding ?? 'utf8'
       text = decoded?.content ?? decodeTextAs(slice, 'utf8')
       if (decoded !== null && isWideEncoding(decoded.encoding)) {
         if (wideEncodingCache.size >= PAGE_ENCODING_CACHE_MAX) {
           const oldest = wideEncodingCache.keys().next()
-          if (!oldest.done) wideEncodingCache.delete(oldest.value)
+          if (!oldest.done)
+            wideEncodingCache.delete(oldest.value)
         }
         wideEncodingCache.set(cacheKey, decoded.encoding)
       }
@@ -238,7 +250,8 @@ export async function readPage(path: string, offset: number): Promise<ReadPageRe
       mtimeMs: info.mtimeMs,
       encoding,
     }
-  } finally {
+  }
+  finally {
     await handle.close()
   }
 }

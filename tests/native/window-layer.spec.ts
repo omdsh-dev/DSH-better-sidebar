@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerWindowLayer } from '../../src/client/windows/layer.ts'
+
 const disposers: (() => void)[] = []
 afterEach(() => { for (const dispose of disposers.splice(0)) dispose(); document.body.innerHTML = '' })
 
@@ -10,7 +11,10 @@ describe('floating window Escape ownership', () => {
     disposers.push(registerWindowLayer({ close }).dispose)
     const menu = document.createElement('div'); menu.setAttribute('role', 'menu')
     const item = document.createElement('button'); menu.append(item); document.body.append(menu)
-    item.addEventListener('keydown', event => { if (event.key === 'Escape') event.preventDefault() })
+    item.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape')
+        event.preventDefault()
+    })
     item.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
     expect(close).not.toHaveBeenCalled()
     menu.remove()
@@ -22,7 +26,10 @@ describe('floating window Escape ownership', () => {
     disposers.push(registerWindowLayer({ close: lower }).dispose)
     disposers.push(registerWindowLayer({ close: upper }).dispose)
     const editor = document.createElement('textarea'); document.body.append(editor)
-    editor.addEventListener('keydown', event => { if (event.key === 'Escape') event.stopPropagation() })
+    editor.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape')
+        event.stopPropagation()
+    })
     editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     expect(lower).not.toHaveBeenCalled(); expect(upper).not.toHaveBeenCalled()
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))

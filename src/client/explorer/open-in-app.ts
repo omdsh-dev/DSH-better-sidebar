@@ -44,24 +44,24 @@ export interface OpenInAppEntry {
 /** The adapter the pages consume. */
 export interface OpenInApp {
   /** Whether the host can open paths on a desktop; null until probed. */
-  available(): boolean | null
+  available: () => boolean | null
   /** Probe availability once (shared across callers). */
-  probe(): Promise<boolean>
+  probe: () => Promise<boolean>
   /** The installed-application catalog, in host menu order (directories). */
-  directoryApps(): Promise<readonly OpenInAppEntry[]>
+  directoryApps: () => Promise<readonly OpenInAppEntry[]>
   /** The OS handlers registered for one file, or null when the query failed. */
-  fileApps(path: string): Promise<readonly OpenInAppEntry[] | null>
+  fileApps: (path: string) => Promise<readonly OpenInAppEntry[] | null>
   /** Open a path with its default handler, or with one explicit application. */
-  open(path: string, application?: string): Promise<boolean>
+  open: (path: string, application?: string) => Promise<boolean>
   /** Reveal a path in the OS file manager. */
-  reveal(path: string): Promise<boolean>
+  reveal: (path: string) => Promise<boolean>
 }
 
 /** The slice of `ctx.remote.desktopFiles` this module calls (structurally typed). */
 interface DesktopFilesRemote {
-  canOpen(): Promise<{ ok: boolean; value?: boolean }>
-  applications(request: { path: string }): Promise<{ ok: boolean; value?: readonly RawFileApplication[] }>
-  open(request: { path: string; action?: 'reveal'; application?: string }): Promise<{ ok: boolean }>
+  canOpen: () => Promise<{ ok: boolean, value?: boolean }>
+  applications: (request: { path: string }) => Promise<{ ok: boolean, value?: readonly RawFileApplication[] }>
+  open: (request: { path: string, action?: 'reveal', application?: string }) => Promise<{ ok: boolean }>
 }
 
 /** The host's `NativeFileApplication` shape. */
@@ -74,13 +74,14 @@ interface RawFileApplication {
 
 /** A ctx that can resolve client services (the cordis client root). */
 interface CtxLike {
-  get(name: string): unknown
+  get: (name: string) => unknown
 }
 
 /** The host's `open-in-app` locale namespace, read through the plugin's bridge. */
 function appLabel(id: string): string {
   const text = hostT('open-in-app', `app.${id}`)
-  if (text !== undefined) return text
+  if (text !== undefined)
+    return text
   // The namespace may be absent (host older than the capability): fall back to
   // a readable form of the id itself.
   return id.charAt(0).toUpperCase() + id.slice(1)
@@ -103,7 +104,8 @@ function remoteOf(ctx: CtxLike): DesktopFilesRemote | undefined {
     return files !== undefined && typeof files.open === 'function' && typeof files.canOpen === 'function'
       ? files
       : undefined
-  } catch {
+  }
+  catch {
     return undefined
   }
 }
@@ -116,13 +118,14 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
   let probing: Promise<boolean> | null = null
 
   const probe = async (): Promise<boolean> => {
-    if (availability !== null) return availability
+    if (availability !== null)
+      return availability
     if (remote === undefined) {
       availability = false
       return false
     }
     probing ??= remote.canOpen()
-      .then(result => {
+      .then((result) => {
         availability = result.ok && result.value === true
         return availability
       })
@@ -135,57 +138,71 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
   }
 
   const directoryApps = async (): Promise<readonly OpenInAppEntry[]> => {
-    if (!await probe()) return []
+    if (!await probe())
+      return []
     try {
       const response = await fetch(APPS_PATH)
-      if (!response.ok) return []
+      if (!response.ok)
+        return []
       const payload = await response.json() as { apps?: unknown }
-      const ids = Array.isArray(payload.apps) ? payload.apps.filter((id): id is string => typeof id === 'string') : []
+      const ids = Array.isArray(payload.apps)
+        ? payload.apps.filter((id): id is string => typeof id === 'string')
+        : []
       return ids.map(id => ({
         id,
         name: appLabel(id),
         icon: `${ICON_PATH}/${encodeURIComponent(id)}`,
         isDefault: false,
       }))
-    } catch {
+    }
+    catch {
       return []
     }
   }
 
   const fileApps = async (path: string): Promise<readonly OpenInAppEntry[] | null> => {
-    if (remote === undefined || !await probe()) return null
+    if (remote === undefined || !await probe())
+      return null
     try {
       const result = await remote.applications({ path })
-      if (!result.ok || result.value === undefined) return null
+      if (!result.ok || result.value === undefined)
+        return null
       return result.value.map(app => ({
         id: app.id,
         name: app.name,
         icon: app.icon,
         isDefault: app.default,
       }))
-    } catch {
+    }
+    catch {
       return null
     }
   }
 
   const openViaRemote = async (path: string, application: string | undefined): Promise<boolean> => {
-    if (remote === undefined) return false
+    if (remote === undefined)
+      return false
     try {
       const result = await remote.open({
         path,
-        ...(application !== undefined ? { application } : {}),
+        ...(application !== undefined
+          ? { application }
+          : {}),
       })
       return result.ok
-    } catch {
+    }
+    catch {
       return false
     }
   }
 
   const open = async (path: string, application?: string): Promise<boolean> => {
-    if (await openViaRemote(path, application)) return true
+    if (await openViaRemote(path, application))
+      return true
     // A catalog id is not a file-handler id: the host's directory route is the
     // one that launches "VS Code on this folder".
-    if (application === undefined) return false
+    if (application === undefined)
+      return false
     try {
       const response = await fetch(OPEN_PATH, {
         method: 'POST',
@@ -193,17 +210,20 @@ export function createOpenInApp(ctx: CtxLike): OpenInApp {
         body: JSON.stringify({ app: application, path }),
       })
       return response.ok
-    } catch {
+    }
+    catch {
       return false
     }
   }
 
   const reveal = async (path: string): Promise<boolean> => {
-    if (remote === undefined) return false
+    if (remote === undefined)
+      return false
     try {
       const result = await remote.open({ path, action: 'reveal' })
       return result.ok
-    } catch {
+    }
+    catch {
       return false
     }
   }

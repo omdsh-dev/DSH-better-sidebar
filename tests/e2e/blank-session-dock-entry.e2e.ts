@@ -1,3 +1,4 @@
+import type { APIRequestContext, Page } from '@playwright/test'
 /**
  * 空白会话的面板入口 —— issue #698 / #623 的**部署级**门（0.2.0-rc.2 实测现场）。
  *
@@ -13,8 +14,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { PAGE_URL, createHostApi, dismissOnboarding, hostRpc, sendFirstMessage } from './host'
+import { expect, test } from '@playwright/test'
+import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
 /** 本用例自己的 workspace（与其它 spec 互不干扰）。 */
 const WORKSPACE_PATH = join(tmpdir(), 'dsh-e2e-blank-session-workspace')
@@ -26,7 +27,9 @@ test.beforeAll(async () => {
   writeFileSync(join(WORKSPACE_PATH, 'seed.txt'), 'blank-session lane\n')
   api = await createHostApi()
   const workspace = await hostRpc<{ workspace: { workspaceId: string } }>(
-    api, 'workspace.create', { path: WORKSPACE_PATH },
+    api,
+    'workspace.create',
+    { path: WORKSPACE_PATH },
   )
   // 只建会话、不发消息：会话落在宿主 `session.blank === true` 的状态。
   await hostRpc(api, 'session.create', { workspaceId: workspace.value.workspace.workspaceId })
@@ -36,10 +39,11 @@ test.afterAll(async () => {
   await api?.dispose()
 })
 
-
 /** 屏幕内可见的底部入口数量（与插件探针同一判据：rect 与视口相交）。 */
 async function onScreenCount(page: Page): Promise<number> {
-  return page.evaluate(() => [...document.querySelectorAll('[data-dsh-bottom-toggle]')].filter((element) => {
+  return page.evaluate(() => [
+    ...document.querySelectorAll('[data-dsh-bottom-toggle]'),
+  ].filter((element) => {
     const rect = element.getBoundingClientRect()
     return rect.width > 0 && rect.height > 0
       && rect.bottom > 0 && rect.right > 0
@@ -50,9 +54,10 @@ async function onScreenCount(page: Page): Promise<number> {
 test('a blank session keeps the bottom workbench reachable from the top-right entry', async ({ page }) => {
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
-  page.on('pageerror', (error) => pageErrors.push(String(error)))
+  page.on('pageerror', error => pageErrors.push(String(error)))
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error')
+      consoleErrors.push(message.text())
   })
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
@@ -96,9 +101,10 @@ test('a blank session keeps the bottom workbench reachable from the top-right en
 test('a blank session keeps the bottom workbench reachable while the right panel is expanded (#989)', async ({ page }) => {
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
-  page.on('pageerror', (error) => pageErrors.push(String(error)))
+  page.on('pageerror', error => pageErrors.push(String(error)))
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error')
+      consoleErrors.push(message.text())
   })
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
@@ -123,7 +129,8 @@ test('a blank session keeps the bottom workbench reachable while the right panel
   await expect.poll(async () => {
     const entryBox = await fallback.boundingBox()
     const panelBox = await page.locator('[data-sidebar-right-panel]').first().boundingBox()
-    if (entryBox === null || panelBox === null) return Number.POSITIVE_INFINITY
+    if (entryBox === null || panelBox === null)
+      return Number.POSITIVE_INFINITY
     return Math.round(entryBox.x + entryBox.width - panelBox.x)
   }, { timeout: 30_000, message: '入口右缘不得越过面板左缘' }).toBeLessThanOrEqual(0)
 
@@ -149,9 +156,10 @@ test('a blank session keeps the bottom workbench reachable while the right panel
 test('a blank session renders the plugin start page on the first right-sidebar expand (#1218)', async ({ page }) => {
   const pageErrors: string[] = []
   const consoleErrors: string[] = []
-  page.on('pageerror', (error) => pageErrors.push(String(error)))
+  page.on('pageerror', error => pageErrors.push(String(error)))
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error')
+      consoleErrors.push(message.text())
   })
 
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
@@ -168,7 +176,7 @@ test('a blank session renders the plugin start page on the first right-sidebar e
   ).toBeVisible({ timeout: 30_000 })
   await expect(
     page.locator('[data-dsh-guide-grid]'),
-    "the plugin's start-page takeover owns the guide body on the first expand",
+    'the plugin\'s start-page takeover owns the guide body on the first expand',
   ).toBeVisible({ timeout: 30_000 })
   // A slot that failed to resolve draws a host "nothing here" notice instead of
   // the grid; assert the pane holds no such error slot either.

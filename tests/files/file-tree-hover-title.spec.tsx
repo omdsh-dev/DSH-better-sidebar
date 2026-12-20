@@ -1,3 +1,7 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * Explorer row hover titles (#186): a deep path must stay readable.
  *
@@ -12,13 +16,11 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
 import css from '../../src/client/explorer/explorer.module.css'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so the copy is English.
@@ -60,14 +62,23 @@ function dir(path: string, compact = false): Row {
     hidden: name.startsWith('.'),
     isSymlink: false,
     broken: false,
-    ...(compact ? { compact: true } : {}),
+    ...(compact
+      ? { compact: true }
+      : {}),
   }
 }
 
 /** A file row. */
 function file(path: string, broken = false): Row {
   const name = path.slice(path.lastIndexOf('/') + 1)
-  return { name, path, isDir: false, hidden: name.startsWith('.'), isSymlink: broken, broken }
+  return {
+    name,
+    path,
+    isDir: false,
+    hidden: name.startsWith('.'),
+    isSymlink: broken,
+    broken,
+  }
 }
 
 /**
@@ -80,19 +91,35 @@ function file(path: string, broken = false): Row {
  * (file-tree-sort.ts), so a fixture in any other order describes a listing no
  * host ever produces.
  */
-function levelOf(path: string): { path: string; entries: Row[]; truncated: boolean } {
+function levelOf(path: string): { path: string, entries: Row[], truncated: boolean } {
   switch (path) {
     case ROOT:
-      return { path, entries: [
-        dir('/tmp/ws/a', true),
-        dir('/tmp/ws/plain'),
-        file('/tmp/ws/dangling', true),
-        file('/tmp/ws/readme.md'),
-      ], truncated: false }
+      return {
+        path,
+        entries: [
+          dir('/tmp/ws/a', true),
+          dir('/tmp/ws/plain'),
+          file('/tmp/ws/dangling', true),
+          file('/tmp/ws/readme.md'),
+        ],
+        truncated: false,
+      }
     case '/tmp/ws/a':
-      return { path, entries: [dir('/tmp/ws/a/b', true)], truncated: false }
+      return {
+        path,
+        entries: [
+          dir('/tmp/ws/a/b', true),
+        ],
+        truncated: false,
+      }
     default:
-      return { path, entries: [file(`${path}/leaf.txt`)], truncated: false }
+      return {
+        path,
+        entries: [
+          file(`${path}/leaf.txt`),
+        ],
+        truncated: false,
+      }
   }
 }
 
@@ -132,7 +159,10 @@ function mountTree(): Harness {
       busy: false,
     }))
   })
-  return { container, unmount: () => { act(() => { root.unmount() }); container.remove() } }
+  return {
+    container,
+    unmount: () => { act(() => { root.unmount() }); container.remove() },
+  }
 }
 
 /** Flush the batch promise chain (the level cache fill + fold preload). */
@@ -147,7 +177,9 @@ async function flush(): Promise<void> {
 
 /** Every tree row in document order — root row first, then the level's rows. */
 function rows(container: HTMLElement): HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>(`.${css.explorerRow}`)]
+  return [
+    ...container.querySelectorAll<HTMLElement>(`.${css.explorerRow}`),
+  ]
 }
 
 /** A row's own LABEL (the name span), never the trailing "Reference file" button. */
@@ -158,7 +190,8 @@ function labelOf(row: HTMLElement): string {
 /** The row rendering `label` (labels are unique in this fixture). */
 function rowByLabel(container: HTMLElement, label: string): HTMLElement {
   const row = rows(container).find(candidate => labelOf(candidate) === label)
-  if (row === undefined) throw new Error(`no row "${label}" in ${JSON.stringify(rows(container).map(labelOf))}`)
+  if (row === undefined)
+    throw new Error(`no row "${label}" in ${JSON.stringify(rows(container).map(labelOf))}`)
   return row
 }
 
@@ -182,7 +215,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('FileTree row hover titles', () => {
+describe('fileTree row hover titles', () => {
   it('titles a plain directory row with its full path, not the truncated label', async () => {
     harness = mountTree()
     await flush()

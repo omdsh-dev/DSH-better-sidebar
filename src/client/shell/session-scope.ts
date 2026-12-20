@@ -1,3 +1,4 @@
+import type { SessionScope } from './api.ts'
 /**
  * The one place a {@link SessionScope} object is built for a component tree.
  *
@@ -14,7 +15,6 @@
  * not — the object never outlives the call there.
  */
 import { useMemo } from 'react'
-import type { SessionScope } from './api.ts'
 
 /**
  * A scope object keyed by CONTENT: the same object is returned across renders
@@ -28,7 +28,9 @@ export function useSessionScope(sessionId: string, cwd: string | undefined): Ses
 export function useSessionScope(sessionId: string | undefined, cwd: string | undefined): SessionScope | undefined
 export function useSessionScope(sessionId: string | undefined, cwd: string | undefined): SessionScope | undefined {
   return useMemo<SessionScope | undefined>(
-    () => (sessionId === undefined ? undefined : { sessionId, cwd }),
+    () => (sessionId === undefined
+      ? undefined
+      : { sessionId, cwd }),
     [sessionId, cwd],
   )
 }

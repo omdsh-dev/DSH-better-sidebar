@@ -1,6 +1,7 @@
 /** Skin/affordance contracts for the shared disclosure and retained transfer controls. */
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+
 it('gives the workbench header a visible resting border and distinct press/focus states', () => {
   const css = readFileSync('src/client/ui/workbench-section.module.css', 'utf8')
   expect(css).toMatch(/\.header\s*\{[^}]*border-top:\s*1px solid var\(--dsw-alias-border-l2\)/)

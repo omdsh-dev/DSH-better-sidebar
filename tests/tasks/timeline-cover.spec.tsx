@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import type { Context } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * Official Timeline cover registration & UI interaction tests:
  * - Slot shadowing registration (`key: '@deepseek-ai/dsh-timeline'`, `priority: -1`)
@@ -9,20 +14,16 @@
  */
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import '../browser-globals.ts'
+import { parsePrefs } from '../../src/client/shell/prefs.ts'
+
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { registerOfficialTimelineCover } from '../../src/client/timeline/official-cover.tsx'
+import { OFFICIAL_TIMELINE_PLUGIN_ID } from '../../src/client/timeline/projection.ts'
+import { TimelinePanel } from '../../src/client/timeline/timeline-panel.tsx'
 import { setupReactAct } from '../test-utils.ts'
+import '../browser-globals.ts'
 
 setupReactAct()
-
-import type { Context } from '../../src/shared/context-types.ts'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
-import { parsePrefs } from '../../src/client/shell/prefs.ts'
-import { registerOfficialTimelineCover } from '../../src/client/timeline/OfficialCover.tsx'
-import { TimelinePanel } from '../../src/client/timeline/TimelinePanel.tsx'
-import { OFFICIAL_TIMELINE_PLUGIN_ID } from '../../src/client/timeline/projection.ts'
 
 const mounted: Array<() => void> = []
 
@@ -210,7 +211,11 @@ const SAMPLE_VIEW = {
 
 function fakeCtx(view: unknown = SAMPLE_VIEW, installed = true, running = true, sessionId = 's1') {
   const rpcCalls: unknown[] = []
-  const listSnapshot = { byId: { [sessionId]: { running } } }
+  const listSnapshot = {
+    byId: {
+      [sessionId]: { running },
+    },
+  }
   const ctx = {
     get: (key: string) => {
       if (key === 'connection') {
@@ -218,24 +223,35 @@ function fakeCtx(view: unknown = SAMPLE_VIEW, installed = true, running = true, 
           rpc: {
             call: async (_c: string, _m: string, payload: unknown) => {
               rpcCalls.push(payload)
-              return { ok: true, value: { action: (payload as { action: string }).action } }
+              return {
+                ok: true,
+                value: { action: (payload as { action: string }).action },
+              }
             },
           },
         }
       }
       if (key === 'sidebarRightTabs') {
         return {
-          get: (kind: string) => (installed && kind === 'timeline' ? { id: OFFICIAL_TIMELINE_PLUGIN_ID } : undefined),
+          get: (kind: string) => (installed && kind === 'timeline'
+            ? { id: OFFICIAL_TIMELINE_PLUGIN_ID }
+            : undefined),
         }
       }
       return undefined
     },
     sessions: {
-      list: { subscribe: () => () => {}, getSnapshot: () => listSnapshot },
+      list: {
+        subscribe: () => () => {},
+        getSnapshot: () => listSnapshot,
+      },
       binding: () => ({
         session: {
           projections: {
-            faceOf: () => ({ subscribe: () => () => {}, getSnapshot: () => view }),
+            faceOf: () => ({
+              subscribe: () => () => {},
+              getSnapshot: () => view,
+            }),
           },
         },
       }),
@@ -247,12 +263,12 @@ function fakeCtx(view: unknown = SAMPLE_VIEW, installed = true, running = true, 
 describe('registerOfficialTimelineCover', () => {
   it('registers at key @deepseek-ai/dsh-timeline with priority -1 and toggles with setting', () => {
     const store = createSidebarStore()
-    const registered: Array<{ name: string; key: string; priority: number }> = []
+    const registered: Array<{ name: string, key: string, priority: number }> = []
     let disposedCount = 0
     const ctx = {
       slots: {
         inject: (_name: string, factory: () => () => void) => factory(),
-        register: (opts: { name: string; key: string; priority: number }) => {
+        register: (opts: { name: string, key: string, priority: number }) => {
           registered.push(opts)
           return () => { disposedCount += 1 }
         },
@@ -265,12 +281,20 @@ describe('registerOfficialTimelineCover', () => {
     expect(registered[0]?.priority).toBe(-1)
 
     act(() => {
-      store.setPrefs(parsePrefs({ pluginSettings: { timeline: { takeover: false } } }))
+      store.setPrefs(parsePrefs({
+        pluginSettings: {
+          timeline: { takeover: false },
+        },
+      }))
     })
     expect(disposedCount).toBe(1)
 
     act(() => {
-      store.setPrefs(parsePrefs({ pluginSettings: { timeline: { takeover: true } } }))
+      store.setPrefs(parsePrefs({
+        pluginSettings: {
+          timeline: { takeover: true },
+        },
+      }))
     })
     expect(registered).toHaveLength(2)
 
@@ -279,7 +303,7 @@ describe('registerOfficialTimelineCover', () => {
   })
 })
 
-describe('TimelinePanel UI', () => {
+describe('timelinePanel UI', () => {
   let mountSeq = 0
   function mountPanel(view: unknown = SAMPLE_VIEW, dockOpen = true, installed = true, running = true) {
     const sessionId = `s-${++mountSeq}`

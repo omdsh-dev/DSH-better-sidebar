@@ -46,7 +46,7 @@ export type EditLimitReason = 'size' | 'line'
  * and the renderer hangs — the only recovery is restarting the process (#1165:
  * a 327 KB minified HTML file, i.e. far below {@link MAX_EDITABLE_BYTES}).
  * The diff renderer already bounds its own rows at 20 K chars
- * (`MAX_RENDERED_LINE_CHARS` in `src/client/diff/DiffRows.tsx`); this is the
+ * (`MAX_RENDERED_LINE_CHARS` in `src/client/diff/diff-rows.tsx`); this is the
  * editor-side twin of that line.
  */
 export const MAX_EDITABLE_LINE_CHARS = 20_000
@@ -80,9 +80,13 @@ export function hasOverlongLine(text: string): boolean {
   let start = 0
   while (start < end) {
     const newline = text.indexOf('\n', start)
-    const stop = newline === -1 || newline > end ? end : newline
-    if (stop - start >= MAX_EDITABLE_LINE_CHARS) return true
-    if (newline === -1 || newline >= end) return false
+    const stop = newline === -1 || newline > end
+      ? end
+      : newline
+    if (stop - start >= MAX_EDITABLE_LINE_CHARS)
+      return true
+    if (newline === -1 || newline >= end)
+      return false
     start = newline + 1
   }
   return false
@@ -119,8 +123,10 @@ export const WRITE_BODY_GUARD_BYTES = 8 * 1024 * 1024
  * @returns e.g. `12.4 MB`, `512 KB`, `900 B`.
  */
 export function formatByteSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '0 B'
-  if (bytes < 1024) return `${Math.round(bytes)} B`
+  if (!Number.isFinite(bytes) || bytes < 0)
+    return '0 B'
+  if (bytes < 1024)
+    return `${Math.round(bytes)} B`
   const units = ['KB', 'MB', 'GB', 'TB']
   let value = bytes / 1024
   let unit = 0
@@ -128,7 +134,9 @@ export function formatByteSize(bytes: number): string {
     value /= 1024
     unit += 1
   }
-  return `${value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`
+  return `${value >= 10
+    ? Math.round(value)
+    : value.toFixed(1)} ${units[unit]}`
 }
 
 /**

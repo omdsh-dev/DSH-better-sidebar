@@ -70,7 +70,8 @@ function scanBlocks(css: string): Scan {
       text += inner
       j += 1
       if (inner === '\\') { text += css.charAt(j); j += 1; continue }
-      if (inner === quote) break
+      if (inner === quote)
+        break
     }
     i = j
     return text
@@ -83,11 +84,16 @@ function scanBlocks(css: string): Scan {
     let parens = 0
     while (j < css.length) {
       const inner = css.charAt(j)
-      if (inner === '"' || inner === "'") { text += quoted(j); j = i; continue }
+      if (inner === '"' || inner === '\'') { text += quoted(j); j = i; continue }
       text += inner
       j += 1
-      if (inner === '(') parens += 1
-      else if (inner === ')') { parens -= 1; if (parens === 0) break }
+      if (inner === '(') {
+        parens += 1
+      }
+      else if (inner === ')') {
+        parens -= 1; if (parens === 0)
+          break
+      }
     }
     i = j
     return text
@@ -97,22 +103,31 @@ function scanBlocks(css: string): Scan {
     const ch = css.charAt(i)
     if (ch === '/' && css.charAt(i + 1) === '*') {
       const close = css.indexOf('*/', i + 2)
-      i = close === -1 ? css.length : close + 2
+      i = close === -1
+        ? css.length
+        : close + 2
       prelude += ' '
       continue
     }
-    if (ch === '"' || ch === "'") { prelude += quoted(i); continue }
+    if (ch === '"' || ch === '\'') { prelude += quoted(i); continue }
     if (css.slice(i, i + 4).toLowerCase() === 'url(') { prelude += urlToken(i); continue }
     if (ch === '{') {
-      const parent = stack.length > 0 ? (stack[stack.length - 1] ?? -1) : -1
-      blocks.push({ prelude: normalize(prelude), depth: stack.length, parent })
+      const parent = stack.length > 0
+        ? (stack[stack.length - 1] ?? -1)
+        : -1
+      blocks.push({
+        prelude: normalize(prelude),
+        depth: stack.length,
+        parent,
+      })
       stack.push(blocks.length - 1)
       prelude = ''
       i += 1
       continue
     }
     if (ch === '}') {
-      if (stack.length === 0) extraClosers += 1
+      if (stack.length === 0)
+        extraClosers += 1
       else stack.pop()
       prelude = ''
       i += 1
@@ -128,8 +143,10 @@ function cssFilesUnder(dir: string): string[] {
   const found: string[] = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...cssFilesUnder(path))
-    else if (entry.name.toLowerCase().endsWith('.css')) found.push(path)
+    if (entry.isDirectory())
+      found.push(...cssFilesUnder(path))
+    else if (entry.name.toLowerCase().endsWith('.css'))
+      found.push(path)
   }
   return found
 }
@@ -140,14 +157,21 @@ describe('client stylesheet block scope', () => {
     // A walk that silently found nothing would make the assertion below vacuous.
     expect(files.length).toBeGreaterThan(0)
     const unbalanced = files
-      .map(path => ({ path, ...scanBlocks(readFileSync(path, 'utf8')) }))
+      .map(path => ({
+        path,
+        ...scanBlocks(readFileSync(path, 'utf8')),
+      }))
       .filter(({ unclosed, extraClosers }) => unclosed !== 0 || extraClosers !== 0)
       .map(({ path, unclosed, extraClosers }) => {
         const faults = [
-          unclosed > 0 ? unclosed + ' unclosed block(s)' : '',
-          extraClosers > 0 ? extraClosers + ' extra closing brace(s)' : '',
+          unclosed > 0
+            ? `${unclosed} unclosed block(s)`
+            : '',
+          extraClosers > 0
+            ? `${extraClosers} extra closing brace(s)`
+            : '',
         ].filter(Boolean)
-        return relative(ROOT, path) + ': ' + faults.join(', ')
+        return `${relative(ROOT, path)}: ${faults.join(', ')}`
       })
     expect(unbalanced).toEqual([])
   })

@@ -54,7 +54,14 @@ describe('directoryMention', () => {
     expect(directoryMention(path)).toBe(mention)
   })
 
-  it.each(['a"b', 'a\n b', 'a\t b', 'a\u0000b', 'a\u007fb', 'a\u0085b'])('rejects an unrepresentable directory %j', path => {
+  it.each([
+    'a"b',
+    'a\n b',
+    'a\t b',
+    'a\u0000b',
+    'a\u007Fb',
+    'a\u0085b',
+  ])('rejects an unrepresentable directory %j', (path) => {
     expect(directoryMention(path)).toBeUndefined()
   })
 })

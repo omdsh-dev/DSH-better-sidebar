@@ -1,3 +1,6 @@
+import type { FileViewerProps } from '../../src/client/service.ts'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 /**
  * Markdown preview copy-label spec: the fence copy buttons ("复制" / "Copy")
  * must follow the DSH locale service through `codeLabels` — the DSH
@@ -7,14 +10,11 @@
  * Rendered with renderToString (the initial preview mode never mounts
  * CodeMirror, so no DOM/effects are needed).
  */
-import { describe, expect, it, afterEach } from 'vitest'
-import { renderToString } from 'react-dom/server'
-import { createElement } from 'react'
-import '../browser-globals.ts'
-import { TextEditor } from '../../src/client/editor/TextEditor.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
+import { afterEach, describe, expect, it } from 'vitest'
+import { TextEditor } from '../../src/client/editor/text-editor.tsx'
 import { attachLocale } from '../../src/client/locales/index.ts'
-import type { FileViewerProps } from '../../src/client/service.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
+import '../browser-globals.ts'
 
 /** Minimal structural fake of the DSH LocaleService face the sidebar uses. */
 class FakeLocale {
@@ -22,9 +22,11 @@ class FakeLocale {
   getSnapshot(): { active: string } {
     return { active: this.active }
   }
+
   subscribe(_fn: () => void): () => void {
     return () => {}
   }
+
   register(_ns: string, _locale: string, _dict: Record<string, string>): () => void {
     return () => {}
   }

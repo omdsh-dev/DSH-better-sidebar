@@ -13,6 +13,9 @@
    its own content width (the half-width "提交图" bar). */
 .stackPane > * { width: 100%; min-width: 0; }
 .stackPane[data-expanded='true'] { flex: 1 0 112px; min-height: 112px; }
+/* Content-sized panes (the Repositories disclosure) keep their own height
+   instead of competing with Changes/Graph for the flex distribution. */
+.stackPane[data-sizing='content'][data-expanded='true'] { flex: 0 0 auto; min-height: 0; }
 .sash {
   position: relative;
   flex: 0 0 7px;

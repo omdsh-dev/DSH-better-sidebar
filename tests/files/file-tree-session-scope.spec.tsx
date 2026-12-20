@@ -1,3 +1,8 @@
+import type { Root } from 'react-dom/client'
+import { createElement } from 'react'
+import { flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree session scope: the workbench keeps ONE mounted tree instance per
  * tab id, and tab ids restart per session, so a session (or cwd) swap
@@ -13,13 +18,10 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { flushSync } from 'react-dom'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree } from '../../src/client/explorer/FileTree.tsx'
+import { FileTree } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest follows the OS locale; pin en-US so the copy asserted below is English.
@@ -74,8 +76,10 @@ function tree(sessionId: string, cwd: string) {
   })
 }
 
-/** Render — or RE-render in place — the one mounted tree, exactly as the
- *  workbench's reused tab instance does on a session swap. */
+/**
+ * Render — or RE-render in place — the one mounted tree, exactly as the
+ *  workbench's reused tab instance does on a session swap.
+ */
 async function render(sessionId: string, cwd: string): Promise<void> {
   await act(async () => {
     root.render(tree(sessionId, cwd))
@@ -87,9 +91,12 @@ function click(el: Element, init: MouseEventInit = {}): void {
 }
 
 function rowByName(name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[role="button"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[role="button"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
@@ -99,28 +106,42 @@ function selectionBar(): HTMLElement | null {
 }
 
 function barAction(label: string): HTMLElement {
-  const button = [...(selectionBar()?.querySelectorAll<HTMLElement>('button') ?? [])]
+  const button = [
+    ...(selectionBar()?.querySelectorAll<HTMLElement>('button') ?? []),
+  ]
     .find(el => el.textContent === label)
-  if (button === undefined) throw new Error(`bar action not found: ${label}`)
+  if (button === undefined)
+    throw new Error(`bar action not found: ${label}`)
   return button
 }
 
 function openMenu(name: string): void {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 30,
+  })
   act(() => { rowByName(name).dispatchEvent(event) })
 }
 
 function clickMenuitem(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(el => el.textContent === label)
-  if (item === undefined) throw new Error(`menuitem "${label}" not found`)
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].find(el => el.textContent === label)
+  if (item === undefined)
+    throw new Error(`menuitem "${label}" not found`)
   act(() => { item.click() })
 }
 
 /** The confirmation modal's action button (the modal is portaled). */
 function confirmButton(label: string): HTMLElement {
-  const button = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')]
+  const button = [
+    ...document.querySelectorAll<HTMLElement>('[role="dialog"] button'),
+  ]
     .find(el => el.textContent === label)
-  if (button === undefined) throw new Error(`dialog button "${label}" not found`)
+  if (button === undefined)
+    throw new Error(`dialog button "${label}" not found`)
   return button
 }
 
@@ -140,7 +161,7 @@ function mount(): void {
   root = createRoot(container)
 }
 
-describe('FileTree session scope', () => {
+describe('fileTree session scope', () => {
   beforeEach(mount)
 
   it('drops the previous project\'s selection instead of deleting its files', async () => {
@@ -191,10 +212,13 @@ describe('FileTree session scope', () => {
     click(rowByName('a.ts'), { ctrlKey: true })
     click(rowByName('b.ts'), { ctrlKey: true })
     act(() => { barAction('Delete selected').click() })
-    const confirm = [...document.querySelectorAll<HTMLElement>('button')]
+    const confirm = [
+      ...document.querySelectorAll<HTMLElement>('button'),
+    ]
       .find(el => el.textContent === 'Delete selected' && el.closest('[role="dialog"]') !== null)
-    if (confirm === undefined) throw new Error('confirm button not found')
-    act(() => { confirm.click() })   // the first removal is now in flight
+    if (confirm === undefined)
+      throw new Error('confirm button not found')
+    act(() => { confirm.click() }) // the first removal is now in flight
     // …and it is parked there: one removal issued, the second row untouched.
     expect(fsRemove.mock.calls).toHaveLength(1)
 
@@ -208,7 +232,7 @@ describe('FileTree session scope', () => {
     await act(async () => { release() })
     // The walk's tail is a plain microtask chain, outside act's tracking: give
     // it (and React's flush of whatever it wrote) a beat to land.
-    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
     expect(selectionBar()?.textContent).toContain('1 selected')
     // …and the stale walk stopped instead of removing the rest of its batch.
     expect(fsRemove.mock.calls).toHaveLength(1)
@@ -231,7 +255,7 @@ describe('FileTree session scope', () => {
     // helper, whose act() wrapper would flush the effect and hide the window
     // this case exists to cover.
     confirm.click()
-    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
 
     expect(fsRemove).not.toHaveBeenCalled()
   })
@@ -244,10 +268,13 @@ describe('FileTree session scope', () => {
     openMenu('a.ts')
     clickMenuitem('Delete')
     click(confirmButton('Delete'))
-    await act(async () => { await new Promise(resolve => { setTimeout(resolve, 0) }) })
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
 
     expect(fsRemove.mock.calls).toEqual([
-      [{ sessionId: 's1', cwd: '/projects/alpha' }, '/projects/alpha/a.ts'],
+      [
+        { sessionId: 's1', cwd: '/projects/alpha' },
+        '/projects/alpha/a.ts',
+      ],
     ])
   })
 })

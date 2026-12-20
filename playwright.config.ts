@@ -27,7 +27,10 @@ export default defineConfig({
   reporter: [
     ['list'],
     // Local debugging artifact; CI uploads the report dir on failure.
-    ['html', { open: 'never' }],
+    [
+      'html',
+      { open: 'never' },
+    ],
   ],
   use: {
     browserName: 'chromium',

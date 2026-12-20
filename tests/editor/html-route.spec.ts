@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 /**
  * /sidebar/html route vocabulary tests: the path-encoded URL scheme must
  * round-trip absolute paths (POSIX and Windows), survive special characters,
@@ -6,7 +7,6 @@
  * the session scope intact (the WHY of the path-encoding design).
  */
 import { describe, expect, it } from 'vitest'
-import { resolve } from 'node:path'
 import { decodeHtmlUrl, encodeHtmlUrl } from '../../src/shared/html-route.ts'
 import { isWin32 } from '../platform.ts'
 
@@ -105,12 +105,15 @@ describe('decodeHtmlUrl', () => {
     const url = encodeHtmlUrl('s-1', '/a b/中文/100%.html')
     const result = decodeHtmlUrl(url)
     expect(result.ok).toBe(true)
-    if (result.ok) expect(result.ref.path).toBe('/a b/中文/100%.html')
+    if (result.ok)
+      expect(result.ref.path).toBe('/a b/中文/100%.html')
   })
 
   it('refuses a wrong prefix (404)', () => {
     expect(decodeHtmlUrl('/sidebar/api/fs.read')).toEqual({
-      ok: false, status: 404, message: 'not an html route',
+      ok: false,
+      status: 404,
+      message: 'not an html route',
     })
   })
 
@@ -125,10 +128,14 @@ describe('decodeHtmlUrl', () => {
 
   it('refuses a missing sessionId or file path (400)', () => {
     expect(decodeHtmlUrl('/sidebar/html//a.html')).toEqual({
-      ok: false, status: 400, message: 'sessionId and file path are required',
+      ok: false,
+      status: 400,
+      message: 'sessionId and file path are required',
     })
     expect(decodeHtmlUrl('/sidebar/html/s/')).toEqual({
-      ok: false, status: 400, message: 'sessionId and file path are required',
+      ok: false,
+      status: 400,
+      message: 'sessionId and file path are required',
     })
   })
 
@@ -138,7 +145,8 @@ describe('decodeHtmlUrl', () => {
     // old workspace containment guard was removed).
     const result = decodeHtmlUrl('/sidebar/html/s/Users/me/../../etc/passwd')
     expect(result.ok).toBe(true)
-    if (result.ok) expect(result.ref.path).toBe('/Users/me/../../etc/passwd')
+    if (result.ok)
+      expect(result.ref.path).toBe('/Users/me/../../etc/passwd')
   })
 })
 
@@ -180,17 +188,26 @@ describe('home-relative html route paths (#713)', () => {
   it('round-trips a ~/ path without inventing a leading slash', () => {
     const url = encodeHtmlUrl('s', '~/notes/x.html')
     expect(url).toBe('/sidebar/html/s/~/notes/x.html')
-    expect(decodeHtmlUrl(url)).toEqual({ ok: true, ref: { sessionId: 's', path: '~/notes/x.html' } })
+    expect(decodeHtmlUrl(url)).toEqual({
+      ok: true,
+      ref: { sessionId: 's', path: '~/notes/x.html' },
+    })
   })
 
   it('relative assets of a home-relative document stay inside the route and keep the marker', () => {
     const doc = `http://h${encodeHtmlUrl('s', '~/notes/x.html')}`
     expect(new URL('./style.css', doc).pathname).toBe('/sidebar/html/s/~/notes/style.css')
     expect(decodeHtmlUrl(new URL('./style.css', doc).pathname))
-      .toEqual({ ok: true, ref: { sessionId: 's', path: '~/notes/style.css' } })
+      .toEqual({
+        ok: true,
+        ref: { sessionId: 's', path: '~/notes/style.css' },
+      })
   })
 
   it('round-trips a bare ~ (the home directory itself)', () => {
-    expect(decodeHtmlUrl(encodeHtmlUrl('s', '~'))).toEqual({ ok: true, ref: { sessionId: 's', path: '~' } })
+    expect(decodeHtmlUrl(encodeHtmlUrl('s', '~'))).toEqual({
+      ok: true,
+      ref: { sessionId: 's', path: '~' },
+    })
   })
 })

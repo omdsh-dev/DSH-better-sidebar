@@ -45,14 +45,17 @@ export function compactChain(entry: FsEntry, levelOf: (path: string) => CompactL
     const level = levelOf(current.path)
     // Unloaded / failed / stale level: the chain pauses at the current link
     // (the caller keeps loading while the tail stays `compact`).
-    if (level === undefined || level.error !== undefined || level.entries === undefined) break
+    if (level === undefined || level.error !== undefined || level.entries === undefined)
+      break
     // Hidden (dot-prefixed) entries don't count as children — the host
     // probe marked `compact` with the same filter, so hidden junk beside
     // the sole child must not snap the chain open here.
     const visible = level.entries.filter(entry => entry.hidden !== true)
-    if (visible.length !== 1) break
+    if (visible.length !== 1)
+      break
     const child = visible[0]!
-    if (!child.isDir || child.broken || visited.has(child.path)) break
+    if (!child.isDir || child.broken || visited.has(child.path))
+      break
     visited.add(child.path)
     chain.push(child)
     current = child
@@ -86,13 +89,16 @@ export function compactLoadTargets(levels: Record<string, CompactLevel>, roots: 
   const pending = [...roots]
   while (pending.length > 0) {
     const dir = pending.pop()!
-    if (visited.has(dir)) continue
+    if (visited.has(dir))
+      continue
     visited.add(dir)
     const level = levels[dir]
     // Unloaded, in-flight (`{}`) or failed level: nothing to scan here.
-    if (level?.entries === undefined) continue
+    if (level?.entries === undefined)
+      continue
     for (const entry of level.entries) {
-      if (!entry.isDir) continue
+      if (!entry.isDir)
+        continue
       const chain = compactChain(entry, path => levels[path])
       const tail = chain[chain.length - 1]!
       // The chain's frontier: its tail still folds but that level is unloaded.
@@ -102,7 +108,8 @@ export function compactLoadTargets(levels: Record<string, CompactLevel>, roots: 
       }
       // Tail already loaded: descend for the next frontier link — but stop at
       // the render cap, which is exactly where the label stops extending.
-      if (chain.length < MAX_COMPACT_DEPTH) pending.push(tail.path)
+      if (chain.length < MAX_COMPACT_DEPTH)
+        pending.push(tail.path)
     }
   }
   return [...targets]

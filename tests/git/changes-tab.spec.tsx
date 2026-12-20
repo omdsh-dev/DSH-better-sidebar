@@ -1,3 +1,11 @@
+import type { Root } from 'react-dom/client'
+import type { GitGraphEntry, GitStatusEntry, GitStatusResult, GitWorktree } from '../../src/client/shell/api.ts'
+import type { SidebarTab } from '../../src/client/shell/state.ts'
+import type { Context } from '../../src/shared/context-types.ts'
+import { readFileSync } from 'node:fs'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act, Simulate } from 'react-dom/test-utils'
 /**
  * The unified changes tab shell: the 36px header's lens switcher swaps the
  * Git lens for the session lens, a Git-lens file row opens the shared preview
@@ -13,33 +21,51 @@
  */
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { createElement } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act, Simulate } from 'react-dom/test-utils'
-import { ChangesTab, CommitDetailsBody, opCountOf } from '../../src/client/changes/ChangesTab.tsx'
-import { createSidebarStore } from '../../src/client/shell/state.ts'
-import { api, type GitGraphEntry, type GitStatusEntry, type GitStatusResult, type GitWorktree } from '../../src/client/shell/api.ts'
+import { ChangesTab, CommitDetailsBody, opCountOf } from '../../src/client/changes/changes-tab.tsx'
 import { t } from '../../src/client/locales/index.ts'
-import type { Context } from '../../src/shared/context-types.ts'
-import type { SidebarTab } from '../../src/client/shell/state.ts'
+import { api } from '../../src/client/shell/api.ts'
+import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 const MAIN = 'C:/repo/main'
 
 /** The unstage artwork the SCM rows draw (the horizontal half of the host's Plus). */
 const MINUS_GLYPH = 'M2 8H14'
-/** The host's own Plus, a document-sprite reference since DSH 0.2.2 (it used
- *  to be inline `<path>` artwork, so only the sprite id identifies it now). */
+/**
+ * The host's own Plus, a document-sprite reference since DSH 0.2.2 (it used
+ *  to be inline `<path>` artwork, so only the sprite id identifies it now).
+ */
 const PLUS_ICON = '#dsw-icon-plus-outline-regular'
 
 /** One synthetic tool/call + tool/result pair (write of one file). */
-function writeEvents(seq: number, path: string): Array<{ type: string; seq: number; time: number; data: Record<string, unknown> }> {
+function writeEvents(seq: number, path: string): Array<{ type: string, seq: number, time: number, data: Record<string, unknown> }> {
   return [
-    { type: 'tool/call', seq, time: seq, data: { name: 'write', callId: `w${seq}`, arguments: JSON.stringify({ file_path: path, content: 'body' }) } },
-    { type: 'tool/result', seq: seq + 1, time: seq + 1, data: { message: { source: { kind: 'tool', callId: `w${seq}` }, content: [{ type: 'text', text: 'ok' }] } } },
+    {
+      type: 'tool/call',
+      seq,
+      time: seq,
+      data: {
+        name: 'write',
+        callId: `w${seq}`,
+        arguments: JSON.stringify({ file_path: path, content: 'body' }),
+      },
+    },
+    {
+      type: 'tool/result',
+      seq: seq + 1,
+      time: seq + 1,
+      data: {
+        message: {
+          source: { kind: 'tool', callId: `w${seq}` },
+          content: [
+            { type: 'text', text: 'ok' },
+          ],
+        },
+      },
+    },
   ]
 }
 
@@ -63,26 +89,44 @@ function mount(root: Root, tab: SidebarTab = { id: 'git', type: 'git', title: 'C
   })
 }
 
-/** A tab context whose `betterSidebar.updateTab` is observable: the pane tab
- *  choice is persisted through it, exactly like `lens` / `previewH`. */
+/**
+ * A tab context whose `betterSidebar.updateTab` is observable: the pane tab
+ *  choice is persisted through it, exactly like `lens` / `previewH`.
+ */
 function metaContext(updateTab: (id: string, patch: unknown, sessionId?: string) => void): Context {
-  return { get: (name: string) => (name === 'betterSidebar' ? { updateTab } : undefined) } as unknown as Context
+  return {
+    get: (name: string) => (name === 'betterSidebar'
+      ? { updateTab }
+      : undefined),
+  } as unknown as Context
 }
 
 function mockGit(entries: GitStatusEntry[]): void {
   vi.spyOn(api, 'gitWorktrees').mockResolvedValue([
-    { path: MAIN, branch: 'main', current: true, changes: entries.length },
+    {
+      path: MAIN,
+      branch: 'main',
+      current: true,
+      changes: entries.length,
+    },
   ] as GitWorktree[])
   vi.spyOn(api, 'gitStatus').mockResolvedValue({
-    isRepo: true, branch: 'main', entries,
+    isRepo: true,
+    branch: 'main',
+    entries,
   } as GitStatusResult)
-  vi.spyOn(api, 'gitBranch').mockResolvedValue({ current: 'main', names: ['main'] })
+  vi.spyOn(api, 'gitBranch').mockResolvedValue({
+    current: 'main',
+    names: ['main'],
+  })
   vi.spyOn(api, 'gitLog').mockResolvedValue([])
 }
 
 /** One lens tab rendered by the header's underline strip. */
 function lensTab(container: HTMLElement, label: string): HTMLButtonElement | undefined {
-  return [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+  return [
+    ...container.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+  ]
     .find(tab => tab.textContent === label)
 }
 
@@ -92,9 +136,11 @@ async function flushEffects(): Promise<void> {
 }
 
 // ── The Git Graph fixtures driving the tabbed bottom region ───────────────
-/** A real 40-char SHA-1: the details card's chip renders the full hash while
+/**
+ * A real 40-char SHA-1: the details card's chip renders the full hash while
  *  the row and the commit badge carry 7 chars, so the length itself is the
- *  evidence the card is the one on screen. */
+ *  evidence the card is the one on screen.
+ */
 const GRAPH_HASH = 'a1'.repeat(20)
 const GRAPH_SUBJECT = 'graph commit subject'
 const GRAPH_MESSAGE = 'graph commit subject\n\n## Retry loop\n\n- bullet'
@@ -115,8 +161,10 @@ const COMMIT_DIFF = [
 ].join('\n')
 /** What `git show <hash>:<path>` answers for the mocked commit. */
 const COMMIT_FILE_BODY = 'graph commit file body\nsecond line'
-/** The child repository a container workspace previews (the session cwd is the
- *  aggregate repo; commits live in the child). */
+/**
+ * The child repository a container workspace previews (the session cwd is the
+ *  aggregate repo; commits live in the child).
+ */
 const CHILD = 'C:/repo/main/child'
 /** A commit that only DELETES a file: the content view reads the parent. */
 const DELETED_DIFF = [
@@ -153,17 +201,24 @@ function graphEntry(): GitGraphEntry {
   }
 }
 
-/** The graph page the graph lens loads, plus the commit patch its diff tab
+/**
+ * The graph page the graph lens loads, plus the commit patch its diff tab
  *  renders. `branches` carries the remote ref so the card's pill tones are
- *  observable end to end (the set is derived from this inventory). */
+ *  observable end to end (the set is derived from this inventory).
+ */
 function mockGraph(): void {
   vi.spyOn(api, 'gitGraph').mockResolvedValue({
     isRepo: true,
     root: MAIN,
-    entries: [graphEntry()],
+    entries: [
+      graphEntry(),
+    ],
     branches: [
       { ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH },
       { ref: 'refs/remotes/origin/main', name: 'origin/main', hashFull: GRAPH_HASH },
+    ],
+    authors: [
+      { name: 'Ada', email: 'ada@example.test' },
     ],
     hasMore: false,
     snapshot: 'one',
@@ -175,14 +230,22 @@ function mockGraph(): void {
 /** A repository with history: the Graph section renders its own empty state. */
 function mockGraphEmpty(): void {
   vi.spyOn(api, 'gitGraph').mockResolvedValue({
-    isRepo: true, root: MAIN, entries: [], branches: [], hasMore: false, snapshot: 'one',
+    isRepo: true,
+    root: MAIN,
+    entries: [],
+    branches: [],
+    authors: [],
+    hasMore: false,
+    snapshot: 'one',
   })
 }
 
-/** The bottom pane's own resize handle. The Git lens stacks Changes and Graph
+/**
+ * The bottom pane's own resize handle. The Git lens stacks Changes and Graph
  *  behind a section sash, so a bare `[role="separator"]` query would now hit
  *  that sash first: the section sash carries `aria-controls`, the pane handle
- *  does not, which is what tells them apart. */
+ *  does not, which is what tells them apart.
+ */
 const PREVIEW_HANDLE = '[role="separator"]:not([aria-controls])'
 
 /** The open bottom pane's frame: the drag handle's parent (the pane root). */
@@ -192,22 +255,30 @@ function paneOf(container: HTMLElement): HTMLElement {
   return handle!.parentElement as HTMLElement
 }
 
-/** The pane's OWN strip tabs. Scoped through the frame on purpose: the
+/**
+ * The pane's OWN strip tabs. Scoped through the frame on purpose: the
  *  header's lens SegmentedControl is also a `role="tablist"`, so an unscoped
- *  query would let it satisfy the assertion. */
+ *  query would let it satisfy the assertion.
+ */
 function paneTabs(container: HTMLElement): HTMLButtonElement[] {
-  return [...paneOf(container).querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+  return [
+    ...paneOf(container).querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+  ]
 }
 
-/** The graph section reports its selection one effect after the row click, so
- *  a commit needs a couple of flushes to settle. */
+/**
+ * The graph section reports its selection one effect after the row click, so
+ *  a commit needs a couple of flushes to settle.
+ */
 async function settle(): Promise<void> {
   await flushEffects()
   await flushEffects()
 }
 
-/** Select the one commit the graph SECTION renders: the Graph area lives inside
- *  the Git lens (unfolded by default), so the row is on screen after mount. */
+/**
+ * Select the one commit the graph SECTION renders: the Graph area lives inside
+ *  the Git lens (unfolded by default), so the row is on screen after mount.
+ */
 async function openGraphCommit(container: HTMLElement): Promise<void> {
   const row = container.querySelector<HTMLButtonElement>(`[data-graph-commit="${GRAPH_HASH}"]`)
   expect(row, 'the mocked graph page rendered its commit row').not.toBeNull()
@@ -224,17 +295,24 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('ChangesTab', () => {
+describe('changesTab', () => {
   it('renders the underline lens tabs with keyboard navigation, persisted lens and refresh', async () => {
     mockGit([])
     const ops = vi.spyOn(api, 'changesOps').mockResolvedValue({ events: [], lastSeq: 0 })
     const updateTab = vi.fn()
-    const ctx = { get: () => ({ updateTab }) } as unknown as Context
+    const ctx = {
+      get: () => ({ updateTab }),
+    } as unknown as Context
     const container = document.createElement('div')
     document.body.append(container)
     const root: Root = createRoot(container)
     try {
-      mount(root, { id: 'git', type: 'git', title: 'Changes', meta: { lens: 'session', previewH: 240 } }, ctx)
+      mount(root, {
+        id: 'git',
+        type: 'git',
+        title: 'Changes',
+        meta: { lens: 'session', previewH: 240 },
+      }, ctx)
       await flushEffects()
 
       const tabs = container.querySelector<HTMLElement>('[role="tablist"]')!
@@ -248,7 +326,9 @@ describe('ChangesTab', () => {
       expect(tabs.className).not.toContain('wSkVaW')
       expect(tabs.dataset.variant).toBe('underline')
       expect(git.className).toContain('tabUnderline')
-      const panels = (): HTMLElement[] => [...container.querySelectorAll<HTMLElement>('[role="tabpanel"]')]
+      const panels = (): HTMLElement[] => [
+        ...container.querySelectorAll<HTMLElement>('[role="tabpanel"]'),
+      ]
       const selected = (button: HTMLButtonElement): void => {
         expect(button.getAttribute('aria-selected')).toBe('true')
         expect(button.getAttribute('aria-controls')).toBe(`${button.id}-panel`)
@@ -273,20 +353,24 @@ describe('ChangesTab', () => {
       selected(git)
       expect(document.activeElement).toBe(git)
       expect(session.getAttribute('aria-selected')).toBe('false')
-      expect(updateTab).toHaveBeenLastCalledWith('git', { meta: { lens: 'git', previewH: 240 } }, 'session')
+      expect(updateTab).toHaveBeenLastCalledWith('git', {
+        meta: { lens: 'git', previewH: 240 },
+      }, 'session')
       await key(git, 'ArrowLeft') // wraps to the last tab
       selected(session)
       await key(session, 'Home')
       selected(git)
       await key(git, 'End')
       selected(session)
-      expect(updateTab).toHaveBeenLastCalledWith('git', { meta: { lens: 'session', previewH: 240 } }, 'session')
+      expect(updateTab).toHaveBeenLastCalledWith('git', {
+        meta: { lens: 'session', previewH: 240 },
+      }, 'session')
 
       const calls = ops.mock.calls.length
       await act(async () => { container.querySelector<HTMLButtonElement>(`button[aria-label="${t('refresh')}"]`)!.click() })
       await flushEffects()
       expect(ops).toHaveBeenCalledTimes(calls + 1)
-      const source = readFileSync('src/client/changes/ChangesTab.tsx', 'utf8')
+      const source = readFileSync('src/client/changes/changes-tab.tsx', 'utf8')
       const sheet = readFileSync('src/client/changes/changes.module.css', 'utf8')
       expect(source).not.toContain('wSkVaW')
       expect(sheet).not.toContain('wSkVaW')
@@ -295,14 +379,17 @@ describe('ChangesTab', () => {
       expect(sheet).toMatch(/\.lensTab::after\s*\{[^}]*height: 2px/)
       expect(sheet).toMatch(/\.lensTab\[aria-selected='true'\]::after\s*\{\s*background: var\(--dsw-alias-state-business-primary\)/)
       expect(sheet).toContain('color: var(--dsw-alias-label-tertiary)')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 
   it('renders the git lens by default and previews a file row in the pane', async () => {
-    mockGit([{ path: 'src/a.ts', xy: ' M' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+    ])
     vi.spyOn(api, 'gitDiff').mockResolvedValue({
       diff: [
         'diff --git a/src/a.ts b/src/a.ts',
@@ -344,7 +431,8 @@ describe('ChangesTab', () => {
       expect(sessionTab).toBeDefined()
       await act(async () => { sessionTab!.click() })
       expect(container.textContent).toContain('src/a.ts')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -360,8 +448,16 @@ describe('ChangesTab', () => {
    */
   it('renders no count cluster for a group whose only changes are pure renames (#131)', async () => {
     mockGit([
-      { path: 'renamed.ts', xy: 'R ', staged: { additions: 0, deletions: 0 } },
-      { path: 'moved.md', xy: ' R', unstaged: { additions: 0, deletions: 0 } },
+      {
+        path: 'renamed.ts',
+        xy: 'R ',
+        staged: { additions: 0, deletions: 0 },
+      },
+      {
+        path: 'moved.md',
+        xy: ' R',
+        unstaged: { additions: 0, deletions: 0 },
+      },
     ])
 
     const container = document.createElement('div')
@@ -382,7 +478,8 @@ describe('ChangesTab', () => {
       // The renames are still listed with their count pill (the FILE count).
       expect(staged!.querySelector('[data-count]')!.textContent).toBe('1')
       expect(unstaged!.querySelector('[data-count]')!.textContent).toBe('1')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -390,8 +487,16 @@ describe('ChangesTab', () => {
 
   it('keeps the group total when a row in the group really has numbers (#131)', async () => {
     mockGit([
-      { path: 'mode-only.ts', xy: ' M', unstaged: { additions: 0, deletions: 0 } },
-      { path: 'edited.ts', xy: ' M', unstaged: { additions: 3, deletions: 1 } },
+      {
+        path: 'mode-only.ts',
+        xy: ' M',
+        unstaged: { additions: 0, deletions: 0 },
+      },
+      {
+        path: 'edited.ts',
+        xy: ' M',
+        unstaged: { additions: 3, deletions: 1 },
+      },
     ])
 
     const container = document.createElement('div')
@@ -410,7 +515,8 @@ describe('ChangesTab', () => {
       // The cluster is not merely present — it carries text (an EMPTY cluster
       // is exactly the artifact this pair of cases is about).
       expect(cluster!.textContent).not.toBe('')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -431,7 +537,13 @@ describe('ChangesTab', () => {
   it('folds the polled session events into session-lens rows and the badge cache', async () => {
     mockGit([])
     const ops = vi.spyOn(api, 'changesOps')
-      .mockResolvedValue({ events: [...writeEvents(1, 'src/a.ts'), ...writeEvents(3, 'src/b.ts')], lastSeq: 4 })
+      .mockResolvedValue({
+        events: [
+          ...writeEvents(1, 'src/a.ts'),
+          ...writeEvents(3, 'src/b.ts'),
+        ],
+        lastSeq: 4,
+      })
 
     const container = document.createElement('div')
     document.body.append(container)
@@ -450,7 +562,9 @@ describe('ChangesTab', () => {
       // Two operation rows, newest first; the write chip carries its count.
       expect(container.textContent).toContain('src/b.ts')
       expect(container.textContent).toContain('src/a.ts')
-      const chips = [...container.querySelectorAll('button[aria-pressed]')]
+      const chips = [
+        ...container.querySelectorAll('button[aria-pressed]'),
+      ]
       expect(chips.some(chip => /写入\s*2|Write\s*2/.test(chip.textContent ?? ''))).toBe(true)
       // The Git lens (including its footer branch menu) is RETAINED behind the
       // switch: hidden, state intact, and no longer fetching.
@@ -458,7 +572,8 @@ describe('ChangesTab', () => {
       expect(gitRoot).not.toBeNull()
       expect((gitRoot.closest('[role="tabpanel"]') as HTMLElement).hidden).toBe(true)
       expect(gitRoot.querySelector('[data-git-footer]')).not.toBeNull()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -469,12 +584,67 @@ describe('ChangesTab', () => {
     const path = 'D:\\projects\\cc-switch\\test-01.txt'
     vi.spyOn(api, 'changesOps').mockResolvedValue({
       events: [
-        { type: 'tool/call', seq: 1, time: 1, data: { name: 'read', callId: 'r1', arguments: JSON.stringify({ file_path: path }) } },
-        { type: 'tool/result', seq: 2, time: 2, data: { message: { source: { kind: 'tool', callId: 'r1' }, content: [{ type: 'text', text: '<content>1: earlier read</content>' }] } } },
+        {
+          type: 'tool/call',
+          seq: 1,
+          time: 1,
+          data: {
+            name: 'read',
+            callId: 'r1',
+            arguments: JSON.stringify({ file_path: path }),
+          },
+        },
+        {
+          type: 'tool/result',
+          seq: 2,
+          time: 2,
+          data: {
+            message: {
+              source: { kind: 'tool', callId: 'r1' },
+              content: [
+                { type: 'text', text: '<content>1: earlier read</content>' },
+              ],
+            },
+          },
+        },
         ...writeEvents(3, 'src/other.txt'),
-        { type: 'tool/call', seq: 5, time: 5, data: { name: 'edit', callId: 'e5', arguments: JSON.stringify({ file_path: path, old_string: 'old', new_string: 'x'.repeat(103) }) } },
-        { type: 'tool/result', seq: 6, time: 6, data: { message: { source: { kind: 'tool', callId: 'e5' }, content: [{ type: 'text', text: 'ok' }] } } },
-        { type: 'tool/call', seq: 7, time: 7, data: { name: 'read', callId: 'r7', arguments: JSON.stringify({ file_path: path }) } },
+        {
+          type: 'tool/call',
+          seq: 5,
+          time: 5,
+          data: {
+            name: 'edit',
+            callId: 'e5',
+            arguments: JSON.stringify({
+              file_path: path,
+              old_string: 'old',
+              new_string: 'x'.repeat(103),
+            }),
+          },
+        },
+        {
+          type: 'tool/result',
+          seq: 6,
+          time: 6,
+          data: {
+            message: {
+              source: { kind: 'tool', callId: 'e5' },
+              content: [
+                { type: 'text', text: 'ok' },
+              ],
+            },
+          },
+        },
+        {
+          type: 'tool/call',
+          seq: 7,
+          time: 7,
+          data: {
+            name: 'read',
+            callId: 'r7',
+            arguments: JSON.stringify({ file_path: path }),
+          },
+        },
       ],
       lastSeq: 7,
     })
@@ -483,14 +653,26 @@ describe('ChangesTab', () => {
     document.body.append(container)
     const root: Root = createRoot(container)
     try {
-      mount(root, { id: 'git', type: 'git', title: 'Changes', meta: { lens: 'session' } })
+      mount(root, {
+        id: 'git',
+        type: 'git',
+        title: 'Changes',
+        meta: { lens: 'session' },
+      })
       await flushEffects()
-      const rows = [...container.querySelectorAll<HTMLButtonElement>('button[data-op-kind]')]
+      const rows = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[data-op-kind]'),
+      ]
       expect(rows.map(row => row.dataset.opKind)).toEqual(['read', 'edit', 'write', 'read'])
       // A relative tool path reaches the row resolved against the session cwd
       // (#875); an absolute one keeps its own spelling.
       expect(rows.map(row => row.querySelector('[title]')?.getAttribute('title')))
-        .toEqual([path, path, 'C:/repo/main/src/other.txt', path])
+        .toEqual([
+          path,
+          path,
+          'C:/repo/main/src/other.txt',
+          path,
+        ])
       expect(rows[0]!.textContent).toContain(t('changesRunning'))
       for (const row of rows) {
         // Rows are direct siblings, not nested inside per-file wrappers.
@@ -509,18 +691,123 @@ describe('ChangesTab', () => {
       expect(rows[1]!.dataset.selected).toBe('true')
       expect(container.textContent).toContain('x'.repeat(103))
 
-      const readChip = [...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
-        .find(chip => chip.textContent === t('changesRead') + '2')
+      const readChip = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'),
+      ]
+        .find(chip => chip.textContent === `${t('changesRead')}2`)
       expect(readChip).toBeDefined()
       await act(async () => { readChip!.click() })
-      const reads = [...container.querySelectorAll<HTMLButtonElement>('button[data-op-kind]')]
+      const reads = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[data-op-kind]'),
+      ]
       expect(reads.map(row => row.dataset.opKind)).toEqual(['read', 'read'])
       expect(reads.map(row => row.querySelector('[title]')?.textContent)).toEqual([path, path])
       await act(async () => { reads[1]!.click() })
       await flushEffects()
       expect(reads[1]!.dataset.selected).toBe('true')
       expect(container.textContent).toContain('earlier read')
-    } finally {
+    }
+    finally {
+      act(() => { root.unmount() })
+      container.remove()
+    }
+  })
+
+  it('shows apply_patch file changes as split session rows with per-file previews', async () => {
+    mockGit([])
+    const input = [
+      '*** Begin Patch',
+      '*** Add File: added.ts',
+      '+added line',
+      '*** Update File: changed.ts',
+      '@@',
+      '-changed old',
+      '+changed new',
+      '*** Delete File: deleted.ts',
+      '*** End Patch',
+    ].join('\n')
+    vi.spyOn(api, 'changesOps').mockResolvedValue({
+      events: [
+        {
+          type: 'tool/call',
+          seq: 1,
+          time: 1,
+          data: {
+            name: 'apply_patch',
+            callId: 'p1',
+            arguments: JSON.stringify({ input }),
+          },
+        },
+        {
+          type: 'tool/result',
+          seq: 2,
+          time: 2,
+          data: {
+            message: {
+              role: 'tool',
+              source: { kind: 'tool', callId: 'p1' },
+              content: [
+                { type: 'text', text: 'Success. Updated the following files:\nA added.ts\nM changed.ts\nD deleted.ts' },
+              ],
+            },
+            meta: {
+              diffs: [
+                { path: 'C:/repo/main/changed.ts', oldText: 'changed old', newText: 'changed new' },
+                { path: 'C:/repo/main/deleted.ts', oldText: 'deleted line', newText: '' },
+              ],
+            },
+          },
+        },
+      ],
+      lastSeq: 2,
+    })
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root: Root = createRoot(container)
+    try {
+      mount(root, {
+        id: 'git',
+        type: 'git',
+        title: 'Changes',
+        meta: { lens: 'session' },
+      })
+      await flushEffects()
+
+      const rows = (): HTMLButtonElement[] => [
+        ...container.querySelectorAll<HTMLButtonElement>('button[data-op-kind]'),
+      ]
+      expect(rows().map(row => [
+        row.dataset.opKind,
+        row.querySelector('[title]')?.getAttribute('title'),
+      ])).toEqual([
+        ['write', 'C:/repo/main/added.ts'],
+        ['edit', 'C:/repo/main/changed.ts'],
+        ['edit', 'C:/repo/main/deleted.ts'],
+      ])
+      const chips = [
+        ...container.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'),
+      ]
+      expect(chips.some(chip => new RegExp(`^${t('changesWrite')}\\s*1$`).test(chip.textContent ?? ''))).toBe(true)
+      expect(chips.some(chip => new RegExp(`^${t('changesEdit')}\\s*2$`).test(chip.textContent ?? ''))).toBe(true)
+
+      await act(async () => { rows()[1]!.click() })
+      await flushEffects()
+      expect(rows()[1]!.dataset.selected).toBe('true')
+      expect(rows()[0]!.dataset.selected).toBeUndefined()
+      expect(container.textContent).toContain('changed old')
+      expect(container.textContent).toContain('changed new')
+
+      await act(async () => { rows()[0]!.click() })
+      await flushEffects()
+      expect(container.textContent).toContain('added line')
+
+      await act(async () => { rows()[2]!.click() })
+      await flushEffects()
+      expect(container.textContent).toContain('deleted line')
+      expect(rows()[2]!.dataset.selected).toBe('true')
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -539,13 +826,43 @@ describe('ChangesTab', () => {
 
   it('renders a .md read op in reading mode through the shared MarkdownText', async () => {
     mockGit([])
-    const md = ['# Title', '', '| A | B |', '| --- | --- |', '| 1 | 2 |', '', '![pic](./img.png)', ''].join('\n')
-    const numbered = md.split('\n').map((line, i) => String(i + 1) + ': ' + line).join('\n')
-    const envelope = '<content>\n' + numbered + '\n</content>'
+    const md = [
+      '# Title',
+      '',
+      '| A | B |',
+      '| --- | --- |',
+      '| 1 | 2 |',
+      '',
+      '![pic](./img.png)',
+      '',
+    ].join('\n')
+    const numbered = md.split('\n').map((line, i) => `${String(i + 1)}: ${line}`).join('\n')
+    const envelope = `<content>\n${numbered}\n</content>`
     vi.spyOn(api, 'changesOps').mockResolvedValue({
       events: [
-        { type: 'tool/call', seq: 1, time: 1, data: { name: 'read', callId: 'r1', arguments: JSON.stringify({ file_path: 'C:/repo/main/notes.md' }) } },
-        { type: 'tool/result', seq: 2, time: 2, data: { message: { source: { kind: 'tool', callId: 'r1' }, content: [{ type: 'text', text: envelope }] } } },
+        {
+          type: 'tool/call',
+          seq: 1,
+          time: 1,
+          data: {
+            name: 'read',
+            callId: 'r1',
+            arguments: JSON.stringify({ file_path: 'C:/repo/main/notes.md' }),
+          },
+        },
+        {
+          type: 'tool/result',
+          seq: 2,
+          time: 2,
+          data: {
+            message: {
+              source: { kind: 'tool', callId: 'r1' },
+              content: [
+                { type: 'text', text: envelope },
+              ],
+            },
+          },
+        },
       ],
       lastSeq: 2,
     })
@@ -576,18 +893,23 @@ describe('ChangesTab', () => {
       expect(img?.getAttribute('src')).toContain('/sidebar/file?')
       // The source toggle lives on the content view; flipping it shows the
       // line-numbered source, flipping back re-renders.
-      const rawToggle = [...container.querySelectorAll<HTMLButtonElement>('button')]
+      const rawToggle = [
+        ...container.querySelectorAll<HTMLButtonElement>('button'),
+      ]
         .find(button => (button.textContent ?? '').match(/原文|Raw/))
       expect(rawToggle).toBeDefined()
       await act(async () => { rawToggle!.click() })
       await flushEffects()
       expect(container.querySelector('h1')).toBeNull()
-      const readingToggle = [...container.querySelectorAll<HTMLButtonElement>('button')]
+      const readingToggle = [
+        ...container.querySelectorAll<HTMLButtonElement>('button'),
+      ]
         .find(button => (button.textContent ?? '').match(/阅读|Reading/))
       await act(async () => { readingToggle!.click() })
       await flushEffects()
       expect(container.querySelector('h1')?.textContent).toContain('Title')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -611,15 +933,20 @@ describe('ChangesTab', () => {
       // to print their own "no changes" line under the same message. The Graph
       // area says its own (it is a separate section, with its own route).
       const gitLens = container.querySelector<HTMLElement>('[data-git-root]')!
-      const empties = [...gitLens.querySelectorAll<HTMLElement>('[data-kind="empty"]')]
+      const empties = [
+        ...gitLens.querySelectorAll<HTMLElement>('[data-kind="empty"]'),
+      ]
         .map(node => node.textContent)
-      expect(empties).toEqual([t('changesClean')])
+      expect(empties).toEqual([
+        t('changesClean'),
+      ])
       expect(container.querySelector('[aria-labelledby$="-session"]')!.textContent).toContain(t('changesSessionEmpty'))
       expect(container.querySelector('[data-scm-section="graph"]')!.textContent).toContain(t('graphEmpty'))
       // No resource group or tree row is rendered when nothing changed.
       expect(container.querySelectorAll('[data-group]')).toHaveLength(0)
       expect(container.querySelectorAll('[data-path]')).toHaveLength(0)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -627,7 +954,9 @@ describe('ChangesTab', () => {
 
   it('reports a failed stage action in the footer and catches it (no unhandled rejection)', async () => {
     mockGraphEmpty()
-    mockGit([{ path: 'src/a.ts', xy: ' M' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+    ])
     vi.spyOn(api, 'gitStage').mockRejectedValue(new Error('index.lock exists'))
 
     const container = document.createElement('div')
@@ -642,7 +971,9 @@ describe('ChangesTab', () => {
       await act(async () => { stage!.click() })
       await flushEffects()
 
-      const alerts = [...container.querySelectorAll<HTMLElement>('[role="alert"]')]
+      const alerts = [
+        ...container.querySelectorAll<HTMLElement>('[role="alert"]'),
+      ]
       const alert = alerts.find(node => (node.textContent ?? '').includes(t('changesStageFailed', { message: 'index.lock exists' })))
       expect(alert).toBeDefined()
       // Exactly ONE alert reports the stage failure (the graph area has its own
@@ -656,14 +987,18 @@ describe('ChangesTab', () => {
       expect(alert!.parentElement).toBe(footer)
       expect(alert!.nextElementSibling).toBe(footer!.querySelector('[data-footer-row]'))
       expect(container.querySelector('[data-git-scroll]')!.contains(alert!)).toBe(false)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 
   it('draws stage as a plus and unstage as a minus, like the Source Control view', async () => {
-    mockGit([{ path: 'src/a.ts', xy: ' M' }, { path: 'src/b.ts', xy: 'M ' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+      { path: 'src/b.ts', xy: 'M ' },
+    ])
 
     const container = document.createElement('div')
     document.body.append(container)
@@ -686,14 +1021,17 @@ describe('ChangesTab', () => {
       expect(unstage).toContain(MINUS_GLYPH)
       expect(unstage).not.toContain(PLUS_ICON)
       expect(stage).toContain(PLUS_ICON)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 
   it('hangs every tree row on the Source Control indent guides', async () => {
-    mockGit([{ path: 'src/a.ts', xy: ' M' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+    ])
 
     const container = document.createElement('div')
     document.body.append(container)
@@ -702,15 +1040,18 @@ describe('ChangesTab', () => {
       mount(root)
       await flushEffects()
 
-      const guides = (row: string): string[] => [...container.querySelector(`[data-row="${row}"]`)!
-        .querySelectorAll<HTMLElement>('[data-guide]')].map(node => node.style.left)
+      const guides = (row: string): string[] => [
+        ...container.querySelector(`[data-row="${row}"]`)!
+          .querySelectorAll<HTMLElement>('[data-guide]'),
+      ].map(node => node.style.left)
       // A group's own column carries no line; each level below adds one, in the
       // column the pre-SCM nested tree drew it (17px, +12 per level).
       expect(guides('src')).toEqual([])
       expect(guides('src/a.ts')).toEqual(['17px'])
       // The guides are decoration: the row's own indent is untouched.
       expect(container.querySelector<HTMLElement>('[data-row="src/a.ts"]')!.style.paddingLeft).toBe('20px')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -721,12 +1062,37 @@ describe('ChangesTab', () => {
     const ops = vi.spyOn(api, 'changesOps')
       // The call starts running: no result yet, so the write has no payload.
       .mockResolvedValueOnce({
-        events: [{ type: 'tool/call', seq: 1, time: 1, data: { name: 'write', callId: 'w1', arguments: JSON.stringify({ file_path: 'notes.txt' }) } }],
+        events: [
+          {
+            type: 'tool/call',
+            seq: 1,
+            time: 1,
+            data: {
+              name: 'write',
+              callId: 'w1',
+              arguments: JSON.stringify({ file_path: 'notes.txt' }),
+            },
+          },
+        ],
         lastSeq: 1,
       })
       // The result lands in a later delta and settles the same callId.
       .mockResolvedValueOnce({
-        events: [{ type: 'tool/result', seq: 2, time: 2, data: { message: { source: { kind: 'tool', callId: 'w1' }, content: [{ type: 'text', text: 'settled-body' }] } } }],
+        events: [
+          {
+            type: 'tool/result',
+            seq: 2,
+            time: 2,
+            data: {
+              message: {
+                source: { kind: 'tool', callId: 'w1' },
+                content: [
+                  { type: 'text', text: 'settled-body' },
+                ],
+              },
+            },
+          },
+        ],
         lastSeq: 2,
       })
       .mockResolvedValue({ events: [], lastSeq: 2 })
@@ -739,7 +1105,9 @@ describe('ChangesTab', () => {
       await flushEffects()
       const refreshSelector = `button[aria-label="${t('refresh')}"]`
       const head = container.querySelector('[role="tablist"]')!.parentElement!
-      const gitPanel = (): HTMLElement => [...container.querySelectorAll<HTMLElement>('[role="tabpanel"]')]
+      const gitPanel = (): HTMLElement => [
+        ...container.querySelectorAll<HTMLElement>('[role="tabpanel"]'),
+      ]
         .find(node => node.id.endsWith('-git-panel'))!
       // Git has one refresh, inside Changes rather than beside the lens tabs;
       // the session lens's own action lives in the header instead.
@@ -768,7 +1136,8 @@ describe('ChangesTab', () => {
       await flushEffects()
       expect(ops).toHaveBeenLastCalledWith({ sessionId: 'session', cwd: MAIN }, 1, undefined, true)
       expect(container.textContent).toContain('settled-body')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -787,7 +1156,8 @@ describe('ChangesTab', () => {
 
       expect(container.textContent).toContain(t('graphLoadError'))
       expect(container.textContent).not.toContain(t('graphEmpty'))
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -798,8 +1168,29 @@ describe('ChangesTab', () => {
     localStorage.removeItem('dsh-sidebar:v1:redaction')
     vi.spyOn(api, 'changesOps').mockResolvedValue({
       events: [
-        { type: 'tool/call', seq: 1, time: 1, data: { name: 'read', callId: 'r1', arguments: JSON.stringify({ file_path: 'C:/repo/main/.env' }) } },
-        { type: 'tool/result', seq: 2, time: 2, data: { message: { source: { kind: 'tool', callId: 'r1' }, content: [{ type: 'text', text: '<content>1: OPENAI_API_KEY=sk-abcdefghijklmnop</content>' }] } } },
+        {
+          type: 'tool/call',
+          seq: 1,
+          time: 1,
+          data: {
+            name: 'read',
+            callId: 'r1',
+            arguments: JSON.stringify({ file_path: 'C:/repo/main/.env' }),
+          },
+        },
+        {
+          type: 'tool/result',
+          seq: 2,
+          time: 2,
+          data: {
+            message: {
+              source: { kind: 'tool', callId: 'r1' },
+              content: [
+                { type: 'text', text: '<content>1: OPENAI_API_KEY=sk-abcdefghijklmnop</content>' },
+              ],
+            },
+          },
+        },
       ],
       lastSeq: 2,
     })
@@ -823,7 +1214,9 @@ describe('ChangesTab', () => {
       // The kit toggle (a Chip) turns it off, and only then does the raw value
       // render; toggling back masks it again.
       const byLabel = (label: string): HTMLButtonElement | undefined =>
-        [...container.querySelectorAll<HTMLButtonElement>('button')]
+        [
+          ...container.querySelectorAll<HTMLButtonElement>('button'),
+        ]
           .find(button => (button.textContent ?? '') === label)
       const on = byLabel(t('changesRedactOnLabel'))
       expect(on).toBeDefined()
@@ -835,7 +1228,8 @@ describe('ChangesTab', () => {
       await act(async () => { off!.click() })
       await flushEffects()
       expect(container.textContent).not.toContain('sk-abcdefghijklmnop')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
       localStorage.removeItem('dsh-sidebar:v1:redaction')
@@ -843,7 +1237,9 @@ describe('ChangesTab', () => {
   })
 
   it('clamps the restored preview height to the pane bounds', async () => {
-    mockGit([{ path: 'src/a.ts', xy: ' M' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+    ])
     vi.spyOn(api, 'gitDiff').mockResolvedValue({
       diff: 'diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-old\n+new\n',
     })
@@ -854,14 +1250,20 @@ describe('ChangesTab', () => {
       document.body.append(container)
       const root: Root = createRoot(container)
       try {
-        mount(root, { id: 'git', type: 'git', title: 'Changes', meta: { previewH } })
+        mount(root, {
+          id: 'git',
+          type: 'git',
+          title: 'Changes',
+          meta: { previewH },
+        })
         await flushEffects()
         const row = container.querySelector<HTMLButtonElement>('button[data-path="src/a.ts"]')
         expect(row).not.toBeNull()
         await act(async () => { row!.click() })
         await flushEffects()
         return container.querySelector<HTMLElement>(PREVIEW_HANDLE)?.parentElement?.style.height
-      } finally {
+      }
+      finally {
         act(() => { root.unmount() })
         container.remove()
       }
@@ -879,7 +1281,9 @@ describe('ChangesTab', () => {
    * The old selector band and bottom commit bar are intentionally gone.
    */
   it('scrolls Message, change groups and Graph together with the footer outside (#194, #941)', async () => {
-    mockGit([{ path: 'src/a.ts', xy: ' M' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+    ])
     // The Graph section reads its own bounded route (#969): one commit page.
     mockGraph()
 
@@ -912,6 +1316,7 @@ describe('ChangesTab', () => {
       // no longer renders a native select anywhere.
       expect(container.querySelectorAll('select')).toHaveLength(0)
       expect(graph!.querySelector('[data-graph-branch-trigger]')).not.toBeNull()
+      expect(graph!.querySelector('[data-graph-author-trigger]')).not.toBeNull()
       const message = changes!.querySelector('[data-message-box]')
       const unstaged = changes!.querySelector('[data-group="unstaged"]')
       expect(message!.querySelector('textarea')).not.toBeNull()
@@ -923,7 +1328,8 @@ describe('ChangesTab', () => {
       expect(graphRow).not.toBeNull()
       expect(graphRow!.textContent).toContain(GRAPH_SUBJECT)
       expect(footer!.querySelector('textarea')).toBeNull()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -985,7 +1391,7 @@ describe('ChangesTab', () => {
     expect(block).toContain('align-items: center')
     expect(block).toContain('justify-content: center')
 
-    const lens = readFileSync('src/client/changes/GitLens.tsx', 'utf8')
+    const lens = readFileSync('src/client/changes/git-lens.tsx', 'utf8')
     expect(lens).toContain('className={css.countPill} data-count={rows.length}')
     // The header face is the v0.33 one: no band border, no hover fill, 12px
     // strong primary ink; only the rows inside the section react to hover.
@@ -1027,7 +1433,8 @@ describe('ChangesTab', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000) })
       // On screen: the 2.5s delta cadence runs.
       expect(ops.mock.calls.length).toBeGreaterThan(1)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
       vi.useRealTimers()
@@ -1043,7 +1450,7 @@ describe('ChangesTab', () => {
  * to show renders its empty state rather than vanishing. The choice persists
  * as `meta.paneTab` beside `lens` / `previewH`.
  */
-describe('ChangesTab bottom pane tabs', () => {
+describe('changesTab bottom pane tabs', () => {
   it('opens ONE pane whose tablist is the same [details, content, diff] everywhere, details active by default', async () => {
     mockGit([])
     mockGraph()
@@ -1064,7 +1471,11 @@ describe('ChangesTab bottom pane tabs', () => {
       expect(pane.children[0]!.getAttribute('role')).toBe('separator')
       expect(pane.children[1]!.querySelector('[role="tablist"]')).not.toBeNull()
       const tabs = paneTabs(container)
-      expect(tabs.map(tab => tab.textContent)).toEqual([t('graphDetails'), t('changesContentTab'), t('changesDiffTab')])
+      expect(tabs.map(tab => tab.textContent)).toEqual([
+        t('graphDetails'),
+        t('changesContentTab'),
+        t('changesDiffTab'),
+      ])
       // Details is the default for the FIRST graph selection; roving tabIndex
       // makes it the only tab stop.
       expect(tabs.map(tab => tab.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false'])
@@ -1088,12 +1499,19 @@ describe('ChangesTab bottom pane tabs', () => {
       // The lens's remote inventory reached the card, so origin/main reads muted
       // rather than local, and HEAD folded into the current branch's pill (the
       // emphasised tone + the current marker) instead of a pill of its own.
-      const tones = [...details!.querySelectorAll<HTMLElement>('[data-tone]')]
-      expect(tones.map(pill => [pill.textContent, pill.getAttribute('data-tone'), pill.getAttribute('data-current')])).toEqual([
+      const tones = [
+        ...details!.querySelectorAll<HTMLElement>('[data-tone]'),
+      ]
+      expect(tones.map(pill => [
+        pill.textContent,
+        pill.getAttribute('data-tone'),
+        pill.getAttribute('data-current'),
+      ])).toEqual([
         ['origin/main', 'remote', null],
         ['topic', 'head', 'true'],
       ])
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1143,14 +1561,17 @@ describe('ChangesTab bottom pane tabs', () => {
       await settle()
       expect(paneOf(container).querySelector(detailsSelector)).not.toBeNull()
       expect(paneOf(container).textContent).not.toContain('graph-only-diff-line')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 
   it('shows the SAME pinned strip for a Git-lens file preview (content + diff, no commit selected)', async () => {
-    mockGit([{ path: 'src/a.ts', xy: ' M' }])
+    mockGit([
+      { path: 'src/a.ts', xy: ' M' },
+    ])
     vi.spyOn(api, 'gitDiff').mockResolvedValue({ diff: WORKTREE_DIFF })
 
     const container = document.createElement('div')
@@ -1166,7 +1587,11 @@ describe('ChangesTab bottom pane tabs', () => {
       expect(container.querySelectorAll(PREVIEW_HANDLE)).toHaveLength(1)
       const pane = paneOf(container)
       // Same strip as everywhere else — the lens above does not change it.
-      expect(paneTabs(container).map(tab => tab.textContent)).toEqual([t('graphDetails'), t('changesContentTab'), t('changesDiffTab')])
+      expect(paneTabs(container).map(tab => tab.textContent)).toEqual([
+        t('graphDetails'),
+        t('changesContentTab'),
+        t('changesDiffTab'),
+      ])
       // …landing on the diff, because that is what clicking a file means.
       expect(paneTabs(container).map(tab => tab.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true'])
       expect(pane.textContent).toContain('src/a.ts')
@@ -1175,17 +1600,22 @@ describe('ChangesTab bottom pane tabs', () => {
       await act(async () => { paneTabs(container)[0]!.click() })
       await settle()
       expect(paneOf(container).textContent).toContain(t('changesNoCommit'))
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 
   it('renders the FILE ITSELF on the content tab of a git worktree target (fs.read, no diff)', async () => {
-    mockGit([{ path: 'src/notes.md', xy: ' M' }])
+    mockGit([
+      { path: 'src/notes.md', xy: ' M' },
+    ])
     vi.spyOn(api, 'gitDiff').mockResolvedValue({ diff: WORKTREE_DIFF })
     const read = vi.spyOn(api, 'fsRead').mockResolvedValue({
-      kind: 'text', content: '# Live file\n\nbody line\n', size: 26,
+      kind: 'text',
+      content: '# Live file\n\nbody line\n',
+      size: 26,
     })
 
     const container = document.createElement('div')
@@ -1213,7 +1643,8 @@ describe('ChangesTab bottom pane tabs', () => {
       expect(pane.querySelector('h1')?.textContent).toContain('Live file')
       expect(pane.textContent).toContain('body line')
       expect(pane.textContent).not.toContain('worktree-only-diff-line')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1229,7 +1660,12 @@ describe('ChangesTab bottom pane tabs', () => {
     const root: Root = createRoot(container)
     const detailsSelector = `section[aria-label="${t('graphDetails')}"]`
     try {
-      mount(root, { id: 'git', type: 'git', title: 'Changes', meta: { paneTab: 'diff' } }, metaContext(updateTab))
+      mount(root, {
+        id: 'git',
+        type: 'git',
+        title: 'Changes',
+        meta: { paneTab: 'diff' },
+      }, metaContext(updateTab))
       await flushEffects()
       await openGraphCommit(container)
 
@@ -1246,8 +1682,11 @@ describe('ChangesTab bottom pane tabs', () => {
       await act(async () => { paneTabs(container)[0]!.click() })
       await settle()
       expect(paneOf(container).querySelector(detailsSelector)).not.toBeNull()
-      expect(updateTab).toHaveBeenLastCalledWith('git', { meta: { paneTab: 'details' } }, 'session')
-    } finally {
+      expect(updateTab).toHaveBeenLastCalledWith('git', {
+        meta: { paneTab: 'details' },
+      }, 'session')
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1276,7 +1715,11 @@ describe('ChangesTab bottom pane tabs', () => {
       await settle()
       const pane = paneOf(container)
       expect(pane.querySelector('[role="tablist"]')).not.toBeNull()
-      expect(paneTabs(container).map(tab => tab.textContent)).toEqual([t('graphDetails'), t('changesContentTab'), t('changesDiffTab')])
+      expect(paneTabs(container).map(tab => tab.textContent)).toEqual([
+        t('graphDetails'),
+        t('changesContentTab'),
+        t('changesDiffTab'),
+      ])
       expect(pane.querySelector(detailsSelector)).not.toBeNull()
       // The graph's own diff preview is still the diff tab's body.
       await act(async () => { paneTabs(container)[2]!.click() })
@@ -1286,7 +1729,8 @@ describe('ChangesTab bottom pane tabs', () => {
       await act(async () => { paneTabs(container)[0]!.click() })
       await flushEffects()
       expect(pane.querySelector(detailsSelector)).not.toBeNull()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1322,7 +1766,8 @@ describe('ChangesTab bottom pane tabs', () => {
       expect(selected()).toEqual(['true', 'false', 'false'])
       // The roving tabIndex followed the selection all the way back.
       expect(paneTabs(container).map(tab => tab.tabIndex)).toEqual([0, -1, -1])
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1347,7 +1792,9 @@ describe('ChangesTab bottom pane tabs', () => {
     const stripRow = (): HTMLElement =>
       paneOf(container).querySelector<HTMLElement>('[role="tablist"]')!.parentElement as HTMLElement
     const closeButtons = (): HTMLButtonElement[] =>
-      [...paneOf(container).querySelectorAll<HTMLButtonElement>(`button[aria-label="${closeLabel}"]`)]
+      [
+        ...paneOf(container).querySelectorAll<HTMLButtonElement>(`button[aria-label="${closeLabel}"]`),
+      ]
     try {
       mount(root)
       await flushEffects()
@@ -1372,13 +1819,13 @@ describe('ChangesTab bottom pane tabs', () => {
       await act(async () => { closeButtons()[0]!.click() })
       await settle()
       expect(container.querySelector(PREVIEW_HANDLE)).toBeNull()
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
   })
 })
-
 
 /**
  * The details card's completeness: the commit's changed files (with counts) and
@@ -1402,7 +1849,9 @@ describe('commit details: changed files and commit file content', () => {
       // The summary row is the card's own count, off the SAME patch the diff
       // renders: one file each, +1 −1 and +1 −0.
       expect(details.textContent).toContain(t('commitFiles', { count: 2 }))
-      const rows = [...details.querySelectorAll<HTMLButtonElement>('[class*="detailFileRow"]')]
+      const rows = [
+        ...details.querySelectorAll<HTMLButtonElement>('[class*="detailFileRow"]'),
+      ]
       expect(rows.map(row => row.textContent)).toEqual([
         expect.stringContaining('src/a.ts'),
         expect.stringContaining('docs/b.md'),
@@ -1419,7 +1868,9 @@ describe('commit details: changed files and commit file content', () => {
       // A file row switches the content tab to THAT file's blob.
       await act(async () => { paneTabs(container)[0]!.click() })
       await settle()
-      const docRow = [...paneOf(container).querySelectorAll<HTMLButtonElement>('[class*="detailFileRow"]')]
+      const docRow = [
+        ...paneOf(container).querySelectorAll<HTMLButtonElement>('[class*="detailFileRow"]'),
+      ]
         .find(row => row.textContent?.includes('docs/b.md'))
       expect(docRow).not.toBeUndefined()
       await act(async () => { docRow!.click() })
@@ -1427,7 +1878,8 @@ describe('commit details: changed files and commit file content', () => {
       expect(paneTabs(container)[1]!.getAttribute('aria-selected')).toBe('true')
       expect(vi.mocked(api.gitShow).mock.calls.at(-1)?.[2]).toBe('docs/b.md')
       expect(paneOf(container).textContent).toContain('docs/b.md')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1448,9 +1900,22 @@ describe('commit details: changed files and commit file content', () => {
       act(() => {
         root.render(createElement(CommitDetailsBody, {
           scope: { sessionId: 'session', cwd: MAIN },
-          commitRef: { kind: 'commit', hash: GRAPH_HASH.slice(0, 7), hashFull: GRAPH_HASH, subject: GRAPH_SUBJECT },
+          commitRef: {
+            kind: 'commit',
+            hash: GRAPH_HASH.slice(0, 7),
+            hashFull: GRAPH_HASH,
+            subject: GRAPH_SUBJECT,
+          },
           graph: null,
-          files: [{ path: 'src/a.ts', additions: 2, deletions: 1, binary: false, deleted: false }],
+          files: [
+            {
+              path: 'src/a.ts',
+              additions: 2,
+              deletions: 1,
+              binary: false,
+              deleted: false,
+            },
+          ],
           selectedPath: '',
           onOpenFile: openFile,
         }))
@@ -1465,7 +1930,8 @@ describe('commit details: changed files and commit file content', () => {
       expect(row.textContent).toContain('src/a.ts')
       act(() => { row.click() })
       expect(openFile).toHaveBeenCalledWith('src/a.ts')
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1487,8 +1953,15 @@ describe('commit file content: repository scope and deletions', () => {
     vi.spyOn(api, 'gitGraph').mockResolvedValue({
       isRepo: true,
       root: CHILD,
-      entries: [graphEntry()],
-      branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH }],
+      entries: [
+        graphEntry(),
+      ],
+      branches: [
+        { ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH },
+      ],
+      authors: [
+        { name: 'Ada', email: 'ada@example.test' },
+      ],
       hasMore: false,
       snapshot: 'one',
     })
@@ -1519,7 +1992,8 @@ describe('commit file content: repository scope and deletions', () => {
       const call = vi.mocked(api.gitShow).mock.calls.at(-1)
       expect(call?.[0]).toMatchObject({ cwd: MAIN, repoRoot: CHILD })
       expect(call?.[1]).toBe(GRAPH_HASH)
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }
@@ -1530,8 +2004,15 @@ describe('commit file content: repository scope and deletions', () => {
     vi.spyOn(api, 'gitGraph').mockResolvedValue({
       isRepo: true,
       root: MAIN,
-      entries: [graphEntry()],
-      branches: [{ ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH }],
+      entries: [
+        graphEntry(),
+      ],
+      branches: [
+        { ref: 'refs/heads/main', name: 'main', hashFull: GRAPH_HASH },
+      ],
+      authors: [
+        { name: 'Ada', email: 'ada@example.test' },
+      ],
       hasMore: false,
       snapshot: 'one',
     })
@@ -1562,7 +2043,8 @@ describe('commit file content: repository scope and deletions', () => {
       expect(pane.textContent).toContain(t('commitFileDeleted'))
       expect(pane.textContent).toContain('line one')
       expect(pane.textContent).not.toContain(t('changesNoContent'))
-    } finally {
+    }
+    finally {
       act(() => { root.unmount() })
       container.remove()
     }

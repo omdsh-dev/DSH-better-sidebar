@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
 import { compareEntries, invalidateDirectoryCache, listDirectory, parentOf, requireAbsolute, rootLabel } from '../../src/host/fs/fs-tree.ts'
 import { isWin32 } from '../platform.ts'
 import { removeTree } from '../temp-tree.ts'
@@ -9,10 +9,38 @@ import { removeTree } from '../temp-tree.ts'
 describe('fs-tree', () => {
   it('sorts directories first, then names case-insensitively', () => {
     const rows = [
-      { name: 'b.txt', path: '/x/b.txt', isDir: false, hidden: false, isSymlink: false, broken: false },
-      { name: 'A', path: '/x/A', isDir: true, hidden: false, isSymlink: false, broken: false },
-      { name: 'a.txt', path: '/x/a.txt', isDir: false, hidden: false, isSymlink: false, broken: false },
-      { name: '.hidden', path: '/x/.hidden', isDir: false, hidden: true, isSymlink: false, broken: false },
+      {
+        name: 'b.txt',
+        path: '/x/b.txt',
+        isDir: false,
+        hidden: false,
+        isSymlink: false,
+        broken: false,
+      },
+      {
+        name: 'A',
+        path: '/x/A',
+        isDir: true,
+        hidden: false,
+        isSymlink: false,
+        broken: false,
+      },
+      {
+        name: 'a.txt',
+        path: '/x/a.txt',
+        isDir: false,
+        hidden: false,
+        isSymlink: false,
+        broken: false,
+      },
+      {
+        name: '.hidden',
+        path: '/x/.hidden',
+        isDir: false,
+        hidden: true,
+        isSymlink: false,
+        broken: false,
+      },
     ]
     expect(rows.sort(compareEntries).map(row => row.name)).toEqual(['A', '.hidden', 'a.txt', 'b.txt'])
   })
@@ -48,7 +76,7 @@ describe('fs-tree', () => {
       expect(requireAbsolute('C:/proj')).toBe('C:\\proj')
       expect(requireAbsolute('C:\\proj')).toBe('C:\\proj')
       // A drive path resolves against its own drive, never a bare root.
-      expect(resolve('/a/b')).toMatch(/^[A-Za-z]:/)
+      expect(resolve('/a/b')).toMatch(/^[A-Z]:/i)
     })
 
     it('accepts UNC network shares in both separator styles', () => {
@@ -63,7 +91,7 @@ describe('fs-tree', () => {
 
   // POSIX-only path semantics — the reverse branch of the win32 suite: forms
   // the host can never access must be refused loudly instead of mangled.
-  describe.skipIf(isWin32)('POSIX path semantics', () => {
+  describe.skipIf(isWin32)('pOSIX path semantics', () => {
     it('rejects Windows drive paths', () => {
       expect(() => requireAbsolute('C:/proj')).toThrow(/not an absolute path/)
       expect(() => requireAbsolute('C:\\proj')).toThrow(/not an absolute path/)

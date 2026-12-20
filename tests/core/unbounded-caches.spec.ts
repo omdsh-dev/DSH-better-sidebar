@@ -1,3 +1,17 @@
+import type { FileOpStreamState } from '../../src/client/shell/ops-stream.ts'
+import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
+import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { COMMIT_DRAFT_CAP, withCommitDraft } from '../../src/client/changes/git-lens.tsx'
+import {
+  rememberMarkdownAnchor,
+  sweepPendingAnchors,
+  takeMarkdownAnchor,
+} from '../../src/client/editor/markdown-navigation.ts'
+import { PREVIEW_SCROLL_CAP, previewScrollOf, rememberPreviewScroll } from '../../src/client/editor/text-editor.tsx'
+import { useFileOpStream } from '../../src/client/shell/ops-stream.ts'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 /**
  * The module-level caches that a kept-mounted page would otherwise grow forever.
  *
@@ -22,32 +36,36 @@
  */
 // @vitest-environment jsdom
 import '../browser-globals.ts'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement } from 'react'
-import { act } from 'react-dom/test-utils'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
-import { COMMIT_DRAFT_CAP, withCommitDraft } from '../../src/client/changes/GitLens.tsx'
-import { PREVIEW_SCROLL_CAP, previewScrollOf, rememberPreviewScroll } from '../../src/client/editor/TextEditor.tsx'
-import { useFileOpStream, type FileOpStreamState } from '../../src/client/shell/ops-stream.ts'
-import {
-  rememberMarkdownAnchor,
-  sweepPendingAnchors,
-  takeMarkdownAnchor,
-} from '../../src/client/editor/markdown-navigation.ts'
-import type { SidebarSessionEvent } from '../../src/shared/context-types.ts'
 
 setupReactAct()
 
-const { changesOps } = vi.hoisted(() => ({ changesOps: vi.fn() }))
+const { changesOps } = vi.hoisted(() => ({
+  changesOps: vi.fn(),
+}))
 
 vi.mock('../../src/client/shell/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/client/shell/api.ts')>()
-  return { ...actual, api: { ...actual.api, changesOps: (...args: unknown[]) => changesOps(...args) } }
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      changesOps: (...args: unknown[]) => changesOps(...args),
+    },
+  }
 })
 
 /** One `tool/call` event (the shape `extractFileOps` reads). */
 function call(seq: number, name: string, callId: string, args: unknown): SidebarSessionEvent {
-  return { type: 'tool/call', seq, time: seq, data: { name, callId, arguments: JSON.stringify(args) } }
+  return {
+    type: 'tool/call',
+    seq,
+    time: seq,
+    data: {
+      name,
+      callId,
+      arguments: JSON.stringify(args),
+    },
+  }
 }
 
 /** Its settled `tool/result`, in the 0.1.7 first-class tool-message shape. */
@@ -62,7 +80,9 @@ function result(seq: number, callId: string, text: string): SidebarSessionEvent 
         source: { kind: 'tool', callId },
         toolCallId: callId,
         isError: false,
-        content: [{ type: 'text', text }],
+        content: [
+          { type: 'text', text },
+        ],
       },
     },
   }
@@ -72,12 +92,12 @@ function result(seq: number, callId: string, text: string): SidebarSessionEvent 
 let latestStream: FileOpStreamState | null = null
 
 /** One mounted editor's view of its session's ops stream. */
-function StreamProbe(props: { sessionId: string; enabled: boolean }) {
+function StreamProbe(props: { sessionId: string, enabled: boolean }) {
   latestStream = useFileOpStream({ sessionId: props.sessionId, cwd: '/w' }, props.enabled)
   return null
 }
 
-describe('TextEditor preview scroll memory', () => {
+describe('textEditor preview scroll memory', () => {
   it('remembers a position per document and forgets the least recent past the cap', () => {
     const scope = { sessionId: 'scroll-spec' }
     rememberPreviewScroll(scope, '/w/a.md', 120)
@@ -113,7 +133,7 @@ describe('TextEditor preview scroll memory', () => {
   })
 })
 
-describe('GitLens commit drafts', () => {
+describe('gitLens commit drafts', () => {
   it('keeps the newest scopes and drops the ones typed into longest ago', () => {
     const key = (index: number): string => `draft-s${index}\u0000/w${index}`
     let drafts: Record<string, string> = {}
@@ -208,9 +228,12 @@ describe('ops-stream session records', () => {
     changesOps.mockImplementation(async (_scope: unknown, afterSeq?: number) => (
       afterSeq === undefined
         ? {
-          events: [call(1, 'write', 'w1', { file_path: '/w/old.ts', content: 'x' }), result(2, 'w1', 'wrote')],
-          lastSeq: 2,
-        }
+            events: [
+              call(1, 'write', 'w1', { file_path: '/w/old.ts', content: 'x' }),
+              result(2, 'w1', 'wrote'),
+            ],
+            lastSeq: 2,
+          }
         : { events: MISSED, lastSeq: 4 }
     ))
 
@@ -243,9 +266,12 @@ describe('ops-stream session records', () => {
     changesOps.mockImplementation(async (_scope: unknown, afterSeq?: number) => (
       afterSeq === undefined
         ? {
-          events: [call(1, 'write', 'w1', { file_path: '/w/old.ts', content: 'x' }), result(2, 'w1', 'wrote')],
-          lastSeq: 2,
-        }
+            events: [
+              call(1, 'write', 'w1', { file_path: '/w/old.ts', content: 'x' }),
+              result(2, 'w1', 'wrote'),
+            ],
+            lastSeq: 2,
+          }
         : { events: MISSED, lastSeq: 4 }
     ))
 

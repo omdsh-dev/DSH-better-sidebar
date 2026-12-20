@@ -41,28 +41,28 @@ export interface HostTabEntry {
 /** The catalog face the settings section consumes. */
 export interface HostTabCatalog {
   /** Reference-stable snapshot of the registered foreign types. */
-  getSnapshot(): readonly HostTabEntry[]
+  getSnapshot: () => readonly HostTabEntry[]
   /** Observe registry changes. */
-  subscribe(listener: () => void): () => void
+  subscribe: (listener: () => void) => () => void
 }
 
 /** The slice of the host tab registry this module reads. */
 interface HostTabRegistry {
-  entries(): readonly {
+  entries: () => readonly {
     readonly id: string
     readonly kind: string
     readonly title: (address: string) => string
     /** Resource globs; a PAGE type omits them (a viewer type declares them). */
     readonly patterns?: readonly string[]
   }[]
-  guide?(): readonly {
+  guide?: () => readonly {
     readonly providerId: string
     readonly kind: string
     readonly title: () => string
     readonly description?: () => string
     readonly icon?: ComponentType<{ size?: number }>
   }[]
-  subscribe(listener: () => void): () => void
+  subscribe: (listener: () => void) => () => void
 }
 
 const EMPTY: readonly HostTabEntry[] = []
@@ -75,31 +75,36 @@ const EMPTY: readonly HostTabEntry[] = []
  * @returns the page address.
  */
 function pageAddress(kind: string): string {
-  return 'sidebar://' + kind
+  return `sidebar://${kind}`
 }
 
 /** A type's copy, read without letting host code throw out of a render. */
 function copyOf(read: () => string, fallback: string): string {
   try {
     const text = read()
-    return text === '' ? fallback : text
-  } catch {
+    return text === ''
+      ? fallback
+      : text
+  }
+  catch {
     return fallback
   }
 }
 
 /** A page type's title: the address the host opens it as is what its title takes. */
-function titleOfKind(definition: { kind: string; title: (address: string) => string }): string {
+function titleOfKind(definition: { kind: string, title: (address: string) => string }): string {
   return copyOf(() => definition.title(pageAddress(definition.kind)), definition.kind)
 }
 
 /** One registry snapshot, normalized to the foreign types only. */
 function entriesOf(registry: HostTabRegistry | undefined): readonly HostTabEntry[] {
-  if (registry === undefined) return EMPTY
+  if (registry === undefined)
+    return EMPTY
   let definitions: ReturnType<HostTabRegistry['entries']>
   try {
     definitions = registry.entries()
-  } catch {
+  }
+  catch {
     // An incompatible registry keeps the grid on the plugin's own types.
     return EMPTY
   }
@@ -110,9 +115,11 @@ function entriesOf(registry: HostTabRegistry | undefined): readonly HostTabEntry
   const cards = new Map<string, NonNullable<ReturnType<NonNullable<HostTabRegistry['guide']>>>[number]>()
   try {
     for (const card of registry.guide?.() ?? []) {
-      if (!cards.has(card.kind)) cards.set(card.kind, card)
+      if (!cards.has(card.kind))
+        cards.set(card.kind, card)
     }
-  } catch {
+  }
+  catch {
     // Same best-effort rule as entries(): a missing/broken guide lists types only.
   }
   const rows: HostTabEntry[] = []
@@ -124,8 +131,10 @@ function entriesOf(registry: HostTabRegistry | undefined): readonly HostTabEntry
     // Viewers belong to the viewer inventory — listing them here would claim
     // the right column offers pages it never opens, and the count would stop
     // describing the sidebar's content.
-    if (definition.patterns !== undefined) continue
-    if (isNativeOwnedId(definition.id) || seen.has(definition.kind)) continue
+    if (definition.patterns !== undefined)
+      continue
+    if (isNativeOwnedId(definition.id) || seen.has(definition.kind))
+      continue
     seen.add(definition.kind)
     const card = cards.get(definition.kind)
     rows.push({
@@ -136,7 +145,9 @@ function entriesOf(registry: HostTabRegistry | undefined): readonly HostTabEntry
       title: card === undefined
         ? () => titleOfKind(definition)
         : () => copyOf(card.title, definition.kind),
-      ...(card?.icon === undefined ? {} : { icon: card.icon }),
+      ...(card?.icon === undefined
+        ? {}
+        : { icon: card.icon }),
     })
   }
   return rows
@@ -147,7 +158,7 @@ function entriesOf(registry: HostTabRegistry | undefined): readonly HostTabEntry
  * @param ctx - the client context.
  * @returns the catalog plus the disposer releasing its registry subscription.
  */
-export function createHostTabCatalog(ctx: Context): { catalog: HostTabCatalog; dispose: () => void } {
+export function createHostTabCatalog(ctx: Context): { catalog: HostTabCatalog, dispose: () => void } {
   const listeners = new Set<() => void>()
   let snapshot: readonly HostTabEntry[] = EMPTY
   let registry: HostTabRegistry | undefined

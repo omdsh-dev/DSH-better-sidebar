@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 /**
  * Host runtime-import guard: DSH Desktop serves profile plugins a prebuilt
  * module surface, and that surface does not necessarily carry every symbol the
@@ -18,9 +21,6 @@
  * full npm package, which does provide the runtime stamp.
  */
 import { describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const SRC = resolve(ROOT, 'src')
@@ -33,8 +33,10 @@ function collectSources(dir: string): string[] {
   const out: string[] = []
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry)
-    if (statSync(full).isDirectory()) out.push(...collectSources(full))
-    else if (entry.endsWith('.ts') || entry.endsWith('.tsx')) out.push(full)
+    if (statSync(full).isDirectory())
+      out.push(...collectSources(full))
+    else if (entry.endsWith('.ts') || entry.endsWith('.tsx'))
+      out.push(full)
   }
   return out
 }
@@ -42,10 +44,12 @@ function collectSources(dir: string): string[] {
 /** Import statements that pull the package in without the `type` modifier. */
 function valueImportsOf(source: string): string[] {
   const pattern = new RegExp(
-    String.raw`^\s*import\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"]${TYPE_ONLY_PACKAGE.replace(/[/@.]/g, (c) => `\\${c}`)}['"]`,
+    String.raw`^\s*import\s+(?!type\b)(?:[^'"]*?\sfrom\s+)?['"]${TYPE_ONLY_PACKAGE.replace(/[/@.]/g, c => `\\${c}`)}['"]`,
     'gm',
   )
-  return [...source.matchAll(pattern)].map((match) => match[0].trim())
+  return [
+    ...source.matchAll(pattern),
+  ].map(match => match[0].trim())
 }
 
 describe('host runtime imports', () => {
@@ -58,6 +62,4 @@ describe('host runtime imports', () => {
     }
     expect(offenders).toEqual([])
   })
-
-
 })

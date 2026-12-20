@@ -1,3 +1,5 @@
+import type { ClueResourceInfo } from '../../src/client/clues/resource-summary.tsx'
+import { createElement } from 'react'
 /**
  * Shared resource metadata header (S9 refresh).
  *
@@ -28,18 +30,17 @@
  */
 // @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
-import { renderRoot, setupReactAct } from '../test-utils.ts'
 import {
-  ResourceInlineMeta,
-  ResourceSummary,
   branchesLabel,
+
   formatSize,
   mergeResourceInfo,
   numberLabel,
   personLabel,
-  type ClueResourceInfo,
-} from '../../src/client/clues/ResourceSummary.tsx'
+  ResourceInlineMeta,
+  ResourceSummary,
+} from '../../src/client/clues/resource-summary.tsx'
+import { renderRoot, setupReactAct } from '../test-utils.ts'
 
 setupReactAct()
 
@@ -52,8 +53,13 @@ const FULL: ClueResourceInfo = {
   number: 12,
   repository: 'acme/widgets',
   author: { id: 'u-1' },
-  assignees: [{ name: 'Ada Lovelace' }, { handle: 'grace' }],
-  followers: [{ id: 'f-1' }],
+  assignees: [
+    { name: 'Ada Lovelace' },
+    { handle: 'grace' },
+  ],
+  followers: [
+    { id: 'f-1' },
+  ],
   labels: ['bug', 'ui'],
   createdAt: '2026-10-01T09:00:00.000Z',
   updatedAt: '2026-10-02T10:30:00.000Z',
@@ -61,7 +67,13 @@ const FULL: ClueResourceInfo = {
   start: { at: '2026-10-04T08:00:00.000Z', allDay: true },
   due: { at: '2026-10-05T18:00:00.000Z' },
   branches: { head: 'feat/x', base: 'main', headRepository: 'fork' },
-  counts: { comments: 2, commits: 3, changedFiles: 4, additions: 5, deletions: 6 },
+  counts: {
+    comments: 2,
+    commits: 3,
+    changedFiles: 4,
+    additions: 5,
+    deletions: 6,
+  },
   sizeBytes: 2048,
   path: 'src/a.ts',
 }
@@ -70,9 +82,11 @@ function rendered(info: ClueResourceInfo | undefined) {
   return renderRoot(createElement(ResourceSummary, { info }))
 }
 
-describe('ResourceSummary', () => {
+describe('resourceSummary', () => {
   it('keeps the issue number visible alongside status in compact source rows', () => {
-    const view = renderRoot(createElement(ResourceInlineMeta, { info: { state: 'open', repository: 'acme/demo', number: 42 } }))
+    const view = renderRoot(createElement(ResourceInlineMeta, {
+      info: { state: 'open', repository: 'acme/demo', number: 42 },
+    }))
     expect(view.container.textContent).toContain('#42')
     // The scope bar above the list already names the repository.
     expect(view.container.textContent).not.toContain('demo')
@@ -103,8 +117,20 @@ describe('ResourceSummary', () => {
     expect(summary.querySelector<HTMLElement>('[data-clue-resource-item="branches"]')?.textContent).toBe('feat/x → main')
     expect(summary.querySelector('[data-clue-change-request]')?.contains(summary.querySelector('[data-clue-resource-item="branches"]'))).toBe(true)
     // Secondary fields stay out of the preview header: no chips, no disclosure.
-    for (const key of ['assignees', 'followers', 'labels', 'created', 'updated', 'completed', 'start', 'comments', 'commits', 'files', 'repository']) {
-      expect(summary.querySelector('[data-clue-resource-item="' + key + '"]')).toBeNull()
+    for (const key of [
+      'assignees',
+      'followers',
+      'labels',
+      'created',
+      'updated',
+      'completed',
+      'start',
+      'comments',
+      'commits',
+      'files',
+      'repository',
+    ]) {
+      expect(summary.querySelector(`[data-clue-resource-item="${key}"]`)).toBeNull()
     }
     expect(summary.querySelector('[data-clue-resource-details]')).toBeNull()
     expect(summary.textContent).not.toContain('Ada Lovelace')
@@ -117,7 +143,9 @@ describe('ResourceSummary', () => {
       const summary = rendered({ state, number: 7 })
       expect(summary.container.querySelector('[data-clue-resource-state-chip]')).toBeNull()
       summary.unmount()
-      const row = renderRoot(createElement(ResourceInlineMeta, { info: { state, number: 7 } }))
+      const row = renderRoot(createElement(ResourceInlineMeta, {
+        info: { state, number: 7 },
+      }))
       expect(row.container.querySelector('[data-clue-resource-inline-state]')).toBeNull()
       row.unmount()
     }
@@ -127,7 +155,12 @@ describe('ResourceSummary', () => {
     // The host ongoing StateDot is an animated ring. A statically open pull
     // request is not in flight, so a list of them must stay still.
     const view = renderRoot(createElement(ResourceInlineMeta, {
-      info: { state: 'active', number: 1, repository: 'o/r', checks: 'success' },
+      info: {
+        state: 'active',
+        number: 1,
+        repository: 'o/r',
+        checks: 'success',
+      },
     }))
     expect(view.container.querySelector('[data-clue-resource-inline-state]')).toBeNull()
     view.unmount()
@@ -163,13 +196,19 @@ describe('ResourceSummary', () => {
   })
 
   it('shows a header that carries only actions when no resource fact is known', () => {
-    const view = renderRoot(createElement(ResourceSummary, { info: {}, actions: createElement('button', null, 'act') }))
+    const view = renderRoot(createElement(ResourceSummary, {
+      info: {},
+      actions: createElement('button', null, 'act'),
+    }))
     expect(view.container.querySelector('[data-clue-resource-summary]')).not.toBeNull()
     view.unmount()
   })
 
   it('does not add a title or a repository when the source did not supply one', () => {
-    const view = rendered({ state: 'completed', author: { name: 'Ada' } })
+    const view = rendered({
+      state: 'completed',
+      author: { name: 'Ada' },
+    })
     const summary = view.container.querySelector('[data-clue-resource-summary]')!
     expect(summary.querySelector('h1, h2, h3')).toBeNull()
     expect(summary.querySelector('[data-clue-resource-item="number"]')).toBeNull()
@@ -179,7 +218,10 @@ describe('ResourceSummary', () => {
   })
 
   it('escapes source strings instead of rendering markup', () => {
-    const view = rendered({ path: '<img src=x onerror=1>', author: { name: '<script>alert(1)</script>' } })
+    const view = rendered({
+      path: '<img src=x onerror=1>',
+      author: { name: '<script>alert(1)</script>' },
+    })
     expect(view.container.querySelector('script')).toBeNull()
     expect(view.container.querySelector('img')).toBeNull()
     expect(view.container.textContent).toContain('<script>alert(1)</script>')
@@ -206,8 +248,15 @@ describe('ResourceSummary', () => {
     // by itself and it never grows past one line until asked.
     expect(details?.open).toBe(false)
     expect(details?.querySelector('summary')?.textContent).toBe('Failing 2 · 4 checks')
-    const rows = [...details!.querySelectorAll('li')]
-    expect(rows.map(row => row.dataset.clueCheck)).toEqual(['failure', 'error', 'pending', 'success'])
+    const rows = [
+      ...details!.querySelectorAll('li'),
+    ]
+    expect(rows.map(row => row.dataset.clueCheck)).toEqual([
+      'failure',
+      'error',
+      'pending',
+      'success',
+    ])
     const link = details!.querySelector('a')
     expect(link?.getAttribute('href')).toBe('https://ci.example/lint')
     expect(link?.getAttribute('target')).toBe('_blank')
@@ -224,7 +273,13 @@ describe('ResourceSummary', () => {
 
   it('never grows the one-line list row with individual checks', () => {
     const view = renderRoot(createElement(ResourceInlineMeta, {
-      info: { state: 'open', number: 7, checkRuns: [{ name: 'build', state: 'success' }] },
+      info: {
+        state: 'open',
+        number: 7,
+        checkRuns: [
+          { name: 'build', state: 'success' },
+        ],
+      },
     }))
     expect(view.container.querySelector('details')).toBeNull()
     expect(view.container.querySelectorAll('li')).toHaveLength(0)
@@ -232,9 +287,19 @@ describe('ResourceSummary', () => {
   })
 })
 
-describe('ResourceInlineMeta', () => {
+describe('resourceInlineMeta', () => {
   it('leaves assignees and followers out of the quiet row', () => {
-    const view = renderRoot(createElement(ResourceInlineMeta, { info: { state: 'completed', assignees: [{ name: 'Owner' }], followers: [{ id: 'f-1' }] } }))
+    const view = renderRoot(createElement(ResourceInlineMeta, {
+      info: {
+        state: 'completed',
+        assignees: [
+          { name: 'Owner' },
+        ],
+        followers: [
+          { id: 'f-1' },
+        ],
+      },
+    }))
     expect(view.container.querySelector('[data-clue-resource-inline-assignees]')).toBeNull()
     expect(view.container.querySelector('[data-clue-resource-inline-followers]')).toBeNull()
     expect(view.container.textContent).not.toContain('Owner')
@@ -260,7 +325,12 @@ describe('ResourceInlineMeta', () => {
 
   it('marks a failing rollup in the row: a coloured glyph plus the word', () => {
     const view = renderRoot(createElement(ResourceInlineMeta, {
-      info: { state: 'open', number: 1, repository: 'o/r', checks: 'failure' },
+      info: {
+        state: 'open',
+        number: 1,
+        repository: 'o/r',
+        checks: 'failure',
+      },
     }))
     const ci = view.container.querySelector<HTMLElement>('[data-clue-resource-inline-checks] [data-checks]')!
     expect(ci.dataset.checks).toBe('failure')
@@ -272,7 +342,13 @@ describe('ResourceInlineMeta', () => {
 
   it('marks a passing rollup with a dot only: the word would repeat on every row', () => {
     const view = renderRoot(createElement(ResourceInlineMeta, {
-      info: { state: 'open', number: 1, repository: 'o/r', checks: 'success', author: { name: 'Ada' } },
+      info: {
+        state: 'open',
+        number: 1,
+        repository: 'o/r',
+        checks: 'success',
+        author: { name: 'Ada' },
+      },
     }))
     const ci = view.container.querySelector<HTMLElement>('[data-clue-resource-inline-checks="success"]')!
     expect(ci).not.toBeNull()
@@ -289,7 +365,12 @@ describe('ResourceInlineMeta', () => {
 
   it('marks a running rollup in the row: the reader is waiting on it', () => {
     const view = renderRoot(createElement(ResourceInlineMeta, {
-      info: { state: 'open', number: 1, repository: 'o/r', checks: 'pending' },
+      info: {
+        state: 'open',
+        number: 1,
+        repository: 'o/r',
+        checks: 'pending',
+      },
     }))
     expect(view.container.querySelector<HTMLElement>('[data-clue-resource-inline-checks]')!
       .dataset.clueResourceInlineChecks).toBe('pending')
@@ -330,8 +411,16 @@ describe('metadata projections', () => {
 
   it('merges later snapshots over earlier ones, member-wise for counts/branches', () => {
     const merged = mergeResourceInfo(
-      { repository: 'o/r', counts: { comments: 1, commits: 2 }, branches: { head: 'feat/x' } },
-      { number: 9, counts: { comments: 4 }, branches: { base: 'main' } },
+      {
+        repository: 'o/r',
+        counts: { comments: 1, commits: 2 },
+        branches: { head: 'feat/x' },
+      },
+      {
+        number: 9,
+        counts: { comments: 4 },
+        branches: { base: 'main' },
+      },
       undefined,
     )
     expect(merged).toEqual({
@@ -345,13 +434,19 @@ describe('metadata projections', () => {
 
   it('shows CI, review and merge on one facts line, colouring only the destructive ones', () => {
     const view = rendered({
-      state: 'open', number: 7, repository: 'acme/widgets',
-      checks: 'failure', review: 'changes-requested', mergeable: 'conflicting',
+      state: 'open',
+      number: 7,
+      repository: 'acme/widgets',
+      checks: 'failure',
+      review: 'changes-requested',
+      mergeable: 'conflicting',
     })
     try {
       const line = view.container.querySelector<HTMLElement>('[data-clue-change-request]')!
       expect(line).not.toBeNull()
-      const facts = [...line.querySelectorAll<HTMLElement>('[data-clue-change-request-fact]')]
+      const facts = [
+        ...line.querySelectorAll<HTMLElement>('[data-clue-change-request-fact]'),
+      ]
       expect(facts.map(fact => fact.dataset.clueChangeRequestFact)).toEqual(['checks', 'review', 'merge'])
       expect(facts[0]!.textContent).toContain('Failing')
       expect(facts[0]!.querySelector<HTMLElement>('[data-checks]')!.dataset.ink).toBe('error')
@@ -360,15 +455,24 @@ describe('metadata projections', () => {
       expect(facts[2]!.textContent).toBe('Conflicts')
       expect(facts[2]!.dataset.ink).toBe('error')
       expect(line.querySelector('[data-clue-change-request-row]')).toBeNull()
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
 
   it('keeps a healthy request monochrome and says only what is gated', () => {
-    const view = rendered({ state: 'open', number: 7, checks: 'success', review: 'approved', mergeable: 'mergeable' })
+    const view = rendered({
+      state: 'open',
+      number: 7,
+      checks: 'success',
+      review: 'approved',
+      mergeable: 'mergeable',
+    })
     try {
-      const facts = [...view.container.querySelectorAll<HTMLElement>('[data-clue-change-request-fact]')]
+      const facts = [
+        ...view.container.querySelectorAll<HTMLElement>('[data-clue-change-request-fact]'),
+      ]
       // Mergeable is the default, so it is silent; approval is the one gate worth a word.
       expect(facts.map(fact => fact.dataset.clueChangeRequestFact)).toEqual(['checks', 'review'])
       expect(facts[0]!.textContent).toContain('Passed')
@@ -378,20 +482,30 @@ describe('metadata projections', () => {
       expect(verdict.dataset.ink).toBeUndefined()
       expect(facts[1]!.textContent).toBe('Approved')
       expect(facts[1]!.dataset.ink).toBeUndefined()
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
 
   it('stays silent on a default: review-required and an uncomputed mergeability are not facts', () => {
-    const view = rendered({ state: 'open', number: 7, checks: 'pending', review: 'review-required', mergeable: 'unknown' })
+    const view = rendered({
+      state: 'open',
+      number: 7,
+      checks: 'pending',
+      review: 'review-required',
+      mergeable: 'unknown',
+    })
     try {
-      const facts = [...view.container.querySelectorAll<HTMLElement>('[data-clue-change-request-fact]')]
+      const facts = [
+        ...view.container.querySelectorAll<HTMLElement>('[data-clue-change-request-fact]'),
+      ]
       // GitHub reports UNKNOWN while it is still computing; that is a transient, not news.
       expect(facts.map(fact => fact.dataset.clueChangeRequestFact)).toEqual(['checks'])
       expect(facts[0]!.textContent).toContain('Running')
       expect(facts[0]!.querySelector<HTMLElement>('[data-checks]')!.dataset.checks).toBe('pending')
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })
@@ -400,7 +514,8 @@ describe('metadata projections', () => {
     const view = rendered({ state: 'merged', number: 7, repository: 'acme/widgets' })
     try {
       expect(view.container.querySelector('[data-clue-change-request]')).toBeNull()
-    } finally {
+    }
+    finally {
       view.unmount()
     }
   })

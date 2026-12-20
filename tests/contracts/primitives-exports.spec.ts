@@ -1,3 +1,7 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import * as primitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 /**
  * Icon-export guard: DSH 0.1.7 renamed the whole `ui-primitives` icon family
  * from size-suffixed names (`IconCloseFill14`) to weight-suffixed ones
@@ -15,14 +19,12 @@
  * bundle through a re-export rather than a direct import.
  */
 import { describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import * as primitives from '@deepseek-ai/dsh-client-ui-primitives/client'
 
-/** The specifier whose named exports the plugin depends on (DSH 0.2.3-alpha.3
+/**
+ * The specifier whose named exports the plugin depends on (DSH 0.2.3-alpha.3
  *  moved the browser implementation to the `/client` entry; the root id is the
- *  host-side empty `apply`). */
+ *  host-side empty `apply`).
+ */
 const PACKAGE = '@deepseek-ai/dsh-client-ui-primitives/client'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
@@ -42,8 +44,10 @@ function sourceFiles(roots: readonly string[]): string[] {
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name)
-      if (entry.isDirectory()) walk(path)
-      else if (/\.tsx?$/.test(entry.name)) found.push(path)
+      if (entry.isDirectory())
+        walk(path)
+      else if (/\.tsx?$/.test(entry.name))
+        found.push(path)
     }
   }
   for (const root of roots) walk(resolve(ROOT, root))
@@ -64,12 +68,15 @@ function importedSymbols(): string[] {
       new RegExp(`import\\s+(type\\s+)?\\{([^}]*)\\}\\s+from\\s+['"]${PACKAGE}['"]`, 'g'),
     )) {
       // `import type { … }` imports nothing at runtime.
-      if (match[1] !== undefined) continue
+      if (match[1] !== undefined)
+        continue
       for (const raw of match[2]!.split(',')) {
         const name = raw.trim().replace(/^type\s+/, '').split(' as ')[0]!
-        if (name === '' || name.startsWith('type ')) continue
+        if (name === '' || name.startsWith('type '))
+          continue
         // A per-specifier `type` marker has no runtime counterpart either.
-        if (/^type\s/.test(raw.trim())) continue
+        if (/^type\s/.test(raw.trim()))
+          continue
         names.add(name)
       }
     }

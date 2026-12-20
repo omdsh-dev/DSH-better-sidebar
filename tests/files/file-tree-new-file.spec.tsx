@@ -1,3 +1,8 @@
+import type { ReactNode } from 'react'
+import type { Root } from 'react-dom/client'
+import { createElement, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { act } from 'react-dom/test-utils'
 /**
  * FileTree "new file": the directory rows (and the workspace root row) offer
  * it in the context menu beside "New folder"; choosing it inserts the inline
@@ -10,13 +15,11 @@
  * (folder / file) are mutually exclusive.
  */
 // @vitest-environment jsdom
-import { beforeAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { createElement, useState, type ReactNode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
-import { act } from 'react-dom/test-utils'
-import { FileTree, joinChild, nameTaken } from '../../src/client/explorer/FileTree.tsx'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { FileTree, joinChild, nameTaken } from '../../src/client/explorer/file-tree.tsx'
 
 import { setupReactAct } from '../test-utils.ts'
+
 setupReactAct()
 
 // vitest 4.1.11+ follows the OS locale; pin en-US so menu copy is English.
@@ -29,7 +32,9 @@ const { fsCreateFile, fsMkdir, fsTrees } = vi.hoisted(() => ({
   fsMkdir: vi.fn(async (_scope: unknown, _path: string, name: string) => ({ path: `/tmp/${name}` })),
   // `listingFor` is a hoisted function declaration, so the factory may
   // reference it; it only runs when the mock is called (after module init).
-  fsTrees: vi.fn(async (_scope: unknown, paths: readonly string[]) => ({ levels: paths.map(path => listingFor(path)) })),
+  fsTrees: vi.fn(async (_scope: unknown, paths: readonly string[]) => ({
+    levels: paths.map(path => listingFor(path)),
+  })),
 }))
 
 vi.mock('../../src/client/shell/api.ts', () => ({
@@ -50,12 +55,18 @@ const ROOT_ENTRIES = [
   { name: 'a.ts', path: '/tmp/a.ts', isDir: false },
 ]
 
-/** Per-directory listings: /tmp/sub must NOT list itself (a real host never
- *  returns a directory inside its own listing). */
-function listingFor(path: string): { path: string; entries: typeof ROOT_ENTRIES; truncated: boolean } {
+/**
+ * Per-directory listings: /tmp/sub must NOT list itself (a real host never
+ *  returns a directory inside its own listing).
+ */
+function listingFor(path: string): { path: string, entries: typeof ROOT_ENTRIES, truncated: boolean } {
   return {
     path,
-    entries: path === '/tmp/sub' ? [{ name: 'inner.txt', path: '/tmp/sub/inner.txt', isDir: false }] : ROOT_ENTRIES,
+    entries: path === '/tmp/sub'
+      ? [
+          { name: 'inner.txt', path: '/tmp/sub/inner.txt', isDir: false },
+        ]
+      : ROOT_ENTRIES,
     truncated: false,
   }
 }
@@ -86,7 +97,9 @@ function mountTree(initialExpanded: string[] = []): Harness {
       revealed: [],
       onToggle: (path: string) => {
         toggled.push(path)
-        setExpanded(current => current.includes(path) ? current.filter(item => item !== path) : [...current, path])
+        setExpanded(current => current.includes(path)
+          ? current.filter(item => item !== path)
+          : [...current, path])
       },
       onOpenFile: () => {},
       onReferenceFile: () => {},
@@ -105,32 +118,46 @@ function mountTree(initialExpanded: string[] = []): Harness {
 
 /** One tree row by its displayed name (the root row included). */
 function rowByName(container: HTMLElement, name: string): HTMLElement {
-  const row = [...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]')]
+  const row = [
+    ...container.querySelectorAll<HTMLElement>('[class*="explorerRow"]'),
+  ]
     .find(el => el.querySelector('[class*="explorerName"]')?.textContent === name)
-  if (row === undefined) throw new Error(`row not found: ${name}`)
+  if (row === undefined)
+    throw new Error(`row not found: ${name}`)
   return row
 }
 
 function openMenu(container: HTMLElement, name: string): void {
-  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 20, clientY: 30 })
+  const event = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 20,
+    clientY: 30,
+  })
   act(() => { rowByName(container, name).dispatchEvent(event) })
 }
 
 function menuLabels(): string[] {
-  return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(el => el.textContent ?? '')
+  return [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ].map(el => el.textContent ?? '')
 }
 
 function clickMenuitem(label: string): void {
-  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  const item = [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
     .find(el => el.textContent === label)
-  if (item === undefined) throw new Error(`menuitem not found: ${label}`)
+  if (item === undefined)
+    throw new Error(`menuitem not found: ${label}`)
   act(() => { item.click() })
 }
 
 /** Set a controlled input's value the React way (native setter + input). */
 function setNativeValue(el: HTMLInputElement, value: string): void {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
-  if (setter === undefined) throw new Error('no native value setter')
+  if (setter === undefined)
+    throw new Error('no native value setter')
   setter.call(el, value)
   el.dispatchEvent(new Event('input', { bubbles: true }))
 }
@@ -141,12 +168,15 @@ function pressKey(el: HTMLElement, key: string): void {
 
 /** Every inline editor input currently rendered (folder and file alike). */
 function editorInputs(container: HTMLElement): HTMLInputElement[] {
-  return [...container.querySelectorAll<HTMLInputElement>('input[class*="explorerRenameInput"]')]
+  return [
+    ...container.querySelectorAll<HTMLInputElement>('input[class*="explorerRenameInput"]'),
+  ]
 }
 
 function editorInput(container: HTMLElement): HTMLInputElement {
   const input = editorInputs(container)[0]
-  if (input === undefined) throw new Error('inline editor not rendered')
+  if (input === undefined)
+    throw new Error('inline editor not rendered')
   return input
 }
 
@@ -166,10 +196,12 @@ afterEach(() => {
   fsMkdir.mockReset()
   fsMkdir.mockImplementation(async (_scope: unknown, _path: string, name: string) => ({ path: `/tmp/${name}` }))
   fsTrees.mockReset()
-  fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({ levels: paths.map(path => listingFor(path)) }))
+  fsTrees.mockImplementation(async (_scope: unknown, paths: readonly string[]) => ({
+    levels: paths.map(path => listingFor(path)),
+  }))
 })
 
-describe('FileTree new file helpers', () => {
+describe('fileTree new file helpers', () => {
   it('joinChild appends one segment without doubling the separator', () => {
     expect(joinChild('/tmp', 'a.ts')).toBe('/tmp/a.ts')
     expect(joinChild('/tmp/', 'a.ts')).toBe('/tmp/a.ts')
@@ -177,7 +209,10 @@ describe('FileTree new file helpers', () => {
   })
 
   it('nameTaken compares case-insensitively and answers false for an unloaded level', () => {
-    const entries = [{ name: 'a.ts' }, { name: 'Sub' }]
+    const entries = [
+      { name: 'a.ts' },
+      { name: 'Sub' },
+    ]
     expect(nameTaken(entries, 'a.ts')).toBe(true)
     expect(nameTaken(entries, 'A.TS')).toBe(true)
     expect(nameTaken(entries, 'sub')).toBe(true)
@@ -186,7 +221,7 @@ describe('FileTree new file helpers', () => {
   })
 })
 
-describe('FileTree new file', () => {
+describe('fileTree new file', () => {
   it('offers the entry on directory rows (the root included, never on files)', async () => {
     harness = mountTree()
     await act(async () => {})
@@ -230,7 +265,7 @@ describe('FileTree new file', () => {
     expect(fsCreateFile).toHaveBeenCalledWith({ sessionId: 's1', cwd: '/tmp' }, '/tmp/sub', 'inner2.txt')
   })
 
-  it('Escape cancels without touching the API', async () => {
+  it('escape cancels without touching the API', async () => {
     harness = mountTree()
     await act(async () => {})
     openMenu(harness.container, 'tmp')
