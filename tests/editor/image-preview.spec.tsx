@@ -271,6 +271,67 @@ describe('image viewer', () => {
     expect(missing.container.textContent).toContain('Unable to load image')
   })
 
+  it('keeps the pixel info pill with placeholders and responsive toolbar layout when loading fails', async () => {
+    let resizeCallback: (() => void) | undefined
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resizeCallback = callback
+      }
+
+      observe(): void {}
+      disconnect(): void {}
+    })
+
+    const store = makeStore(true)
+    const { container } = mount({ store: store as never })
+    const toolbar = container.querySelector('[data-measure-tools="true"]') as HTMLElement
+    const infoPill = container.querySelector('[data-image-info]') as HTMLElement
+    const zoomPill = button(container, 'Zoom level').parentElement as HTMLElement
+    const toolsPill = button(container, 'Pan').closest('[class]')?.parentElement as HTMLElement
+
+    // Before load: info pill stays rendered in disabled placeholder state.
+    expect(infoPill).not.toBeNull()
+    expect(infoPill.dataset.disabled).toBe('true')
+    expect(infoPill.textContent).toContain('— × — px')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
+
+    // After load error: info pill remains visible with placeholders, and layout still reacts to width.
+    const img = container.querySelector('img')!
+    await act(async () => { img.dispatchEvent(new Event('error')) })
+    expect(container.querySelector('[data-image-info]')?.getAttribute('data-disabled')).toBe('true')
+    expect(container.querySelector('[data-image-info]')?.textContent).toContain('— × — px')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
+
+    let toolbarWidth = 600
+    Object.defineProperty(toolbar, 'clientWidth', {
+configurable: true,
+get: () => toolbarWidth,
+})
+    Object.defineProperty(infoPill, 'offsetWidth', {
+configurable: true,
+get: () => 130,
+})
+    Object.defineProperty(zoomPill, 'offsetWidth', {
+configurable: true,
+get: () => 110,
+})
+    Object.defineProperty(toolsPill, 'offsetWidth', {
+configurable: true,
+get: () => 200,
+})
+
+    act(() => { resizeCallback?.() })
+    expect(toolbar.dataset.layout).toBe('centered')
+
+    toolbarWidth = 500
+    act(() => { resizeCallback?.() })
+    expect(toolbar.dataset.layout).toBe('pinned-right')
+
+    toolbarWidth = 420
+    act(() => { resizeCallback?.() })
+    expect(toolbar.dataset.layout).toBe('stacked')
+  })
+
   it('hides measurement tools and pixel info when the setting is off, and defaults to single-axis when on', async () => {
     const store = makeStore(false)
     const { container, stage } = mount({ store: store as never })

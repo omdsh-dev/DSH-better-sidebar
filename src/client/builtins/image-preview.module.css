@@ -78,6 +78,10 @@
   padding: 5px 0;
 }
 
+.imageInfoPill[data-disabled='true'] .imageInfoPart {
+  opacity: 0.45;
+}
+
 .imageInfoCoord {
   display: inline-flex;
   align-items: center;

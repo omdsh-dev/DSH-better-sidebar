@@ -872,10 +872,10 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   // 10 px from the closer edge and only lifts to the upper row once both left
   // and right gaps reach 10 px — regardless of image dimension digits.
   const measureToolbarLayout = useCallback((): void => {
-    if (!measureToolsEnabled || !ready) {
+    if (!measureToolsEnabled) {
       setToolbarLayout(previous => (previous === 'centered'
-? previous
-: 'centered'))
+        ? previous
+        : 'centered'))
       return
     }
     const toolbar = toolbarRef.current
@@ -906,9 +906,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       next = 'stacked'
     }
     setToolbarLayout(previous => (previous === next
-? previous
-: next))
-  }, [measureToolsEnabled, ready])
+      ? previous
+      : next))
+  }, [measureToolsEnabled])
 
   useLayoutEffect(() => {
     measureToolbarLayout()
@@ -924,7 +924,12 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (toolsPillRef.current !== null)
       observer.observe(toolsPillRef.current)
     return () => { observer.disconnect() }
-  }, [measureToolbarLayout, image, zoomLabel])
+  }, [
+measureToolbarLayout,
+image,
+ready,
+zoomLabel,
+])
 
   const anchorZoomMenu = (): void => {
     const rect = zoomTriggerRef.current?.getBoundingClientRect()
@@ -1105,30 +1110,45 @@ renderMeasurement(draft, -1, true),
         data-measure-tools={measureToolsEnabled ? 'true' : undefined}
         data-layout={measureToolsEnabled ? toolbarLayout : 'centered'}
       >
-        {measureToolsEnabled && ready && image !== null && (
-          <div ref={infoPillRef} className={`${css.imageInfoPill} ${css.imageToolbarInfo}`} data-image-info="">
-            <span className={css.imageInfoPart}>{`${image.width} × ${image.height} px`}</span>
+        {measureToolsEnabled && (
+          <div
+            ref={infoPillRef}
+            className={`${css.imageInfoPill} ${css.imageToolbarInfo}`}
+            data-image-info=""
+            data-disabled={!ready
+? 'true'
+: undefined}
+          >
+            <span className={css.imageInfoPart}>
+              {ready && image !== null
+                ? `${image.width} × ${image.height} px`
+                : '— × — px'}
+            </span>
             <span className={css.imageInfoDivider} aria-hidden="true" />
             <span className={`${css.imageInfoPart} ${css.imageInfoCoord}`} data-image-coord="">
               <span
                 className={css.imageInfoCoordAxis}
-                data-sizer={'0'.repeat(String(Math.max(0, image.width - 1)).length)}
+                data-sizer={ready && image !== null
+                  ? '0'.repeat(String(Math.max(0, image.width - 1)).length)
+                  : '0'}
               >
                 <span className={css.imageInfoCoordValue}>
-                  {hover === null
-                    ? '—'
-                    : hover.x}
+                  {ready && hover !== null
+                    ? hover.x
+                    : '—'}
                 </span>
               </span>
               <span>, </span>
               <span
                 className={css.imageInfoCoordAxis}
-                data-sizer={'0'.repeat(String(Math.max(0, image.height - 1)).length)}
+                data-sizer={ready && image !== null
+                  ? '0'.repeat(String(Math.max(0, image.height - 1)).length)
+                  : '0'}
               >
                 <span className={css.imageInfoCoordValue}>
-                  {hover === null
-                    ? '—'
-                    : hover.y}
+                  {ready && hover !== null
+                    ? hover.y
+                    : '—'}
                 </span>
               </span>
             </span>
