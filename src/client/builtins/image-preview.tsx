@@ -885,9 +885,9 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (toolbar === null || infoEl === null || zoomEl === null || toolsEl === null)
       return
     const innerW = toolbar.clientWidth
-    const infoW = infoEl.offsetWidth
-    const zoomW = zoomEl.offsetWidth
-    const toolsW = toolsEl.offsetWidth
+    const infoW = Math.max(infoEl.offsetWidth, infoEl.scrollWidth)
+    const zoomW = Math.max(zoomEl.offsetWidth, zoomEl.scrollWidth)
+    const toolsW = Math.max(toolsEl.offsetWidth, toolsEl.scrollWidth)
     if (innerW <= 0 || zoomW <= 0)
       return
 
