@@ -1303,7 +1303,14 @@ export function ClueBrowser(props: ClueBrowserProps): ReactNode {
   return (
     <>
       <section className={css.browser} aria-label={t('clueViewBrowse')}>
-        <div className={css.browserToolbar} id={headingId}>
+        <div
+          className={css.browserToolbar}
+          id={headingId}
+          data-clue-browser-toolbar=""
+          data-clue-empty={enabled.length === 0
+            ? ''
+            : undefined}
+        >
           <SourceNavigation sources={enabled} displays={displays} activeId={active?.sourceId ?? ''} onChange={selectSource} />
           {scopeTrail.length > 0 && (
             <IconButton

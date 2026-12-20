@@ -1048,7 +1048,7 @@ export function EditorHost(props: {
   }
 
   return (
-    <div className={css.editor} data-sidebar-surface="editor">
+    <div className={css.editor} data-sidebar-surface="editor" data-better-sidebar-editor-root="">
       <div className={css.editorHeader} data-better-sidebar-editor-header>
         <EditorPathInput key={path} path={path} cwd={scope.cwd} onOpen={openFile} />
         {toolbar?.live === true && (
@@ -1134,6 +1134,7 @@ export function EditorHost(props: {
           className={treeOpen ? css.editorTreeToggleActive : undefined}
           label={t('editorTreeToggle')}
           title={t('editorTreeToggle')}
+          data-editor-tree-toggle=""
           active={treeOpen}
           icon={<IconFolderOpenRegular size={14} />}
           onClick={toggleTree}
@@ -1151,6 +1152,7 @@ export function EditorHost(props: {
                 size="sm"
                 label={title}
                 title={title}
+                data-tab-action={action.id}
                 icon={glyph}
                 onClick={() => { runTabAction(action) }}
               />
@@ -1162,6 +1164,7 @@ export function EditorHost(props: {
               variant="ghost"
               size="sm"
               className={css.editorModeButton}
+              data-tab-action={action.id}
               aria-label={title}
               title={title}
               onClick={() => { runTabAction(action) }}

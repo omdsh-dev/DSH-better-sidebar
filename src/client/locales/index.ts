@@ -324,7 +324,7 @@ export const zh = {
   gitNoUpstream: '未设置上游',
   gitSyncUnavailable: '同步不可用',
   gitSync: '同步更改',
-  commitPlaceholder: 'Message ({shortcut} to commit on "{branch}")',
+  commitPlaceholder: '提交信息（{shortcut} 提交到 "{branch}"）',
   commit: '提交',
   generateCommitMessage: '生成提交信息',
   generateCommitMessageWith: '生成提交信息（使用 {model}）',

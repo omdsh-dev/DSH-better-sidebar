@@ -251,16 +251,27 @@ html body [data-better-sidebar-desktop] [data-sidebar-surface='files'] div[role=
 }
 
 html body [data-better-sidebar-editor-header] {
-  padding: 6px 10px 6px 12px;
-  gap: 4px 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--bt-line, var(--dsw-alias-border-l1));
   background: var(--bt-main, var(--dsw-alias-bg-base));
 }
+html body [data-better-sidebar-editor-root] {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
 html body [data-better-sidebar-editor-header] input[data-control='input'] {
-  flex: 1 1 130px;
-  min-width: 110px;
-  height: 28px;
-  min-height: 28px;
+  flex: 1 1 40px;
+  min-width: 40px;
+  height: 26px;
+  min-height: 26px;
   padding: 0 6px;
   border: 0;
   border-radius: 6px;
@@ -277,6 +288,38 @@ html body [data-better-sidebar-editor-header] input[data-control='input']:hover 
 html body [data-better-sidebar-editor-header] input[data-control='input']:focus {
   background: var(--bt-card, var(--dsw-alias-bg-layer-2));
   box-shadow: inset 0 0 0 1.5px var(--bt-accent, var(--dsw-alias-brand-primary));
+}
+html body [data-better-sidebar-editor-header] button[data-control='icon-button'] {
+  width: 24px;
+  height: 24px;
+}
+html body [data-better-sidebar-editor-header] button[data-editor-tree-toggle] {
+  display: none;
+}
+html body [data-better-sidebar-editor-header] button[data-tab-action='dsh-better-sidebar:desktop-files-home'] {
+  order: -1;
+}
+html body [data-better-sidebar-editor-header] [data-md-font-stepper] {
+  flex: none;
+  height: 26px;
+  padding: 0 2px;
+  gap: 0;
+  border-radius: 8px;
+  font-size: 11px;
+}
+html body [data-better-sidebar-editor-header] [data-md-font-stepper] button[data-control='icon-button'] {
+  width: 20px;
+  height: 20px;
+}
+html body [data-better-sidebar-editor-header] [data-control='tabs'][data-variant='plain'] {
+  flex: none;
+  gap: 1px;
+  padding: 2px;
+}
+html body [data-better-sidebar-editor-header] [data-control='tabs'][data-variant='plain'] [role='tab'] {
+  min-height: 24px;
+  padding: 0 6px;
+  font-size: 11px;
 }
 
 html body [data-better-sidebar-markdown-preview] {
@@ -351,4 +394,18 @@ html body [data-better-sidebar-desktop='tab'] {
 }
 html body [data-better-sidebar-desktop='settings'] {
   font-family: var(--dsw-font-family);
+}
+
+/* Clues: keep toolbar actions on one line; the empty-source catalogue hides
+   the otherwise empty command row (its two trailing icons move up visually). */
+html body [data-better-sidebar-desktop] [data-clue-browser-toolbar] {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 4px 10px 4px 12px;
+  border-bottom: 1px solid var(--bt-line, var(--dsw-alias-border-l1));
+}
+html body [data-better-sidebar-desktop] [data-clue-empty] {
+  display: none;
 }
