@@ -137,7 +137,6 @@ describe('native Connection admission', () => {
         '/sidebar/api',
         '/sidebar/upload',
         '/sidebar/write',
-        '/sidebar/bundle',
         '/sidebar/archive',
         '/sidebar/file',
         '/sidebar/html',

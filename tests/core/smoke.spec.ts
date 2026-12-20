@@ -191,7 +191,6 @@ describe('host plugin smoke', () => {
       '/sidebar/api',
       '/sidebar/upload',
       '/sidebar/write',
-      '/sidebar/bundle',
       '/sidebar/archive',
       '/sidebar/file',
       '/sidebar/html',

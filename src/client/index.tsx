@@ -41,7 +41,7 @@ import { createNativeTabRecords } from './native/tab-adapter.tsx'
 import { createBetterSidebarService, matchUrlTarget } from './service.ts'
 import { api, call } from './shell/api.ts'
 import { registerBottomToggle } from './shell/bottom-toggle.tsx'
-import { loadChunk, revalidateChunksOnReactivate, setChunkModuleSystem } from './shell/chunk-loader.ts'
+import { loadChunk } from './shell/chunk-loader.ts'
 import { registerCloseWindow } from './shell/close-window.tsx'
 import { ContextDiagnosticsHost, createContextDiagnosticsHost, registerContextDiagnosticsUI } from './shell/context-diagnostics.tsx'
 import { createFrameLoop } from './shell/frame-loop.ts'
@@ -69,11 +69,10 @@ const LAZY_LOCALES = new Set(['ja', 'de', 'es', 'fr', 'pt', 'ru'])
 
 /**
  * Services required before mounting (provided by the client runtime; the
- *  locale service backs the sidebar's copy — see locales.ts). `modules`
- *  (rc.8+) is the client module system the chunk loader resolves its
- *  externals through; `connection` (0.1.2-alpha.2+) is the Remote transport's
- *  recovery lifecycle the side chat's disconnect banner reads — Cordis guards
- *  service access without inject.
+ *  locale service backs the sidebar's copy — see locales.ts). `connection`
+ *  (0.1.2-alpha.2+) is the Remote transport's recovery lifecycle the side
+ *  chat's disconnect banner reads — Cordis guards service access without
+ *  inject.
  *
  *  `remote` (0.1.7) is the Host Remote transport the "open in app" adapter
  *  reaches through; the adapter resolves the `remote.desktopFiles` namespace
@@ -85,7 +84,6 @@ export const inject = [
   'slots',
   'sessions',
   'locale',
-  'modules',
   'connection',
   'remote',
 ]
@@ -423,15 +421,6 @@ export function apply(ctx: Context): void {
     'dsh-better-sidebar: quote-chip input-trigger source',
   )
   try {
-    // rc.8+ exposes the client module system as the `ctx.modules` service;
-    // the chunk loader needs it to resolve its externals, so inject it
-    // before anything can load a lazy chunk.
-    setChunkModuleSystem(ctx.modules)
-    // Fresh chunk state for this activation: drop per-test fixtures and
-    // revalidate loaded chunk scripts against the bundle route's ETags —
-    // unchanged chunks keep their resolved exports (no re-inject /
-    // re-execute on HMR), changed ones are dropped for a clean re-fetch.
-    void revalidateChunksOnReactivate()
     ctx.effect(() => {
       let disposed = false
       // Settings updates can start a sync while an earlier one is still in

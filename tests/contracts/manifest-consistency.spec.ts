@@ -3,17 +3,22 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 /**
  * Build artifact consistency spec: guards the built lib/ output against
- * package.json and src/bundle-route.ts so the published tarball cannot drift:
+ * package.json and src/shared/client-chunks.ts so the published tarball cannot drift:
  * - the official client bundle registers the package-name id (`dsh-better-sidebar`),
- * - every lazy chunk exists, assigns its `globalThis.__dshChunks__` slot, and
- *   is covered by `package.json#files`,
- * - client bundles only require frozen module-table entries.
+ * - every package-local chunk exists, registers its chunk file name, and is
+ *   covered by `package.json#files`,
+ * - client bundles only require frozen module-table entries or package-local
+ *   chunks.
  *
  * Reads the built lib/ output, so run `pnpm build` first. A missing lib/
  * (fresh clone before the first build) skips the suite instead of crashing.
  */
 import { describe, expect, it } from 'vitest'
-import { CHUNK_NAMES } from '../../src/host/bundle-route.ts'
+import {
+  CLIENT_EXTERNALS,
+  LAZY_CHUNK_NAMES,
+  SHARED_LOCALE_CHUNK,
+} from '../../src/shared/client-chunks.ts'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
@@ -33,15 +38,7 @@ interface PackageJson {
 const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf8')) as PackageJson
 
 /** Literal require() specifiers the frozen browser module table can answer. */
-const CLIENT_REQUIRE_ALLOWED = new Set([
-  'react',
-  'react/jsx-runtime',
-  'react-dom',
-  'react-dom/client',
-  'cordis',
-  '@deepseek-ai/dsh-client-ui-slots/client',
-  '@deepseek-ai/dsh-client-ui-primitives/client',
-])
+const CLIENT_REQUIRE_ALLOWED = new Set(CLIENT_EXTERNALS)
 
 /** The registered `__ModuleLoader__.load({ id })` value of a built client bundle. */
 function bundleId(file: string): string {
@@ -52,11 +49,11 @@ function bundleId(file: string): string {
   return match[1]!
 }
 
-/**
- * The lazy chunk bundles, DERIVED from the host route's registry (never
- * hand-mirrored).
- */
-const CHUNK_FILES = CHUNK_NAMES.map(name => `lib/client-${name}.js`)
+/** Every package-local chunk, sharing one source with the build and loader. */
+const CHUNK_FILES = [
+  `lib/${SHARED_LOCALE_CHUNK}`,
+  ...LAZY_CHUNK_NAMES.map(name => `lib/client.${name}.js`),
+]
 
 /** Whether one `package.json#files` entry covers a built artifact path. */
 function publishListCovers(entry: string, file: string): boolean {
@@ -68,13 +65,13 @@ function publishListCovers(entry: string, file: string): boolean {
   return pattern.test(file)
 }
 
-/** The global registry slot a built chunk script assigns (its factory key). */
-function chunkSlot(file: string): string {
+/** The package-local chunk registration a built chunk script carries. */
+function chunkRegistration(file: string): { id: string, chunk: string } {
   const source = readFileSync(resolve(ROOT, file), 'utf8')
-  const match = /globalThis\.__dshChunks__\["([a-z0-9-]+)"\]/.exec(source)
+  const match = /load\(\{\s*id:\s*"([^"]+)",\s*chunk:\s*"([^"]+)"/.exec(source)
   if (match === null)
-    throw new Error(`${file} assigns no globalThis.__dshChunks__ slot — run \`pnpm build\` first`)
-  return match[1]!
+    throw new Error(`${file} registers no package-local chunk — run \`pnpm build\` first`)
+  return { id: match[1]!, chunk: match[2]! }
 }
 
 describe.skipIf(!libBuilt)('build artifact consistency', () => {
@@ -82,10 +79,12 @@ describe.skipIf(!libBuilt)('build artifact consistency', () => {
     expect(bundleId('lib/client.js')).toBe(pkg.name)
   })
 
-  it('the lazy chunk bundles exist and assign their global registry slots (served by /sidebar/bundle)', () => {
+  it('the package-local chunk bundles exist and register their chunk names', () => {
     for (const file of CHUNK_FILES) {
       expect(existsSync(resolve(ROOT, file)), file).toBe(true)
-      expect(chunkSlot(file), file).toBe(file.slice('lib/client-'.length, -'.js'.length))
+      const registration = chunkRegistration(file)
+      expect(registration.id, file).toBe(pkg.name)
+      expect(registration.chunk, file).toBe(file.slice('lib/'.length))
     }
   })
 
@@ -109,7 +108,7 @@ describe.skipIf(!libBuilt)('build artifact consistency', () => {
       ].map(match => match[2]!)
       expect([
         ...new Set(required),
-      ].filter(id => !CLIENT_REQUIRE_ALLOWED.has(id)), file).toEqual([])
+      ].filter(id => !CLIENT_REQUIRE_ALLOWED.has(id) && !/^\.\/client\.[\w.-]+\.js$/.test(id)), file).toEqual([])
     }
   })
 })

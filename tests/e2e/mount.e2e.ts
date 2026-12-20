@@ -21,7 +21,7 @@ import type { APIRequestContext } from '@playwright/test'
  *     seeded files through the Files window's tree (separate mode: each file
  *     opens its own new tab, the seeded home "Files" tab stays the explorer),
  *     while response waits armed before goto prove the lazily-fetched editor
- *     chunk (client-editor.js) and the mermaid chunk (client-mermaid.js,
+ *     chunk (client.editor.js) and the mermaid chunk (client.mermaid.js,
  *     rendered SVG diagram + zoom modal) loaded.
  *
  * Deterministic by construction: every wait is on a DOM/network marker, the
@@ -40,13 +40,13 @@ const WORKSPACE_PATH = process.env.DSH_E2E_WORKSPACE ?? join(tmpdir(), 'dsh-e2e-
 
 /**
  * A file seeded into the workspace, opened through the Files window's tree to
- *  exercise the file-open path (editor chunk = client-editor.js).
+ *  exercise the file-open path (editor chunk = client.editor.js).
  */
 const SEEDED_FILE = 'hello.txt'
 
 /**
  * A markdown file with a mermaid fence, opened through the Files window's
- *  tree to force the lazily-packed mermaid chunk (client-mermaid.js) to load
+ *  tree to force the lazily-packed mermaid chunk (client.mermaid.js) to load
  *  and render a sanitized SVG diagram.
  */
 const SEEDED_MD_FILE = 'diagram.md'
@@ -109,7 +109,7 @@ async function seedSession(): Promise<void> {
   mkdirSync(WORKSPACE_PATH, { recursive: true })
   writeFileSync(join(WORKSPACE_PATH, SEEDED_FILE), 'hello from the mount lane\n')
   // The mermaid-chunk probe file: a markdown doc whose preview must fetch
-  // client-mermaid.js and render the fence into an SVG diagram. The
+  // client.mermaid.js and render the fence into an SVG diagram. The
   // reference-style link's definition sits AFTER the fence: it only
   // resolves when the preview is one single markdown parse (the mermaid
   // path must not split the document into independent MarkdownText blocks).
@@ -246,12 +246,12 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
   // Load the shell. The app renders into #root; the plugin appends its own
   // [data-dsh-better-sidebar] host once its client half activates.
   //
-  // The editor chunk (client-editor.js) loads as soon as ANY files-window tab
+  // The editor chunk (client.editor.js) loads as soon as ANY files-window tab
   // renders — the seeded home tab mounts the moment the panel expands, long
   // before the tree click below — so the response wait must be armed BEFORE
   // goto, or it misses the fetch and times out.
   const editorChunk = page.waitForResponse(
-    response => response.url().includes('/sidebar/bundle/editor.js'),
+    response => response.url().includes('/plugins/dsh-better-sidebar/client.editor.js'),
     { timeout: 120_000 },
   )
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })
@@ -584,7 +584,7 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
   expect(retiredBody.ok, 'the retired sidechat.start route must not answer success').toBe(false)
   expect(retiredBody.error?.code, 'the retired route must be an unknown method').toBe('not-found')
 
-  // The editor chunk (client-editor.js) only loads when the plugin's files
+  // The editor chunk (client.editor.js) only loads when the plugin's files
   // window renders. The plugin took the built-in `files` kind over, so the
   // guide's Files entry IS the plugin's explorer: open it and click the seeded
   // file in its tree — the highest-risk surface (CodeMirror chunk + fs routes).
@@ -624,12 +624,12 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
   await page.waitForTimeout(1_500)
   await assertNoCrash()
 
-  // The mermaid chunk (client-mermaid.js) only loads when a previewed markdown
+  // The mermaid chunk (client.mermaid.js) only loads when a previewed markdown
   // file contains a mermaid fence. Open the seeded diagram file from the
   // explorer and require the full round-trip: chunk fetch + sanitized SVG
   // diagram in the preview.
   const mermaidChunk = page.waitForResponse(
-    response => response.url().includes('/sidebar/bundle/mermaid.js'),
+    response => response.url().includes('/plugins/dsh-better-sidebar/client.mermaid.js'),
     { timeout: 30_000 },
   )
   await pane.getByRole('tab', { name: /Files|文件/ }).first().click()
@@ -972,7 +972,7 @@ test('the bottom workbench opens the plugin terminal (#774) without shadowing th
   // (`bottomOnly`): it draws its own xterm against the host's session-scoped
   // terminal service. Two things must hold at once in a real browser —
   //  - the tab opens, mounts a real emulator and the chunk is fetched from
-  //    /sidebar/bundle/terminal.js, with no console error or pageerror, and
+  //    /plugins/dsh-better-sidebar/client.terminal.js, with no console error or pageerror, and
   //  - DSH's own right-Sidebar `terminal` capsule is STILL exactly one: the
   //    plugin must not be shadowing the host again (AGENTS §2).
   const pageErrors: string[] = []
@@ -984,7 +984,7 @@ test('the bottom workbench opens the plugin terminal (#774) without shadowing th
   })
 
   const terminalChunk = page.waitForResponse(
-    response => response.url().includes('/sidebar/bundle/terminal.js'),
+    response => response.url().includes('/plugins/dsh-better-sidebar/client.terminal.js'),
     { timeout: 120_000 },
   )
   await page.goto(PAGE_URL, { waitUntil: 'domcontentloaded' })

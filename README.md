@@ -343,7 +343,7 @@ make check        # aggregate quality gate (matches CI)
 make mount        # real-host mount smoke: build + pack → pnpm test:mount
 ```
 
-**Architecture**: single npm package split into domain-organized halves — `src/shared/`, `src/host/`, and `src/client/<domain>/`, with domain-mirrored `tests/`. Heavy chunks (`client-editor`, `client-mermaid`, `client-terminal`, `client-locale`) load on demand; repository rules live in [`AGENTS.md`](./AGENTS.md) and [`docs/development.md`](./docs/development.md).
+**Architecture**: single npm package split into domain-organized halves — `src/shared/`, `src/host/`, and `src/client/<domain>/`, with domain-mirrored `tests/`. Heavy package-local chunks (`client.editor`, `client.mermaid`, `client.terminal`, `client.locale`) load on demand through DSH's module system, sharing `client.locales`; repository rules live in [`AGENTS.md`](./AGENTS.md) and [`docs/development.md`](./docs/development.md).
 
 Windows / Linux / macOS supported; zero native dependencies — requires Node ≥ 20 + pnpm ≥ 10.
 

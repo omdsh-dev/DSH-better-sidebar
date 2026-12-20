@@ -986,8 +986,6 @@ export interface SidebarContextShape {
   credentials?: SidebarCredentialProvider
   /** The client locale service face. */
   locale: SidebarLocaleService
-  /** The client module system (rc.8+ chunk-loader externals). */
-  modules: { import: (specifier: string) => Promise<unknown> }
   /** The host background-job registry (optional; routes degrade to 503). */
   jobs: SidebarClientJobsService
   /** The host live-agent registry (optional; side chat thread agents). */
