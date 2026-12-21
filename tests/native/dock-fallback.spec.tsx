@@ -481,18 +481,17 @@ describe('dock fallback（空白会话入口）', () => {
   it('does not create the realign interval in a non-blank session', async () => {
     phaseIs(false)
     const anchor = appendAnchor(500)
+    const rectRead = vi.spyOn(anchor, 'getBoundingClientRect')
     const hit = stubHitTest(() => [])
     const { unmount } = renderDockFallback()
     try {
       await settle()
       expect(vi.mocked(sessionPhase), '相位必须已经读过一次').toHaveBeenCalled()
       expect(document.querySelector('[data-dsh-dock-fallback]')).toBeNull()
-      // 组件返回 null，但页面里仍有一条 500ms 表（DockFallback 自己也订阅的
-      // 右侧面板展开态共享 poller）。判别点不是「表的总数」而是「有没有人测量」：
-      // 让位走查是这条表唯一会读布局的动作。
-      const atMount = hit.hits()
+      expect(Array.from(intervals.values()).some(entry => entry.ms === 500)).toBe(false)
       act(() => { runIntervals(500) })
-      expect(hit.hits(), '非 blank 会话里重对齐表不该存在，更不该测量').toBe(atMount)
+      expect(rectRead).not.toHaveBeenCalled()
+      expect(hit.hits()).toBe(0)
     }
     finally {
       unmount()
@@ -686,6 +685,8 @@ describe('dock fallback（空白会话入口）', () => {
     try {
       await settle()
       expect(document.querySelector('[data-dsh-dock-fallback]'), '会话头入口在场时让位').toBeNull()
+      const hasPoller = () => Array.from(intervals.values()).some(entry => entry.ms === 500)
+      expect(hasPoller()).toBe(false)
       header.remove()
       act(() => { window.dispatchEvent(new Event('resize')) })
       await settle()
@@ -693,6 +694,11 @@ describe('dock fallback（空白会话入口）', () => {
         document.querySelector('[data-dsh-dock-fallback]'),
         '会话头入口走了，下一次 resize 就得把备用入口补上',
       ).not.toBeNull()
+      expect(hasPoller()).toBe(true)
+      document.body.append(header)
+      act(() => { runIntervals(500) })
+      expect(document.querySelector('[data-dsh-dock-fallback]')).toBeNull()
+      expect(hasPoller()).toBe(false)
     }
     finally {
       unmount()
