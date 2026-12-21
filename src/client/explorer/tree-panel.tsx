@@ -440,7 +440,7 @@ export function TreePanel(props: {
 
   return (
     <div className={clsx(css.editorTreePanel, full === true && css.editorTreePanelFull)} data-sidebar-surface="files">
-      <div className={css.editorTreeSearch} data-better-sidebar-tree-search>
+      <div className={css.editorTreeSearch}>
         <TextInput
           className={css.editorSearchInput}
           aria-label={t('editorSearchPlaceholder')}

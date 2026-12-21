@@ -2,7 +2,9 @@ import type { Context } from '../shared/context-types.ts'
 import type { DesktopModuleSystem, DsBotHostContext, DsBotLocaleLike } from './adapter.ts'
 import type { DesktopTabKind } from './native-tabs.ts'
 import { createElement } from 'react'
-import { registerBuiltins } from '../client/builtins/index.ts'
+import { cluesTab } from '../client/builtins/clues.tsx'
+import { builtinTabs } from '../client/builtins/tabs.tsx'
+import { builtinViewers } from '../client/builtins/viewers.tsx'
 import { setClueNoticeSink } from '../client/clues/insert.ts'
 import { feishuClientLabels } from '../client/clues/locale-copy.ts'
 import { notifyClue } from '../client/clues/notify.ts'
@@ -22,6 +24,14 @@ import { IconChevronLeftOutlineRegular } from './icons.generated.tsx'
 import { dsBotTabId, NATIVE_TAB_KIND_BY_TYPE } from './native-tabs.ts'
 
 const LAZY_LOCALES = new Set(['ja', 'de', 'es', 'fr', 'pt', 'ru'])
+
+/**
+ * DS Bot owns Side Chat and the terminal natively in its own right panel.
+ * Registering the plugin's DSH-Web-only descriptors would list duplicate,
+ * conflicting pages in the Side card settings inventory, so the desktop
+ * backend leaves them out entirely.
+ */
+const DS_BOT_OWNED_TABS = new Set(['sidechat', 'terminal-bottom'])
 
 export interface DesktopBackend {
   ctx: Context
@@ -231,7 +241,22 @@ meta: { treeOpen: false },
   // Registry, badge boundary, clue surfaces and IME guard; each effect owns
   // its own disposer just like the DSH Web client activation.
   push(service.agentCardBadges.dispose)
-  push(registerBuiltins(ctx, service, service.agentCardBadges.Badges))
+  {
+    const builtinDisposers: Array<() => void> = []
+    for (const tab of [
+...builtinTabs(ctx, service.agentCardBadges.Badges),
+cluesTab,
+]) {
+      if (DS_BOT_OWNED_TABS.has(tab.id))
+        continue
+      builtinDisposers.push(service.registerTab(tab))
+    }
+    for (const viewer of builtinViewers())
+      builtinDisposers.push(service.registerFileViewer(viewer))
+    push(() => {
+      for (const dispose of builtinDisposers.splice(0).reverse()) safeDispose(dispose)
+    })
+  }
   push(service.registerTabAction({
     id: 'dsh-better-sidebar:desktop-files-home',
     label: '',

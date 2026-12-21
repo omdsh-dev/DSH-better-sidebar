@@ -51,7 +51,6 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>((props,
       {...nativeProps}
       ref={ref}
       type="button"
-      data-control="icon-button"
       data-size={size}
       className={clsx(
         css.iconButton,
@@ -102,7 +101,6 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(({
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      data-control="button"
       data-variant={variant}
       data-size={size}
       className={clsx(

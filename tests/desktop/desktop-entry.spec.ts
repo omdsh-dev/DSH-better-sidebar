@@ -537,7 +537,7 @@ setRightPanelTab: vi.fn(),
     // native tab strip is the only tab chrome (no nested workbench strip).
     expect(files.container.querySelector('[role="tablist"]')).toBeNull()
     expect(files.container.querySelector('button[aria-label="新建标签页"]')).toBeNull()
-    expect(files.container.querySelector('[data-better-sidebar-tree-search]')).not.toBeNull()
+    expect(files.container.querySelector('input[type="search"]')).not.toBeNull()
     await vi.waitFor(() => {
       expect(actions.setRightPanelTab).toHaveBeenCalledWith('plugin:better-sidebar-files')
     })
@@ -554,17 +554,17 @@ setRightPanelTab: vi.fn(),
       (readme as HTMLElement).click()
     })
     await vi.waitFor(() => {
-      const pathInput = files.container.querySelector('[data-better-sidebar-editor-header] input') as HTMLInputElement | null
+      const pathInput = files.container.querySelector('[data-sidebar-surface="editor"] > div:first-child input') as HTMLInputElement | null
       expect(pathInput?.value).toContain('README.md')
-      expect(files.container.querySelector('[data-better-sidebar-editor-header] button[aria-label="返回文件树"]')).not.toBeNull()
+      expect(files.container.querySelector('button[aria-label="返回文件树"]')).not.toBeNull()
     })
-    const back = files.container.querySelector('[data-better-sidebar-editor-header] button[aria-label="返回文件树"]')
+    const back = files.container.querySelector('button[aria-label="返回文件树"]')
     act(() => {
       (back as HTMLButtonElement).click()
     })
     await vi.waitFor(() => {
-      expect(files.container.querySelector('[data-better-sidebar-tree-search]')).not.toBeNull()
-      expect(files.container.querySelector('[data-better-sidebar-editor-header]')).toBeNull()
+      expect(files.container.querySelector('input[type="search"]')).not.toBeNull()
+      expect(files.container.querySelector('[data-sidebar-surface="editor"]')).toBeNull()
     })
   })
 
@@ -638,6 +638,29 @@ setRightPanelTab: vi.fn(),
       expect(settings.container.querySelector('[data-better-sidebar-desktop="settings"]')).not.toBeNull()
     })
     expect(harness.requests.some(request => request.method === 'settings.get')).toBe(true)
+
+    // DS Bot owns Side Chat and the terminal natively; the plugin must not
+    // list its DSH-Web-only sidechat/terminal pages in the Side card inventory.
+    const tabsTab = [
+      ...settings.container.querySelectorAll('[role="tab"]'),
+    ].find(tab => tab.textContent?.includes('标签页') === true) as HTMLButtonElement | undefined
+    expect(tabsTab).toBeDefined()
+    act(() => {
+      tabsTab?.click()
+    })
+    await vi.waitFor(() => {
+      const rows = [
+...settings.container.querySelectorAll('[data-settings-row^="tab:"]'),
+]
+      expect(rows).toHaveLength(4)
+      const copy = rows.map(row => row.textContent ?? '').join(' ')
+      expect(copy).toContain('文件')
+      expect(copy).toContain('Git')
+      expect(copy).toContain('线索收集')
+      expect(copy).toContain('任务管理')
+      expect(copy).not.toContain('侧边对话')
+      expect(copy).not.toContain('终端')
+    })
 
     act(() => {
       harness.locale.setActive('en')
