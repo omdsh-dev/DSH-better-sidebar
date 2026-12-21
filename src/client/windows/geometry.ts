@@ -249,6 +249,7 @@ export function resizeWindowBox(
   preset: WindowSizePreset,
   viewport: ViewportSize,
   min: WindowSize = { width: WINDOW_MIN_WIDTH, height: WINDOW_MIN_HEIGHT },
+  topFloor = WINDOW_VIEWPORT_MARGIN,
 ): WindowBox {
   const size = resolveWindowSize(preset, viewport, min)
   const centreX = box.left + box.width / 2
@@ -257,5 +258,6 @@ export function resizeWindowBox(
     { left: centreX - size.width / 2, top: centreY - size.height / 2, ...size },
     viewport,
     min,
+    topFloor,
   )
 }

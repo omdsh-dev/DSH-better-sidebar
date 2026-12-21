@@ -390,6 +390,63 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
   const floatingGuideSettings = page.locator('[data-floating-window]').filter({
     has: page.locator('[data-sidebar-settings]'),
   })
+  // Windows desktop shell: the caption row is reserved in the page (no
+  // Window Controls Overlay). A maximized floating window must keep its whole
+  // title bar — including restore and close — below the reserved strip.
+  await page.evaluate(() => {
+    const root = document.documentElement
+    root.setAttribute('data-windows-titlebar', '')
+    root.style.setProperty('--dsh-windows-titlebar-height', '40px')
+  })
+  try {
+    expect(await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--dsh-frame-top-clearance').trim(),
+    )).toBe('40px')
+    const boxOf = (): Promise<{ left: number, top: number, width: number, height: number }> =>
+      floatingGuideSettings.evaluate((el) => {
+        const rect = el.getBoundingClientRect()
+        return {
+          left: Math.round(rect.left),
+          top: Math.round(rect.top),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        }
+      })
+    const restoreBox = await boxOf()
+    const maximize = floatingGuideSettings.locator('[data-window-maximize]')
+    await expect(maximize).toHaveAttribute('data-window-maximize', 'maximize')
+    await maximize.click()
+    await expect(maximize).toHaveAttribute('data-window-maximize', 'restore')
+    await expect(floatingGuideSettings.locator('[data-window-handle]')).toBeVisible()
+    const maximized = await floatingGuideSettings.evaluate((el) => {
+      const handle = el.querySelector('[data-window-handle]') as HTMLElement
+      const restore = el.querySelector('[data-window-maximize]') as HTMLElement
+      const titleActions = el.querySelector('[data-window-maximize]')?.parentElement
+      const close = titleActions?.querySelector<HTMLElement>('button[aria-label="Close"]') ?? null
+      const bar = handle.getBoundingClientRect()
+      return {
+        titlebarTop: Math.round(bar.top),
+        titlebarBottom: Math.round(bar.bottom),
+        restoreHeight: restore.getBoundingClientRect().height,
+        closeHeight: close?.getBoundingClientRect().height ?? 0,
+      }
+    })
+    expect(maximized.titlebarTop).toBeGreaterThanOrEqual(40)
+    expect(maximized.titlebarBottom).toBeLessThanOrEqual(900)
+    expect(maximized.restoreHeight).toBeGreaterThan(0)
+    expect(maximized.closeHeight).toBeGreaterThan(0)
+    await maximize.click()
+    await expect(maximize).toHaveAttribute('data-window-maximize', 'maximize')
+    await expect(floatingGuideSettings).toHaveAttribute('data-window-maximized', 'false')
+    await expect.poll(boxOf).toEqual(restoreBox)
+  }
+  finally {
+    await page.evaluate(() => {
+      const root = document.documentElement
+      root.removeAttribute('data-windows-titlebar')
+      root.style.removeProperty('--dsh-windows-titlebar-height')
+    })
+  }
   await floatingGuideSettings.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(startPage).toBeVisible()
 

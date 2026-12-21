@@ -73,6 +73,9 @@ beforeEach(() => {
 
 afterEach(() => {
   setViewportInsetSourceForTests(undefined)
+  document.documentElement.removeAttribute('data-fullscreen')
+  document.documentElement.style.removeProperty('--dsh-frame-top-clearance')
+  window.dispatchEvent(new Event('resize'))
   vi.unstubAllGlobals()
   for (const el of document.querySelectorAll('body > div')) el.remove()
 })
@@ -727,6 +730,31 @@ describe('floatingWindow keeps its title bar out of the native control band', ()
     const { unmount } = renderWindow()
     dragToTopLeft()
     expect(box().top).toBe(8)
+    unmount()
+  })
+
+  it('keeps the maximized title bar and its restore/close controls below the host chrome strip', () => {
+    const root = document.documentElement
+    root.style.setProperty('--dsh-frame-top-clearance', '40px')
+    window.dispatchEvent(new Event('resize'))
+    const { unmount } = renderWindow()
+    const before = box()
+    const maximize = frame().querySelector('[data-window-maximize]') as HTMLButtonElement
+    act(() => { maximize.click() })
+    expect(frame().getAttribute('data-window-maximized')).toBe('true')
+    expect(box()).toEqual({
+      left: 0,
+      top: 48,
+      width: 1_000,
+      height: 752,
+    })
+    const restore = frame().querySelector('[data-window-maximize]') as HTMLButtonElement
+    expect(restore.getAttribute('data-window-maximize')).toBe('restore')
+    expect(restore.getAttribute('aria-label')).toBe('还原')
+    expect(frame().querySelector('button[aria-label="关闭"]')).not.toBeNull()
+    act(() => { restore.click() })
+    expect(frame().getAttribute('data-window-maximized')).toBe('false')
+    expect(box()).toEqual(before)
     unmount()
   })
 })
