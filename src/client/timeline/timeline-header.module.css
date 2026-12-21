@@ -27,47 +27,68 @@
   justify-content: space-between;
   gap: 8px;
   height: 36px;
-  padding: 0 8px 0 10px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-base);
 }
 
 .headerTabs {
   height: 100%;
+  min-width: 0;
   border-bottom: none;
   padding: 0;
-  gap: 14px;
+  gap: 0;
+  align-items: flex-start;
 }
 
+/* Match the official conversation view tabs: plain text, no hover chrome,
+   a 13px/16px label with a 2px accent bar sitting over the header rule. */
 .headerTabs [role='tab'] {
   position: relative;
-  height: 100%;
-  min-height: 0;
-  padding: 0 2px;
+  box-sizing: border-box;
+  min-height: 35px;
+  margin: 0;
+  padding: 10px 10px 9px;
+  border: none;
   border-radius: 0;
   background: transparent;
-  font: var(--dsw-font-xxs-12);
-  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
 }
 
-.headerTabs [role='tab']:hover {
+.headerTabs [role='tab']::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: -1px;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
   background: transparent;
-  color: var(--dsw-alias-label-primary);
+}
+
+/* The shared button base styles hover with a four-class selector. Keep the
+   official tabs inert under the pointer with a matching explicit override. */
+.headerTabs [role='tab']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .headerTabs [role='tab'][aria-selected='true'] {
   background: transparent;
-  color: var(--dsw-alias-label-primary);
-  font-weight: 600;
+  color: var(--dsw-alias-state-business-primary);
+  font-weight: 500;
+}
+
+.headerTabs [role='tab'][aria-selected='true']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: transparent;
+  color: var(--dsw-alias-state-business-primary);
 }
 
 .headerTabs [role='tab'][aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
   background: var(--dsw-alias-state-business-primary);
 }
 

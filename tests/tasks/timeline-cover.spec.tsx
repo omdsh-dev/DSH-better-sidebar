@@ -327,6 +327,7 @@ describe('timelinePanel UI', () => {
     const marker = container.querySelector('.dsh-timeline')
     expect(marker?.getAttribute('data-timeline-dock-open')).toBe('true')
     expect(container.querySelector('[data-timeline-v7="unified-ui-kit"]')).not.toBeNull()
+    expect(container.querySelector('[role="tablist"]')?.getAttribute('data-variant')).toBe('underline')
     expect(container.textContent).toContain('Ship Timeline UI')
     // Remaining estimate is visible even when agent is not currently running
     expect(container.textContent).toContain('Remaining:')

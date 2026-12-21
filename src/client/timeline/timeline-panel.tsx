@@ -476,7 +476,7 @@ export function TimelinePanel({
 
       <header className={css.header}>
         <Tabs
-          variant="plain"
+          variant="underline"
           ariaLabel={t('timelineTitle')}
           value={sessionState.section}
           className={css.headerTabs}
