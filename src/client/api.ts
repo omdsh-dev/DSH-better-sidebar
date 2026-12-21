@@ -721,7 +721,18 @@ function fileUrl(scope: SessionScope, path: string, download: boolean): string {
  * client-side platform signal is needed.
  */
 export function htmlUrl(scope: SessionScope, path: string): string {
-  return hostRouteUrl(encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))).href
+  const route = encodeHtmlUrl(scope.sessionId, resolveSidebarPath(scope.cwd, path))
+  // DSH Desktop only attaches its renderer capability header to frames whose
+  // origin is the app origin; the sandboxed preview iframe is deliberately an
+  // opaque origin, so in the desktop shell the host injects a loopback-only
+  // preview base with a per-process path token. Keep relative assets under the
+  // same token path; fall back to the host route in browser deployments.
+  const base = (globalThis as { __DSH_BETTER_SIDEBAR_HTML_BASE__?: unknown }).__DSH_BETTER_SIDEBAR_HTML_BASE__
+  if (typeof base === 'string' && base !== '') {
+    const prefix = base.endsWith('/') ? base : `${base}/`
+    return new URL(route.replace(/^\/+/u, ''), prefix).href
+  }
+  return hostRouteUrl(route).href
 }
 
 /** One session-phase read: whether the session is still blank (no messages). */

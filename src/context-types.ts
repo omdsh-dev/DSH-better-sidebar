@@ -863,6 +863,14 @@ export interface SidebarContextShape {
    */
   betterSidebar: BetterSidebarService
   /**
+   * Host index bootstrap rows (DSH host-webserver): the plugin contributes a
+   * `global` row carrying the isolated HTML preview base so sandboxed preview
+   * iframes can load content without the renderer capability header. The
+   * structural row face mirrors the host's `IndexInjection` subset this
+   * plugin emits; no host package type is imported into the client graph.
+   */
+  on(event: 'webserver/index-inject', listener: (table: Array<{ kind: 'global'; name: string; value: unknown }>) => void): () => void
+  /**
    * String-keyed session feed subscribe (the vendored cordis `on` is keyed
    * to its typed Events map; the harness session feed is a plain string
    * event). The listener receives every appended session event with the

@@ -137,6 +137,23 @@ describe('the real call sites resolve through the page prefix', () => {
     })
   })
 
+  it('routes HTML previews through the injected isolated loopback base', async () => {
+    vi.stubGlobal('__DSH_BETTER_SIDEBAR_HTML_BASE__', 'http://127.0.0.1:43199/preview-token/')
+    await withPageBase(PROXY, () => {
+      const pageUrl = htmlUrl(scope, '/ws/index.html')
+      expect(pageUrl).toBe('http://127.0.0.1:43199/preview-token/sidebar/html/s1/ws/index.html')
+      // Relative assets stay inside the token path, not the page's proxy prefix.
+      expect(new URL('./style.css', pageUrl).href)
+        .toBe('http://127.0.0.1:43199/preview-token/sidebar/html/s1/ws/style.css')
+    })
+  })
+
+  it('tolerates an injected preview base without a trailing slash', () => {
+    vi.stubGlobal('__DSH_BETTER_SIDEBAR_HTML_BASE__', 'http://127.0.0.1:43199/preview-token')
+    expect(htmlUrl(scope, '/ws/index.html'))
+      .toBe('http://127.0.0.1:43199/preview-token/sidebar/html/s1/ws/index.html')
+  })
+
   it('posts the JSON API under the prefix', async () => {
     const urls: string[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

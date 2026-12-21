@@ -12,14 +12,15 @@
  * All operations are conversation-scoped: requests carry a sessionId and the
  * session's authoritative cwd comes from the session store.
  */
+import { randomBytes } from 'node:crypto'
 import { open, readFile, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, sep } from 'node:path'
 import type { Stats } from 'node:fs'
-import type { IncomingMessage } from 'node:http'
+import { createServer, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer } from 'ws'
 import { parse as parseYaml } from 'yaml'
-import type { Context, SidebarHttpRequest, SidebarSessionEvent, SidebarSettingsService } from './context-types.ts'
+import type { Context, SidebarHttpRequest, SidebarHttpResponse, SidebarSessionEvent, SidebarSettingsService } from './context-types.ts'
 import {
   Config,
   resolveSidebarConfig,
@@ -1320,6 +1321,50 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // gateway fence derives its list from. Read per request from the live
   // service value; a replaced list takes effect without a plugin restart.
   const fence = (req: SidebarHttpRequest): boolean => isTrustedApiRequest(req, ctx.webRuntime.trustedHosts)
+  // Sandboxed HTML previews cannot reuse the DSH renderer capability: Electron
+  // only attaches it to frames whose origin is the app origin, while the
+  // preview iframe is intentionally opaque. Serve the preview and its relative
+  // assets from a loopback-only side server with an unguessable path token
+  // instead. Relative assets keep resolving under the same token path; the CSP
+  // `sandbox` header still isolates the document. The token is injected into
+  // the page so the client can build preview URLs against this side server.
+  const htmlPreviewToken = randomBytes(24).toString('base64url')
+  let htmlPreviewBase = ''
+  const htmlPreviewServer = createServer((req, res) => {
+    if (req.method !== 'GET') {
+      res.writeHead(405)
+      res.end()
+      return
+    }
+    const url = new URL(req.url ?? '/', 'http://dsh.internal')
+    const prefix = `/${htmlPreviewToken}/sidebar/html/`
+    if (!url.pathname.startsWith(prefix)) {
+      res.writeHead(404)
+      res.end('not found')
+      return
+    }
+    void serveHtmlPreview(res, url.pathname.slice(htmlPreviewToken.length + 1))
+  })
+  ctx.effect(() => {
+    htmlPreviewServer.listen(0, '127.0.0.1', () => {
+      const address = htmlPreviewServer.address()
+      if (address !== null && typeof address === 'object') {
+        htmlPreviewBase = `http://127.0.0.1:${address.port}/${htmlPreviewToken}/`
+      }
+    })
+    // The preview server is auxiliary: it must not keep the process alive on
+    // its own, and the plugin teardown still closes it explicitly.
+    htmlPreviewServer.unref()
+    return () => {
+      htmlPreviewServer.close()
+      htmlPreviewServer.closeAllConnections()
+    }
+  }, 'dsh-better-sidebar: isolated HTML preview server')
+  ctx.effect(() => ctx.on('webserver/index-inject', (table) => {
+    if (htmlPreviewBase !== '') {
+      table.push({ kind: 'global', name: '__DSH_BETTER_SIDEBAR_HTML_BASE__', value: htmlPreviewBase })
+    }
+  }), 'dsh-better-sidebar: HTML preview base injection')
   // The model-facing open-request registry: queues `sidebar_open` requests
   // per session and pushes them to connected sidebar views over the
   // `/sidebar/ws/agent-opens` socket.
@@ -1678,6 +1723,43 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // boundary, this header is defense-in-depth so even a top-level load of
   // the URL (e.g. a popup opened by a previewed page) stays in an opaque
   // origin with no same-origin access to the GUI.
+  async function serveHtmlPreview(res: SidebarHttpResponse, pathname: string): Promise<void> {
+    try {
+      const decoded = decodeHtmlUrl(pathname)
+      if (!decoded.ok) {
+        writeError(res, new SidebarError('bad-request', decoded.message, decoded.status))
+        return
+      }
+      const { sessionId, path } = decoded.ref
+      // The session's authoritative cwd (client cwd cannot ride in the URL
+      // — the path encoding has no query; a detached first request falls
+      // back to the process cwd and is normally refused by the workspace
+      // real-path guard, with the same semantics as the media route's
+      // fallback.
+      const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
+      const absolute = await ensureWorkspacePath(cwd, path)
+      const info = await statFileForRoute(absolute)
+      if (!info.isFile()) {
+        throw new SidebarError('fs-error', 'not a file', 400)
+      }
+      const type = mediaTypeForPath(absolute)
+      // Streamed for the same reason as the media route: the previewed page
+      // and every relative asset it pulls through here are unbounded now.
+      await streamFileToResponse(absolute, info.size, res, {
+        'content-type': type === 'text/html' ? 'text/html; charset=utf-8' : type,
+        'cache-control': 'no-cache',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+        // The sandbox directive (no allow-same-origin → opaque origin) is
+        // the previewer's security boundary even for top-level loads;
+        // object-src 'none' blocks plugin embeds.
+        'content-security-policy': "sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'",
+      })
+    } catch (error) {
+      writeError(res, error)
+    }
+  }
+
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: '/sidebar/html',
@@ -1692,41 +1774,8 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
         res.end()
         return
       }
-      try {
-        const url = new URL(req.url ?? '/', 'http://dsh.internal')
-        const decoded = decodeHtmlUrl(url.pathname)
-        if (!decoded.ok) {
-          writeError(res, new SidebarError('bad-request', decoded.message, decoded.status))
-          return
-        }
-        const { sessionId, path } = decoded.ref
-        // The session's authoritative cwd (client cwd cannot ride in the URL
-        // — the path encoding has no query; a detached first request falls
-        // back to the process cwd and is normally refused by the workspace
-        // real-path guard, with the same semantics as the media route's
-        // fallback.
-        const cwd = await activeWorktreeRootOf(ctx, sessionId, await sessionCwdOf(ctx, sessionId))
-        const absolute = await ensureWorkspacePath(cwd, path)
-        const info = await statFileForRoute(absolute)
-        if (!info.isFile()) {
-          throw new SidebarError('fs-error', 'not a file', 400)
-        }
-        const type = mediaTypeForPath(absolute)
-        // Streamed for the same reason as the media route: the previewed page
-        // and every relative asset it pulls through here are unbounded now.
-        await streamFileToResponse(absolute, info.size, res, {
-          'content-type': type === 'text/html' ? 'text/html; charset=utf-8' : type,
-          'cache-control': 'no-cache',
-          'x-content-type-options': 'nosniff',
-          'referrer-policy': 'no-referrer',
-          // The sandbox directive (no allow-same-origin → opaque origin) is
-          // the previewer's security boundary even for top-level loads;
-          // object-src 'none' blocks plugin embeds.
-          'content-security-policy': "sandbox allow-scripts allow-popups allow-downloads allow-modals; object-src 'none'",
-        })
-      } catch (error) {
-        writeError(res, error)
-      }
+      const url = new URL(req.url ?? '/', 'http://dsh.internal')
+      await serveHtmlPreview(res, url.pathname)
     },
   }), 'dsh-better-sidebar: /sidebar/html preview route')
 
