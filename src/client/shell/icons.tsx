@@ -140,3 +140,73 @@ export function IconFitWindowOutline16({ size = 16, className }: IconProps) {
     </svg>
   )
 }
+
+/**
+ * The measurement mark itself: one segment, a perpendicular boundary rule near
+ * each end, and a dot on each end. Both distance icons render THIS drawing —
+ * the single-axis one only rotates it — so the pair never drifts apart.
+ */
+const MeasureSegmentGlyph = (
+  <>
+    <path d="M4.2 11.8 11.8 4.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="m3 7.6 5.4 5.4M7.6 3l5.4 5.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="4.2" cy="11.8" r="1.2" fill="currentColor" />
+    <circle cx="11.8" cy="4.2" r="1.2" fill="currentColor" />
+  </>
+)
+
+/**
+ * Single-axis distance glyph: the same drawing as the two-axis icon, rotated
+ * 45° around the canvas center so the segment stands upright.
+ */
+export function IconMeasureAxisOutline16({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g transform="rotate(-45 8 8)">{MeasureSegmentGlyph}</g>
+    </svg>
+  )
+}
+
+/** Two-axis distance glyph: a diagonal segment between two end ticks. */
+export function IconMeasureLineOutline16({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      {MeasureSegmentGlyph}
+    </svg>
+  )
+}
+
+/** Delete-one-measurement glyph: an eraser on a baseline. */
+export function IconEraseOutline16({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2.8" y="5.4" width="10.4" height="5.2" rx="1.4" transform="rotate(-45 8 8)" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M6.2 6.2 9.8 9.8" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M2.5 14.2h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+/**
+ * Pan glyph: an open hand (the primitives set has no hand). The 24-unit
+ * viewBox keeps the finger outlines readable at the 14px toolbar size.
+ */
+export function IconHandOutline16({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M18 11V6a2 2 0 0 0-4 0v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M14 10V4a2 2 0 0 0-4 0v2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M10 10.5V6a2 2 0 0 0-4 0v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m7 15-1.76-1.76a2 2 0 0 0-2.83 2.82l3.6 3.6A8 8 0 0 0 11.6 22h1.4a8 8 0 0 0 8-8V7a2 2 0 0 0-4 0v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Select / move measurement glyph: a crisp pointer arrow. */
+export function IconSelectOutline16({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3.2 2.2 12.6 8l-4.2 1-1.7 4.2-3.5-11Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" />
+    </svg>
+  )
+}

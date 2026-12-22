@@ -1,37 +1,122 @@
 /* Built-in raster image viewer: a continuous-zoom stage with nearest-neighbour
-   pixel rendering and a pixel grid. The bitmap keeps its natural size and the
-   whole view is one translate+scale transform, so 100% is exactly one image
-   pixel per CSS pixel; `image-rendering` is switched to nearest-neighbour
-   inline from 100% up, keeping every magnified pixel a whole device-pixel block. */
+   pixel rendering, pixel grid (>1000%), and optional pixel-accurate distance
+   tools. The bitmap keeps its natural size and shares ONE translate+scale
+   container with the measurement SVG geometry, so 100% is exactly one image
+   pixel per CSS pixel and measured lines can never drift off pixel borders. */
 .imageViewer {
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  container-type: inline-size;
   background: var(--dsw-alias-bg-base);
 }
 
 /* Mirrors the host's floating quote-text pill: capsule, floating-button fill
-   and xs-13 label type. The controls float at the bottom left / right so the
-   image keeps the host preview's clean surface without separate chrome. */
+   and xs-13 label type. Default mode centers the single zoom capsule; when
+   measurement tools are enabled, wide stages (>= 580px) align info / zoom /
+   tools across one three-column row, and narrow stages stack the info pill
+   above the zoom + tools row down to the 320px floor. */
 .imageToolbar {
   position: absolute;
   left: 16px;
   right: 16px;
   bottom: 16px;
   z-index: 2;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
+}
+
+.imageToolbarInfo {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.imageToolbarZoom {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.imageToolbarTools {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* Fixed two-slot readout matching the zoom capsule's exact height, typography,
+   and primary ink: image dimensions on the left, a permanent hairline divider,
+   and a fixed-min-width coordinate slot that displays an em dash when the
+   pointer leaves the bitmap so the capsule never jumps width. */
+.imageInfoPill {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: max-content;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  corner-shape: round;
+  overflow: hidden;
+  background: var(--dsw-alias-button-floating-fill);
+  box-shadow: var(--dsw-shadow-lv2);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xs-13);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.imageInfoPart {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 5px 0;
+}
+
+.imageInfoPill[data-disabled='true'] .imageInfoPart {
+  opacity: 0.45;
+}
+
+.imageInfoCoord {
+  display: inline-flex;
+  align-items: center;
+}
+
+.imageInfoCoordAxis {
+  display: inline-grid;
+  place-items: center;
+}
+
+.imageInfoCoordAxis::before {
+  content: attr(data-sizer);
+  grid-area: 1 / 1;
+  visibility: hidden;
+  user-select: none;
+}
+
+.imageInfoCoordValue {
+  grid-area: 1 / 1;
+}
+
+.imageInfoDivider {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 15px;
+  border-radius: 1px;
+  background: var(--dsw-alias-label-primary);
+  opacity: 0.26;
 }
 
 .imageToolGroup {
   display: inline-flex;
-  align-items: center;
-  min-width: 0;
+  align-items: stretch;
+  min-width: max-content;
   overflow: hidden;
   border: 0;
   border-radius: 999px;
@@ -42,6 +127,17 @@
   pointer-events: auto;
 }
 
+.imageToolDivider {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
+}
+
+:global(body[data-ds-dark-theme]) .imageToolDivider {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+}
+
 .imageToolButton {
   box-sizing: border-box;
   appearance: none;
@@ -50,7 +146,7 @@
   justify-content: center;
   gap: 4px;
   min-height: 28px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -66,8 +162,13 @@
   }
 }
 
+.imageToolButton[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary) 16%, transparent);
+  color: var(--dsw-alias-state-business-primary);
+}
+
 .imageToolButton:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -83,10 +184,88 @@
   font-variant-numeric: tabular-nums;
 }
 
+.imageZoomMenu {
+  min-width: 112px;
+}
+
+/* Mid-narrow stage (measured via ResizeObserver): once the centered zoom pill
+   reaches the exact 10px gap beside tools (or info), pin it there so it stays
+   stationary while the opposite edge continues narrowing until both gaps reach 10px. */
+.imageToolbar[data-layout='pinned-right'] {
+  grid-template-columns: 1fr auto auto;
+}
+
+.imageToolbar[data-layout='pinned-right'] .imageToolbarZoom {
+  justify-self: end;
+}
+
+.imageToolbar[data-layout='pinned-left'] {
+  grid-template-columns: auto auto 1fr;
+}
+
+.imageToolbar[data-layout='pinned-left'] .imageToolbarZoom {
+  justify-self: start;
+}
+
+/* Narrow stage: once both left and right gaps hit 10px, lift the zoom capsule
+   onto the upper row aligned right, keeping info bottom-left and tools bottom-right. */
+.imageToolbar[data-layout='stacked'] {
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  row-gap: 6px;
+}
+
+.imageToolbar[data-layout='stacked'] .imageToolbarZoom {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.imageToolbar[data-layout='stacked'] .imageToolbarInfo {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.imageToolbar[data-layout='stacked'] .imageToolbarTools {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+}
+
+@container (max-width: 399px) {
+  .imageToolbar[data-measure-tools='true'] {
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    gap: 6px;
+  }
+
+  .imageToolbar[data-measure-tools='true'] .imageInfoPill {
+    gap: 6px;
+    padding: 0 8px;
+    font: var(--dsw-font-xxxs-11);
+  }
+
+  .imageToolbar[data-measure-tools='true'] .imageToolButton {
+    padding: 5px 6px;
+  }
+
+  .imageToolbar[data-measure-tools='true'] .imageZoomValue {
+    min-width: 48px;
+    padding: 5px 6px;
+  }
+}
+
 @media (pointer: coarse) {
   .imageToolButton {
     min-height: 36px;
     padding: 8px 12px;
+  }
+
+  .imageInfoPill,
+  .imageInfoPart {
+    min-height: 36px;
   }
 }
 
@@ -100,16 +279,48 @@
   cursor: grab;
 }
 
+.imageStage[data-tool='axis'],
+.imageStage[data-tool='distance'] {
+  cursor: crosshair;
+}
+
+.imageStage[data-tool='select'],
+.imageStage[data-tool='erase'] {
+  cursor: default;
+}
+
+.imageStage[data-tool='erase'][data-erase-hover='true'] {
+  cursor: pointer;
+}
+
+.imageStage[data-hover-action='move'] {
+  cursor: move;
+}
+
+.imageStage[data-hover-action='resize-ew'] {
+  cursor: ew-resize;
+}
+
+.imageStage[data-hover-action='resize-ns'] {
+  cursor: ns-resize;
+}
+
+.imageStage[data-hover-action='resize-nwse'] {
+  cursor: nwse-resize;
+}
+
+.imageStage[data-hover-action='resize-nesw'] {
+  cursor: nesw-resize;
+}
+
 .imageStage[data-tool='pan']:active,
 .imageStage[data-panning='true'] {
   cursor: grabbing;
 }
 
-/* The frame is screen-space, not part of the scaled bitmap: its checkerboard
-   shows through transparent pixels and its 1px outline stays 1px at any zoom.
-   When the pixel grid is visible (>=600%), the component overrides
-   background-size to `2 * scale` so each checker square matches one pixel cell
-   with (0,0) white and (1,0)/(0,1) shaded. */
+/* Screen-space Photoshop-style checkerboard (fixed 8px squares = 16px tile)
+   and 1px outline. Light mode uses a gentle light gray close to PS #CECBCA;
+   dark mode uses a softer low-contrast tint so transparent areas stay calm. */
 .imageFrame {
   position: absolute;
   box-sizing: border-box;
@@ -117,24 +328,40 @@
   outline: 1px solid var(--dsw-alias-border-l2);
   background-color: var(--dsw-alias-bg-base);
   background-image: conic-gradient(
-    color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent) 90deg,
+    color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent) 90deg,
     transparent 90deg 180deg,
-    color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent) 180deg 270deg,
+    color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent) 180deg 270deg,
     transparent 270deg
   );
   background-position: 0 0;
   background-size: 16px 16px;
 }
 
-/* Photoshop shows its pixel grid from 600% up; the threshold lives in
-   image-view.ts and the grid follows the same scale as the bitmap. */
+:global(body[data-ds-dark-theme]) .imageFrame {
+  background-image: conic-gradient(
+    color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent) 90deg,
+    transparent 90deg 180deg,
+    color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent) 180deg 270deg,
+    transparent 270deg
+  );
+}
+
+/* Pixel grid shown above 1000%. Light mode uses a soft light-neutral gray
+   hairline (neither glaring pure white nor heavy dark gray) so opaque pixels
+   separate cleanly without clashing with the checkerboard. */
 .imageGrid {
   position: absolute;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent) 1px, transparent 1px);
+    linear-gradient(to right, color-mix(in srgb, color-mix(in srgb, var(--dsw-alias-label-primary) 16%, var(--dsw-alias-bg-base)) 48%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, color-mix(in srgb, var(--dsw-alias-label-primary) 16%, var(--dsw-alias-bg-base)) 48%, transparent) 1px, transparent 1px);
   background-position: 0 0;
+}
+
+:global(body[data-ds-dark-theme]) .imageGrid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent) 1px, transparent 1px);
 }
 
 .imageCanvas {
@@ -154,6 +381,55 @@
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+/* Geometry lives inside the bitmap's scaled container so lines cannot drift
+   off pixel borders at fractional zoom. */
+.imageGeometry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  shape-rendering: crispEdges;
+  pointer-events: none;
+}
+
+.imageLine,
+.imageDraftLine {
+  fill: none;
+  stroke: var(--dsw-alias-state-error-primary);
+}
+
+.imageHandle {
+  fill: var(--dsw-alias-state-error-primary);
+  stroke: none;
+}
+
+.imageLabels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Bare red labels positioned purely from the measured pixels: no box, no
+   shadow, and no viewport clamping so they stay anchored to the image. */
+.imageLabel {
+  position: absolute;
+  color: var(--dsw-alias-state-error-primary);
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.imageLabelResult {
+  font: var(--dsw-font-xl-24);
+}
+
+.imageLabelPoint {
+  font: var(--dsw-font-l-20);
 }
 
 .imageNotice {
