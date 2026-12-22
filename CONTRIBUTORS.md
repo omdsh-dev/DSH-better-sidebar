@@ -47,5 +47,23 @@ dsh-better-sidebar is built with the community. This file records the PR authors
 | @lpf20200901 | Catalog: dsh-memory-delta pin v1.3.8 | [#1334](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1334) |
 | @HuanLinOTO | `remote.desktopFiles` migration and the full-service-name read that keeps open-in-app working | [#1369](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1369) |
 | @deestax | Blank-session `session.phase` polling backs off and arms no timer while hidden | [#1198](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1198) |
+| @ai-zen-future | Explorer refreshes reconnected directories; Git change bars stay aligned after edits; Fortran highlighting; changelog fragment collection; task-tree spacing; long-line HTML preview; LaTeX in Markdown quotes; cube fallback icon | [#1461](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1461), [#1460](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1460), [#1459](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1459), [#1429](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1429), [#1418](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1418), [#1417](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1417), [#1332](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1332), [#1308](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1308) |
+| @zhangjun1996 | Long-press file-row context menu on touch screens; natural-order name sorting | [#1471](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1471), [#1366](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1366) |
+| @wally8-8 | Built-in image pixel viewer, phases 1 and 2 (zoom, measurement, bottom-bar polish) | [#1382](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1382), [#1469](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1469) |
+| @svkoh | Dispose sidebar styles on deactivation; Windows MSYS Git path normalization | [#1407](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1407), [#1406](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1406) |
+| @SurgeSeeker | Reuse one settings.describe per preference read | [#1476](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1476) |
+| @zhangxy-zju | Show each Agent's model and reasoning effort in Tasks | [#1301](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1301) |
+| @wsmrock | Background-job rows no longer clip at both ends | [#1414](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1414) |
+| @vecyang1 | Accept the host's React 19.3.1 peer range | [#1424](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1424) |
+| @mvanhorn | Scope the right-panel fullscreen flag to the active conversation | [#1454](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1454) |
+| @miladsaraf | Skip duplicate tab-kind mirrors owned by another plugin | [#1457](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1457) |
+| @little3tar | Restore wheel scrolling in the Side cards settings page | [#1416](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1416) |
+| @johnluicn | Restore Markdown preview scrolling | [#1479](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1479) |
+| @hudsonhou | Catalog: dsh-zotero-workspace v0.1.1 | [#1409](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1409) |
+| @abworks-dev | Cancel a deferred agent-opens connection on immediate unmount | [#1294](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1294) |
+| @ZerirlKeou | Tab and native-chip tooltips show the absolute path | [#1296](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1296) |
+| @Dynesshely | Session media directory interface (media.list) | [#1427](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1427) |
+| @CodingRookie98 | Keep media fetch URLs bare on paired remotes | [#1467](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1467) |
+| @COCOP1l0t | Fix Git history and untracked-file diffs in container workspaces | [#1286](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1286) |
 
 Maintainer-authored work in the same cycle (issue implementations, fixes, integration and tests) is recorded in the changelog. Add a row here when integrating a contributor PR; the release note is the authoritative, versioned copy.

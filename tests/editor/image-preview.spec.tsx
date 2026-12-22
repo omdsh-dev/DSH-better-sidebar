@@ -40,6 +40,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+function makeStore(imageMeasureTools: boolean) {
+  let enabled = imageMeasureTools
+  const listeners = new Set<() => void>()
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    getSnapshot: () => ({
+prefs: { imageMeasureTools: enabled },
+}),
+    setEnabled: (next: boolean) => {
+      enabled = next
+      for (const listener of listeners) listener()
+    },
+  }
+}
+
 function mount(overrides: Partial<FileViewerProps> = {}): {
   container: HTMLElement
   stage: HTMLElement
@@ -103,17 +121,28 @@ function button(container: HTMLElement, label: string): HTMLButtonElement {
   return found
 }
 
+function chooseZoomPreset(container: HTMLElement, label: string): void {
+  act(() => { button(container, 'Zoom level').click() })
+  const items = Array.from(document.body.querySelectorAll('[role="menuitem"]'))
+  const item = items.find(node => node.textContent?.trim() === label)
+  if (!(item instanceof HTMLElement))
+    throw new TypeError(`zoom menu item "${label}" missing`)
+  act(() => { item.click() })
+}
+
 describe('image viewer', () => {
   it('fits a decoded image and centers it', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 100, 50)
     expect(img.parentElement?.style.transform).toBe('translate(150px, 125px) scale(1)')
     expect(img.style.imageRendering).toBe('pixelated')
-    expect(button(container, 'Actual pixels (100%)').textContent).toBe('100%')
+    expect(button(container, 'Zoom level').textContent).toBe('100%')
+    expect(container.querySelector('button[aria-label="Fit to window"]')).toBeNull()
+    expect(button(container, 'Zoom in').getAttribute('title')).toBeNull()
     expect(stage.querySelector('img')).toBe(img)
   })
 
-  it('zooms continuously around the cursor and keeps nearest-neighbour rendering', async () => {
+  it('zooms continuously around the cursor, offers zoom presets up to 3200%, and fits from the menu', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 100, 50)
     act(() => {
@@ -129,11 +158,30 @@ describe('image viewer', () => {
     const scale = Number(/scale\(([\d.]+)\)/u.exec(transform)?.[1])
     expect(scale).toBeGreaterThan(1)
     expect(img.style.imageRendering).toBe('pixelated')
-    act(() => { button(container, 'Fit to window').click() })
-    expect(button(container, 'Actual pixels (100%)').textContent).toBe('100%')
+
+    // Menu includes Fit to window and presets through 1600% / 3200%, without a duplicate Actual pixels item.
+    act(() => { button(container, 'Zoom level').click() })
+    const menuLabels = Array.from(document.body.querySelectorAll('[role="menuitem"]')).map(el => el.textContent?.trim())
+    expect(menuLabels).toEqual([
+'Fit to window',
+'25%',
+'50%',
+'100%',
+'200%',
+'400%',
+'800%',
+'1600%',
+'3200%',
+])
+    act(() => { button(container, 'Zoom level').click() })
+
+    chooseZoomPreset(container, '3200%')
+    expect(button(container, 'Zoom level').textContent).toBe('3200%')
+    chooseZoomPreset(container, 'Fit to window')
+    expect(button(container, 'Zoom level').textContent).toBe('100%')
   })
 
-  it('shows the pixel grid from 600% up and aligns the checkerboard to pixel cells', async () => {
+  it('shows the pixel grid only above 800% and aligns the checkerboard N×N to pixel cells', async () => {
     const { container } = mount()
     await decode(container, 20, 20)
     expect(container.querySelector('[data-image-grid]')).toBeNull()
@@ -142,15 +190,16 @@ describe('image viewer', () => {
     for (let i = 0; i < 9; i++) {
       act(() => { button(container, 'Zoom in').click() })
     }
-    const grid = container.querySelector('[data-image-grid]') as HTMLElement | null
-    expect(grid).not.toBeNull()
+    expect(container.querySelector('[data-image-grid]')).toBeNull()
+    act(() => { button(container, 'Zoom in').click() })
+    expect(container.querySelector('[data-image-grid]')).not.toBeNull()
     expect(frame?.style.backgroundSize).not.toBe('')
   })
 
   it('pans on left drag and middle drag', async () => {
     const { container, stage } = mount()
     const img = await decode(container, 1000, 1000)
-    act(() => { button(container, 'Actual pixels (100%)').click() })
+    chooseZoomPreset(container, '100%')
     const before = img.parentElement?.style.transform
     act(() => {
       pointer(stage, 'pointerdown', 100, 100, 0)
@@ -178,7 +227,7 @@ describe('image viewer', () => {
     }
     const { container, stage } = mount({ ctx: ctx as never })
     const img = await decode(container, 1000, 1000)
-    act(() => { button(container, 'Actual pixels (100%)').click() })
+    chooseZoomPreset(container, '100%')
 
     // Plain right click -> host menu opens, view stays untouched.
     const before = img.parentElement?.style.transform
@@ -220,5 +269,230 @@ describe('image viewer', () => {
 
     const missing = mount({ mediaUrl: undefined })
     expect(missing.container.textContent).toContain('Unable to load image')
+  })
+
+  it('keeps the pixel info pill with placeholders and responsive toolbar layout when loading fails', async () => {
+    let resizeCallback: (() => void) | undefined
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) {
+        resizeCallback = callback
+      }
+
+      observe(): void {}
+      disconnect(): void {}
+    })
+
+    const store = makeStore(true)
+    const { container } = mount({ store: store as never })
+    const toolbar = container.querySelector('[data-measure-tools="true"]') as HTMLElement
+    const infoPill = container.querySelector('[data-image-info]') as HTMLElement
+    const zoomPill = button(container, 'Zoom level').parentElement as HTMLElement
+    const toolsPill = button(container, 'Pan').closest('[class]')?.parentElement as HTMLElement
+
+    // Before load: info pill stays rendered in disabled placeholder state.
+    expect(infoPill).not.toBeNull()
+    expect(infoPill.dataset.disabled).toBe('true')
+    expect(infoPill.textContent).toContain('— × — px')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
+
+    // After load error: info pill remains visible with placeholders, and layout still reacts to width.
+    const img = container.querySelector('img')!
+    await act(async () => { img.dispatchEvent(new Event('error')) })
+    expect(container.querySelector('[data-image-info]')?.getAttribute('data-disabled')).toBe('true')
+    expect(container.querySelector('[data-image-info]')?.textContent).toContain('— × — px')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
+
+    let toolbarWidth = 600
+    Object.defineProperty(toolbar, 'clientWidth', {
+configurable: true,
+get: () => toolbarWidth,
+})
+    Object.defineProperty(infoPill, 'offsetWidth', {
+configurable: true,
+get: () => 130,
+})
+    Object.defineProperty(zoomPill, 'offsetWidth', {
+configurable: true,
+get: () => 110,
+})
+    Object.defineProperty(toolsPill, 'offsetWidth', {
+configurable: true,
+get: () => 200,
+})
+
+    act(() => { resizeCallback?.() })
+    expect(toolbar.dataset.layout).toBe('centered')
+
+    toolbarWidth = 500
+    act(() => { resizeCallback?.() })
+    expect(toolbar.dataset.layout).toBe('pinned-right')
+
+    toolbarWidth = 420
+    act(() => { resizeCallback?.() })
+    expect(toolbar.dataset.layout).toBe('stacked')
+  })
+
+  it('hides measurement tools and pixel info when the setting is off, and defaults to single-axis when on', async () => {
+    const store = makeStore(false)
+    const { container, stage } = mount({ store: store as never })
+    await decode(container, 100, 50)
+    expect(container.querySelector('button[aria-label="Single-axis distance"]')).toBeNull()
+    expect(container.querySelector('[data-image-info]')).toBeNull()
+    expect(stage.dataset.tool).toBe('pan')
+
+    // Flipping the setting on updates the open viewer immediately.
+    await act(async () => { store.setEnabled(true) })
+    expect(stage.dataset.tool).toBe('axis')
+    expect(button(container, 'Single-axis distance').getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('[data-image-info]')?.textContent).toContain('100 × 50 px')
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
+  })
+
+  it('measures single-axis and two-axis distances, updates hover coordinates, and ignores blank margin starts', async () => {
+    const store = makeStore(true)
+    const { container, stage } = mount({ store: store as never })
+    // 100×50 at 100% centered in 400×300 -> image spans x: 150..250, y: 125..175.
+    await decode(container, 100, 50)
+
+    // Hover inside the image -> info pill reports pixel coordinate; leaving keeps the fixed placeholder.
+    act(() => { pointer(stage, 'pointermove', 155, 130, 0) })
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('5, 5')
+    act(() => { pointer(stage, 'pointermove', 10, 10, 0) })
+    expect(container.querySelector('[data-image-coord]')?.textContent).toBe('—, —')
+
+    // Starting on the blank margin outside the image creates no measurement.
+    act(() => {
+      pointer(stage, 'pointerdown', 10, 10, 0)
+      pointer(stage, 'pointermove', 50, 10, 0)
+      pointer(stage, 'pointerup', 50, 10, 0)
+    })
+    expect(container.querySelector('svg[aria-hidden="true"] line')).toBeNull()
+
+    // Single-axis (default): mostly horizontal drag locks y to start row -> 20 px.
+    act(() => {
+      pointer(stage, 'pointerdown', 160, 135, 0)
+      pointer(stage, 'pointermove', 180, 141, 0)
+      pointer(stage, 'pointerup', 180, 141, 0)
+    })
+    expect(container.textContent).toContain('20 px')
+    expect(container.textContent).toContain('(10,10)')
+    expect(container.textContent).toContain('(29,10)')
+
+    // Switch to two-axis distance: 3-4-5 diagonal -> 5 px.
+    act(() => { button(container, 'Two-axis distance').click() })
+    expect(button(container, 'Two-axis distance').getAttribute('aria-pressed')).toBe('true')
+    act(() => {
+      pointer(stage, 'pointerdown', 150, 125, 0)
+      pointer(stage, 'pointermove', 153, 129, 0)
+      pointer(stage, 'pointerup', 153, 129, 0)
+    })
+    expect(container.textContent).toContain('5 px')
+  })
+
+  it('erases one measurement on click and clears remaining measurements with Clear', async () => {
+    const store = makeStore(true)
+    const { container, stage } = mount({ store: store as never })
+    await decode(container, 100, 50)
+
+    // Draw two horizontal lines: y=135 (20 px) and y=160 (30 px).
+    act(() => {
+      pointer(stage, 'pointerdown', 160, 135, 0)
+      pointer(stage, 'pointermove', 180, 135, 0)
+      pointer(stage, 'pointerup', 180, 135, 0)
+      pointer(stage, 'pointerdown', 160, 160, 0)
+      pointer(stage, 'pointermove', 190, 160, 0)
+      pointer(stage, 'pointerup', 190, 160, 0)
+    })
+    expect(container.textContent).toContain('20 px')
+    expect(container.textContent).toContain('30 px')
+
+    // Hover and erase only the first line.
+    act(() => { button(container, 'Delete measurement').click() })
+    act(() => { pointer(stage, 'pointermove', 170, 136, 0) })
+    expect(stage.dataset.eraseHover).toBe('true')
+    act(() => { pointer(stage, 'pointerdown', 170, 136, 0) })
+    expect(container.textContent).not.toContain('20 px')
+    expect(container.textContent).toContain('30 px')
+
+    // Clear removes the remaining line and disables the button.
+    const clearBtn = button(container, 'Clear measurements')
+    expect(clearBtn.disabled).toBe(false)
+    act(() => { clearBtn.click() })
+    expect(container.textContent).not.toContain('30 px')
+    expect(clearBtn.disabled).toBe(true)
+  })
+
+  it('temporarily borrows Pan selection on right-drag and auto-scrolls near stage edges while measuring', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.stubGlobal('cancelAnimationFrame', vi.fn())
+
+    const store = makeStore(true)
+    const { container, stage } = mount({ store: store as never })
+    const img = await decode(container, 1000, 1000)
+    chooseZoomPreset(container, '100%')
+
+    // Right-drag temporarily highlights Pan and unpresses Single-axis.
+    act(() => {
+      pointer(stage, 'pointerdown', 200, 150, 2)
+      pointer(stage, 'pointermove', 230, 150, 2)
+    })
+    expect(button(container, 'Pan').getAttribute('aria-pressed')).toBe('true')
+    expect(button(container, 'Single-axis distance').getAttribute('aria-pressed')).toBe('false')
+    act(() => { pointer(stage, 'pointerup', 230, 150, 2) })
+    expect(button(container, 'Single-axis distance').getAttribute('aria-pressed')).toBe('true')
+
+    // Dragging near the right edge schedules auto-scroll and shifts the canvas.
+    const before = img.parentElement?.style.transform
+    act(() => {
+      pointer(stage, 'pointerdown', 200, 150, 0)
+      pointer(stage, 'pointermove', 395, 150, 0)
+    })
+    expect(frames.length).toBeGreaterThan(0)
+    act(() => { frames.shift()?.(16) })
+    expect(img.parentElement?.style.transform).not.toBe(before)
+    act(() => { pointer(stage, 'pointerup', 395, 150, 0) })
+  })
+
+  it('edits an existing line by dragging its endpoint dot along the original direction, and moves any line with the Select tool', async () => {
+    const store = makeStore(true)
+    const { container, stage } = mount({ store: store as never })
+    // 100×50 centered in 400×300 -> image spans x: 150..250, y: 125..175.
+    await decode(container, 100, 50)
+
+    // Draw a 20 px horizontal line from (160, 135) to (180, 135).
+    act(() => {
+      pointer(stage, 'pointerdown', 160, 135, 0)
+      pointer(stage, 'pointermove', 180, 135, 0)
+      pointer(stage, 'pointerup', 180, 135, 0)
+    })
+    expect(container.querySelectorAll('circle[data-handle]').length).toBe(2)
+    expect(container.textContent).toContain('20 px')
+
+    // Drag the right endpoint dot (180, 135) to (195, 170): vertical drift is
+    // ignored so it stays horizontal and lengthens to 35 px.
+    act(() => {
+      pointer(stage, 'pointerdown', 180, 135, 0)
+      pointer(stage, 'pointermove', 195, 170, 0)
+      pointer(stage, 'pointerup', 195, 170, 0)
+    })
+    expect(container.textContent).toContain('35 px')
+    expect(container.textContent).toContain('(10,10)')
+    expect(container.textContent).toContain('(44,10)')
+
+    // Switch to Select tool and drag the line body downward by +15 px.
+    act(() => { button(container, 'Select').click() })
+    expect(button(container, 'Select').getAttribute('aria-pressed')).toBe('true')
+    act(() => {
+      pointer(stage, 'pointerdown', 175, 135, 0)
+      pointer(stage, 'pointermove', 175, 150, 0)
+      pointer(stage, 'pointerup', 175, 150, 0)
+    })
+    expect(container.textContent).toContain('35 px')
+    expect(container.textContent).toContain('(10,25)')
+    expect(container.textContent).toContain('(44,25)')
   })
 })

@@ -55,6 +55,8 @@ interface PluginManagerRemote {
     expected?: { readonly name: string, readonly version: string }
   }) => Promise<RemoteResult<ChangeResult>>
   setBundleEnabled: (name: string, enabled: boolean) => Promise<RemoteResult<ChangeResult>>
+  /** Unload and remove the profile-owned bundle (the prerequisite of a reinstall). */
+  removeBundle: (name: string) => Promise<RemoteResult<ChangeResult>>
 }
 
 /** The injected client module system's release facts (structural slice). */
@@ -206,23 +208,114 @@ export async function ensureOfficialSidechat(ctx: Context): Promise<OfficialSide
     const expectedVersion = hostVersion ?? exactVersion(target?.version)
     if (expectedVersion === undefined)
       return { kind: 'failed', message: 'host-version-unavailable' }
-    const specs = sidechatSpecs(expectedVersion, target)
-    let lastError = 'install-failed'
-    for (const spec of specs) {
-      const result = await manager.installBundle(spec, {
-        enabled: true,
-        expected: { name: OFFICIAL_SIDECHAT_PLUGIN_ID, version: expectedVersion },
-      })
-      if (!result.ok) { lastError = result.error.code ?? 'install-failed'; continue }
-      if (result.value.application === 'restart-required')
-        return { kind: 'restart-required' }
-      if (result.value.application === 'failed' || result.value.application === 'cancelled') {
-        lastError = result.value.error?.code ?? result.value.application
-        continue
-      }
-      return { kind: 'reload-required' }
+    return await installOfficialSidechat(manager, expectedVersion, target)
+  }
+  catch (error) {
+    return {
+      kind: 'failed',
+      message: error instanceof Error
+        ? error.message
+        : String(error),
     }
-    return { kind: 'failed', message: lastError }
+  }
+}
+
+/** Try the Host-version candidates in order; each attempt is pinned by `expected`. */
+async function installOfficialSidechat(
+  manager: PluginManagerRemote,
+  expectedVersion: string,
+  target: BundleInfo['installTarget'],
+): Promise<OfficialSidechatEnsure> {
+  const specs = sidechatSpecs(expectedVersion, target)
+  let lastError = 'install-failed'
+  for (const spec of specs) {
+    const result = await manager.installBundle(spec, {
+      enabled: true,
+      expected: { name: OFFICIAL_SIDECHAT_PLUGIN_ID, version: expectedVersion },
+    })
+    if (!result.ok) { lastError = result.error.code ?? 'install-failed'; continue }
+    if (result.value.application === 'restart-required')
+      return { kind: 'restart-required' }
+    if (result.value.application === 'failed' || result.value.application === 'cancelled') {
+      lastError = result.value.error?.code ?? result.value.application
+      continue
+    }
+    return { kind: 'reload-required' }
+  }
+  return { kind: 'failed', message: lastError }
+}
+
+/** How the installed official side-chat bundle compares with the running Host release. */
+export type OfficialSidechatVersionCheck
+  = | { readonly kind: 'unknown' }
+    | { readonly kind: 'matching' }
+    | { readonly kind: 'mismatch', readonly installed: string, readonly host: string }
+
+/**
+ * Read the installed official side-chat bundle's version and compare it with
+ * the running Host release.
+ *
+ * `unknown` covers any read we cannot make (no plugin manager, no boot release,
+ * the bundle not installed, a failed listing) — never a reason to prompt.
+ * @param ctx - the client context.
+ * @returns a mismatch only when both exact versions are known and differ.
+ */
+export async function officialSidechatVersionOf(ctx: Context): Promise<OfficialSidechatVersionCheck> {
+  const manager = pluginManagerOf(ctx)
+  const host = hostVersionOf(ctx)
+  if (manager === undefined || host === undefined)
+    return { kind: 'unknown' }
+  try {
+    const listed = await manager.listBundles({
+      names: [OFFICIAL_SIDECHAT_PLUGIN_ID],
+    })
+    if (!listed.ok)
+      return { kind: 'unknown' }
+    const bundle = listed.value.find(item => item.name === OFFICIAL_SIDECHAT_PLUGIN_ID)
+    if (bundle?.installed !== true || bundle.version === undefined)
+      return { kind: 'unknown' }
+    return bundle.version === host
+      ? { kind: 'matching' }
+      : { kind: 'mismatch', installed: bundle.version, host }
+  }
+  catch {
+    return { kind: 'unknown' }
+  }
+}
+
+/**
+ * Reinstall the official side-chat plugin at the running Host release.
+ *
+ * A live (HMR) Host refuses `installBundle` for a package the profile already
+ * depends on (`already-installed`), so a wrong-version plugin is corrected by
+ * removing the installed copy first and then installing the Host release
+ * exactly like a fresh install (Host-version candidates with `expected`).
+ * @param ctx - the client context.
+ * @returns what the caller should tell the user, and whether a reload is due.
+ */
+export async function reinstallOfficialSidechat(ctx: Context): Promise<OfficialSidechatEnsure> {
+  const manager = pluginManagerOf(ctx)
+  if (manager === undefined)
+    return { kind: 'failed', message: 'plugin-manager-unavailable' }
+  try {
+    const listed = await manager.listBundles({
+      names: [OFFICIAL_SIDECHAT_PLUGIN_ID],
+    })
+    if (!listed.ok)
+      return { kind: 'failed', message: listed.error.code ?? 'list-failed' }
+    const bundle = listed.value.find(item => item.name === OFFICIAL_SIDECHAT_PLUGIN_ID)
+    if (bundle?.installed !== true)
+      return { kind: 'failed', message: 'not-installed' }
+    const hostVersion = hostVersionOf(ctx)
+    const expectedVersion = hostVersion ?? exactVersion(bundle.installTarget?.version)
+    if (expectedVersion === undefined)
+      return { kind: 'failed', message: 'host-version-unavailable' }
+    const removed = await manager.removeBundle(OFFICIAL_SIDECHAT_PLUGIN_ID)
+    if (!removed.ok)
+      return { kind: 'failed', message: removed.error.code ?? 'remove-failed' }
+    if (removed.value.application === 'failed' || removed.value.application === 'cancelled')
+      return { kind: 'failed', message: removed.value.error?.code ?? removed.value.application }
+    return await installOfficialSidechat(manager, expectedVersion, bundle.installTarget)
   }
   catch (error) {
     return {

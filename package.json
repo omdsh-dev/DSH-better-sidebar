@@ -1,7 +1,7 @@
 {
   "name": "dsh-better-sidebar",
   "type": "module",
-  "version": "0.35.1",
+  "version": "0.36.0",
   "packageManager": "pnpm@11.8.0",
   "description": "A genuinely better sidebar & bottom workbench for DeepSeek Harness — an out-of-the-box dev workbench, deeply customizable in Settings → Side card with one-click fallback to official tabs.",
   "license": "MIT",
