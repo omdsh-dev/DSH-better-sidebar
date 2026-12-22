@@ -750,8 +750,21 @@ describe('floatingWindow keeps its title bar out of the native control band', ()
     })
     const restore = frame().querySelector('[data-window-maximize]') as HTMLButtonElement
     expect(restore.getAttribute('data-window-maximize')).toBe('restore')
-    expect(restore.getAttribute('aria-label')).toBe('还原')
+    expect(restore.textContent).toContain('缩回窗口化')
+    expect(restore.querySelector('svg')).not.toBeNull()
     expect(frame().querySelector('button[aria-label="关闭"]')).not.toBeNull()
+    // Pressing the labeled restore action must not start a title-bar drag.
+    act(() => {
+      pointer(restore, 'pointerdown', 500, 100)
+      pointer(window, 'pointermove', 300, 300)
+      pointer(window, 'pointerup', 300, 300)
+    })
+    expect(box()).toEqual({
+      left: 0,
+      top: 48,
+      width: 1_000,
+      height: 752,
+    })
     act(() => { restore.click() })
     expect(frame().getAttribute('data-window-maximized')).toBe('false')
     expect(box()).toEqual(before)

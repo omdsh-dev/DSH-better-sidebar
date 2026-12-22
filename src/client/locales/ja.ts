@@ -224,7 +224,7 @@ export const ja: Record<string, string> = {
   close: '閉じる',
   closeWindow: 'ウィンドウを閉じる',
   windowMaximize: '最大化',
-  windowRestore: '元のサイズに戻す',
+  windowRestore: 'ウィンドウ表示に戻す',
   windowBack: '戻る',
   windowSaving: '保存中…',
   windowUnknownFormat: 'この形式はプレビューできません',

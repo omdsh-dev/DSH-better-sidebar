@@ -398,25 +398,26 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
     root.setAttribute('data-windows-titlebar', '')
     root.style.setProperty('--dsh-windows-titlebar-height', '40px')
   })
+  const boxOf = (): Promise<{ left: number, top: number, width: number, height: number }> =>
+    floatingGuideSettings.evaluate((el) => {
+      const rect = el.getBoundingClientRect()
+      return {
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+      }
+    })
+  const maximize = floatingGuideSettings.locator('[data-window-maximize]')
+  const restoreBox = await boxOf()
   try {
     expect(await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue('--dsh-frame-top-clearance').trim(),
     )).toBe('40px')
-    const boxOf = (): Promise<{ left: number, top: number, width: number, height: number }> =>
-      floatingGuideSettings.evaluate((el) => {
-        const rect = el.getBoundingClientRect()
-        return {
-          left: Math.round(rect.left),
-          top: Math.round(rect.top),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height),
-        }
-      })
-    const restoreBox = await boxOf()
-    const maximize = floatingGuideSettings.locator('[data-window-maximize]')
     await expect(maximize).toHaveAttribute('data-window-maximize', 'maximize')
     await maximize.click()
     await expect(maximize).toHaveAttribute('data-window-maximize', 'restore')
+    await expect(maximize).toContainText('Restore window')
     await expect(floatingGuideSettings.locator('[data-window-handle]')).toBeVisible()
     const maximized = await floatingGuideSettings.evaluate((el) => {
       const handle = el.querySelector('[data-window-handle]') as HTMLElement
@@ -424,16 +425,23 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
       const titleActions = el.querySelector('[data-window-maximize]')?.parentElement
       const close = titleActions?.querySelector<HTMLElement>('button[aria-label="Close"]') ?? null
       const bar = handle.getBoundingClientRect()
+      const restoreRect = restore.getBoundingClientRect()
       return {
         titlebarTop: Math.round(bar.top),
         titlebarBottom: Math.round(bar.bottom),
-        restoreHeight: restore.getBoundingClientRect().height,
+        restoreHeight: restoreRect.height,
+        restoreWidth: Math.round(restoreRect.width),
+        restoreRight: Math.round(restoreRect.right),
+        restoreText: restore.textContent?.trim() ?? '',
         closeHeight: close?.getBoundingClientRect().height ?? 0,
       }
     })
     expect(maximized.titlebarTop).toBeGreaterThanOrEqual(40)
     expect(maximized.titlebarBottom).toBeLessThanOrEqual(900)
     expect(maximized.restoreHeight).toBeGreaterThan(0)
+    expect(maximized.restoreWidth).toBeGreaterThan(64)
+    expect(maximized.restoreRight).toBeLessThanOrEqual(1440)
+    expect(maximized.restoreText).toBe('Restore window')
     expect(maximized.closeHeight).toBeGreaterThan(0)
     await maximize.click()
     await expect(maximize).toHaveAttribute('data-window-maximize', 'maximize')
@@ -447,6 +455,20 @@ test('plugin mounts into the DSH shell and survives a built-in tab sweep', async
       root.style.removeProperty('--dsh-windows-titlebar-height')
     })
   }
+  // Plain Web: no host caption strip, the same labeled restore action must
+  // stay visible and return the window to its placed box.
+  await expect.poll(() => page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--dsh-frame-top-clearance').trim(),
+  )).toBe('')
+  await maximize.click()
+  await expect(maximize).toHaveAttribute('data-window-maximize', 'restore')
+  await expect(maximize).toContainText('Restore window')
+  await expect.poll(boxOf).toMatchObject({ left: 0 })
+  expect((await boxOf()).top).toBeLessThanOrEqual(8)
+  await maximize.click()
+  await expect(maximize).toHaveAttribute('data-window-maximize', 'maximize')
+  await expect(floatingGuideSettings).toHaveAttribute('data-window-maximized', 'false')
+  await expect.poll(boxOf).toEqual(restoreBox)
   await floatingGuideSettings.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(startPage).toBeVisible()
 
