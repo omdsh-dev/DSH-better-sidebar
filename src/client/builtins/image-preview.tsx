@@ -34,6 +34,7 @@ import { downloadUrl } from '../shell/api.ts'
 import {
   IconEraseOutline16,
   IconHandOutline16,
+  IconMeasureAreaOutline16,
   IconMeasureAxisOutline16,
   IconMeasureLineOutline16,
   IconMinusOutline16,
@@ -46,16 +47,20 @@ import {
   checkerTileSize,
   clampTransform,
   constrainAxis,
+  coveredRect,
   distanceOf,
+  distanceToRectBorder,
   distanceToSegment,
   edgeToStage,
   endpointPixel,
   fitTransform,
   formatZoom,
   layoutMeasurementLabels,
+  layoutRectLabels,
   PIXEL_GRID_MIN_SCALE,
   pixelUnderStage,
   quantizeZoom,
+  resizeRectCorner,
   resizeSegmentEndpoint,
   snapToEdge,
   stageToEdge,
@@ -63,14 +68,14 @@ import {
   zoomAt,
 } from './image-view.ts'
 
-/** One measurement kind: an axis-locked line or a free two-axis line. */
-type MeasureTool = 'axis' | 'distance'
+/** One measurement kind: an axis-locked line, a free two-axis line, or a rectangle. */
+type MeasureTool = 'axis' | 'distance' | 'rect'
 
 /** The active input mode of the stage. */
 type Tool = 'pan' | 'select' | 'erase' | MeasureTool
 
-/** Which endpoint of an annotation is being targeted. */
-type EndpointKey = 'a' | 'b'
+/** Which handle of a measurement is being targeted. */
+type HandleKey = 'a' | 'b' | 'tl' | 'tr' | 'bl' | 'br'
 
 /** One committed distance measurement, in snapped image edge coordinates. */
 interface Annotation {
@@ -109,10 +114,11 @@ type Interaction
     mode: 'resize'
     pointerId: number
     annotationId: number
-    endpoint: EndpointKey
-    /** The stationary opposite endpoint. */
+    kind: MeasureTool
+    handle: HandleKey
+    /** The stationary opposite endpoint or corner. */
     fixed: EdgePoint
-    /** Original moving endpoint (locks the line's direction ray). */
+    /** Original moving endpoint or corner (locks a segment's direction ray or a rect corner's quadrant). */
     originMoving: EdgePoint
   }
   | {
@@ -188,10 +194,15 @@ function formatLength(length: number): string {
   return length.toFixed(2)
 }
 
-/** Pick the resize cursor that matches a segment's orientation. */
-function resizeCursorFor(a: EdgePoint, b: EdgePoint): HoverAction {
-  const dx = b.x - a.x
-  const dy = b.y - a.y
+/** Pick the resize cursor that matches a segment's orientation or a rectangle corner. */
+function resizeCursorFor(annotation: Annotation, handle: HandleKey): HoverAction {
+  if (annotation.kind === 'rect') {
+    return handle === 'tl' || handle === 'br'
+      ? 'resize-nwse'
+      : 'resize-nesw'
+  }
+  const dx = annotation.b.x - annotation.a.x
+  const dy = annotation.b.y - annotation.a.y
   if (dy === 0)
     return 'resize-ew'
   if (dx === 0)
@@ -276,8 +287,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   const [rightPanning, setRightPanning] = useState(false)
   /** The measurement under the eraser, so it can be highlighted before a click. */
   const [eraseHover, setEraseHover] = useState<number | null>(null)
-  /** Selected measurement id (under the select tool). */
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  /** The measurement under (or being dragged by) the select tool. */
+  const [selectHover, setSelectHover] = useState<number | null>(null)
   /** Stage cursor override when hovering a handle or draggable line body. */
   const [hoverAction, setHoverAction] = useState<HoverAction>(null)
   const [annotations, setAnnotations] = useState<readonly Annotation[]>([])
@@ -481,14 +492,29 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       setDraft({ kind: interaction.kind, a: interaction.a, b: edge })
     }
     else if (interaction.mode === 'resize') {
-      const nextEnd = resizeSegmentEndpoint(interaction.fixed, interaction.originMoving, edgePoint, current)
-      setAnnotations(previous => previous.map((annotation) => {
-        if (annotation.id !== interaction.annotationId)
-          return annotation
-        return interaction.endpoint === 'a'
-          ? { ...annotation, a: nextEnd }
-          : { ...annotation, b: nextEnd }
-      }))
+      if (interaction.kind === 'rect') {
+        const nextCorner = resizeRectCorner(interaction.fixed, interaction.originMoving, edgePoint, current)
+        const nextRect = coveredRect(interaction.fixed, nextCorner)
+        setAnnotations(previous => previous.map((annotation) => {
+          if (annotation.id !== interaction.annotationId)
+            return annotation
+          return {
+            ...annotation,
+            a: { x: nextRect.left, y: nextRect.top },
+            b: { x: nextRect.right, y: nextRect.bottom },
+          }
+        }))
+      }
+      else {
+        const nextEnd = resizeSegmentEndpoint(interaction.fixed, interaction.originMoving, edgePoint, current)
+        setAnnotations(previous => previous.map((annotation) => {
+          if (annotation.id !== interaction.annotationId)
+            return annotation
+          return interaction.handle === 'a'
+            ? { ...annotation, a: nextEnd }
+            : { ...annotation, b: nextEnd }
+        }))
+      }
     }
     else {
       const delta = {
@@ -554,22 +580,80 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   }, [autoScrollTick])
 
   /**
-   * Find the nearest endpoint handle dot within {@link HIT_RADIUS} CSS px.
-   * Handles take precedence over line bodies so dragging an endpoint is always
-   * easy to grab.
+   * Find the nearest endpoint or corner handle dot within {@link HIT_RADIUS} CSS px.
+   * Handles take precedence over line/rectangle borders so dragging a handle is
+   * always easy to grab.
    */
-  const handleTargetAt = (point: StagePoint): { annotation: Annotation, endpoint: EndpointKey } | null => {
+  const handleTargetAt = (point: StagePoint): {
+    annotation: Annotation
+    handle: HandleKey
+    fixed: EdgePoint
+    originMoving: EdgePoint
+  } | null => {
     if (image === null)
       return null
-    let hit: { annotation: Annotation, endpoint: EndpointKey } | null = null
+    let hit: {
+      annotation: Annotation
+      handle: HandleKey
+      fixed: EdgePoint
+      originMoving: EdgePoint
+    } | null = null
     let nearest = HIT_RADIUS
     for (const annotation of annotations) {
+      if (annotation.kind === 'rect') {
+        const rect = coveredRect(annotation.a, annotation.b)
+        const corners: ReadonlyArray<{ handle: HandleKey, moving: EdgePoint, fixed: EdgePoint }> = [
+          {
+handle: 'tl',
+moving: { x: rect.left, y: rect.top },
+fixed: { x: rect.right, y: rect.bottom },
+},
+          {
+handle: 'tr',
+moving: { x: rect.right, y: rect.top },
+fixed: { x: rect.left, y: rect.bottom },
+},
+          {
+handle: 'bl',
+moving: { x: rect.left, y: rect.bottom },
+fixed: { x: rect.right, y: rect.top },
+},
+          {
+handle: 'br',
+moving: { x: rect.right, y: rect.bottom },
+fixed: { x: rect.left, y: rect.top },
+},
+        ]
+        for (const corner of corners) {
+          const stageCorner = edgeToStage(viewRef.current, corner.moving)
+          const dist = Math.hypot(point.x - stageCorner.x, point.y - stageCorner.y)
+          if (dist <= nearest) {
+            nearest = dist
+            hit = {
+annotation,
+handle: corner.handle,
+fixed: corner.fixed,
+originMoving: corner.moving,
+}
+          }
+        }
+        continue
+      }
       for (const endpoint of ['a', 'b'] as const) {
-        const stageEnd = edgeToStage(viewRef.current, annotation[endpoint])
+        const moving = annotation[endpoint]
+        const fixed = endpoint === 'a'
+? annotation.b
+: annotation.a
+        const stageEnd = edgeToStage(viewRef.current, moving)
         const dist = Math.hypot(point.x - stageEnd.x, point.y - stageEnd.y)
         if (dist <= nearest) {
           nearest = dist
-          hit = { annotation, endpoint }
+          hit = {
+annotation,
+handle: endpoint,
+fixed,
+originMoving: moving,
+}
         }
       }
     }
@@ -577,15 +661,43 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
   }
 
   /**
-   * Find the measurement segment nearest a stage point within {@link HIT_RADIUS}
-   * CSS px (used by both the eraser and the select-and-move tool).
+   * Find the measurement segment or rectangle hit by a stage point (used by
+   * both the eraser and the select-and-move tool). Direct line/border hits
+   * within {@link HIT_RADIUS} CSS px take precedence; otherwise clicking
+   * anywhere inside a rectangle hits that rectangle (smallest area wins if
+   * nested).
    */
   const segmentTargetAt = (point: StagePoint): Annotation | null => {
     if (image === null)
       return null
     let target: Annotation | null = null
     let nearest = HIT_RADIUS
+    let insideTarget: Annotation | null = null
+    let insideArea = Number.POSITIVE_INFINITY
     for (const annotation of annotations) {
+      if (annotation.kind === 'rect') {
+        const rect = coveredRect(annotation.a, annotation.b)
+        const topLeft = edgeToStage(viewRef.current, { x: rect.left, y: rect.top })
+        const bottomRight = edgeToStage(viewRef.current, { x: rect.right, y: rect.bottom })
+        const distance = distanceToRectBorder(point, topLeft, bottomRight)
+        if (distance <= nearest) {
+          nearest = distance
+          target = annotation
+        }
+        if (
+          point.x >= topLeft.x
+          && point.x <= bottomRight.x
+          && point.y >= topLeft.y
+          && point.y <= bottomRight.y
+        ) {
+          const area = rect.width * rect.height
+          if (area <= insideArea) {
+            insideArea = area
+            insideTarget = annotation
+          }
+        }
+        continue
+      }
       const distance = distanceToSegment(
         point,
         edgeToStage(viewRef.current, annotation.a),
@@ -596,7 +708,7 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
         target = annotation
       }
     }
-    return target
+    return target ?? insideTarget
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>): void => {
@@ -645,8 +757,8 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       if (target !== null) {
         setAnnotations(previous => previous.filter(annotation => annotation.id !== target.id))
         setEraseHover(null)
-        if (selectedId === target.id)
-          setSelectedId(null)
+        if (selectHover === target.id)
+          setSelectHover(null)
       }
       return
     }
@@ -664,23 +776,21 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       setPanning(true)
       return
     }
-    // Endpoint handles can be dragged to lengthen/shorten a line in select,
-    // single-axis, or two-axis mode without switching tools.
+    // Endpoint/corner handles can be dragged to resize an existing measurement
+    // in select, single-axis, two-axis, or rectangle mode without switching tools.
     const handleHit = handleTargetAt(point)
     if (handleHit !== null) {
-      const { annotation, endpoint } = handleHit
-      const fixed = endpoint === 'a'
-? annotation.b
-: annotation.a
-      const originMoving = annotation[endpoint]
-      setSelectedId(annotation.id)
-      setHoverAction(resizeCursorFor(annotation.a, annotation.b))
+      const { annotation, handle, fixed, originMoving } = handleHit
+      if (activeTool === 'select')
+        setSelectHover(annotation.id)
+      setHoverAction(resizeCursorFor(annotation, handle))
       event.currentTarget.setPointerCapture?.(event.pointerId)
       interactionRef.current = {
         mode: 'resize',
         pointerId: event.pointerId,
         annotationId: annotation.id,
-        endpoint,
+        kind: annotation.kind,
+        handle,
         fixed,
         originMoving,
       }
@@ -690,10 +800,10 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (activeTool === 'select') {
       const segHit = segmentTargetAt(point)
       if (segHit === null) {
-        setSelectedId(null)
+        setSelectHover(null)
         return
       }
-      setSelectedId(segHit.id)
+      setSelectHover(segHit.id)
       setHoverAction('move')
       event.currentTarget.setPointerCapture?.(event.pointerId)
       interactionRef.current = {
@@ -740,24 +850,33 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
         ))
         if (activeTool === 'erase') {
           setEraseHover(segmentTargetAt(point)?.id ?? null)
+          setSelectHover(null)
           setHoverAction(null)
         }
-        else if (activeTool === 'select' || activeTool === 'axis' || activeTool === 'distance') {
+        else if (activeTool === 'select' || activeTool === 'axis' || activeTool === 'distance' || activeTool === 'rect') {
           setEraseHover(null)
           const handleHit = handleTargetAt(point)
           if (handleHit !== null) {
-            setHoverAction(resizeCursorFor(handleHit.annotation.a, handleHit.annotation.b))
+            setSelectHover(activeTool === 'select'
+? handleHit.annotation.id
+: null)
+            setHoverAction(resizeCursorFor(handleHit.annotation, handleHit.handle))
+          }
+          else if (activeTool === 'select') {
+            const segHit = segmentTargetAt(point)
+            setSelectHover(segHit?.id ?? null)
+            setHoverAction(segHit !== null
+? 'move'
+: null)
           }
           else {
-            setHoverAction(
-              activeTool === 'select' && segmentTargetAt(point) !== null
-                ? 'move'
-                : null,
-            )
+            setSelectHover(null)
+            setHoverAction(null)
           }
         }
         else {
           setEraseHover(null)
+          setSelectHover(null)
           setHoverAction(null)
         }
       }
@@ -809,11 +928,47 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
       return
     }
     if (interaction.mode === 'resize' || interaction.mode === 'move') {
+      if (!commit) {
+        setSelectHover(null)
+        setHoverAction(null)
+      }
+      else if (activeTool === 'select') {
+        const point = stagePointOf(event)
+        const handleHit = handleTargetAt(point)
+        if (handleHit !== null) {
+          setSelectHover(handleHit.annotation.id)
+          setHoverAction(resizeCursorFor(handleHit.annotation, handleHit.handle))
+        }
+        else {
+          const segHit = segmentTargetAt(point)
+          setSelectHover(segHit?.id ?? null)
+          setHoverAction(segHit !== null
+? 'move'
+: null)
+        }
+      }
       return
     }
     setDraft(null)
     if (!commit)
       return
+    if (interaction.kind === 'rect') {
+      const rect = coveredRect(interaction.a, interaction.b)
+      if (rect.width <= 0 || rect.height <= 0)
+        return
+      const id = nextIdRef.current + 1
+      nextIdRef.current = id
+      setAnnotations(previous => [
+        ...previous,
+        {
+          id,
+          kind: 'rect',
+          a: { x: rect.left, y: rect.top },
+          b: { x: rect.right, y: rect.bottom },
+        },
+      ])
+      return
+    }
     if (interaction.a.x === interaction.b.x && interaction.a.y === interaction.b.y)
       return
     const id = nextIdRef.current + 1
@@ -860,6 +1015,7 @@ function ImagePreviewDocument(props: FileViewerProps): ReactNode {
     if (interactionRef.current === null) {
       setHover(null)
       setEraseHover(null)
+      setSelectHover(null)
       setHoverAction(null)
     }
   }
@@ -978,6 +1134,81 @@ label: t('imageFit'),
     if (image === null)
       return null
     const { a, b } = measurement
+    const handleRadius = HANDLE_RADIUS / view.scale
+    if (measurement.kind === 'rect') {
+      const rect = coveredRect(a, b)
+      if (rect.width <= 0 || rect.height <= 0)
+        return null
+      const topLeftEdge: EdgePoint = { x: rect.left, y: rect.top }
+      const bottomRightEdge: EdgePoint = { x: rect.right, y: rect.bottom }
+      const topLeft = edgeToStage(view, topLeftEdge)
+      const bottomRight = edgeToStage(view, bottomRightEdge)
+      const topLeftPixel = endpointPixel(topLeftEdge, bottomRightEdge, image)
+      const bottomRightPixel = endpointPixel(bottomRightEdge, topLeftEdge, image)
+      const labelLayout = layoutRectLabels(
+        topLeft,
+        bottomRight,
+        `${rect.width} px`,
+        `${rect.height} px`,
+        `(${topLeftPixel.x},${topLeftPixel.y})`,
+        `(${bottomRightPixel.x},${bottomRightPixel.y})`,
+        { handleRadius: HANDLE_RADIUS },
+      )
+      const shapes = (
+        <g
+          key={`shape-${key}`}
+          strokeWidth={highlighted
+            ? HIGHLIGHT_STROKE / view.scale
+            : undefined}
+          strokeDasharray={isDraft
+            ? `${4 / view.scale} ${3 / view.scale}`
+            : undefined}
+        >
+          <rect
+            className={isDraft ? css.imageDraftRect : css.imageRect}
+            x={rect.left}
+            y={rect.top}
+            width={rect.width}
+            height={rect.height}
+          />
+          <circle className={css.imageHandle} data-handle="tl" shapeRendering="geometricPrecision" cx={rect.left} cy={rect.top} r={handleRadius} />
+          <circle className={css.imageHandle} data-handle="tr" shapeRendering="geometricPrecision" cx={rect.right} cy={rect.top} r={handleRadius} />
+          <circle className={css.imageHandle} data-handle="bl" shapeRendering="geometricPrecision" cx={rect.left} cy={rect.bottom} r={handleRadius} />
+          <circle className={css.imageHandle} data-handle="br" shapeRendering="geometricPrecision" cx={rect.right} cy={rect.bottom} r={handleRadius} />
+        </g>
+      )
+      const labels: ReactNode[] = [
+        <MeasureLabel
+          key={`width-${key}`}
+          kind="result"
+          centerX={labelLayout.width.centerX}
+          centerY={labelLayout.width.centerY}
+          text={labelLayout.width.text}
+        />,
+        <MeasureLabel
+          key={`height-${key}`}
+          kind="result"
+          centerX={labelLayout.height.centerX}
+          centerY={labelLayout.height.centerY}
+          text={labelLayout.height.text}
+        />,
+        <MeasureLabel
+          key={`tl-${key}`}
+          kind="point"
+          centerX={labelLayout.topLeft.centerX}
+          centerY={labelLayout.topLeft.centerY}
+          text={labelLayout.topLeft.text}
+        />,
+        <MeasureLabel
+          key={`br-${key}`}
+          kind="point"
+          centerX={labelLayout.bottomRight.centerX}
+          centerY={labelLayout.bottomRight.centerY}
+          text={labelLayout.bottomRight.text}
+        />,
+      ]
+      return { key, shapes, labels }
+    }
     const start = edgeToStage(view, a)
     const end = edgeToStage(view, b)
     const startPixel = endpointPixel(a, b, image)
@@ -1005,7 +1236,6 @@ label: t('imageFit'),
         tickHalfLength: 0.5 * view.scale,
       },
     )
-    const handleRadius = HANDLE_RADIUS / view.scale
     const shapes = (
       <g
         key={`shape-${key}`}
@@ -1068,7 +1298,7 @@ label: t('imageFit'),
           annotation.id,
           false,
           (activeTool === 'erase' && eraseHover === annotation.id)
-          || (activeTool === 'select' && selectedId === annotation.id),
+          || (activeTool === 'select' && selectHover === annotation.id),
         )),
         ...(draft === null
           ? []
@@ -1097,9 +1327,8 @@ renderMeasurement(draft, -1, true),
   const selectTool = (next: Tool): void => {
     setTool(next)
     setEraseHover(null)
+    setSelectHover(null)
     setHoverAction(null)
-    if (next !== 'select')
-      setSelectedId(null)
   }
 
   return (
@@ -1230,6 +1459,7 @@ renderMeasurement(draft, -1, true),
               <button
                 type="button"
                 className={css.imageToolButton}
+                data-edge="start"
                 aria-label={t('imageToolPan')}
                 aria-pressed={activeTool === 'pan' || rightPanning}
                 disabled={!ready}
@@ -1274,6 +1504,18 @@ renderMeasurement(draft, -1, true),
                 <IconMeasureLineOutline16 size={14} />
               </button>
             </Tooltip>
+            <Tooltip label={t('imageToolRect')} side="top" portal>
+              <button
+                type="button"
+                className={css.imageToolButton}
+                aria-label={t('imageToolRect')}
+                aria-pressed={activeTool === 'rect' && !rightPanning}
+                disabled={!ready}
+                onClick={() => { selectTool('rect') }}
+              >
+                <IconMeasureAreaOutline16 size={14} />
+              </button>
+            </Tooltip>
             <Tooltip label={t('imageToolErase')} side="top" portal>
               <button
                 type="button"
@@ -1290,12 +1532,13 @@ renderMeasurement(draft, -1, true),
               <button
                 type="button"
                 className={css.imageToolButton}
+                data-edge="end"
                 aria-label={t('imageClearMeasurements')}
                 disabled={annotations.length === 0}
                 onClick={() => {
                   setAnnotations([])
                   setEraseHover(null)
-                  setSelectedId(null)
+                  setSelectHover(null)
                   setHoverAction(null)
                 }}
               >

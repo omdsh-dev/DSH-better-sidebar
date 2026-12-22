@@ -81,6 +81,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 </div>
 
 - **🖥️ Bottom Workbench**: self-drawn bottom panel coexisting with the native right sidebar — drag-to-split panes, multiple terminal tabs per session, fullscreen auto-collapse, and automatic mobile drawer fallback (`<768px`).
+- **🖼️ Image Pixel Viewer**: built-in raster image viewer (`png / jpg / jpeg / gif / webp / bmp / ico`, keeping `svg` on the host preview) with cursor-anchored continuous zoom, 25%–3200% zoom menu & fit-to-window, nearest-neighbour rendering at ≥ 100%, pixel grid & pixel-aligned checkerboard above 800%, and native right-click menu pass-through. Enable **Image pixel measurement tools** under **Settings → Side card → Image** (off by default) for live dimensions/coordinates plus **single-axis distance, two-axis distance, and rectangle measurement (width, height, and pixel corners)** with drag-to-move, endpoint/corner handle resizing, edge auto-scroll, per-item erase, and clear all (toggleable off anytime to fall back to the host preview).
 - **🪟 macOS-desktop-only "Close Window" button**: a one-click close control at the right end of the session header, beside the bottom-workbench toggle, tucks the window away; rendered only on macOS desktop, absent on Web and on Windows / Linux desktop, which keep their native title bars.
 
 ---
