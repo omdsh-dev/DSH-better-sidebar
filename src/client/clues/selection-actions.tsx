@@ -2,7 +2,7 @@ import type { KeyboardEvent, MouseEvent, MutableRefObject, ReactNode } from 'rea
 import type { SelectionSettings } from '../../shared/selection-settings.ts'
 import type { PendingReference } from '../sidechat/conversation-draft.ts'
 import type { ClueClientResourceInput } from './api.ts'
-import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, Input, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 /**
  * UI19 selection actions: the ONE selection control shared by the shared text
@@ -455,12 +455,10 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
   const canDirectRewrite = props.applyRewrite !== undefined
   const canAgentRewrite = !props.comment && props.writable !== false && workspaceId !== undefined && resource !== undefined
   const editEnabled = !settings.disabled.rewrite && (canDirectRewrite || canAgentRewrite)
-  const hasInsertMain = !settings.disabled.insertMain
-  const hasInsertSide = !settings.disabled.insertSide
-  const visibleMid = settings.menuOrder.filter(id => (id === 'translate'
-    ? translateEnabled
-    : editEnabled))
-  if (!settings.enabled || (!hasInsertMain && !hasInsertSide && visibleMid.length === 0))
+  const visibleActions = settings.menuOrder.filter(id =>
+    !settings.disabled[id] && (id !== 'rewrite' || editEnabled),
+  )
+  if (!settings.enabled || visibleActions.length === 0)
     return null
   if (panel === 'edit' && !editEnabled)
     return null
@@ -471,6 +469,33 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
     const retry = failure?.retry
     setFailure(null)
     retry?.()
+  }
+
+  const runCopy = async (id: 'copy' | 'copyMain' | 'copySide'): Promise<void> => {
+    if (busyRef.current)
+      return
+    busyRef.current = true
+    setBusy(id)
+    setFailure(null)
+    // Both destinations receive the same formatted selection payload. Copy
+    // that text directly without invoking either composer or the model.
+    const text = id === 'copy'
+      ? selection
+      : props.reference?.text ?? insert
+    try {
+      if (await writeClipboard(text)) {
+        props.onClose?.()
+        return
+      }
+      setFailure({
+        message: t('selectionCopyFailed'),
+        retry: () => { void runCopy(id) },
+      })
+    }
+    finally {
+      busyRef.current = false
+      setBusy(null)
+    }
   }
 
   const runInsert = async (id: 'insertMain' | 'insertSide'): Promise<void> => {
@@ -752,15 +777,17 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
       {panel === 'main' && (
         <>
           <div ref={barRef} className={css.pillBar} role="toolbar" aria-label={clueSelectionLabel('menu')}>
-            {hasInsertMain && pillButton('insertMain', t('selectionInsertMain'), () => { void runInsert('insertMain') })}
-            {hasInsertSide && pillButton('insertSide', t('selectionInsertSide'), () => { void runInsert('insertSide') })}
-            {settings.menuOrder.map(id => id === 'translate'
-              ? (translateEnabled
-                  ? pillButton('translate', clueSelectionLabel('translate'), () => { void startTranslate() })
-                  : null)
-              : (editEnabled
-                  ? pillButton('rewrite', clueSelectionLabel('rewrite'), openEdit)
-                  : null))}
+            {visibleActions.map((id) => {
+              switch (id) {
+                case 'insertMain': return pillButton(id, t('selectionInsertMain'), () => { void runInsert(id) })
+                case 'insertSide': return pillButton(id, t('selectionInsertSide'), () => { void runInsert(id) })
+                case 'translate': return pillButton(id, clueSelectionLabel(id), () => { void startTranslate() })
+                case 'rewrite': return pillButton(id, clueSelectionLabel(id), openEdit)
+                case 'copy': return pillButton(id, t('copy'), () => { void runCopy(id) })
+                case 'copyMain': return pillButton(id, t('selectionCopyMain'), () => { void runCopy(id) })
+                case 'copySide': return pillButton(id, t('selectionCopySide'), () => { void runCopy(id) })
+              }
+            })}
           </div>
           {errorNode(css.errorCard)}
         </>
