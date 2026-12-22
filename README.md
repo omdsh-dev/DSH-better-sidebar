@@ -221,7 +221,7 @@ export function apply(ctx: Context) {
 ```
 
 <details>
-<summary><b>📦 Ecosystem catalog (47 tab plugins · 7 viewer plugins · 5 enhancements)</b></summary>
+<summary><b>📦 Ecosystem catalog (47 tab plugins · 8 viewer plugins · 5 enhancements)</b></summary>
 
 ### 📑 Tab plugins (sidebar pages)
 
@@ -286,6 +286,7 @@ export function apply(ctx: Context) {
 | [AnakinCao/dsh-md-export](https://github.com/AnakinCao/dsh-md-export) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-md-export?style=flat&color=4d6bfe" /> | Markdown export: one-click export of `.md` (with tables, code blocks, and Mermaid diagrams) to standalone HTML or PDF |
 | [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-code-nav?style=flat&color=4d6bfe" /> | Code preview navigator: syntax highlighting, class/method/variable symbol outline with one-click jump, and in-file search |
 | [shuuul/dsh-bioviewer](https://github.com/shuuul/dsh-bioviewer) | <img alt="stars" src="https://img.shields.io/github/stars/shuuul/dsh-bioviewer?style=flat&color=4d6bfe" /> | BioViewer: Mol\* molecular viewer (`.pdb` / `.cif` / `.mrc` / `.cmm`, incl. `.gz`) plus BioViewer tab and `bio_open` / `bio_add` tools |
+| [pinion05/dsh-3d-viewer](https://github.com/pinion05/dsh-3d-viewer) | <img alt="stars" src="https://img.shields.io/github/stars/pinion05/dsh-3d-viewer?style=flat&color=4d6bfe" /> | 3D model preview: GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS, with orbit/zoom, animation playback, wireframe and grid toggles |
 
 ### 🧰 Enhancements & tools
 

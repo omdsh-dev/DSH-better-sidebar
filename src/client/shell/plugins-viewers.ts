@@ -56,4 +56,11 @@ export const builtinViewerPlugins: readonly PluginEntry[] = [
     description: () => t('pluginBioviewerDesc'),
     install: 'cd ~/.dsh && dsh plugin --profile web add dsh-bioviewer',
   },
+  {
+    id: '@local/dsh-3d-viewer',
+    name: () => t('pluginDsh3dViewerName'),
+    url: 'https://github.com/pinion05/dsh-3d-viewer',
+    description: () => t('pluginDsh3dViewerDesc'),
+    install: 'cd ~/.dsh && dsh plugin --profile web add https://github.com/pinion05/dsh-3d-viewer.git',
+  },
 ]

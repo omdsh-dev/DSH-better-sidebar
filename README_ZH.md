@@ -221,7 +221,7 @@ export function apply(ctx: Context) {
 ```
 
 <details>
-<summary><b>📦 生态插件目录（47 个 Tab 插件 · 7 个预览插件 · 5 个增强工具）</b></summary>
+<summary><b>📦 生态插件目录（47 个 Tab 插件 · 8 个预览插件 · 5 个增强工具）</b></summary>
 
 ### 📑 Tab 插件（注册侧边栏页面）
 
@@ -286,6 +286,7 @@ export function apply(ctx: Context) {
 | [AnakinCao/dsh-md-export](https://github.com/AnakinCao/dsh-md-export) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-md-export?style=flat&color=4d6bfe" /> | Markdown 导出：一键将当前 `.md`（含表格/代码块/Mermaid）渲染为独立 HTML 或打印导出 PDF |
 | [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-code-nav?style=flat&color=4d6bfe" /> | 代码预览导航：语法高亮、类/方法/变量符号大纲一键跳转与文件内高亮查找 |
 | [shuuul/dsh-bioviewer](https://github.com/shuuul/dsh-bioviewer) | <img alt="stars" src="https://img.shields.io/github/stars/shuuul/dsh-bioviewer?style=flat&color=4d6bfe" /> | BioViewer 分子预览：基于 Mol\* 预览 PDB / mmCIF / MRC 密度图 / `.cmm`（含 `.gz`），附带工作区页签与 `bio_open` / `bio_add` 工具 |
+| [pinion05/dsh-3d-viewer](https://github.com/pinion05/dsh-3d-viewer) | <img alt="stars" src="https://img.shields.io/github/stars/pinion05/dsh-3d-viewer?style=flat&color=4d6bfe" /> | 3D 模型预览：GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS，支持轨道缩放、动画播放、线框与网格切换 |
 
 ### 🧰 增强与工具
 

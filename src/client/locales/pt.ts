@@ -759,6 +759,8 @@ export const pt: Record<string, string> = {
   pluginPrInboxDesc: 'Os PRs do GitHub do workspace atual em três grupos — criados por mim / aguardando minha revisão / mesclados por mim — com corpo, resumo de comentários e arquivos alterados no painel; somente leitura via seu login local do gh',
   pluginBioviewerName: 'BioViewer',
   pluginBioviewerDesc: 'Pré-visualização Mol* (PDB / mmCIF / mapas MRC / moléculas pequenas e marcadores Chimera .cmm, incluindo .gz) no editor better-sidebar, mais aba de espaço de trabalho BioViewer e ferramentas bio_open / bio_add',
+  pluginDsh3dViewerName: 'Visualizador de modelos 3D',
+  pluginDsh3dViewerDesc: 'Pré-visualização de modelos 3D: GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS, com órbita/zoom, reprodução de animações, alternância de wireframe e grade, e recursos externos da pasta do modelo',
   settingsGroupTabs: 'Abas',
   settingsGroupSources: 'Fontes de pistas',
   settingsGroupAppearance: 'Aparência',

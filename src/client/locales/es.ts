@@ -744,6 +744,8 @@ export const es: Record<string, string> = {
   pluginPrInboxDesc: 'Muestra los PR de GitHub del espacio de trabajo en tres grupos (los que abrí / esperando mi revisión / los que fusioné); al abrir se leen el cuerpo, el resumen de comentarios y los archivos modificados, reutiliza el inicio de sesión local de gh y es de solo lectura',
   pluginBioviewerName: 'BioViewer Vista previa molecular',
   pluginBioviewerDesc: 'Previsualiza PDB / mmCIF / mapas de densidad MRC / moléculas pequeñas y marcadores Chimera .cmm (incluido .gz) en el editor de better-sidebar, y ofrece la pestaña de espacio de trabajo BioViewer y las herramientas bio_open / bio_add',
+  pluginDsh3dViewerName: 'Visor de modelos 3D',
+  pluginDsh3dViewerDesc: 'Vista previa de modelos 3D: GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS, con órbita/zoom, reproducción de animaciones, alternancia de malla metálica y rejilla, y recursos externos de la carpeta del modelo',
   pluginZoteroWorkspaceName: 'dsh-zotero-workspace Espacio de trabajo Zotero',
   pluginZoteroWorkspaceDesc: 'Lleva la biblioteca de Zotero a la barra lateral: árbol de colecciones, lista y detalle de elementos y búsqueda en el servidor, lee el PDF renderizado y el Markdown analizado, e inserta la cita y las rutas de archivo en la conversación actual; API local de solo lectura, sin MCP',
   pluginSidebarQaName: 'dsh-sidebar-qa Seleccionar y preguntar',

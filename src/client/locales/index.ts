@@ -770,6 +770,8 @@ export const zh = {
   pluginPrInboxDesc: '按「我提的 / 待我审 / 我合并的」三桶看当前工作区的 GitHub PR；点开可读正文、评论摘要与改动文件清单，复用本机 gh 登录，只读',
   pluginBioviewerName: 'BioViewer 分子预览',
   pluginBioviewerDesc: '为 better-sidebar 预览 PDB / mmCIF / MRC 密度图 / 小分子和 Chimera .cmm 标记（含 .gz），提供 BioViewer 工作区标签，以及 bio_open / bio_add 工具',
+  pluginDsh3dViewerName: '3D 模型预览',
+  pluginDsh3dViewerDesc: '3D 模型预览：GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS，支持轨道缩放、动画播放、线框与网格切换，以及模型同目录的外部资源',
   // ── S8: grouped settings navigation ──
   settingsGroupTabs: '标签页',
   settingsGroupSources: '线索来源',
@@ -2103,6 +2105,8 @@ export const en: Record<keyof typeof zh, string> = {
   pluginPrInboxDesc: 'The current workspace\'s GitHub PRs in three buckets — authored by me / needs my review / merged by me — with in-panel body, comment summaries and changed files; read-only through your local gh login',
   pluginBioviewerName: 'BioViewer',
   pluginBioviewerDesc: 'Mol* file preview (PDB / mmCIF / MRC maps / small molecules and Chimera .cmm, including .gz) for the better-sidebar editor, plus a BioViewer workspace tab and bio_open / bio_add tools',
+  pluginDsh3dViewerName: '3D Model Viewer',
+  pluginDsh3dViewerDesc: '3D model preview: GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS, with orbit/zoom, animation playback, wireframe and grid toggles, and side-file resources',
   // ── S8: grouped settings navigation ──
   settingsGroupTabs: 'Tabs',
   settingsGroupSources: 'Clue sources',
