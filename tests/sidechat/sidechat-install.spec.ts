@@ -15,7 +15,7 @@
  *    instead of as ready.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { ensureOfficialSidechat } from '../../src/client/sidechat/sidechat-install.ts'
+import { ensureOfficialSidechat, officialSidechatVersionOf, reinstallOfficialSidechat } from '../../src/client/sidechat/sidechat-install.ts'
 
 const PLUGIN = '@deepseek-ai/dsh-client-ui-sidechat'
 
@@ -31,11 +31,13 @@ function managerWith(options: {
   install?: { ok: boolean, application?: string, code?: string }
     | ((spec: string) => { ok: boolean, application?: string, code?: string })
   enable?: { ok: boolean, application?: string, code?: string }
+  remove?: { ok: boolean, application?: string, code?: string }
 }) {
   const calls = {
     list: [] as Array<{ names?: readonly string[] } | undefined>,
     install: [] as Array<{ spec: string, options?: { enabled?: boolean, expected?: { name: string, version: string } } }>,
     enable: [] as string[],
+    remove: [] as string[],
   }
   const reply = (spec: string) => typeof options.install === 'function'
     ? options.install(spec)
@@ -80,6 +82,25 @@ function managerWith(options: {
         : {
             ok: true as const,
             value: { application: (options.enable?.application ?? 'applied') as never },
+          }
+    },
+    removeBundle: async (name: string) => {
+      calls.remove.push(name)
+      return options.remove?.ok === false
+        ? {
+            ok: false as const,
+            error: { code: options.remove.code ?? 'remove-failed' },
+          }
+        : {
+            ok: true as const,
+            value: {
+              application: (options.remove?.application ?? 'applied') as never,
+              ...(options.remove?.code === undefined
+                ? {}
+                : {
+                    error: { code: options.remove.code },
+                  }),
+            },
           }
     },
   }
@@ -280,5 +301,162 @@ describe('official side-chat install', () => {
       kind: 'failed',
       message: 'plugin-manager-unavailable',
     })
+  })
+})
+
+describe('official side-chat version check', () => {
+  it('reports a mismatch when the installed version differs from the running Host', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.2.3-alpha.3',
+        },
+      ],
+    })
+    await expect(officialSidechatVersionOf(contextWith(manager, '0.3.0-rc.4'))).resolves.toEqual({
+      kind: 'mismatch',
+      installed: '0.2.3-alpha.3',
+      host: '0.3.0-rc.4',
+    })
+    expect(calls.list).toEqual([
+      {
+        names: [PLUGIN],
+      },
+    ])
+  })
+
+  it('reports matching when the installed version equals the Host release', async () => {
+    const { manager } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.3.0-rc.4',
+        },
+      ],
+    })
+    await expect(officialSidechatVersionOf(contextWith(manager, '0.3.0-rc.4'))).resolves.toEqual({ kind: 'matching' })
+  })
+
+  it('stays unknown when the Host release or the installed version is unavailable', async () => {
+    const same = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.3.0-rc.4',
+        },
+      ],
+    })
+    await expect(officialSidechatVersionOf(contextWith(same.manager))).resolves.toEqual({ kind: 'unknown' })
+    const missingVersion = managerWith({
+      bundles: [
+        { name: PLUGIN, enabled: true, installed: true },
+      ],
+    })
+    await expect(officialSidechatVersionOf(contextWith(missingVersion.manager, '0.3.0-rc.4'))).resolves.toEqual({ kind: 'unknown' })
+  })
+
+  it('stays unknown when the bundle is not installed or has no plugin manager', async () => {
+    const empty = managerWith({ bundles: [] })
+    await expect(officialSidechatVersionOf(contextWith(empty.manager, '0.3.0-rc.4'))).resolves.toEqual({ kind: 'unknown' })
+    await expect(officialSidechatVersionOf(contextWith(undefined, '0.3.0-rc.4'))).resolves.toEqual({ kind: 'unknown' })
+  })
+})
+
+describe('official side-chat reinstall', () => {
+  it('removes the installed bundle and installs the Host release with its expected pin', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.2.3-alpha.3',
+        },
+      ],
+    })
+    await expect(reinstallOfficialSidechat(contextWith(manager, '0.3.0-rc.4'))).resolves.toEqual({ kind: 'reload-required' })
+    expect(calls.remove).toEqual([PLUGIN])
+    expect(calls.install).toEqual([
+      {
+        spec: `${PLUGIN}@0.3.0-rc.4`,
+        options: {
+          enabled: true,
+          expected: { name: PLUGIN, version: '0.3.0-rc.4' },
+        },
+      },
+    ])
+  })
+
+  it('stops without installing when removing the old bundle fails', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.2.3-alpha.3',
+        },
+      ],
+      remove: { ok: false, code: 'permission' },
+    })
+    await expect(reinstallOfficialSidechat(contextWith(manager, '0.3.0-rc.4'))).resolves.toEqual({
+      kind: 'failed',
+      message: 'permission',
+    })
+    expect(calls.install).toEqual([])
+  })
+
+  it('reports a failed removal application without installing', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.2.3-alpha.3',
+        },
+      ],
+      remove: { ok: true, application: 'failed', code: 'stop-profile' },
+    })
+    await expect(reinstallOfficialSidechat(contextWith(manager, '0.3.0-rc.4'))).resolves.toEqual({
+      kind: 'failed',
+      message: 'stop-profile',
+    })
+    expect(calls.install).toEqual([])
+  })
+
+  it('refuses to reinstall a bundle that is not installed', async () => {
+    const { manager, calls } = managerWith({ bundles: [] })
+    await expect(reinstallOfficialSidechat(contextWith(manager, '0.3.0-rc.4'))).resolves.toEqual({
+      kind: 'failed',
+      message: 'not-installed',
+    })
+    expect(calls.remove).toEqual([])
+  })
+
+  it('fails before removing when the Host version is unknown', async () => {
+    const { manager, calls } = managerWith({
+      bundles: [
+        {
+          name: PLUGIN,
+          enabled: true,
+          installed: true,
+          version: '0.2.3-alpha.3',
+        },
+      ],
+    })
+    await expect(reinstallOfficialSidechat(contextWith(manager))).resolves.toEqual({
+      kind: 'failed',
+      message: 'host-version-unavailable',
+    })
+    expect(calls.remove).toEqual([])
+    expect(calls.install).toEqual([])
   })
 })
