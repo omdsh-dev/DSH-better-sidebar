@@ -168,8 +168,9 @@ class GitBarMarker extends GutterMarker {
   }
 }
 
-/** The per-line classes of the line-number gutter (one entry per line). */
-const gitLineNumberClasses = gutterLineClass.compute([gitLineKindsField], (state: EditorState) => {
+// Git supplies line numbers, but CodeMirror consumes absolute line starts.
+// Editing can shift those offsets without changing the Git snapshot.
+const gitLineNumberClasses = gutterLineClass.compute(['doc', gitLineKindsField], (state: EditorState) => {
   const ranges = []
   for (const [line, kind] of state.field(gitLineKindsField)) {
     if (line < 1 || line > state.doc.lines)
