@@ -3,7 +3,8 @@ import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 /**
  * The plugin's Side chat hub around the official backend: the three plugin
- * compatibility states (ready / outdated legacy tab / missing) and the
+ * compatibility states (ready / outdated legacy tab / missing), the reinstall
+ * prompt for a plugin whose version differs from the Host, and the
  * cause-specific failure notice when starting a conversation fails.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -22,11 +23,16 @@ function homeCtx(options: {
   state: 'ready' | 'outdated' | 'missing'
   fork?: (request: { sessionId: string }) => Promise<unknown>
   pluginNav?: boolean
+  hostVersion?: string
+  installedVersion?: string
 }) {
   const calls = {
     fork: [] as unknown[],
     open: [] as Array<{ sessionId: string, address: string }>,
     openList: 0,
+    listBundles: 0,
+    remove: [] as string[],
+    install: [] as string[],
   }
   const tabs = {
     get: (kind: string) => (kind === 'sidechat'
@@ -50,10 +56,53 @@ function homeCtx(options: {
     getSnapshot: () => snapshot,
     subscribe: () => () => {},
   }
+  const pluginManager = {
+    listBundles: async () => {
+      calls.listBundles += 1
+      return {
+        ok: true as const,
+        value: options.installedVersion === undefined
+          ? []
+          : [
+              {
+                name: OFFICIAL_SIDECHAT_PLUGIN_ID,
+                enabled: true,
+                installed: true,
+                version: options.installedVersion,
+              },
+            ],
+      }
+    },
+    removeBundle: async (name: string) => {
+      calls.remove.push(name)
+      return {
+        ok: true as const,
+        value: { application: 'applied' },
+      }
+    },
+    installBundle: async (spec: string) => {
+      calls.install.push(spec)
+      return {
+        ok: true as const,
+        value: { application: 'applied' },
+      }
+    },
+  }
   const ctx = {
     get(key: string) {
       if (key === 'remote.sidechat')
         return remote
+      if (key === 'remote.pluginManager')
+        return pluginManager
+      if (key === 'modules') {
+        return options.hostVersion === undefined
+          ? undefined
+          : {
+              manifest: {
+                release: { version: options.hostVersion },
+              },
+            }
+      }
       if (key === 'sidebarRightTabs') {
         return options.state === 'missing'
           ? undefined
@@ -83,14 +132,15 @@ function homeCtx(options: {
 }
 
 describe('sideChatHome official plugin states', () => {
-  it('shows an actionable outdated state for the legacy tab-only plugin, with a plugin-manager action', () => {
+  it('shows a reinstall action for the legacy tab-only plugin instead of a doomed fork', () => {
     const h = homeCtx({ state: 'outdated' })
     const mounted = renderRoot(createElement(SideChatHome, { ctx: h.ctx, sessionId: 'main-1' }))
     const page = mounted.container.querySelector('[data-sidebar-surface="sidechat-hub"]')
-    expect(page?.getAttribute('data-better-sidechat-state')).toBe('outdated')
-    expect(mounted.container.textContent).toContain(t('sideChatOfficialOutdated'))
-    expect(mounted.container.textContent).toContain(t('sideChatOfficialOutdatedDesc'))
+    expect(page?.getAttribute('data-better-sidechat-state')).toBe('reinstall')
+    expect(mounted.container.textContent).toContain(t('sideChatOfficialReinstallTitle'))
+    expect(mounted.container.textContent).toContain(t('sideChatOfficialReinstallDesc'))
     expect(mounted.container.querySelector('[data-better-sidechat-new]')).toBeNull()
+    expect(mounted.container.querySelector('[data-better-sidechat-reinstall]')).not.toBeNull()
     expect(mounted.container.textContent).not.toContain(t('sideChatOfficialInstall'))
     const open = mounted.container.querySelector('[data-better-sidechat-open-plugins]') as HTMLButtonElement | null
     expect(open).not.toBeNull()
@@ -104,7 +154,44 @@ describe('sideChatHome official plugin states', () => {
     const h = homeCtx({ state: 'outdated', pluginNav: false })
     const mounted = renderRoot(createElement(SideChatHome, { ctx: h.ctx, sessionId: 'main-1' }))
     expect(mounted.container.querySelector('[data-better-sidechat-open-plugins]')).toBeNull()
-    expect(mounted.container.textContent).toContain(t('sideChatOfficialOutdated'))
+    expect(mounted.container.querySelector('[data-better-sidechat-reinstall]')).not.toBeNull()
+    expect(mounted.container.textContent).toContain(t('sideChatOfficialReinstallTitle'))
+    mounted.unmount()
+  })
+
+  it('prompts a reinstall when the installed plugin version differs from the Host, and reinstalls on click', async () => {
+    const h = homeCtx({ state: 'ready', hostVersion: '0.3.0-rc.4', installedVersion: '0.3.0-rc.3' })
+    const mounted = renderRoot(createElement(SideChatHome, { ctx: h.ctx, sessionId: 'main-1' }))
+    await act(async () => { await Promise.resolve() })
+    const page = mounted.container.querySelector('[data-sidebar-surface="sidechat-hub"]')
+    expect(page?.getAttribute('data-better-sidechat-state')).toBe('reinstall')
+    expect(mounted.container.textContent).toContain(t('sideChatOfficialReinstallTitle'))
+    expect(mounted.container.textContent).toContain(t('sideChatOfficialReinstallDetail', {
+      installed: '0.3.0-rc.3',
+      host: '0.3.0-rc.4',
+    }))
+    expect(mounted.container.querySelector('[data-better-sidechat-new]')).toBeNull()
+    const button = mounted.container.querySelector('[data-better-sidechat-reinstall]') as HTMLButtonElement | null
+    expect(button).not.toBeNull()
+    await act(async () => {
+      button!.click()
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(h.calls.remove).toEqual([OFFICIAL_SIDECHAT_PLUGIN_ID])
+    expect(h.calls.install).toEqual([`${OFFICIAL_SIDECHAT_PLUGIN_ID}@0.3.0-rc.4`])
+    expect(mounted.container.textContent).toContain(t('sideChatOfficialReinstalled'))
+    mounted.unmount()
+  })
+
+  it('keeps the ready state when the installed plugin version matches the Host', async () => {
+    const h = homeCtx({ state: 'ready', hostVersion: '0.3.0-rc.4', installedVersion: '0.3.0-rc.4' })
+    const mounted = renderRoot(createElement(SideChatHome, { ctx: h.ctx, sessionId: 'main-1' }))
+    await act(async () => { await Promise.resolve() })
+    expect(mounted.container.querySelector('[data-better-sidechat-state="ready"]')).not.toBeNull()
+    expect(mounted.container.querySelector('[data-better-sidechat-new]')).not.toBeNull()
+    expect(mounted.container.querySelector('[data-better-sidechat-reinstall]')).toBeNull()
     mounted.unmount()
   })
 
