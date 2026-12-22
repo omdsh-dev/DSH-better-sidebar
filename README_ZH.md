@@ -103,7 +103,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # 要求 DSH 0.3.0-rc.1
 ## 🚀 安装与版本匹配
 
 **方式一 · 客户端界面安装（推荐）**
-- 打开 **左侧边栏 → `插件` → 右上角「添加插件」**，输入 **`dsh-better-sidebar@0.35.1`**（或 `dsh-better-sidebar@latest`）即可安装。
+- 打开 **左侧边栏 → `插件` → 右上角「添加插件」**，输入 **`dsh-better-sidebar@0.36.0`**（或 `dsh-better-sidebar@latest`）即可安装。
 
 **方式二 · 命令行安装**
 
@@ -115,7 +115,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 > [!IMPORTANT]
 > **插件版本必须与 DSH 宿主线严格匹配：**
-> - **v0.35.1 要求 DSH `0.3.0-rc.1+`**（`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`，Cordis `4.2.0`）。
+> - **v0.36.0 要求 DSH `0.3.0-rc.1+`**（`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`，Cordis `4.2.0`）。
 > - **DSH `0.2.3-alpha.4+`** 请固定 `dsh-better-sidebar@0.34.0-alpha.4`。
 > - **DSH `0.2.2-rc.3+`** 请固定上一稳定版 `dsh-better-sidebar@0.33.0`。
 > - `0.x` 的 semver caret 不会跨 minor 版本，一个构建只服务一条宿主线。请升级 DSH 或按下方矩阵显式固定版本。
@@ -125,7 +125,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 | 你的 DSH 版本 | 安装命令 |
 | --- | --- |
-| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.35.1` |
+| **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.36.0` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
 | **0.2.2-rc.3+** | `dsh plugin --profile web add dsh-better-sidebar@0.33.0` |
@@ -150,14 +150,14 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 ```text
 帮我安装 dsh-better-sidebar 插件（DSH 双工作台侧边栏），步骤：
-1. 先确认 DSH 为 0.3.0-rc.1 或更新版本，再执行：dsh plugin --profile web add dsh-better-sidebar@0.35.1
+1. 先确认 DSH 为 0.3.0-rc.1 或更新版本，再执行：dsh plugin --profile web add dsh-better-sidebar@0.36.0
 2. 完成后提醒我硬刷新浏览器（Cmd/Ctrl+Shift+R）
 遇到报错先查 https://github.com/omdsh-dev/DSH-better-sidebar README 的常见问题表。
 ```
 
 **一键脚本**——克隆本仓库后执行：
-- macOS / Linux / Windows Git Bash：`bash scripts/install.sh 0.35.1`
-- Windows 原生 PowerShell：`./scripts/install.ps1 -Version 0.35.1`
+- macOS / Linux / Windows Git Bash：`bash scripts/install.sh 0.36.0`
+- Windows 原生 PowerShell：`./scripts/install.ps1 -Version 0.36.0`
 
 **更新**：重跑对应宿主线的安装命令，然后硬刷新浏览器即可。
 
@@ -172,11 +172,11 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 | 报 `minimum release age` / 版本不足 24h | 该版本发布不足 24 小时。稍等或重跑一次（pnpm 会自动补 `minimumReleaseAgeExclude`）。 |
 | 报「找不到 profile 目录」 | 先执行一次 `dsh web` 初始化 `~/.dsh/profiles/web`。 |
 | 启动即崩：`DesktopHostFatalError: … required plugins did not activate / better-sidebar` | profile 里残留了旧版 `@deepseek-ai/dsh-*` 副本抢先解析导致混版。用随包体检脚本确认：`node ~/.dsh/profiles/web/node_modules/dsh-better-sidebar/scripts/check-profile-host-tree.mjs ~/.dsh/profiles/web`，从 profile 的 `package.json` / overrides 移除 `@deepseek-ai/dsh-*` 后在该目录 `pnpm install` 并重启。 |
-| 任务管理整页报 `Cannot read properties of undefined (reading 'map')` | 插件 **≤0.30.1** 装在 **DSH 0.2.2+** 上的已知不兼容（`agentTeam` 移除了 `members`）。请升级到 `v0.33.0`（0.2.2-rc.3+）或 `v0.35.1`（0.3.0-rc.1+）。见 [#1169](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1169)。 |
+| 任务管理整页报 `Cannot read properties of undefined (reading 'map')` | 插件 **≤0.30.1** 装在 **DSH 0.2.2+** 上的已知不兼容（`agentTeam` 移除了 `members`）。请升级到 `v0.33.0`（0.2.2-rc.3+）或 `v0.36.0`（0.3.0-rc.1+）。见 [#1169](https://github.com/omdsh-dev/DSH-better-sidebar/issues/1169)。 |
 | 页面出现**两个侧边栏** | 双挂载。删掉 `~/.dsh/profiles/web/cordis.patch.yml` 里旧的手动 `- insert: ... better-sidebar ...` 行；聚合包以不同 id 挂载时会自动退让。 |
 | 升级后设置页的值去哪了 | DSH 0.1.7 起偏好存在 profile 挂载行（`better-sidebar`）上，首次启动会自动一次性回迁旧 `settings.yaml` 且不覆盖新值。 |
 | 终端无法使用 | 终端由 **DSH 自身**提供（插件不自带 PTY）；底部终端提示「宿主未提供终端能力」代表当前部署未挂载终端控制器。 |
-| 提示 `dsh: command not found` | 先安装 DSH，或用 `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.35.1`。 |
+| 提示 `dsh: command not found` | 先安装 DSH，或用 `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.36.0`。 |
 
 </details>
 
@@ -186,16 +186,18 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 > 完整逐项记录：[CHANGELOG.md](./CHANGELOG.md)（中文权威） · [CHANGELOG_EN.md](./CHANGELOG_EN.md) · [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)
 
+### v0.36.0 — 图片像素查看器 · Markdown 实时模式 · 提交图筛选与储存库
+- **图片像素查看器**：内置光栅图片查看器与像素测距工具（默认关闭），支持缩放 / 平移 / 像素网格，底部缩放胶囊居中并带官方倍率菜单。
+- **Markdown 实时模式**：编辑器新增「预览 / 实时 / 编辑」三态，标题、表格、代码块和任务列表可就地渲染；预览 / 编辑字号独立可调（10–32px）。
+- **Git 与任务管理**：提交图新增作者列与提交人筛选，新增可折叠的「储存库」树；任务图可平移缩放并显示各 Agent 的模型。
+- **官方侧边对话**：一键安装改为匹配运行中 DSH 的官方插件版本；版本不匹配时直接提示「请重装」并可一键重装。
+
 ### v0.35.1 — 全渠道品牌介绍与插件元数据更新
 - **统一 npm / GitHub / README / 客户端插件页介绍口径**：明确 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并同步更新 `package.json`、`locale/*.json` 与 `detail/DETAIL*.md` 以覆盖 v0.35 全套功能。
 
 ### v0.35.0 — 划选浮窗防遮挡修复与大版本焕新
 - **划选浮窗不再遮挡多行拖拽选区**：CodeMirror 拖拽期间隐藏菜单，松手后按完整选区纵向区间 `[top, bottom]` 在选区上方或下方展开，Markdown 预览与线索文档正文同步修复。
 - **README 与截图全面焕新**：8 张全新 DSH 0.3.0-rc.1 截图（主图为多层级子代理任务拓扑），精简核心介绍、突出双模式文件树与高度自定义入口、补齐内置生态目录。
-
-### v0.34.0 / v0.34.1 — DSH 0.3.0-rc.1 · 线索收集 · 增强时间线 · 官方侧边对话
-- **适配 DSH 0.3.0-rc.1**：14 条 DSH peer 与 `engines.dsh` 抬至 `>=0.3.0-rc.1 <0.4.0`（Cordis `4.2.0`），桌面文件能力迁至 `remote.desktopFiles`，并修复 DSH 0.3.0 上侧边对话一键安装报错。
-- **重磅功能**：新增线索收集中心（本地/飞书/GitHub + `.cluepack` + 划选翻译/改写）、增强版时间线、官方侧边对话后端、Git 可拖动分区与原位放弃更改、全预览器刷新、文件树 toolbar/dock 扩展点、统一平面 UI 套件、流式样式重算 **40–51ms → 1.6–4.2ms** 与 **60fps** 常驻帧循环上限。
 
 ---
 
