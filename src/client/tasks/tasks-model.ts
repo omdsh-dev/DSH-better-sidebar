@@ -92,7 +92,7 @@ export interface TasksAgentNode {
   tasks?: TasksNodeTask[]
   /** Synthesized from a workflow run's member row (no catalog entry). */
   synthesized?: boolean
-  /** Jump target of the row (absent on the root node). */
+  /** Local transcript target, absent on the root and external executions. */
   childAddress?: SidebarSubagentAddress
 }
 
@@ -468,8 +468,12 @@ export function buildTasksModel(input: TasksModelInput): TasksNode[] {
               tasks: tasksByNode.get(entry.id),
             }
           : {}),
-        hasChildren: !isKnownLeaf(catalogs, entry.id),
-        childAddress: { parentSessionId: parentId, childSessionId: entry.id, mode: entry.mode },
+        hasChildren: entry.mode !== 'external' && !isKnownLeaf(catalogs, entry.id),
+        ...(entry.mode === 'external'
+          ? {}
+          : {
+              childAddress: { parentSessionId: parentId, childSessionId: entry.id, mode: entry.mode },
+            }),
       })
     }
 

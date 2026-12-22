@@ -2381,6 +2381,44 @@ describe('tasks page: node metrics and the sidebar transcript jump', () => {
     unmount()
   })
 
+  it('shows external task details without a local transcript action', async () => {
+    const snapshot = snapshotWithChildren(0)
+    const store = makeStore({
+      ...snapshot,
+      projectionsBySession: {
+        root: {
+          state: 'ready',
+          error: null,
+          values: {
+            subagentCatalog: [
+              {
+                id: 'remote',
+                label: 'Remote job',
+                createdAt: 1,
+                mode: 'external',
+              },
+            ],
+          },
+        },
+      },
+    })
+    const ctx = makeCtx(store, { opened: [] }, { opened: [], options: [] })
+    const { container, unmount } = renderRoot(createElement(SubagentView, { sessionId: 'root', active: true, ctx }))
+    try {
+      await flushJobs()
+      await act(async () => {
+        container.querySelector<HTMLElement>('[data-graph-node="remote"]')!.click()
+      })
+      const dialog = document.querySelector('[role="dialog"]')
+      expect(dialog?.textContent).toContain('Remote job')
+      expect(dialog?.textContent).not.toContain('查看转录')
+      expect(dialog?.querySelector('[aria-label="在主窗口中打开"]')).toBeNull()
+    }
+    finally {
+      unmount()
+    }
+  })
+
   it('opens the child transcript in the native sidebar, and the main window from the caret', async () => {
     const navigation: NavigationSpy = { opened: [] }
     const aside: AsideSpy = { opened: [], options: [] }
