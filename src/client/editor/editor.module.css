@@ -649,3 +649,19 @@
 .selectionPopup:focus-visible {
   background: var(--dsw-alias-button-floating-hover);
 }
+
+.fileTranslation {
+  max-height: 50%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  font: var(--dsw-font-xxs-12);
+}
+
+.fileTranslation pre {
+  margin: 0;
+  padding: 8px;
+  font: inherit;
+  white-space: pre-wrap;
+  user-select: text;
+}

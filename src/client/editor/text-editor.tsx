@@ -10,7 +10,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { openSearchPanel } from '@codemirror/search'
 import { EditorState } from '@codemirror/state'
 import { EditorView as CodeMirrorView, keymap, lineNumbers } from '@codemirror/view'
-import { IconCheckOutlineRegular, IconSearchOutlineRegular, MarkdownDelegateProvider, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { IconCheckOutlineRegular, IconGlobeOutlineRegular, IconSearchOutlineRegular, MarkdownDelegateProvider, MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 /**
  * The code/markdown file viewer: a CodeMirror 6 editor with line wrapping,
@@ -58,6 +58,7 @@ import {
 } from './editor-git-gutter.ts'
 import { createLivePreview } from './editor-live-preview.ts'
 import css from './editor.module.css'
+import { FileTranslation } from './file-translation.tsx'
 import { HtmlPreviewFrame } from './html-preview-frame.tsx'
 import { languageForPath } from './lang.ts'
 import { LargeFileView } from './large-file-view.tsx'
@@ -1393,6 +1394,35 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const [localUnlock, setLocalUnlock] = useState(() => props.store?.getPrefs().htmlViewerDefaultUnsafe === true)
   const htmlNoSandbox = props.store?.getPrefs().htmlViewerNoSandbox === true || localUnlock
 
+  // Read the live CodeMirror document on demand. The preview draft is only
+  // refreshed on mode changes and would miss edits made since the last switch.
+  const [translation, setTranslation] = useState<{
+    sessionId: string
+    path: string
+    content: string | undefined
+    source: string
+    revision: number
+  } | null>(null)
+  // Discard the snapshot before rendering a different file, even if two
+  // documents happen to contain identical text.
+  if (translation && (translation.sessionId !== scope.sessionId || translation.path !== path || translation.content !== content))
+    setTranslation(null)
+
+  const translate = useCallback(() => {
+    const source = viewRef.current?.state.doc.toString()
+    if (source !== undefined) {
+      setTranslation(previous => previous?.source === source
+        ? previous
+        : {
+            sessionId: scope.sessionId,
+            path,
+            content,
+            source,
+            revision: (previous?.revision ?? 0) + 1,
+          })
+    }
+  }, [scope.sessionId, path, content])
+
   // Host-toolbar mode (the merged editor header renders the controls): skip
   // the own toolbar row, report the state after every relevant render (the
   // JSON key guards redundant calls), and register the commands on mount.
@@ -1423,10 +1453,10 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       return
     // `save` reads live refs only, `setMode` is the stable state setter, and
     // `search` re-issuing its preview→edit hop is a no-op once in edit —
-    // registering this render's closures is safe for the mount's lifetime.
-    props.onToolbarControls?.({ setMode, save, search })
+    // re-register only when the translation command changes documents.
+    props.onToolbarControls?.({ setMode, save, search, translate })
     return () => { props.onToolbarControls?.(null) }
-  }, [hostToolbar])
+  }, [hostToolbar, translate])
 
   const pagedSource = largeFile !== undefined && !showingPreview && (
     <LargeFileView
@@ -1493,6 +1523,14 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           {editable && (
             <IconButton
               size="sm"
+              label={t('editorTranslateFile')}
+              icon={<IconGlobeOutlineRegular size={16} />}
+              onClick={translate}
+            />
+          )}
+          {editable && (
+            <IconButton
+              size="sm"
               label={t('searchFind')}
               title={`${t('searchFind')} (Ctrl/Cmd+F)`}
               icon={<IconSearchOutlineRegular size={16} />}
@@ -1510,6 +1548,14 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
           )}
           {saveLabel !== '' && <span className={clsx(css.editorStatus, saveState === 'failed' && css.editorStatusError)}>{saveLabel}</span>}
         </div>
+      )}
+      {editable && translation !== null && (
+        <FileTranslation
+          key={translation.revision}
+          sessionId={scope.sessionId}
+          source={translation.source}
+          onClose={() => { setTranslation(null) }}
+        />
       )}
       {editable && (
         <>

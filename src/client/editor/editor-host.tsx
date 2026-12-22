@@ -5,7 +5,7 @@ import type { EditorToolbarControls, EditorToolbarState, FileViewerDescriptor, T
 import type { SessionScope } from '../shell/api.ts'
 import type { SidebarStore, SidebarTab } from '../shell/state.ts'
 import type { EditorLoadAction } from './editor-load.ts'
-import { Button, IconCheckOutlineRegular, IconFolderOpenRegular, IconRefreshOutlineRegular, IconSearchOutlineRegular, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { Button, IconCheckOutlineRegular, IconFolderOpenRegular, IconGlobeOutlineRegular, IconRefreshOutlineRegular, IconSearchOutlineRegular, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 /**
  * The editor tab host: the single FILES WINDOW. It resolves a file's
@@ -1093,6 +1093,14 @@ export function EditorHost(props: {
           />
         )}
         {toolbar?.dirty === true && <span className={css.dirtyDot} title={t('unsaved')} />}
+        {toolbar?.editable === true && toolbar.largeFile !== true && controlsRef.current?.translate !== undefined && (
+          <IconButton
+            size="sm"
+            label={t('editorTranslateFile')}
+            icon={<IconGlobeOutlineRegular size={14} />}
+            onClick={() => { controlsRef.current?.translate?.() }}
+          />
+        )}
         {toolbar?.editable === true && toolbar?.largeFile !== true && controlsRef.current?.search !== undefined && (
           <IconButton
             size="sm"

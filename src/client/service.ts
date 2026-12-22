@@ -516,6 +516,8 @@ export interface EditorToolbarControls {
    * because the panel lives in the CodeMirror surface (issue #1214).
    */
   search?: () => void
+  /** Translate a snapshot of the complete editor buffer, including unsaved changes. */
+  translate?: () => void
 }
 
 /** Describes one file previewer (builtins register themselves too). */
