@@ -56,6 +56,7 @@ import { isDirectoryReadError, planFirstMatch, planFsReadOutcome } from './edito
 import css from './editor.module.css'
 import { MarkdownFontStepper } from './markdown-font-stepper.tsx'
 import { isWindowsAbsolutePath, markdownPathRepairCandidates } from './markdown-path-repair.ts'
+import { ViewerRecommendationCard } from './viewer-recommendation.tsx'
 
 /**
  * Resolve a descriptor's `string | (() => string)` text, first non-empty wins.
@@ -1244,6 +1245,9 @@ export function EditorHost(props: {
             </div>
           )}
           {!showEmpty && load.status === 'binary' && <BinaryDownload scope={scope} path={path} />}
+          {!showEmpty && load.status === 'binary' && (
+            <ViewerRecommendationCard key={path} ctx={ctx} path={path} />
+          )}
           {!showEmpty && load.status === 'ready' && createElement(load.viewer.component, {
             ctx,
             store,
