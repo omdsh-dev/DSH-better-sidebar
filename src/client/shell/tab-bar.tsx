@@ -3,6 +3,7 @@ import type { SidebarTab } from './state.ts'
 import {
   IconCloseFillRegular,
   IconPlusOutlineRegular,
+  writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import clsx from 'clsx'
 /**
@@ -16,6 +17,7 @@ import clsx from 'clsx'
  * right-clicked tab's file in the OS file manager).
  */
 import { useEffect, useRef, useState } from 'react'
+import { isAbsolutePath } from '../explorer/paths.ts'
 import { t } from '../locales/index.ts'
 import { IconButton, Menu } from '../ui/index.ts'
 import css from './workbench.module.css'
@@ -137,6 +139,9 @@ export function TabBar(props: {
   // side-chat / diff pages have none — a diff's repo-relative ref is not a
   // path the host could reveal — so the reveal row greys out for them.
   const tabMenuPath = tabs[tabMenuIndex]?.path
+  const copyPath = tabMenuPath !== undefined && !tabMenuPath.startsWith('~') && isAbsolutePath(tabMenuPath)
+    ? tabMenuPath
+    : undefined
   const canReveal = onRevealInFileManager !== undefined && tabMenuPath !== undefined && tabMenuPath !== ''
 
   // The active tab's right-actions node, resolved up front so the render
@@ -471,6 +476,14 @@ export function TabBar(props: {
                 ? {}
                 : { disabled: true }),
             },
+            ...(copyPath === undefined
+? []
+: [
+{
+id: 'copyAbsolute',
+label: t('copyAbsolute'),
+},
+]),
           ]}
           onSelect={(id) => {
             const target = tabMenu
@@ -500,6 +513,9 @@ export function TabBar(props: {
               // is what separates it from "close others") and the ones
               // scrolled out of the strip's viewport included.
               for (const tab of tabs) onClose(tab.id)
+            }
+            else if (id === 'copyAbsolute' && copyPath !== undefined) {
+              void writeClipboard(copyPath)
             }
             else if (id === 'revealInFileManager') {
               const path = tabs[index]?.path
