@@ -1340,4 +1340,13 @@ export const ja: Record<string, string> = {
   timelineFoldLevelStageShort: 'Fold stages',
   timelineFoldLevelLeafShort: 'Fold leaves',
   timelineFoldLevelNoneShort: 'Expand all',
+  viewerRecommendTitle: 'おすすめプラグイン',
+  viewerRecommendDesc: 'プラグインをインストールすると、このファイルをここでプレビューできます',
+  viewerRecommendInstall: 'インストール',
+  viewerRecommendInstalling: 'インストール中…',
+  viewerRecommendInstalledReload: 'インストールして有効化しました。ページを再読み込みするとプレビューできます',
+  viewerRecommendRestart: 'インストールして有効化しました。DSH を再起動すると有効になります',
+  viewerRecommendFailed: 'インストールに失敗しました: {message}',
+  viewerRecommendReloadPage: 'ページを再読み込み',
+  viewerRecommendUnavailable: 'このホストではアプリ内インストールを利用できません。コマンドをコピーしてターミナルで実行してください',
 }

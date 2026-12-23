@@ -1322,4 +1322,13 @@ export const pt: Record<string, string> = {
   timelineFoldLevelStageShort: 'Fold stages',
   timelineFoldLevelLeafShort: 'Fold leaves',
   timelineFoldLevelNoneShort: 'Expand all',
+  viewerRecommendTitle: 'Plugin recomendado',
+  viewerRecommendDesc: 'Instale um plugin para visualizar este arquivo aqui',
+  viewerRecommendInstall: 'Instalar',
+  viewerRecommendInstalling: 'Instalando…',
+  viewerRecommendInstalledReload: 'Instalado e ativado — atualize a página para visualizar',
+  viewerRecommendRestart: 'Instalado e ativado — reinicie o DSH para ativar',
+  viewerRecommendFailed: 'Falha na instalação: {message}',
+  viewerRecommendReloadPage: 'Atualizar página',
+  viewerRecommendUnavailable: 'A instalação no aplicativo não está disponível neste host; copie o comando e execute-o em um terminal',
 }

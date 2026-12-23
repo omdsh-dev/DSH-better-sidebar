@@ -1337,4 +1337,13 @@ export const ru: Record<string, string> = {
   timelineFoldLevelStageShort: 'Fold stages',
   timelineFoldLevelLeafShort: 'Fold leaves',
   timelineFoldLevelNoneShort: 'Expand all',
+  viewerRecommendTitle: 'Рекомендуемый плагин',
+  viewerRecommendDesc: 'Установите плагин, чтобы просматривать этот файл здесь',
+  viewerRecommendInstall: 'Установить',
+  viewerRecommendInstalling: 'Установка…',
+  viewerRecommendInstalledReload: 'Установлено и включено — обновите страницу для просмотра',
+  viewerRecommendRestart: 'Установлено и включено — перезапустите DSH для активации',
+  viewerRecommendFailed: 'Ошибка установки: {message}',
+  viewerRecommendReloadPage: 'Обновить страницу',
+  viewerRecommendUnavailable: 'Встроенная установка недоступна в этом хосте; скопируйте команду и выполните её в терминале',
 }
