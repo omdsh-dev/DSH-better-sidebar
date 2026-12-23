@@ -32,7 +32,7 @@
   border-bottom: none;
 }
 
-/* L1 Stage Section Bar: elevated bg-layer-1 header with a crisp 2px bottom progress line */
+/* L1 Stage Section Bar */
 .treeStageBar {
   position: relative;
   min-height: 32px;
@@ -62,73 +62,11 @@
   background: var(--dsw-alias-bg-base);
 }
 
-.stageDoneGlyph {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  color: var(--ds-sidebar-success-ink);
-}
-
 .stageWeightMeta {
   flex: none;
   font: var(--dsw-font-xxxs-11);
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-tertiary);
-}
-
-.stageProgressCluster {
-  flex: none;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.stagePctText {
-  font: var(--dsw-font-xxxs-strong-11);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.stagePctDone {
-  color: var(--ds-sidebar-success-ink);
-}
-
-.stageCountText {
-  font: var(--dsw-font-xxxs-11);
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.stageUnderlineTrack {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--dsw-alias-border-l1);
-  pointer-events: none;
-}
-
-.stageUnderlineFill {
-  display: block;
-  height: 100%;
-  background: var(--dsw-alias-state-business-primary);
-  transition: width 160ms ease-out;
-}
-
-.stageUnderlineFill[data-status='done'] {
-  background: var(--ds-sidebar-success-fill);
-}
-
-.stageUnderlineFill[data-status='blocked'] {
-  background: var(--dsw-alias-state-error-primary);
-}
-
-.stageUnderlineFill[data-status='paused'] {
-  background: var(--dsw-alias-state-warn-primary);
-}
-
-.stageUnderlineFill[data-status='pending'] {
-  background: transparent;
 }
 
 /* L2+ Structural Serial Tree Thread + Elbows */

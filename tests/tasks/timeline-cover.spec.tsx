@@ -345,6 +345,44 @@ describe('timelinePanel UI', () => {
     expect(container.querySelector('[data-fold-controls] button')).not.toBeNull()
   })
 
+  it('keeps progress in the overview and accessible labels without repeating it on task rows', () => {
+    const { container } = mountPanel()
+    const stage = container.querySelector<HTMLElement>('[data-timeline-task="t-active"]')!
+    const leaf = container.querySelector<HTMLElement>('[data-timeline-task="t-par-2"]')!
+    const done = container.querySelector<HTMLElement>('[data-timeline-task="t-par-1"]')!
+
+    // The group's weight is metadata, independent of its completion percentage.
+    expect(stage.textContent).toContain('50% weight')
+    expect(stage.textContent).toContain('P1')
+    expect(stage.textContent).toContain('Parallel')
+    expect(stage.textContent).not.toContain('75%')
+    expect(stage.textContent).not.toContain('1/2')
+    expect(leaf.textContent).not.toContain('1/2')
+    // The old underline was a decorative fill sized to the group's progress.
+    expect(stage.querySelector('[aria-hidden="true"] > [style*="width: 75%"]')).toBeNull()
+    expect(stage.getAttribute('aria-label')).toContain('75.00%')
+    expect(leaf.getAttribute('aria-label')).toContain('50.00%')
+    expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1)
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('87.5')
+    expect(stage.querySelector('[data-state="ongoing"]')).not.toBeNull()
+    expect(done.querySelector('[data-status="done"] svg')).not.toBeNull()
+
+    act(() => { stage.querySelector('button')!.click() })
+    expect(stage.getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelector('[data-timeline-task="t-par-2"]')).toBeNull()
+    expect(stage.querySelector('[data-state="ongoing"]')).not.toBeNull()
+  })
+
+  it.each(['blocked', 'paused'])('keeps %s labels visible on partially completed leaves', (status) => {
+    const view = structuredClone(SAMPLE_VIEW)
+    const task = view.trees[0]!.tasks.find(task => task.id === 't-par-2')!
+    task.status = status
+    const { container } = mountPanel(view)
+    const row = container.querySelector('[data-timeline-task="t-par-2"]')!
+    expect(row.textContent?.toLowerCase()).toContain(status)
+    expect(row.textContent).not.toContain('1/2')
+  })
+
   it('opens task FloatingWindow from outline and switches to flat Unified Chronicle with report drill-down', () => {
     const { container } = mountPanel()
     expect(container.querySelector('[role="tree"]')).not.toBeNull()
