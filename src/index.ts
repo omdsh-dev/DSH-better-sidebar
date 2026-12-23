@@ -87,15 +87,16 @@ export function apply(ctx: Context, config?: SidebarConfig): void {
   // bypass its policy from invocation flags or a copied trust list.
   // DSH 0.2.3 deleted `requestRejection`; `admit` is the only admission call and
   // it verifies credentials with the verifier registered under the NESTED
-  // `connection.authentication` service. Cordis refuses that read unless the
-  // caller declares the dependency, so admission lives in the injected child
-  // fiber — the only path this build supports. Never rebuild a trust list here:
-  // without the provider the request fails loudly.
+  // `connection:authentication` service (DSH 0.4 renamed the associated key
+  // from the dot form). Cordis refuses that read unless the caller declares the
+  // dependency, so admission lives in the injected child fiber — the only path
+  // this build supports. Never rebuild a trust list here: without the provider
+  // the request fails loudly.
   /** `admit` refuses by carrying `rejection`; nothing else counts as a refusal. */
   const admitted = (verdict: unknown): boolean =>
     !(verdict !== null && typeof verdict === 'object' && 'rejection' in verdict)
   let admit: ((req: SidebarHttpRequest) => boolean) | undefined
-  ctx.inject(['connection.authentication'], (providerCtx) => {
+  ctx.inject(['connection:authentication'], (providerCtx) => {
     const connection = (providerCtx as Context).connection
     const call = connection.admit
     admit = req => admitted(call.call(connection, req))

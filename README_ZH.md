@@ -9,7 +9,7 @@
     <a href="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml/badge.svg" /></a>
     <a href="https://github.com/omdsh-dev/DSH-better-sidebar/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/omdsh-dev/DSH-better-sidebar" /></a>
     <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-    <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="支持的 DSH 版本：0.3.0-rc.1+" src="https://img.shields.io/badge/DSH-0.3.0--rc.1%2B-4d6bfe" /></a>
+    <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="支持的 DSH 版本：0.4.0-alpha.1+" src="https://img.shields.io/badge/DSH-0.4.0--alpha.1%2B-4d6bfe" /></a>
   </p>
 
   <p>
@@ -27,7 +27,7 @@
 </div>
 
 ```sh
-dsh plugin --profile web add dsh-better-sidebar@latest   # 要求 DSH 0.3.0-rc.1+，装完按 Cmd/Ctrl+Shift+R 硬刷新
+dsh plugin --profile web add dsh-better-sidebar@latest   # 要求 DSH 0.4.0-alpha.1+，装完按 Cmd/Ctrl+Shift+R 硬刷新
 ```
 
 <div align="center">
@@ -116,7 +116,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 > [!IMPORTANT]
 > **插件版本必须与 DSH 宿主线严格匹配：**
-> - **v0.36.0 要求 DSH `0.3.0-rc.1+`**（`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`，Cordis `4.2.0`）。
+> - **本分支（0.4 适配，待发版）要求 DSH `0.4.0-alpha.1+`**（`engines.dsh: ">=0.4.0-alpha.1 <0.5.0"`，Cordis `4.2.2-alpha.3`）。`v0.36.0` 继续服务 DSH `0.3.0-rc.1+`。
 > - **DSH `0.2.3-alpha.4+`** 请固定 `dsh-better-sidebar@0.34.0-alpha.4`。
 > - **DSH `0.2.2-rc.3+`** 请固定上一稳定版 `dsh-better-sidebar@0.33.0`。
 > - `0.x` 的 semver caret 不会跨 minor 版本，一个构建只服务一条宿主线。请升级 DSH 或按下方矩阵显式固定版本。
@@ -126,6 +126,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 | 你的 DSH 版本 | 安装命令 |
 | --- | --- |
+| **0.4.0-alpha.1+** | 0.4 适配版（本仓库，待发版；发版后按 release 的精确版本号安装） |
 | **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.36.0` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
@@ -151,7 +152,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 ```text
 帮我安装 dsh-better-sidebar 插件（DSH 双工作台侧边栏），步骤：
-1. 先确认 DSH 为 0.3.0-rc.1 或更新版本，再执行：dsh plugin --profile web add dsh-better-sidebar@0.36.0
+1. 先确认 DSH 为 0.4.0-alpha.1 或更新版本，再执行：dsh plugin --profile web add dsh-better-sidebar@latest
 2. 完成后提醒我硬刷新浏览器（Cmd/Ctrl+Shift+R）
 遇到报错先查 https://github.com/omdsh-dev/DSH-better-sidebar README 的常见问题表。
 ```

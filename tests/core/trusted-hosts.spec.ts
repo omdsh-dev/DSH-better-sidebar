@@ -24,7 +24,7 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
       : { rejection })
   const providerConnection = { admit: providerAdmit }
   const connection = {
-    admit: () => { throw new Error('cannot get property "connection.authentication" without inject') },
+    admit: () => { throw new Error('cannot get property "connection:authentication" without inject') },
   }
   const routes: SidebarWebRoute[] = []
   const upgrades: SidebarWebUpgradeRoute[] = []
@@ -59,7 +59,7 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
   } as never)
   if (activateProvider) {
     for (const injection of injections) {
-      if (injection.deps.includes('connection.authentication'))
+      if (injection.deps.includes('connection:authentication'))
         injection.activate({ connection: providerConnection })
     }
   }

@@ -48,7 +48,7 @@ function fakeCtx(options: {
   }
   return {
     ctx: {
-      get: (name: string) => (name === 'remote.desktopFiles'
+      get: (name: string) => (name === 'remote:desktopFiles'
         ? desktopFiles
         : undefined),
     },
@@ -225,7 +225,7 @@ describe('createOpenInApp (real Cordis namespace resolution)', () => {
       constructor(ctx: CordisContext) { super(ctx, 'remote') }
     }
     class FakeDesktopFiles extends Service {
-      constructor(ctx: CordisContext) { super(ctx, 'remote.desktopFiles') }
+      constructor(ctx: CordisContext) { super(ctx, 'remote:desktopFiles') }
       async canOpen() { return { ok: true, value: true } }
       async applications() { return { ok: true, value: [] } }
       async open() { return { ok: true } }
@@ -237,7 +237,7 @@ describe('createOpenInApp (real Cordis namespace resolution)', () => {
       apply: (ctx) => { new FakeRemote(ctx) },
     })
     await runtime.plugin({
-      name: 'remote.desktopFiles',
+      name: 'remote:desktopFiles',
       apply: (ctx) => { new FakeDesktopFiles(ctx) },
     })
     let consumer: CordisContext | undefined

@@ -141,10 +141,11 @@ export type OfficialSidechatEnsure
 function pluginManagerOf(ctx: Context): PluginManagerRemote | undefined {
   const read = ctx.get as unknown as (key: string) => unknown
   try {
-    // The namespace is its own Cordis service (`remote.pluginManager`),
-    // mounted by the Plugins panel client; `get` reaches it without the
-    // nested-property inject gate.
-    return read.call(ctx, 'remote.pluginManager') as PluginManagerRemote | undefined
+    // The namespace is its own Cordis service (`remote:pluginManager` on
+    // DSH 0.4 — the associated service key uses `:` since 0.4), mounted by
+    // the Plugins panel client; `get` reaches it without the nested-property
+    // inject gate.
+    return read.call(ctx, 'remote:pluginManager') as PluginManagerRemote | undefined
     /* v8 ignore next 3 -- a registry that throws on `get` has no plugin manager */
   }
   catch {

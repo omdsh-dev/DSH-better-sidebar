@@ -65,16 +65,17 @@ export const OFFICIAL_SIDECHAT_API_UNAVAILABLE = 'the official side conversation
  * The live `remote.sidechat` namespace, or undefined when the mounted official
  * plugin predates the Remote (0.2.x bundles only hold the legacy tab).
  *
- * Every Remote namespace is its own Cordis service (`remote.sidechat`). Read
- * by its FULL name: Cordis gates the nested property read (`ctx.get('remote')
- * .sidechat`) against this plugin's inject list, while the full-name service
- * lookup resolves without that gate (the same seam `open-in-app.ts` uses for
- * `remote.desktopFiles`).
+ * Every Remote namespace is its own Cordis service (`remote:sidechat` on DSH
+ * 0.4 — the associated service key uses `:` since 0.4; property access stays
+ * `ctx.remote.sidechat`). Read by its FULL name: Cordis gates the nested
+ * property read (`ctx.get('remote').sidechat`) against this plugin's inject
+ * list, while the full-name service lookup resolves without that gate (the
+ * same seam `open-in-app.ts` uses for `remote:desktopFiles`).
  */
 function officialSidechatRemoteOf(ctx: Context): OfficialSidechatRemote | undefined {
   try {
     const read = ctx.get as unknown as (key: string) => unknown
-    const remote = read.call(ctx, 'remote.sidechat') as Partial<OfficialSidechatRemote> | undefined
+    const remote = read.call(ctx, 'remote:sidechat') as Partial<OfficialSidechatRemote> | undefined
     return remote !== undefined && typeof remote.fork === 'function'
       ? remote as OfficialSidechatRemote
       : undefined

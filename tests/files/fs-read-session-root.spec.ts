@@ -28,7 +28,7 @@ function mountApi(cwd: string): SidebarWebRoute {
     },
     effect: (fn: () => unknown) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) {
+      if (deps.includes('connection:authentication')) {
         callback({
           connection: {
             admit: () => ({ peer: null }),

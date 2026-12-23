@@ -64,8 +64,15 @@ const effects = []
 const routes = []
 const registry = {
   get: id => (id === 'ws-1'
-    ? { path: workspace }
+    ? { defaultEnvironmentId: 'env-1' }
     : undefined),
+  environments: {
+    mainDirectory(id) {
+      if (id !== 'env-1')
+        throw new Error('unknown environment')
+      return workspace
+    },
+  },
 }
 const ctx = {
   connection: {
@@ -92,7 +99,7 @@ const ctx = {
       effects.push(cleanup)
   },
   inject(deps, callback) {
-    if (deps.includes('connection.authentication')) {
+    if (deps.includes('connection:authentication')) {
       callback({
         connection: {
           admit: () => ({ peer: null }),
