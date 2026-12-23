@@ -34,4 +34,18 @@ export interface PluginEntry {
    *  executed until the user presses Enter).
    */
   install: string
+  /**
+   * The package spec `dsh plugin add` takes (what follows `add` in
+   * {@link install}). Present when the host plugin manager can install this
+   * entry directly from the in-app recommendation surface.
+   */
+  installSpec?: string
+  /**
+   * Lowercase, dot-less file extensions this entry can preview — including
+   * compound suffixes such as `pdb.gz` and `sf.cif`. Optional because not
+   * every catalog entry contributes a file viewer (tab plugins and toolbar
+   * extensions stay unlisted). The unsupported-file recommendation matches
+   * the opened path's suffix against this list.
+   */
+  exts?: readonly string[]
 }

@@ -70,3 +70,45 @@ describe('builtin plugin catalogs', () => {
     })
   }
 })
+
+describe('viewer catalog recommendation coverage', () => {
+  it('every viewer entry records the install spec its command runs', () => {
+    for (const entry of builtinViewerPlugins) {
+      expect(entry.installSpec, entry.id).toBeTruthy()
+      expect(entry.install, entry.id).toContain(`add ${entry.installSpec}`)
+    }
+  })
+
+  it('viewer extension metadata is normalized and unique per entry', () => {
+    for (const entry of builtinViewerPlugins) {
+      if (entry.exts === undefined)
+        continue
+      expect(entry.exts.length, entry.id).toBeGreaterThan(0)
+      for (const ext of entry.exts) {
+        expect(ext, entry.id).toMatch(/^[a-z0-9]+(?:\.[a-z0-9]+)*$/)
+      }
+      expect(new Set(entry.exts).size, entry.id).toBe(entry.exts.length)
+    }
+  })
+
+  it('keeps the PR #1494 3D viewer entry and its advertised suffixes', () => {
+    const entry = builtinViewerPlugins.find(item => item.id === '@local/dsh-3d-viewer')
+    expect(entry).toBeDefined()
+    expect(entry?.url).toBe('https://github.com/pinion05/dsh-3d-viewer')
+    expect(entry?.installSpec).toBe('https://github.com/pinion05/dsh-3d-viewer.git')
+    expect(entry?.exts).toEqual([
+      'glb',
+      'gltf',
+      'obj',
+      'stl',
+      'ply',
+      'fbx',
+      'dae',
+      '3mf',
+      'vox',
+      'pcd',
+      'xyz',
+      '3ds',
+    ])
+  })
+})
