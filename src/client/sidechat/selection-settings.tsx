@@ -16,6 +16,9 @@ const labels = {
   continue: 'clueSelectionContinue',
   insertMain: 'selectionInsertMain',
   insertSide: 'selectionInsertSide',
+  copy: 'copy',
+  copyMain: 'selectionCopyMain',
+  copySide: 'selectionCopySide',
 } as const
 
 /** The settings document uses the same revision-guarded writer as the other groups. */
@@ -109,7 +112,6 @@ export function SelectionSettingsPanel({ value, sessionId, onChange }: {
           {toggle(id)}
         </SettingRow>
       ))}
-      {(['insertMain', 'insertSide'] as const).map(id => <SettingRow key={id} label={label(id)}>{toggle(id)}</SettingRow>)}
       <h3 className={css.heading}>{t('clueSelectionRewrite')}</h3>
       {value.rewriteOrder.map(id => (
         <div key={id} data-selection-setting={id}>
