@@ -9,9 +9,8 @@ import type { SidebarStore } from '../../src/client/shell/state.ts'
  * 什么都不给看时，它手里还握着多少会自己跑起来的东西**。
  *
  * 三条断言来自用户确认的门禁口径（定时器 / 强制布局 / 请求计数）：
- *   1. **定时器**：非 blank 会话里挂载壳，只允许存在**一条** 500ms 表（共享的宿主
- *      右侧面板轮询器），且**不得**存在 5s 表（会话根的每 tab 轮询已被收敛成
- *      「按会话 + 可见性」）；页面隐藏时那条 500ms 表也必须消失。
+ *   1. **定时器**：非 blank 会话里挂载壳，不应存在 500ms 的右栏轮询、入口重对齐表或
+ *      5s 的会话根轮询。
  *   2. **强制布局**：blank 会话的兜底入口在非 blank 会话里渲染 `null`，它的
  *      500ms 重对齐表因此不得存在——判据是「没人读布局」：宿主角落控件在场
  *      （`measure()` 能走到让位走查）时，命中测试次数必须为 0。
@@ -205,14 +204,14 @@ async function flush(): Promise<void> {
 }
 
 describe('steady state: the shell holds no work for things nobody can see', () => {
-  it('keeps one 500ms table, no session-root poller, and reads no layout', async () => {
+  it('keeps no 500ms or session-root poller and reads no layout', async () => {
     installLedgers()
     appendHostCorner()
     const { unmount } = mountShell()
     await flush()
 
     const live = liveByDelay()
-    expect(live[500] ?? 0, 'exactly the shared right-panel poller may tick at 500ms').toBe(1)
+    expect(live[500] ?? 0, 'no fallback means no right-panel polling').toBe(0)
     expect(live[5000] ?? 0, 'the collapsed workbench must not hold a session-root poller').toBe(0)
     expect(
       requests.filter(url => url.includes('session.cwd')),
@@ -230,30 +229,18 @@ describe('steady state: the shell holds no work for things nobody can see', () =
     expect(intervals.size, 'unmounting the shell must stop every timer it owns').toBe(0)
   })
 
-  it('holds no 500ms table at all while the page is hidden', async () => {
+  it('does not start polling on visibility changes', async () => {
     installLedgers()
     appendHostCorner()
     const { unmount } = mountShell()
     await flush()
-    expect(liveByDelay()[500] ?? 0).toBe(1)
+    expect(liveByDelay()[500] ?? 0).toBe(0)
 
     act(() => { setPageHidden(true) })
     expect(liveByDelay()[500] ?? 0, 'a hidden page must not keep the shared poller armed').toBe(0)
 
     act(() => { setPageHidden(false) })
-    expect(liveByDelay()[500] ?? 0, 'becoming visible again re-arms it').toBe(1)
-    unmount()
-  })
-
-  it('re-arms the shared table and nothing else when the page becomes visible again', async () => {
-    installLedgers()
-    appendHostCorner()
-    const { unmount } = mountShell()
-    await flush()
-    act(() => { setPageHidden(true) })
-    expect(liveByDelay()[500] ?? 0).toBe(0)
-    act(() => { setPageHidden(false) })
-    expect(liveByDelay()[500] ?? 0, 'becoming visible again re-arms exactly the shared table').toBe(1)
+    expect(liveByDelay()[500] ?? 0, 'a hidden fallback stays idle on return').toBe(0)
     expect(liveByDelay()[5000] ?? 0, 'and nothing else').toBe(0)
     unmount()
   })
