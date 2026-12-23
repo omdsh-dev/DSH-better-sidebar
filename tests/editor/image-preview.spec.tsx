@@ -495,4 +495,77 @@ get: () => 200,
     expect(container.textContent).toContain('(10,25)')
     expect(container.textContent).toContain('(44,25)')
   })
+
+  it('draws a rectangle measurement with width/height and corner pixels, and supports resize, move, and erase', async () => {
+    const store = makeStore(true)
+    const { container, stage } = mount({ store: store as never })
+    // 100×50 image fits at scale 1, centered at (150, 125).
+    await decode(container, 100, 50)
+
+    act(() => { button(container, 'Rectangle measure').click() })
+    expect(button(container, 'Rectangle measure').getAttribute('aria-pressed')).toBe('true')
+
+    // Zero-height drag is ignored (no degenerate rectangle committed).
+    act(() => {
+      pointer(stage, 'pointerdown', 160, 135, 0)
+      pointer(stage, 'pointermove', 180, 135, 0)
+      pointer(stage, 'pointerup', 180, 135, 0)
+    })
+    expect(stage.querySelectorAll('rect').length).toBe(0)
+
+    // Drag a 20×10 rectangle from image (10,10) to (30,20) -> stage (160,135) to (180,145).
+    act(() => {
+      pointer(stage, 'pointerdown', 160, 135, 0)
+      pointer(stage, 'pointermove', 180, 145, 0)
+      pointer(stage, 'pointerup', 180, 145, 0)
+    })
+    expect(stage.querySelectorAll('rect').length).toBe(1)
+    expect(stage.querySelectorAll('circle[data-handle]').length).toBe(4)
+    expect(container.textContent).toContain('20 px')
+    expect(container.textContent).toContain('10 px')
+    expect(container.textContent).toContain('(10,10)')
+    expect(container.textContent).toContain('(29,19)')
+    expect(container.textContent).not.toContain('px²')
+
+    // Drag the bottom-right corner handle (180,145) to (190,160) -> becomes 30×25
+    // spanning stage (160,135)..(190,160).
+    act(() => {
+      pointer(stage, 'pointerdown', 180, 145, 0)
+      pointer(stage, 'pointermove', 190, 160, 0)
+      pointer(stage, 'pointerup', 190, 160, 0)
+    })
+    expect(container.textContent).toContain('30 px')
+    expect(container.textContent).toContain('25 px')
+    expect(container.textContent).toContain('(10,10)')
+    expect(container.textContent).toContain('(39,34)')
+
+    // Switch to Select: hovering inside highlights the border; leaving restores it.
+    act(() => { button(container, 'Select').click() })
+    act(() => { pointer(stage, 'pointermove', 175, 148, 0) })
+    const rectGroup = stage.querySelector('rect')?.parentElement
+    expect(rectGroup?.getAttribute('stroke-width')).toBe('5')
+    act(() => { pointer(stage, 'pointermove', 10, 10, 0) })
+    expect(rectGroup?.getAttribute('stroke-width')).toBeNull()
+
+    // Drag from the rectangle INTERIOR (175,148, > 10 px from every border) by (+5, +10).
+    act(() => {
+      pointer(stage, 'pointerdown', 175, 148, 0)
+      pointer(stage, 'pointermove', 180, 158, 0)
+      pointer(stage, 'pointerup', 180, 158, 0)
+    })
+    // Moving outside after release clears the thick highlight.
+    act(() => { pointer(stage, 'pointermove', 10, 10, 0) })
+    expect(stage.querySelector('rect')?.parentElement?.getAttribute('stroke-width')).toBeNull()
+    expect(container.textContent).toContain('30 px')
+    expect(container.textContent).toContain('25 px')
+    expect(container.textContent).toContain('(15,20)')
+    expect(container.textContent).toContain('(44,44)')
+
+    // Switch to Erase and click inside the moved rectangle interior (180,158) to delete it.
+    act(() => { button(container, 'Delete measurement').click() })
+    act(() => {
+      pointer(stage, 'pointerdown', 180, 158, 0)
+    })
+    expect(stage.querySelectorAll('rect').length).toBe(0)
+  })
 })

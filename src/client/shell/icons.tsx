@@ -176,6 +176,17 @@ export function IconMeasureLineOutline16({ size = 16, className }: IconProps) {
   )
 }
 
+/** Rectangle / area measurement glyph: a dashed pixel rectangle with corner dots. */
+export function IconMeasureAreaOutline16({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2.5" y="3.5" width="11" height="9" rx="1" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2 1.6" />
+      <circle cx="2.5" cy="3.5" r="1.1" fill="currentColor" />
+      <circle cx="13.5" cy="12.5" r="1.1" fill="currentColor" />
+    </svg>
+  )
+}
+
 /** Delete-one-measurement glyph: an eraser on a baseline. */
 export function IconEraseOutline16({ size = 16, className }: IconProps) {
   return (

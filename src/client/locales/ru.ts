@@ -525,6 +525,7 @@ export const ru: Record<string, string> = {
   imageToolSelect: 'Выбор',
   imageToolAxis: 'Расстояние по оси',
   imageToolDistance: 'Расстояние по двум осям',
+  imageToolRect: 'Измерение области',
   imageToolErase: 'Удалить измерение',
   imageClearMeasurements: 'Очистить измерения',
   imageLoadFailed: 'Не удалось загрузить изображение',
@@ -540,7 +541,7 @@ export const ru: Record<string, string> = {
   settingsEditorGitGutterTitle: 'Отметки незакоммиченных изменений',
   settingsEditorGitGutterDesc: 'Подсвечивает поле номеров строк для незакоммиченных изменений и показывает при наведении blame строки (автор, время и сводка коммита); выключение скрывает все отметки',
   settingsImageMeasureToolsTitle: 'Инструменты измерения пикселей',
-  settingsImageMeasureToolsDesc: 'Постоянно показывает перемещение, измерение по одной/двум осям, ластик, очистку, а также размер изображения и координаты пикселя под курсором (по умолчанию выключено)',
+  settingsImageMeasureToolsDesc: 'Постоянно показывает перемещение, выбор, измерение по одной/двум осям, измерение области, ластик, очистку, а также размер изображения и координаты пикселя под курсором (по умолчанию выключено)',
 
   subagent: 'Задачи',
   subagentMainAgent: 'Главный агент',

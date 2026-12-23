@@ -233,28 +233,47 @@
   justify-self: end;
 }
 
-@container (max-width: 399px) {
-  .imageToolbar[data-measure-tools='true'] {
-    left: 10px;
-    right: 10px;
-    bottom: 12px;
-    gap: 6px;
-  }
+/* Smooth linear scaling from 460px down to the 320px sidebar floor when
+   measurement tools are enabled: eliminates stepped jumps and pre-shrink
+   clipping, while keeping extra end-cap breathing room on the first/last
+   buttons inside the rounded tools capsule. */
+.imageToolbar[data-measure-tools='true'] {
+  left: clamp(8px, calc(8px + (100cqi - 320px) * 8 / 140), 16px);
+  right: clamp(8px, calc(8px + (100cqi - 320px) * 8 / 140), 16px);
+  bottom: clamp(12px, calc(12px + (100cqi - 320px) * 4 / 140), 16px);
+  gap: clamp(5px, calc(5px + (100cqi - 320px) * 5 / 140), 10px);
+}
 
-  .imageToolbar[data-measure-tools='true'] .imageInfoPill {
-    gap: 6px;
-    padding: 0 8px;
-    font: var(--dsw-font-xxxs-11);
-  }
+.imageToolbar[data-measure-tools='true'] .imageInfoPill {
+  gap: clamp(4px, calc(4px + (100cqi - 320px) * 4 / 140), 8px);
+  padding: 0 clamp(7px, calc(7px + (100cqi - 320px) * 3 / 140), 10px);
+  font-size: clamp(10px, calc(10px + (100cqi - 320px) * 3 / 140), 13px);
+}
 
-  .imageToolbar[data-measure-tools='true'] .imageToolButton {
-    padding: 5px 6px;
-  }
+.imageToolbar[data-measure-tools='true'] .imageToolbarZoom .imageToolButton {
+  padding-inline: clamp(6px, calc(6px + (100cqi - 320px) * 3 / 140), 9px);
+}
 
-  .imageToolbar[data-measure-tools='true'] .imageZoomValue {
-    min-width: 48px;
-    padding: 5px 6px;
-  }
+.imageToolbar[data-measure-tools='true'] .imageToolbarZoom .imageZoomValue {
+  min-width: clamp(46px, calc(46px + (100cqi - 320px) * 6 / 140), 52px);
+  padding-inline: clamp(5px, calc(5px + (100cqi - 320px) * 3 / 140), 8px);
+}
+
+.imageToolbar[data-measure-tools='true'] .imageToolbarTools .imageToolButton {
+  padding-inline: clamp(3.5px, calc(3.5px + (100cqi - 320px) * 5.5 / 140), 9px);
+}
+
+.imageToolbar[data-measure-tools='true'] .imageToolbarTools .imageToolButton[data-edge='start'] {
+  padding-left: clamp(7.5px, calc(7.5px + (100cqi - 320px) * 2.5 / 140), 10px);
+}
+
+.imageToolbar[data-measure-tools='true'] .imageToolbarTools .imageToolButton[data-edge='end'] {
+  padding-right: clamp(7.5px, calc(7.5px + (100cqi - 320px) * 2.5 / 140), 10px);
+}
+
+.imageToolbar[data-measure-tools='true'] .imageToolbarTools .imageToolButton svg {
+  width: clamp(12.5px, calc(12.5px + (100cqi - 320px) * 1.5 / 140), 14px);
+  height: clamp(12.5px, calc(12.5px + (100cqi - 320px) * 1.5 / 140), 14px);
 }
 
 @media (pointer: coarse) {
@@ -280,7 +299,8 @@
 }
 
 .imageStage[data-tool='axis'],
-.imageStage[data-tool='distance'] {
+.imageStage[data-tool='distance'],
+.imageStage[data-tool='rect'] {
   cursor: crosshair;
 }
 
@@ -396,9 +416,16 @@
 }
 
 .imageLine,
-.imageDraftLine {
+.imageDraftLine,
+.imageRect,
+.imageDraftRect {
   fill: none;
   stroke: var(--dsw-alias-state-error-primary);
+}
+
+.imageRect,
+.imageDraftRect {
+  fill: color-mix(in srgb, var(--dsw-alias-state-error-primary) 22%, transparent);
 }
 
 .imageHandle {
