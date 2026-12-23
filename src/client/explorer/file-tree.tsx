@@ -82,6 +82,7 @@ import { usePolling } from '../shell/use-polling.ts'
 import {
   ActionButton,
   ConfirmDialog,
+  downloadOrShareFile,
   IconButton,
   Menu,
   Notice,
@@ -2360,13 +2361,7 @@ export function FileTree(props: {
 
   /** Download a file through the host route (raw bytes, binary-safe). */
   const downloadFile = (path: string): void => {
-    const url = downloadUrl({ sessionId, cwd }, path)
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.style.display = 'none'
-    document.body.appendChild(anchor)
-    anchor.click()
-    anchor.remove()
+    downloadOrShareFile(downloadUrl({ sessionId, cwd }, path))
   }
 
   /**

@@ -200,6 +200,15 @@ export function FileAttachmentChip(props: FileAttachmentChipProps): ReactNode {
  * pane offers as its way out; `inline` is the underlined escape hatch a notice
  * bar puts beside its sentence. Four surfaces cut this recipe by hand before
  * (binary download, media fallback, PDF toolbar, large-file notice).
+ *
+ * One branch lives here rather than at the five call sites: an INSTALLED
+ * client (the home-screen PWA, mostly iPhone) has no download manager, so
+ * the anchor navigation below gets eaten by the system's file page
+ * (WebKit Bug 290847) or does nothing at all — the dsh page is gone either
+ * way. There the bytes go to the OS share sheet instead (Save to Files /
+ * AirDrop / any app) and the page stays put. Every other display — browser
+ * tab, desktop — keeps this exact anchor navigation: the click event is not
+ * even touched.
  */
 export function DownloadLink(props: {
   href: string
@@ -213,10 +222,139 @@ export function DownloadLink(props: {
       className={clsx(css.downloadLink, variant === 'inline' && css.downloadLinkInline, className)}
       href={href}
       download
+      onClick={(event) => {
+        // Not installed: do not touch the event — the browser's own download
+        // stays byte-for-byte what it was.
+        if (!isStandaloneClient())
+          return
+        // Installed: block the navigation that iOS eats, and hand the bytes
+        // to the share sheet INSTEAD (the handler starts the chain
+        // synchronously, so the sheet keeps the tap's activation).
+        event.preventDefault()
+        void shareFileFromUrl(href)
+      }}
     >
       {children}
     </a>
   )
+}
+
+/**
+ * Whether this is an INSTALLED (standalone) client. Two signals, one is
+ * enough: `display-mode: standalone` (Android / desktop installs) and the
+ * iOS-only `navigator.standalone`. Deliberately NOT guessed from the UA:
+ * the UA does not carry the install state at all (iPadOS desktop mode and
+ * wrapped browsers get it wrong both ways), and guessing wrong in EITHER
+ * direction changes a working download into a possibly blocked share. A
+ * missing or throwing `matchMedia` means "not installed" — the old anchor.
+ */
+function isStandaloneClient(): boolean {
+  if (typeof window.matchMedia !== 'function')
+    return false
+  try {
+    const nav = window.navigator as Navigator & { standalone?: boolean }
+    return window.matchMedia('(display-mode: standalone)').matches || nav.standalone === true
+  }
+  catch {
+    return false
+  }
+}
+
+/** The file name the shared File carries: the download route's `path` param. */
+function downloadNameOf(url: string): string {
+  try {
+    const raw = new URL(url).searchParams.get('path') ?? new URL(url).pathname
+    const at = Math.max(raw.lastIndexOf('/'), raw.lastIndexOf('\\'))
+    return at === -1
+      ? raw
+      : raw.slice(at + 1)
+  }
+  catch {
+    return 'download'
+  }
+}
+
+/** The original exit, kept byte-for-byte: click a hidden anchor, remove it. */
+function downloadThroughAnchor(url: string): void {
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.style.display = 'none'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+}
+
+/**
+ * fetch → File → the OS share sheet. Three rules, each learned on a real
+ * iPhone:
+ *  - when the sheet cannot be produced (no `canShare` capability, a failed
+ *    fetch, a throwing `share`) fall back to the SAME anchor download —
+ *    `fallbackOnce` lands it EXACTLY once, so nothing ever downloads twice;
+ *  - the user closing the sheet (AbortError) is a normal gesture: stay
+ *    silent — no fallback, no error, no notice;
+ *  - only `fetch` and the body read are awaited, so the sheet still keeps
+ *    the tap's transient activation (any extra await hides the sheet).
+ */
+async function shareFileFromUrl(url: string): Promise<void> {
+  let fellBack = false
+  const fallbackOnce = (): void => {
+    if (fellBack)
+      return
+    fellBack = true
+    downloadThroughAnchor(url)
+  }
+  try {
+    // Ask the capability BEFORE spending the fetch: a platform that cannot
+    // hand a File to its sheet (older iOS, some desktop browsers) goes
+    // straight back to the anchor, in silence.
+    if (typeof navigator.canShare !== 'function'
+      || !navigator.canShare({
+        files: [
+          new File([
+            new Blob([]),
+          ], 'probe.bin'),
+        ],
+      })) {
+      fallbackOnce()
+      return
+    }
+    const response = await fetch(url)
+    if (!response.ok) {
+      fallbackOnce()
+      return
+    }
+    const blob = await response.blob()
+    const file = new File([blob], downloadNameOf(url), { type: blob.type || 'application/octet-stream' })
+    // Re-check with the REAL file: platforms narrow the answer once the
+    // name and type are known.
+    if (!navigator.canShare({
+        files: [file],
+      })) {
+      fallbackOnce()
+      return
+    }
+    await navigator.share({
+      files: [file],
+    })
+  }
+  catch (error) {
+    if ((error as { name?: string } | undefined)?.name === 'AbortError')
+      return
+    fallbackOnce()
+  }
+}
+
+/**
+ * The single-file download entry every surface shares: not installed → the
+ * anchor navigation, untouched; installed → the share chain above, whose
+ * fallback IS that anchor. Callers pass a `downloadUrl(...)` href.
+ */
+export function downloadOrShareFile(url: string): void {
+  if (!isStandaloneClient()) {
+    downloadThroughAnchor(url)
+    return
+  }
+  void shareFileFromUrl(url)
 }
 
 /**

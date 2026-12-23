@@ -32,6 +32,7 @@ export {
   Dialog,
   type DialogProps,
   DownloadLink,
+  downloadOrShareFile,
   FileAttachmentChip,
   type FileAttachmentChipProps,
   IconButton,
