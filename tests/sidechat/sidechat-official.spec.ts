@@ -43,7 +43,7 @@ function contextWith(opts: {
   }
   const ctx = {
     get(key: string) {
-      if (key === 'remote.sidechat') {
+      if (key === 'remote:sidechat') {
         if (opts.remote !== undefined)
           return opts.remote
         if (opts.remoteAvailable === false)
@@ -130,7 +130,7 @@ describe('official side-chat detection', () => {
             get: () => ({ id: OFFICIAL_SIDECHAT_PLUGIN_ID }),
           }
         }
-        if (key === 'remote.sidechat')
+        if (key === 'remote:sidechat')
           throw new Error('inactive')
         return undefined
       },

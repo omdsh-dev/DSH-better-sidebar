@@ -111,7 +111,7 @@ function managerWith(options: {
 function contextWith(manager: unknown, hostVersion?: string) {
   return {
     get: (key: string) => {
-      if (key === 'remote.pluginManager')
+      if (key === 'remote:pluginManager')
         return manager
       if (key === 'modules' && hostVersion !== undefined) {
         return {

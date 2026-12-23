@@ -487,7 +487,7 @@ describe('sidebar tab context menu reveal', () => {
       },
       get: (name: string) => ({
         'betterSidebar': service,
-        'remote.desktopFiles': {
+        'remote:desktopFiles': {
           canOpen: async () => ({ ok: true, value: true }),
           applications: async () => ({ ok: true, value: [] }),
           open: reveal,

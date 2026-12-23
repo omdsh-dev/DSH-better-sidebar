@@ -122,7 +122,7 @@ function mount(): { route: SidebarWebRoute } {
     // The vendored cordis runs registration effects immediately.
     effect: (fn: () => void | (() => void)) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) {
+      if (deps.includes('connection:authentication')) {
         callback({
           connection: {
             admit: () => ({ peer: null }),

@@ -208,7 +208,7 @@ function mountHost(): { api: SidebarWebRoute, download: SidebarWebRoute } {
         cleanups.push(cleanup)
     },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) {
+      if (deps.includes('connection:authentication')) {
         callback({
           connection: {
             admit: () => ({ peer: null }),

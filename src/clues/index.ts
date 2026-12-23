@@ -1,5 +1,6 @@
 import type { Context } from '../shared/context-types.ts'
 import type { ClueSourceRegistration, CluesService } from './service.ts'
+import type { WorkspaceRegistryLike } from './workspace-path.ts'
 /**
  * Public entry of the clue surface (package subpath `dsh-better-sidebar/clues`).
  *
@@ -21,6 +22,7 @@ import { registerCluesApi } from './api.ts'
 import { createLocalFileSource } from './local-files.ts'
 import { createCluesService } from './service.ts'
 import { CluesStore } from './store.ts'
+import { workspaceDirectoryOf } from './workspace-path.ts'
 
 export * from './api.ts'
 export * from './discussion.ts'
@@ -55,14 +57,10 @@ const CLUES_DATA_DIR = 'better-sidebar-data'
 const CLUES_DATA_SUBDIR = 'clues'
 
 /**
- * The host workspace-registry surface this install needs, restated
- * structurally: only `get(id)?.path` is used, so a deployment with a
- * different registry shape degrades to "no workspace path" (references still
- * persist; only workspace-file reads then fail with a clear reason).
+ * The host workspace-registry surface this install needs lives in
+ * `workspace-path.ts`: DSH 0.4 removed `Workspace.path`, so the directory is
+ * read as `environments.mainDirectory(workspace.defaultEnvironmentId)`.
  */
-interface WorkspaceRegistryLike {
-  get: (id: string) => { readonly path?: unknown } | undefined
-}
 
 /** Options of {@link installClues} (tests inject temp roots and ids). */
 export interface InstallCluesOptions {
@@ -109,11 +107,7 @@ export function installClues(ctx: Context, options: InstallCluesOptions = {}): C
   const resolveWorkspacePath = (workspaceId: string): string | undefined => {
     try {
       const registry = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
-      const workspace = registry?.get(workspaceId)
-      const path = workspace?.path
-      return typeof path === 'string' && path !== ''
-        ? path
-        : undefined
+      return workspaceDirectoryOf(registry, workspaceId)
     }
     catch {
       return undefined
