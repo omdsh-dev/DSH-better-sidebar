@@ -18,6 +18,9 @@ setupReactAct()
 
 const PLUGIN_ID = '@local/dsh-3d-viewer'
 const entry3d = builtinViewerPlugins.find(entry => entry.id === PLUGIN_ID)!
+const description3d = typeof entry3d.description === 'function'
+  ? entry3d.description()
+  : entry3d.description
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -107,10 +110,23 @@ describe('viewerRecommendationCard rendering', () => {
       expect(card?.getAttribute('aria-label')).toBe('Recommended plugins')
       expect(view.container.textContent).toContain('3D Model Viewer')
       expect(view.container.textContent).toContain('3D model preview')
+      const entry = view.container.querySelector(`[data-viewer-recommendation-entry="${PLUGIN_ID}"]`)
+      expect(entry?.querySelector('svg'), 'the recommendation row shows no plugin icon').toBeNull()
+      const dismiss = card?.querySelector('[data-viewer-recommend-dismiss]') as HTMLButtonElement | null
+      expect(dismiss?.getAttribute('aria-label')).toBe('Close')
+      expect(dismiss?.querySelector('svg')).not.toBeNull()
+      const description = entry?.querySelector('[data-viewer-recommendation-desc]')
+      expect(description?.textContent).toBe(description3d)
+      expect(description?.getAttribute('title')).toBe(description3d)
+      const footer = entry?.querySelector('[data-viewer-recommendation-footer]')
+      expect(footer).not.toBeNull()
+      expect(footer?.textContent).toContain('Recommended')
       const action = view.container.querySelector(`[data-viewer-recommend-action="${PLUGIN_ID}"]`) as HTMLButtonElement | null
       expect(action).not.toBeNull()
       expect(action?.textContent).toBe('Install')
       expect(action?.getAttribute('aria-label')).toBe('Install: 3D Model Viewer')
+      expect(footer?.contains(action!)).toBe(true)
+      expect(description!.compareDocumentPosition(action!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(view.container.querySelector('[data-viewer-recommend-copy]')).toBeNull()
     }
     finally {
@@ -125,6 +141,24 @@ describe('viewerRecommendationCard rendering', () => {
     }))
     try {
       expect(view.container.querySelector('[data-viewer-recommendation]')).toBeNull()
+    }
+    finally {
+      view.unmount()
+    }
+  })
+
+  it('dismisses the prompt when the top-right close button is clicked', () => {
+    const view = renderRoot(createElement(ViewerRecommendationCard, {
+      ctx: ctxWith(fakeManager().manager),
+      path: '/ws/robot.glb',
+    }))
+    try {
+      expect(view.container.querySelector('[data-viewer-recommendation]')).not.toBeNull()
+      const dismiss = view.container.querySelector('[data-viewer-recommend-dismiss]') as HTMLButtonElement
+      expect(dismiss).not.toBeNull()
+      act(() => { dismiss.click() })
+      expect(view.container.querySelector('[data-viewer-recommendation]')).toBeNull()
+      expect(view.container.textContent).toBe('')
     }
     finally {
       view.unmount()
@@ -177,10 +211,10 @@ describe('viewerRecommendationCard install flow', () => {
       ])
       expect(calls.enable).toEqual([])
       const status = view.container.querySelector('[data-viewer-recommendation-status="reload-required"]')
-      expect(status?.textContent).toContain('Installed and enabled — refresh the page to preview')
+      expect(status?.textContent).toContain('Installed and enabled — refresh to preview')
       expect(view.container.querySelector(`[data-viewer-recommend-action="${PLUGIN_ID}"]`)).toBeNull()
       const reload = view.container.querySelector('[data-viewer-recommend-reload]') as HTMLButtonElement | null
-      expect(reload?.textContent).toBe('Refresh page')
+      expect(reload?.textContent).toBe('Refresh')
       act(() => { reload!.click() })
       expect(onReload).toHaveBeenCalledTimes(1)
     }

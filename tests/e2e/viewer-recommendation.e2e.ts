@@ -61,10 +61,51 @@ test('unsupported file shows the matching viewer recommendation at the lower-lef
     await expect(action).toBeVisible()
     await expect(action).toHaveText(/^(Install|安装)$/)
 
+    // VS Code-style row footer: no generic icon, the description is one line
+    // with ellipsis overflow, and the Install action sits in the footer below
+    // it at the right edge of the card. Only the dialog-style close control
+    // carries an icon; the plugin row itself shows no plugin icon.
+    await expect(entry.locator('svg')).toHaveCount(0)
+    const dismiss = card.locator('[data-viewer-recommend-dismiss]')
+    await expect(dismiss).toBeVisible()
+    await expect(dismiss).toHaveAttribute('aria-label', /^(Close|关闭)$/)
+    const description = entry.locator('[data-viewer-recommendation-desc]')
+    await expect(description).toBeVisible()
+    const descriptionMetrics = await description.evaluate((node) => {
+      const style = getComputedStyle(node)
+      const box = node.getBoundingClientRect()
+      return {
+        overflow: style.overflow,
+        lineHeight: Number.parseFloat(style.lineHeight),
+        textOverflow: style.textOverflow,
+        whiteSpace: style.whiteSpace,
+        height: box.height,
+      }
+    })
+    expect(descriptionMetrics.overflow).toBe('hidden')
+    expect(descriptionMetrics.textOverflow).toBe('ellipsis')
+    expect(descriptionMetrics.whiteSpace).toBe('nowrap')
+    expect(descriptionMetrics.height).toBeLessThanOrEqual(descriptionMetrics.lineHeight + 1)
+    const descriptionBox = await description.boundingBox()
+    const actionBox = await action.boundingBox()
     const cardBox = await card.boundingBox()
     const panelBox = await pane.boundingBox()
+    expect(descriptionBox).not.toBeNull()
+    expect(actionBox).not.toBeNull()
     expect(cardBox).not.toBeNull()
     expect(panelBox).not.toBeNull()
+    expect(actionBox!.y).toBeGreaterThanOrEqual(descriptionBox!.y + descriptionBox!.height)
+    const actionRightGap = cardBox!.x + cardBox!.width - (actionBox!.x + actionBox!.width)
+    expect(actionRightGap).toBeGreaterThanOrEqual(8)
+    expect(actionRightGap).toBeLessThan(24)
+    expect((await entry.locator('[data-viewer-recommendation-footer]').textContent()) ?? '')
+      .toContain('Recommended')
+    const dismissBox = await dismiss.boundingBox()
+    expect(dismissBox).not.toBeNull()
+    expect(dismissBox!.width).toBeLessThanOrEqual(24)
+    expect(dismissBox!.height).toBeLessThanOrEqual(24)
+    expect(dismissBox!.x).toBeGreaterThan(cardBox!.x + cardBox!.width - 44)
+    expect(dismissBox!.y).toBeLessThan(cardBox!.y + 28)
     // Lower-left: inside the panel, close to its left and bottom edges and
     // centred in the lower-left quadrant of the content area.
     expect(cardBox!.x - panelBox!.x).toBeGreaterThanOrEqual(0)
@@ -74,6 +115,8 @@ test('unsupported file shows the matching viewer recommendation at the lower-lef
     expect(bottomGap).toBeLessThan(80)
     expect(cardBox!.x + cardBox!.width / 2).toBeLessThan(panelBox!.x + panelBox!.width / 2)
     expect(cardBox!.y + cardBox!.height / 2).toBeGreaterThan(panelBox!.y + panelBox!.height / 2)
+    await dismiss.click()
+    await expect(card).toHaveCount(0)
   }
   finally {
     rmSync(folder, { recursive: true, force: true })

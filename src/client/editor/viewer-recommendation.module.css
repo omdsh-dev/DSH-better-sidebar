@@ -1,7 +1,10 @@
 /**
  * Unsupported-file viewer recommendation card: anchored to the lower-left of
- * the sidebar content area (the editor host's main pane). Every paint rides a
- * host theme token so the card follows the active skin.
+ * the sidebar content area (the editor host's main pane). Rows mirror VS
+ * Code's extension list footer: name, a single-line ellipsized description,
+ * then a footer with the action at the lower-right. No generic icon is shown;
+ * the top-right close button matches the official dialog close control. Every
+ * paint rides a host theme token so the card follows the active skin.
  */
 
 .card {
@@ -15,7 +18,7 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   padding: 12px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: var(--dsw-radius-lg);
@@ -24,100 +27,122 @@
   box-shadow: var(--dsw-shadow-lv2);
 }
 
-.head {
+.headingRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  min-width: 0;
+  min-height: 22px;
+  margin: -3px -3px -3px 0;
 }
 
-.headIcon {
+.heading {
+  min-width: 0;
+  font: var(--dsw-font-xxxs-strong-11);
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.closeButton {
+  appearance: none;
+  box-sizing: border-box;
   flex: none;
   display: inline-flex;
-  margin-top: 1px;
-  color: var(--dsw-alias-state-business-primary);
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
 }
 
-.headCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.closeButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
-.title {
-  font: var(--dsw-font-xxs-strong-12);
-  color: var(--dsw-alias-label-primary);
-}
-
-.subtitle {
-  font: var(--dsw-font-xxs-12);
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-  overflow-wrap: anywhere;
+.closeButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -1px;
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
   min-width: 0;
 }
 
 .entry {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-}
-
-.entryHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-
-.entryCopy {
-  display: flex;
-  flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
+.entry + .entry {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
 .entryName {
   font: var(--dsw-font-xxs-strong-12);
+  line-height: 18px;
   color: var(--dsw-alias-label-primary);
   overflow-wrap: anywhere;
 }
 
 .entryDesc {
+  overflow: hidden;
   font: var(--dsw-font-xxs-12);
   line-height: 18px;
   color: var(--dsw-alias-label-secondary);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.entryAction {
-  flex: none;
+.footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 2px;
 }
 
-.entryStatus {
+.footerCopy {
+  flex: 1;
+  min-width: 0;
+  min-height: 28px;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
   font: var(--dsw-font-xxxs-11);
   line-height: 16px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-tertiary);
   overflow-wrap: anywhere;
+}
+
+.statusText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .entryError {
   color: var(--dsw-alias-state-error-primary);
+}
+
+.actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .fallback {
@@ -147,16 +172,4 @@
   color: var(--dsw-alias-label-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.fallbackActions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    scroll-behavior: auto;
-  }
 }
