@@ -382,10 +382,11 @@ function unitLittleEndian(encoding: TextEncoding): boolean {
  * when the window holds none.
  *
  * A byte-oriented search would be wrong for the wide encodings: in UTF-16LE the
- * low byte of U+0A41 is `0x0A`, so a naive `lastIndexOf(0x0A)` cuts a character
- * in half. The search therefore only accepts a `0x0A` sitting in the unit
- * position a U+000A code point would occupy — the first byte of a little-endian
- * unit, the last byte of a big-endian one — and reports the end of that unit.
+ * high byte of U+0A41 is `0x0A` and the low byte of U+4E0A (`上`) is `0x0A`, so
+ * matching a single `0x0A` byte cuts a character or line in half. The search
+ * therefore scans complete aligned code units and only accepts an exact U+000A
+ * unit — `0x0A` in the low-byte lane with every other byte of the unit equal to
+ * `0x00` — and reports the end of that unit.
  *
  * @param bytes - the window just read.
  * @param encoding - the encoding {@link decodeTextAs} will use for it.
@@ -393,20 +394,24 @@ function unitLittleEndian(encoding: TextEncoding): boolean {
  */
 export function lastLineBreakEnd(bytes: Buffer, encoding: TextEncoding): number {
   const width = unitWidth(encoding)
-  const littleEndian = unitLittleEndian(encoding)
-  for (let index = bytes.length - 1; index >= 0; index -= 1) {
-    if (bytes[index] !== 0x0A)
+  if (width === 1) {
+    const index = bytes.lastIndexOf(0x0A)
+    return index >= 0 ? index + 1 : -1
+  }
+  const lfOffset = unitLittleEndian(encoding) ? 0 : width - 1
+  const lastUnitStart = bytes.length - (bytes.length % width) - width
+  for (let start = lastUnitStart; start >= 0; start -= width) {
+    if (bytes[start + lfOffset] !== 0x0A)
       continue
-    if (width === 1)
-      return index + 1
-    const within = littleEndian
-      ? index % width
-      : width - 1 - (index % width)
-    if (within !== 0)
-      continue
-    return littleEndian
-      ? index + width
-      : index + 1
+    let isLineFeed = true
+    for (let offset = 0; offset < width; offset += 1) {
+      if (offset !== lfOffset && bytes[start + offset] !== 0x00) {
+        isLineFeed = false
+        break
+      }
+    }
+    if (isLineFeed)
+      return start + width
   }
   return -1
 }
