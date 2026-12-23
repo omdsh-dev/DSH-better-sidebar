@@ -128,6 +128,24 @@ export function setSelectionMenuSettings(settings: SelectionSettings, language: 
   bridge.language = language
   for (const listener of [...bridge.listeners]) listener()
 }
+
+/** Resolve once per translation so every part of a document uses the same settings. */
+export function selectionTranslationOptions(settings: SelectionSettings = selectionBridge().settings) {
+  const route = settings.translationModel
+  const slash = route.indexOf('/')
+  return {
+    language: settings.translationLanguage || selectionBridge().language?.() || navigator.language,
+    ...(slash < 1
+      ? {}
+      : {
+          model: {
+            provider: route.slice(0, slash),
+            model: route.slice(slash + 1),
+          },
+        }),
+  }
+}
+
 export function useSelectionMenuSettings(): SelectionSettings {
   return useSyncExternalStore(subscribeClueSelectionActionContext, () => selectionBridge().settings, () => selectionBridge().settings)
 }
@@ -520,20 +538,10 @@ export function SelectionActionMenu(props: SelectionActionMenuProps): ReactNode 
     const abort = new AbortController()
     controller.current = abort
     try {
-      const route = settings.translationModel
-      const slash = route.indexOf('/')
       const result = await call<{ text: string }>('selection.translate', {
         sessionId,
         text: selection,
-        language: settings.translationLanguage || selectionBridge().language?.() || navigator.language,
-        ...(slash < 1
-          ? {}
-          : {
-              model: {
-                provider: route.slice(0, slash),
-                model: route.slice(slash + 1),
-              },
-            }),
+        ...selectionTranslationOptions(settings),
       }, abort.signal)
       if (!abort.signal.aborted) {
         setTranslation(result.text)

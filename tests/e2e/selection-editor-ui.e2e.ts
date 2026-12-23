@@ -287,3 +287,26 @@ test('T-025 shows the quote pill, inline loading, compact result buttons, edit c
   await expect(menu).toHaveCount(0)
   await expect(code).toContainText(secondSelected)
 })
+
+test('Translate whole file reads unsaved text without selecting or replacing it', async ({ page }) => {
+  const { panel, code, sessionId } = await openCodeEditor(page, 'translate.txt', 'First line')
+  const requests: unknown[] = []
+  await page.route('**/sidebar/api/selection.translate', async (route) => {
+    requests.push(route.request().postDataJSON())
+    await route.fulfill({
+      json: {
+        ok: true,
+        value: { text: 'Première ligne modifiée' },
+      },
+    })
+  })
+
+  await code.click()
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' edited')
+  await panel.getByRole('button', { name: /Translate whole file|翻译整个文件/ }).click()
+  await expect(panel.locator('[data-file-translation] pre')).toHaveText('Première ligne modifiée')
+  expect(requests).toHaveLength(1)
+  expect(requests[0]).toMatchObject({ sessionId, text: 'First line edited' })
+  await expect(code).toHaveText('First line edited')
+})
