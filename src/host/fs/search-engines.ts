@@ -588,7 +588,8 @@ function runChild(
   })
 }
 
-let prober = (): Promise<readonly EngineProbe[]> => probeOnce()
+const defaultProber = (): Promise<readonly EngineProbe[]> => probeOnce()
+let prober = defaultProber
 let runner = runChild
 /**
  * The spawn signature runChild uses, narrowed from `typeof spawn` so a test
@@ -714,12 +715,17 @@ export function setEngineHooks(next: { prober?: typeof prober, runner?: typeof r
     spawner = next.spawner
 }
 
+/** Whether test seams have overridden any search-engine hook. */
+export function hasCustomEngineHooks(): boolean {
+  return prober !== defaultProber || runner !== runChild || spawner !== spawn
+}
+
 /** Reset probe cache, failure state and hooks (test isolation). */
 export function resetEngines(): void {
   probePromise = null
   broken.clear()
   failures.clear()
-  prober = (): Promise<readonly EngineProbe[]> => probeOnce()
+  prober = defaultProber
   runner = runChild
   spawner = spawn
 }

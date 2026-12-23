@@ -43,6 +43,8 @@ vi.mock('node:child_process', { spy: true })
 
 describe('engine probe spawn failures (#995)', () => {
   it('falls back to the plain walk when spawning a probe throws synchronously', async () => {
+    const prevDisableNative = process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
+    process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE = '1'
     resetEngines()
     const dir = mkdtempSync(join(tmpdir(), 'dsh-sidebar-probe-failure-'))
     writeFileSync(join(dir, 'needle.txt'), 'found by the plain walk')
@@ -55,6 +57,9 @@ describe('engine probe spawn failures (#995)', () => {
       await expect(probeEngines()).resolves.toEqual([])
     }
     finally {
+      if (prevDisableNative === undefined)
+        delete process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE
+      else process.env.DSH_BETTER_SIDEBAR_DISABLE_NATIVE = prevDisableNative
       vi.mocked(spawn).mockRestore()
       resetEngines()
       removeTree(dir)

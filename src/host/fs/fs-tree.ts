@@ -1,4 +1,5 @@
 import type { Dir, Dirent } from 'node:fs'
+import type { NativeFsListing } from '../native.ts'
 import type { ExcludeMatcher } from './exclude-patterns.ts'
 /**
  * Single-level directory listing for the sidebar explorer.
@@ -21,7 +22,9 @@ import type { ExcludeMatcher } from './exclude-patterns.ts'
 import { opendir, readdir, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, resolve, sep } from 'node:path'
 import { DIRECTORY_CACHE_TTL_MS } from '../../shared/fs-batch.ts'
+import { getNativeAddon } from '../native.ts'
 import { SidebarError } from '../wire.ts'
+import { nativeExcludeSpecOf } from './exclude-patterns.ts'
 
 /** One explorer row. */
 export interface SidebarFsEntry {
@@ -175,7 +178,65 @@ export async function listDirectory(path: string, maxEntries = 1000, exclude?: E
 }
 
 /** Read one level straight from the filesystem (the cache's slow path). */
+function isNativeFsListing(value: unknown): value is NativeFsListing {
+  if (value === null || typeof value !== 'object')
+    return false
+  const listing = value as Partial<NativeFsListing>
+  if (typeof listing.path !== 'string' || typeof listing.truncated !== 'boolean' || !Array.isArray(listing.entries))
+    return false
+  return listing.entries.every((entry) => {
+    if (entry === null || typeof entry !== 'object')
+      return false
+    const row = entry as Partial<NativeFsListing['entries'][number]>
+    return typeof row.name === 'string'
+      && typeof row.path === 'string'
+      && typeof row.isDir === 'boolean'
+      && typeof row.hidden === 'boolean'
+      && typeof row.isSymlink === 'boolean'
+      && typeof row.broken === 'boolean'
+  })
+}
+
 async function readDirectory(path: string, maxEntries: number, exclude?: ExcludeMatcher, gate?: ProbeGate): Promise<SidebarFsListing> {
+  const addon = getNativeAddon()
+  const gateEligible = gate === undefined || defaultProbeGates.has(gate)
+  const validLimit = Number.isSafeInteger(maxEntries) && maxEntries >= 0 && maxEntries <= 0xFFFF_FFFF
+  const excludeSpec = exclude === undefined
+? undefined
+: nativeExcludeSpecOf(exclude)
+  if (addon !== undefined && gateEligible && validLimit && (exclude === undefined || excludeSpec !== undefined)) {
+    try {
+      const nativeListing = await addon.listDirectoryNative(path, maxEntries, excludeSpec)
+      if (isNativeFsListing(nativeListing)) {
+        const entries: SidebarFsEntry[] = nativeListing.entries.map(row => (
+          row.compact === true
+            ? {
+                name: row.name,
+                path: row.path,
+                isDir: row.isDir,
+                hidden: row.hidden,
+                isSymlink: row.isSymlink,
+                broken: row.broken,
+                compact: true,
+              }
+            : {
+                name: row.name,
+                path: row.path,
+                isDir: row.isDir,
+                hidden: row.hidden,
+                isSymlink: row.isSymlink,
+                broken: row.broken,
+              }
+        ))
+        return { path: nativeListing.path, entries, truncated: nativeListing.truncated }
+      }
+    }
+    catch {
+      // A broken/incompatible addon or native-only failure (e.g. non-UTF-8
+      // names) falls through to the pure-Node path, which owns the result and
+      // error semantics.
+    }
+  }
   let dirents
   try {
     // One syscall batch instead of an `opendir` stream: `readdir` with types is
@@ -253,6 +314,9 @@ export interface ProbeGate {
   run: <T>(task: () => Promise<T>) => Promise<T>
 }
 
+/** Gates created by {@link createProbeGate} (eligible for native execution). */
+const defaultProbeGates = new WeakSet<ProbeGate>()
+
 /**
  * Create the probe gate one listing request shares across its levels.
  * @param limit - maximum probes in flight; below 1 is clamped to 1.
@@ -276,7 +340,7 @@ export function createProbeGate(limit = PROBE_BUDGET): ProbeGate {
     // `active` never reports fewer probes than are actually running.
     waiting.shift()?.()
   }
-  return {
+  const gate: ProbeGate = {
     async run<T>(task: () => Promise<T>): Promise<T> {
       await acquire()
       try {
@@ -287,6 +351,8 @@ export function createProbeGate(limit = PROBE_BUDGET): ProbeGate {
       }
     },
   }
+  defaultProbeGates.add(gate)
+  return gate
 }
 
 /**
