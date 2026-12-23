@@ -17,10 +17,9 @@ import clsx from 'clsx'
  * Unified Timeline Task View (`v7`):
  *
  * Single cohesive hierarchy for ALL tasks (no dual `tree` vs `graph` mode split):
- * - L1 Top-level stages render as crisp `bg-layer-1` section bars with a 2px
- *   bottom progress hairline, chevron toggle, optional weight share, and tabular
- *   progress + leaf count. Completed stages auto-collapse by default under the
- *   highest fold level (`foldLevel === 'stage'`).
+ * - Top-level stages and nested tasks share a status dot or completion check.
+ *   Stage chevrons control folding independently of status. Completed stages
+ *   auto-collapse at the highest fold level (`foldLevel === 'stage'`).
  * - L2+ Serial children render on `bg-base` with crisp `border-l2` tree elbow
  *   connectors (`├─` / `└─`), quiet hover quick actions, and subtle 2px left
  *   status indicator on active/blocked leaves.
@@ -226,7 +225,6 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                 : 'resume'
 
               const isTopStage = isGroup && depth === 0 && !inParallelLane
-              const progressPct = Math.round(measure.progress * 100)
               return (
                 <div
                   key={node.id}
@@ -273,37 +271,29 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                     })
                   }}
                 >
-                  {isGroup
-                    ? (
-                        <IconButton
-                          size="sm"
-                          className={css.treeCaretBtn}
-                          label={t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')}
-                          title={t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')}
-                          icon={collapsed
-                            ? <IconChevronRightOutlineRegular size={12} />
-                            : <IconChevronDownOutlineRegular size={12} />}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onToggleCollapse(task.id, autoDoneStage)
-                          }}
-                        />
-                      )
-                    : (
-                        <span className={css.leafGlyph} data-status={status} aria-hidden="true">
-                          {settled
-                            ? <IconCheckOutlineRegular size={12} />
-                            : <StateDot state={timelineDotState(status)} size={6} />}
-                        </span>
-                      )}
+                  {isGroup && (
+                    <IconButton
+                      size="sm"
+                      className={css.treeCaretBtn}
+                      label={t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')}
+                      title={t(collapsed ? 'tasksTreeExpandRow' : 'tasksTreeCollapseRow')}
+                      icon={collapsed
+                        ? <IconChevronRightOutlineRegular size={12} />
+                        : <IconChevronDownOutlineRegular size={12} />}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        onToggleCollapse(task.id, autoDoneStage)
+                      }}
+                    />
+                  )}
+                  <span className={css.leafGlyph} data-status={status} aria-hidden="true">
+                    {settled
+                      ? <IconCheckOutlineRegular size={12} />
+                      : <StateDot state={timelineDotState(status)} size={6} />}
+                  </span>
 
                   <span className={css.treeContent}>
                     <span className={css.treePrimaryLine}>
-                      {isGroup && settled && (
-                        <span className={css.stageDoneGlyph} aria-hidden="true">
-                          <IconCheckOutlineRegular size={12} />
-                        </span>
-                      )}
                       <span className={clsx(css.treeTitle, isGroup && css.treeGroupTitle, !isGroup && status === 'active' && css.treeTitleActive)} title={task.title}>
                         {task.title}
                       </span>
@@ -330,13 +320,6 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                             })}
                           </span>
                         )}
-                        {!isGroup && task.done[1] > 1 && (
-                          <span className={css.quietMonoMeta}>
-                            {task.done[0]}
-                            /
-                            {task.done[1]}
-                          </span>
-                        )}
                         {!isGroup && (status === 'blocked' || status === 'paused') && (
                           <StatusBadge tone={timelineStatusBadgeTone(status)}>
                             {timelineStatusLabel(status)}
@@ -349,19 +332,6 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                           <span className={clsx(css.quietDiscText, node.unresolvedDiscussionCount > 0 && css.quietDiscOpen)}>
                             <IconListPenOutlineRegular size={10} />
                             {node.discussionCount}
-                          </span>
-                        )}
-                        {isGroup && (
-                          <span className={css.stageProgressCluster}>
-                            <span className={clsx(css.stagePctText, settled && css.stagePctDone)}>
-                              {progressPct}
-                              %
-                            </span>
-                            <span className={css.stageCountText}>
-                              {node.doneLeafCount}
-                              /
-                              {node.totalLeafCount}
-                            </span>
                           </span>
                         )}
                         <span className={css.rowHoverActions}>
@@ -404,15 +374,6 @@ export function TimelineTree(props: TimelineTreeProps): ReactNode {
                       <span className={css.treeSubMeta} title={task.note}>{task.note}</span>
                     )}
                   </span>
-                  {isTopStage && (
-                    <span className={css.stageUnderlineTrack} aria-hidden="true">
-                      <span
-                        className={css.stageUnderlineFill}
-                        data-status={status}
-                        style={{ width: `${progressPct}%` }}
-                      />
-                    </span>
-                  )}
                 </div>
               )
             })()
