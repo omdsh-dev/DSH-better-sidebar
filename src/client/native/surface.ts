@@ -56,6 +56,8 @@ interface NativeController {
   mounted?: MountedSessions
   /** `ISidebarRight.focus` — focuses the tab and the pane holding it (dsh >= 0.1.5). */
   focus?: (tabId: string) => void
+  /** The active tab of the active pane (`ISidebarRight.active`). */
+  active?: () => { id?: string, kind?: string } | undefined
   /**
    * Not part of `ISidebarRight`: the concrete controller's per-session writes.
    * The two open faces are kept as the seam a boolean-reporting host API would
@@ -140,6 +142,25 @@ export function mountedSessionId(ctx: Context): string | undefined {
 }
 
 /**
+ * Whether the reader is actually on one native tab: its Session is the
+ * mounted seat and its tab is the active tab of the active pane.
+ * `ISidebarRight.active()` is the only selection reader the host exposes;
+ * `tab.visible` on a title chip is true for every expanded title, inactive
+ * tabs included, so it cannot answer this question.
+ *
+ * @param ctx - the client context.
+ * @param sessionId - the Seat session the tab belongs to.
+ * @param tabId - the native tab id.
+ * @returns true when the mounted column is showing this tab now.
+ */
+export function isActiveNativeTab(ctx: Context, sessionId: string, tabId: string): boolean {
+  const api = controllerOf(ctx)
+  return api !== undefined
+    && api.mounted?.getSnapshot?.() === sessionId
+    && api.active?.()?.id === tabId
+}
+
+/**
  * Bind the plugin's write face to the native controller.
  * @param ctx - the client context (session list + `ctx.sidebarRight`).
  * @param records - the plugin's native tab record registry.
@@ -188,7 +209,20 @@ export function createNativeSurface(ctx: Context, records: NativeTabRecords): Na
             return true
           }
         }
+        // DSH's `openTab` activates the page it places and expands the column;
+        // `revealIfOpened` only governs whether an already-open resource is
+        // revealed, and pages ignore it. A background open therefore records
+        // the reader's active tab first and hands it back in the same
+        // synchronous step, so the column never comes to rest on a page the
+        // caller asked not to reveal.
+        const reader = entry.reveal === false
+          ? api.active?.()
+          : undefined
         api.openTab(entry.tabKind, options)
+        if (reader?.id !== undefined && api.focus !== undefined
+          && api.active?.()?.id !== reader.id) {
+          api.focus(reader.id)
+        }
         return true
       }
       // Do not hand a non-current session's open to openTabIn(): for a session

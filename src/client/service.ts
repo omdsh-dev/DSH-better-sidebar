@@ -887,9 +887,12 @@ export interface OpenTabSeed {
    * Whether the open may FOCUS what it opens (`target: 'right'` only; the
    * bottom workbench already lands everything in its own pane). Defaults to
    * true — every consumer-facing open means "show me this". A background
-   * activation passes `false` so the reader's page survives: the host places
-   * the tab without the focus op, and the caller raises the unread dot in its
-   * place (see `src/client/sidebar/use-host-feeds.ts`).
+   * activation passes `false` so the reader's page survives: DSH's `openTab`
+   * still activates the page it places (`revealIfOpened` only governs
+   * re-revealing resources), so the native surface records the reader's
+   * active tab first and focuses it back in the same step, and the caller
+   * raises the unread dot in the page's place (see
+   * `src/client/shell/use-host-feeds.ts`).
    */
   reveal?: boolean
 }
@@ -1825,7 +1828,8 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
       // Whether this open may FOCUS what it lands on. `target: 'side'` never
       // does (it is a split beside the reader's page), and a background
       // activation asks for the same without the split (`reveal: false`),
-      // which is what keeps a gated auto-open from taking the column over.
+      // which the native surface honours by handing the active tab back after
+      // the host has placed the page.
       const reveal = seed.reveal !== false && !side
       // A url seed lands on `path`: the browser tab reads its address from
       // there and persists navigations back to the same field
@@ -1917,6 +1921,9 @@ export function createBetterSidebarService(store: SidebarStore): BetterSidebarSe
               : { meta: synthetic.meta }),
           },
           revealIfOpened: reveal && revealIfOpened,
+          ...(seed.reveal === false && !side
+            ? { reveal: false }
+            : {}),
           ...(side
             ? { preferNewPane: true }
             : {}),
