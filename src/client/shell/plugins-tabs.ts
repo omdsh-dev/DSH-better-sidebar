@@ -216,7 +216,7 @@ export const builtinTabPlugins: readonly PluginEntry[] = [
     // and their docs/state live in the project repo under docs/product/; the
     // panel reads that folder read-only, the skills write it. Pure ESM source,
     // no build step, so the pinned tag installs as-is.
-    install: 'cd ~/.dsh && dsh plugin --profile web add "github:lpf20200901/dsh-product-flow#v1.0.0"',
+    install: 'cd ~/.dsh && dsh plugin --profile web add "github:lpf20200901/dsh-product-flow#v1.0.1"',
   },
   {
     id: 'dsh-pr-inbox',
