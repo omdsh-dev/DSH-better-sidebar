@@ -266,7 +266,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   /** The markdown preview container (selection-containment + line lookup). */
   const mdRef = useRef<HTMLDivElement | null>(null)
   /**
-   * Heading slugs, anchor jumps and `.md` link claiming for the preview (the
+   * Heading slugs, anchor jumps and local link claiming for the preview (the
    *  delegate provider wrapped around the markdown is its claim boundary — see
    *  use-markdown-surface).
    */
@@ -275,6 +275,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
     sessionId: scope.sessionId,
     cwd: scope.cwd,
     path,
+    allLocalFiles: true,
   })
   /**
    * One ref callback for the preview container: the selection/scroll code
@@ -1288,7 +1289,7 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
    *  from the desktop shell's `dsh-app://` page (see markdown-images.ts).
    */
   const previewText = markdown
-    ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd)
+    ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd, true)
     : previewMdText
   /**
    * Raw-HTML analysis (block runs lifted out + inline gate). Non-null for
