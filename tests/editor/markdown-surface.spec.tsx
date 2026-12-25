@@ -341,32 +341,86 @@ describe('the markdown preview surface', () => {
     mounted.unmount()
   })
 
-  it('keeps remote links as links and non-markdown local links as inert text', () => {
+  it('opens local files of every type from the editor preview, a PDF included (#1505)', () => {
     const mounted = mountEditor([
-      '[site](https://example.com/a.md)',
+      '[paper](<../../archive/2026 q4/paper.pdf>)',
       '',
       '[notes](./notes.txt)',
       '',
       '[image](./pic.png)',
       '',
+      '[code](../src/main.py#L20-L35)',
+      '',
       '[dir](./docs)',
+      '',
+      '<details open>',
+      '',
+      '[nested](./nested.pdf)',
+      '',
+      '</details>',
+      '',
+      '[referenced][ref]',
+      '',
+      '[ref]: ./referenced.pdf',
+      '',
+    ].join('\n'), '/p/docs/README.md')
+    const surface = surfaceOf(mounted.container)
+    for (const destination of [
+      '../../archive/2026 q4/paper.pdf',
+      './notes.txt',
+      './pic.png',
+      '../src/main.py',
+      './docs',
+      './nested.pdf',
+      './referenced.pdf',
+    ]) {
+      const link = fileLink(surface, destination)
+      expect(link, destination).not.toBeNull()
+      click(link!)
+    }
+    expect(mounted.tabs().map(tab => ({ path: tab.path, line: tab.line }))).toEqual([
+      { path: '/archive/2026 q4/paper.pdf', line: undefined },
+      { path: '/p/docs/notes.txt', line: undefined },
+      { path: '/p/docs/pic.png', line: undefined },
+      { path: '/p/src/main.py', line: 20 },
+      { path: '/p/docs/docs', line: undefined },
+      { path: '/p/docs/nested.pdf', line: undefined },
+      { path: '/p/docs/referenced.pdf', line: undefined },
+    ])
+    mounted.unmount()
+  })
+
+  it('keeps remote links as links and destinations it cannot open as inert text', () => {
+    const mounted = mountEditor([
+      '[site](https://example.com/a.md)',
+      '',
+      '[query](./notes.txt?raw=1)',
+      '',
+      '[fragment](./notes.txt#anchor)',
       '',
     ].join('\n'), '/p/docs/README.md')
     const surface = surfaceOf(mounted.container)
     // http(s) keeps today's behavior verbatim: a real anchor to the destination.
     const external = surface.querySelector<HTMLAnchorElement>('a[href="https://example.com/a.md"]')
     expect(external).not.toBeNull()
-    // Everything the plugin does not claim stays what it renders as today —
-    // plain text — instead of a file-mention button that would do nothing.
-    for (const label of ['notes', 'image', 'dir']) {
+    // Everything the plugin does not claim stays plain text instead of a
+    // file-mention button that would do nothing.
+    for (const label of ['query', 'fragment'])
       expect(surface.textContent, label).toContain(label)
-    }
-    for (const destination of ['./notes.txt', './pic.png', './docs']) {
+    for (const destination of ['./notes.txt', './notes.txt?raw=1', './notes.txt#anchor'])
       expect(fileLink(surface, destination), destination).toBeNull()
-    }
     // …and no link of the document produced a tab.
     click(surface)
     expect(mounted.tabs()).toEqual([])
+    mounted.unmount()
+  })
+
+  it('claims only markdown links in the changes reading pane', () => {
+    const mounted = mountReadingPane('/p/docs/README.md', 'See [other](./other.md) and [notes](./notes.txt).')
+    const surface = surfaceOf(mounted.container)
+    expect(fileLink(surface, './other.md')).not.toBeNull()
+    expect(surface.textContent).toContain('notes')
+    expect(fileLink(surface, './notes.txt')).toBeNull()
     mounted.unmount()
   })
 
