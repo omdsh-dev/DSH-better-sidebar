@@ -52,6 +52,16 @@
     },
     "manifestVersion": 1
   },
+  "dsBot": {
+    "ui": {
+      "name": "Better Sidebar",
+      "entry": "./lib/desktop.mjs",
+      "pages": [
+        "right-panel",
+        "settings"
+      ]
+    }
+  },
   "icon": "./icon.svg",
   "files": [
     "LICENSE",
@@ -65,6 +75,7 @@
     "lib/client-terminal.js",
     "lib/client.js",
     "lib/clues.js",
+    "lib/desktop.mjs",
     "lib/index.js",
     "lib/types/**/*.d.ts",
     "locale/*.json",

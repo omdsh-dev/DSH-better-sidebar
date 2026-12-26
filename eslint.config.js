@@ -14,6 +14,7 @@ export default antfu({
     '**/*.md',
     'tests/fixtures/',
     'src/client/editor/mermaid-frame-asset.generated.ts',
+    'src/desktop/icons.generated.tsx',
   ],
   rules: {
     '@typescript-eslint/no-explicit-any': 'off',

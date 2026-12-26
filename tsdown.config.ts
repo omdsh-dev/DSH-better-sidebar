@@ -163,6 +163,77 @@ function clientBundle(pluginId: string, entryFile: string): UserConfig {
 }
 
 /**
+ * DS Bot desktop UI entry (`dsBot.ui` → lib/desktop.mjs).
+ *
+ * DS Bot's self-drawn desktop shell loads the entry as a plain ESM module and
+ * does not mount DSH Web's client module table. The bundle therefore inlines
+ * its own React 18 runtime and the primitives shim, aliasing
+ * `@deepseek-ai/dsh-client-ui-primitives/client` to the local desktop shim.
+ * Lazy editor/mermaid/terminal/locale chunks stay external scripts fetched by
+ * the plugin's /sidebar/bundle route; the desktop module table feeds them the
+ * same bundled React/primitives instances.
+ */
+function desktopBundle(): UserConfig {
+  return {
+    entry: { desktop: 'src/desktop/index.tsx' },
+    outDir: 'lib',
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    dts: false,
+    sourcemap: true,
+    clean: false,
+    external: [],
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
+      'import.meta.env.MODE': JSON.stringify(process.env.NODE_ENV ?? 'production'),
+      'import.meta.env': JSON.stringify({ MODE: process.env.NODE_ENV ?? 'production' }),
+      'import.meta.resolve': 'undefined',
+    },
+    inputOptions: {
+      resolve: {
+        conditionNames: [
+          'browser',
+          'import',
+          'require',
+          'default',
+        ],
+        alias: {
+          ...REACT_ICONS_ESM_ALIAS,
+          '@deepseek-ai/dsh-client-ui-primitives/client': resolvePath(REPOSITORY_ROOT, 'src/desktop/primitives.tsx'),
+        },
+      },
+    },
+    // External wins for nothing: every dependency inlines into the self-contained ESM.
+    noExternal: () => true,
+    plugins: [
+      desktopPurityGatePlugin(),
+      makeCssPlugin('dsh-better-sidebar'),
+    ],
+    outputOptions: {
+      entryFileNames: 'desktop.mjs',
+      sourcemapPathTransform: browserSourcePath,
+      codeSplitting: false,
+    },
+  }
+}
+
+/** Node builtins must not leak into the self-contained desktop ESM bundle. */
+function desktopPurityGatePlugin(): BuildPlugin {
+  return {
+    name: 'dsh-desktop-bundle-purity',
+    resolveId(source: string) {
+      if (NODE_BUILTINS.has(source)) {
+        throw new Error(
+          `desktop bundle purity: Node builtin "${source}" cannot run in the DS Bot desktop frontend`,
+        )
+      }
+      return null
+    },
+  }
+}
+
+/**
  * One lazy chunk bundle: a heavy feature slice of the client built as a
  * standalone single script (lib/client-<name>.js), fetched by the client on
  * first use through the plugin's /sidebar/bundle route. The core bundle must
@@ -447,6 +518,9 @@ export default [
   },
   // Official profile channel: bundle id = package name (package.json `name`).
   clientBundle('dsh-better-sidebar', 'client.js'),
+  // DS Bot desktop UI entry (`dsBot.ui`): self-contained ESM for the
+  // self-drawn desktop frontend.
+  desktopBundle(),
   // Lazy chunks: fetched on first use through the plugin's /sidebar/bundle
   // route (see src/client/chunk-loader.ts).
   ...CHUNKS.map(chunkBundle),
