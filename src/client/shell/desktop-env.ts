@@ -1,6 +1,6 @@
 /**
  * Absolute base for the plugin's own host transports — the HTTP routes
- * (`/sidebar/api/*`, `/sidebar/file`, `/sidebar/bundle/*`, …) and the
+ * (`/sidebar/api/*`, `/sidebar/file`, …) and the
  * WebSockets (`/sidebar/ws/*`) resolve through the same source
  * (see `host-route-url.ts`).
  *
@@ -36,7 +36,7 @@ export function hostTransportBase(): string {
 
 /**
  * Base for the plugin's own HTTP routes (`/sidebar/api/*`, `/sidebar/file`,
- * `/sidebar/bundle/*`, …): the PAGE's own base, not the injected transport
+ * `/sidebar/file`, …): the PAGE's own base, not the injected transport
  * origin.
  *
  * The desktop shell makes those two different — page `dsh-app://app/`, injected

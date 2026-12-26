@@ -45,8 +45,7 @@
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-slots",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-sidebar-right",
-        "@deepseek-ai/dsh-client-modules"
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
       ],
       "platform": "web"
     },
@@ -59,10 +58,11 @@
     "README_ZH.md",
     "cordis.patch.yml",
     "detail",
-    "lib/client-editor.js",
-    "lib/client-locale.js",
-    "lib/client-mermaid.js",
-    "lib/client-terminal.js",
+    "lib/client.editor.js",
+    "lib/client.locale.js",
+    "lib/client.locales.js",
+    "lib/client.mermaid.js",
+    "lib/client.terminal.js",
     "lib/client.js",
     "lib/clues.js",
     "lib/index.js",

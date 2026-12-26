@@ -5,11 +5,12 @@
  * attached service (standalone/test compositions) the browser language is
  * used.
  *
- * zh and en ship in the core bundle. The other official host languages ride
- * the lazy `locale` chunk: the client apply loads it only when the host is
- * on one of them, registers the dictionaries into `ctx.locale` and hands
- * them to {@link attachLocaleDicts}. Any key a language lacks falls back to
- * English, exactly like the host's own chain.
+ * zh and en ship in the shared `client.locales.js` runtime chunk required by
+ * the core and UI chunks. The other official host languages ride the lazy
+ * `locale` chunk: the client apply loads it only when the host is on one of
+ * them, registers the dictionaries into `ctx.locale` and hands them to
+ * {@link attachLocaleDicts}. Any key a language lacks falls back to English,
+ * exactly like the host's own chain.
  */
 
 /** The zh dictionary (also registered into the DSH locale registry under {@link LOCALE_NS}). */

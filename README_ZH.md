@@ -347,7 +347,7 @@ make check        # 聚合质量门禁（对齐 CI）
 make mount        # 真机挂载冒烟：build + pack → pnpm test:mount
 ```
 
-**架构**：单 npm 包、按领域分层的双半结构——`src/shared/`、`src/host/`、`src/client/<domain>/`，测试按同领域归类在 `tests/`。重型依赖（`client-editor` / `client-mermaid` / `client-terminal` / `client-locale`）按需懒加载。仓库规范见 [`AGENTS.md`](./AGENTS.md) · [`docs/development.md`](./docs/development.md)。
+**架构**：单 npm 包、按领域分层的双半结构——`src/shared/`、`src/host/`、`src/client/<domain>/`，测试按同领域归类在 `tests/`。重型依赖以 DSH 的 package-local chunk（`client.editor` / `client.mermaid` / `client.terminal` / `client.locale`）按需懒加载，并共享 `client.locales`。仓库规范见 [`AGENTS.md`](./AGENTS.md) · [`docs/development.md`](./docs/development.md)。
 
 支持 Windows / Linux / macOS；零原生依赖，仅需 Node ≥ 20 + pnpm ≥ 10。
 
