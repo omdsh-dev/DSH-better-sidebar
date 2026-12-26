@@ -417,9 +417,9 @@ const FRAME_SITE_LEDGER: Array<{
   },
   {
     file: 'shell/use-center-column.ts',
-    sites: 1,
+    sites: 2,
     kind: 'one-shot',
-    why: 'MutationObserver 合帧：locateFrame 非空即跳过',
+    why: 'DOM 变更与页面横向滚动各自合帧，每帧最多定位和测量各一次，面板关闭时取消滚动测量',
   },
   {
     file: 'builtins/image-preview.tsx',
