@@ -79,7 +79,7 @@ export interface ClueContextMarker {
   readonly messages?: readonly string[]
 }
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     /**
      * S5 workspace-binding context. The same producer-owned `kind` is shared

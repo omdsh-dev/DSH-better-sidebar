@@ -171,7 +171,7 @@ describe('dSH community-market manifest compatibility', () => {
     const dshPeers = Object.keys(peers).filter(name => name === '@deepseek-ai/dsh' || name.startsWith('@deepseek-ai/dsh-'))
     expect(dshPeers.length).toBeGreaterThan(10)
     for (const name of dshPeers) {
-      expect(peers[name], name).toMatch(/^\^0\.3\.0-rc\.1$/)
+      expect(peers[name], name).toMatch(/^\^0\.4\.0-rc\.1$/)
     }
   })
 })
