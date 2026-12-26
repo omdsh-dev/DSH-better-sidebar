@@ -8,12 +8,12 @@
  * request paths get their own declared kind instead of borrowing the clue
  * injection's `clueContext` variant.
  */
-import type {} from '@deepseek-ai/dsh-llm'
+import type {} from '@deepseek-ai/dsh-llm/types'
 
 /** Source kind stamped on a one-shot request's synthetic user message. */
 export const LLM_REQUEST_SOURCE_KIND = 'plugin:dsh-better-sidebar:llm'
 
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'dsh-better-sidebar-llm-request': {
       readonly kind: typeof LLM_REQUEST_SOURCE_KIND
