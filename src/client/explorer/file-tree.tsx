@@ -1,5 +1,5 @@
 import type { MenuEntry, MenuItem } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode, TouchEvent } from 'react'
+import type { DragEvent, KeyboardEvent, MouseEvent, MutableRefObject, ReactNode, TouchEvent } from 'react'
 import type { BetterSidebarService, FileActionDescriptor, FileActionRow } from '../service.ts'
 import type { FsEntry, FsLevel } from '../shell/api.ts'
 import type { GitTone, StatusTone } from '../ui/index.ts'
@@ -225,7 +225,7 @@ interface RowActions {
    * closes as one row instead of only ever toggling its head.
    */
   activate: (event: ActivateModifiers, path: string, isDir: boolean, chain?: readonly FsEntry[]) => void
-  contextMenu: (event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean) => void
+  contextMenu: (event: MouseEvent<HTMLElement>, path: string, isDir: boolean) => void
   /**
    * Touch fallback, called ONLY from a row's onTouchStart / onTouchMove /
    * onTouchEnd: arm, re-check or disarm the long-press timer that opens the
@@ -776,6 +776,25 @@ export function FileTree(props: {
    * Absent → the built-ins alone (the host always passes it today).
    */
   service?: BetterSidebarService
+  /**
+   * Optional ref populated with this tree's live row context-menu handler so a
+   * sibling surface (search result rows in `TreePanel`) opens the exact same
+   * portal menu without duplicating its actions. Cleared on unmount.
+   */
+  contextMenuRef?: MutableRefObject<((event: MouseEvent<HTMLElement>, path: string, isDir: boolean) => void) | null>
+  /**
+   * Optional always-visible DOM container (e.g. a sibling of the parked tree
+   * in `TreePanel`) into which the row `<Menu>` wrapper is portaled while
+   * `hidden` is true, so CSS anchor positioning and the host Menu's
+   * `[hidden]` dismissal observer both see a live, earlier-in-tree-order anchor.
+   */
+  menuHost?: HTMLElement | null
+  /**
+   * Reveal `dir` (and exit any parked state) when an inline editor action
+   * (`new-folder` / `new-file` / `rename`) is chosen while `hidden` is true,
+   * so the editor is visible on screen instead of mounting inside a hidden tree.
+   */
+  onRevealDir?: (dir: string) => void
 }) {
   // `onToggle` / `onOpenFile` are read through `propsRef` (the stable row
   // callbacks must not change identity when the caller re-renders).
@@ -798,6 +817,9 @@ export function FileTree(props: {
     onPathRenamed,
     onPathDeleted,
     refreshTick,
+    contextMenuRef,
+    menuHost,
+    onRevealDir,
     onUploadRequest,
     busy,
     hidden,
@@ -848,6 +870,7 @@ export function FileTree(props: {
   const [copiedPath, setCopiedPath] = useState<string | null>(null)
   /** Open context menu: the row path (and whether it is a directory) plus the cursor position. */
   const [rowMenu, setRowMenu] = useState<{ path: string, isDir: boolean, x: number, y: number } | null>(null)
+  const menuAnchorRef = useRef<HTMLElement | null>(null)
   // A live mirror of the menu state for the long-press timer: a timer that
   // fires must not steal a menu that is ALREADY open (from a right-click,
   // another row, or a submenu) — the same ref-read style the rest of this
@@ -1512,6 +1535,7 @@ export function FileTree(props: {
     anchorRef.current = null
     kindRef.current.clear()
     setRowMenu(null)
+    menuAnchorRef.current = null
     setApps(null)
     setCopiedPath(null)
     setRenaming(null)
@@ -1612,7 +1636,7 @@ export function FileTree(props: {
    * kind and a point. Right-click and long-press both come through here, so
    * the two entry points can never drift apart.
    */
-  const openRowMenuAt = useCallback((path: string, isDir: boolean, x: number, y: number): void => {
+  const openRowMenuAt = useCallback((path: string, isDir: boolean, x: number, y: number, anchor?: HTMLElement | null): void => {
     // VSCode semantics: right-clicking outside the selection collapses it
     // onto the row; right-clicking INSIDE it keeps the whole batch.
     if (!selectedRef.current.has(path)) {
@@ -1620,17 +1644,28 @@ export function FileTree(props: {
       kindRef.current.set(path, isDir)
       setSelection(new Set([path]))
     }
+    menuAnchorRef.current = anchor ?? null
     // NOTE: the previous menu's app answer is deliberately KEPT — the render
     // only trusts it for the matching path, and dropping it here would cost an
     // extra render (and, on a reopen, a disabled "Loading…" frame).
     setRowMenu({ path, isDir, x, y })
   }, [setSelection])
 
-  const handleContextMenu = useCallback((event: MouseEvent<HTMLDivElement>, path: string, isDir: boolean): void => {
+  const handleContextMenu = useCallback((event: MouseEvent<HTMLElement>, path: string, isDir: boolean): void => {
     event.preventDefault()
     event.stopPropagation()
-    openRowMenuAt(path, isDir, event.clientX, event.clientY)
+    openRowMenuAt(path, isDir, event.clientX, event.clientY, event.currentTarget)
   }, [openRowMenuAt])
+
+  useEffect(() => {
+    if (contextMenuRef === undefined)
+      return
+    contextMenuRef.current = handleContextMenu
+    return () => {
+      if (contextMenuRef.current === handleContextMenu)
+        contextMenuRef.current = null
+    }
+  }, [contextMenuRef, handleContextMenu])
 
   /* ── Touch fallback: a held finger opens that same menu ──────────────────
    * A phone has no right-click, so the row menu (Copy path / Reference /
@@ -3082,10 +3117,16 @@ export function FileTree(props: {
           event.target.value = ''
         }}
       />
-      <Menu
-        open={rowMenu !== null}
-        onClose={() => { setRowMenu(null) }}
-        items={[
+      {((node: ReactNode) => (hidden === true && rowMenu !== null
+        ? createPortal(node, menuHost ?? document.body)
+        : node))((
+        <Menu
+          open={rowMenu !== null}
+          onClose={() => {
+            setRowMenu(null)
+            menuAnchorRef.current = null
+          }}
+          items={[
           // 1-3: the "打开方式" group heads the menu — the host's default
           // handler, the one submenu holding every application (host + the
           // plugin's own, per the visibility rule) and the host's reveal.
@@ -3205,11 +3246,12 @@ export function FileTree(props: {
               ]
             : []),
         ]}
-        onSelect={(id) => {
-          const target = rowMenu
-          if (target === null)
-            return
-          setRowMenu(null)
+          onSelect={(id) => {
+            const target = rowMenu
+            if (target === null)
+              return
+            setRowMenu(null)
+            menuAnchorRef.current = null
           if (id === 'open-new-tab') {
             onOpenFileNewTab?.(target.path)
             return
@@ -3279,14 +3321,20 @@ export function FileTree(props: {
             return
           }
           if (id === 'new-folder') {
+            if (hidden === true)
+              onRevealDir?.(target.path)
             startNewFolder(target.path)
             return
           }
           if (id === 'new-file') {
+            if (hidden === true)
+              onRevealDir?.(target.path)
             startNewFile(target.path)
             return
           }
           if (id === 'rename') {
+            if (hidden === true)
+              onRevealDir?.(parentOf(target.path))
             setRenaming({
               path: target.path,
               value: baseName(target.path),
@@ -3312,15 +3360,17 @@ export function FileTree(props: {
             target.path,
           )
         }}
-        portal
-        compact
-        contextual
-        align="start"
-        anchorPoint={rowMenu === null
+          portal
+          compact
+          contextual
+          align="start"
+          anchorPoint={rowMenu === null
           ? undefined
           : { x: rowMenu.x, y: rowMenu.y }}
-        anchor={<span />}
-      />
+          returnFocus={() => menuAnchorRef.current}
+          anchor={<span />}
+        />
+      ))}
 
       {/* The single-row delete confirmation: destructive and permanent (no host
           trash), so it always lands here first — the shared kit dialog, the
