@@ -72,8 +72,28 @@ export function useCenterColumn(
   // Opening the bottom panel measures immediately without tearing down or
   // recreating the ResizeObserver and MutationObservers.
   useEffect(() => {
-    if (bottomOpen)
-      measureCenter()
+    if (!bottomOpen)
+      return
+    measureCenter()
+    // The panel host is fixed to the viewport. Horizontal document scroll
+    // moves the column's viewport edges without triggering ResizeObserver.
+    let lastX = window.scrollX
+    let frame: number | null = null
+    const onScroll = (): void => {
+      if (frame !== null || window.scrollX === lastX)
+        return
+      frame = requestAnimationFrame(() => {
+        frame = null
+        lastX = window.scrollX
+        measureCenter()
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame !== null)
+        cancelAnimationFrame(frame)
+    }
   }, [bottomOpen, measureCenter])
   useEffect(() => {
     let disposed = false
