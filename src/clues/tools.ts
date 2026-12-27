@@ -112,10 +112,56 @@ export interface ClueReaderWorkspace {
   readonly path?: string
 }
 
+/** One workspace record shape accepted by directory resolution (structural). */
+export interface WorkspaceDirectoryRecordLike {
+  readonly id?: unknown
+  readonly path?: unknown
+  readonly defaultEnvironmentId?: unknown
+}
+
+/** One host workspace-registry slice carrying environment directory lookup (structural). */
+export interface WorkspaceDirectoryRegistryLike {
+  readonly get?: (id: string) => WorkspaceDirectoryRecordLike | undefined
+  readonly environments?: {
+    readonly mainDirectory?: (environmentId: string) => string
+  }
+}
+
+/**
+ * Resolve a workspace record's main directory from the host registry.
+ *
+ * DSH 0.4.0 moved the directory out of `Workspace.path` into
+ * `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`.
+ * Keeping the legacy `path` fallback lets older hosts and structural test fakes
+ * continue to work.
+ */
+export function resolveWorkspaceDirectory(
+  registry: WorkspaceDirectoryRegistryLike | undefined,
+  workspace: WorkspaceDirectoryRecordLike | undefined,
+): string | undefined {
+  if (workspace === undefined)
+    return undefined
+  const envId = workspace.defaultEnvironmentId
+  if (typeof envId === 'string' && envId !== '') {
+    try {
+      const mainDirectory = registry?.environments?.mainDirectory?.(envId)
+      if (typeof mainDirectory === 'string' && mainDirectory !== '')
+        return mainDirectory
+    }
+    catch {
+      // Unknown environment id: fall through to legacy path or undefined.
+    }
+  }
+  const legacy = workspace.path
+  return typeof legacy === 'string' && legacy !== ''
+    ? legacy
+    : undefined
+}
+
 /** The host workspace-registry slice this reader consumes (structural). */
-export interface ClueReaderRegistry {
-  get?: (id: string) => { readonly id?: unknown, readonly path?: unknown } | undefined
-  list?: () => readonly { readonly id?: unknown, readonly path?: unknown }[]
+export interface ClueReaderRegistry extends WorkspaceDirectoryRegistryLike {
+  get?: (id: string) => WorkspaceDirectoryRecordLike | undefined
+  list?: () => readonly WorkspaceDirectoryRecordLike[]
 }
 
 /** One snapshot metadata row (no body). */
@@ -251,15 +297,16 @@ export function parseReaderReference(reference: string): ClueToken {
 }
 
 /** One registration row, when it carries a usable id. */
-function workspaceOf(value: { readonly id?: unknown, readonly path?: unknown } | undefined): ClueReaderWorkspace | undefined {
+function workspaceOf(
+  registry: ClueReaderRegistry | undefined,
+  value: WorkspaceDirectoryRecordLike | undefined,
+): ClueReaderWorkspace | undefined {
   if (value === undefined)
     return undefined
   const id = value.id
   if (typeof id !== 'string' || id === '')
     return undefined
-  const path = typeof value.path === 'string' && value.path !== ''
-    ? value.path
-    : undefined
+  const path = resolveWorkspaceDirectory(registry, value)
   return path === undefined
     ? { id }
     : { id, path }
@@ -272,7 +319,7 @@ function workspaceOf(value: { readonly id?: unknown, readonly path?: unknown } |
 export function boundedWorkspaceScopes(registry?: ClueReaderRegistry): ClueReaderWorkspace[] {
   if (registry?.list === undefined)
     return []
-  let listed: readonly { readonly id?: unknown, readonly path?: unknown }[]
+  let listed: readonly WorkspaceDirectoryRecordLike[]
   try {
     listed = registry.list() ?? []
   }
@@ -282,7 +329,7 @@ export function boundedWorkspaceScopes(registry?: ClueReaderRegistry): ClueReade
   const scopes: ClueReaderWorkspace[] = []
   const seen = new Set<string>()
   for (const row of listed) {
-    const scope = workspaceOf(row)
+    const scope = workspaceOf(registry, row)
     if (scope === undefined || seen.has(scope.id))
       continue
     seen.add(scope.id)
@@ -305,7 +352,7 @@ export function requestedWorkspaceScope(
     return undefined
   if (typeof registry.get === 'function') {
     try {
-      return workspaceOf(registry.get(workspaceId))
+      return workspaceOf(registry, registry.get(workspaceId))
     }
     catch {
       return undefined
