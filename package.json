@@ -76,7 +76,7 @@
   ],
   "engines": {
     "dsh": ">=0.4.0-rc.1 <0.5.0",
-    "node": ">=20"
+    "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
     "build": "node scripts/build-mermaid-frame-asset.mjs && node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsdown",

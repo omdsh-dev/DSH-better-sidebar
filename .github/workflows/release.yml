@@ -60,9 +60,10 @@ jobs:
       # purpose with ERR_PNPM_BAD_PM_VERSION).
       - uses: pnpm/action-setup@v6
 
+      # Node baseline mirrors @deepseek-ai/dsh@0.4.0-rc.1 engines (^24.22.3 || >=26.13.1).
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24.22.3
           registry-url: https://registry.npmjs.org
           cache: pnpm
 

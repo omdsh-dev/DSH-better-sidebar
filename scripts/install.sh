@@ -24,7 +24,7 @@
 # 环境（均可省略，脚本会自动探测）：
 #   DSH_HOME    默认 ~/.dsh（Windows Git Bash 下回退 $USERPROFILE/.dsh）
 #   REGISTRY    默认 https://registry.npmjs.org（发布源；装依赖仍走 pnpm 配置）
-#   DSH_CMD     默认优先用 PATH 上的 `dsh`，缺省回退 npx -y --package @deepseek-ai/dsh@0.4.0-rc.1
+#   DSH_CMD     默认优先用 PATH 上的 `dsh`，缺省回退 npx -y --package @deepseek-ai/dsh@0.4.0-rc.1（0.4 宿主需要 Node.js ^24.22.3 || >=26.13.1）
 #
 # 说明：
 # - pnpm 11 的 minimumReleaseAge 会拒绝发布 <24h 的新版本。脚本会预写
@@ -147,7 +147,7 @@ dsh_cli() {
 }
 
 # 前置校验
-command -v node >/dev/null 2>&1 || die "未找到 node（DSH 运行需要 Node.js ≥ 20），请先安装 Node.js 并加入 PATH。"
+command -v node >/dev/null 2>&1 || die "未找到 node（DSH 0.4 需要 Node.js ^24.22.3 || >=26.13.1），请先安装 Node.js 并加入 PATH。"
 
 [ -d "$PROFILE_DIR" ] || die "找不到 profile 目录：${PROFILE_DIR}（请先安装并运行过一次 dsh web）"
 [ -f "$WS_YML" ]      || die "找不到 ${WS_YML}（请先初始化 ${PROFILE_NAME} profile）"

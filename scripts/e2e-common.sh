@@ -6,6 +6,8 @@
 # 纯开发侧库文件，不进 npm 包（package.json files 白名单无它）；
 # install.sh / install.ps1 随 npm 包独立分发，必须自包含，绝不 source 本文件。
 #
+# Node 基线：DSH 0.4 宿主需要 Node.js ^24.22.3 || >=26.13.1（与 package.json#engines.node 同步）。
+#
 # 用法：调用方先设 E2E_TAG（say/warn/die 的日志前缀）再 source：
 #   E2E_TAG=e2e-mount
 #   source "$SCRIPT_DIR/e2e-common.sh"
