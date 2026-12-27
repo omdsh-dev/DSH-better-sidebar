@@ -28,6 +28,7 @@ import { join } from 'node:path'
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SUGGEST_DIFF_LIMIT, truncateDiff } from '../../src/host/git/commit-message.ts'
+import { getNativeAddon } from '../../src/host/native.ts'
 import { apply } from '../../src/index.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -890,8 +891,10 @@ describe('git.suggest-message: repository safety', () => {
 
       expect(result.ok).toBe(true)
       const commands = harness.gitArgv.map(subcommandOf)
-      // The spy is live: the diff really was read through git.
-      expect(commands).toContain('status')
+      // The spy is live: the diff really was read through git (status runs
+      // in-process when the optional native addon is active).
+      if (getNativeAddon() === undefined)
+expect(commands).toContain('status')
       expect(commands).toContain('diff')
       // …and nothing else was written. This is the safety constraint: a
       // suggestion is a read, never a stage/commit/push.

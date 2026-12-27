@@ -11,6 +11,7 @@ export default antfu({
     '.worktrees/',
     '.delta/',
     '.local/',
+    'native/',
     '**/*.md',
     'tests/fixtures/',
     'src/client/editor/mermaid-frame-asset.generated.ts',

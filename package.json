@@ -81,6 +81,7 @@
   "scripts": {
     "build": "node scripts/build-mermaid-frame-asset.mjs && node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsdown",
     "build:asset": "node scripts/build-mermaid-frame-asset.mjs",
+    "build:native": "node scripts/build-native.mjs",
     "prepublishOnly": "pnpm build",
     "typecheck": "tsc --noEmit",
     "bundle": "node scripts/build-mermaid-frame-asset.mjs && tsdown",
