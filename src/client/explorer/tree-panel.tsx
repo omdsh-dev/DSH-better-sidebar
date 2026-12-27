@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from 'react'
+import type { InputHTMLAttributes, MouseEvent } from 'react'
 import type {
   BetterSidebarService,
   TreeDockDescriptor,
@@ -155,6 +155,9 @@ export function TreePanel(props: {
   const [results, setResults] = useState<{ matches: string[], dirs: string[], truncated: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [refreshTick, setRefreshTick] = useState(0)
+  const [searchRefreshTick, setSearchRefreshTick] = useState(0)
+  const [menuHost, setMenuHost] = useState<HTMLDivElement | null>(null)
+  const contextMenuRef = useRef<((event: MouseEvent<HTMLElement>, path: string, isDir: boolean) => void) | null>(null)
   /**
    * The explorer's row order (the header's sort control). Starts at the
    * default — name order, folders first — which is the order the host already
@@ -332,7 +335,13 @@ export function TreePanel(props: {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [sessionId, cwd, needle, excludeKey])
+  }, [
+sessionId,
+cwd,
+needle,
+excludeKey,
+searchRefreshTick,
+])
 
   const busy = upload !== null
   /**
@@ -354,8 +363,7 @@ export function TreePanel(props: {
   // and `ancestorDirs` would synthesize cwd-length prefixes of a foreign
   // path that toggle nothing and persist as junk `expanded` entries. Such a
   // row only clears the query.
-  const openSearchDir = (rel: string): void => {
-    const target = resolveSidebarPath(cwd, rel)
+  const revealDir = (target: string): void => {
     if (cwd !== undefined && isWithinWorkspace(cwd, target)) {
       for (const path of [
         ...ancestorDirs(cwd, [target]),
@@ -366,6 +374,10 @@ export function TreePanel(props: {
       }
     }
     setQuery('')
+  }
+
+  const openSearchDir = (rel: string): void => {
+    revealDir(resolveSidebarPath(cwd, rel))
   }
 
   // The context handed to external actions and docks: the tree root is the
@@ -635,6 +647,9 @@ export function TreePanel(props: {
                       openSearchDir(rel)
                     else onOpenFile(resolveSidebarPath(cwd, rel))
                   }}
+                  onContextMenu={(event) => {
+                    contextMenuRef.current?.(event, resolveSidebarPath(cwd, rel), isDirHit)
+                  }}
                 >
                   {isDirHit && <IconFolderOpenRegular size={14} />}
                   <span className={css.editorSearchResultLabel}>{rel}</span>
@@ -647,6 +662,7 @@ export function TreePanel(props: {
           </>
         )}
       </div>
+      <div ref={setMenuHost} />
       {/* The tree stays MOUNTED while searching: its level cache and the
           directory watcher survive a query, so clearing the box is free. */}
       <FileTree
@@ -668,9 +684,20 @@ export function TreePanel(props: {
         exclude={exclude}
         onReferenceFile={onReferenceFile}
         onAddToConversation={onAddToConversation}
-        onPathRenamed={onPathRenamed}
-        onPathDeleted={onPathDeleted}
+        onPathRenamed={(oldPath, newPath) => {
+          if (searching)
+            setSearchRefreshTick(tick => tick + 1)
+          onPathRenamed?.(oldPath, newPath)
+        }}
+        onPathDeleted={(path, isDir) => {
+          if (searching)
+            setSearchRefreshTick(tick => tick + 1)
+          onPathDeleted?.(path, isDir)
+        }}
         refreshTick={refreshTick}
+        contextMenuRef={contextMenuRef}
+        menuHost={menuHost}
+        onRevealDir={revealDir}
         onUploadRequest={startUpload}
         busy={busy}
         hidden={searching}
