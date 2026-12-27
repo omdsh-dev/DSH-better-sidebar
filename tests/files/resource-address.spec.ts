@@ -2,7 +2,7 @@
  * Unit tests for the file-address grammar (src/client/resource-address.ts):
  * the plugin parses DSH's `dsh-resource://file/…` addresses itself (the
  * client bundle's purity gate forbids value-importing the upstream util), so
- * these tests pin the upstream shapes it must agree with — DSH 0.1.5-alpha.2
+ * these tests pin the upstream shapes it must agree with — DSH 0.4.0-rc.1
  * (`packages/util/workspace-path` in github.com/deepseek-ai/deepseek-harness).
  */
 import { describe, expect, it } from 'vitest'
@@ -121,20 +121,39 @@ describe('address builders', () => {
 })
 
 describe('fileAddressFor', () => {
-  it('scopes a relative path to the session', () => {
-    expect(fileAddressFor('s1', '/work', 'src/a.ts')).toBe('dsh-resource://file/session/s1/src/a.ts')
+  it('resolves a relative path against cwd into an absolute session path', () => {
+    expect(fileAddressFor('s1', '/work', 'src/a.ts')).toBe('dsh-resource://file/session/s1//work/src/a.ts')
   })
 
-  it('scopes an absolute path inside the workspace to the session', () => {
-    expect(fileAddressFor('s1', '/work', '/work/src/a.ts')).toBe('dsh-resource://file/session/s1/src/a.ts')
+  it('keeps an absolute path inside the workspace absolute in the session', () => {
+    expect(fileAddressFor('s1', '/work', '/work/src/a.ts')).toBe('dsh-resource://file/session/s1//work/src/a.ts')
   })
 
-  it('scopes the workspace root itself to the session', () => {
-    expect(fileAddressFor('s1', '/work', '/work')).toBe('dsh-resource://file/session/s1/')
+  it('keeps the workspace root itself absolute in the session', () => {
+    expect(fileAddressFor('s1', '/work', '/work')).toBe('dsh-resource://file/session/s1//work')
   })
 
   it('keeps an absolute path outside the workspace session-scoped with its leading slash', () => {
     expect(fileAddressFor('s1', '/work', '/outside/a.ts')).toBe('dsh-resource://file/session/s1//outside/a.ts')
     expect(fileAddressFor('s1', undefined, '/outside/a.ts')).toBe('dsh-resource://file/session/s1//outside/a.ts')
+  })
+
+  it('leaves a relative path relative when no cwd is known', () => {
+    expect(fileAddressFor('s1', undefined, 'src/a.ts')).toBe('dsh-resource://file/session/s1/src/a.ts')
+  })
+
+  it('joins a relative path to a Windows cwd in the cwd separator style', () => {
+    expect(fileAddressFor('s1', 'C:\\work', 'src\\a.ts')).toBe('dsh-resource://file/session/s1/C:/work/src/a.ts')
+    expect(fileAddressFor('s1', 'C:/work', 'src/a.ts')).toBe('dsh-resource://file/session/s1/C:/work/src/a.ts')
+  })
+
+  it('encodes an optional hostId as the host query parameter', () => {
+    expect(fileAddressFor('s1', '/work', 'src/a.ts', 'host-1')).toBe('dsh-resource://file/session/s1//work/src/a.ts?host=host-1')
+    expect(parseFileAddress('dsh-resource://file/session/s1//work/src/a.ts?host=host-1')).toEqual({
+      scope: 'session',
+      sessionId: 's1',
+      path: '/work/src/a.ts',
+      hostId: 'host-1',
+    })
   })
 })
