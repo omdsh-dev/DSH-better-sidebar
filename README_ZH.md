@@ -104,7 +104,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # 要求 DSH 0.4.0-rc.1
 ## 🚀 安装与版本匹配
 
 **方式一 · 客户端界面安装（推荐）**
-- 打开 **左侧边栏 → `插件` → 右上角「添加插件」**，输入 **`dsh-better-sidebar@latest`**（发版后也可填 0.4 的精确版本号；0.3 宿主请固定 `0.36.0`）即可安装。
+- 打开 **左侧边栏 → `插件` → 右上角「添加插件」**，输入 **`dsh-better-sidebar@0.37.0`**（或 `dsh-better-sidebar@latest`）即可安装。
 
 **方式二 · 命令行安装**
 
@@ -116,7 +116,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 > [!IMPORTANT]
 > **插件版本必须与 DSH 宿主线严格匹配：**
-> - **本分支（0.4 适配，待发版）要求 DSH `0.4.0-rc.1+`**（`engines.dsh: ">=0.4.0-rc.1 <0.5.0"`，Cordis `4.3.0`，Node `^24.22.3 || >=26.13.1`）。`v0.36.0` 继续服务 DSH `0.3.0-rc.1+`。
+> - **v0.37.0 要求 DSH `0.4.0-rc.1+`**（`engines.dsh: ">=0.4.0-rc.1 <0.5.0"`，Cordis `4.3.0`，Node `^24.22.3 || >=26.13.1`）。`v0.36.0` 继续服务 DSH `0.3.0-rc.1+`。
 > - **DSH `0.2.3-alpha.4+`** 请固定 `dsh-better-sidebar@0.34.0-alpha.4`。
 > - **DSH `0.2.2-rc.3+`** 请固定上一稳定版 `dsh-better-sidebar@0.33.0`。
 > - `0.x` 的 semver caret 不会跨 minor 版本，一个构建只服务一条宿主线。请升级 DSH 或按下方矩阵显式固定版本。
@@ -126,7 +126,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 | 你的 DSH 版本 | 安装命令 |
 | --- | --- |
-| **0.4.0-rc.1+** | 0.4 适配版（本分支，待发版；发版后按 release 的精确版本号安装） |
+| **0.4.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.37.0` |
 | **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.36.0` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
@@ -152,14 +152,14 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 ```text
 帮我安装 dsh-better-sidebar 插件（DSH 双工作台侧边栏），步骤：
-1. 先确认 DSH 为 0.4.0-rc.1 或更新版本（Node.js 24.22.3+ 或 26.13.1+），再执行：dsh plugin --profile web add dsh-better-sidebar@latest
+1. 先确认 DSH 为 0.4.0-rc.1 或更新版本（Node.js 24.22.3+ 或 26.13.1+），再执行：dsh plugin --profile web add dsh-better-sidebar@0.37.0
 2. 完成后提醒我硬刷新浏览器（Cmd/Ctrl+Shift+R）
 遇到报错先查 https://github.com/omdsh-dev/DSH-better-sidebar README 的常见问题表。
 ```
 
 **一键脚本**——克隆本仓库后执行：
-- macOS / Linux / Windows Git Bash：`bash scripts/install.sh latest`
-- Windows 原生 PowerShell：`./scripts/install.ps1 -Version latest`
+- macOS / Linux / Windows Git Bash：`bash scripts/install.sh 0.37.0`
+- Windows 原生 PowerShell：`./scripts/install.ps1 -Version 0.37.0`
 
 **更新**：重跑对应宿主线的安装命令，然后硬刷新浏览器即可。
 
@@ -178,7 +178,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 | 页面出现**两个侧边栏** | 双挂载。删掉 `~/.dsh/profiles/web/cordis.patch.yml` 里旧的手动 `- insert: ... better-sidebar ...` 行；聚合包以不同 id 挂载时会自动退让。 |
 | 升级后设置页的值去哪了 | DSH 0.1.7 起偏好存在 profile 挂载行（`better-sidebar`）上，首次启动会自动一次性回迁旧 `settings.yaml` 且不覆盖新值。 |
 | 终端无法使用 | 终端由 **DSH 自身**提供（插件不自带 PTY）；底部终端提示「宿主未提供终端能力」代表当前部署未挂载终端控制器。 |
-| 提示 `dsh: command not found` | 先安装 DSH，或用 `npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@latest`。 |
+| 提示 `dsh: command not found` | 先安装 DSH，或用 `npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.37.0`。 |
 
 </details>
 
@@ -188,6 +188,11 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 > 完整逐项记录：[CHANGELOG.md](./CHANGELOG.md)（中文权威） · [CHANGELOG_EN.md](./CHANGELOG_EN.md) · [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)
 
+### v0.37.0 — DSH 0.4 适配 · 预览插件推荐 · 3D 模型查看
+- **DSH 0.4（0.4.0-rc.1）适配**：基线抬到 DSH 0.4.0-rc.1 与 Node `^24.22.3 || >=26.13.1`；文件地址按 0.4 契约保留绝对路径，从文件面板打开 PDF、xlsx、docx 等宿主自有格式恢复正常。
+- **预览插件推荐**：打开不支持的格式时按文件类型推荐对应预览插件，可一键安装启用；预览插件目录新增 3D 模型查看器。
+- **其他**：图片像素查看器新增矩形测量与窄栏工具栏线性缩放；后台任务不再把已展开的侧边栏切走并保留未读红点；移除时间线任务进度行的悬停底色；装机版单文件下载改用系统分享面板。
+
 ### v0.36.0 — 图片像素查看器 · Markdown 实时模式 · 提交图筛选与储存库
 - **图片像素查看器**：内置光栅图片查看器与像素测距工具（默认关闭），支持缩放 / 平移 / 像素网格，底部缩放胶囊居中并带官方倍率菜单。
 - **Markdown 实时模式**：编辑器新增「预览 / 实时 / 编辑」三态，标题、表格、代码块和任务列表可就地渲染；预览 / 编辑字号独立可调（10–32px）。
@@ -196,10 +201,6 @@ dsh plugin --profile web add dsh-better-sidebar@latest
 
 ### v0.35.1 — 全渠道品牌介绍与插件元数据更新
 - **统一 npm / GitHub / README / 客户端插件页介绍口径**：明确 **better**-sidebar「开箱即用的全能开发工作台、高度可自定义、任意标签页随时退回官方版」定位，并同步更新 `package.json`、`locale/*.json` 与 `detail/DETAIL*.md` 以覆盖 v0.35 全套功能。
-
-### v0.35.0 — 划选浮窗防遮挡修复与大版本焕新
-- **划选浮窗不再遮挡多行拖拽选区**：CodeMirror 拖拽期间隐藏菜单，松手后按完整选区纵向区间 `[top, bottom]` 在选区上方或下方展开，Markdown 预览与线索文档正文同步修复。
-- **README 与截图全面焕新**：8 张全新 DSH 0.3.0-rc.1 截图（主图为多层级子代理任务拓扑），精简核心介绍、突出双模式文件树与高度自定义入口、补齐内置生态目录。
 
 ---
 

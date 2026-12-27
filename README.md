@@ -104,7 +104,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.4.0-rc
 ## 🚀 Installation
 
 **Option 1 · In-app UI (recommended)**
-- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@latest`** (or the exact 0.4 release version once cut; 0.3 hosts must pin `0.36.0`), and confirm.
+- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@0.37.0`** (or `dsh-better-sidebar@latest`), and confirm.
 
 **Option 2 · CLI**
 
@@ -116,7 +116,7 @@ Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with y
 
 > [!IMPORTANT]
 > **Match the plugin version to your DSH host line.**
-> - **This branch (0.4 adaptation, unreleased) requires DSH `0.4.0-rc.1+`** (`engines.dsh: ">=0.4.0-rc.1 <0.5.0"`, Cordis `4.3.0`, Node `^24.22.3 || >=26.13.1`). `v0.36.0` keeps serving DSH `0.3.0-rc.1+`.
+> - **v0.37.0 requires DSH `0.4.0-rc.1+`** (`engines.dsh: ">=0.4.0-rc.1 <0.5.0"`, Cordis `4.3.0`, Node `^24.22.3 || >=26.13.1`). `v0.36.0` keeps serving DSH `0.3.0-rc.1+`.
 > - Hosts on **DSH `0.2.3-alpha.4+`** must pin `dsh-better-sidebar@0.34.0-alpha.4`.
 > - Hosts on **DSH `0.2.2-rc.3+`** must pin `dsh-better-sidebar@0.33.0`.
 > - A `0.x` semver caret never spans a minor version, so one build serves one host line. Upgrade DSH or pin the exact version from the matrix below.
@@ -126,7 +126,7 @@ Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with y
 
 | Your DSH version | Install command |
 | --- | --- |
-| **0.4.0-rc.1+** | 0.4 adaptation (this branch, unreleased; install the exact release version once cut) |
+| **0.4.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.37.0` |
 | **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.36.0` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
@@ -152,14 +152,14 @@ Always pin **exact versions** for older hosts (`latest` advances with each new s
 
 ```text
 Install the dsh-better-sidebar plugin (a dual-workbench sidebar for DSH):
-1. Confirm DSH is 0.4.0-rc.1 or newer (Node.js 24.22.3+ or 26.13.1+), then run: dsh plugin --profile web add dsh-better-sidebar@latest
+1. Confirm DSH is 0.4.0-rc.1 or newer (Node.js 24.22.3+ or 26.13.1+), then run: dsh plugin --profile web add dsh-better-sidebar@0.37.0
 2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards.
 If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
 ```
 
 **One-line script** — clone this repo and run:
-- macOS / Linux / Windows Git Bash: `bash scripts/install.sh latest`
-- Native Windows PowerShell: `./scripts/install.ps1 -Version latest`
+- macOS / Linux / Windows Git Bash: `bash scripts/install.sh 0.37.0`
+- Native Windows PowerShell: `./scripts/install.ps1 -Version 0.37.0`
 
 **Updating**: re-run the install command for your host line, then hard-refresh the browser.
 
@@ -178,7 +178,7 @@ If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bette
 | **Two sidebars** on the page | Double mounting. Remove legacy manual `- insert: ... better-sidebar ...` lines from `~/.dsh/profiles/web/cordis.patch.yml`. Aggregate packages mounting under a different id are auto-yielded. |
 | Settings values gone after upgrade | Since DSH 0.1.7, preferences live on the plugin's mount row (`better-sidebar`); legacy `settings.yaml` values migrate once on first start without overwriting newer values. |
 | Terminal unavailable | Terminals are provided by **DSH itself** (no PTY shipped in this plugin); "host provides no terminal capability" means no terminal controller is mounted in this deployment. |
-| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@latest`. |
+| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.37.0`. |
 
 </details>
 
@@ -188,6 +188,11 @@ If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bette
 
 > Full item-by-item history: [CHANGELOG.md](./CHANGELOG.md) (authoritative ZH) · [CHANGELOG_EN.md](./CHANGELOG_EN.md) · [GitHub Releases](https://github.com/omdsh-dev/DSH-better-sidebar/releases)
 
+### v0.37.0 — DSH 0.4 Support · Viewer Recommendations · 3D Model Viewer
+- **DSH 0.4 (0.4.0-rc.1) support**: baseline moves to DSH 0.4.0-rc.1 and Node `^24.22.3 || >=26.13.1`; file addresses keep absolute paths per the 0.4 contract, so host-owned formats (PDF, xlsx, docx, …) open again from the file panel.
+- **Viewer recommendations**: unsupported files now recommend a matching viewer plugin with one-click install; the previewer catalog adds a 3D model viewer.
+- **Also**: the image pixel viewer gains rectangle measurement and linear toolbar scaling; a new background job no longer switches away from the reader's page and keeps the unread dot until viewed; the timeline task progress row loses its hover background; installed clients download single files through the OS share sheet.
+
 ### v0.36.0 — Image Pixel Viewer · Markdown Live Mode · Commit-Graph Filters & Repositories
 - **Image pixel viewer**: built-in raster image viewer plus optional pixel measurement tools (off by default), zoom / pan / pixel grid, and a centred zoom capsule with an official zoom menu.
 - **Markdown live mode**: the editor gains a third "Live" mode where headings, tables, code fences and task lists render in place; preview and edit font sizes are separately adjustable (10–32px).
@@ -196,10 +201,6 @@ If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bette
 
 ### v0.35.1 — Updated Product Positioning & Package Metadata
 - **Unified positioning across npm, GitHub, README, and in-app Plugins page**: repositioned Better Sidebar as a genuinely better, out-of-the-box dev workbench for DeepSeek Harness (deeply customizable with one-click fallback to official tabs), and refreshed `package.json`, `locale/*.json`, and `detail/DETAIL*.md` to match the full v0.35 feature set.
-
-### v0.35.0 — Selection Popover Overlap Fix & Milestone Polish
-- **Selection menu no longer covers drag selections**: suppressed mid-drag popups in CodeMirror and anchored `SelectionActionMenu` outside the full `[top, bottom]` vertical selection bounds (strictly above or strictly below) across CodeMirror, Markdown preview, and Clues.
-- **Refreshed docs & visuals**: 8 fresh DSH 0.3.0-rc.1 screenshots, tighter feature overview, highlighted customization entry points, and synced ecosystem catalog.
 
 ---
 

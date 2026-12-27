@@ -21,7 +21,7 @@
 
 | 用户的 DSH | 应安装的插件 |
 | --- | --- |
-| **0.4.0-rc.1+** | 工作树（0.4 适配，待发版） |
+| **0.4.0-rc.1+** | **v0.37.0**（稳定线） |
 | **0.3.0-rc.1+** | **v0.36.0**（0.3 线稳定版） |
 | **0.2.3-alpha.4+** | **v0.34.0-alpha.4**（alpha 线） |
 | 0.2.3-alpha.3 | v0.34.0-alpha.3 |
@@ -65,7 +65,7 @@
 
 ## 6. 0.4 线适配要点（0.4.0-rc.1）
 
-- **依赖基线**：14 条 DSH peer / devDependencies 抬到 `0.4.0-rc.1`（`^0.4.0-rc.1` / 精确 `0.4.0-rc.1`），Cordis `4.3.0`、schemastery `>=3.21.0 <4`、group `~1.3.0`、include `1.3.0`；`engines.dsh` 为 `>=0.4.0-rc.1 <0.5.0`。版本号仍为 `0.36.0`，发版由维护者处理。
+- **依赖基线**：14 条 DSH peer / devDependencies 抬到 `0.4.0-rc.1`（`^0.4.0-rc.1` / 精确 `0.4.0-rc.1`），Cordis `4.3.0`、schemastery `>=3.21.0 <4`、group `~1.3.0`、include `1.3.0`；`engines.dsh` 为 `>=0.4.0-rc.1 <0.5.0`。当前版本 `v0.37.0`。
 - **关联服务键名改用 `:`**：`remote:<ns>`、`connection:authentication`、`uiSession:<name>`。属性访问 `ctx.remote.x` / `ctx.connection.authentication` 不变。0.4 运行时仍静默规范化旧 `.` 键名，但该兼容将在后续破坏性发布移除；本线源码（含 `viewer-plugin-install.ts`）、测试夹具与 `scripts/check-clue-artifact.mjs` 已全部迁移到 `:`。
 - **`Workspace.path` 移除**：工作区目录改为 `ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`。本线统一由 `src/clues/tools.ts` 的 `resolveWorkspaceDirectory` 解析，供 `installClues`、`installClueActions` 与线索读取（`requestedWorkspaceScope` / `boundedWorkspaceScopes`）共用，并对结构测试夹具保留旧 `Workspace.path` 回退；`workspaceRegistry.resolveByPath` 与客户端 `WorkspaceView.path`（快照 `items[].path`）不变。
 - **LLM 类型扩展入口**：`declare module '@deepseek-ai/dsh-llm'` 迁到 `'@deepseek-ai/dsh-llm/types'`（`src/shared/llm-request-source.ts`、`src/clues/context/injection.ts`）。

@@ -4,6 +4,23 @@
 >
 > 📝 The Chinese [CHANGELOG](./CHANGELOG.md) is the authoritative, item-by-item record; this file carries the English summaries and has historically lagged behind it. Where the two disagree, the Chinese one is current.
 
+### v0.37.0
+
+- 📱 **Single-file downloads in the installed client now use the OS share sheet**: an installed client (iPhone "Add to Home Screen") has no download manager — pressing Download (from a file row's menu or a viewer) navigated to an un-dismissable system file page that swallowed the dsh page, or did nothing at all. The bytes now go to the OS share sheet instead, where "Save to Files" / AirDrop / any app keeps the page exactly where it was; a platform that cannot hand a File to its sheet silently keeps the old anchor download, and closing the sheet mid-way causes nothing extra. Browser-tab and desktop behavior is untouched.
+
+- **A new background job or subagent no longer switches an expanded sidebar away from the reader's page**: "auto-activate the Tasks page for new background jobs" used to jump to the Tasks page even while the column showed another page — the plugin assumed `revealIfOpened: false` made DSH's `openTab` unfocused, but opening a page always expands the column and activates the page. A background open now focuses the reader's previous active tab back right away, leaving only the Tasks page and its unread dot. The unread dot is now retired only when the host's active-tab reader selects that page, not when the expanded title's `visible: true` (shared by every expanded title, active or not) first renders.
+
+- ⚡ **DSH 0.4 (0.4.0-rc.1) support**: `engines.dsh` and all 14 DSH peers move to the `0.4.0-rc.1` baseline (`>=0.4.0-rc.1 <0.5.0` / `^0.4.0-rc.1`), with Cordis `4.3.0` and schemastery `>=3.21.0 <4`, and the Node baseline aligned to `^24.22.3 || >=26.13.1` (CI, release, installers and docs updated together). Associated service keys now use the 0.4 `:` form (`connection:authentication`, `remote:desktopFiles`, `remote:sidechat`, `remote:pluginManager`), the clue workspace directory is read from `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` (`Workspace.path` was removed in 0.4), and LLM module augmentation moves to `@deepseek-ai/dsh-llm/types`.
+  - 🩹 Fixed host-owned formats (PDF, xlsx, docx, …) failing to open from the file panel on DSH 0.4 with "path must be an absolute path": file addresses now keep the absolute path in the session scope per the 0.4 contract (with an optional `?host=` execution host), and legacy relative addresses still parse and resolve against the Session cwd.
+
+- 📐 **Image pixel viewer phase 3: rectangle measurement and linear toolbar scaling**: with the Image pixel measurement tools setting on, the bottom toolbar gains a rectangle tool that snaps to pixel edges and shows width, height and the top-left / bottom-right coordinates. Drag a corner to resize, drag inside to move, or delete a single rectangle with the Delete tool; the canvas auto-scrolls at its edges and Clear removes them all. Hovering a measurement line or rectangle under Select now thickens its border. The bottom toolbar's spacing, font sizes and icons scale linearly from a 460px down to a 320px sidebar, keeping all seven tools and the pixel readout fully visible. The Chinese and English READMEs document the image viewer, and the 8 locale dictionaries gain the new strings. ([#1492](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1492))
+
+- Added **dsh-3d-viewer** to the file-previewer catalog: 3D model preview for GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS, with orbit/zoom, animation playback, wireframe and grid toggles, and side-file resources.
+
+- Remove the hover background from the task progress row above the composer while keeping press feedback.
+
+- Opening a file no viewer can preview now shows matching viewer plugin recommendations at the lower-left of the sidebar content area, with one-click install and enable through the host plugin manager (refresh the page after installation) and a top-right close button to dismiss the prompt; hosts without a plugin manager fall back to copying the install command. The viewer plugin catalog now records each entry's supported extensions and install spec.
+
 ### v0.36.0
 
 - ⚡ **Tasks-page polling no longer re-folds unchanged sessions**: `subagents.live` (every 3 s) and `workflows.list` (every 5 s) re-folded every session's activity summary and workflow runs on each poll; both routes now cache each session's fold and recompute only when its event window, running flag, or live workflow mirror changes, with identical responses.
