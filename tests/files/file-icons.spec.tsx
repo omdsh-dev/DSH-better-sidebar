@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { builtinFileIcon, builtinFolderIcon, fallbackFileIcon } from '../../src/client/explorer/file-icons.tsx'
 import { createBetterSidebarService, SIDEBAR_FEATURES } from '../../src/client/service.ts'
+import { IconDrawioOutline16 } from '../../src/client/shell/icons.tsx'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 
 // Mock browser globals (SidebarStore.reduce → schedulePersist uses window.setTimeout)
@@ -395,6 +396,11 @@ describe('built-in glyphs are the host’s own artwork', () => {
       expect(glyphOf(builtinFileIcon(path, 14)), path).toBe(FileTypeIcon)
     }
     expect(glyphOf(fallbackFileIcon(14))).toBe(FileTypeIcon)
+  })
+
+  it('draw.io rows use the plugin glyph (the host has no draw.io category)', () => {
+    expect(glyphOf(builtinFileIcon('/w/architecture.drawio', 14))).toBe(IconDrawioOutline16)
+    expect(glyphOf(builtinFileIcon('/w/architecture.DIO', 14))).toBe(IconDrawioOutline16)
   })
 
   it('hands the row’s path and size to the host classifier', () => {
