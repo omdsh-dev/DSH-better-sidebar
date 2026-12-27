@@ -82,7 +82,7 @@ function makeCtx(options: CtxOptions = {}): Harness {
   return { ctx: ctx as unknown as Context, opened, resources }
 }
 
-const EXPECTED_ADDRESS = 'dsh-resource://file/session/session-1/out/coedit-sample.drawio'
+const EXPECTED_ADDRESS = 'dsh-resource://file/session/session-1//ws/out/coedit-sample.drawio'
 
 describe('claimingNativeKind', () => {
   it('names the best candidate unless it is this plugin\'s editor', () => {
@@ -251,10 +251,10 @@ describe('openSidebarFile', () => {
     expect(harness.resources).toEqual([])
   })
 
-  it('addresses an absolute path inside the workspace by its relative spelling', () => {
-    // The cwd-ful spelling matches what the host's conversation file links
-    // produce, so a claimed file opened here dedupes against the tab the
-    // chat path already opened for the same file.
+  it('addresses an absolute path inside the workspace by its absolute spelling', () => {
+    // DSH 0.4 file addresses keep the absolute path, the same spelling the
+    // host's conversation file links carry, so a claimed file opened here
+    // dedupes against the tab the chat path already opened for the same file.
     const harness = makeCtx({
       candidates: () => [
         { kind: 'drawio' },

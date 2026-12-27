@@ -4,11 +4,9 @@
  * DSH's right Sidebar opens content by ADDRESS, and a file's address IS the
  * tab's content identity: the same address is the same tab. Two scopes exist:
  *
- * - `dsh-resource://file/session/<sessionId>/<path>` names a file by its path
- *   relative to that session's workspace root OR by its absolute path kept
- *   absolute inside the session scope (`src/a.ts` vs `/outside/a.ts` — the
- *   leading `/` survives; the host resolves it against the root it holds for
- *   the session);
+ * - `dsh-resource://file/session/<sessionId>/<path>[?host=<hostId>]` names a
+ *   file by its path in that Session; `?host=<hostId>` selects a non-local
+ *   execution host and is omitted for the local filesystem;
  * - `dsh-resource://file/absolute/<path>` names a file by its absolute path
  *   with the leading `/` dropped (`absolute/home/me/x.txt`; Windows
  *   `absolute/C:/x/y.txt`; a UNC path keeps an empty first segment,
@@ -25,8 +23,8 @@
  * forbids value-importing an unlisted `@deepseek-ai/*` package. This module
  * mirrors that package's implementation — `packages/util/workspace-path/src/file-address.ts`
  * and `fileAddressFor` in `packages/util/workspace-path/src/index.ts` in
- * DSH 0.1.5-alpha.2 (github.com/deepseek-ai/deepseek-harness, tag
- * `dsh-v0.1.5-alpha.2`) — and is pinned by tests/resource-address.spec.ts.
+ * DSH 0.4.0-rc.1 (github.com/deepseek-ai/deepseek-harness, tag
+ * `dsh-v0.4.0-rc.1`) — and is pinned by tests/files/resource-address.spec.ts.
  */
 
 /** The scheme and type every file address opens with. */
@@ -38,14 +36,16 @@ export const FILE_ADDRESS_PREFIX = 'dsh-resource://file/'
 export type FileAddress
   = | {
     readonly scope: 'session'
-    /** The session whose workspace root resolves the path. */
+    /** The Session whose Host workspace resolves the path. */
     readonly sessionId: string
     /** Absolute or workspace-relative `/`-separated path; empty for the workspace root itself. */
     readonly path: string
+    /** Non-local execution host identifier; absent for the local filesystem. */
+    readonly hostId?: string
   }
   | {
     readonly scope: 'absolute'
-    /** Absolute `/`-separated path: `/a/b` on POSIX, `C:/a/b` for a drive, `//server/share/a` for UNC. */
+    /** Absolute `/`-separated path: `/a/b` on POSIX, `C:/a/b` for a Windows drive, `//server/share/a` for a UNC path. */
     readonly path: string
   }
 
@@ -65,16 +65,20 @@ function isDriveSegment(segment: string | undefined): boolean {
 }
 
 /**
- * Build the address of a file read through one session.
- * @param sessionId - the session whose workspace root resolves the path.
+ * Build the address of a file read through one Session.
+ * @param sessionId - the Session whose Host authorization applies to the path.
  * @param path - absolute or workspace-relative path; backslashes are normalized
  *   to `/`, and leading `./` prefixes are dropped (a leading `/` is KEPT: an
  *   absolute path stays absolute inside the session scope).
- * @returns the `dsh-resource://file/session/<sessionId>/<path>` address.
+ * @param hostId - non-local execution host identifier; omit for the local filesystem.
+ * @returns the `dsh-resource://file/session/<sessionId>/<path>[?host=<hostId>]` address.
  */
-export function sessionFileAddress(sessionId: string, path: string): string {
+export function sessionFileAddress(sessionId: string, path: string, hostId?: string): string {
   const normalized = path.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '')
-  return `${FILE_ADDRESS_PREFIX}session/${encodeSegment(sessionId)}/${encodePath(normalized)}`
+  const query = hostId !== undefined && hostId.length > 0
+? `?host=${encodeURIComponent(hostId)}`
+: ''
+  return `${FILE_ADDRESS_PREFIX}session/${encodeSegment(sessionId)}/${encodePath(normalized)}${query}`
 }
 
 /**
@@ -90,13 +94,34 @@ export function absoluteFileAddress(path: string): string {
   return `${FILE_ADDRESS_PREFIX}absolute/${unc ? '/' : ''}${encodePath(absolute)}`
 }
 
+/** Read and decode the `host` query parameter when present before any `#` fragment. */
+function parseHostQuery(address: string, suffixStart: number): string | undefined {
+  if (suffixStart === -1 || address[suffixStart] !== '?')
+    return undefined
+  const hash = address.indexOf('#', suffixStart + 1)
+  const query = address.slice(suffixStart + 1, hash === -1
+? undefined
+: hash)
+  for (const part of query.split('&')) {
+    if (!part.startsWith('host='))
+      continue
+    const decoded = decodeURIComponent(part.slice(5))
+    return decoded.length > 0
+? decoded
+: undefined
+  }
+  return undefined
+}
+
 /**
  * Read a file address back into its parts without resolving `.` or `..`.
- * Query and fragment suffixes are ignored; encoded path segments are decoded.
+ * Encoded path segments are decoded; a `session` address also decodes a `host`
+ * query parameter when present. Other query parameters and fragment suffixes
+ * are ignored.
  * @param address - a candidate address.
  * @returns the parts, or `undefined` when the string is not a
- *   `dsh-resource://file/` URI in a known scope with a path, or a segment is
- *   not validly encoded.
+ *   `dsh-resource://file/` URI in a known scope with a path, or a segment or
+ *   `host` parameter is not validly encoded.
  */
 export function parseFileAddress(address: string): FileAddress | undefined {
   try {
@@ -110,10 +135,14 @@ export function parseFileAddress(address: string): FileAddress | undefined {
       const [id, ...segments] = rest
       if (id === undefined || id === '' || segments.length === 0)
         return undefined
+      const hostId = parseHostQuery(address, end)
       return {
         scope,
         sessionId: decodeURIComponent(id),
         path: segments.map(decodeURIComponent).join('/'),
+        ...hostId === undefined
+? {}
+: { hostId },
       }
     }
     if (scope === 'absolute') {
@@ -141,33 +170,43 @@ export function parseFileAddress(address: string): FileAddress | undefined {
   }
 }
 
-/** Whether a path is absolute in either spelling the host accepts. */
-function isAbsolutePath(path: string): boolean {
-  return path.startsWith('/') || /^[A-Z]:[/\\]/i.test(path) || path.startsWith('\\\\')
+/** Whether a path uses a Windows drive or UNC prefix. */
+function isWindowsStylePath(value: string): boolean {
+  return /^[A-Z]:[/\\]/i.test(value) || value.startsWith('\\\\')
 }
 
 /**
- * The address for a path as a caller holds it: ALWAYS session-scoped. A
- * relative path, or an absolute path inside the session's workspace, becomes
- * the relative spelling; an absolute path outside it, or one whose workspace
- * root is unknown, keeps its absolute path in that session's address. (Mirror
- * of `fileAddressFor` — on alpha.2 this helper no longer produces the
- * `absolute` scope, though such addresses still parse.)
+ * Resolve a Workspace-relative path into the Host-facing spelling used by path operations.
+ * @param cwd - Session Workspace root, when known.
+ * @param path - absolute or Workspace-relative path; leading `./` segments are dropped when joining.
+ * @returns an absolute path when a Workspace root is available, otherwise the original path.
+ */
+function resolveWorkspacePath(cwd: string | undefined, path: string): string {
+  if (path.startsWith('/') || isWindowsStylePath(path))
+    return path
+  if (cwd === undefined || cwd === '')
+    return path
+  const separator = isWindowsStylePath(cwd) && cwd.includes('\\')
+? '\\'
+: '/'
+  const base = cwd.replace(/[/\\]+$/, '')
+  const relative = path.replace(/^(?:\.?[/\\])+/, '')
+  return `${base}${separator}${relative}`
+}
+
+/**
+ * The address for a path as a caller holds it: ALWAYS session-scoped. The
+ * address carries the absolute path whenever one is known, so it names the
+ * same file after the Session's directory moves: an absolute path is kept, and
+ * a relative path is joined to `cwd`. (Mirror of `fileAddressFor` in DSH
+ * 0.4.0-rc.1, which no longer produces the `absolute` scope, though such
+ * addresses still parse.)
  * @param sessionId - the session the path is read in.
  * @param cwd - that session's workspace root, when known.
  * @param path - absolute or workspace-relative path, either separator spelling.
+ * @param hostId - non-local execution host identifier; omit for the local filesystem.
  * @returns the `dsh-resource://file/…` address.
  */
-export function fileAddressFor(sessionId: string, cwd: string | undefined, path: string): string {
-  const normalized = path.replace(/\\/g, '/')
-  if (!isAbsolutePath(normalized))
-    return sessionFileAddress(sessionId, normalized)
-  const root = cwd === undefined
-    ? ''
-    : cwd.replace(/\\/g, '/').replace(/\/+$/, '')
-  if (root !== '' && normalized === root)
-    return sessionFileAddress(sessionId, '')
-  if (root !== '' && normalized.startsWith(`${root}/`))
-    return sessionFileAddress(sessionId, normalized.slice(root.length + 1))
-  return sessionFileAddress(sessionId, normalized)
+export function fileAddressFor(sessionId: string, cwd: string | undefined, path: string, hostId?: string): string {
+  return sessionFileAddress(sessionId, resolveWorkspacePath(cwd, path), hostId)
 }
