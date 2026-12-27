@@ -209,7 +209,7 @@ export const pt: Record<string, string> = {
   close: 'Fechar',
   closeWindow: 'Fechar janela',
   windowMaximize: 'Maximizar',
-  windowRestore: 'Restaurar',
+  windowRestore: 'Restaurar janela',
   windowBack: 'Voltar',
   windowSaving: 'A salvar…',
   windowUnknownFormat: 'Este formato não pode ser pré-visualizado',

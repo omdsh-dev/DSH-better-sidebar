@@ -215,7 +215,7 @@ export const es: Record<string, string> = {
   close: 'Cerrar',
   closeWindow: 'Cerrar ventana',
   windowMaximize: 'Maximizar',
-  windowRestore: 'Restaurar',
+  windowRestore: 'Restaurar ventana',
   windowBack: 'Atrás',
   windowSaving: 'Guardando…',
   windowUnknownFormat: 'Este formato no se puede previsualizar',

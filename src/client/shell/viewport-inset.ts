@@ -10,11 +10,14 @@
  * bisection in issue #805 measured the same mechanism for the mermaid zoom
  * toolbar; the Tasks detail window is the same bug one component over).
  *
- * The ONE source is the standard Window Controls Overlay geometry. No
- * preference, no settings row, no URL stamp, no shell-supplied service, and
- * nothing is published to the DOM — the previous configurable "title-bar
- * strip" was removed in #430 because it had grown five sources and zero
- * consumers; this has one source and three real consumers.
+ * Two read-only shell measurements feed the inset: the standard Window
+ * Controls Overlay geometry (native titleBarOverlay buttons) and the host
+ * frame's own top-clearance token when the desktop shell paints its caption
+ * row in the page (Windows `html[data-windows-titlebar]`; macOS traffic
+ * lights). No preference, no settings row, no URL stamp, no shell-supplied
+ * service, and nothing is written to the DOM — the previous configurable
+ * "title-bar strip" was removed in #430 because it had grown five sources and
+ * zero consumers; these are read-only measurements with three real consumers.
  */
 import { useSyncExternalStore } from 'react'
 
@@ -67,6 +70,58 @@ function computeInset(candidate: WindowControlsOverlayLike | undefined): number 
   }
 }
 
+/** Parse one CSS pixel length (custom properties arrive as their computed token text). */
+function parsePixelValue(raw: string): number | undefined {
+  const match = /^\s*(-?\d+(?:\.\d+)?)px\s*$/.exec(raw)
+  if (match === null)
+    return undefined
+  const value = Number.parseFloat(match[1]!)
+  return Number.isFinite(value) && value > 0
+    ? Math.round(value)
+    : undefined
+}
+
+/**
+ * The host frame's reserved top strip from the tokens it publishes on <html>.
+ *
+ * The Windows desktop shell draws its own caption row in the page rather than
+ * through Electron's Window Controls Overlay: `html[data-windows-titlebar]`
+ * (height `--dsh-windows-titlebar-height`) pads the AppFrame below the row and
+ * publishes the clearance as `--dsh-frame-top-clearance`. macOS does the same
+ * for its traffic lights (`--dsh-frame-top-clearance: 48px`). Reading the
+ * computed clearance (with the Windows caption height as a fallback) keeps a
+ * maximized floating window's title bar, restore and close controls below that
+ * strip even when `navigator.windowControlsOverlay` is absent or reports no
+ * overlay. Fullscreen hides the shell chrome, so the strip collapses to 0.
+ */
+function readHostChromeInset(): number {
+  if (typeof document === 'undefined')
+    return 0
+  const root = document.documentElement
+  if (root === null || root.hasAttribute('data-fullscreen'))
+    return 0
+  try {
+    const style = getComputedStyle(root)
+    const clearance = parsePixelValue(style.getPropertyValue('--dsh-frame-top-clearance'))
+    if (clearance !== undefined)
+      return clearance
+    const caption = parsePixelValue(
+      style.getPropertyValue('--dsh-windows-titlebar-height')
+      || root.style.getPropertyValue('--dsh-windows-titlebar-height'),
+    )
+    return caption ?? 0
+  }
+  catch {
+    return 0
+  }
+}
+
+function totalInset(candidate: WindowControlsOverlayLike | undefined): number {
+  if (typeof document !== 'undefined' && document.documentElement?.hasAttribute('data-fullscreen') === true)
+    return 0
+  return Math.max(computeInset(candidate), readHostChromeInset())
+}
+
 let source: WindowControlsOverlayLike | undefined
 // A number, not an object: the change check below is then a value comparison,
 // so an unchanged band never wakes the consumers.
@@ -78,7 +133,7 @@ function emit(): void {
 }
 
 function reread(): void {
-  const next = computeInset(source)
+  const next = totalInset(source)
   if (next === snapshot)
     return
   snapshot = next
@@ -90,17 +145,32 @@ function reread(): void {
 // first frame at the unsafe position and then jump the window down.
 if (typeof navigator !== 'undefined') {
   source = overlayOf(navigator)
-  if (source !== undefined) {
-    snapshot = computeInset(source)
-    source.addEventListener('geometrychange', reread)
-  }
+  source?.addEventListener('geometrychange', reread)
 }
+snapshot = totalInset(source)
 
 // Some Electron builds expose the overlay without firing `geometrychange` on
 // maximize / restore; a resize is the same event in practice. Event-driven, so
 // it costs nothing while idle (unlike the polling the steady-state rules guard).
 if (typeof window !== 'undefined') {
   window.addEventListener('resize', reread)
+}
+
+// Desktop preload stamps the caption/platform/fullscreen attributes and height
+// token on <html> (and flips data-fullscreen on native fullscreen). Watch just
+// those attributes so a chrome change lifts maximized windows immediately;
+// idle cost is zero because there is no polling.
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.documentElement !== null) {
+  const observer = new MutationObserver(reread)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: [
+      'data-fullscreen',
+      'data-platform',
+      'data-windows-titlebar',
+      'style',
+    ],
+  })
 }
 
 /** The current inset in CSS pixels (0 when there is none). */

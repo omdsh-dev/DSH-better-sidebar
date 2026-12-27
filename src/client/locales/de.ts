@@ -212,7 +212,7 @@ export const de: Record<string, string> = {
   close: 'Schließen',
   closeWindow: 'Fenster schließen',
   windowMaximize: 'Maximieren',
-  windowRestore: 'Wiederherstellen',
+  windowRestore: 'Fenster wiederherstellen',
   windowBack: 'Zurück',
   windowSaving: 'Speichern…',
   windowUnknownFormat: 'Dieses Format kann nicht angezeigt werden',

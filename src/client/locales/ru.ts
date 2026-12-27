@@ -222,7 +222,7 @@ export const ru: Record<string, string> = {
   close: 'Закрыть',
   closeWindow: 'Закрыть окно',
   windowMaximize: 'Развернуть',
-  windowRestore: 'Восстановить',
+  windowRestore: 'Восстановить окно',
   windowBack: 'Назад',
   windowSaving: 'Сохранение…',
   windowUnknownFormat: 'Этот формат нельзя просмотреть',

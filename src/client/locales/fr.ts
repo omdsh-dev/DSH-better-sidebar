@@ -218,7 +218,7 @@ export const fr: Record<string, string> = {
   close: 'Fermer',
   closeWindow: 'Fermer la fenêtre',
   windowMaximize: 'Agrandir',
-  windowRestore: 'Restaurer',
+  windowRestore: 'Restaurer la fenêtre',
   windowBack: 'Retour',
   windowSaving: 'Enregistrement…',
   windowUnknownFormat: 'Ce format ne peut pas être prévisualisé',

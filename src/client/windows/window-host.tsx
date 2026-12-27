@@ -24,6 +24,7 @@ import { t } from '../locales/index.ts'
 import { useViewportSize } from '../shell/breakpoints.ts'
 import { FloatingWindow } from '../shell/floating-window.tsx'
 import { RenderBoundary } from '../shell/render-boundary.tsx'
+import { useViewportInsetTop } from '../shell/viewport-inset.ts'
 import { IconButton } from '../ui/index.ts'
 import { ClueFormatHost } from './format-content.tsx'
 import { isWindowDocumentContent, windowHostLayerKey } from './host.ts'
@@ -221,6 +222,7 @@ export function WindowHost(props: WindowHostProps): ReactNode {
   const getSnapshot = useCallback(() => host.getSnapshot(), [host])
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   const { width, height } = useViewportSize()
+  const insetTop = useViewportInsetTop()
 
   // A viewport change re-clamps every open window (never moves one off
   // screen); the maximized window follows the new viewport. An INJECTED
@@ -230,7 +232,7 @@ export function WindowHost(props: WindowHostProps): ReactNode {
     if (!host.followsLiveViewport)
       return
     host.setViewport({ width, height })
-  }, [host, width, height])
+  }, [host, width, height, insetTop])
 
   return (
     <>

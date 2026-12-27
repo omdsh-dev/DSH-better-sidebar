@@ -23,6 +23,9 @@ let host: WindowHostController | undefined
 afterEach(() => {
   host?.dispose()
   host = undefined
+  document.documentElement.removeAttribute('data-fullscreen')
+  document.documentElement.style.removeProperty('--dsh-frame-top-clearance')
+  window.dispatchEvent(new Event('resize'))
 })
 
 describe('window host: open / focus / duplicate identity', () => {
@@ -162,6 +165,44 @@ describe('window host: update keeps the reader placement', () => {
       width: 484,
       height: 384,
     })
+  })
+
+  it('keeps a maximized window below the host frame chrome strip', () => {
+    document.documentElement.style.setProperty('--dsh-frame-top-clearance', '40px')
+    window.dispatchEvent(new Event('resize'))
+    host = makeHost()
+    const handle = host.open({ id: 'chrome', title: 'Chrome', content: 'x' })
+    handle.update({ maximized: true })
+    expect(host.getSnapshot().windows[0]!.box).toEqual({
+      left: 0,
+      top: 40,
+      width: 1_000,
+      height: 760,
+    })
+    host.setViewport({ width: 800, height: 600 })
+    expect(host.getSnapshot().windows[0]!.box).toEqual({
+      left: 0,
+      top: 40,
+      width: 800,
+      height: 560,
+    })
+    handle.update({ maximized: false })
+    expect(host.getSnapshot().windows[0]!.box.top).toBeGreaterThanOrEqual(48)
+  })
+
+  it('clamps newly opened and dragged windows below the host frame chrome strip', () => {
+    document.documentElement.style.setProperty('--dsh-frame-top-clearance', '40px')
+    window.dispatchEvent(new Event('resize'))
+    host = makeHost()
+    const handle = host.open({ id: 'clamped', title: 'Clamped', content: 'x' })
+    host.setBox('clamped', {
+      left: 10,
+      top: 0,
+      width: 400,
+      height: 300,
+    })
+    expect(host.getSnapshot().windows[0]!.box.top).toBe(48)
+    void handle
   })
 
   it('restores the pre-maximize box re-clamped after the viewport shrank', () => {

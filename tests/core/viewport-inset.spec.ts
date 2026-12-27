@@ -169,3 +169,54 @@ describe('viewport inset: live geometry', () => {
     expect(getViewportInset()).toBe(44)
   })
 })
+
+describe('viewport inset: host frame chrome clearance', () => {
+  const root = document.documentElement
+
+  afterEach(() => {
+    root.removeAttribute('data-fullscreen')
+    root.removeAttribute('data-platform')
+    root.removeAttribute('data-windows-titlebar')
+    root.style.removeProperty('--dsh-frame-top-clearance')
+    root.style.removeProperty('--dsh-windows-titlebar-height')
+    window.dispatchEvent(new Event('resize'))
+  })
+
+  it('reads the host frame top clearance even without Window Controls Overlay', () => {
+    root.style.setProperty('--dsh-frame-top-clearance', '40px')
+    window.dispatchEvent(new Event('resize'))
+    expect(getViewportInset()).toBe(40)
+  })
+
+  it('falls back to the Windows caption height token when clearance is absent', () => {
+    root.setAttribute('data-windows-titlebar', '')
+    root.style.setProperty('--dsh-windows-titlebar-height', '36px')
+    window.dispatchEvent(new Event('resize'))
+    expect(getViewportInset()).toBe(36)
+  })
+
+  it('takes the larger of the native overlay band and the host chrome strip', () => {
+    root.style.setProperty('--dsh-frame-top-clearance', '40px')
+    setViewportInsetSourceForTests(overlay({ x: 0, y: 0, width: 1_000, height: 44 }).source)
+    expect(getViewportInset()).toBe(44)
+    setViewportInsetSourceForTests(overlay({ x: 0, y: 0, width: 1_000, height: 32 }).source)
+    expect(getViewportInset()).toBe(40)
+  })
+
+  it('collapses the host strip while the shell is fullscreen', () => {
+    root.style.setProperty('--dsh-frame-top-clearance', '40px')
+    window.dispatchEvent(new Event('resize'))
+    expect(getViewportInset()).toBe(40)
+    root.setAttribute('data-fullscreen', '')
+    window.dispatchEvent(new Event('resize'))
+    expect(getViewportInset()).toBe(0)
+  })
+
+  it('reacts when preload stamps the host chrome after module evaluation', async () => {
+    window.dispatchEvent(new Event('resize'))
+    expect(getViewportInset()).toBe(0)
+    root.style.setProperty('--dsh-frame-top-clearance', '40px')
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(getViewportInset()).toBe(40)
+  })
+})

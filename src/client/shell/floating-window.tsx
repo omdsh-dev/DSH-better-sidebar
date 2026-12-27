@@ -594,21 +594,31 @@ export function FloatingWindow(props: FloatingWindowProps): ReactNode {
                 )
               : null}
           {!docked && maximizable && (
-            <IconButton
-              size="sm"
-              className={css.windowControl}
-              icon={maximized
-                ? <RestoreIcon size={14} />
-                : <IconFullscreenOutlineRegular size={14} />}
-              label={maximized
-                ? t('windowRestore')
-                : t('windowMaximize')}
-              title={maximized
-                ? t('windowRestore')
-                : t('windowMaximize')}
-              data-window-maximize={maximized ? 'restore' : 'maximize'}
-              onClick={toggleMaximize}
-            />
+            maximized
+              ? (
+                  <ActionButton
+                    variant="ghost"
+                    size="sm"
+                    className={css.surfaceControl}
+                    data-window-maximize="restore"
+                    title={t('windowRestore')}
+                    onClick={toggleMaximize}
+                  >
+                    <RestoreIcon size={14} />
+                    {t('windowRestore')}
+                  </ActionButton>
+                )
+              : (
+                  <IconButton
+                    size="sm"
+                    className={css.windowControl}
+                    icon={<IconFullscreenOutlineRegular size={14} />}
+                    label={t('windowMaximize')}
+                    title={t('windowMaximize')}
+                    data-window-maximize="maximize"
+                    onClick={toggleMaximize}
+                  />
+                )
           )}
           {!docked && (
             <IconButton

@@ -36,12 +36,14 @@ import type {
  * - the close/unmount path releases the layer subscription, so no listener
  *   outlives the plugin activation.
  */
+import { getViewportInset } from '../shell/viewport-inset.ts'
 import {
   clampWindowBox,
   initialWindowBox,
   maximizedWindowBox,
   placeWindowBox,
   resizeWindowBox,
+  WINDOW_VIEWPORT_MARGIN,
 
 } from './geometry.ts'
 import { raiseWindowLayer } from './layer.ts'
@@ -157,6 +159,9 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
   const listeners = new Set<() => void>()
 
   const viewport = (): ViewportSize => lastViewport ?? sanitizeViewport(viewportOf())
+
+  /** Lowest top edge a floating window may take below the shell's chrome strip. */
+  const floatingTopFloor = (): number => WINDOW_VIEWPORT_MARGIN + getViewportInset()
 
   const currentRecord = (id: string): WindowRecord | undefined =>
     records.find(record => record.id === id)
@@ -296,11 +301,11 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
     if (maximized) {
       record.restoreBox = record.box
       record.maximized = true
-      record.box = maximizedWindowBox(viewport())
+      record.box = maximizedWindowBox(viewport(), getViewportInset())
     }
     else {
       record.maximized = false
-      record.box = clampWindowBox(record.restoreBox ?? record.box, viewport(), record.minSize)
+      record.box = clampWindowBox(record.restoreBox ?? record.box, viewport(), record.minSize, floatingTopFloor())
       record.restoreBox = undefined
     }
     notify()
@@ -342,10 +347,11 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
           patch.size,
           viewport(),
           record.minSize,
+          floatingTopFloor(),
         )
       }
       else {
-        record.box = resizeWindowBox(record.box, patch.size, viewport(), record.minSize)
+        record.box = resizeWindowBox(record.box, patch.size, viewport(), record.minSize, floatingTopFloor())
       }
     }
     if (patch.maximized !== undefined)
@@ -482,6 +488,7 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
             ? {}
             : { anchor: options.anchor }),
           min: minSize,
+          topFloor: floatingTopFloor(),
         })
       : placeWindowBox({
           size: options.initialSize,
@@ -490,6 +497,7 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
             ? {}
             : { anchor: options.anchor }),
           min: minSize,
+          topFloor: floatingTopFloor(),
         })
     const pages: PageEntry[] = []
     const record: WindowRecord = {
@@ -547,21 +555,21 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
       let changed = false
       for (const record of records) {
         if (record.maximized) {
-          const box = maximizedWindowBox(lastViewport)
+          const box = maximizedWindowBox(lastViewport, getViewportInset())
           if (!sameBox(record.box, box)) {
             record.box = box
             changed = true
           }
         }
         else {
-          const box = clampWindowBox(record.box, lastViewport, record.minSize)
+          const box = clampWindowBox(record.box, lastViewport, record.minSize, floatingTopFloor())
           if (!sameBox(record.box, box)) {
             record.box = box
             changed = true
           }
         }
         if (record.restoreBox !== undefined) {
-          const restore = clampWindowBox(record.restoreBox, lastViewport, record.minSize)
+          const restore = clampWindowBox(record.restoreBox, lastViewport, record.minSize, floatingTopFloor())
           if (!sameBox(record.restoreBox, restore)) {
             record.restoreBox = restore
             changed = true
@@ -586,7 +594,7 @@ export function createWindowHost(options: WindowHostOptions = {}): WindowHostCon
       const record = currentRecord(id)
       if (record === undefined || record.maximized)
         return
-      const next = clampWindowBox(box, viewport(), record.minSize)
+      const next = clampWindowBox(box, viewport(), record.minSize, floatingTopFloor())
       if (sameBox(record.box, next))
         return
       record.box = next
