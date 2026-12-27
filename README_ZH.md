@@ -81,6 +81,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # 要求 DSH 0.3.0-rc.1
 </div>
 
 - **🖥️ 底部工作台**：自绘底部面板与原生右侧栏同时展开——支持拖拽分栏、单会话多终端页签、右侧栏全屏自动收起，移动端（`<768px`）自动合并为全宽抽屉。
+- **🖼️ 图片像素查看器**：内置光栅图片查看器（`png / jpg / jpeg / gif / webp / bmp / ico`，`svg` 保留宿主预览），支持光标中心连续缩放、25% ~ 3200% 倍率菜单与适应窗口、放大 ≥ 100% 最近邻像素渲染、> 800% 像素网格与对齐透明棋盘格、右键透传宿主菜单；在 **设置 → 侧边卡片 → 图片** 开启「图片像素测距工具」后，可常驻显示图片尺寸与悬停像素坐标，并使用**单轴测距、双轴测距、矩形测量（宽 × 高与起止像素坐标）**，支持拖边框/线段移动、拖端点/四角手柄调尺寸、画布边缘自动滚动、单条删除与一键清空（可在设置中关闭查看器回退宿主预览）。
 - **🪟 macOS 桌面版「关闭窗口」按钮**：会话头右排（底部工作台开关旁）新增一键关闭窗口按钮，点击把窗口收到后台；仅在 macOS 桌面版显示，Web 与 Windows / Linux 桌面不显示（它们保留原生标题栏）。
 
 ---
@@ -221,7 +222,7 @@ export function apply(ctx: Context) {
 ```
 
 <details>
-<summary><b>📦 生态插件目录（47 个 Tab 插件 · 7 个预览插件 · 5 个增强工具）</b></summary>
+<summary><b>📦 生态插件目录（47 个 Tab 插件 · 8 个预览插件 · 5 个增强工具）</b></summary>
 
 ### 📑 Tab 插件（注册侧边栏页面）
 
@@ -286,6 +287,7 @@ export function apply(ctx: Context) {
 | [AnakinCao/dsh-md-export](https://github.com/AnakinCao/dsh-md-export) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-md-export?style=flat&color=4d6bfe" /> | Markdown 导出：一键将当前 `.md`（含表格/代码块/Mermaid）渲染为独立 HTML 或打印导出 PDF |
 | [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-code-nav?style=flat&color=4d6bfe" /> | 代码预览导航：语法高亮、类/方法/变量符号大纲一键跳转与文件内高亮查找 |
 | [shuuul/dsh-bioviewer](https://github.com/shuuul/dsh-bioviewer) | <img alt="stars" src="https://img.shields.io/github/stars/shuuul/dsh-bioviewer?style=flat&color=4d6bfe" /> | BioViewer 分子预览：基于 Mol\* 预览 PDB / mmCIF / MRC 密度图 / `.cmm`（含 `.gz`），附带工作区页签与 `bio_open` / `bio_add` 工具 |
+| [pinion05/dsh-3d-viewer](https://github.com/pinion05/dsh-3d-viewer) | <img alt="stars" src="https://img.shields.io/github/stars/pinion05/dsh-3d-viewer?style=flat&color=4d6bfe" /> | 3D 模型预览：GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS，支持轨道缩放、动画播放、线框与网格切换 |
 
 ### 🧰 增强与工具
 

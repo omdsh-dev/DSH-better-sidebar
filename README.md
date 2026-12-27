@@ -81,6 +81,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 </div>
 
 - **🖥️ Bottom Workbench**: self-drawn bottom panel coexisting with the native right sidebar — drag-to-split panes, multiple terminal tabs per session, fullscreen auto-collapse, and automatic mobile drawer fallback (`<768px`).
+- **🖼️ Image Pixel Viewer**: built-in raster image viewer (`png / jpg / jpeg / gif / webp / bmp / ico`, keeping `svg` on the host preview) with cursor-anchored continuous zoom, 25%–3200% zoom menu & fit-to-window, nearest-neighbour rendering at ≥ 100%, pixel grid & pixel-aligned checkerboard above 800%, and native right-click menu pass-through. Enable **Image pixel measurement tools** under **Settings → Side card → Image** (off by default) for live dimensions/coordinates plus **single-axis distance, two-axis distance, and rectangle measurement (width, height, and pixel corners)** with drag-to-move, endpoint/corner handle resizing, edge auto-scroll, per-item erase, and clear all (toggleable off anytime to fall back to the host preview).
 - **🪟 macOS-desktop-only "Close Window" button**: a one-click close control at the right end of the session header, beside the bottom-workbench toggle, tucks the window away; rendered only on macOS desktop, absent on Web and on Windows / Linux desktop, which keep their native title bars.
 
 ---
@@ -221,7 +222,7 @@ export function apply(ctx: Context) {
 ```
 
 <details>
-<summary><b>📦 Ecosystem catalog (47 tab plugins · 7 viewer plugins · 5 enhancements)</b></summary>
+<summary><b>📦 Ecosystem catalog (47 tab plugins · 8 viewer plugins · 5 enhancements)</b></summary>
 
 ### 📑 Tab plugins (sidebar pages)
 
@@ -286,6 +287,7 @@ export function apply(ctx: Context) {
 | [AnakinCao/dsh-md-export](https://github.com/AnakinCao/dsh-md-export) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-md-export?style=flat&color=4d6bfe" /> | Markdown export: one-click export of `.md` (with tables, code blocks, and Mermaid diagrams) to standalone HTML or PDF |
 | [AnakinCao/dsh-code-nav](https://github.com/AnakinCao/dsh-code-nav) | <img alt="stars" src="https://img.shields.io/github/stars/AnakinCao/dsh-code-nav?style=flat&color=4d6bfe" /> | Code preview navigator: syntax highlighting, class/method/variable symbol outline with one-click jump, and in-file search |
 | [shuuul/dsh-bioviewer](https://github.com/shuuul/dsh-bioviewer) | <img alt="stars" src="https://img.shields.io/github/stars/shuuul/dsh-bioviewer?style=flat&color=4d6bfe" /> | BioViewer: Mol\* molecular viewer (`.pdb` / `.cif` / `.mrc` / `.cmm`, incl. `.gz`) plus BioViewer tab and `bio_open` / `bio_add` tools |
+| [pinion05/dsh-3d-viewer](https://github.com/pinion05/dsh-3d-viewer) | <img alt="stars" src="https://img.shields.io/github/stars/pinion05/dsh-3d-viewer?style=flat&color=4d6bfe" /> | 3D model preview: GLB / GLTF / OBJ / STL / PLY / FBX / DAE / 3MF / VOX / PCD / XYZ / 3DS, with orbit/zoom, animation playback, wireframe and grid toggles |
 
 ### 🧰 Enhancements & tools
 

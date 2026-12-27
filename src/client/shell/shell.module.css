@@ -8,6 +8,10 @@
 
 /* ── Shell ─────────────────────────────────────────────────────────────── */
 
+:global(.timeline-dock-bar:hover:not(:active) > .timeline-dock-highlight) {
+  opacity: 0;
+}
+
 /* Skinning contract (token-driven): every surface here consumes DSH's
    generic tokens (`--dsw-alias-*`), NEVER `--dsw-specific-sidebar-fill` —
    skin systems override that token to restyle the APP's own left-nav column

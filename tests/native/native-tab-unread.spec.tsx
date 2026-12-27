@@ -15,16 +15,11 @@ import { act } from 'react-dom/test-utils'
  * host's `sidebar.right.pane.tab.title` slot, so this component is the whole
  * carrier.
  *
- * The two halves pinned here are the ones the bottom workbench cannot answer:
- *
- * - a marked tab type draws the dot on its chip (and an unmarked one does not);
- * - the chip RETIRES the mark by itself. Clicking a chip is a host interaction
- *   this plugin never sees — `ISidebarRight` exposes a plain `active()` reader
- *   and no selection feed — so the host's own `tab.visible` flag is the only
- *   signal that the reader is looking at this page now. That is also why the
- *   clearing must not fire for an INACTIVE chip: the host draws the title of
- *   every expanded tab, so a `!visible` chip that cleared on render would
- *   erase the dot the moment it was raised.
+ * The host reports `tab.visible: true` for EVERY title chip of an expanded
+ * foreground column, inactive tabs included (see `SidebarRightTabInfo.visible`).
+ * A chip therefore retires its unread mark only when the host's active-tab
+ * reader names THIS tab in the mounted Session — never merely because the
+ * title was drawn.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { t } from '../../src/client/locales/index.ts'
@@ -56,6 +51,37 @@ function nativeInfo(visible: boolean): NativeTabInfo {
   }
 }
 
+/** The host's active-tab reader and mounted-seat observation. */
+function makeHost(activeId: string | undefined, mountedId: string = SESSION) {
+  let active = activeId
+  let mounted = mountedId
+  const host = {
+    ctx: {
+      get: (name: string) => (name === 'sidebarRight'
+        ? {
+            active: () => (active === undefined
+              ? undefined
+              : {
+id: active,
+kind: active === 't1'
+? 'subagent'
+: 'editor',
+}),
+            mounted: {
+              getSnapshot: () => mounted,
+              subscribe: () => () => {},
+            },
+          }
+        : undefined),
+    },
+    select: (id: string | undefined) => { active = id },
+    mount: (id: string) => { mounted = id },
+  }
+  return host
+}
+
+type Host = ReturnType<typeof makeHost>
+
 function createService(store: SidebarStore): BetterSidebarService {
   const service = createBetterSidebarService(store)
   service.registerTab({
@@ -78,40 +104,41 @@ function dots(host: HTMLElement): Element[] {
 const mounted: Array<{ host: HTMLDivElement, root: Root }> = []
 
 /**
- * Render one chip and hand back its host. `info` is re-read on every render
- * (the returned closure keeps whatever object the caller last stored), which
- * is how a visibility change is delivered — exactly like the host's own
- * `useTabInfo` re-delivering its snapshot.
+ * Render one chip and hand back its host. `draw` re-renders with a fresh
+ * `useTabInfo` snapshot (exactly like the host's own hook when the layout
+ * changes), so a selection move is observed after the host updates.
  */
 function renderChip(options: {
   store: SidebarStore
   service: BetterSidebarService
-  initialVisible: boolean
-}): { host: HTMLDivElement, rerender: (visible: boolean) => void } {
-  const { store, service } = options
+  host: Host
+  initialVisible?: boolean
+}): { host: HTMLDivElement, rerender: (visible?: boolean) => void } {
+  const { store, service, host } = options
   const records = createNativeTabRecords()
   records.attachStore(store)
-  let info = nativeInfo(options.initialVisible)
-  const host = document.createElement('div')
-  document.body.append(host)
-  const root = createRoot(host)
+  let visible = options.initialVisible ?? true
+  const element = document.createElement('div')
+  document.body.append(element)
+  const root = createRoot(element)
   const draw = (): void => {
     act(() => {
       root.render(createElement(NativeTabTitle, {
+        ctx: host.ctx,
         records,
         service,
         descriptorId: 'subagent',
         sessionId: SESSION,
-        useTabInfo: () => info,
+        useTabInfo: () => nativeInfo(visible),
       } as never))
     })
   }
   draw()
-  mounted.push({ host, root })
+  mounted.push({ host: element, root })
   return {
-    host,
-    rerender: (visible: boolean) => {
-      info = nativeInfo(visible)
+    host: element,
+    rerender: (nextVisible = visible) => {
+      visible = nextVisible
       draw()
     },
   }
@@ -136,7 +163,8 @@ describe('native tab chip: the unread dot', () => {
   it('draws the dot on a marked tab type and nothing on an unmarked one', () => {
     const store = makeStore()
     const service = createService(store)
-    const marked = renderChip({ store, service, initialVisible: false })
+    const host = makeHost('editor-1')
+    const marked = renderChip({ store, service, host })
     // The chip is drawn BEFORE the mark arrives — the host draws the titles of
     // every expanded tab, and the page this one announces may not even be open
     // yet.
@@ -150,38 +178,90 @@ describe('native tab chip: the unread dot', () => {
     expect(drawn[0]!.getAttribute('title')).toBe(t('tabUnread'))
   })
 
-  it('retires the mark once the host says this tab is the visible one', () => {
+  it('keeps the mark while the expanded title is drawn but the tab is not active', () => {
+    // DSH sets `tab.visible: true` on every title chip of an expanded column,
+    // including the inactive ones. Reading that as "the reader is here" erased
+    // the dot the moment it was raised.
     const store = makeStore()
     const service = createService(store)
+    const host = makeHost('editor-1')
     act(() => { store.markUnread('subagent') })
-    const chip = renderChip({ store, service, initialVisible: false })
-    // Still marked while the reader is elsewhere: an inactive chip is drawn by
-    // the host too, so it must not clear what it did not earn.
-    expect(dots(chip.host)).toHaveLength(1)
+    const chip = renderChip({
+store,
+service,
+host,
+initialVisible: true,
+})
     expect(store.getSnapshot().state!.unread).toEqual(['subagent'])
+    expect(dots(chip.host)).toHaveLength(1)
 
+    chip.rerender(true)
+    expect(store.getSnapshot().state!.unread).toEqual(['subagent'])
+    expect(dots(chip.host)).toHaveLength(1)
+  })
+
+  it('retires the mark once the host says this tab is the active one', () => {
+    const store = makeStore()
+    const service = createService(store)
+    const host = makeHost('editor-1')
+    act(() => { store.markUnread('subagent') })
+    const chip = renderChip({
+store,
+service,
+host,
+initialVisible: true,
+})
+    expect(dots(chip.host)).toHaveLength(1)
+
+    host.select('t1')
     chip.rerender(true)
     expect(store.getSnapshot().state!.unread).toEqual([])
     expect(dots(chip.host)).toHaveLength(0)
   })
 
-  it('a chip that is never visible never clears the mark', () => {
+  it('clears the mark when the chip first renders already on the active tab', () => {
     const store = makeStore()
     const service = createService(store)
+    const host = makeHost('t1')
     act(() => { store.markUnread('subagent') })
-    const chip = renderChip({ store, service, initialVisible: false })
-    chip.rerender(false)
+    const chip = renderChip({
+store,
+service,
+host,
+initialVisible: true,
+})
+    expect(store.getSnapshot().state!.unread).toEqual([])
+    expect(dots(chip.host)).toHaveLength(0)
+  })
+
+  it('does not clear the mark while this chip\'s Session is not the mounted seat', () => {
+    const store = makeStore()
+    const service = createService(store)
+    const host = makeHost('t1', 'other-session')
+    act(() => { store.markUnread('subagent') })
+    const chip = renderChip({
+store,
+service,
+host,
+initialVisible: false,
+})
     chip.rerender(false)
     expect(store.getSnapshot().state!.unread).toEqual(['subagent'])
     expect(dots(chip.host)).toHaveLength(1)
+
+    host.mount(SESSION)
+    chip.rerender(false)
+    expect(store.getSnapshot().state!.unread).toEqual([])
+    expect(dots(chip.host)).toHaveLength(0)
   })
 
   it('an unread type of ANOTHER tab does not mark this chip', () => {
     // The mark is per tab TYPE: the chip must read its own, not "any mark".
     const store = makeStore()
     const service = createService(store)
+    const host = makeHost('editor-1')
     act(() => { store.markUnread('editor') })
-    const chip = renderChip({ store, service, initialVisible: false })
+    const chip = renderChip({ store, service, host })
     expect(dots(chip.host)).toHaveLength(0)
   })
 
@@ -192,8 +272,9 @@ describe('native tab chip: the unread dot', () => {
     // rather than something that replaces either.
     const store = makeStore()
     const service = createService(store)
+    const host = makeHost('editor-1')
     act(() => { store.markUnread('subagent') })
-    const chip = renderChip({ store, service, initialVisible: false })
+    const chip = renderChip({ store, service, host })
     const glyphIcon = chip.host.querySelector('[data-type-icon]')
     expect(glyphIcon).not.toBeNull()
     expect(glyphIcon!.closest('[aria-hidden="true"]')).not.toBeNull()

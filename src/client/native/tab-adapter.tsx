@@ -39,6 +39,7 @@ import { useSessionRoot } from '../shell/use-session-root.ts'
 import { appendPathToConversation } from '../sidechat/path-in-chat.ts'
 import { referenceInChat } from '../sidechat/reference-in-chat.ts'
 import design from '../ui/design.module.css'
+import { isActiveNativeTab } from './surface.ts'
 import css from './tab-adapter.module.css'
 
 /** The chip glyph's size: the tab strip's own icon scale. */
@@ -682,6 +683,7 @@ export function NativeTabBody(props: NativeBodyInjected & NativeBodyFrameworkPro
 
 /** What a title registration injects. */
 export interface NativeTitleInjected {
+  readonly ctx: Context
   readonly records: NativeTabRecords
   readonly service: BetterSidebarService
   /** The descriptor id this title belongs to (one registration per descriptor). */
@@ -722,7 +724,7 @@ export interface NativeTitleInjected {
  * cannot drift apart.
  */
 export function NativeTabTitle(props: NativeTitleInjected & NativeBodyFrameworkProps): ReactNode {
-  const { records, service, descriptorId, sessionId, paramsOf, useTabInfo } = props
+  const { ctx, records, service, descriptorId, sessionId, paramsOf, useTabInfo } = props
   const info = useTabInfo()
   const nativeTab = info.tab
   const version = useSyncExternalStore(
@@ -763,17 +765,18 @@ export function NativeTabTitle(props: NativeTitleInjected & NativeBodyFrameworkP
     listener => service.subscribeState(listener),
     () => isUnread(service.getSnapshot().state, record?.tab.type ?? descriptorId),
   )
-  // …and the chip is also what RETIRES the mark: this tab being visible means
-  // the reader is looking at its page now. Guarded on BOTH flags, so an
-  // inactive chip (the host draws every expanded tab's title) clears nothing
-  // and a chip with no mark never touches the store.
+  // …and the chip is also what RETIRES the mark once the reader actually
+  // selects this tab. DSH's `tab.visible` is true for every title chip of an
+  // expanded foreground column (inactive tabs included), so it cannot say
+  // whose page is on screen; the host's active-tab reader decides instead, and
+  // an inactive chip never touches the mark.
   const type = record?.tab.type ?? descriptorId
-  const visible = nativeTab.visible === true
+  const readerOnTab = isActiveNativeTab(ctx, sessionId, nativeTab.id)
   useEffect(() => {
-    if (visible && unread)
+    if (readerOnTab && unread)
       service.clearUnread(type, sessionId)
   }, [
-    visible,
+    readerOnTab,
     unread,
     type,
     sessionId,
