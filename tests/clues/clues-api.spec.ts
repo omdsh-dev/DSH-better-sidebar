@@ -480,6 +480,30 @@ describe('installClues dependency lifecycle', () => {
     }
     finally { cleanup() }
 
+    // DSH 0.4.0 shape: Workspace omits `path` and exposes `defaultEnvironmentId`,
+    // resolved via `workspaceRegistry.environments.mainDirectory(envId)`.
+    const envRegistry = {
+      get: (id: string) => (id === 'ws-env'
+        ? { id: 'ws-env', defaultEnvironmentId: 'env-1' }
+        : undefined),
+      environments: {
+        mainDirectory: (envId: string) => {
+          if (envId === 'env-1')
+            return workspace
+          throw new Error(`unknown environment: ${envId}`)
+        },
+      },
+    }
+    const envMount = installCtx(home, key => (key === 'workspaceRegistry'
+      ? envRegistry
+      : undefined))
+    try {
+      const service = installClues(envMount.ctx as never)
+      const listing = await service.list({ workspaceId: 'ws-env', sourceId: 'builtin.files' })
+      expect(listing.items.map(item => item.title)).toEqual(['a.md'])
+    }
+    finally { envMount.cleanup() }
+
     // The total assembly supplies core-owned builtins; the public registration
     // path still refuses a built-in id.
     const builtin: ClueSourceRegistration = {
