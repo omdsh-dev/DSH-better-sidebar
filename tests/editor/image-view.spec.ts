@@ -11,19 +11,23 @@ import {
   clamp,
   clampTransform,
   constrainAxis,
+  coveredRect,
   distanceOf,
   distanceRectToSegment,
+  distanceToRectBorder,
   distanceToSegment,
   edgeToStage,
   endpointPixel,
   fitTransform,
   formatZoom,
   layoutMeasurementLabels,
+  layoutRectLabels,
   OVERSCROLL_RATIO,
   PIXEL_GRID_MIN_SCALE,
   pixelUnderStage,
   quantizeZoom,
   rectsOverlap,
+  resizeRectCorner,
   resizeSegmentEndpoint,
   snapToEdge,
   stageToEdge,
@@ -372,5 +376,101 @@ describe('measurement label layout', () => {
     expect(distanceRectToSegment(rect, { x: 0, y: 15 }, { x: 40, y: 15 })).toBe(0)
     expect(distanceRectToSegment(rect, { x: 0, y: 25 }, { x: 40, y: 25 })).toBe(5)
     expect(distanceRectToSegment(rect, { x: 33, y: 24 }, { x: 50, y: 40 })).toBe(5)
+  })
+})
+
+describe('rectangle measurement geometry and label layout', () => {
+  it('normalizes inverted drags and matches endpointPixel corner semantics', () => {
+    const image = { width: 4, height: 4 }
+    const rect = coveredRect({ x: 4, y: 4 }, { x: 0, y: 0 })
+    expect(rect).toEqual({
+left: 0,
+top: 0,
+right: 4,
+bottom: 4,
+width: 4,
+height: 4,
+})
+    const topLeftEdge = { x: rect.left, y: rect.top }
+    const bottomRightEdge = { x: rect.right, y: rect.bottom }
+    expect(endpointPixel(topLeftEdge, bottomRightEdge, image)).toEqual({ x: 0, y: 0 })
+    expect(endpointPixel(bottomRightEdge, topLeftEdge, image)).toEqual({ x: 3, y: 3 })
+  })
+
+  it('resizes a rectangle corner while clamping to image bounds and keeping >= 1 px size', () => {
+    const image = { width: 100, height: 80 }
+    // Dragging bottom-right corner outward clamps to image size.
+    expect(resizeRectCorner({ x: 10, y: 20 }, { x: 30, y: 40 }, { x: 120, y: 95 }, image)).toEqual({ x: 100, y: 80 })
+    // Dragging bottom-right corner past fixed top-left stops at +1 px on both axes.
+    expect(resizeRectCorner({ x: 10, y: 20 }, { x: 30, y: 40 }, { x: 5, y: 12 }, image)).toEqual({ x: 11, y: 21 })
+    // Dragging top-left corner past fixed bottom-right stops at -1 px on both axes.
+    expect(resizeRectCorner({ x: 30, y: 40 }, { x: 10, y: 20 }, { x: 50, y: 60 }, image)).toEqual({ x: 29, y: 39 })
+  })
+
+  it('computes shortest distance to the rectangle perimeter', () => {
+    const tl = { x: 10, y: 20 }
+    const br = { x: 50, y: 60 }
+    expect(distanceToRectBorder({ x: 30, y: 20 }, tl, br)).toBe(0)
+    expect(distanceToRectBorder({ x: 30, y: 25 }, tl, br)).toBe(5)
+    expect(distanceToRectBorder({ x: 54, y: 63 }, tl, br)).toBe(5)
+  })
+
+  it('places all four rectangle labels without overlapping borders or each other', () => {
+    const cases: Array<[{ x: number, y: number }, { x: number, y: number }, string, string, string, string]> = [
+      [
+{ x: 100, y: 100 },
+{ x: 220, y: 180 },
+'120 px',
+'80 px',
+'(0,0)',
+'(119,79)',
+],
+      // Very small 4×4 CSS-px rectangle where all four labels compete for space.
+      [
+{ x: 200, y: 200 },
+{ x: 204, y: 204 },
+'4 px',
+'4 px',
+'(10,10)',
+'(13,13)',
+],
+      // Narrow tall rectangle.
+      [
+{ x: 200, y: 120 },
+{ x: 202, y: 260 },
+'2 px',
+'140 px',
+'(5,0)',
+'(6,139)',
+],
+    ]
+
+    for (const [tl, br, wText, hText, tlText, brText] of cases) {
+      const layout = layoutRectLabels(tl, br, wText, hText, tlText, brText)
+      const boxes = [
+layout.width,
+layout.height,
+layout.topLeft,
+layout.bottomRight,
+]
+      const tr = { x: br.x, y: tl.y }
+      const bl = { x: tl.x, y: br.y }
+      const edges: Array<[{ x: number, y: number }, { x: number, y: number }]> = [
+        [tl, tr],
+        [tr, br],
+        [br, bl],
+        [bl, tl],
+      ]
+      for (const box of boxes) {
+        for (const [ea, eb] of edges) {
+          expect(distanceRectToSegment(box, ea, eb)).toBeGreaterThanOrEqual(9.5)
+        }
+      }
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          expect(rectsOverlap(boxes[i]!, boxes[j]!, 5.5)).toBe(false)
+        }
+      }
+    }
   })
 })

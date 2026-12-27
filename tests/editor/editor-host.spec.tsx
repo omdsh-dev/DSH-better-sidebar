@@ -1244,6 +1244,92 @@ describe('editorHost (files window)', () => {
   })
 })
 
+describe('unsupported file viewer recommendations', () => {
+  function withPluginManager(ctx: Context): void {
+    const read = ctx.get as (name: string) => unknown
+    const manager = {
+      listBundles: async () => ({
+        ok: true as const,
+        value: [],
+      }),
+      installBundle: async () => ({
+        ok: true as const,
+        value: {
+          application: 'applied' as const,
+        },
+      }),
+      setBundleEnabled: async () => ({
+        ok: true as const,
+        value: {
+          application: 'applied' as const,
+        },
+      }),
+    }
+    ;(ctx as unknown as { get: (name: string) => unknown }).get = (name: string) =>
+      name === 'remote.pluginManager'
+        ? manager
+        : read.call(ctx, name)
+  }
+
+  async function mountBinaryFile(path: string, withManager = false): Promise<{
+    container: HTMLDivElement
+    unmount: () => void
+  }> {
+    const { store, ctx } = setup()
+    const service = ctx.betterSidebar
+    if (withManager)
+      withPluginManager(ctx)
+    service.registerFileViewer({
+      id: 'test:binary-catchall',
+      exts: [],
+      priority: -100,
+      fetchStrategy: 'fsRead',
+      component: () => null,
+    })
+    fsRead.mockResolvedValue({ kind: 'binary', size: 4, head: 'AAAA' })
+    service.openTab({
+      type: 'editor',
+      title: 'robot.glb',
+      path,
+      id: `editor:${path}`,
+    })
+    const fileTab = (): SidebarTab =>
+      allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === path)!
+    const mounted = mountHost(ctx, store, fileTab)
+    await act(async () => {
+      await new Promise((resolve) => { setTimeout(resolve, 0) })
+    })
+    return mounted
+  }
+
+  it('renders the matching recommendation card with an Install action over the binary pane', async () => {
+    const { container, unmount } = await mountBinaryFile('/tmp/robot.glb', true)
+    try {
+      expect(container.textContent).toContain('This file type cannot be previewed')
+      const card = container.querySelector('[data-viewer-recommendation]')
+      expect(card).not.toBeNull()
+      const entry = card!.querySelector('[data-viewer-recommendation-entry="@local/dsh-3d-viewer"]')
+      expect(entry).not.toBeNull()
+      const install = entry!.querySelector('[data-viewer-recommend-action="@local/dsh-3d-viewer"]') as HTMLButtonElement | null
+      expect(install?.textContent).toBe('Install')
+    }
+    finally {
+      unmount()
+    }
+  })
+
+  it('omits the recommendation card when no catalog viewer matches the binary type', async () => {
+    const { container, unmount } = await mountBinaryFile('/tmp/archive.unknown', true)
+    try {
+      expect(container.textContent).toContain('This file type cannot be previewed')
+      expect(container.querySelector('[data-viewer-recommendation]')).toBeNull()
+    }
+    finally {
+      unmount()
+    }
+  })
+})
+
 /**
  * Context-menu actions of a NATIVE tab's tree panel.
  *

@@ -996,9 +996,10 @@ interface OpenTabSeed {
   target?: 'right' | 'bottom' | 'side'
   /** 这次打开是否允许**聚焦**（只对 `target: 'right'` 有意义：底部工作台的
    *  打开本来就落在它自己的格子里）。缺省 true——面向消费者的打开都是「给我
-   *  看这个」。后台激活（新子代理 / 新后台任务）传 false：宿主只把页面放进去、
-   *  不抢焦点，读者正在看的那一页因此活下来，调用方改用未读红点提示（见
-   *  `clearUnread`）。v0.25.0+ */
+   *  看这个」。后台激活（新子代理 / 新后台任务）传 false：原生承载面会在宿主
+   *  放置页面后立刻把焦点还给读者原先的活动页签（DSH 的 `openTab` 本身总会
+   *  激活新页面，`revealIfOpened: false` 只约束资源重复打开），调用方改用
+   *  未读红点提示（见 `clearUnread`）。v0.25.0+ */
   reveal?: boolean
 }
 

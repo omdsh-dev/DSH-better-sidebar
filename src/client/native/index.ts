@@ -582,6 +582,7 @@ export function registerNativeSurface(deps: NativeSurfaceDeps): () => void {
           // its own session id: every session's tabs live in one registry, and
           // a chip that guessed the session would show another one's title.
           inject: (sessionId: string) => ({
+            ctx: injected.ctx,
             records,
             service,
             descriptorId: injected.descriptorId,

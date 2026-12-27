@@ -63,6 +63,16 @@ export interface DistanceMeasurement {
   length: number
 }
 
+/** A normalized axis-aligned pixel rectangle in image edge coordinates. */
+export interface CoveredRect {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  width: number
+  height: number
+}
+
 /** Smallest zoom (0.1%); below it a large document would lose its frame. */
 export const MIN_SCALE = 0.001
 
@@ -403,6 +413,64 @@ y: clamp(nextY, 0, image.height),
 }
 
 /**
+ * Normalize two opposite corners (in snapped image edge coordinates) into a
+ * non-inverted rectangle with non-negative `width` and `height`.
+ * @param a - one corner in image edge coordinates.
+ * @param b - the opposite corner in image edge coordinates.
+ * @returns normalized bounds and pixel dimensions.
+ */
+export function coveredRect(a: EdgePoint, b: EdgePoint): CoveredRect {
+  const left = Math.min(a.x, b.x)
+  const right = Math.max(a.x, b.x)
+  const top = Math.min(a.y, b.y)
+  const bottom = Math.max(a.y, b.y)
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    width: right - left,
+    height: bottom - top,
+  }
+}
+
+/**
+ * Move one corner of an existing rectangle relative to its stationary opposite
+ * corner, snapping to integer pixel borders inside the image while keeping
+ * both width and height at least 1 px (mirrors {@link resizeSegmentEndpoint}).
+ * @param fixed - the stationary opposite corner in image edge coordinates.
+ * @param moving - the corner being dragged (determines which side of `fixed` it stays on).
+ * @param pointerEdge - the current pointer position in fractional image edges.
+ * @param image - the decoded image size.
+ * @returns the new snapped position for `moving`.
+ */
+export function resizeRectCorner(
+  fixed: EdgePoint,
+  moving: EdgePoint,
+  pointerEdge: EdgePoint,
+  image: ImageSize,
+): EdgePoint {
+  const dirX = moving.x >= fixed.x
+? 1
+: -1
+  const dirY = moving.y >= fixed.y
+? 1
+: -1
+  const rawX = clamp(Math.round(pointerEdge.x), 0, image.width)
+  const rawY = clamp(Math.round(pointerEdge.y), 0, image.height)
+  const nextX = dirX > 0
+    ? Math.max(fixed.x + 1, rawX)
+    : Math.min(fixed.x - 1, rawX)
+  const nextY = dirY > 0
+    ? Math.max(fixed.y + 1, rawY)
+    : Math.min(fixed.y - 1, rawY)
+  return {
+    x: clamp(nextX, 0, image.width),
+    y: clamp(nextY, 0, image.height),
+  }
+}
+
+/**
  * Translate a whole segment by `delta` (in fractional image edges), snapping
  * to integer pixel borders while clamping so both endpoints stay inside the
  * image and the segment keeps its exact `dx` and `dy`.
@@ -446,6 +514,29 @@ export function distanceToSegment(point: StagePoint, a: StagePoint, b: StagePoin
     return Math.hypot(point.x - a.x, point.y - a.y)
   const t = clamp(((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared, 0, 1)
   return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy))
+}
+
+/**
+ * Shortest distance from a point to the perimeter of an axis-aligned
+ * rectangle, in stage CSS pixels.
+ * @param point - the query point.
+ * @param topLeft - the rectangle's top-left corner in stage coordinates.
+ * @param bottomRight - the rectangle's bottom-right corner in stage coordinates.
+ * @returns the shortest distance to any of the four edges.
+ */
+export function distanceToRectBorder(
+  point: StagePoint,
+  topLeft: StagePoint,
+  bottomRight: StagePoint,
+): number {
+  const topRight: StagePoint = { x: bottomRight.x, y: topLeft.y }
+  const bottomLeft: StagePoint = { x: topLeft.x, y: bottomRight.y }
+  return Math.min(
+    distanceToSegment(point, topLeft, topRight),
+    distanceToSegment(point, topRight, bottomRight),
+    distanceToSegment(point, bottomRight, bottomLeft),
+    distanceToSegment(point, bottomLeft, topLeft),
+  )
 }
 
 /** One axis of the "covered pixel nearest this endpoint" rule. */
@@ -530,6 +621,14 @@ export interface MeasurementLabelLayout {
   result: PlacedLabel
   start: PlacedLabel
   end: PlacedLabel
+}
+
+/** Screen-space layout for the four labels of one rectangle measurement. */
+export interface RectLabelLayout {
+  width: PlacedLabel
+  height: PlacedLabel
+  topLeft: PlacedLabel
+  bottomRight: PlacedLabel
 }
 
 /** Tuning parameters for {@link layoutMeasurementLabels} (all in CSS px). */
@@ -919,5 +1018,203 @@ export function layoutMeasurementLabels(
     result: labelResult,
     start: swapped ? label1 : label0,
     end: swapped ? label0 : label1,
+  }
+}
+
+/**
+ * Place the four rectangle measurement labels (`width`, `height`, `topLeft`,
+ * `bottomRight`) in stage space with AABB collision avoidance against the
+ * rectangle's four border edges and against one another.
+ *
+ * @param topLeft - rectangle top-left corner in stage CSS px.
+ * @param bottomRight - rectangle bottom-right corner in stage CSS px.
+ * @param widthText - formatted width text (e.g. `"12 px"`).
+ * @param heightText - formatted height text (e.g. `"8 px"`).
+ * @param topLeftText - formatted top-left pixel text (e.g. `"(2,3)"`).
+ * @param bottomRightText - formatted bottom-right pixel text (e.g. `"(13,10)"`).
+ * @param options - optional clearance and typography overrides.
+ * @returns positioned screen-space boxes for all four labels.
+ */
+export function layoutRectLabels(
+  topLeft: StagePoint,
+  bottomRight: StagePoint,
+  widthText: string,
+  heightText: string,
+  topLeftText: string,
+  bottomRightText: string,
+  options: MeasurementLabelOptions = {},
+): RectLabelLayout {
+  const handleRadius = options.handleRadius ?? DEFAULT_HANDLE_RADIUS
+  const strokeHalfWidth = options.strokeHalfWidth ?? DEFAULT_STROKE_HALF_WIDTH
+  const lineClearance = (options.lineClearance ?? DEFAULT_LINE_CLEARANCE) + strokeHalfWidth
+  const endpointClearance = (options.endpointClearance ?? DEFAULT_ENDPOINT_CLEARANCE) + handleRadius
+  const labelGap = options.labelGap ?? DEFAULT_LABEL_GAP
+  const resultFontSize = options.resultFontSize ?? DEFAULT_RESULT_FONT_SIZE
+  const pointFontSize = options.pointFontSize ?? DEFAULT_POINT_FONT_SIZE
+
+  const topRight: StagePoint = { x: bottomRight.x, y: topLeft.y }
+  const bottomLeft: StagePoint = { x: topLeft.x, y: bottomRight.y }
+  const edges: Array<[StagePoint, StagePoint]> = [
+    [topLeft, topRight],
+    [topRight, bottomRight],
+    [bottomRight, bottomLeft],
+    [bottomLeft, topLeft],
+  ]
+
+  const clearsAll = (rect: LabelRect, placed: LabelRect[]): boolean => {
+    for (const [ea, eb] of edges) {
+      if (distanceRectToSegment(rect, ea, eb) < lineClearance)
+        return false
+    }
+    for (const other of placed) {
+      if (rectsOverlap(rect, other, labelGap))
+        return false
+    }
+    return true
+  }
+
+  const placeFromCandidates = (
+    anchor: StagePoint,
+    size: { width: number, height: number },
+    dirs: ReadonlyArray<readonly [number, number]>,
+    baseMargin: number,
+    placed: LabelRect[],
+  ): LabelRect => {
+    const hw = size.width / 2
+    const hh = size.height / 2
+    const maxExtraSteps = 20
+    const stepSize = 6
+    let bestRect: LabelRect | null = null
+    let bestScore = Number.POSITIVE_INFINITY
+
+    for (let dIdx = 0; dIdx < dirs.length; dIdx++) {
+      const [rawX, rawY] = dirs[dIdx]!
+      const len = Math.hypot(rawX, rawY)
+      if (len === 0)
+        continue
+      const dirX = rawX / len
+      const dirY = rawY / len
+      const baseDist = supportOffset(hw, hh, dirX, dirY, baseMargin)
+
+      for (let step = 0; step <= maxExtraSteps; step++) {
+        const dist = baseDist + step * stepSize
+        const rect = makeLabelRect(
+          anchor.x + dirX * dist,
+          anchor.y + dirY * dist,
+          size.width,
+          size.height,
+        )
+        if (clearsAll(rect, placed)) {
+          const score = step * stepSize + dIdx * 3
+          if (score < bestScore) {
+            bestScore = score
+            bestRect = rect
+          }
+          break
+        }
+      }
+    }
+
+    if (bestRect !== null)
+      return bestRect
+
+    const [rawX, rawY] = dirs[0]!
+    const len = Math.hypot(rawX, rawY) || 1
+    const dirX = rawX / len
+    const dirY = rawY / len
+    let dist = supportOffset(hw, hh, dirX, dirY, baseMargin)
+    for (let step = 0; step < 60; step++) {
+      const rect = makeLabelRect(
+        anchor.x + dirX * dist,
+        anchor.y + dirY * dist,
+        size.width,
+        size.height,
+      )
+      if (clearsAll(rect, placed))
+        return rect
+      dist += 8
+    }
+    return makeLabelRect(
+      anchor.x + dirX * dist,
+      anchor.y + dirY * dist,
+      size.width,
+      size.height,
+    )
+  }
+
+  const topMid: StagePoint = { x: (topLeft.x + bottomRight.x) / 2, y: topLeft.y }
+  const rightMid: StagePoint = { x: bottomRight.x, y: (topLeft.y + bottomRight.y) / 2 }
+
+  const widthDirs: ReadonlyArray<readonly [number, number]> = [
+    [0, -1],
+    [-0.35, -1],
+    [0.35, -1],
+    [0, 1],
+    [-0.35, 1],
+    [0.35, 1],
+  ]
+  const heightDirs: ReadonlyArray<readonly [number, number]> = [
+    [1, 0],
+    [1, -0.35],
+    [1, 0.35],
+    [-1, 0],
+    [-1, -0.35],
+    [-1, 0.35],
+  ]
+  const topLeftDirs: ReadonlyArray<readonly [number, number]> = [
+    [-1, -1],
+    [-1, -0.45],
+    [-0.45, -1],
+    [-1, 0],
+    [0, -1],
+    [-1, 0.45],
+  ]
+  const bottomRightDirs: ReadonlyArray<readonly [number, number]> = [
+    [1, 1],
+    [1, 0.45],
+    [0.45, 1],
+    [1, 0],
+    [0, 1],
+    [0.45, -1],
+  ]
+
+  const placed: LabelRect[] = []
+  const rectWidth = placeFromCandidates(
+    topMid,
+    estimateLabelSize(widthText, resultFontSize),
+    widthDirs,
+    lineClearance + handleRadius,
+    placed,
+  )
+  placed.push(rectWidth)
+  const rectHeight = placeFromCandidates(
+    rightMid,
+    estimateLabelSize(heightText, resultFontSize),
+    heightDirs,
+    lineClearance + handleRadius,
+    placed,
+  )
+  placed.push(rectHeight)
+  const rectTopLeft = placeFromCandidates(
+    topLeft,
+    estimateLabelSize(topLeftText, pointFontSize),
+    topLeftDirs,
+    endpointClearance,
+    placed,
+  )
+  placed.push(rectTopLeft)
+  const rectBottomRight = placeFromCandidates(
+    bottomRight,
+    estimateLabelSize(bottomRightText, pointFontSize),
+    bottomRightDirs,
+    endpointClearance,
+    placed,
+  )
+
+  return {
+    width: { text: widthText, ...rectWidth },
+    height: { text: heightText, ...rectHeight },
+    topLeft: { text: topLeftText, ...rectTopLeft },
+    bottomRight: { text: bottomRightText, ...rectBottomRight },
   }
 }

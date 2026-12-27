@@ -456,6 +456,21 @@ describe('service routing into the native surface', () => {
     ])
   })
 
+  it('forwards a background open (reveal: false) to the native surface', () => {
+    const { service, calls } = mount()
+    service.openTab({ type: 'git', reveal: false }, scope)
+    expect(calls).toEqual([
+      {
+        op: 'openTab',
+        sessionId: 's1',
+        kind: 'git',
+        params: { title: 'Changes' },
+        revealIfOpened: false,
+        reveal: false,
+      },
+    ])
+  })
+
   it('opens a file path as a resource address', () => {
     const { service, calls } = mount()
     service.openTab({ type: 'editor', path: '/work/a.ts', title: 'a.ts' }, scope)
@@ -621,6 +636,80 @@ describe('service routing into the native surface', () => {
     })
     service.openTab({ type: 'missing' }, scope)
     expect(calls).toEqual([])
+  })
+})
+
+describe('createNativeSurface background opens (reveal: false)', () => {
+  /** A host column with one reader-owned tab and DSH's `openTab` focus behaviour. */
+  const fixture = () => {
+    const calls: string[] = []
+    let activeId = 'editor-1'
+    const tabs: Record<string, { id: string, kind: string }> = {
+      'editor-1': { id: 'editor-1', kind: 'editor' },
+    }
+    let seq = 0
+    const controller = {
+      // DSH expands the column and activates the page a docked `openTab` places.
+      openTab: (kind: string) => {
+        const id = `${kind}-${++seq}`
+        tabs[id] = { id, kind }
+        activeId = id
+        calls.push(`openTab:${kind}`)
+      },
+      focus: (id: string) => {
+        calls.push(`focus:${id}`)
+        activeId = id
+      },
+      active: () => tabs[activeId],
+      openResource: () => {},
+      close: () => {},
+      mounted: {
+        getSnapshot: () => 's1',
+        subscribe: () => () => {},
+      },
+    }
+    const ctx = {
+      get: (name: string) => (name === 'sidebarRight'
+        ? controller
+        : undefined),
+      sessions: {
+        list: {
+          subscribe: () => () => {},
+          getSnapshot: () => ({}),
+        },
+      },
+    }
+    const surface = createNativeSurface(ctx as never, createNativeTabRecords())
+    return {
+      surface,
+      calls,
+      active: () => activeId,
+    }
+  }
+
+  it('places the page and hands the reader\'s active tab back', () => {
+    const { surface, calls, active } = fixture()
+    surface.openTab({
+      sessionId: 's1',
+      kind: 'subagent',
+      params: { title: 'Tasks' },
+      revealIfOpened: false,
+      reveal: false,
+    })
+    expect(calls).toEqual(['openTab:subagent', 'focus:editor-1'])
+    expect(active()).toBe('editor-1')
+  })
+
+  it('leaves the opened page active for a revealed open', () => {
+    const { surface, calls, active } = fixture()
+    surface.openTab({
+      sessionId: 's1',
+      kind: 'subagent',
+      params: { title: 'Tasks' },
+      revealIfOpened: false,
+    })
+    expect(calls).toEqual(['openTab:subagent'])
+    expect(active()).toBe('subagent-1')
   })
 })
 
@@ -1476,6 +1565,9 @@ describe('nativeTabTitle (the chip glyph)', () => {
     act(() => {
       root = createRoot(host)
       root.render(createElement(NativeTabTitle, {
+        ctx: {
+get: () => undefined,
+} as never,
         records,
         service,
         descriptorId,
