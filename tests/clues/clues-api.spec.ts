@@ -463,7 +463,10 @@ describe('installClues dependency lifecycle', () => {
     // At install time the registry is not there yet: the plugin must still
     // install (dependencies arrive later in Cordis), and every operation must
     // re-read it instead of snapshotting it at install.
-    let registry: { get: (id: string) => { path?: string } | undefined } | undefined
+    let registry: {
+      get: (id: string) => { defaultEnvironmentId?: string } | undefined
+      environments: { mainDirectory: (id: string) => string }
+    } | undefined
     const { ctx, cleanup } = installCtx(home, key => (key === 'workspaceRegistry'
       ? registry
       : undefined))
@@ -472,13 +475,37 @@ describe('installClues dependency lifecycle', () => {
       expect(service.getSources().map(source => source.sourceId)).toContain('builtin.files')
       registry = {
         get: id => (id === 'ws-1'
-          ? { path: workspace }
+          ? { defaultEnvironmentId: 'env-1' }
           : undefined),
+        environments: {
+          mainDirectory: (id: string) => {
+            if (id !== 'env-1')
+              throw new Error('unknown environment')
+            return workspace
+          },
+        },
       }
       const listing = await service.list({ workspaceId: 'ws-1', sourceId: 'builtin.files' })
       expect(listing.items.map(item => item.title)).toEqual(['a.md'])
     }
     finally { cleanup() }
+
+    // Legacy shape kept for structural fakes: a workspace record that still
+    // carries `path` resolves without the environment registry.
+    const legacyRegistry = {
+      get: (id: string) => (id === 'ws-legacy'
+        ? { id: 'ws-legacy', path: workspace }
+        : undefined),
+    }
+    const legacyMount = installCtx(home, key => (key === 'workspaceRegistry'
+      ? legacyRegistry
+      : undefined))
+    try {
+      const service = installClues(legacyMount.ctx as never)
+      const listing = await service.list({ workspaceId: 'ws-legacy', sourceId: 'builtin.files' })
+      expect(listing.items.map(item => item.title)).toEqual(['a.md'])
+    }
+    finally { legacyMount.cleanup() }
 
     // The total assembly supplies core-owned builtins; the public registration
     // path still refuses a built-in id.
@@ -528,8 +555,15 @@ describe('/sidebar/api clue dispatcher fallback', () => {
     const routes: SidebarWebRoute[] = []
     const registry = {
       get: (id: string) => (id === 'ws-1'
-        ? { path: workspace }
+        ? { defaultEnvironmentId: 'env-1' }
         : undefined),
+      environments: {
+        mainDirectory: (id: string) => {
+          if (id === 'env-1')
+            return workspace
+          throw new Error('unknown environment')
+        },
+      },
     }
     const ctx = {
       connection: {
@@ -550,7 +584,7 @@ describe('/sidebar/api clue dispatcher fallback', () => {
           effects.push(cleanup)
       },
       inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-        if (deps.includes('connection.authentication')) {
+        if (deps.includes('connection:authentication')) {
           callback({
             connection: {
               admit: () => ({ peer: null }),

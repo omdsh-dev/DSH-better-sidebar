@@ -67,5 +67,7 @@ dsh-better-sidebar is built with the community. This file records the PR authors
 | @COCOP1l0t | Fix Git history and untracked-file diffs in container workspaces | [#1286](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1286) |
 | @LaoYueHanNi | Background task / subagent no longer steals focus from an expanded sidebar; Tasks unread dot persists until the tab is active | [#1502](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1502) |
 | @1kang12345 | Markdown live mode: original design, decoration layer, CSS and tests (#1392 / #1393 / #1394, consolidated in #1437) | [#1392](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1392), [#1393](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1393), [#1394](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1394), [#1437](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1437) |
+| @Chsw-CC | DSH 0.4 migration groundwork: colon service-key migration, workspace directory resolution, baseline docs and changelog | [#1501](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1501) |
+| @HuanLinOTO | DSH 0.4.0-rc.1 baseline adaptation: package/lockfile baseline, LLM module augmentation migration, workspace directory resolution | [#1510](https://github.com/omdsh-dev/DSH-better-sidebar/pull/1510) |
 
 Maintainer-authored work in the same cycle (issue implementations, fixes, integration and tests) is recorded in the changelog. Add a row here when integrating a contributor PR; the release note is the authoritative, versioned copy.

@@ -180,6 +180,31 @@ describe('workspace scope validation', () => {
     expect(requestedWorkspaceScope(undefined, 'ws-1')).toBeUndefined()
   })
 
+  it('resolves workspace directories from environments.mainDirectory when path is absent', () => {
+    const envRegistry: ClueReaderRegistry = {
+      get: id => (id === 'ws-env'
+        ? { id: 'ws-env', defaultEnvironmentId: 'env-1' }
+        : id === 'ws-missing-env'
+          ? { id: 'ws-missing-env', defaultEnvironmentId: 'env-missing' }
+          : undefined),
+      list: () => [
+        { id: 'ws-env', defaultEnvironmentId: 'env-1' },
+      ],
+      environments: {
+        mainDirectory: (envId) => {
+          if (envId === 'env-1')
+            return '/tmp/ws-env'
+          throw new Error(`unknown environment: ${envId}`)
+        },
+      },
+    }
+    expect(requestedWorkspaceScope(envRegistry, 'ws-env')).toEqual({ id: 'ws-env', path: '/tmp/ws-env' })
+    expect(boundedWorkspaceScopes(envRegistry)).toEqual([
+      { id: 'ws-env', path: '/tmp/ws-env' },
+    ])
+    expect(requestedWorkspaceScope(envRegistry, 'ws-missing-env')).toEqual({ id: 'ws-missing-env' })
+  })
+
   it('bounds the registered-workspace scan', () => {
     const many = Array.from({ length: MAX_AGENT_READ_WORKSPACES + 20 }, (_, index) => ({ id: `ws-${index}` }))
     expect(boundedWorkspaceScopes(registry(many))).toHaveLength(MAX_AGENT_READ_WORKSPACES)

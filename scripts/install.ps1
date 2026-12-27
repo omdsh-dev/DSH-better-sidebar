@@ -28,7 +28,7 @@
 # 环境变量（均可省略）：
 #   DSH_HOME    默认 %USERPROFILE%\.dsh
 #   REGISTRY    默认 https://registry.npmjs.org
-#   DSH_CMD     默认优先 PATH 上的 dsh，缺省回退 npx -y --package @deepseek-ai/dsh@0.2.3-alpha.4
+#   DSH_CMD     默认优先 PATH 上的 dsh，缺省回退 npx -y --package @deepseek-ai/dsh@0.4.0-rc.1（0.4 宿主需要 Node.js ^24.22.3 || >=26.13.1）
 #
 # 说明：
 # - pnpm 11 的 minimumReleaseAge 会拒绝发布 <24h 的新版本。脚本会预写
@@ -126,7 +126,7 @@ console.log(t === before ? "unchanged" : "updated");
 
 # 前置校验
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
-  Die '未找到 node（DSH 运行需要 Node.js >= 20），请先安装 Node.js 并加入 PATH。'
+  Die '未找到 node（DSH 0.4 需要 Node.js ^24.22.3 || >=26.13.1），请先安装 Node.js 并加入 PATH。'
 }
 if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
   Die '未找到 pnpm；安装脚本需要 pnpm >= 10。请先安装或升级 pnpm 并加入 PATH。'
@@ -174,7 +174,7 @@ Ensure-WorkspaceSettings
 if ($CLI -eq 'dsh') {
   $cliArgs = @('plugin', '--profile', $Profile, 'add', "$PKG@$SPEC")
 } else {
-  $cliArgs = @('-y', '--package', '@deepseek-ai/dsh@0.3.0-rc.1', 'dsh', 'plugin', '--profile', $Profile, 'add', "$PKG@$SPEC")
+  $cliArgs = @('-y', '--package', '@deepseek-ai/dsh@0.4.0-rc.1', 'dsh', 'plugin', '--profile', $Profile, 'add', "$PKG@$SPEC")
 }
 Say "执行 $CLI plugin --profile $Profile add $PKG@$SPEC ..."
 $addOut = & $CLI @cliArgs 2>&1

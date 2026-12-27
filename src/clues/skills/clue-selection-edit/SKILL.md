@@ -1,7 +1,7 @@
 ---
 name: clue-selection-edit
 description: Apply an explicitly requested rewrite, expansion, shortening, humanization, continuation or custom edit to a selected clue passage. Use only when a sidebar selection action supplies either an original file path to edit in place, or a prepared draft body path, draft ID and local commit endpoint.
-compatibility: Native file reading/editing tools; Node.js 20 or later for the remote draft commit helper.
+compatibility: Native file reading/editing tools; Node.js ^24.22.3 || >=26.13.1 for the remote draft commit helper.
 ---
 
 # Edit a selected clue passage

@@ -1,5 +1,6 @@
 import type { Context } from '../shared/context-types.ts'
 import type { ClueSourceRegistration, CluesService } from './service.ts'
+import type { WorkspaceDirectoryRegistryLike } from './tools.ts'
 /**
  * Public entry of the clue surface (package subpath `dsh-better-sidebar/clues`).
  *
@@ -21,6 +22,7 @@ import { registerCluesApi } from './api.ts'
 import { createLocalFileSource } from './local-files.ts'
 import { createCluesService } from './service.ts'
 import { CluesStore } from './store.ts'
+import { resolveWorkspaceDirectory } from './tools.ts'
 
 export * from './api.ts'
 export * from './discussion.ts'
@@ -56,13 +58,11 @@ const CLUES_DATA_SUBDIR = 'clues'
 
 /**
  * The host workspace-registry surface this install needs, restated
- * structurally: only `get(id)?.path` is used, so a deployment with a
- * different registry shape degrades to "no workspace path" (references still
- * persist; only workspace-file reads then fail with a clear reason).
+ * structurally: DSH 0.4.0 resolves directories through
+ * `environments.mainDirectory(defaultEnvironmentId)`, with legacy `get(id)?.path`
+ * retained as a fallback. A deployment with a different shape degrades to "no
+ * workspace path" (references still persist; only workspace-file reads fail).
  */
-interface WorkspaceRegistryLike {
-  get: (id: string) => { readonly path?: unknown } | undefined
-}
 
 /** Options of {@link installClues} (tests inject temp roots and ids). */
 export interface InstallCluesOptions {
@@ -108,12 +108,8 @@ export function installClues(ctx: Context, options: InstallCluesOptions = {}): C
   // reason to refuse to install (references still persist by workspace id).
   const resolveWorkspacePath = (workspaceId: string): string | undefined => {
     try {
-      const registry = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
-      const workspace = registry?.get(workspaceId)
-      const path = workspace?.path
-      return typeof path === 'string' && path !== ''
-        ? path
-        : undefined
+      const registry = ctx.get('workspaceRegistry') as WorkspaceDirectoryRegistryLike | undefined
+      return resolveWorkspaceDirectory(registry, registry?.get?.(workspaceId))
     }
     catch {
       return undefined

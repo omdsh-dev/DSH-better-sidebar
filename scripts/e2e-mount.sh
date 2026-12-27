@@ -39,7 +39,7 @@ TARBALL="${TARBALL:-}"
 GREP_FILTER=""
 if [ "${1:-}" = "--grep" ]; then GREP_FILTER="${2:?--grep 需要参数}"; fi
 
-e2e_require_cmd node "DSH 运行需要 Node.js >= 20"
+e2e_require_cmd node "DSH 0.4 运行需要 Node.js ^24.22.3 || >=26.13.1"
 e2e_require_cmd pnpm "dsh plugin 转发给 pnpm"
 
 e2e_resolve_dsh_cmd

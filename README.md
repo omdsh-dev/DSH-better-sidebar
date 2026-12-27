@@ -9,7 +9,7 @@
     <a href="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/omdsh-dev/DSH-better-sidebar/actions/workflows/ci.yml/badge.svg" /></a>
     <a href="https://github.com/omdsh-dev/DSH-better-sidebar/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/omdsh-dev/DSH-better-sidebar" /></a>
     <a href="https://opensource.org/licenses/MIT"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg" /></a>
-    <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="Supported DSH versions: 0.3.0-rc.1+" src="https://img.shields.io/badge/DSH-0.3.0--rc.1%2B-4d6bfe" /></a>
+    <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="Supported DSH versions: 0.4.0-rc.1+" src="https://img.shields.io/badge/DSH-0.4.0--rc.1%2B-4d6bfe" /></a>
   </p>
 
   <p>
@@ -27,7 +27,7 @@
 </div>
 
 ```sh
-dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc.1+, then hard-refresh (Cmd/Ctrl+Shift+R)
+dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.4.0-rc.1+ (Node.js ^24.22.3 || >=26.13.1), then hard-refresh (Cmd/Ctrl+Shift+R)
 ```
 
 <div align="center">
@@ -104,7 +104,7 @@ dsh plugin --profile web add dsh-better-sidebar@latest   # requires DSH 0.3.0-rc
 ## 🚀 Installation
 
 **Option 1 · In-app UI (recommended)**
-- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@0.36.0`** (or `dsh-better-sidebar@latest`), and confirm.
+- Open **Left sidebar → `Plugins` → `Add plugin` (top-right)**, enter **`dsh-better-sidebar@latest`** (or the exact 0.4 release version once cut; 0.3 hosts must pin `0.36.0`), and confirm.
 
 **Option 2 · CLI**
 
@@ -116,7 +116,7 @@ Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with y
 
 > [!IMPORTANT]
 > **Match the plugin version to your DSH host line.**
-> - **v0.36.0 requires DSH `0.3.0-rc.1+`** (`engines.dsh: ">=0.3.0-rc.1 <0.4.0"`, Cordis `4.2.0`).
+> - **This branch (0.4 adaptation, unreleased) requires DSH `0.4.0-rc.1+`** (`engines.dsh: ">=0.4.0-rc.1 <0.5.0"`, Cordis `4.3.0`, Node `^24.22.3 || >=26.13.1`). `v0.36.0` keeps serving DSH `0.3.0-rc.1+`.
 > - Hosts on **DSH `0.2.3-alpha.4+`** must pin `dsh-better-sidebar@0.34.0-alpha.4`.
 > - Hosts on **DSH `0.2.2-rc.3+`** must pin `dsh-better-sidebar@0.33.0`.
 > - A `0.x` semver caret never spans a minor version, so one build serves one host line. Upgrade DSH or pin the exact version from the matrix below.
@@ -126,6 +126,7 @@ Then **hard-refresh the browser** (`Cmd/Ctrl + Shift + R`). Replace `web` with y
 
 | Your DSH version | Install command |
 | --- | --- |
+| **0.4.0-rc.1+** | 0.4 adaptation (this branch, unreleased; install the exact release version once cut) |
 | **0.3.0-rc.1+** | `dsh plugin --profile web add dsh-better-sidebar@0.36.0` |
 | **0.2.3-alpha.4+** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.4` |
 | **0.2.3-alpha.3** | `dsh plugin --profile web add dsh-better-sidebar@0.34.0-alpha.3` |
@@ -151,14 +152,14 @@ Always pin **exact versions** for older hosts (`latest` advances with each new s
 
 ```text
 Install the dsh-better-sidebar plugin (a dual-workbench sidebar for DSH):
-1. Confirm DSH is 0.3.0-rc.1 or newer, then run: dsh plugin --profile web add dsh-better-sidebar@0.36.0
+1. Confirm DSH is 0.4.0-rc.1 or newer (Node.js 24.22.3+ or 26.13.1+), then run: dsh plugin --profile web add dsh-better-sidebar@latest
 2. Remind me to hard-refresh the browser (Cmd/Ctrl+Shift+R) afterwards.
 If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-better-sidebar README first.
 ```
 
 **One-line script** — clone this repo and run:
-- macOS / Linux / Windows Git Bash: `bash scripts/install.sh 0.36.0`
-- Native Windows PowerShell: `./scripts/install.ps1 -Version 0.36.0`
+- macOS / Linux / Windows Git Bash: `bash scripts/install.sh latest`
+- Native Windows PowerShell: `./scripts/install.ps1 -Version latest`
 
 **Updating**: re-run the install command for your host line, then hard-refresh the browser.
 
@@ -177,7 +178,7 @@ If anything fails, check the FAQ table in https://github.com/omdsh-dev/DSH-bette
 | **Two sidebars** on the page | Double mounting. Remove legacy manual `- insert: ... better-sidebar ...` lines from `~/.dsh/profiles/web/cordis.patch.yml`. Aggregate packages mounting under a different id are auto-yielded. |
 | Settings values gone after upgrade | Since DSH 0.1.7, preferences live on the plugin's mount row (`better-sidebar`); legacy `settings.yaml` values migrate once on first start without overwriting newer values. |
 | Terminal unavailable | Terminals are provided by **DSH itself** (no PTY shipped in this plugin); "host provides no terminal capability" means no terminal controller is mounted in this deployment. |
-| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.3.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@0.36.0`. |
+| `dsh: command not found` | Install DSH first, or run `npx -y --package @deepseek-ai/dsh@0.4.0-rc.1 dsh plugin --profile web add dsh-better-sidebar@latest`. |
 
 </details>
 
@@ -349,7 +350,7 @@ make mount        # real-host mount smoke: build + pack → pnpm test:mount
 
 **Architecture**: single npm package split into domain-organized halves — `src/shared/`, `src/host/`, and `src/client/<domain>/`, with domain-mirrored `tests/`. Heavy chunks (`client-editor`, `client-mermaid`, `client-terminal`, `client-locale`) load on demand; repository rules live in [`AGENTS.md`](./AGENTS.md) and [`docs/development.md`](./docs/development.md).
 
-Windows / Linux / macOS supported; zero native dependencies — requires Node ≥ 20 + pnpm ≥ 10.
+Windows / Linux / macOS supported; zero native dependencies — requires Node `^24.22.3 || >=26.13.1` + pnpm ≥ 10.
 
 </details>
 

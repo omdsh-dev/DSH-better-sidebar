@@ -1,11 +1,12 @@
 # 宿主契约与现行约束
 
-> 当前基线：**DSH 0.3.0-rc.1**（`engines.dsh: >=0.3.0-rc.1 <0.4.0`，见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。
+> 当前基线：**DSH 0.4.0-rc.1**（`engines.dsh: >=0.4.0-rc.1 <0.5.0`，Node `^24.22.3 || >=26.13.1`，见 [dsh-version-adaptation.md](dsh-version-adaptation.md)）。
 > **B 节编号保持不变**：代码、测试与文档里写的「AGENTS.md §3.4 第 N 条」或「§3.10」仍对应本文 B 节第 N 条（已退役条目保留编号并注明退役）。
 
 ## A. 现行平台约束
 
-- **HTTP/WS 准入**：均由宿主 Connection 的 `admit(req)` 裁决 Host/Origin 与浏览器认证，读返回对象上的 `rejection` 字段。`admit` 委托给嵌套服务 `connection.authentication`，须在 `ctx.inject(['connection.authentication'])` 子 fiber 内执行；服务缺席即抛错，不自建信任表。
+- **HTTP/WS 准入**：均由宿主 Connection 的 `admit(req)` 裁决 Host/Origin 与浏览器认证，读返回对象上的 `rejection` 字段。`admit` 委托给嵌套服务 `connection:authentication`（DSH 0.4 起关联服务键名用 `:`，旧 `.` 形态仅作过渡规范化），须在 `ctx.inject(['connection:authentication'])` 子 fiber 内执行；服务缺席即抛错，不自建信任表。
+- **Node 基线**：与 `@deepseek-ai/dsh@0.4.0-rc.1` 对齐，插件 `engines.node` 为 `^24.22.3 || >=26.13.1`；CI / release 的 setup-node 钉 `24.22.3`。
 - **只读文件预览的让出边界**：插件把 `xlsx xls csv tsv fods pdf png jpg jpeg gif webp svg bmp ico doc docx ppt pptx` 让给宿主 `ui-sidebar-documentpreview`（`src/client/native/index.ts` 的 `editor.canOpen` 认领前拒绝，返回 `false` 交回内置 `text` 的 `fallback` 档）；自己保留 `md/markdown/mdx`、`html/htm`（沙箱预览 + 开关）与 `code` catch-all（可编辑 CodeMirror + 保存）。**拒绝清单不得宽于宿主渲染器**，由 `tests/native/native-surface.spec.ts` 双向钉住。未知二进制（`.zip`/`.wasm`）仍由 `code` 认领并在 `editor-host.tsx` 走 `load.status === 'binary'` 下载面板。
 - **宿主 `browser` kind 在 web profile 不挂载**，e2e 显式断言它缺席。
 - **外链接管只认领声明了 `urlTarget` 的链接**，其余放行给宿主；目标类型不可用时回退 `window.open(url, '_blank', 'noopener,noreferrer')`。
@@ -24,12 +25,12 @@
 1. **一次性 token 鉴权**：就绪行 `dsh web: http://127.0.0.1:<port>/?token=<43字符>`（导航换签名 cookie，干净 URL 401）。`e2e-mount.sh` 的 URL grep 必须延伸到空白（`[^ ]*`）；e2e 统一走 `tests/e2e/host.ts`（`parseLaunchUrl` 与 `gotoPage()`，先换 cookie 再带 query 导航）。插件 `/sidebar/*` 路由同源 fetch 不受影响。
 2. **Remote gateway 斜杠 RPC（唯一方言）**：`POST /api/workspace/create`，payload 为 `{args: {...}}`，args 按控制器 TS 参数名包装（`workspace/create`、`session/create` → `{args:{request:{...}}}`；`session/list` 必须带 `_request`）。由 `tests/e2e/host-protocol.ts` 的 `rpcAttempt` 封装。
 3. **`MarkdownText` labels 嵌套契约**：必填 `labels: { code: { copyLabel, copiedLabel, toolbarLabels: { codeLabel, wrapLabel, unwrapLabel } }, footnotes }`（漏传回退硬编码中文）。所有渲染点统一走 `src/client/editor/markdown-labels.tsx` 的 `markdownTextProps()`。新 code card 对无高亮语言（含 mermaid）不把 info string 放进 DOM，`src/client/editor/mermaid-markdown.tsx` 按围栏正文匹配。
-4. **侧边对话（sidechat）**：*自建转录路线（`sidechat-core` / `sidechat.events`）已于 0.2.3-alpha.4（v0.34.0-alpha.4）退役*。现行实现完全走官方远程侧边对话插件 `remote.sidechat.fork` 与公开 slots，打开 `dsh-resource://sidechat/session/<child>`；兼容性必须同时确认 `sidechat` tab 类型与 `remote.sidechat.fork`（旧版 0.2.x 只有 tab 类型），缺少 Remote 或已装版本与宿主 release version 不符时展示重装引导（`removeBundle` → 按宿主精确版本 `installBundle(expected)`），未安装官方插件时展示安装页。
+4. **侧边对话（sidechat）**：*自建转录路线（`sidechat-core` / `sidechat.events`）已于 0.2.3-alpha.4（v0.34.0-alpha.4）退役*。现行实现完全走官方远程侧边对话插件 `remote.sidechat.fork`（按服务全名 `ctx.get('remote:sidechat')` 读取，DSH 0.4 起的关联服务键名）与公开 slots，打开 `dsh-resource://sidechat/session/<child>`；安装 / 启用走插件管理服务 `ctx.get('remote:pluginManager')`；兼容性必须同时确认 `sidechat` tab 类型与 `remote.sidechat.fork`（旧版 0.2.x 只有 tab 类型），缺少 Remote 或已装版本与宿主 release version 不符时展示重装引导（`removeBundle` → 按宿主精确版本 `installBundle(expected)`），未安装官方插件时展示安装页。
 5. **`dsh-subagent` 的 `SUBAGENT_DESCRIPTOR_VERSION` 仍是 3**：测试断言跟随常量，不硬编码字面量。
 6. **`@deepseek-ai/dsh-client-runtime` 已消亡**：继任 seed 为 `dsh-client-store`，仓库中不得残留活引用。
 7. **e2e scratch profile 的 `minimumReleaseAgeExclude` 含 `'@deepseek-ai/*'`**（`scripts/e2e-common.sh` 的 `e2e_write_profile` 与仓库根 `pnpm-workspace.yaml` 同步），避免 pnpm 11 拒绝发布 <24h 的新 alpha 包。
 8. **传递 peer 提升与用户 profile 优先级**：
-   - 开发树：`devDependencies` 须覆盖 dev 树实际触达的全部 `@deepseek-ai/dsh-*` 传递 peer，以及 Cordis `4.2.0-alpha.3`、`cordis-plugin-group` `~1.2.0-alpha.3`、`cordis-plugin-include` `1.2.0-alpha.3`；一律以 `pnpm peers check` 输出为准。
+   - 开发树：`devDependencies` 须覆盖 dev 树实际触达的全部 `@deepseek-ai/dsh-*` 传递 peer，以及 Cordis `4.3.0`、`cordis-plugin-group` `~1.3.0`、`cordis-plugin-include` `1.3.0`；一律以 `pnpm peers check` 输出为准。
    - 用户 profile 侧：`dsh-app-boot` 先取 profile 内 `node_modules` 副本；用户 profile 混版会导致启动致命错误。安装脚本自动运行 `scripts/check-profile-host-tree.mjs` 校验。
 9. **右侧栏是 DSH 原生栏，插件只提供 tab 类型**（旧注释称 `§3.10`）：
    - 聊天里文件打开统一走 `ctx.sidebarRight.openResource(fileAddressFor(sessionId, cwd, path))`；每个 `TabDescriptor` 注册为原生 tab 类型 + `sidebar.right.pane.tab` keyed 槽；`editor` 认领 `dsh-resource://file/**`（按 A 节让出清单）并接管 `files` kind。
@@ -40,7 +41,7 @@
    - **开始页接管（`guideTakeover`）**：通过 `sidebar.right.tab.guide` chain 条目替换宿主 `GuideBody`，保留 `data-sidebar-right-guide` / `data-sidebar-right-guide-entry` / `data-dsh-guide-grid` 选择器。
 10. **自建 sidechat 种子与 inbox 补偿**：*随 0.2.3-alpha.4 自建 sidechat 退役而不再适用于生产路径*（官方 `remote.sidechat.fork` 接管）。如未来再构造自定义种子会话，仍须遵守 `meta.isSeeded: true` + `inheritedEventCount` 与 `inbox.clear()` 约束。
 11. **官方 profile 渠道与展示元数据**：DSH 读的是 `package.json` 的 `dsh.bundle.patch` + `dsh.client` + `exports["./client"]` + `engines.dsh`（第三方社区 registry 渠道 `dsh.plugin.json` 已移除）。展示元数据要求：`package.json#icon` 为包内相对路径且在 `files` 中；`locale/en.json` 为发现基线；`exports` 暴露 `./locale/*.json` 与 `./package.json`（`tests/contracts/plugin-meta.spec.ts` 守护）。
-12. **宿主版本兼容性是启动期硬约束**：宿主优先读 `package.json#engines.dsh`（当前 `>=0.3.0-rc.1 <0.4.0`），存在时由其独立裁决，14 条 DSH peer（`^0.3.0-rc.1`）不再参与放宽或收窄。`pnpm peers check` 只检 dev 树，不能替代 `test:mount` 启动预检。
+12. **宿主版本兼容性是启动期硬约束**：宿主优先读 `package.json#engines.dsh`（当前 `>=0.4.0-rc.1 <0.5.0`），存在时由其独立裁决，14 条 DSH peer（`^0.4.0-rc.1`）不再参与放宽或收窄；Node 侧对应 `engines.node: ^24.22.3 || >=26.13.1`。`pnpm peers check` 只检 dev 树，不能替代 `test:mount` 启动预检。
 13. **会话地址基准（#947 / #950 / #952）**：`dsh-resource://file/session/<sid>/<path>` 的相对路径基准是**会话 header cwd**，构造端与消费端统一经 `src/client/shell/address-base.ts` 的 `addressBaseOf(ctx, sessionId)` 解析为绝对路径；只有用户/插件意图的相对路径（文件树、路径输入、文档内链接）走活动 worktree 根（`useSessionRoot`）。工作区内 linked worktree 仅在 `--git-common-dir` 相等时采纳（`tests/files/worktree-address.spec.ts` / `tests/files/active-worktree.spec.ts` 守护）。
 
 ## C. 未保存草稿与宿主关闭路径
