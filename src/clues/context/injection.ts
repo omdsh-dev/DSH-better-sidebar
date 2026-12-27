@@ -52,6 +52,7 @@ import {
 
 } from '../../shared/prefs-shared.ts'
 import { CLUE_AGENT_READ_ROUTE_PATH, isLoopbackAddress } from '../tools.ts'
+import { workspaceIdForSession } from '../workspace-membership.ts'
 import { clueTokenOrUndefined, escapeClueTitle, parseClueTokens } from './tokens.ts'
 
 /**
@@ -149,7 +150,6 @@ interface SessionEventLike {
 interface SessionLike {
   readonly id?: unknown
   readonly header?: {
-    readonly cwd?: unknown
     readonly isSeeded?: unknown
     /** Host session creation time in epoch milliseconds (or an ISO string on fakes). */
     readonly createdAt?: unknown
@@ -162,11 +162,6 @@ interface SessionLike {
 type PreStepDecision
   = | { readonly kind: 'reject' }
     | { readonly kind: 'enter', readonly messages: readonly unknown[] }
-
-/** The host workspace registry slice this module needs. */
-interface WorkspaceRegistryLike {
-  resolveByPath: (path: string) => Promise<{ readonly id?: unknown } | undefined>
-}
 
 /** Default rendered bounds. */
 const DEFAULT_MAX_BINDINGS = 50
@@ -680,40 +675,6 @@ export function installClueInjection(
     injectionCtx.logger?.warn?.(message)
   }
 
-  const registryOf = (): WorkspaceRegistryLike | undefined => {
-    const value = injectionCtx.get?.('workspaceRegistry')
-    if (value === null || typeof value !== 'object')
-      return undefined
-    const resolveByPath = (value as { resolveByPath?: unknown }).resolveByPath
-    if (typeof resolveByPath !== 'function')
-      return undefined
-    return value as WorkspaceRegistryLike
-  }
-
-  /** Resolve the session's workspace from its INITIAL cwd through the host registry. */
-  const workspaceOf = async (session: SessionLike): Promise<string | undefined> => {
-    const cwd = session.header?.cwd
-    if (typeof cwd !== 'string' || cwd === '')
-      return undefined
-    const registry = registryOf()
-    if (registry === undefined) {
-      warnOnce('no-registry', 'dsh-better-sidebar: workspaceRegistry is unavailable; clue bindings are not injected')
-      return undefined
-    }
-    try {
-      const workspace = await registry.resolveByPath(cwd)
-      const id = workspace?.id
-      return typeof id === 'string' && id !== ''
-        ? id
-        : undefined
-    }
-    catch {
-      // A missing directory / registry failure is a degraded read, never a
-      // reason to break the turn.
-      return undefined
-    }
-  }
-
   const entriesOf = async (workspaceId: string, sessionCreatedAt: number | undefined): Promise<ClueContextEntry[]> => {
     const prefs = readPrefs()
     const [bindings, library, packs] = await Promise.all([
@@ -923,17 +884,18 @@ export function installClueInjection(
       !acknowledged.has(reference.messageId)
       && !guardActive(`${sessionId}\u0000ref\u0000${reference.messageId}`))
 
+    if (!firstOwn && pending.length === 0)
+      return next()
+    const workspaceId = workspaceIdForSession(injectionCtx, sessionId, () => {
+      warnOnce('no-registry', 'dsh-better-sidebar: workspaceRegistry is unavailable; clue bindings are not injected')
+    })
+    if (disposed || aborted() || workspaceId === undefined)
+      return next()
+    const origin = readerOriginOf()
+
     // The binding catalogue is a first-step/new-session message; a claimed user
     // message with explicit tokens can arrive on any step of a later turn.
     if (!firstOwn) {
-      // Later turns: only an explicit user reference gets the small hint. The
-      // binding catalogue remains a first-turn/new-session message (S5 §5).
-      if (pending.length === 0)
-        return next()
-      const workspaceId = await workspaceOf(session)
-      if (disposed || aborted() || workspaceId === undefined)
-        return next()
-      const origin = readerOriginOf()
       const tokens = pending.flatMap(reference => reference.tokens)
       const text = renderClueReadHint(tokens, {
         ...(origin === undefined
@@ -957,15 +919,6 @@ export function installClueInjection(
         next,
       )
     }
-
-    const workspaceId = await workspaceOf(session)
-    // The disposer may have run while the registry resolved; never inject a
-    // decision that outlives the listener registration.
-    if (disposed || aborted())
-      return next()
-    if (workspaceId === undefined)
-      return next()
-    const origin = readerOriginOf()
 
     let entries: ClueContextEntry[]
     try {

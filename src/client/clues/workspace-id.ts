@@ -7,9 +7,7 @@ import type { Context } from '../../shared/context-types.ts'
  * source: on DSH 0.2.1 its `WorkspaceView` carries `workspaceId` beside the
  * path it exposes here. Older/trimmed shells expose only path + session
  * membership, so the host answers the same question through the read-only
- * `clues.workspaceForSession` method (registered by `src/clues/install-stack.ts`
- * and resolved with the host's own `workspaceRegistry.resolveByPath`, never a
- * client-side cwd guess).
+ * `clues.workspaceForSession` method (registered by `src/clues/install-stack.ts`).
  *
  * A missing workspace is a first-class answer: the caller renders an explicit
  * empty state and refuses to persist anything under a guessed id.

@@ -527,6 +527,18 @@ describe('/sidebar/api clue dispatcher fallback', () => {
     const effects: Array<() => void | (() => void)> = []
     const routes: SidebarWebRoute[] = []
     const registry = {
+      list: () => [
+        {
+          id: 'ws-1',
+          path: workspace,
+          sessionIds: ['first'],
+        },
+        {
+          id: 'ws-2',
+          path: workspace,
+          sessionIds: ['second'],
+        },
+      ],
       get: (id: string) => (id === 'ws-1'
         ? { path: workspace }
         : undefined),
@@ -578,6 +590,10 @@ describe('/sidebar/api clue dispatcher fallback', () => {
       const route = routes.find(candidate => candidate.path === '/sidebar/api')
       expect(route).toBeDefined()
       expect(provided.get('betterSidebarClues')).toBeDefined()
+      const owner = await post(route!, 'clues.workspaceForSession', { sessionId: 'second' })
+      expect(owner.body.value).toEqual({ workspaceId: 'ws-2' })
+      const unowned = await post(route!, 'clues.workspaceForSession', { sessionId: 'other' })
+      expect(unowned.body.value).toEqual({ workspaceId: null })
       const sources = await post(route!, 'clues.sources', {})
       expect(sources.status).toBe(200)
       expect((sources.body.value as { sources: Array<{ sourceId: string }> }).sources[0]?.sourceId).toBe('builtin.files')
