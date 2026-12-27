@@ -1,0 +1,65 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family-base, var(--dsw-font-family));
+  font-size: 13px;
+  line-height: 20px;
+}
+.shell[data-visible='false'] {
+  pointer-events: none;
+}
+.shellBody {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.feature {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  color: var(--dsw-alias-label-secondary);
+  text-align: center;
+}
+.tabBadge {
+  flex: none;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+}
+.boundaryError {
+  padding: 12px;
+  color: var(--dsw-alias-state-error-primary);
+}
+.settings {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0 16px;
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family-base, var(--dsw-font-family));
+}
