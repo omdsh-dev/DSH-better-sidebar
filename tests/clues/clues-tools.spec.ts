@@ -187,7 +187,9 @@ describe('workspace scope validation', () => {
         : id === 'ws-missing-env'
           ? { id: 'ws-missing-env', defaultEnvironmentId: 'env-missing' }
           : undefined),
-      list: () => [{ id: 'ws-env', defaultEnvironmentId: 'env-1' }],
+      list: () => [
+        { id: 'ws-env', defaultEnvironmentId: 'env-1' },
+      ],
       environments: {
         mainDirectory: (envId) => {
           if (envId === 'env-1')
@@ -197,7 +199,9 @@ describe('workspace scope validation', () => {
       },
     }
     expect(requestedWorkspaceScope(envRegistry, 'ws-env')).toEqual({ id: 'ws-env', path: '/tmp/ws-env' })
-    expect(boundedWorkspaceScopes(envRegistry)).toEqual([{ id: 'ws-env', path: '/tmp/ws-env' }])
+    expect(boundedWorkspaceScopes(envRegistry)).toEqual([
+      { id: 'ws-env', path: '/tmp/ws-env' },
+    ])
     expect(requestedWorkspaceScope(envRegistry, 'ws-missing-env')).toEqual({ id: 'ws-missing-env' })
   })
 
