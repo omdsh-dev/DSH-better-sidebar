@@ -282,7 +282,7 @@ function mount(setup: {
     inject: (deps: readonly string[], cb: (sctx: unknown) => void) => {
       if (deps.includes('settings'))
         cb({ settings })
-      if (deps.includes('connection.authentication')) {
+      if (deps.includes('connection:authentication')) {
         cb({
           connection: {
             admit: () => ({ peer: null }),

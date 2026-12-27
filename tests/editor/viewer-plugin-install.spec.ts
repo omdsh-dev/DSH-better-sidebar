@@ -14,7 +14,7 @@ const entry3d = builtinViewerPlugins.find(entry => entry.id === PLUGIN_ID)!
 
 function ctxWith(manager: unknown): Context {
   return {
-    get: (key: string) => key === 'remote.pluginManager'
+    get: (key: string) => key === 'remote:pluginManager'
       ? manager
       : undefined,
   } as unknown as Context

@@ -1266,7 +1266,7 @@ describe('unsupported file viewer recommendations', () => {
       }),
     }
     ;(ctx as unknown as { get: (name: string) => unknown }).get = (name: string) =>
-      name === 'remote.pluginManager'
+      name === 'remote:pluginManager'
         ? manager
         : read.call(ctx, name)
   }

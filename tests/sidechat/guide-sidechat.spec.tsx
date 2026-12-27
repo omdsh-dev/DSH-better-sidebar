@@ -66,7 +66,7 @@ function guideContext(options: {
       }
   const ctx = {
     get(key: string) {
-      if (key === 'remote.sidechat')
+      if (key === 'remote:sidechat')
         return remote
       if (key === 'sidebarRightTabs') {
         return {

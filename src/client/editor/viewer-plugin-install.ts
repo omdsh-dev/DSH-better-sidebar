@@ -67,8 +67,11 @@ export type ViewerPluginInstallResult
 /** Read the plugin-manager Remote namespace, or undefined when absent. */
 function pluginManagerOf(ctx: Context): PluginManagerRemote | undefined {
   try {
+    // The namespace is its own Cordis service (`remote:pluginManager` on
+    // DSH 0.4 — the associated service key uses `:` since 0.4); `get` reaches
+    // it without the nested-property inject gate.
     const read = ctx.get as unknown as (key: string) => unknown
-    const manager = read.call(ctx, 'remote.pluginManager')
+    const manager = read.call(ctx, 'remote:pluginManager')
     return manager as PluginManagerRemote | undefined
     /* v8 ignore next 3 -- a registry that throws on `get` has no plugin manager */
   }

@@ -79,7 +79,7 @@ function fakeManager(options: ManagerOptions = {}) {
 
 function ctxWith(manager: unknown): Context {
   return {
-    get: (key: string) => key === 'remote.pluginManager'
+    get: (key: string) => key === 'remote:pluginManager'
       ? manager
       : undefined,
   } as unknown as Context

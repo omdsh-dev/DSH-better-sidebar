@@ -501,7 +501,7 @@ describe('fileTree open-in-app rows in the menu hierarchy', () => {
     // Remote, so the wiring (probe → fileApps → open/reveal) cannot drift.
     const calls = { canOpen: 0, applications: [] as string[], open: [] as { path: string, application?: string }[] }
     const openInApp = createOpenInApp({
-      get: name => name !== 'remote.desktopFiles'
+      get: name => name !== 'remote:desktopFiles'
         ? undefined
         : {
             canOpen: async () => { calls.canOpen += 1; return { ok: true, value: true } },

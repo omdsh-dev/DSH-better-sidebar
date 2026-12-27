@@ -158,7 +158,7 @@ export interface SidebarSessionStore {
 export interface SidebarConnectionService {
   /**
    * Host admission (DSH 0.2.3+): verifies Host/Origin and browser credentials
-   *  through the injected `connection.authentication` verifier and returns an
+   *  through the injected `connection:authentication` verifier and returns an
    *  object carrying `rejection` when the request is refused.
    */
   admit: (request: { headers: Record<string, string | string[] | undefined> }) => unknown
