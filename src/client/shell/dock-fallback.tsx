@@ -248,7 +248,10 @@ function mutationTouchesDock(records: MutationRecord[]): boolean {
       if (target.querySelector(DOCK_WATCH_SELECTOR) !== null)
         return true
     }
-    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+    for (const node of [
+      ...record.addedNodes,
+      ...record.removedNodes,
+    ]) {
       if (!(node instanceof Element))
         continue
       if (node.closest('[data-dsh-dock-fallback]') !== null)

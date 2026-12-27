@@ -66,7 +66,9 @@ function runIntervals(ms?: number): void {
 }
 
 function liveDelays(): number[] {
-  return [...intervals.values()].map(entry => entry.ms)
+  return [
+    ...intervals.values(),
+  ].map(entry => entry.ms)
 }
 
 /** 一个真实消费者：把 hook 的答案渲染到 DOM 上。 */

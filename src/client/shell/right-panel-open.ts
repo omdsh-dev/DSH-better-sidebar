@@ -113,7 +113,10 @@ function mutationTouchesPanel(records: MutationRecord[]): boolean {
       if (target.querySelector(PANEL_SELECTOR) !== null)
         return true
     }
-    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+    for (const node of [
+      ...record.addedNodes,
+      ...record.removedNodes,
+    ]) {
       if (!(node instanceof Element))
         continue
       if (node.matches(PANEL_SELECTOR) || node.querySelector(PANEL_SELECTOR) !== null)
