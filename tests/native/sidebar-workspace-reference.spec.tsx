@@ -67,13 +67,15 @@ function mount(cwd: string, options: { root?: string, phase?: 'pending' | 'ready
             : [
                 {
                   path: options.root,
-                  sessionIds: ['s1'],
+                  sessionIds: ['s1', 's2'],
                 },
               ]),
         ],
       }),
     },
   }
+  let selected: string | undefined
+  const scope = vi.fn((_sessionId: string) => ({ emit }))
   const ctx = {
     locale: {
       subscribe: () => () => {},
@@ -84,10 +86,17 @@ function mount(cwd: string, options: { root?: string, phase?: 'pending' | 'ready
         subscribe: () => () => {},
         getSnapshot: () => sessions,
       },
-      scope: () => ({ emit }),
+      scope,
     },
     get: (name: string) => ({
       betterSidebar: service,
+      uiSession: {
+        adapter: {
+          current: {
+            getSnapshot: () => ({ key: selected }),
+          },
+        },
+      },
       conversation: {
         input: {
           for: () => input,
@@ -99,11 +108,13 @@ function mount(cwd: string, options: { root?: string, phase?: 'pending' | 'ready
     })[name],
   }
   let reference: ((path: string, isDir: boolean) => void) | undefined
+  let addPath: ((path: string, isDir: boolean) => void) | undefined
   service.registerTab({
     id: 'reference-test',
     title: 'Reference',
     component: (props) => {
       reference = props.onReferenceFile
+      addPath = props.onAddToConversation
       return null
     },
   })
@@ -114,6 +125,9 @@ function mount(cwd: string, options: { root?: string, phase?: 'pending' | 'ready
   act(() => { root.render(createElement(Sidebar, { ctx: ctx as never, store })) })
   expect(reference).toBeTypeOf('function')
   return {
+    select: (id: string) => { selected = id },
+    scope,
+    addPath: (path: string) => { act(() => { addPath!(path, false) }) },
     insert: (path: string, isDir: boolean) => { act(() => { reference!(path, isDir) }) },
     draft: () => draft,
     emit,
@@ -126,10 +140,25 @@ function mount(cwd: string, options: { root?: string, phase?: 'pending' | 'ready
 }
 
 describe('sidebar workspace references', () => {
+  it('targets the main conversation at click time while the file tree stays on s1', () => {
+    const view = mount('/work', { root: '/work', chip: true })
+    try {
+      view.select('s2')
+      view.insert('/work/notes.md', false)
+      view.addPath('/work/a.ts')
+      expect(view.insertReference).toHaveBeenCalledOnce()
+      expect(view.draft()).toContain('/work/a.ts')
+      expect(view.scope).toHaveBeenCalledWith('s2')
+      expect(view.scope).not.toHaveBeenCalledWith('s1')
+    }
+    finally { view.unmount() }
+  })
+
   it.each(['/work', '/work/src'])('uses workspace membership with session cwd %s', (cwd) => {
     const view = mount(cwd, { root: '/work' })
     try {
       view.insert('/work/my dir', true)
+      expect(view.scope).toHaveBeenCalledWith('s1')
       expect(view.draft()).toBe('before @"my dir/" ')
       expect(view.insertReference).not.toHaveBeenCalled()
       expect(view.setDraft).toHaveBeenCalledTimes(1)

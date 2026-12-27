@@ -1,6 +1,6 @@
 /**
  * The explorer's context-menu "add to conversation": append one row's
- * absolute path to the conversation draft of the session that owns the tree.
+ * absolute path to the current conversation draft.
  *
  * Plain text, never a reference chip. DSH's `@` grammar is workspace-root
  * relative (#479), so an absolute path cannot mint a chip the host would
@@ -15,15 +15,15 @@
  * conversation service or session scope degrades to a logged no-op.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { appendToDraft } from './conversation-draft.ts'
+import { appendToDraft, explorerDraftSessionId } from './conversation-draft.ts'
 
 /**
  * Append one absolute path to a session's composer draft.
  * @param ctx - the client context.
- * @param sessionId - the session whose draft receives the path.
+ * @param sessionId - the tree's session, used when there is no main selection.
  * @param path - the row's absolute path (file or directory).
  * @returns whether the host accepted the insert.
  */
 export function appendPathToConversation(ctx: Context, sessionId: string, path: string): boolean {
-  return appendToDraft(ctx, sessionId, path)
+  return appendToDraft(ctx, explorerDraftSessionId(ctx, sessionId), path)
 }
