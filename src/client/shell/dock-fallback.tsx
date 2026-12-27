@@ -5,13 +5,15 @@ import type { SidebarStore } from './state.ts'
  *
  * blank 会话里宿主不渲染会话头，本插件挂在 `header.utilities` 的入口随之不可达；
  * 这里把同一个开关以 `position: fixed` 放到宿主「Open right sidebar」按钮的**左侧紧邻**
- * （按该按钮的 rect 对齐，随窗口 resize 与 500ms 周期重对齐）。宿主右侧面板展开时
+ * （按该按钮的 rect 对齐，随窗口 resize 与 DOM 变化重对齐）。宿主右侧面板展开时
  * 那个座位搬进面板内部，入口改锚**面板左缘**——blank 会话里它是唯一一个入口，
  * 展开态藏掉就等于「先开右栏就再也打不开底部工作台」（#989，与 #1053 同一口径）。
  *
- * **重对齐的周期表只在入口真的渲染时存在**（v0.25 的稳态开销治理）：正常会话里本组件
- * 返回 `null`，而 `measure()` 的让位走查要做命中测试——表挂在早退之前时，一个看不见的
- * 入口会一直烧着这些测量。窗口 resize 监听则是常驻的（见下面的两个 effect）。
+ * **重对齐只在入口真的渲染时发生**（v0.25 的稳态开销治理 + #1297）：正常会话里本组件
+ * 返回 `null`，而 `measure()` 的让位走查要做命中测试——观察挂在早退之前时，一个看不见的
+ * 入口会一直烧着这些测量。空闲时不再每 500ms 强制布局：位置跟着 resize 与相关 DOM
+ * 变化走，漏掉的 CSS 漂移才靠一条低频兜底表补测。窗口 resize 监听则是常驻的（见下面
+ * 的 effect）：入口没渲染时仍要知道会话头那套入口还在不在。
  *
  * **相位不足以判定互斥**：相位是每 1s 轮询来的，而会话头的入口由宿主在它认为合适的
  * 时机渲染，两者之间必然有窗口；相位读取失败时还会按「非 blank」降级，一个从未成功
@@ -34,8 +36,10 @@ const GAP = 8
 /** 让位时的搜索步长（像素）：够细以免跨过窄芯片，够粗以免几百次命中测试。 */
 const STEP_PX = 4
 
-/** 周期重对齐间隔：与宿主角落控件出现的时机无关，500ms 足够跟上版面漂移。 */
-const REALIGN_MS = 500
+/** 漏掉 DOM 事件时的兜底重对齐间隔。空闲页不再按 500ms 做命中测试。 */
+const REALIGN_MS = 2500
+
+const DOCK_WATCH_SELECTOR = '[data-sidebar-right-expand], [data-sidebar-right-toggle], [data-sidebar-right-panel], [data-dsh-bottom-toggle], [data-animating]'
 
 /** 让位走查的步数上限：100 步 × 4px = 400px。 */
 const MAX_RETREAT_STEPS = 100
@@ -232,14 +236,102 @@ function measure(expanded: boolean): { top: number, left: number } {
   }
 }
 
+/** 这次 DOM 变化是否可能改了备用入口的锚点、让位对象或会话头入口。 */
+function mutationTouchesDock(records: MutationRecord[]): boolean {
+  for (const record of records) {
+    const target = record.target
+    if (target instanceof Element) {
+      if (target.closest('[data-dsh-dock-fallback]') !== null)
+        continue
+      if (target.closest(DOCK_WATCH_SELECTOR) !== null)
+        return true
+      if (target.querySelector(DOCK_WATCH_SELECTOR) !== null)
+        return true
+    }
+    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+      if (!(node instanceof Element))
+        continue
+      if (node.closest('[data-dsh-dock-fallback]') !== null)
+        continue
+      if (node.matches(DOCK_WATCH_SELECTOR) || node.querySelector(DOCK_WATCH_SELECTOR) !== null)
+        return true
+    }
+  }
+  return false
+}
+
+/**
+ * 备用入口真正画出来之后才订阅右栏展开态并测量。正常会话里外层返回 null，
+ * 这里整棵不挂，因此不会起右栏观察，也不会做让位走查。
+ */
+function DockFallbackEntry({
+  store,
+  onHeaderEntry,
+}: {
+  store: SidebarStore
+  onHeaderEntry: (present: boolean) => void
+}): ReactNode {
+  const rightOpen = useRightPanelOpen()
+  const [pos, setPos] = useState(() => measure(rightOpen))
+  const onRealign = useCallback((): void => {
+    if (document.hidden)
+      return
+    const next = measure(rightOpen)
+    setPos(prev => (prev.top === next.top && prev.left === next.left
+      ? prev
+      : next))
+    onHeaderEntry(headerEntryPresent())
+  }, [onHeaderEntry, rightOpen])
+  useEffect(() => {
+    window.addEventListener('resize', onRealign)
+    return () => { window.removeEventListener('resize', onRealign) }
+  }, [onRealign])
+  useEffect(() => {
+    onRealign()
+    const timer = setInterval(onRealign, REALIGN_MS)
+    const observer = typeof MutationObserver === 'undefined'
+      ? undefined
+      : new MutationObserver((records) => {
+          if (document.hidden)
+            return
+          if (!mutationTouchesDock(records))
+            return
+          onRealign()
+        })
+    observer?.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+    })
+    const onVisibilityChange = (): void => {
+      if (!document.hidden)
+        onRealign()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      clearInterval(timer)
+      observer?.disconnect()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [onRealign])
+  return createPortal(
+    <span
+      className={css.dockFallback}
+      data-dsh-dock-fallback
+      style={{ top: pos.top, left: pos.left }}
+    >
+      <BottomDockToggle store={store} />
+    </span>,
+    document.body,
+  )
+}
+
 export function DockFallback({ store }: { store: SidebarStore }): ReactNode {
   const snapshot = useSyncExternalStore(
     useCallback((callback: () => void) => store.subscribe(callback), [store]),
     useCallback(() => store.getSnapshot(), [store]),
   )
   const phase = useSessionPhase(snapshot.sessionId)
-  const rightOpen = useRightPanelOpen()
-  const [pos, setPos] = useState(() => measure(rightOpen))
   const [headerEntry, setHeaderEntry] = useState(headerEntryPresent)
   // 渲染条件（顺序即下面早退的顺序）：相位已读到 blank、会话头那套入口不在场。
   // 右侧面板展开**不再**是渲染条件 —— 它只决定锚点（面板左缘，见 panelEdge）。
@@ -252,44 +344,17 @@ export function DockFallback({ store }: { store: SidebarStore }): ReactNode {
     // 让位走查最多 100 步、每步采 5 个点做命中测试，正常会话里一个看不见的入口不该在
     // 每次 resize 上烧这些测量（长会话里聊天记录是几万个元素，命中测试每次都要
     // 栈上每个元素各算一次 rect）。会话头入口的去留仍要跟着 resize 更新——见下面
-    // 常驻监听的注释；入口重新可见时坐标由 `rendered` 那条 effect 现场补测。
-    if (!rendered) {
+    // 常驻监听的注释；入口重新可见时由子组件挂载时现场补测。
+    if (!rendered)
       setHeaderEntry(headerEntryPresent())
-      return
-    }
-    // 坐标没变就不换 state 对象：周期重测在版面静止时不该引起重渲染。
-    const next = measure(rightOpen)
-    setPos(prev => (prev.top === next.top && prev.left === next.left
-      ? prev
-      : next))
-    setHeaderEntry(headerEntryPresent())
-  }, [rendered, rightOpen])
+  }, [rendered])
   // 窗口 resize 常驻（不随渲染门控）：入口没渲染时，「会话头那套入口是否还在场」仍要
   // 跟着尺寸变化更新——否则它被宿主搬走后本入口会一直让位下去。坐标不在这里算：
-  // 入口重新可见时由下面 `rendered` 那条 effect 现场补测（见 onResize 的早退）。
+  // 入口重新可见时由子组件挂载时现场补测。
   useEffect(() => {
     window.addEventListener('resize', onResize)
     return () => { window.removeEventListener('resize', onResize) }
   }, [onResize])
-  // 500ms 周期重对齐只在入口**真的渲染**时建表：正常会话里本组件返回 null，那条表
-  // （连同 measure() 里最多 100 步的命中测试走查）绝不能还在跑。
-  useEffect(() => {
-    if (!rendered)
-      return
-    // 进入可见的那一刻先补一次：让位/展开态的切换不一定伴随 resize 事件。
-    onResize()
-    const timer = setInterval(onResize, REALIGN_MS)
-    // 回到前台立刻补测一次（onResize 自身在隐藏期间是空转的）。
-    const onVisibilityChange = (): void => {
-      if (!document.hidden)
-        onResize()
-    }
-    document.addEventListener('visibilitychange', onVisibilityChange)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-    }
-  }, [rendered, onResize])
   // 相位判定在组件内部完成：非 blank（或尚未读到）时整个不渲染 ——
   // 会话头里的入口此时是唯一一套。
   if (phase === undefined || !phase.blank)
@@ -303,14 +368,5 @@ export function DockFallback({ store }: { store: SidebarStore }): ReactNode {
   // 的 BottomDockToggle，它在会话头 utilities 里，与旧栏控件分属两列）。
   // portal 到 body：面板宿主（z 20-30）的层叠上下文压不过会话头，按钮会被 titleRow
   // 拦截点击。40 高于 AppFrame(20) 与会话头、低于 DSH 浮层(100+)。
-  return createPortal(
-    <span
-      className={css.dockFallback}
-      data-dsh-dock-fallback
-      style={{ top: pos.top, left: pos.left }}
-    >
-      <BottomDockToggle store={store} />
-    </span>,
-    document.body,
-  )
+  return <DockFallbackEntry store={store} onHeaderEntry={setHeaderEntry} />
 }

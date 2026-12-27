@@ -492,6 +492,7 @@ describe('dock fallback（空白会话入口）', () => {
       // 让位走查是这条表唯一会读布局的动作。
       const atMount = hit.hits()
       act(() => { runIntervals(500) })
+      act(() => { runIntervals(2500) })
       expect(hit.hits(), '非 blank 会话里重对齐表不该存在，更不该测量').toBe(atMount)
     }
     finally {
@@ -501,7 +502,26 @@ describe('dock fallback（空白会话入口）', () => {
     }
   })
 
-  it('does not measure on the 500ms tick while the page is hidden', async () => {
+  it('does not hit-test on an idle 500ms tick while the fallback is rendered', async () => {
+    phaseIs(true)
+    const anchor = appendAnchor(500)
+    const hit = stubHitTest(() => [])
+    const { unmount } = renderDockFallback()
+    try {
+      await settle()
+      expect(document.querySelector('[data-dsh-dock-fallback]'), '相位已读到 blank').not.toBeNull()
+      hit.reset()
+      act(() => { runIntervals(500) })
+      expect(hit.hits(), '空闲 500ms 不得再做命中测试').toBe(0)
+    }
+    finally {
+      unmount()
+      hit.restore()
+      anchor.remove()
+    }
+  })
+
+  it('does not measure on the fallback tick while the page is hidden', async () => {
     phaseIs(true)
     const anchor = appendAnchor(500)
     const hit = stubHitTest(() => [])
@@ -515,7 +535,7 @@ describe('dock fallback（空白会话入口）', () => {
         document.dispatchEvent(new Event('visibilitychange'))
       })
       const atMount = hit.hits()
-      act(() => { runIntervals(500) })
+      act(() => { runIntervals(2500) })
       expect(hit.hits(), '隐藏期间的 tick 不得测量').toBe(atMount)
     }
     finally {
@@ -544,8 +564,8 @@ describe('dock fallback（空白会话入口）', () => {
       // 槽位空着时一次 measure() 采样 5 个点（slotFree 的 5 个 dx），即 5 次命中测试。
       expect(hit.hits(), '回到可见必须立刻补测一次，且只补一次').toBe(5)
       // 周期表还在：再走一个 tick 就再测一次（隐藏时它是空转的，不是被拆掉的）。
-      act(() => { runIntervals(500) })
-      expect(hit.hits(), '恢复后周期表必须继续跑').toBe(10)
+      act(() => { runIntervals(2500) })
+      expect(hit.hits(), '恢复后兜底表必须继续跑').toBe(10)
     }
     finally {
       unmount()
@@ -602,7 +622,7 @@ describe('dock fallback（空白会话入口）', () => {
     try {
       await settle()
       hit.reset()
-      act(() => { runIntervals(500) })
+      act(() => { runIntervals(2500) })
       // 走查每步的**第一个**采样点就被占 → 一次 tick 恰好 100 次命中测试。
       expect(hit.hits(), '让位走查必须封顶在 100 步（400px）').toBe(100)
       const shell = document.querySelector<HTMLElement>('[data-dsh-dock-fallback]')
