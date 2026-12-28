@@ -294,7 +294,22 @@ describe('fs.readPage', () => {
     expect(first.value!.encoding).toBe('utf16le')
   })
 
-  it('refuses a directory with its dedicated wire code', async () => {
+    it('keeps wide-encoding pages line-aligned when characters carry a 0x0A low byte', async () => {
+    const line = `${'a'.repeat(50)}上《\n`
+    const content = line.repeat(3000)
+    const encoded = encodeText(content, 'utf16le-bom')
+    expect(encoded.length).toBeGreaterThan(PAGE_BYTES)
+    const workspace = workspaceWith('utf16-0a-low', encoded)
+    const route = mountApi(workspace)
+    const first = await readPage(route, join(workspace, 'f.txt'), 0)
+    expect(first.value!.eof).toBe(false)
+    expect(first.value!.text!.endsWith('\n')).toBe(true)
+    const walked = await readWhole(route, join(workspace, 'f.txt'))
+    expect(walked.pages).toBeGreaterThan(1)
+    expect(walked.text).toBe(content)
+  })
+
+it('refuses a directory with its dedicated wire code', async () => {
     const workspace = workspaceWith('dir', 'x')
     mkdirSync(join(workspace, 'sub'))
     const route = mountApi(workspace)

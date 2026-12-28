@@ -8,8 +8,8 @@ import {
   detectEol,
   encodeText,
   fileFormatOf,
+  lastLineBreakEnd,
   restoreEol,
-
 } from '../../src/host/fs/text-encoding.ts'
 import { removeTree } from '../temp-tree.ts'
 
@@ -180,5 +180,31 @@ describe('text encoding', () => {
 
   it('refuses silently lossy GBK writes', () => {
     expect(() => encodeText('中文😀', 'gbk')).toThrow(/GBK/)
+  })
+
+  it('matches only complete U+000A code units in wide encodings', () => {
+    // U+4E0A (`上`), U+300A (`《`), U+010A (`Ċ`), and high surrogate U+D80A all
+    // carry 0x0A in the low-byte lane of UTF-16/UTF-32 and must never be
+    // mistaken for LF.
+    const sample = 'a\n上《Ċ\u{12800}b'
+    const utf16le = Buffer.from(sample, 'utf16le')
+    expect(lastLineBreakEnd(utf16le, 'utf16le')).toBe(4)
+
+    const utf16be = Buffer.from(utf16le)
+    utf16be.swap16()
+    expect(lastLineBreakEnd(utf16be, 'utf16be')).toBe(4)
+
+    expect(lastLineBreakEnd(encodeText(sample, 'utf16le-bom'), 'utf16le-bom')).toBe(6)
+    expect(lastLineBreakEnd(encodeText(sample, 'utf16be-bom'), 'utf16be-bom')).toBe(6)
+    expect(lastLineBreakEnd(encodeText(sample, 'utf32le-bom'), 'utf32le-bom')).toBe(12)
+    expect(lastLineBreakEnd(encodeText(sample, 'utf32be-bom'), 'utf32be-bom')).toBe(12)
+
+    // A non-zero upper byte in UTF-32 (U+1000A -> 0A 00 01 00) is not LF.
+    expect(lastLineBreakEnd(encodeText('\u{1000A}', 'utf32le-bom'), 'utf32le-bom')).toBe(-1)
+    expect(lastLineBreakEnd(encodeText('\u{1000A}', 'utf32be-bom'), 'utf32be-bom')).toBe(-1)
+
+    // An incomplete trailing 0x0A byte must not match or return an offset past bytes.length.
+    expect(lastLineBreakEnd(Buffer.from([0x41, 0x00, 0x0A]), 'utf16le')).toBe(-1)
+    expect(lastLineBreakEnd(Buffer.from([0x0A, 0x00, 0x00]), 'utf32le-bom')).toBe(-1)
   })
 })
