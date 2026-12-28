@@ -25,12 +25,12 @@
  * both surfaces behave identically.
  */
 import type { Context } from '../../shared/context-types.ts'
-import { insertWorkspaceReference } from './conversation-draft.ts'
+import { explorerDraftSessionId, insertWorkspaceReference } from './conversation-draft.ts'
 
 /**
  * Reference one path in the session's conversation draft.
  * @param ctx - the client context.
- * @param sessionId - the session whose draft receives the reference.
+ * @param sessionId - the tree's session, used when there is no main selection.
  * @param path - the absolute entry path the explorer row carries.
  * @param isDir - whether the path is a directory (folder mention vs file chip).
  */
@@ -40,5 +40,5 @@ export function referenceInChat(
   path: string,
   isDir: boolean,
 ): void {
-  insertWorkspaceReference(ctx, sessionId, path, isDir)
+  insertWorkspaceReference(ctx, explorerDraftSessionId(ctx, sessionId), path, isDir)
 }

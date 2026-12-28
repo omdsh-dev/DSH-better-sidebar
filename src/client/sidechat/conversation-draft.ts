@@ -28,6 +28,19 @@ import type {
 } from '../../shared/context-types.ts'
 import { baseName, workspaceRelativePath } from '../explorer/paths.ts'
 
+/** A retained file tree can still belong to the previous session after a switch. */
+export function explorerDraftSessionId(ctx: Context, fallback: string): string {
+  try {
+    const uiSession = ctx.get('uiSession') as {
+      adapter: { current: { getSnapshot: () => { key?: string } } }
+    } | undefined
+    return uiSession?.adapter.current.getSnapshot().key ?? fallback
+  }
+  catch {
+    return fallback
+  }
+}
+
 /** Public host payload/span mirrors used by clue codecs. */
 export type ComposerReference = SidebarReferenceInsert
 export type ComposerSpan = Parameters<NonNullable<SidebarSessionInput['insertReference']>>[1]
