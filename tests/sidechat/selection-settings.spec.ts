@@ -22,8 +22,16 @@ import {
 const DEFAULTS: SelectionSettings = {
   enabled: true,
   autoRun: true,
-  disabled: {},
-  menuOrder: ['translate', 'rewrite'],
+  disabled: { copy: true, copyMain: true, copySide: true },
+  menuOrder: [
+    'insertMain',
+    'insertSide',
+    'translate',
+    'rewrite',
+    'copy',
+    'copyMain',
+    'copySide',
+  ],
   rewriteOrder: [...REWRITE_ACTIONS],
   prompts: {},
   customActions: [],
@@ -116,7 +124,7 @@ describe('selectionSettingsOf', () => {
     expect(settings.autoRun).toBe(false)
     // Duplicates and unknown ids are dropped; every default follows in its
     // canonical order, and an accepted custom id rides at the end.
-    expect(settings.menuOrder).toEqual(['translate', 'rewrite'])
+    expect(settings.menuOrder).toEqual(DEFAULTS.menuOrder)
     expect(settings.rewriteOrder).toEqual([
       'shorten',
       'custom-a',
@@ -125,12 +133,49 @@ describe('selectionSettingsOf', () => {
       'continue',
     ])
     expect(settings.prompts).toEqual({ expand: 'Expand carefully' })
-    expect(settings.disabled).toEqual({ expand: true })
+    expect(settings.disabled).toEqual({ ...DEFAULTS.disabled, expand: true })
     expect(settings.translationLanguage).toBe('ja')
     expect(settings.translationModel).toBe('vendor/model')
     expect(settings.customActions).toEqual([
       { id: 'custom-a', name: 'Formal', prompt: 'Rewrite formally' },
     ])
+  })
+
+  it('preserves legacy positions and keeps copy actions opt-in across round trips', () => {
+    const legacy = settingsOf({
+      menuOrder: ['rewrite', 'translate'],
+      disabled: { insertMain: true },
+    })
+    expect(legacy.menuOrder.slice(0, 4)).toEqual([
+      'insertMain',
+      'insertSide',
+      'rewrite',
+      'translate',
+    ])
+    expect(legacy.disabled).toEqual({ ...DEFAULTS.disabled, insertMain: true })
+    expect(settingsOf(legacy)).toEqual(legacy)
+
+    const custom = settingsOf({
+      menuOrder: [
+        'copySide',
+        'insertSide',
+        'removed',
+        'copySide',
+        'copy',
+      ],
+      disabled: { insertSide: true },
+    })
+    expect(custom.menuOrder).toEqual([
+      'copySide',
+      'insertSide',
+      'copy',
+      'insertMain',
+      'translate',
+      'rewrite',
+      'copyMain',
+    ])
+    expect(custom.disabled).toEqual({ copyMain: true, insertSide: true })
+    expect(settingsOf(custom)).toEqual(custom)
   })
 
   it('accepts only uniquely identified custom actions with a non-blank name and prompt', () => {

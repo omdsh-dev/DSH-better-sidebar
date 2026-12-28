@@ -301,12 +301,27 @@ it('persists selection switches, both orders, prompt override and reset through 
   await flush()
   click(view.container, 'Run rewrites immediately'); await flush()
   click(view.container, 'Expand'); await flush()
+  expect(switchState(view.container, 'Copy')).toBe(false)
+  click(view.container, 'Copy'); await flush()
+  click(view.container, 'Move up: Copy'); await flush()
   click(view.container, 'Move up: Translate'); await flush()
   click(view.container, 'Move up: Naturalize'); await flush()
   const persisted = selectionSettingsOf(h.store.getSnapshot().prefs)
   expect(persisted.autoRun).toBe(false)
   expect(persisted.disabled.expand).toBe(true)
-  expect(persisted.menuOrder).toEqual(['translate', 'rewrite'])
+  expect(persisted.menuOrder).toEqual([
+    'insertMain',
+    'translate',
+    'insertSide',
+    'copy',
+    'rewrite',
+    'copyMain',
+    'copySide',
+  ])
+  expect(persisted.disabled.copy).toBeUndefined()
+  expect(switchState(view.container, 'Copy')).toBe(true)
+  expect(persisted.disabled.copyMain).toBe(true)
+  expect(persisted.disabled.copySide).toBe(true)
   expect(persisted.rewriteOrder[0]).toBe('humanize')
   const editor = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Prompt: Expand"]')!
   act(() => {

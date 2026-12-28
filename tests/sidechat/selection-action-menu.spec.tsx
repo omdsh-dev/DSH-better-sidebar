@@ -328,6 +328,59 @@ it('executes the agent fallback on a rendered clue surface, shows the error, and
   expect(close).toHaveBeenCalledOnce()
 })
 
+it.each([
+  ['copy', '  exact selection  '],
+  ['copyMain', 'example.ts:4-6\nformatted quote'],
+  ['copySide', 'example.ts:4-6\nformatted quote'],
+])('copies %s without touching a draft or starting a request', async (id, expected) => {
+  const writeText = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText },
+    configurable: true,
+  })
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const start = vi.fn()
+  setClueSelectionActionStarter(start)
+  const onInsert = vi.fn()
+  const onClose = vi.fn()
+  mount(configured({
+    menuOrder: ['copySide', 'copy', 'copyMain'],
+    disabled: {},
+  }), {
+    selection: '  exact selection  ',
+    reference: { label: 'example.ts', text: 'example.ts:4-6\nformatted quote' },
+    onInsert,
+    onClose,
+  })
+  expect(actions()).toEqual(['copySide', 'copy', 'copyMain'])
+  await click(id)
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(expected)
+  expect(onInsert).not.toHaveBeenCalled()
+  expect(start).not.toHaveBeenCalled()
+  expect(fetch).not.toHaveBeenCalled()
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
+it('keeps a refused quote copy open for retry and falls back to the formatted insert', async () => {
+  const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText },
+    configurable: true,
+  })
+  const onClose = vi.fn()
+  mount(configured({
+    menuOrder: ['copyMain'],
+    disabled: {},
+  }), { insert: 'formatted text', onClose })
+  await click('copyMain')
+  expect(onClose).not.toHaveBeenCalled()
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('clipboard')
+  await clickNode(document.querySelector('[data-selection-retry]')!)
+  expect(writeText).toHaveBeenLastCalledWith('formatted text')
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
 it('inserts to the chosen composer without invoking the action starter', async () => {
   const start = vi.fn(); const insert = vi.fn(async () => true)
   setClueSelectionActionStarter(start)
@@ -353,7 +406,12 @@ it('honors global/action switches, ordering and disabled quick chips', async () 
   expect(document.querySelector('[data-clue-selection-menu]')).toBeNull()
   root!.unmount(); root = undefined
   mount(configured({
-    menuOrder: ['rewrite', 'translate'],
+    menuOrder: [
+      'insertMain',
+      'insertSide',
+      'rewrite',
+      'translate',
+    ],
     disabled: { insertMain: true, shorten: true },
     rewriteOrder: [
       'continue',

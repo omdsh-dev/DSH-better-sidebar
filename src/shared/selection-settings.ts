@@ -6,7 +6,15 @@ export const REWRITE_ACTIONS = [
   'continue',
 ] as const
 export type RewriteAction = typeof REWRITE_ACTIONS[number]
-export type SelectionMenuItem = 'rewrite' | 'translate'
+const COPY_ACTIONS = ['copy', 'copyMain', 'copySide'] as const
+const MENU_ACTIONS = [
+  'insertMain',
+  'insertSide',
+  'translate',
+  'rewrite',
+  ...COPY_ACTIONS,
+] as const
+export type SelectionMenuItem = typeof MENU_ACTIONS[number]
 export interface CustomSelectionAction { id: string, name: string, prompt: string }
 export interface SelectionSettings {
   enabled: boolean
@@ -62,11 +70,24 @@ export function selectionSettingsOf(prefs: { pluginSettings?: Record<string, Rec
       ...defaults,
     ]),
   ]
+  // Older settings only ordered Translate and Edit after the two fixed quotes.
+  // Keep that order and expose new copy actions only when explicitly enabled.
+  const savedOrder = Array.isArray(raw.menuOrder)
+    ? raw.menuOrder
+    : []
+  const legacy = !savedOrder.some(id => id === 'insertMain' || id === 'insertSide' || COPY_ACTIONS.includes(id))
+  const disabled = Object.fromEntries(Object.entries(object(raw.disabled)).filter(([, value]) => value === true)) as Record<string, boolean>
+  for (const id of COPY_ACTIONS) {
+    if (!savedOrder.includes(id))
+      disabled[id] = true
+  }
   return {
     enabled: raw.enabled !== false,
     autoRun: raw.autoRun !== false,
-    disabled: Object.fromEntries(Object.entries(object(raw.disabled)).filter(([, value]) => value === true)) as Record<string, boolean>,
-    menuOrder: order(raw.menuOrder, ['translate', 'rewrite']),
+    disabled,
+    menuOrder: order(legacy
+      ? ['insertMain', 'insertSide', ...savedOrder]
+      : savedOrder, MENU_ACTIONS),
     rewriteOrder: order(raw.rewriteOrder, all),
     prompts: Object.fromEntries(Object.entries(object(raw.prompts)).filter(([id, value]) => REWRITE_ACTIONS.includes(id as RewriteAction) && typeof value === 'string').map(([id, value]) => [
       id,
