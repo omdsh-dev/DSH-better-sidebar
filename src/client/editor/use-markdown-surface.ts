@@ -68,7 +68,10 @@ export interface MarkdownSurfaceOptions {
    *  relative targets resolve against the session cwd instead.
    */
   path?: string
-  /** Prose such as Side Chat can open source files as well as Markdown documents. */
+  /**
+   * Open every local file, not only Markdown documents (the editor preview).
+   *  A caller that rewrites its text itself must pass the same choice there.
+   */
   allLocalFiles?: boolean
 }
 

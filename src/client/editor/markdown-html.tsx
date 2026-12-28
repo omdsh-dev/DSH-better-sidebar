@@ -402,7 +402,7 @@ export function MarkdownDocument({ info, media, codeLabels }: MarkdownDocumentPr
       // heading fragment survives the host parser and every local link the
       // plugin does not claim stays inert; image-referenced definitions are
       // left alone by that pass so the renderer can still resolve them.
-      const text = rewriteLocalMarkdownLinks(raw, media.path, media.scope.cwd)
+      const text = rewriteLocalMarkdownLinks(raw, media.path, media.scope.cwd, true)
       return {
         kind: 'markdown',
         text,
