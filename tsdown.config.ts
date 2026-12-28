@@ -17,16 +17,15 @@ import type { UserConfig } from 'tsdown'
  * - each artifact registers itself via window.__ModuleLoader__.load({id,
  *   factory}) with the (require) => exports CJS closure shape.
  *
- * Lazy chunks (lib/client-<name>.js): the heavy preview libraries
- * (CodeMirror, mermaid) build as standalone chunk bundles
- * (src/client/chunks/<name>.tsx), shared by both channels. Each script
- * assigns its factory to the plugin-owned global registry
- * (globalThis.__dshChunks__) and is fetched by
- * the client on first use from the plugin's own /sidebar/bundle route —
- * chunks deliberately do NOT go through the module loader (see
- * src/client/chunk-loader.ts). `codeSplitting: false` keeps every chunk a
- * single script; the core client.js must never statically import a chunks/
- * entry.
+ * Lazy chunks (lib/client.<name>.js): the heavy preview libraries
+ * (CodeMirror, mermaid, xterm, dictionaries) build as package-local DSH
+ * chunks (src/client/chunks/<name>.tsx) and register with
+ * window.__ModuleLoader__.load({ id, chunk, deps, factory, meta }). The host
+ * module system serves and materializes them on demand through
+ * require.async; the core client.js must never statically import a chunks/
+ * entry. The runtime locales module is one shared package-local chunk
+ * (lib/client.locales.js) required synchronously by the main entry and the
+ * UI chunks, so all of them share one locale state.
  *
  * Types ship from lib/types (tsc -p tsconfig.build.json), not from tsdown.
  */
@@ -35,6 +34,8 @@ import { builtinModules, createRequire } from 'node:module'
 import { basename, dirname, join, relative, resolve as resolvePath, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { transform } from 'lightningcss'
+import { Rolldown } from 'tsdown'
+import { CLIENT_EXTERNALS, LAZY_CHUNK_NAMES, SHARED_LOCALE_CHUNK, SHARED_LOCALE_REQUIRE } from './src/shared/client-chunks.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -43,23 +44,6 @@ const NODE_BUILTINS = new Set([
   ...builtinModules,
   ...builtinModules.map(id => `node:${id}`),
 ])
-
-/**
- * Module specifiers the web shell shares into the frozen module table. DSH
- *  0.2.3-alpha.3 split every Client package into a host root entry and a
- *  browser `/client` entry: the frozen table (and every official plugin
- *  bundle) uses the `/client` ids, while the root id now resolves to the
- *  host-side empty `apply`.
- */
-const CLIENT_EXTERNALS = [
-  'react',
-  'react/jsx-runtime',
-  'react-dom',
-  'react-dom/client',
-  'cordis',
-  '@deepseek-ai/dsh-client-ui-slots/client',
-  '@deepseek-ai/dsh-client-ui-primitives/client',
-]
 
 /**
  * react-icons' exports map lists `require` BEFORE `import`, so the shared
@@ -86,6 +70,8 @@ const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('.', import.meta.url))
+const LOCALE_INDEX = resolvePath(REPOSITORY_ROOT, 'src/client/locales/index.ts')
+const CHUNK_STYLE_META_MARKER = '/*__DSH_CHUNK_STYLE_META__*/'
 
 /** Rebase a physical lib-relative source onto the repository-shaped URL tree. */
 function browserSourcePath(source: string, sourcemapPath: string): string {
@@ -145,18 +131,18 @@ function clientBundle(pluginId: string, entryFile: string): UserConfig {
       : true),
     plugins: [
       purityGatePlugin(),
+      sharedLocaleExternalPlugin(),
       makeCssPlugin(pluginId),
     ],
     outputOptions: {
       entryFileNames: entryFile,
       sourcemapPathTransform: browserSourcePath,
-      banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(pluginId)}, factory: (require) => {`,
+      banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(pluginId)}, deps: [${JSON.stringify(SHARED_LOCALE_REQUIRE)}], factory: (require) => {`,
       footer: `return module.exports; } });`,
       intro: 'var module = { exports: {} }; var exports = module.exports;',
-      // The CJS wrapper factory's `require` only resolves module-table entries
-      // (react, cordis, ...); it cannot load relative chunk URLs in the browser.
-      // Disable code splitting so every artifact is one script (the lazy chunk
-      // files themselves are separate bundles — see chunkBundle below).
+      // The core entry has no dynamic imports: the chunks are built as their
+      // own package-local chunk entries below. Keep this build one script so
+      // it does not emit incidental split chunks.
       codeSplitting: false,
     },
   }
@@ -164,25 +150,29 @@ function clientBundle(pluginId: string, entryFile: string): UserConfig {
 
 /**
  * One lazy chunk bundle: a heavy feature slice of the client built as a
- * standalone single script (lib/client-<name>.js), fetched by the client on
- * first use through the plugin's /sidebar/bundle route. The core bundle must
- * never statically import the chunk entry.
+ * package-local DSH chunk (lib/client.<name>.js). It is loaded only through
+ * the host module system's relative `require.async` request; the core
+ * bundle must never statically import the chunk entry.
  *
- * Chunks do NOT register with window.__ModuleLoader__: the module loader's
- * import() resolves seed words / shell-own modules / registered factories /
- * boot graph rows, and a chunk id is none of those — resolution would be
- * version-dependent. Instead each script assigns its CJS factory to the
- * plugin-owned global registry `globalThis.__dshChunks__[<name>]`, and the
- * loader (src/client/chunk-loader.ts) materializes it with a require built
- * from the module table's seed words.
+ * Each chunk registers itself with window.__ModuleLoader__.load({ id, chunk,
+ * deps, factory, meta }) and resolves platform modules through the module
+ * system's `require`, just like the main entry. Chunks that call `t()`
+ * synchronously require the shared `client.locales.js` chunk, so they see
+ * the same locale module instance as the core.
  *
- * Chunk css tags use the constant plugin id `dsh-better-sidebar` (matching
- * the official channel; the registry channel re-injects an identical copy
- * of the shared module css — same content, no functional impact).
- * @param name - chunk name; entry src/client/chunks/<name>.tsx, output
- *   lib/client-<name>.js. Keep in sync with CHUNK_NAMES in src/bundle-route.ts.
+ * CSS is not mounted by the plugin's own style layer in a chunk: the
+ * registration carries a `meta` stylesheet factory, which DSH's renderer
+ * installs and tears down with the chunk record. The core bundle keeps its
+ * existing runtime `collectStyle` path.
+ * @param name - heavy chunk name; entry src/client/chunks/<name>.tsx, output
+ *   lib/client.<name>.js.
  */
 function chunkBundle(name: string): UserConfig {
+  const styles = new Map<string, string>()
+  const usesSharedLocale = name !== 'locale'
+  const chunkDeps = usesSharedLocale
+    ? `deps: [${JSON.stringify(SHARED_LOCALE_REQUIRE)}], `
+    : ''
   return {
     entry: { [name]: `src/client/chunks/${name}.tsx` },
     outDir: 'lib',
@@ -213,7 +203,9 @@ function chunkBundle(name: string): UserConfig {
       : true),
     plugins: [
       purityGatePlugin(),
-      makeCssPlugin('dsh-better-sidebar', true),
+      sharedLocaleExternalPlugin(),
+      makeCssPlugin('dsh-better-sidebar', styles),
+      chunkMetaPlugin(styles),
       ...(name === 'mermaid'
         ? [
             mermaidChunkAliases(),
@@ -221,10 +213,59 @@ function chunkBundle(name: string): UserConfig {
         : []),
     ],
     outputOptions: {
-      entryFileNames: `client-${name}.js`,
+      entryFileNames: `client.${name}.js`,
       sourcemapPathTransform: browserSourcePath,
-      banner: `globalThis.__dshChunks__ = globalThis.__dshChunks__ || {}; globalThis.__dshChunks__[${JSON.stringify(name)}] = (require, collectStyle) => {`,
-      footer: 'return module.exports; };',
+      banner: `window.__ModuleLoader__.load({ id: "dsh-better-sidebar", chunk: ${JSON.stringify(`client.${name}.js`)}, ${chunkDeps}factory: (require) => {`,
+      footer: `return module.exports; }${CHUNK_STYLE_META_MARKER} });`,
+      intro: 'var module = { exports: {} }; var exports = module.exports;',
+      codeSplitting: false,
+    },
+  }
+}
+
+/**
+ * The single runtime locales module shared by the core entry and the UI
+ * chunks. It is a package-local DSH chunk; the main entry registration lists
+ * it in `deps`, so the module system loads and registers it before the entry
+ * factory runs. The UI chunks also list it in their own registration deps.
+ */
+function sharedLocaleChunk(): UserConfig {
+  return {
+    entry: { locales: 'src/client/locales/index.ts' },
+    outDir: 'lib',
+    format: 'cjs',
+    platform: 'browser',
+    dts: false,
+    sourcemap: true,
+    clean: false,
+    external: [...CLIENT_EXTERNALS],
+    define: {
+      'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
+      'import.meta.env.MODE': JSON.stringify(process.env.NODE_ENV ?? 'production'),
+      'import.meta.env': JSON.stringify({ MODE: process.env.NODE_ENV ?? 'production' }),
+      'import.meta.resolve': 'undefined',
+    },
+    inputOptions: {
+      resolve: {
+        conditionNames: [
+          'browser',
+          'import',
+          'require',
+          'default',
+        ],
+      },
+    },
+    noExternal: (id: string) => (CLIENT_EXTERNALS.includes(id)
+      ? undefined
+      : true),
+    plugins: [
+      purityGatePlugin(),
+    ],
+    outputOptions: {
+      entryFileNames: SHARED_LOCALE_CHUNK,
+      sourcemapPathTransform: browserSourcePath,
+      banner: `window.__ModuleLoader__.load({ id: "dsh-better-sidebar", chunk: ${JSON.stringify(SHARED_LOCALE_CHUNK)}, factory: (require) => {`,
+      footer: 'return module.exports; } });',
       intro: 'var module = { exports: {} }; var exports = module.exports;',
       codeSplitting: false,
     },
@@ -325,14 +366,96 @@ function purityGatePlugin(): BuildPlugin {
   }
 }
 
-/** The shared CSS-inline virtual-module plugin. */
-function makeCssPlugin(pluginId: string, chunk = false): BuildPlugin {
-  const emitStyle = (fileId: string, css: string): string => [
-    ...(chunk
-      ? []
-      : ['import { collectStyle } from "dsh-sidebar:styles";']),
-    `collectStyle(${JSON.stringify(`${pluginId}/${basename(fileId)}`)}, ${JSON.stringify(css)});`,
-  ].join('\n')
+/**
+ * Resolve the locales runtime module to the package-local shared chunk
+ * instead of inlining it into every bundle that calls `t()`. The module
+ * system serves `require('./client.locales.js')` from the package's chunk
+ * registration, so the core and all UI chunks share one module instance.
+ */
+function sharedLocaleExternalPlugin(): BuildPlugin {
+  return {
+    name: 'dsh-shared-locale',
+    resolveId(source: string, importer: string | undefined) {
+      if (importer === undefined || !source.startsWith('.'))
+        return null
+      if (resolvePath(dirname(importer), source) === LOCALE_INDEX)
+        return { id: SHARED_LOCALE_REQUIRE, external: true }
+      return null
+    },
+  }
+}
+
+/**
+ * Insert a chunk registration's `meta` stylesheet factory. The footer
+ * carries {@link CHUNK_STYLE_META_MARKER}; replacing it after Rollup has
+ * seen every module in the chunk leaves one stylesheet entry per emitted
+ * CSS file, with the deferred `text` producer DSH's renderer expects.
+ */
+function chunkMetaPlugin(styles: Map<string, string>): BuildPlugin {
+  return {
+    name: 'dsh-chunk-style-meta',
+    buildStart() { styles.clear() },
+    renderChunk(code) {
+      const output = new Rolldown.RolldownMagicString(code)
+      const marker = code.indexOf(CHUNK_STYLE_META_MARKER)
+      if (marker < 0)
+        throw new Error('tsdown: chunk style metadata marker is missing')
+      const resources = [...styles].map(([path, css]) =>
+        `${JSON.stringify(path)}: { text: () => ${JSON.stringify(css)} }`).join(', ')
+      const meta = styles.size === 0
+        ? ''
+        : `, meta: () => ({ stylesheets: { ${resources} } })`
+      output.overwrite(marker, marker + CHUNK_STYLE_META_MARKER.length, meta)
+      return output
+    },
+  }
+}
+
+/**
+ * Name a stylesheet the way DSH's module metadata expects: source files keep
+ * their repository path, dependency styles resolve to
+ * `node_modules/<package>/<relative>` instead of leaking the pnpm store and
+ * version.
+ */
+function styleResourcePath(fileId: string): string {
+  const repositoryPath = relative(REPOSITORY_ROOT, fileId).split(sep).join('/')
+  if (!repositoryPath.startsWith('node_modules/'))
+    return repositoryPath
+  const segments = fileId.split(sep)
+  const lastNodeModules = segments.lastIndexOf('node_modules')
+  return [
+    'node_modules',
+    ...segments.slice(lastNodeModules + 1),
+  ].join('/')
+}
+
+/**
+ * The shared CSS-inline virtual-module plugin.
+ *
+ * Without `styles`, CSS is emitted as the runtime `collectStyle` calls the
+ * main bundle mounts itself. With a `styles` map (the package-local chunk
+ * builds), CSS is collected at build time and emitted in the registration's
+ * `meta` factory, which DSH's renderer installs and tears down with the
+ * chunk record.
+ */
+function makeCssPlugin(pluginId: string, styles?: Map<string, string>): BuildPlugin {
+  const emitStyle = (fileId: string, css: string): string => {
+    if (styles !== undefined) {
+      const path = styleResourcePath(fileId)
+      // Source CSS is owned by the core bundle. Lazy chunks duplicate shared
+      // source modules (and their CSS class maps), but installing a second
+      // copy late would reorder the cascade and override core rules. Only
+      // dependency CSS that the core does not own (for example xterm) rides
+      // the chunk metadata.
+      if (!path.startsWith('src/'))
+        styles.set(path, css)
+      return ''
+    }
+    return [
+      'import { collectStyle } from "dsh-sidebar:styles";',
+      `collectStyle(${JSON.stringify(`${pluginId}/${basename(fileId)}`)}, ${JSON.stringify(css)});`,
+    ].join('\n')
+  }
   return {
     name: 'dsh-css-inline',
     resolveId(source: string, importer: string | undefined) {
@@ -404,14 +527,6 @@ function makeCssPlugin(pluginId: string, chunk = false): BuildPlugin {
   }
 }
 
-/** The lazy chunk names (keep in sync with src/bundle-route.ts CHUNK_NAMES). */
-const CHUNKS = [
-  'editor',
-  'mermaid',
-  'locale',
-  'terminal',
-]
-
 export default [
   {
     entry: { index: 'src/index.ts' },
@@ -447,7 +562,10 @@ export default [
   },
   // Official profile channel: bundle id = package name (package.json `name`).
   clientBundle('dsh-better-sidebar', 'client.js'),
-  // Lazy chunks: fetched on first use through the plugin's /sidebar/bundle
-  // route (see src/client/chunk-loader.ts).
-  ...CHUNKS.map(chunkBundle),
+  // Single locales runtime module required synchronously by the entry and
+  // the UI chunks (the core entry's registration lists it in `deps`).
+  sharedLocaleChunk(),
+  // Heavy feature chunks served by DSH's package-local chunk route and
+  // loaded through the module system's require.async.
+  ...LAZY_CHUNK_NAMES.map(chunkBundle),
 ] satisfies UserConfig[]

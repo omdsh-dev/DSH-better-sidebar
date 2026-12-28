@@ -57,8 +57,8 @@ describe('hostRouteUrl / hostWebSocketUrl', () => {
       .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s&path=%2Fws%2Fa.png')
     expect(hostRouteUrl('sidebar/html/s/ws/index.html', PROXY).href)
       .toBe('https://host.example.test/dataops/proxy/3080/sidebar/html/s/ws/index.html')
-    expect(hostRouteUrl('sidebar/bundle/editor.js', PROXY).href)
-      .toBe('https://host.example.test/dataops/proxy/3080/sidebar/bundle/editor.js')
+    expect(hostRouteUrl('sidebar/api/fs.tree', PROXY).href)
+      .toBe('https://host.example.test/dataops/proxy/3080/sidebar/api/fs.tree')
     expect(hostRouteUrl('sidebar/archive?sessionId=s&id=a', PROXY).href)
       .toBe('https://host.example.test/dataops/proxy/3080/sidebar/archive?sessionId=s&id=a')
   })
@@ -81,8 +81,8 @@ describe('hostRouteUrl / hostWebSocketUrl', () => {
   it('treats a launch-token query and a missing trailing slash as a directory prefix', () => {
     expect(hostRouteUrl('sidebar/api/fs.tree', 'https://host.test/dataops/proxy/3080?token=abc').href)
       .toBe('https://host.test/dataops/proxy/3080/sidebar/api/fs.tree')
-    expect(hostRouteUrl('sidebar/bundle/editor.js', 'https://host.test/dataops/proxy/3080#frag').href)
-      .toBe('https://host.test/dataops/proxy/3080/sidebar/bundle/editor.js')
+    expect(hostRouteUrl('sidebar/api/fs.tree', 'https://host.test/dataops/proxy/3080#frag').href)
+      .toBe('https://host.test/dataops/proxy/3080/sidebar/api/fs.tree')
     // The launch URL's own token must never ride along into the route.
     expect(hostRouteUrl('sidebar/api/fs.tree', 'https://host.test/?token=abc').href)
       .toBe('https://host.test/sidebar/api/fs.tree')
@@ -100,8 +100,8 @@ describe('hostRouteUrl / hostWebSocketUrl', () => {
       // origin is rejected by the browser ("Failed to fetch").
       expect(hostRouteUrl('sidebar/api/fs.tree', undefined).href)
         .toBe('dsh-app://app/sidebar/api/fs.tree')
-      expect(hostRouteUrl('sidebar/bundle/editor.js', undefined).href)
-        .toBe('dsh-app://app/sidebar/bundle/editor.js')
+      expect(hostRouteUrl('sidebar/api/fs.tree', undefined).href)
+        .toBe('dsh-app://app/sidebar/api/fs.tree')
     })
     expect(hostWebSocketUrl('sidebar/ws/fs-watch', undefined).href)
       .toBe('ws://127.0.0.1:4199/sidebar/ws/fs-watch')

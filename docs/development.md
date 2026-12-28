@@ -18,20 +18,21 @@ client bundle 禁止 **value-import** `@dsh-external/*` 或非白名单的 `@dee
 
 ### 懒加载 chunk
 
-重依赖只在 `lib/client-<name>.js`（editor / mermaid / locale / terminal），由 `/sidebar/bundle` 按需下发；**核心 bundle 禁止静态 import `src/client/chunks/*`**。
+重依赖在 `lib/client.<name>.js`（editor / mermaid / locale / terminal），由 DSH 的 package-local chunk 路由按需下发；核心和 UI chunk 通过宿主模块系统的 `require.async('./client.<name>.js')` 请求。**核心 bundle 禁止静态 import `src/client/chunks/*`**。
 
-chunk 名的真源是 `CHUNK_NAMES`（src/host/bundle-route.ts），另有 4 处镜像必须同步：
+核心与调用 `t()` 的 UI chunk 同步依赖 `lib/client.locales.js`（`require('./client.locales.js')`），共享同一个 locales 模块实例；`lib/client.js` 的注册在 `deps` 中声明它，UI chunk 的注册也在 `deps` 中声明。不要把这个运行模块重新内联进任一个 chunk。
 
-1. tsdown.config.ts
-2. src/client/shell/chunk-loader.ts
-3. package.json 的 files
-4. tests/contracts/bundle-route.spec.ts / tests/contracts/chunk-artifact.spec.ts
+chunk 名的真源是 `src/shared/client-chunks.ts`：
+
+1. `LAZY_CHUNK_NAMES` -> `lib/client.<name>.js`
+2. `SHARED_LOCALE_CHUNK` -> `lib/client.locales.js`
+3. tsdown.config.ts、package.json 的 files、artifact tests 从同一组常量派生；`src/client/shell/chunk-loader.ts` 的 `loadHostChunk` 为 DSH 的静态 scanner 保留 literal specifier，并由 `LAZY_CHUNK_NAMES` 做允许列表，artifact tests 固定四个分支的对应关系
 
 ## 3. 客户端
 
 ### i18n
 
-- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 内置，ja / de / es / fr / pt / ru 在 src/client/locales/*.ts（懒加载 chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/contracts/locales.spec.ts 守护。
+- 词典在 betterSidebar 命名空间；词典只覆盖宿主官方语言：zh / en 在共享 locales chunk 中静态内置，ja / de / es / fr / pt / ru 在 src/client/locales/*.ts（懒加载 `locale` chunk）。**新增 zh key 必须同步 en 与这 6 份词典**，key 集与占位符由 tests/contracts/locales.spec.ts 守护。
 - 渲染 MarkdownText 一律经 `markdownTextProps()`（src/client/editor/markdown-labels.tsx），它负责必填的 labels 嵌套结构；漏传会回退硬编码中文。
 
 ### 皮肤契约与统一 UI

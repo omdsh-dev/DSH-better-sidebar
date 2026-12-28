@@ -9,7 +9,7 @@ import type { AgentOpenRegistry, AgentOpenRequest } from './agent-opens.ts'
 import type { ApiMethod } from './api-dispatch.ts'
 /**
  * HTTP routes and WebSocket upgrade handlers for `dsh-better-sidebar`:
- * `/sidebar/api`, `/sidebar/upload`, `/sidebar/write`, `/sidebar/bundle`,
+ * `/sidebar/api`, `/sidebar/upload`, `/sidebar/write`,
  * `/sidebar/archive`, `/sidebar/file`, `/sidebar/html`,
  * `/sidebar/ws/agent-opens`, and `/sidebar/ws/fs-watch`.
  */
@@ -19,7 +19,6 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { WRITE_BODY_GUARD_BYTES } from '../../shared/editor-limits.ts'
 import { decodeHtmlUrl } from '../../shared/html-route.ts'
 import { respondArchiveDownload } from '../archive/archive-route.ts'
-import { registerBundleRoute } from '../bundle-route.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { byteRangeOf, streamFileToResponse } from '../fs/file-stream.ts'
 import { writeWorkspaceText, writeWorkspaceUpload } from '../fs/fs-operations.ts'
@@ -319,12 +318,6 @@ export function registerSidebarRoutes({
       }
     },
   }), 'dsh-better-sidebar: /sidebar/write route')
-
-  // ── Lazy chunk route (client bundle splits) ─────────────────────────────
-  // Serves the client half's split bundles (lib/client-<name>.js) so the
-  // heavy preview/terminal libraries load on first use, not at page start
-  // (see bundle-route.ts / src/client/chunk-loader.ts).
-  ctx.effect(() => registerBundleRoute(ctx, fence), 'dsh-better-sidebar: /sidebar/bundle chunk route')
 
   // ── Archive routes (zip one selection, watch it build, download it) ─────
   // The file tree's "zip and download" action is a three-step flow: POST

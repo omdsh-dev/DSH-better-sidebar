@@ -111,7 +111,7 @@ test('markdown Live renders tables/task boxes and the header hosts the font step
   // Render the whole document: caret parked on the trailing empty line.
   const content = surface.locator('.cm-content:visible').first()
   await content.click()
-  await page.keyboard.press('Control+End')
+  await page.keyboard.press('ControlOrMeta+End')
   const heading = surface.locator('.cm-line[class*="mdliveH1"]')
   await expect(heading, 'heading renders in place').toContainText('实时渲染演示', { timeout: 10_000 })
   await expect(heading).not.toContainText('# 实时渲染演示')

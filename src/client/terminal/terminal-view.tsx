@@ -12,8 +12,8 @@ import type { HostTerminalEnvironment, HostTerminalView, HostTerminalViewState }
  *
  * This module is the LAZY CHUNK's payload (`src/client/chunks/terminal.tsx`):
  * xterm is hundreds of KB, so it must never be reachable from the core
- * bundle. `tsdown.config.ts` builds `lib/client-terminal.js`, and
- * `tests/chunk-artifact.spec.ts` pins that xterm is inside the chunk and NOT
+ * bundle. `tsdown.config.ts` builds `lib/client.terminal.js`, and
+ * `tests/contracts/chunk-artifact.spec.ts` pins that xterm is inside the chunk and NOT
  * inside `lib/client.js`. Never import this file from a core-bundle module —
  * reach it through `lazyChunkComponent('terminal', …)` instead.
  *
