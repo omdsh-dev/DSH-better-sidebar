@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
 /**
  * The HTML preview iframe shared by the editor's html viewer and the changes
- * tab. In a normal web deployment it is the historical route-src frame. In the
- * desktop shell with the sandbox ON it must be self-contained: the shell
- * rejects every `dsh-app:` request from an opaque-origin subframe (#1143),
+ * tab. With the sandbox OFF it is the historical route-src frame. With the
+ * sandbox ON it must be self-contained, in the desktop shell and in the
+ * browser alike: the shell rejects every `dsh-app:` request from an
+ * opaque-origin subframe (#1143), and the host fence rejects the
+ * `Sec-Fetch-Site: cross-site` subresource requests such a frame sends (#1317),
  * so the trusted top frame fetches the document and its local resources,
  * rewrites them through `html-preview-inline.ts`, and frames the result as a
  * sandboxed `blob:` document. The sandbox attribute never gains
  * `allow-same-origin`.
  */
 import { useEffect, useState } from 'react'
-import { hostHttpBase, isDesktopShell } from '../shell/desktop-env.ts'
+import { hostHttpBase } from '../shell/desktop-env.ts'
 import { inlineHtmlDocument } from './html-preview-inline.ts'
 import { HTML_IFRAME_SANDBOX } from './html-preview.ts'
 
@@ -43,15 +45,15 @@ async function fetchInlineResource(url: string, signal: AbortSignal): Promise<{ 
 }
 
 /**
- * Render the HTML preview. Browser / unsandboxed desktop: route-src iframe,
- * exactly as before. Sandboxed desktop: fetch the saved document and its local
+ * Render the HTML preview. Unsandboxed: route-src iframe,
+ * exactly as before. Sandboxed: fetch the saved document and its local
  * assets from the top frame, then frame an inlined blob. A fetch failure falls
  * back to route-src rather than inventing a new error surface.
  */
 export function HtmlPreviewFrame(props: HtmlPreviewFrameProps): ReactNode {
   const { src, title, className, sandboxed } = props
   const baseUrl = props.baseUrl ?? hostHttpBase()
-  const inline = sandboxed && isDesktopShell(baseUrl)
+  const inline = sandboxed
   const [blobUrl, setBlobUrl] = useState<string | undefined>(undefined)
   const [failed, setFailed] = useState(false)
 

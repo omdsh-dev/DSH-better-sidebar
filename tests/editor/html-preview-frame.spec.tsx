@@ -72,20 +72,51 @@ afterEach(() => {
 })
 
 describe('htmlPreviewFrame', () => {
-  it('renders the route-src iframe on a normal web page', () => {
+  it('renders the route-src iframe on a normal web page when the sandbox is off', () => {
     const html = renderToString(createElement(HtmlPreviewFrame, {
       src: '/sidebar/html/s1/p/a/index.html',
       title: 'index.html',
       className: 'frame',
-      sandboxed: true,
+      sandboxed: false,
       baseUrl: 'http://localhost/',
     }))
     const iframe = /<iframe[^>]*>/.exec(html)?.[0]
     expect(iframe).toBeDefined()
     expect(iframe).toContain('src="/sidebar/html/s1/p/a/index.html"')
-    expect(iframe).toContain(`sandbox="${HTML_IFRAME_SANDBOX}"`)
+    expect(iframe).not.toContain('sandbox=')
     expect(iframe).toContain('referrerPolicy="no-referrer"')
     expect(iframe).toContain('allow=""')
+  })
+
+  it('inlines assets into a sandboxed blob in browser mode too', async () => {
+    const { calls } = stubFetch()
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: () => 'blob:mock-web',
+    })
+    Object.defineProperty(URL, 'revokeObjectURL', {
+configurable: true,
+value: vi.fn(),
+})
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    const webSrc = 'http://localhost/sidebar/html/s1/p/docs/index.html'
+    await act(async () => {
+      root?.render(createElement(HtmlPreviewFrame, {
+        src: webSrc,
+        title: 'index.html',
+        className: 'frame',
+        sandboxed: true,
+        baseUrl: 'http://localhost/',
+      }))
+      await flush()
+    })
+    const iframe = container.querySelector('iframe')
+    expect(iframe?.getAttribute('src')).toBe('blob:mock-web')
+    expect(iframe?.getAttribute('sandbox')).toBe(HTML_IFRAME_SANDBOX)
+    expect(calls).toContain('http://localhost/sidebar/html/s1/p/docs/pic.png')
+    container.remove()
   })
 
   it('keeps the route-src iframe when the desktop sandbox is explicitly off', () => {
