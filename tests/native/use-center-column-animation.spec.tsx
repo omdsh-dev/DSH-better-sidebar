@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { createElement } from 'react'
+import { act } from 'react-dom/test-utils'
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useCenterColumn } from '../../src/client/shell/use-center-column.ts'
@@ -33,17 +34,9 @@ function buildCenterFixture(): {
   root.append(col)
   document.body.append(root)
 
-  const rectSpy = vi.spyOn(col, 'getBoundingClientRect').mockReturnValue({
-    x: 80,
-    y: 0,
-    left: 80,
-    right: 880,
-    top: 0,
-    bottom: 600,
-    width: 800,
-    height: 600,
-    toJSON: () => ({}),
-  } as DOMRect)
+  const rectSpy = vi.spyOn(col, 'getBoundingClientRect').mockImplementation(
+    () => new DOMRect(80 - window.scrollX, 0, 800, 600),
+  )
 
   const bottom = document.createElement('div')
   return {
@@ -68,6 +61,7 @@ describe('useCenterColumn animation and closed-panel guards', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
     if (originalResizeObserver === undefined) {
       Reflect.deleteProperty(globalThis, 'ResizeObserver')
@@ -133,6 +127,43 @@ describe('useCenterColumn animation and closed-panel guards', () => {
       expect(observer.disconnectCalls).toBe(0)
       expect(rectSpy).toHaveBeenCalledTimes(1)
       expect(bottom.style.getPropertyValue('left')).toBe('80px')
+    }
+    finally {
+      view.unmount()
+    }
+  })
+
+  it('tracks both viewport edges on horizontal document scroll without a resize (#869)', () => {
+    vi.useFakeTimers()
+    installResizeObserverRecorder()
+    const { bottomRef, bottom, rectSpy } = buildCenterFixture()
+    const scrollToX = (x: number): void => {
+      vi.stubGlobal('scrollX', x)
+      window.dispatchEvent(new Event('scroll'))
+    }
+    const frame = (): void => { act(() => { vi.advanceTimersToNextFrame() }) }
+    const view = renderRoot(createElement(Probe, { bottomRef, bottomOpen: true }))
+    try {
+      scrollToX(0)
+      frame()
+      expect(rectSpy).toHaveBeenCalledTimes(1)
+
+      scrollToX(96)
+      scrollToX(128)
+      frame()
+      expect(bottom.style.left).toBe('-48px')
+      expect(bottom.style.right).toBe(`${window.innerWidth - 752}px`)
+      expect(rectSpy).toHaveBeenCalledTimes(2)
+
+      scrollToX(0)
+      frame()
+      expect(bottom.style.left).toBe('80px')
+      expect(bottom.style.right).toBe(`${window.innerWidth - 880}px`)
+
+      scrollToX(48)
+      view.rerender(createElement(Probe, { bottomRef, bottomOpen: false }))
+      frame()
+      expect(rectSpy).toHaveBeenCalledTimes(3)
     }
     finally {
       view.unmount()
