@@ -71,22 +71,32 @@ interface Fixture {
   bindings?: readonly ClueBinding[]
 }
 
+const OWNER = {
+  id: 'ws-1',
+  path: '/ws',
+  sessionIds: ['session-1'],
+}
+const SAME_DIRECTORY = {
+  id: 'ws-2',
+  path: '/ws',
+  sessionIds: ['other-session'],
+}
+
 /** One fake mount: captures the pre-step listener and answers the registry. */
 function mount(fixture: Fixture = {}, options: {
   prefs?: Partial<SidebarPrefs>
-  resolveByPath?: (path: string) => Promise<{ id?: string } | undefined>
+  list?: () => readonly { id: string, sessionIds: readonly string[] }[]
   withEvents?: boolean
   origin?: string
 } = {}) {
   let listener: ((payload: unknown, next: () => Promise<unknown>) => Promise<unknown>) | undefined
-  const resolveByPath = vi.fn(options.resolveByPath ?? (async (path: string) => (path === '/ws'
-    ? { id: 'ws-1' }
-    : undefined)))
+  const list = vi.fn(options.list ?? (() => [OWNER]))
+  const resolveByPath = vi.fn(async () => SAME_DIRECTORY)
   const warnings: string[] = []
   const base = {
     get: (name: string) => {
       if (name === 'workspaceRegistry')
-        return { resolveByPath }
+        return { list, resolveByPath }
       if (name === 'webServer') {
         return {
           port: 3080,
@@ -127,6 +137,7 @@ function mount(fixture: Fixture = {}, options: {
   return {
     dispose,
     warnings,
+    list,
     resolveByPath,
     read,
     run: async (payloadValue: unknown, next: () => Promise<unknown>): Promise<unknown> => {
@@ -366,7 +377,7 @@ describe('installClueInjection', () => {
     // The claimed user message stays last; the context precedes it.
     expect((decision as { messages: readonly unknown[] }).messages.at(-1)).toBe(claimed.messages[0])
     // Bindings are only read through the service; no source read is performed.
-    expect(harness.resolveByPath).toHaveBeenCalledWith('/ws')
+    expect(harness.list).toHaveBeenCalledTimes(1)
     expect(harness.read).not.toHaveBeenCalled()
     harness.dispose()
   })
@@ -617,6 +628,7 @@ describe('installClueInjection', () => {
       turnStart(1),
     ]), 1, 2)
     expect(injectedOf(await harness.run(secondStep, nextOf(secondStep)))).toBeUndefined()
+    expect(harness.list).not.toHaveBeenCalled()
 
     const rejected = payload(session([
       turnStart(1),
@@ -726,9 +738,9 @@ describe('installClueInjection', () => {
 
     const teardown: { dispose?: () => void } = {}
     const resolving = mount(FIXTURE, {
-      resolveByPath: async () => {
+      list: () => {
         teardown.dispose?.()
-        return { id: 'ws-1' }
+        return [OWNER]
       },
     })
     teardown.dispose = resolving.dispose
@@ -781,7 +793,9 @@ describe('installClueInjection', () => {
     expect(injectedOf(await harness.run(samePayload, nextOf(samePayload)))).toBeUndefined()
 
     const otherWorkspace = mount(FIXTURE, {
-      resolveByPath: async () => ({ id: 'ws-2' }),
+      list: () => [
+        { ...OWNER, id: 'ws-2' },
+      ],
     })
     const otherPayload = payload(session(inherited, { ownFrom: 2, isSeeded: true }), 2)
     expect(readClueContextMarker(injectedOf(await otherWorkspace.run(otherPayload, nextOf(otherPayload)))!.source)?.workspaceId)
@@ -806,29 +820,33 @@ describe('installClueInjection', () => {
     harness.dispose()
   })
 
-  it('resolves the workspace from the session header cwd, never the process cwd, and skips an unresolvable one', async () => {
+  it('injects only the owning workspace when two workspaces share the session cwd', async () => {
     const harness = mount(FIXTURE, {
-      resolveByPath: async (path: string) => (path === '/foreign'
-        ? { id: 'ws-9' }
-        : undefined),
+      list: () => [SAME_DIRECTORY, OWNER],
     })
     const claimed = payload(session([
       turnStart(1),
-    ], { cwd: '/foreign' }))
-    await harness.run(claimed, nextOf(claimed))
-    expect(harness.resolveByPath).toHaveBeenCalledTimes(1)
-    expect(harness.resolveByPath).toHaveBeenCalledWith('/foreign')
-    expect(harness.resolveByPath).not.toHaveBeenCalledWith(process.cwd())
-    harness.dispose()
-
-    const unresolved = mount(FIXTURE, {
-      resolveByPath: async () => undefined,
-    })
-    const unresolvedPayload = payload(session([
-      turnStart(1),
     ]))
-    expect(injectedOf(await unresolved.run(unresolvedPayload, nextOf(unresolvedPayload)))).toBeUndefined()
-    unresolved.dispose()
+    const message = injectedOf(await harness.run(claimed, nextOf(claimed)))
+    expect(readClueContextMarker(message!.source)?.workspaceId).toBe(OWNER.id)
+    expect(harness.resolveByPath).not.toHaveBeenCalled()
+    expect(harness.list).toHaveBeenCalledTimes(1)
+    harness.dispose()
+  })
+
+  it('skips unowned sessions even in a registered directory, and tolerates registry errors', async () => {
+    for (const list of [
+      () => [SAME_DIRECTORY],
+      () => { throw new Error('registry unavailable') },
+    ]) {
+      const harness = mount(FIXTURE, { list })
+      const claimed = payload(session([
+        turnStart(1),
+      ]))
+      expect(injectedOf(await harness.run(claimed, nextOf(claimed)))).toBeUndefined()
+      expect(harness.resolveByPath).not.toHaveBeenCalled()
+      harness.dispose()
+    }
   })
 
   it('returns a disposer that removes the listener and degrades to a no-op without agent events', () => {

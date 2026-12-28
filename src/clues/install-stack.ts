@@ -47,16 +47,13 @@ import {
 } from './share/index.ts'
 import { createFeishuSources } from './sources/feishu/index.ts'
 import { createGithubSources } from './sources/github/index.ts'
+import { workspaceIdForSession } from './workspace-membership.ts'
 
 /**
  * The client-facing workspace lookup (session → host workspace id).
  *
- * Clue APIs address a workspace by its STABLE host id, and the browser's
- * workspace list exposes the id too on DSH 0.2.1; older/trimmed shells expose
- * only path + session membership. This method is the authoritative fallback:
- * the HOST resolves the session's registered workspace through the same
- * `workspaceRegistry.resolveByPath` the S5 injection uses (a registry lookup,
- * not a cwd guess — an unregistered directory answers "no workspace").
+ * 浏览器无法直接取得工作区 ID 时，与线索注入共用宿主登记的会话归属。
+ * 未登记时返回空值，避免按目录误选同路径的其他工作区。
  *
  * It is read-only and returns only the id, never a path, so it grants no
  * filesystem capability a caller did not already have.
@@ -91,11 +88,6 @@ export interface InstalledClueStack {
   readonly share: CluesShareService
   readonly github: GithubSourcesInstall
   readonly feishu: FeishuSourcesBundle
-}
-
-/** The host workspace registry subset the lookup consumes (structural). */
-interface WorkspaceRegistryLike {
-  resolveByPath: (path: string) => unknown
 }
 
 /** One required, non-empty string field of an API payload. */
@@ -200,38 +192,9 @@ export function installClueStack(ctx: Context, options: InstallClueStackOptions)
   // The client's authoritative workspace lookup. Registered on the ONE clue
   // API seam, so it rides the existing fenced `/sidebar/api` dispatcher (no
   // second route, no second fence).
-  const workspaceForSession: ClueApiHandler = async (payload) => {
+  const workspaceForSession: ClueApiHandler = (payload) => {
     const sessionId = requirePayloadString(payload, 'sessionId')
-    const session = ctx.sessions?.get(sessionId)
-    const cwd = session?.header?.cwd
-    if (typeof cwd !== 'string' || cwd === '')
-      return { workspaceId: null }
-    let registry: WorkspaceRegistryLike | undefined
-    try {
-      const candidate = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
-      registry = candidate !== null && typeof candidate === 'object'
-        ? candidate
-        : undefined
-    }
-    catch {
-      registry = undefined
-    }
-    if (registry === undefined || typeof registry.resolveByPath !== 'function') {
-      return { workspaceId: null }
-    }
-    try {
-      const workspace = await registry.resolveByPath(cwd) as { readonly id?: unknown } | undefined
-      const id = workspace?.id
-      return {
-        workspaceId: typeof id === 'string' && id !== ''
-          ? id
-          : null,
-      }
-    }
-    catch {
-      // An unregistered/removed directory is "no workspace", never a 500.
-      return { workspaceId: null }
-    }
+    return { workspaceId: workspaceIdForSession(ctx, sessionId) ?? null }
   }
   ctx.effect(() => clues.registerApi(CLUES_WORKSPACE_FOR_SESSION_API, workspaceForSession), 'dsh-better-sidebar: clue workspace lookup')
 
