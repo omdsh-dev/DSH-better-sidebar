@@ -627,12 +627,12 @@ export interface SidebarSubagentTiming {
 
 /** One direct-child row of the host's `subagentCatalog` projection. */
 export interface SidebarSubagentCatalogEntry {
-  /** Child session id (`childId` in the durable event). */
+  /** Local child session id or external execution id. */
   id: string
   /** Epoch ms the child was created. */
   createdAt: number
-  /** `unknown` keeps a child visible without claiming continuation support. */
-  mode: 'one-shot' | 'continuable' | 'unknown'
+  /** External executions have an identity but no local child session. */
+  mode: SidebarSubagentAddress['mode'] | 'external'
   /** Mode-specific label; continuable children always carry one. */
   label?: string
   /**

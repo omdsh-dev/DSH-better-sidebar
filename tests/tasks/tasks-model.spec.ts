@@ -138,6 +138,26 @@ describe('buildTasksModel', () => {
     expect(agents(model).find(node => node.id === 'b')?.state).toBe('done')
   })
 
+  it('keeps external executions visible without inventing local child sessions', () => {
+    const model = buildTasksModel(input({
+      catalogs: {
+        root: catalog([
+          child('remote', { mode: 'external', label: 'External worker' }),
+          child('local', { mode: 'continuable' }),
+          child('legacy', { mode: 'unknown' }),
+        ]),
+      },
+      folded: false,
+    }))
+    const rows = agents(model)
+    const remote = rows.find(node => node.id === 'remote')
+    expect(remote).toMatchObject({ mode: 'external', label: 'External worker' })
+    expect(remote?.childAddress).toBeUndefined()
+    expect(remote?.hasChildren).toBe(false)
+    expect(rows.find(node => node.id === 'local')?.childAddress?.mode).toBe('continuable')
+    expect(rows.find(node => node.id === 'legacy')?.childAddress?.mode).toBe('unknown')
+  })
+
   it('excludes Side Chat threads from the model', () => {
     const model = buildTasksModel(input({
       catalogs: {
