@@ -9,11 +9,11 @@ import type { SidebarStore } from '../../src/client/shell/state.ts'
  * 什么都不给看时，它手里还握着多少会自己跑起来的东西**。
  *
  * 三条断言来自用户确认的门禁口径（定时器 / 强制布局 / 请求计数）：
- *   1. **定时器**：非 blank 会话里挂载壳，只允许存在**一条** 500ms 表（共享的宿主
- *      右侧面板轮询器），且**不得**存在 5s 表（会话根的每 tab 轮询已被收敛成
- *      「按会话 + 可见性」）；页面隐藏时那条 500ms 表也必须消失。
+ *   1. **定时器**：非 blank 会话里挂载壳，**不得**存在 500ms 强制布局表，也
+ *      **不得**存在 5s 表（会话根的每 tab 轮询已被收敛成「按会话 + 可见性」）；
+ *      页面隐藏时布局相关的表也必须消失。
  *   2. **强制布局**：blank 会话的兜底入口在非 blank 会话里渲染 `null`，它的
- *      500ms 重对齐表因此不得存在——判据是「没人读布局」：宿主角落控件在场
+ *      重对齐与右栏观察因此不得存在——判据是「没人读布局」：宿主角落控件在场
  *      （`measure()` 能走到让位走查）时，命中测试次数必须为 0。
  *   3. **请求**：底部工作台收起时，壳自己不得发 `session.cwd`（宿主那个解析器
  *      每次未命中要 spawn `git` 并回扫 4 000 条事件）。
@@ -205,14 +205,15 @@ async function flush(): Promise<void> {
 }
 
 describe('steady state: the shell holds no work for things nobody can see', () => {
-  it('keeps one 500ms table, no session-root poller, and reads no layout', async () => {
+  it('keeps no 500ms layout table, no session-root poller, and reads no layout', async () => {
     installLedgers()
     appendHostCorner()
     const { unmount } = mountShell()
     await flush()
 
     const live = liveByDelay()
-    expect(live[500] ?? 0, 'exactly the shared right-panel poller may tick at 500ms').toBe(1)
+    expect(live[500] ?? 0, 'idle pages must not keep a 500ms layout poller').toBe(0)
+    expect(live[2500] ?? 0, 'a non-blank session must not keep the right-panel fallback armed').toBe(0)
     expect(live[5000] ?? 0, 'the collapsed workbench must not hold a session-root poller').toBe(0)
     expect(
       requests.filter(url => url.includes('session.cwd')),
@@ -235,17 +236,18 @@ describe('steady state: the shell holds no work for things nobody can see', () =
     appendHostCorner()
     const { unmount } = mountShell()
     await flush()
-    expect(liveByDelay()[500] ?? 0).toBe(1)
+    expect(liveByDelay()[500] ?? 0).toBe(0)
 
     act(() => { setPageHidden(true) })
-    expect(liveByDelay()[500] ?? 0, 'a hidden page must not keep the shared poller armed').toBe(0)
+    expect(liveByDelay()[500] ?? 0, 'a hidden page must not keep a layout poller armed').toBe(0)
+    expect(liveByDelay()[2500] ?? 0, 'a hidden page must not keep the fallback armed').toBe(0)
 
     act(() => { setPageHidden(false) })
-    expect(liveByDelay()[500] ?? 0, 'becoming visible again re-arms it').toBe(1)
+    expect(liveByDelay()[500] ?? 0, 'becoming visible again must not restore a 500ms layout poller').toBe(0)
     unmount()
   })
 
-  it('re-arms the shared table and nothing else when the page becomes visible again', async () => {
+  it('re-arms no layout poller when a non-blank page becomes visible again', async () => {
     installLedgers()
     appendHostCorner()
     const { unmount } = mountShell()
@@ -253,7 +255,8 @@ describe('steady state: the shell holds no work for things nobody can see', () =
     act(() => { setPageHidden(true) })
     expect(liveByDelay()[500] ?? 0).toBe(0)
     act(() => { setPageHidden(false) })
-    expect(liveByDelay()[500] ?? 0, 'becoming visible again re-arms exactly the shared table').toBe(1)
+    expect(liveByDelay()[500] ?? 0, 'becoming visible again must not arm a 500ms layout poller').toBe(0)
+    expect(liveByDelay()[2500] ?? 0, 'a non-blank session still must not arm the fallback').toBe(0)
     expect(liveByDelay()[5000] ?? 0, 'and nothing else').toBe(0)
     unmount()
   })
@@ -273,7 +276,7 @@ const TIMER_LEDGER: Array<{ file: string, gate: string, why: string }> = [
   {
     file: 'shell/right-panel-open.ts',
     gate: 'visibilitychange',
-    why: '宿主右侧面板展开态：全模块一条共享表，隐藏即 clearInterval',
+    why: '宿主右侧面板展开态：全模块一条低频兜底表，隐藏即 clearInterval',
   },
   {
     file: 'shell/use-center-column.ts',
@@ -283,7 +286,7 @@ const TIMER_LEDGER: Array<{ file: string, gate: string, why: string }> = [
   {
     file: 'shell/dock-fallback.tsx',
     gate: 'document.hidden',
-    why: '空白会话兜底入口的重对齐：只在入口真的渲染时建表',
+    why: '空白会话兜底入口的重对齐：只在入口真的渲染时建低频兜底表',
   },
   {
     file: 'ui/git-status.ts',

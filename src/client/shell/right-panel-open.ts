@@ -12,27 +12,31 @@
  * （= 不隐藏），按钮照旧出现、位置由 {@link ./dock-fallback.tsx} 的让位逻辑兜住；
  * 而不是读成「永远展开」把按钮永久藏掉。
  *
- * **全模块只有一份答案、一条表**（v0.25 的稳态开销治理）：早先每个消费者各建一条
+ * **全模块只有一份答案**（v0.25 的稳态开销治理）：早先每个消费者各建一条
  * 500ms 的表、各做两趟全文档 `querySelectorAll`（本文件 + `dock-fallback.tsx` 共两条），
- * 与挂载了多少个消费者成正比。现在订阅者只是引用计数——0 → 1 才起表并立刻读一次，
- * 1 → 0 就停表；消费者再多也只有一条表。
+ * 与挂载了多少个消费者成正比。现在订阅者只是引用计数——0 → 1 才开始观察并立刻读一次，
+ * 1 → 0 就停；消费者再多也只有一份观察。
  *
- * **页面不可见时表本身不存在**（不是「tick 进来再早退」）：隐藏的页面没有要服务的
- * 版面，`visibilitychange` 回到可见时才立刻读一次并重新起表。
+ * **空闲时不再每 500ms 强制布局**（#1297）：宿主开合右栏会改角落控件的属性 / 可见性，
+ * 用 `MutationObserver` + `resize` 跟这些变化；只有漏掉的 CSS 可见性变化才靠一条
+ * 低频兜底表补读。页面不可见时观察者和兜底表都不存在。
  */
 import { useEffect, useState } from 'react'
 
-/** 复核间隔：与备用入口的位置对齐同一节拍（500ms）。 */
-const POLL_MS = 500
+/** 漏掉 DOM 事件时的兜底复核间隔。空闲页不再按 500ms 强制布局。 */
+const FALLBACK_MS = 2500
 
 /** 共享的展开态答案；所有消费者读同一份。 */
 let open = false
 
-/** 当前订阅者；0 → 1 起表（并立刻读一次），1 → 0 停表。 */
+/** 当前订阅者；0 → 1 起观察（并立刻读一次），1 → 0 停。 */
 const listeners = new Set<(next: boolean) => void>()
 
-/** 全模块**唯一**的定时器：消费者再多也只有这一条。 */
+/** 全模块**唯一**的兜底定时器：消费者再多也只有这一条。 */
 let timer: ReturnType<typeof setInterval> | undefined
+
+/** 角落控件及其祖先的 DOM 变化；空闲时不读布局。 */
+let observer: MutationObserver | undefined
 
 /** 真实浏览器里的 document；SSR / 极端环境缺席。 */
 function pageDocument(): Document | undefined {
@@ -97,6 +101,45 @@ function publish(): void {
   for (const listener of listeners) listener(next)
 }
 
+const PANEL_SELECTOR = '[data-sidebar-right-expand], [data-sidebar-right-toggle], [data-sidebar-right-panel], [data-animating]'
+
+/** 这次 DOM 变化是否可能改了右栏角落控件的在场或可见性。 */
+function mutationTouchesPanel(records: MutationRecord[]): boolean {
+  for (const record of records) {
+    const target = record.target
+    if (target instanceof Element) {
+      if (target.closest(PANEL_SELECTOR) !== null)
+        return true
+      if (target.querySelector(PANEL_SELECTOR) !== null)
+        return true
+    }
+    for (const node of [
+      ...record.addedNodes,
+      ...record.removedNodes,
+    ]) {
+      if (!(node instanceof Element))
+        continue
+      if (node.matches(PANEL_SELECTOR) || node.querySelector(PANEL_SELECTOR) !== null)
+        return true
+    }
+  }
+  return false
+}
+
+function onMutations(records: MutationRecord[]): void {
+  if (!pageVisible())
+    return
+  if (!mutationTouchesPanel(records))
+    return
+  publish()
+}
+
+function onResize(): void {
+  if (!pageVisible())
+    return
+  publish()
+}
+
 function stopTimer(): void {
   if (timer === undefined)
     return
@@ -104,26 +147,71 @@ function stopTimer(): void {
   timer = undefined
 }
 
-/** 起表；页面不可见时**不建表**（不是建了再早退）。 */
+function stopObserver(): void {
+  observer?.disconnect()
+  observer = undefined
+}
+
+/** 起兜底表；页面不可见时**不建表**（不是建了再早退）。 */
 function startTimer(): void {
   if (timer !== undefined)
     return
   if (!pageVisible())
     return
-  timer = setInterval(publish, POLL_MS)
+  timer = setInterval(publish, FALLBACK_MS)
+}
+
+function startObserver(): void {
+  if (observer !== undefined)
+    return
+  if (!pageVisible())
+    return
+  const doc = pageDocument()
+  if (doc === undefined || typeof MutationObserver === 'undefined')
+    return
+  observer = new MutationObserver(onMutations)
+  observer.observe(doc.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+  })
+}
+
+let watching = false
+
+function startWatching(): void {
+  if (!pageVisible())
+    return
+  startObserver()
+  startTimer()
+  if (watching)
+    return
+  watching = true
+  if (typeof window !== 'undefined')
+    window.addEventListener('resize', onResize)
+}
+
+function stopWatching(): void {
+  stopTimer()
+  stopObserver()
+  if (!watching)
+    return
+  watching = false
+  if (typeof window !== 'undefined')
+    window.removeEventListener('resize', onResize)
 }
 
 function onVisibilityChange(): void {
   if (!pageVisible()) {
-    // 隐藏即停表：没有要服务的版面，让这条表彻底消失。
-    stopTimer()
+    // 隐藏即停：没有要服务的版面，观察者和兜底表都彻底消失。
+    stopWatching()
     return
   }
   if (listeners.size === 0)
     return
-  // 回到可见：先补一次（隐藏期间面板可能已经开合），再把表接回去。
+  // 回到可见：先补一次（隐藏期间面板可能已经开合），再把观察接回去。
   publish()
-  startTimer()
+  startWatching()
 }
 
 function subscribe(listener: (next: boolean) => void): () => void {
@@ -133,22 +221,23 @@ function subscribe(listener: (next: boolean) => void): () => void {
     pageDocument()?.addEventListener('visibilitychange', onVisibilityChange)
     // 第一个消费者挂上时立刻读一次；隐藏的页面跳过（`open` 保持上一次的答案，
     // 回到可见时 onVisibilityChange 会补上）。
-    if (pageVisible())
+    if (pageVisible()) {
       publish()
-    startTimer()
+      startWatching()
+    }
   }
   return () => {
     listeners.delete(listener)
     if (listeners.size > 0)
       return
-    stopTimer()
+    stopWatching()
     pageDocument()?.removeEventListener('visibilitychange', onVisibilityChange)
   }
 }
 
 /**
  * 首帧同步读取（与旧实现同为渲染期读一次）：可见时读一次并更新共享缓存，但不广播——
- * 渲染期不能触发别人的更新，其他消费者各自的 state 会在下一次 tick 或订阅时对齐。
+ * 渲染期不能触发别人的更新，其他消费者各自的 state 会在下一次变化或订阅时对齐。
  * 页面不可见时直接用缓存，一次版都不量。
  */
 function primeOpen(): boolean {
@@ -160,8 +249,8 @@ function primeOpen(): boolean {
 
 /**
  * 跟踪宿主右侧面板的展开态。
- * @returns 展开时为 true（首帧同步读取，之后由模块级共享 poller 每 500ms 复核；
- *  订阅者归零即停表，页面隐藏期间不起表）。
+ * @returns 展开时为 true（首帧同步读取，之后由共享观察者在 DOM / 尺寸变化时复核；
+ *  订阅者归零即停，页面隐藏期间不观察）。
  */
 export function useRightPanelOpen(): boolean {
   const [isOpen, setIsOpen] = useState(primeOpen)
