@@ -422,6 +422,12 @@ const FRAME_SITE_LEDGER: Array<{
     why: 'MutationObserver 合帧：locateFrame 非空即跳过',
   },
   {
+    file: 'builtins/image-preview.tsx',
+    sites: 2,
+    kind: 'bounded',
+    why: '图片测距拖拽边缘自动滚动：松手、移出边缘带、触及 overscroll 或卸载/关闭工具即停',
+  },
+  {
     file: 'ui/use-scroll-load.ts',
     sites: 1,
     kind: 'one-shot',

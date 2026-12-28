@@ -165,7 +165,7 @@ describe('host plugin smoke', () => {
       // No settings service in the smoke context: the registration callback
       // never runs (cordis' service-less inject behaves the same).
       inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-        if (deps.includes('connection.authentication')) {
+        if (deps.includes('connection:authentication')) {
           callback({
             connection: {
               admit: () => ({ peer: null }),
@@ -235,7 +235,7 @@ describe('host plugin smoke', () => {
           effects.push(cleanup)
       },
       inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-        if (deps.includes('connection.authentication')) {
+        if (deps.includes('connection:authentication')) {
           callback({
             connection: {
               admit: () => ({ peer: null }),
@@ -306,7 +306,7 @@ describe('host plugin smoke', () => {
           effects.push(cleanup)
       },
       inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-        if (deps.includes('connection.authentication')) {
+        if (deps.includes('connection:authentication')) {
           callback({
             connection: {
               admit: () => ({ peer: null }),
@@ -668,7 +668,7 @@ describe('session cwd resolution over the API route', () => {
       effect: (fn: () => void | (() => void)) => { fn() },
       // No settings service: the namespace registration never runs.
       inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-        if (deps.includes('connection.authentication')) {
+        if (deps.includes('connection:authentication')) {
           callback({
             connection: {
               admit: () => ({ peer: null }),
@@ -2623,7 +2623,7 @@ function mountWithSettings(settings?: unknown, home?: string): SidebarWebRoute {
     inject: (deps: string[], callback: (sctx: { settings: unknown }) => void) => {
       if (deps.includes('settings') && settings !== undefined)
         callback({ settings })
-      if (deps.includes('connection.authentication')) {
+      if (deps.includes('connection:authentication')) {
         callback({
           connection: {
             admit: () => ({ peer: null }),
@@ -2895,7 +2895,7 @@ describe('agent sidebar-open tool gating', () => {
       inject: (deps: readonly string[], callback: (sctx: { settings: unknown }) => void) => {
         if (deps.includes('settings'))
           callback({ settings })
-        if (deps.includes('connection.authentication')) {
+        if (deps.includes('connection:authentication')) {
           callback({
             connection: {
               admit: () => ({ peer: null }),

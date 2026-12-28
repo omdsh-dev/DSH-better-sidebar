@@ -111,6 +111,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* On iOS a long press on this label would otherwise be taken by the
+     system's text-selection callout, which cancels the press before the
+     row's long-press timer (see file-tree.tsx) can open the row menu.
+     Scoped to the tree's own label element — rows, the inline rename
+     input, tabs, the editor and the chat keep native selection. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* ── Inline rename / new-folder editor ─────────────────────────────────── */

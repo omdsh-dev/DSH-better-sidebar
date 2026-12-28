@@ -64,7 +64,7 @@ case "$VARIANT" in
   *) die "--variant 只支持 dual / tab-only / no-context / all（收到 $VARIANT）" ;;
 esac
 
-e2e_require_cmd node "DSH 运行需要 Node.js >= 20"
+e2e_require_cmd node "DSH 0.4 运行需要 Node.js ^24.22.3 || >=26.13.1"
 e2e_require_cmd pnpm "dsh plugin 转发给 pnpm"
 e2e_require_cmd npm "打包 fixture 插件需要"
 

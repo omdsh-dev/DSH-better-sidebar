@@ -629,9 +629,10 @@ describe('sidebar background-activity auto-activation (#162)', () => {
       const sidebar = mountSidebar(1024, false, { columnExpanded: true, activeKind: 'editor' })
       await publishActivity(sidebar, source)
       // The page is still CREATED — the event is never dropped — but without
-      // the focus op (`revealIfOpened: false` is exactly the host's "place it,
-      // do not focus it"): that pair is what the takeover gate used to buy by
-      // returning early, at the price of losing the page.
+      // taking the reader's page over: the service forwards `reveal: false` to
+      // the native surface, which places the page and then focuses the
+      // reader's previous active tab back (see native-surface.spec.ts —
+      // DSH's own `openTab` always activates the page it places).
       expect(sidebar.surface.opens).toEqual([
         {
           sessionId: sidebar.sessionId,
@@ -640,6 +641,7 @@ describe('sidebar background-activity auto-activation (#162)', () => {
             title: expect.any(String),
           }),
           revealIfOpened: false,
+          reveal: false,
         },
       ])
       // No park either: the column stays as the reader left it.

@@ -3,7 +3,7 @@ import type { SidebarHttpRequest, SidebarWebRoute, SidebarWebUpgradeRoute } from
  * The sidebar must use native Connection admission, never a reconstructed trust list.
  *
  * DSH 0.2.3 deleted `requestRejection`: `admit` is the only admission call and it
- * verifies credentials through the NESTED `connection.authentication` service,
+ * verifies credentials through the NESTED `connection:authentication` service,
  * which cordis only exposes to the caller that injected the dependency. The
  * plugin therefore admits from its injected child fiber and has no second path:
  * without the provider every fenced request fails loudly.
@@ -24,7 +24,7 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
       : { rejection })
   const providerConnection = { admit: providerAdmit }
   const connection = {
-    admit: () => { throw new Error('cannot get property "connection.authentication" without inject') },
+    admit: () => { throw new Error('cannot get property "connection:authentication" without inject') },
   }
   const routes: SidebarWebRoute[] = []
   const upgrades: SidebarWebUpgradeRoute[] = []
@@ -59,7 +59,7 @@ function mount(initialRejection: 401 | 403 | undefined = undefined, activateProv
   } as never)
   if (activateProvider) {
     for (const injection of injections) {
-      if (injection.deps.includes('connection.authentication'))
+      if (injection.deps.includes('connection:authentication'))
         injection.activate({ connection: providerConnection })
     }
   }

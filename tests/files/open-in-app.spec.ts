@@ -19,7 +19,7 @@ interface RemoteCalls {
   open: { path: string, action?: 'reveal', application?: string }[]
 }
 
-/** A fake `ctx.remote.desktopFiles` recording every call. */
+/** A fake `remote:desktopFiles` service recording every call. */
 function fakeCtx(options: {
   canOpen?: boolean
   apps?: readonly { id: string, name: string, default: boolean, icon: string | null }[]
@@ -48,7 +48,7 @@ function fakeCtx(options: {
   }
   return {
     ctx: {
-      get: (name: string) => (name === 'remote.desktopFiles'
+      get: (name: string) => (name === 'remote:desktopFiles'
         ? desktopFiles
         : undefined),
     },
@@ -203,10 +203,10 @@ describe('createOpenInApp', () => {
 
 describe('createOpenInApp (host inject guard)', () => {
   it('treats a ctx that THROWS on service access as unavailable instead of crashing the caller', async () => {
-    // Cordis raises `cannot get property "remote.session" without inject`
+    // Cordis raises `cannot get property "remote:desktopFiles" without inject`
     // when the bundle forgets the inject entry; a render path must survive it.
     const adapter = createOpenInApp({
-      get: () => { throw new Error('cannot get property "remote.session" without inject') },
+      get: () => { throw new Error('cannot get property "remote:desktopFiles" without inject') },
     })
     expect(await adapter.probe()).toBe(false)
     expect(await adapter.fileApps('/tmp/a.ts')).toBeNull()
@@ -216,8 +216,8 @@ describe('createOpenInApp (host inject guard)', () => {
 })
 
 describe('createOpenInApp (real Cordis namespace resolution)', () => {
-  it('reaches remote.desktopFiles without declaring the nested service as an inject entry', async () => {
-    // A Remote namespace is its own service (`remote.desktopFiles`), and the
+  it('reaches remote:desktopFiles without declaring the nested service as an inject entry', async () => {
+    // A Remote namespace is its own service (`remote:desktopFiles` on DSH 0.4), and the
     // context guards a nested property read: `ctx.get('remote').desktopFiles`
     // throws even when `remote` is injected. The adapter must read the service
     // by its full name instead, or the panel silently degrades to no control.
@@ -225,7 +225,7 @@ describe('createOpenInApp (real Cordis namespace resolution)', () => {
       constructor(ctx: CordisContext) { super(ctx, 'remote') }
     }
     class FakeDesktopFiles extends Service {
-      constructor(ctx: CordisContext) { super(ctx, 'remote.desktopFiles') }
+      constructor(ctx: CordisContext) { super(ctx, 'remote:desktopFiles') }
       async canOpen() { return { ok: true, value: true } }
       async applications() { return { ok: true, value: [] } }
       async open() { return { ok: true } }
@@ -237,7 +237,7 @@ describe('createOpenInApp (real Cordis namespace resolution)', () => {
       apply: (ctx) => { new FakeRemote(ctx) },
     })
     await runtime.plugin({
-      name: 'remote.desktopFiles',
+      name: 'remote:desktopFiles',
       apply: (ctx) => { new FakeDesktopFiles(ctx) },
     })
     let consumer: CordisContext | undefined

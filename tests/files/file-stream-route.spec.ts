@@ -84,7 +84,7 @@ async function serve(workspace: string): Promise<{ origin: string, routes: Sideb
     },
     effect: (fn) => { fn() },
     inject: (deps: readonly string[], callback: (sctx: never) => void) => {
-      if (deps.includes('connection.authentication')) {
+      if (deps.includes('connection:authentication')) {
         callback({
           connection: {
             admit: () => ({ peer: null }),

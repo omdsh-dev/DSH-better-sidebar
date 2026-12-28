@@ -1,9 +1,0 @@
-## zh
-
-- 📚 **「储存库」展开层**：在「更改」与「提交图」之间新增可折叠的储存库树，按父子层级列出工作区仓库与子模块；每行显示仓库图标、名称、HEAD（分支 / 标签 / 8 位提交哈希）与同步或发布按钮，当前仓库使用选中图标与高亮。不提供每个储存库的 `...` 菜单；点击 HEAD 弹出宿主 Menu 列出该仓库的分支，选择后直接在该子仓库切换分支，不改动当前选中的仓库。同步/发布只作用于对应仓库；单仓库工作区同样显示该展开层，旧的分支仓库切换行与「更多操作 → 仓库」子菜单移除。
-  - 🧪 测试：`tests/git/git.spec.ts` 覆盖仓库摘要（标签、游离提交、未出生分支、上游与嵌套子模块父子关系）、`tests/git/git-remote-actions.spec.ts` 覆盖发布与列表路由；`tests/git/git-repositories.spec.tsx`、`tests/git/repo-tree.spec.ts` 与 `tests/git/git-view-worktree.spec.tsx` 覆盖树层级、选择、分支 Menu、仓库级操作与回退；`tests/e2e/git-repositories.e2e.ts` 在真实宿主挂载后覆盖同一交互。
-
-## en
-
-- 📚 **Repositories disclosure**: a collapsible repository tree now sits between Changes and Graph, listing workspace repositories and submodules by parent/child hierarchy. Each row shows the repository icon, name, HEAD (branch, tag, or 8-character commit hash), and sync/publish action; the active repository uses the selected icon and highlight. There is no per-repository `...` menu; clicking HEAD opens a host Menu of that repository's branches, and choosing one switches that submodule's branch without changing the active repository. Sync and publish target that repository only; single-repository workspaces show the disclosure too, and the old repository switcher row and More Actions -> Repository submenu are removed.
-  - 🧪 Tests: `tests/git/git.spec.ts` covers repository summaries (tags, detached commits, unborn branches, upstreams and nested submodule parents), `tests/git/git-remote-actions.spec.ts` covers the publish and inventory routes; `tests/git/git-repositories.spec.tsx`, `tests/git/repo-tree.spec.ts` and `tests/git/git-view-worktree.spec.tsx` cover tree nesting, selection, the branch Menu, repository-scoped actions and the fallback; `tests/e2e/git-repositories.e2e.ts` covers the same interaction in a mounted real host.

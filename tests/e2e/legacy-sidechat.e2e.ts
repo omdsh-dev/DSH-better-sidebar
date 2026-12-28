@@ -10,8 +10,8 @@
  * CONTRACT PINNED HERE:
  * 1. Clicking our Side Chat card does NOT attempt a fork that the legacy
  *    plugin cannot serve and does NOT show the no-turn notice;
- * 2. the card replaces the guide tab with the hub's `outdated` state, which
- *    explains the version mismatch and offers the plugin-manager action;
+ * 2. the card replaces the guide tab with the hub's `reinstall` state, which
+ *    explains the version mismatch and offers the reinstall action;
  * 3. the host's own guide card is only hidden for the compatible plugin
  *    (covered in `tests/sidechat/guide-sidechat.spec.tsx`).
  */
@@ -45,9 +45,10 @@ test('clicking Side Chat with the legacy tab-only plugin opens the upgrade guide
 
     const hub = page.locator('[data-sidebar-surface="sidechat-hub"]')
     await expect(hub).toBeVisible({ timeout: 30_000 })
-    await expect(hub).toHaveAttribute('data-better-sidechat-state', 'outdated')
-    await expect(hub).toContainText(/outdated|版本过旧/)
-    await expect(hub).toContainText(/matching DSH|与 DSH 匹配/)
+    await expect(hub).toHaveAttribute('data-better-sidechat-state', 'reinstall')
+    await expect(hub).toContainText(/version mismatch|版本不匹配/)
+    await expect(hub).toContainText(/Reinstalling removes|重装会先卸载/)
+    await expect(hub.locator('[data-better-sidechat-reinstall]')).toBeVisible()
     await expect(hub.locator('[data-better-sidechat-open-plugins]')).toBeVisible()
     await expect(hub.locator('[data-better-sidechat-new]')).toHaveCount(0)
     await expect(page.locator('[data-better-sidechat-fork-notice]')).toHaveCount(0)

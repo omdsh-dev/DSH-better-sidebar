@@ -152,30 +152,25 @@ export function bindSidebarSettingsFace(
     // on, and turning it off mid-session unregisters the tool and drops the
     // queued (undelivered) open requests. Already-delivered opens keep their
     // tabs — the tools' only lever is the queue, not the rendered state.
-    const prefsOf = (): SidebarPrefs => {
-      const value = viewOf().value
+    const prefsOf = (view: { value?: unknown } = viewOf()): SidebarPrefs => {
+      const value = view.value
       return value !== null && typeof value === 'object'
         ? value as SidebarPrefs
         : SIDEBAR_PREFS_DEFAULTS
     }
     /**
-     * The live `agentOpenTools` switch, or `undefined` when the form cannot be
-     * read right now. The host's settings service only lists entries whose
-     * fiber is ACTIVE, so a row missing from `describe()` is a NORMAL state
+     * The live `agentOpenTools` switch from an already-read view, or
+     * `undefined` when the form is absent or unreadable right now. The host's
+     * settings service only lists entries whose fiber is ACTIVE, so a row
+     * missing from `describe()` is a NORMAL state
      * during (re)mount and live-commit windows; a thrown read is the same
      * unknown. `prefsOf()` maps that absence to the schema default (`false`),
      * which is right for consumers but WRONG for this gate: it would read
      * "unknown" as "the user turned the tool off" and unregister a live tool
      * mid-session (issue #951). Only an explicit boolean is a user decision.
      */
-    const openToolsSetting = (): boolean | undefined => {
-      let value: unknown
-      try {
-        value = viewOf().value
-      }
-      catch {
-        return undefined
-      }
+    const openToolsSettingOf = (view: { value?: unknown }): boolean | undefined => {
+      const value = view.value
       if (value === null || typeof value !== 'object')
         return undefined
       const flag = (value as { agentOpenTools?: unknown }).agentOpenTools
@@ -183,8 +178,10 @@ export function bindSidebarSettingsFace(
         ? flag
         : undefined
     }
-    const syncOpenToolsGate = (): void => {
-      const enabled = openToolsSetting()
+    const syncOpenToolsGate = (view: { value?: unknown } | undefined): void => {
+      const enabled = view === undefined
+        ? undefined
+        : openToolsSettingOf(view)
       // Unknown (absent row / failed read) keeps the current registration.
       // Explicit false unregisters once: the null guard also makes repeated
       // syncs idempotent (no double-registration, no second disposal).
@@ -204,28 +201,55 @@ export function bindSidebarSettingsFace(
         agentOpenRegistry.drainAll()
       }
     }
+    /**
+     * Read the form once and reconcile the open-tool gate from that same
+     * snapshot (#1475: a single get/update must not describe twice). A failed
+     * read is "unknown" for the gate so a live registration is kept (#951),
+     * while the error still reaches the caller as before.
+     */
+    const readViewAndSync = (): { value?: unknown, revision?: number } => {
+      let view: { value?: unknown, revision?: number }
+      try {
+        view = viewOf()
+      }
+      catch (error) {
+        syncOpenToolsGate(undefined)
+        throw error
+      }
+      syncOpenToolsGate(view)
+      return view
+    }
+    const refreshOpenToolsGate = (): void => {
+      let view: { value?: unknown, revision?: number } | undefined
+      try {
+        view = viewOf()
+      }
+      catch {
+        view = undefined
+      }
+      syncOpenToolsGate(view)
+    }
     settingsFace = {
       // Two triggers cover what the 0.1.6 namespace watch used to: the
       // plugin's own writes flow through `update`, and the client re-reads
       // this face on every `settings/document-updated` push. (The host emits
       // that event on the settings service's own context, which is not an
       // ancestor of this plugin's fiber, so a listener here would never run.)
-      get: () => { syncOpenToolsGate(); return viewOf() },
+      get: () => readViewAndSync(),
       externalDisable,
       update: async (patch, expectedRevision) => {
         await sctx.settings.update(ns, patch, expectedRevision)
         // The write IS the user's decision landing; re-read now instead of
         // waiting for some later `settings.get` to happen to run (issue #951).
-        syncOpenToolsGate()
-        return viewOf()
+        return readViewAndSync()
       },
     }
-    syncOpenToolsGate()
+    refreshOpenToolsGate()
     // The row is addressable only after the loader mounts it, so the
     // injection-time sync above ran before the user's value could be read
     // (issue #951: the first turn after a restart missed the tool).
     void Promise.resolve(ctx.loader?.await?.()).then(() => {
-      syncOpenToolsGate()
+      refreshOpenToolsGate()
     })
   })
 

@@ -1,5 +1,5 @@
 import type { Context } from '../../shared/context-types.ts'
-import type { OfficialSidechatEnsure } from './sidechat-install.ts'
+import type { OfficialSidechatEnsure, OfficialSidechatVersionCheck } from './sidechat-install.ts'
 import type { SidechatListRow, SidechatSessionsFace } from './sidechat-list.ts'
 import type { OfficialSidechatFailureKey } from './sidechat-official.tsx'
 import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -23,12 +23,12 @@ import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client'
  * It deliberately renders no transcript and no composer: a second conversation
  * view would be the backend this page replaced.
  */
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { sidechatTabIcon } from '../builtins/tab-icons.tsx'
 import { t } from '../locales/index.ts'
 import { ActionButton, Callout, EmptyState, ListRow, SidebarToolbar } from '../ui/index.ts'
 import css from './sidechat-home.module.css'
-import { ensureOfficialSidechat } from './sidechat-install.ts'
+import { ensureOfficialSidechat, officialSidechatVersionOf, reinstallOfficialSidechat } from './sidechat-install.ts'
 import {
   EMPTY_SIDECHAT_LIST,
   openSidechatTab,
@@ -52,13 +52,14 @@ export interface SideChatHomeProps {
 /**
  * One line describing the install outcome (absent while nothing ran).
  * @param outcome - the last install attempt's result, if any.
+ * @param reinstalled - whether the last attempt was a reinstall.
  * @returns the message, or undefined before the first attempt.
  */
-function outcomeMessage(outcome: OfficialSidechatEnsure | undefined): string | undefined {
+function outcomeMessage(outcome: OfficialSidechatEnsure | undefined, reinstalled = false): string | undefined {
   if (outcome === undefined || outcome.kind === 'ready')
     return undefined
   if (outcome.kind === 'reload-required')
-    return t('sideChatOfficialReady')
+    return t(reinstalled ? 'sideChatOfficialReinstalled' : 'sideChatOfficialReady')
   if (outcome.kind === 'restart-required')
     return t('sideChatOfficialRestart')
   return `${t('sideChatOfficialFailed')}: ${outcome.message}`
@@ -96,10 +97,26 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
   const snapshot = useCallback(() => store?.getSnapshot() ?? EMPTY_SIDECHAT_LIST, [store])
   const list = useSyncExternalStore(subscribe, snapshot)
   const state = officialSidechatStateOf(ctx)
-  const [busy, setBusy] = useState<'new' | 'install' | undefined>(undefined)
+  const [versionCheck, setVersionCheck] = useState<OfficialSidechatVersionCheck | undefined>(undefined)
+  const [busy, setBusy] = useState<'new' | 'install' | 'reinstall' | undefined>(undefined)
   const [outcome, setOutcome] = useState<OfficialSidechatEnsure | undefined>(undefined)
+  const [reinstalled, setReinstalled] = useState(false)
   const [failure, setFailure] = useState<OfficialSidechatFailureKey | null>(null)
   const children: SidechatListRow[] = sidechatChildrenOf(list, sessionId)
+
+  useEffect(() => {
+    let live = true
+    void officialSidechatVersionOf(ctx).then((check) => {
+      if (live)
+        setVersionCheck(check)
+    }, () => {})
+    return () => { live = false }
+  }, [ctx])
+
+  const mismatch = versionCheck?.kind === 'mismatch'
+    ? versionCheck
+    : undefined
+  const needsReinstall = mismatch !== undefined || state === 'outdated'
 
   const create = (): void => {
     if (busy !== undefined)
@@ -119,16 +136,26 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
     void ensureOfficialSidechat(ctx).then((result) => { setOutcome(result) }).finally(() => { setBusy(undefined) })
   }
 
-  const outcomeText = outcomeMessage(outcome)
-  const openPlugins = state === 'outdated'
-    ? openPluginsOf(ctx)
-    : undefined
+  const reinstall = (): void => {
+    if (busy !== undefined || reinstalled)
+      return
+    setBusy('reinstall')
+    setFailure(null)
+    void reinstallOfficialSidechat(ctx).then((result) => {
+      setOutcome(result)
+      if (result.kind === 'reload-required')
+        setReinstalled(true)
+    }).finally(() => { setBusy(undefined) })
+  }
+
+  const outcomeText = outcomeMessage(outcome, reinstalled)
+  const openPlugins = openPluginsOf(ctx)
 
   return (
-    <div className={css.page} data-sidebar-surface="sidechat-hub" data-better-sidechat-state={state}>
+    <div className={css.page} data-sidebar-surface="sidechat-hub" data-better-sidechat-state={needsReinstall ? 'reinstall' : state}>
       <SidebarToolbar
         start={<span className={css.title}>{t('sideChat')}</span>}
-        end={state === 'ready'
+        end={state === 'ready' && !needsReinstall
           ? (
               <ActionButton variant="outline" size="sm" busy={busy === 'new'} onClick={create} data-better-sidechat-new="">
                 {t('sideChatNew')}
@@ -137,19 +164,28 @@ export function SideChatHome({ ctx, sessionId }: SideChatHomeProps) {
           : undefined}
       />
       <div className={css.body}>
-        {state === 'outdated'
+        {needsReinstall
           ? (
               <EmptyState
                 icon={sidechatTabIcon(20)}
-                title={t('sideChatOfficialOutdated')}
-                description={t('sideChatOfficialOutdatedDesc')}
-                actions={openPlugins === undefined
-                  ? undefined
-                  : (
-                      <ActionButton variant="primary" onClick={openPlugins} data-better-sidechat-open-plugins="">
+                title={t('sideChatOfficialReinstallTitle')}
+                description={mismatch === undefined
+                  ? t('sideChatOfficialReinstallDesc')
+                  : `${t('sideChatOfficialReinstallDetail', { installed: mismatch.installed, host: mismatch.host })} ${t('sideChatOfficialReinstallDesc')}`}
+                actions={(
+                  <>
+                    <ActionButton variant="primary" busy={busy === 'reinstall'} disabled={reinstalled} onClick={reinstall} data-better-sidechat-reinstall="">
+                      {busy === 'reinstall'
+                        ? t('sideChatOfficialReinstalling')
+                        : t('sideChatOfficialReinstall')}
+                    </ActionButton>
+                    {openPlugins !== undefined && (
+                      <ActionButton variant="outline" onClick={openPlugins} data-better-sidechat-open-plugins="">
                         {t('sideChatOfficialOpenPlugins')}
                       </ActionButton>
                     )}
+                  </>
+                )}
               />
             )
           : state === 'missing'

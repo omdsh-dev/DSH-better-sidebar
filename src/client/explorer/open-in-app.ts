@@ -5,8 +5,9 @@
  *
  * Two host facilities back this, and the adapter simply picks the right one:
  *
- * - The Host Remote: DSH 0.3.0 exposes the verified desktop handoffs under
- *   `ctx.remote.desktopFiles` — `canOpen()` reports whether this deployment
+ * - The Host Remote: DSH 0.3.0+ exposes the verified desktop handoffs under
+ *   `ctx.remote.desktopFiles` (property access; the Cordis service key is
+ *   `remote:desktopFiles` on DSH 0.4) — `canOpen()` reports whether this deployment
  *   can hand a path to a native desktop, `applications({path})` lists the OS
  *   handlers REGISTERED for one file, and `open({path, action?, application?})`
  *   opens a path or reveals it in the file manager. 0.2.x hosts shipped the
@@ -57,7 +58,7 @@ export interface OpenInApp {
   reveal: (path: string) => Promise<boolean>
 }
 
-/** The slice of `ctx.remote.desktopFiles` this module calls (structurally typed). */
+/** The slice of the desktop-files Remote (`remote:desktopFiles` service) this module calls (structurally typed). */
 interface DesktopFilesRemote {
   canOpen: () => Promise<{ ok: boolean, value?: boolean }>
   applications: (request: { path: string }) => Promise<{ ok: boolean, value?: readonly RawFileApplication[] }>
@@ -90,17 +91,18 @@ function appLabel(id: string): string {
 /**
  * The remote namespace, or undefined when the client assembly lacks it.
  *
- * Every Remote namespace is its own Cordis service (`remote.desktopFiles`),
- * and the context guards a nested property read without a matching `inject`
- * entry: `ctx.get('remote').desktopFiles` throws even when `remote` is
- * injected. Reading the service by its FULL name resolves it without that
- * gate, so a composition without the Host Remote assembly degrades to "no
- * control" instead of taking a render down with it; the shape probe below
- * still rejects an assembly that serves something else.
+ * Every Remote namespace is its own Cordis service (`remote:desktopFiles` on
+ * DSH 0.4 — the associated service key uses `:` since 0.4), and the context
+ * guards a nested property read without a matching `inject` entry:
+ * `ctx.get('remote').desktopFiles` throws even when `remote` is injected.
+ * Reading the service by its FULL name resolves it without that gate, so a
+ * composition without the Host Remote assembly degrades to "no control"
+ * instead of taking a render down with it; the shape probe below still rejects
+ * an assembly that serves something else.
  */
 function remoteOf(ctx: CtxLike): DesktopFilesRemote | undefined {
   try {
-    const files = ctx.get('remote.desktopFiles') as DesktopFilesRemote | undefined
+    const files = ctx.get('remote:desktopFiles') as DesktopFilesRemote | undefined
     return files !== undefined && typeof files.open === 'function' && typeof files.canOpen === 'function'
       ? files
       : undefined

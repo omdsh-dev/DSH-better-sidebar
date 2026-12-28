@@ -17,7 +17,7 @@ import type { SessionScope } from '../../src/client/shell/api.ts'
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBetterSidebarService } from '../../src/client/service.ts'
-import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaUrl } from '../../src/client/shell/api.ts'
+import { archiveDownloadUrl, downloadUrl, htmlUrl, mediaSrcUrl, mediaUrl } from '../../src/client/shell/api.ts'
 import { channelRoutePrefix, hostNavigationUrl, hostRouteUrl, hostWebSocketUrl } from '../../src/client/shell/host-route-url.ts'
 import { createSidebarStore } from '../../src/client/shell/state.ts'
 import '../browser-globals.ts'
@@ -133,6 +133,8 @@ describe('the real call sites resolve through the page prefix', () => {
     await withPageBase(PROXY, () => {
       expect(mediaUrl(scope, '/ws/img/a.png'))
         .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws')
+      expect(mediaSrcUrl(scope, '/ws/img/a.png'))
+        .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws')
       expect(downloadUrl(scope, '/ws/img/a.png'))
         .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws&download=1')
       expect(htmlUrl({ sessionId: 's1' }, '/ws/index.html'))
@@ -163,20 +165,24 @@ describe('the real call sites resolve through the page prefix', () => {
     ])
   })
 
-  it('names the gated channel on the URLs the browser NAVIGATES to', async () => {
+  it('names the gated channel on the URLs the browser NAVIGATES to or streams as media', async () => {
     // A paired remote page reaches the Host only through the remote Web UI
     // plugin's /remote gateway: the plugin's own fence answers 403 to a plain
     // /sidebar/* request, and a NAVIGATION (download anchor, window.open, a
     // preview iframe) cannot carry the device header that would authenticate
     // it. Naming the channel in the URL is the only way such a request
-    // arrives, and the pairing cookie it carries authenticates it.
+    // arrives, and the pairing cookie it carries authenticates it. Media
+    // elements need the same prefix: the channel patches img/script/iframe
+    // `src`, not HTMLMediaElement.src.
     vi.stubGlobal('__DSH_REMOTE_CHANNEL_BOOT__', {})
     expect(channelRoutePrefix()).toBe('/remote')
     await withPageBase(PROXY, () => {
       expect(downloadUrl(scope, '/ws/img/a.png'))
         .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws&download=1')
-      expect(mediaUrl(scope, '/ws/img/a.png'))
+      expect(mediaSrcUrl(scope, '/ws/img/a.png'))
         .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws')
+      expect(mediaUrl(scope, '/ws/img/a.png'))
+        .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws')
       expect(htmlUrl({ sessionId: 's1' }, '/ws/index.html'))
         .toBe('https://host.example.test/dataops/proxy/3080/remote/sidebar/html/s1/ws/index.html')
       expect(archiveDownloadUrl({ sessionId: 's1' }, 'job-1'))
@@ -195,6 +201,10 @@ describe('the real call sites resolve through the page prefix', () => {
         .toBe('https://host.example.test/dataops/proxy/3080/sidebar/api/fs.tree')
       expect(hostRouteUrl('sidebar/upload?sessionId=s1').href)
         .toBe('https://host.example.test/dataops/proxy/3080/sidebar/upload?sessionId=s1')
+      // The PDF preview and external `fetchStrategy='mediaUrl'` viewers
+      // fetch the media route through the same patched fetch.
+      expect(mediaUrl(scope, '/ws/img/a.png'))
+        .toBe('https://host.example.test/dataops/proxy/3080/sidebar/file?sessionId=s1&path=%2Fws%2Fimg%2Fa.png&cwd=%2Fws')
     })
   })
 

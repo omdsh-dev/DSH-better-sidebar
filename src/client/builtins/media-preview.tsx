@@ -21,7 +21,7 @@ import type { FileViewerProps } from '../service.ts'
 import { useState } from 'react'
 import css from '../editor/preview.module.css'
 import { t } from '../locales/index.ts'
-import { downloadUrl } from '../shell/api.ts'
+import { downloadUrl, mediaSrcUrl } from '../shell/api.ts'
 import { DownloadLink, FallbackPane } from '../ui/index.ts'
 
 /** Extensions rendered with an `<audio>` transport instead of a video stage. */
@@ -51,6 +51,9 @@ export function MediaPreview(props: FileViewerProps): ReactNode {
   const { scope, path, mediaUrl } = props
   const [failed, setFailed] = useState(false)
   const onError = (): void => { setFailed(true) }
+  // HTMLMediaElement.src is not in the remote channel's src patch list, so
+  // the element source must name the `/remote` channel itself.
+  const src = mediaSrcUrl(scope, path)
   return (
     <div className={css.mediaPreview}>
       {mediaUrl === undefined || failed
@@ -59,7 +62,7 @@ export function MediaPreview(props: FileViewerProps): ReactNode {
           ? (
               <audio
                 className={css.mediaPreviewAudio}
-                src={mediaUrl}
+                src={src}
                 controls
                 preload="metadata"
                 onError={onError}
@@ -68,7 +71,7 @@ export function MediaPreview(props: FileViewerProps): ReactNode {
           : (
               <video
                 className={css.mediaPreviewVideo}
-                src={mediaUrl}
+                src={src}
                 controls
                 playsInline
                 preload="metadata"

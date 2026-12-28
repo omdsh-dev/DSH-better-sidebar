@@ -125,13 +125,14 @@ interface NativeColumnFace {
  * Leaving it at that would DROP the event: the page the background work
  * belongs to must still be created, it just may not take the column over.
  * So a gated activation opens the same page with `reveal: false` — the host
- * places the tab without focusing it (`openContent`'s `revealIfOpened: false`
- * suppresses exactly the focus op; the page kind has no focus path of its own,
- * and re-opening a page that IS already there is a focus either way, which is
- * precisely what the gate refuses) — and marks the tab type unread, which is
- * the dot the reader follows to it later. The two halves are one change:
- * without the dot the tab would be created invisibly, and without the open
- * there would be nothing for the dot to point at.
+ * has no unfocused open (`openContent` expands the column and activates the
+ * page it places; `revealIfOpened: false` only permits duplicate resources),
+ * so the native surface snapshots the reader's active tab and focuses it back
+ * right after the host has placed the page — including when the page was
+ * already open and the host re-focused it. The activation also marks the tab
+ * type unread, which is the dot the reader follows to it later. The two
+ * halves are one change: without the dot the tab would be created invisibly,
+ * and without the open there would be nothing for the dot to point at.
  *
  * @param ctx - the client context (`ctx.sidebarRight` + `ctx.betterSidebar`).
  * @param store - the plugin store (the unread dot lives in the session state).

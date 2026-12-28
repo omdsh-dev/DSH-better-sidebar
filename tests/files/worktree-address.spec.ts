@@ -26,7 +26,7 @@ import { openClaimedNativeFile, openSidebarFile } from '../../src/client/explore
 import { fileParamsOf } from '../../src/client/native/index.ts'
 import { createNativeSurface } from '../../src/client/native/surface.ts'
 import { addressBaseOf, resolveAddressPath } from '../../src/client/shell/address-base.ts'
-import { fileAddressFor, parseFileAddress } from '../../src/client/shell/resource-address.ts'
+import { fileAddressFor, parseFileAddress, sessionFileAddress } from '../../src/client/shell/resource-address.ts'
 
 const IDENTITY = {
   GIT_AUTHOR_NAME: 'worktree-address-test',
@@ -180,18 +180,15 @@ describe('address base (worktree sessions)', () => {
     expect(addressBaseOf({} as never, 's1')).toBeUndefined()
   })
 
-  it('seeds an absolute path for an address whose base is the header cwd (#947)', () => {
+  it('seeds an absolute path for a legacy relative address whose base is the header cwd (#947)', () => {
     const fixture = makeFixture()
     try {
       const absolute = join(fixture.worktree, 'src', 'a.ts')
-      // Exactly what the host builds for a chat link that names the worktree
-      // file by its absolute path: the header cwd prefix is stripped and the
-      // address carries a path relative to THAT base.
-      const address = `dsh-resource://file/session/s1/frontend/.worktrees/wt/src/a.ts`
-      expect(fileAddressFor('s1', fixture.repo, absolute)).toBe(address)
-      expect(parseFileAddress(address)!.path).toBe('frontend/.worktrees/wt/src/a.ts')
-
-      const seeded = fileParamsOf(infoOf(address), fixture.repo)
+      // A chat link that names the worktree file by its absolute path arrives
+      // (on DSH ≤ 0.3) as a path relative to the stored header cwd, stripped of
+      // that prefix. The plugin must resolve it back to the real file.
+      const legacy = `dsh-resource://file/session/s1/frontend/.worktrees/wt/src/a.ts`
+      const seeded = fileParamsOf(infoOf(legacy), fixture.repo)
       expect(seeded).toEqual({ path: absolute })
       const seededPath = seeded?.path as string
       // The seed is absolute, so the tab body's worktree root cannot re-base
@@ -201,6 +198,26 @@ describe('address base (worktree sessions)', () => {
       // What the plugin used to do with the bare relative path: join it onto
       // the worktree root again and miss.
       expect(existsSync(join(fixture.worktree, 'frontend', '.worktrees', 'wt', 'src', 'a.ts'))).toBe(false)
+    }
+    finally {
+      fixture.cleanup()
+    }
+  })
+
+  it('keeps an absolute worktree address absolute on DSH 0.4 (no header-cwd strip)', () => {
+    const fixture = makeFixture()
+    try {
+      const absolute = join(fixture.worktree, 'src', 'a.ts')
+      // DSH 0.4 keeps the path absolute: the address names the same file after
+      // the Session's directory moves, and the workspace files RPCs reject a
+      // relative location.
+      const address = fileAddressFor('s1', fixture.repo, absolute)
+      expect(address).toBe(sessionFileAddress('s1', absolute))
+      expect(parseFileAddress(address)!.path).toBe(absolute.replace(/\\/g, '/'))
+      expect(fileParamsOf(infoOf(address), fixture.repo)).toEqual({ path: absolute })
+      // The legacy relative address must still parse and resolve.
+      expect(parseFileAddress('dsh-resource://file/session/s1/frontend/.worktrees/wt/src/a.ts')?.path)
+        .toBe('frontend/.worktrees/wt/src/a.ts')
     }
     finally {
       fixture.cleanup()

@@ -88,6 +88,13 @@ export interface SidebarPrefs {
    */
   editorExplorer: boolean
   /**
+   * Whether the built-in raster image viewer keeps its pixel measurement tools
+   * (pan, single-axis / two-axis distance, eraser, clear) and pixel readout
+   * (dimensions + hover pixel coordinates) visible. Off by default so the
+   * viewer stays visually close to the host preview until opted in.
+   */
+  imageMeasureTools: boolean
+  /**
    * Whether the `code` editor paints its uncommitted changes the way VS Code
    * does (issue #212): the line number takes the tone of its change, a thin
    * colored bar sits at the left of the numbers, and hovering a line shows
@@ -280,6 +287,7 @@ export const SIDEBAR_PREFS_DEFAULTS: SidebarPrefs = {
   agentOpenTools: false,
   editorExplorer: false,
   editorGitGutter: true,
+  imageMeasureTools: false,
   explorerExclude: [...EXPLORER_EXCLUDE_DEFAULTS],
   customCss: '',
   htmlViewerNoSandbox: false,

@@ -3,6 +3,7 @@ import type { ClueActionDelivery, ClueLocalFileResolver } from './actions.ts'
 import type { ClueDraftManager } from './drafts.ts'
 import type { ClueRuntime } from './runtime/types.ts'
 import type { CluesService } from './service.ts'
+import type { WorkspaceDirectoryRegistryLike } from './tools.ts'
 import type { ClueApiContext, CluesReadParams, Locator } from './types.ts'
 /** One mounted action API, local-file target detection, durable temporary draft ledger and fixed loopback commit route. */
 import { createHash } from 'node:crypto'
@@ -14,12 +15,12 @@ import { createClueDraftManager } from './drafts.ts'
 import { createFeishuDraftBridge } from './drafts/feishu.ts'
 import { ClueError } from './error.ts'
 import { LOCAL_FILE_SOURCE_ID, normalizeLocalFileLocator } from './local-files.ts'
+import { resolveWorkspaceDirectory } from './tools.ts'
 
 /** The `node:path` dialect this host can actually edit. */
 const HOST_DIALECT = process.platform === 'win32'
   ? 'win32'
   : 'posix'
-interface WorkspaceRegistryLike { get: (id: string) => { readonly path?: unknown } | undefined }
 
 /**
  * Detect an editable `builtin.files` target and answer the canonical absolute
@@ -92,11 +93,8 @@ export interface InstallClueActionsOptions {
 export function installClueActions(ctx: Context, options: InstallClueActionsOptions): { readonly drafts: ClueDraftManager } {
   const { clues, runtime, deliver } = options
   const resolveWorkspacePath = (workspaceId: string): string | undefined => {
-    const registry = ctx.get('workspaceRegistry') as WorkspaceRegistryLike | undefined
-    const path = registry?.get(workspaceId)?.path
-    return typeof path === 'string' && path !== ''
-      ? path
-      : undefined
+    const registry = ctx.get('workspaceRegistry') as WorkspaceDirectoryRegistryLike | undefined
+    return resolveWorkspaceDirectory(registry, registry?.get?.(workspaceId))
   }
   let manager: ClueDraftManager | undefined
   // Port is resolved only on invocation: during activation the OS listener may
