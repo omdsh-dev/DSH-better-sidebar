@@ -1,4 +1,5 @@
 import type { GitCommitInfo, GitRepository, GitRepositoryHead } from '../../shared/git-types.ts'
+import type { NativeGitLineCounts, NativeGitStatus } from '../native.ts'
 import { spawn } from 'node:child_process'
 /**
  * Git operations for the sidebar source-control panel. Everything goes
@@ -15,6 +16,7 @@ import { spawn } from 'node:child_process'
  */
 import { readdir, realpath } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { getNativeAddon } from '../native.ts'
 import { resolveMsysDrivePath } from '../session-path.ts'
 
 export type { GitCommitInfo, GitRepository, GitRepositoryHead }
@@ -1025,6 +1027,19 @@ export function repoRoots(cwd: string): Promise<string[]> {
  *  checkouts that are not submodules) are discovered too.
  */
 async function discoverRepoRoots(cwd: string): Promise<string[]> {
+  if (wslLaunch(cwd) === undefined) {
+    const addon = getNativeAddon()
+    if (addon !== undefined) {
+      try {
+        const nativeRoots: unknown = await addon.discoverRepoRootsNative(cwd, DISCOVERY_MAX_DEPTH, DISCOVERY_LIMIT)
+        if (isNativeStringArray(nativeRoots))
+          return nativeRoots
+      }
+      catch {
+        // Any native failure falls through to the Node walk below.
+      }
+    }
+  }
   const roots: string[] = []
   try {
     roots.push(await directRepoRoot(cwd))
@@ -1204,11 +1219,125 @@ function numstatPathsof(porcelainZ: string): string[] | undefined {
  * Each side's reading lands on its own field of the entry
  * ({@link GitStatusEntry} documents why the two are never summed).
  */
+function isNativeStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(item => typeof item === 'string')
+}
+
+function isOptionalType(value: unknown, type: 'string' | 'number' | 'boolean'): boolean {
+  if (value === undefined || value === null)
+    return true
+  if (type === 'string')
+    return typeof value === 'string'
+  if (type === 'number')
+    return typeof value === 'number'
+  return typeof value === 'boolean'
+}
+
+function isValidNativeLineCounts(value: unknown): boolean {
+  if (value === undefined || value === null)
+    return true
+  if (typeof value !== 'object')
+    return false
+  const counts = value as Partial<NativeGitLineCounts>
+  return typeof counts.binary === 'boolean'
+    && typeof counts.additions === 'number'
+    && typeof counts.deletions === 'number'
+}
+
+function isNativeGitStatus(value: unknown): value is NativeGitStatus {
+  if (value === null || typeof value !== 'object')
+    return false
+  const status = value as Partial<NativeGitStatus>
+  if (typeof status.truncated !== 'boolean' || !Array.isArray(status.entries))
+    return false
+  if (!isOptionalType(status.branch, 'string')
+    || !isOptionalType(status.upstream, 'string')
+    || !isOptionalType(status.ahead, 'number')
+    || !isOptionalType(status.behind, 'number')
+    || !isOptionalType(status.detached, 'boolean')
+    || !isOptionalType(status.operation, 'string')) {
+    return false
+  }
+  return status.entries.every((entry) => {
+    if (entry === null || typeof entry !== 'object')
+      return false
+    const row = entry as Partial<NativeGitStatus['entries'][number]>
+    return typeof row.path === 'string'
+      && typeof row.xy === 'string'
+      && isValidNativeLineCounts(row.staged)
+      && isValidNativeLineCounts(row.unstaged)
+  })
+}
+
+function unpackNativeLineCounts(counts: NativeGitLineCounts | undefined | null): GitLineCounts | undefined {
+  if (counts === undefined || counts === null)
+    return undefined
+  return counts.binary
+? { binary: true }
+: { additions: counts.additions, deletions: counts.deletions }
+}
+
 export async function status(cwd: string, selected?: string): Promise<GitStatusResult> {
   const repositories = await repoRoots(cwd)
   if (repositories.length === 0)
     return { isRepo: false, entries: [], repositories: [] }
   const root = await repoRoot(cwd, selected)
+  if (wslLaunch(root) === undefined) {
+    const addon = getNativeAddon()
+    if (addon !== undefined) {
+      try {
+        const nativeStatus: unknown = await addon.gitStatusNative(root, GIT_STATUS_LIMIT)
+        if (isNativeGitStatus(nativeStatus)) {
+          const operation = nativeStatus.operation === 'merge' || nativeStatus.operation === 'rebase'
+            ? nativeStatus.operation
+            : undefined
+          const result: GitStatusResult = {
+            isRepo: true,
+            ...(typeof nativeStatus.branch === 'string'
+? { branch: nativeStatus.branch }
+: {}),
+            ...(typeof nativeStatus.upstream === 'string'
+? { upstream: nativeStatus.upstream }
+: {}),
+            ...(typeof nativeStatus.ahead === 'number'
+? { ahead: nativeStatus.ahead }
+: {}),
+            ...(typeof nativeStatus.behind === 'number'
+? { behind: nativeStatus.behind }
+: {}),
+            ...(typeof nativeStatus.detached === 'boolean'
+? { detached: nativeStatus.detached }
+: {}),
+            operation,
+            entries: nativeStatus.entries.map((entry): GitStatusEntry => {
+              const staged = unpackNativeLineCounts(entry.staged)
+              const unstaged = unpackNativeLineCounts(entry.unstaged)
+              if (staged === undefined && unstaged === undefined) {
+                return { path: entry.path, xy: entry.xy }
+              }
+              return {
+                path: entry.path,
+                xy: entry.xy,
+                ...(staged !== undefined
+? { staged }
+: {}),
+                ...(unstaged !== undefined
+? { unstaged }
+: {}),
+              }
+            }),
+            truncated: nativeStatus.truncated,
+            root,
+            repositories,
+          }
+          return result
+        }
+      }
+      catch {
+        // Any native failure falls through to the Node status pipeline below.
+      }
+    }
+  }
   const [operation, raw] = await Promise.all([
     currentOperation(root).catch(() => undefined),
     runGit(
