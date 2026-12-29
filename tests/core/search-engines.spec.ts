@@ -330,6 +330,14 @@ describe('engine argv symmetry', () => {
     expect(argv).toContain('**/*util*/**')
   })
 
+  // An inherited RIPGREP_CONFIG_PATH can silently limit rg's results (e.g.
+  // --max-depth=1), unlike fd or the plain walk. Require a deterministic argv
+  // without relying on an installed rg binary in the unit-test lane.
+  it('rg argv ignores user configuration when collecting filenames', () => {
+    expect(rgArgv('util')).toContain('--no-config')
+    expect(fdArgv(10, 'util')).not.toContain('--no-config')
+  })
+
   it('rg argv escapes glob metacharacters and pins / separators', () => {
     const argv = rgArgv('a*b')
     expect(argv).toContain('--files')

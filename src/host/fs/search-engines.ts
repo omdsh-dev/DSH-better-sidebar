@@ -449,6 +449,9 @@ export function rgArgv(query: string): string[] {
   ])
   const escaped = escapeGlob(query)
   return [
+    // Keep the filename contract independent of RIPGREP_CONFIG_PATH: e.g.
+    // a user's --max-depth would silently omit matches from nested directories.
+    '--no-config',
     '--files',
     '--hidden',
     '--no-ignore',
