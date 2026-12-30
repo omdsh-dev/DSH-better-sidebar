@@ -560,16 +560,15 @@ export function EditorHost(props: {
   // its state and registers its commands (both null/absent for viewers
   // without a toolbar — image, pdf, binary download).
   const [toolbar, setToolbar] = useState<EditorToolbarState | null>(null)
-  const controlsRef = useRef<EditorToolbarControls | null>(null)
+  // A preview reload can register new commands without changing the toolbar
+  // state. Their availability also determines which buttons the header shows.
+  const [controls, setControls] = useState<EditorToolbarControls | null>(null)
   const toolbarScopeRef = useRef(scope)
   const toolbarViewerRef = useRef<string | null>(null)
   const onToolbarState = useCallback((next: EditorToolbarState) => {
     setToolbar(prev => prev !== null && JSON.stringify(prev) === JSON.stringify(next)
       ? prev
       : next)
-  }, [])
-  const onToolbarControls = useCallback((controls: EditorToolbarControls | null) => {
-    controlsRef.current = controls
   }, [])
 
   // Publish this tab's unsaved-draft state to the close/unload guards: the
@@ -1088,26 +1087,26 @@ export function EditorHost(props: {
               if (mode === 'preview' && toolbar.mode !== 'preview' && toolbar.dirty !== true && toolbar.saveState !== 'failed') {
                 setReloadSeq(sequence => sequence + 1)
               }
-              controlsRef.current?.setMode(mode as EditorToolbarState['mode'])
+              controls?.setMode(mode as EditorToolbarState['mode'])
             }}
           />
         )}
-        {toolbar?.dirty === true && <span className={css.dirtyDot} title={t('unsaved')} />}
-        {toolbar?.editable === true && toolbar.largeFile !== true && controlsRef.current?.translate !== undefined && (
+        {toolbar?.editable === true && toolbar.largeFile !== true && controls?.translate !== undefined && (
           <IconButton
             size="sm"
             label={t('editorTranslateFile')}
             icon={<IconGlobeOutlineRegular size={14} />}
-            onClick={() => { controlsRef.current?.translate?.() }}
+            onClick={() => { controls?.translate?.() }}
           />
         )}
-        {toolbar?.editable === true && toolbar?.largeFile !== true && controlsRef.current?.search !== undefined && (
+        {toolbar?.dirty === true && <span className={css.dirtyDot} title={t('unsaved')} />}
+        {toolbar?.editable === true && toolbar?.largeFile !== true && controls?.search !== undefined && (
           <IconButton
             size="sm"
             label={t('searchFind')}
             title={`${t('searchFind')} (Ctrl/Cmd+F)`}
             icon={<IconSearchOutlineRegular size={14} />}
-            onClick={() => { controlsRef.current?.search?.() }}
+            onClick={() => { controls?.search?.() }}
           />
         )}
         {toolbar?.editable === true && toolbar?.largeFile !== true && (
@@ -1116,7 +1115,7 @@ export function EditorHost(props: {
             label={t('save')}
             title={`${t('save')} (Ctrl/Cmd+S)`}
             icon={<IconCheckOutlineRegular size={14} />}
-            onClick={() => { controlsRef.current?.save() }}
+            onClick={() => { controls?.save() }}
           />
         )}
         {saveLabel !== '' && (
@@ -1279,7 +1278,7 @@ export function EditorHost(props: {
             // reads pages only while somebody is looking (see FileViewerProps).
             visible,
             onToolbarState,
-            onToolbarControls,
+            onToolbarControls: setControls,
             onReload: refreshFile,
             ...{ resolveSelectionTarget },
           })}
