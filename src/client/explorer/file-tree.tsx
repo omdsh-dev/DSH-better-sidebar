@@ -175,6 +175,17 @@ function isFileDrag(event: DragEvent): boolean {
 /** How long the row's "copied" label stays after a successful write. */
 const COPIED_MS = 1200
 
+/** Human-readable byte count for a file-tree row. */
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024)
+    return `${String(bytes)} B`
+  if (bytes < 1024 ** 2)
+    return `${(bytes / 1024).toFixed(1)} KB`
+  if (bytes < 1024 ** 3)
+    return `${(bytes / 1024 ** 2).toFixed(1)} MB`
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`
+}
+
 /**
  * How many per-path open-with listings one tree keeps. The host answers from
  * the machine's own application registry, so a handful covers any realistic
@@ -468,6 +479,7 @@ const FileRow = memo((props: FileRowProps): ReactNode => {
           }}
         />
       ))}
+      {entry.size !== undefined && <span className={css.explorerFileSize}>{formatFileSize(entry.size)}</span>}
     </div>
   )
 })

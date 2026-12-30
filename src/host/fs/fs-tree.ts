@@ -31,6 +31,8 @@ export interface SidebarFsEntry {
   hidden: boolean
   /** Whether the row is a symlink; `isDir` then describes the link's target. */
   isSymlink: boolean
+  /** File size in bytes; absent for directories and unreadable entries. */
+  size?: number
   /** For symlinks: the target is missing or unreadable (stat failed). */
   broken: boolean
   /**
@@ -222,6 +224,7 @@ async function readDirectory(path: string, maxEntries: number, exclude?: Exclude
   // maxEntries stat calls and stall the explorer. Non-symlink rows are skipped,
   // so levels without links stay as cheap as before.
   await probeSymlinkTargets(rows, gate)
+  await probeFileSizes(rows, gate)
   // Mark singleton-directory rows AFTER the symlink probe (it finalizes
   // isDir/broken), so the client can fold compact chains without an extra
   // round trip per collapsed level. A TRUNCATED level is skipped entirely: the
@@ -338,6 +341,19 @@ async function probeSymlinkTargets(rows: SidebarFsEntry[], gate?: ProbeGate, con
       ? info.isDirectory()
       : row.isDir
     row.broken = info === undefined
+    if (info !== undefined && info.isFile())
+      row.size = info.size
+  })
+}
+
+/** Probe regular files not already covered by the symlink target stat. */
+async function probeFileSizes(rows: SidebarFsEntry[], gate?: ProbeGate, concurrency = SYMLINK_PROBE_CONCURRENCY): Promise<void> {
+  await forEachRow(rows, concurrency, async (row) => {
+    if (row.isDir || row.isSymlink)
+      return
+    const info = await runProbe(gate, () => stat(row.path)).catch(() => undefined)
+    if (info?.isFile())
+      row.size = info.size
   })
 }
 
