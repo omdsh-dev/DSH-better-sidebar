@@ -41,6 +41,8 @@ export interface FsEntry {
   hidden: boolean
   /** Whether the row is a symlink; `isDir` then describes the link's target. */
   isSymlink: boolean
+  /** File size in bytes; absent for directories and unreadable entries. */
+  size?: number
   /** For symlinks: the target is missing or unreadable (stat failed). */
   broken: boolean
   /**

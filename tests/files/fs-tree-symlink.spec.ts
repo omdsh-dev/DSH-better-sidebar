@@ -58,7 +58,12 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
     try {
       const listing = await listDirectory(dir)
       const row = listing.entries.find(entry => entry.name === 'link-to-file')
-      expect(row).toMatchObject({ isDir: false, isSymlink: true, broken: false })
+      expect(row).toMatchObject({
+        isDir: false,
+        isSymlink: true,
+        broken: false,
+        size: Buffer.byteLength('content'),
+      })
     }
     finally {
       removeTree(dir)
@@ -71,6 +76,7 @@ describe.skipIf(!canSymlink)('fs-tree symlink listing', () => {
       const listing = await listDirectory(dir)
       const row = listing.entries.find(entry => entry.name === 'broken-link')
       expect(row).toMatchObject({ isDir: false, isSymlink: true, broken: true })
+      expect(row?.size).toBeUndefined()
     }
     finally {
       removeTree(dir)
