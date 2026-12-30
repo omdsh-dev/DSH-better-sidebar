@@ -136,6 +136,7 @@ describe('textEditor over-limit preview', () => {
       expect(container.querySelector('.cm-editor')).toBeNull()
       expect(container.querySelector('.cm-content')).toBeNull()
       expect(container.querySelector('button[aria-label="Save"]')).toBeNull()
+      expect(container.querySelector(`button[aria-label="${t('editorTranslateFile')}"]`)).toBeNull()
       // The preview is live, not a placeholder: it paged the file from offset
       // 0 and renders the page it got back.
       expect(readPage).toHaveBeenCalledWith(expect.anything(), PATH, 0)

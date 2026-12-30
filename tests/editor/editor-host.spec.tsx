@@ -1009,6 +1009,44 @@ describe('editorHost (files window)', () => {
     }
   })
 
+  it('keeps Translate whole file usable after a clean return to Markdown preview', async () => {
+    const { store, ctx } = setup()
+    ctx.betterSidebar.registerFileViewer({
+      id: 'markdown',
+      exts: ['md'],
+      fetchStrategy: 'fsRead',
+      component: TextEditor,
+    })
+    // An empty document opens the translation panel without calling a model.
+    fsRead.mockResolvedValue({ kind: 'text', content: '', size: 0 })
+    const path = '/tmp/empty.md'
+    ctx.betterSidebar.openTab({
+      type: 'editor',
+      title: 'empty.md',
+      path,
+      id: `editor:${path}`,
+    })
+    const fileTab = (): SidebarTab =>
+      allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === path)!
+    const { container, unmount } = mountHost(ctx, store, fileTab)
+    const translate = () => container.querySelector<HTMLButtonElement>('button[aria-label="Translate whole file"]')
+    const mode = (id: string) => container.querySelector<HTMLButtonElement>(`[role="tab"][id$=":${id}"]`)!
+    try {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(translate()).not.toBeNull()
+      act(() => { mode('edit').click() })
+      act(() => { mode('preview').click() })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(fsRead).toHaveBeenCalledTimes(2)
+      expect(translate()).not.toBeNull()
+      act(() => { translate()!.click() })
+      expect(container.querySelector('[data-file-translation]')?.textContent).toContain('No text to translate')
+    }
+    finally {
+      unmount()
+    }
+  })
+
   it('the header hides the save button for a file above the editable threshold (#732)', () => {
     const { store, ctx } = setup()
     const service = ctx.betterSidebar
