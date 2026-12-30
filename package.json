@@ -50,6 +50,22 @@
       ],
       "platform": "web"
     },
+    "dataDirsVersion": 2,
+    "dataDirs": [
+      {
+        "id": "better-sidebar-clues",
+        "root": "dshHome",
+        "path": "better-sidebar-data/clues",
+        "role": "config",
+        "label": {
+          "zh": "侧边栏线索库与快照",
+          "en": "Better Sidebar clues & snapshots"
+        },
+        "exclude": [
+          "*.tmp*"
+        ]
+      }
+    ],
     "manifestVersion": 1
   },
   "icon": "./icon.svg",
