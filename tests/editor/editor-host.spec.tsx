@@ -95,6 +95,13 @@ vi.mock('../../src/client/shell/api.ts', () => ({
     // built-in viewer is registered in these scenarios — `setup()` registers
     // the editor tab type only — so only the case that drives it below reads.
     fsRead: (...args: unknown[]) => fsRead(...args),
+    fsReadPage: async () => ({
+      text: '{}\n',
+      size: 3,
+      nextOffset: 3,
+      eof: true,
+      encoding: 'utf8',
+    }),
     settingsUpdate: vi.fn(async (patch: Record<string, unknown>) => ({
       value: { pluginSettings: patch.pluginSettings },
     })),
@@ -105,6 +112,7 @@ vi.mock('../../src/client/shell/api.ts', () => ({
   archiveDownloadUrl: () => '/sidebar/archive?id=ar-1',
   downloadUrl: () => '/sidebar/file',
   mediaUrl: () => '/sidebar/file',
+  htmlUrl: () => '/sidebar/html',
   archiveUrl: () => '/sidebar/archive',
   isOutsideWorkspaceMessage: () => false,
 }))
@@ -884,34 +892,37 @@ describe('editorHost (files window)', () => {
     }
   })
 
-  it('offers find in the host header and flips a markdown preview to edit (#1214)', async () => {
+  it.each([
+    ['markdown', 'md', '# Title\n\nneedle here\n'],
+    ['html', 'html', '<p>needle</p>'],
+    ['jsonl', 'jsonl', '{}\n'],
+  ])('keeps Find available after returning to the %s preview (#1214, #1526)', async (id, ext, content) => {
     const { store, ctx } = setup()
     const service = ctx.betterSidebar
-    // The REAL text editor, hoisted into this host's header. A markdown file
-    // starts in preview — a surface with no find of its own — so the header's
-    // find must flip to edit before opening CodeMirror's search panel.
+    // The host's Find command switches the real viewer to its CodeMirror surface.
     service.registerFileViewer({
-      id: 'markdown',
-      exts: ['md'],
+      id,
+      exts: [ext],
       fetchStrategy: 'fsRead',
       component: TextEditor,
     })
-    fsRead.mockResolvedValueOnce({ kind: 'text', content: '# Title\n\nneedle here\n', size: 22 })
+    fsRead.mockResolvedValue({ kind: 'text', content, size: content.length })
+    const path = `/tmp/a.${ext}`
     service.openTab({
       type: 'editor',
-      title: 'a.md',
-      path: '/tmp/a.md',
-      id: 'editor:/tmp/a.md',
+      title: `a.${ext}`,
+      path,
+      id: `editor:${path}`,
     })
     const fileTab = (): SidebarTab =>
-      allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === '/tmp/a.md')!
+      allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === path)!
     const { container, unmount } = mountHost(ctx, store, fileTab)
     try {
       // Settle the mocked fs.read → the viewer mount → its toolbar report.
       await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 0) }) })
       const header = container.querySelector('input')!.parentElement!
-      const find = header.querySelector<HTMLButtonElement>('button[aria-label="Find"]')
-      expect(find, 'the host header exposes the find command').not.toBeNull()
+      const find = () => header.querySelector<HTMLButtonElement>('button[aria-label="Find"]')
+      expect(find(), 'the host header exposes the find command').not.toBeNull()
       const modeButton = (label: string): HTMLButtonElement =>
         [
           ...container.querySelectorAll('button'),
@@ -922,11 +933,27 @@ describe('editorHost (files window)', () => {
       expect(modeButton('Edit').getAttribute('aria-selected')).toBe('false')
       expect(container.querySelector('.cm-search')).toBeNull()
 
-      act(() => { find!.click() })
+      act(() => { find()!.click() })
       expect(container.querySelector('.cm-search'), 'the find button opens the search panel').not.toBeNull()
       // The preview→edit hop: the panel lives in the CodeMirror surface.
       expect(modeButton('Edit').getAttribute('aria-selected')).toBe('true')
       expect(modeButton('Preview').getAttribute('aria-selected')).toBe('false')
+
+      // A clean return to preview reloads the viewer under the same header.
+      const preview = modeButton('Preview')
+      act(() => {
+        preview.focus()
+        preview.click()
+      })
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+      expect(fsRead).toHaveBeenCalledTimes(2)
+      expect(document.activeElement).toBe(preview)
+      expect(preview.getAttribute('aria-selected')).toBe('true')
+      expect(container.querySelector('.cm-search')).toBeNull()
+      expect(find(), 'the reloaded viewer exposes Find again').not.toBeNull()
+      act(() => { find()!.click() })
+      expect(container.querySelector('.cm-search')).not.toBeNull()
+      expect(modeButton('Edit').getAttribute('aria-selected')).toBe('true')
     }
     finally {
       unmount()
