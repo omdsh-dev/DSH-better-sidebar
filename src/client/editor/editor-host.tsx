@@ -561,6 +561,12 @@ export function EditorHost(props: {
   // its state and registers its commands (both null/absent for viewers
   // without a toolbar — image, pdf, binary download).
   const [toolbar, setToolbar] = useState<EditorToolbarState | null>(null)
+  // Whether the mounted viewer registered a find command. This must be state,
+  // not a render-time read of controlsRef: returning to preview remounts the
+  // viewer, whose cleanup clears the ref and whose mount only writes it back
+  // (no render). The header would otherwise keep hiding the button until some
+  // unrelated render happened.
+  const [findAvailable, setFindAvailable] = useState(false)
   const controlsRef = useRef<EditorToolbarControls | null>(null)
   const toolbarScopeRef = useRef(scope)
   const toolbarViewerRef = useRef<string | null>(null)
@@ -571,6 +577,7 @@ export function EditorHost(props: {
   }, [])
   const onToolbarControls = useCallback((controls: EditorToolbarControls | null) => {
     controlsRef.current = controls
+    setFindAvailable(controls?.search !== undefined)
   }, [])
 
   // Publish this tab's unsaved-draft state to the close/unload guards: the
@@ -1094,7 +1101,7 @@ export function EditorHost(props: {
           />
         )}
         {toolbar?.dirty === true && <span className={css.dirtyDot} title={t('unsaved')} />}
-        {toolbar?.editable === true && toolbar?.largeFile !== true && controlsRef.current?.search !== undefined && (
+        {toolbar?.editable === true && toolbar?.largeFile !== true && findAvailable && (
           <IconButton
             size="sm"
             label={t('searchFind')}
