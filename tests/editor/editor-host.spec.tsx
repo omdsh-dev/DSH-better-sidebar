@@ -933,6 +933,55 @@ describe('editorHost (files window)', () => {
     }
   })
 
+  it('keeps the find button after preview reload remounts the viewer (#1526)', async () => {
+    const { store, ctx } = setup()
+    const service = ctx.betterSidebar
+    service.registerFileViewer({
+      id: 'markdown',
+      exts: ['md'],
+      fetchStrategy: 'fsRead',
+      component: TextEditor,
+    })
+    fsRead.mockResolvedValue({ kind: 'text', content: '# Title\n\nneedle here\n', size: 22 })
+    service.openTab({
+      type: 'editor',
+      title: 'a.md',
+      path: '/tmp/a.md',
+      id: 'editor:/tmp/a.md',
+    })
+    const fileTab = (): SidebarTab =>
+      allLeaves(store.getSnapshot().state!.bottomSplits).flatMap(leaf => leaf.tabs).find(tab => tab.path === '/tmp/a.md')!
+    const { container, unmount } = mountHost(ctx, store, fileTab)
+    try {
+      await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 0) }) })
+      const header = container.querySelector('input')!.parentElement!
+      const find = (): HTMLButtonElement | null => header.querySelector<HTMLButtonElement>('button[aria-label="Find"]')
+      const modeButton = (label: string): HTMLButtonElement =>
+        [
+          ...container.querySelectorAll('button'),
+        ].find(button => button.textContent === label) as HTMLButtonElement
+
+      expect(find(), 'the host header exposes the find command').not.toBeNull()
+      act(() => { find()!.click() })
+      expect(container.querySelector('.cm-search')).not.toBeNull()
+      expect(modeButton('Edit').getAttribute('aria-selected')).toBe('true')
+
+      // Returning to preview remounts the viewer. Its toolbar report is the
+      // same as before, so only the controls registration can bring the find
+      // button back — reading controlsRef during render cannot.
+      act(() => { modeButton('Preview').click() })
+      await act(async () => { await new Promise<void>((resolve) => { setTimeout(resolve, 0) }) })
+      expect(modeButton('Preview').getAttribute('aria-selected')).toBe('true')
+      expect(find(), 'find stays available after the preview reload').not.toBeNull()
+      act(() => { find()!.click() })
+      expect(container.querySelector('.cm-search')).not.toBeNull()
+      expect(modeButton('Edit').getAttribute('aria-selected')).toBe('true')
+    }
+    finally {
+      unmount()
+    }
+  })
+
   it('hosts the markdown Live tab and the font stepper between the path input and the mode strip', async () => {
     const { store, ctx } = setup()
     const service = ctx.betterSidebar
