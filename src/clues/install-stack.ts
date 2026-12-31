@@ -76,7 +76,7 @@ export interface InstallClueStackOptions {
    * source switch applies to the next new session without a reload. Omitting
    * it keeps the documented "absent entry = enabled" semantics.
    */
-  readonly readPrefs?: () => SidebarPrefs
+  readonly readPrefs?: () => Pick<SidebarPrefs, 'clueSourcesEnabled'>
   /**
    * The plugin's browser-trust fence. Applied to EVERY share route PER
    * REQUEST (never once at mount), exactly like the plugin's other routes.

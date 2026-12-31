@@ -7,7 +7,7 @@ import type { GitHistoryOptions } from '../git/git-graph.ts'
 import type { LlmServiceFace } from '../git/git-suggest.ts'
 import type { MediaCaches } from '../media/media-cache.ts'
 import type { SessionLogEvent } from '../session-model-selection.ts'
-import type { SidebarSettingsFace } from '../settings-face.ts'
+import type { BoundSettingsFace } from '../settings-face.ts'
 import type { SidebarSubagentLiveRoutes } from './subagent-live-route.ts'
 import type { SidebarTeamsRoutes } from './team-routes.ts'
 import type { SidebarWorkflowRoutes } from './workflow-routes.ts'
@@ -82,7 +82,7 @@ export type ApiMethod = (payload: unknown, signal?: AbortSignal) => Promise<unkn
 export function buildApi(
   ctx: Context,
   resolved: ResolvedSidebarConfig,
-  getSettings: () => SidebarSettingsFace | undefined,
+  getSettings: BoundSettingsFace['getSettings'],
   archiveTasks: ArchiveTasks,
   mediaCaches: MediaCaches,
 ): Record<string, ApiMethod> {
@@ -712,10 +712,7 @@ export function buildApi(
       const settings = getSettings()
       return settings === undefined
         ? { value: undefined, revision: undefined, externalDisable: false }
-        : {
-            ...settings.get(),
-            externalDisable: settings.externalDisable(),
-          }
+        : settings.getForClient()
     },
     'settings.update': async (payload) => {
       const settings = getSettings()

@@ -111,7 +111,7 @@ export interface InstallClueInjectionOptions {
    * Live side-card preferences (S9 wires the host settings face). Defaults to
    * "every source enabled", which is the documented absent-entry semantics.
    */
-  readonly readPrefs?: () => SidebarPrefs
+  readonly readPrefs?: () => Pick<SidebarPrefs, 'clueSourcesEnabled'>
   /** Maximum binding rows rendered in one message (default 50). */
   readonly maxBindings?: number
   /** Maximum members listed for one pack (default 20). */

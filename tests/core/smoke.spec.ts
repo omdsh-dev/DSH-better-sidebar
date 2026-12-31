@@ -2713,13 +2713,21 @@ describe('side card settings routes', () => {
     expect((result.value as { externalDisable?: boolean }).externalDisable).toBe(false)
   })
 
-  it('reports externalDisable true while the aionui provider is selected', async () => {
-    const route = mountWithSettings(createFakeSettings({
+  it('reads the sidebar and aionui provider in a single redacted snapshot per request', async () => {
+    const settings = createFakeSettings({
       'aionui-panel': { rightPanel: 'aionui-panel' },
-    }))
+    })
+    const route = mountWithSettings(settings)
+    await Promise.resolve() // Let the mount-time gate sync finish first.
+    const describe = vi.spyOn(settings, 'describe')
     const result = await invoke(route, 'settings.get', {})
     expect(result.ok).toBe(true)
-    expect((result.value as { externalDisable?: boolean }).externalDisable).toBe(true)
+    expect(result.value).toMatchObject({ revision: 0, externalDisable: true })
+    expect(describe).toHaveBeenCalledExactlyOnceWith({ redactSecrets: true })
+
+    await settings.update('aionui-panel', { rightPanel: 'sidebar' }, 0)
+    expect((await invoke(route, 'settings.get', {})).value).toMatchObject({ externalDisable: false })
+    expect(describe).toHaveBeenCalledTimes(2)
   })
 
   it('passes the entry form through and writes a patch back into it', async () => {

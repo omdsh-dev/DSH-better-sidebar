@@ -77,9 +77,18 @@ export function ownEntryId(ctx: Context): string | undefined {
   return fallback
 }
 
+/** The internal route reads both rows together; the exported face stays unchanged. */
+interface BoundFace extends SidebarSettingsFace {
+  getForClient: () => { value?: unknown, revision?: number, externalDisable: boolean }
+  readPrefs: () => CluePrefs
+}
+
+type CluePrefs = Pick<SidebarPrefs, 'clueSourcesEnabled' | 'agentOpenTools'>
+type LiveCluePrefs = { [K in keyof CluePrefs]: { get: () => CluePrefs[K] } }
+
 export interface BoundSettingsFace {
-  getSettings: () => SidebarSettingsFace | undefined
-  readPrefs: () => SidebarPrefs
+  getSettings: () => BoundFace | undefined
+  readPrefs: () => CluePrefs
   disposeOpenTools: () => void
 }
 
@@ -91,15 +100,8 @@ export function bindSidebarSettingsFace(
   ctx: Context,
   agentOpenRegistry: AgentOpenRegistry,
 ): BoundSettingsFace {
-  let settingsFace: SidebarSettingsFace | undefined
+  let settingsFace: BoundFace | undefined
   let openToolsDisposers: (() => void) | null = null
-
-  const readPrefs = (): SidebarPrefs => {
-    const value = settingsFace?.get().value
-    return value !== null && typeof value === 'object'
-      ? value as SidebarPrefs
-      : SIDEBAR_PREFS_DEFAULTS
-  }
 
   // DSH 0.1.7 replaced the registrable settings namespace with a forms
   // service over the profile's own entries: a form is addressed by the plugin
@@ -129,8 +131,9 @@ export function bindSidebarSettingsFace(
       () => sctx.settings.configure({ auto: false }, ctx.fiber),
       'dsh-better-sidebar: settings page policy',
     )
-    const viewOf = (): { value?: unknown, revision?: number } => {
-      const descriptor = sctx.settings.describe({ redactSecrets: true }).find(candidate => candidate.ns === ns)
+    const describe = () => sctx.settings.describe({ redactSecrets: true })
+    const viewOf = (rows = describe()): { value?: unknown, revision?: number } => {
+      const descriptor = rows.find(candidate => candidate.ns === ns)
       return descriptor === undefined
         ? { value: undefined, revision: undefined }
         : { value: descriptor.value, revision: descriptor.revision }
@@ -141,9 +144,8 @@ export function bindSidebarSettingsFace(
     // is addressed by its owner's profile entry id, which for that plugin is
     // the string its pre-0.1.7 section already used; absent row (no aionui
     // installed) = not disabled.
-    const externalDisable = (): boolean => {
-      const descriptor = sctx.settings.describe({ redactSecrets: true })
-        .find(candidate => candidate.ns === AIONUI_PANEL_ENTRY)
+    const externalDisable = (rows = describe()): boolean => {
+      const descriptor = rows.find(candidate => candidate.ns === AIONUI_PANEL_ENTRY)
       const value = descriptor?.value as { rightPanel?: unknown } | undefined
       return value?.rightPanel === 'aionui-panel'
     }
@@ -207,17 +209,23 @@ export function bindSidebarSettingsFace(
      * read is "unknown" for the gate so a live registration is kept (#951),
      * while the error still reaches the caller as before.
      */
-    const readViewAndSync = (): { value?: unknown, revision?: number } => {
-      let view: { value?: unknown, revision?: number }
-      try {
-        view = viewOf()
-      }
-      catch (error) {
-        syncOpenToolsGate(undefined)
-        throw error
-      }
+    const readViewAndSync = (rows = describe()): { value?: unknown, revision?: number } => {
+      const view = viewOf(rows)
       syncOpenToolsGate(view)
       return view
+    }
+    // First-turn injection needs neither a revision nor other plugins' forms.
+    // Read the same volatile references as the host, never a cached snapshot.
+    const readPrefs = (): CluePrefs => {
+      const live = ctx.fiber.effectiveConfig as LiveCluePrefs | undefined
+      if (!live || ctx.fiber.signal.aborted)
+        return SIDEBAR_PREFS_DEFAULTS
+      const value = {
+        clueSourcesEnabled: live.clueSourcesEnabled.get(),
+        agentOpenTools: live.agentOpenTools.get(),
+      }
+      syncOpenToolsGate({ value })
+      return value
     }
     const refreshOpenToolsGate = (): void => {
       let view: { value?: unknown, revision?: number } | undefined
@@ -236,7 +244,15 @@ export function bindSidebarSettingsFace(
       // that event on the settings service's own context, which is not an
       // ancestor of this plugin's fiber, so a listener here would never run.)
       get: () => readViewAndSync(),
-      externalDisable,
+      readPrefs,
+      externalDisable: () => externalDisable(),
+      getForClient: () => {
+        const rows = describe()
+        return {
+          ...readViewAndSync(rows),
+          externalDisable: externalDisable(rows),
+        }
+      },
       update: async (patch, expectedRevision) => {
         await sctx.settings.update(ns, patch, expectedRevision)
         // The write IS the user's decision landing; re-read now instead of
@@ -255,7 +271,7 @@ export function bindSidebarSettingsFace(
 
   return {
     getSettings: () => settingsFace,
-    readPrefs,
+    readPrefs: () => settingsFace?.readPrefs() ?? SIDEBAR_PREFS_DEFAULTS,
     disposeOpenTools: () => {
       openToolsDisposers?.()
       openToolsDisposers = null
