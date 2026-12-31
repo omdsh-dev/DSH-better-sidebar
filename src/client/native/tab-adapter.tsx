@@ -750,7 +750,11 @@ export function NativeTabTitle(props: NativeTitleInjected & NativeBodyFrameworkP
   // was just activated and the body has not rendered) or has already been
   // dropped (the body unmounted when the tab was switched away).
   const path = record?.tab.path ?? paramsOf?.(info)?.path
-  const icon = path !== undefined && descriptorId === EDITOR_KIND
+  // A folder window carries `meta.dir` (set by `sidebar_open` or the editor's
+  // directory hand-off) and a path, but its chip must keep the folder glyph
+  // instead of taking a file icon from the folder name's extension.
+  const isDir = (record?.tab.meta as { dir?: boolean } | undefined)?.dir === true
+  const icon = path !== undefined && !isDir && descriptorId === EDITOR_KIND
     ? service.fileIcon(path, CHIP_ICON_SIZE)
     : undefined
   const glyph = icon ?? (typeof descriptor?.icon === 'function'
