@@ -316,7 +316,7 @@ export const SIDEBAR_PREFS_DEFAULTS: SidebarPrefs = {
 // call site.
 
 /** Whether one clue source is enabled (an absent entry means ON). */
-export function isClueSourceEnabled(prefs: SidebarPrefs, sourceId: string): boolean {
+export function isClueSourceEnabled(prefs: Pick<SidebarPrefs, 'clueSourcesEnabled'>, sourceId: string): boolean {
   return prefs.clueSourcesEnabled[sourceId] !== false
 }
 

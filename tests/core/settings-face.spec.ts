@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { Config } from '../../src/host/config.ts'
 import { AgentOpenRegistry } from '../../src/host/routes/agent-opens.ts'
 import { bindSidebarSettingsFace } from '../../src/host/settings-face.ts'
 import { SIDEBAR_PREFS_DEFAULTS } from '../../src/shared/prefs-shared.ts'
@@ -32,7 +33,7 @@ function createHarness(options: HarnessOptions = {}) {
   let registered = 0
   let disposed = 0
   const updates: { ns: string, patch: Record<string, unknown>, expectedRevision?: number }[] = []
-  const fiber = {}
+  const fiber = { effectiveConfig: undefined as unknown, signal: new AbortController().signal }
   const settings = {
     describe() {
       describeCalls += 1
@@ -105,6 +106,7 @@ function createHarness(options: HarnessOptions = {}) {
   const face = bindSidebarSettingsFace(ctx as never, new AgentOpenRegistry())
   return {
     face,
+    fiber,
     stats: () => ({ describeCalls, registered, disposed }),
     resetDescribeCount: () => { describeCalls = 0 },
     setValue: (next: Record<string, unknown> | undefined) => { value = next },
@@ -114,7 +116,35 @@ function createHarness(options: HarnessOptions = {}) {
 }
 
 describe('sidebar settings face read cost (#1475)', () => {
-  it('readPrefs triggers exactly one global settings.describe per call', () => {
+  it('reads live first-turn switches without describing the profile or caching values', () => {
+    const harness = createHarness()
+    harness.fiber.effectiveConfig = Config({
+      ...SIDEBAR_PREFS_DEFAULTS,
+      clueSourcesEnabled: { git: false },
+      agentOpenTools: true,
+    })
+    harness.resetDescribeCount()
+    expect(harness.face.readPrefs().clueSourcesEnabled).toEqual({ git: false })
+    expect(harness.stats()).toEqual({ describeCalls: 0, registered: 1, disposed: 0 })
+
+    // A replacement config, then a volatile commit into the same references.
+    let enabled = false
+    harness.fiber.effectiveConfig = {
+      clueSourcesEnabled: {
+        get: () => ({ files: enabled }),
+      },
+      agentOpenTools: {
+        get: () => enabled,
+      },
+    }
+    expect(harness.face.readPrefs().clueSourcesEnabled).toEqual({ files: false })
+    expect(harness.stats()).toEqual({ describeCalls: 0, registered: 1, disposed: 1 })
+    enabled = true
+    expect(harness.face.readPrefs().clueSourcesEnabled).toEqual({ files: true })
+    expect(harness.stats()).toEqual({ describeCalls: 0, registered: 2, disposed: 1 })
+  })
+
+  it('ignores missing or unloaded configs without changing the tool gate', () => {
     const harness = createHarness({
       initial: {
         agentOpenTools: true,
@@ -125,13 +155,11 @@ describe('sidebar settings face read cost (#1475)', () => {
     expect(harness.stats()).toEqual({ describeCalls: 1, registered: 1, disposed: 0 })
 
     harness.resetDescribeCount()
-    const prefs = harness.face.readPrefs()
-    expect(prefs.agentOpenTools).toBe(true)
-    expect(harness.stats().describeCalls).toBe(1)
-
-    harness.resetDescribeCount()
-    expect(harness.face.readPrefs().customCss).toBe('')
-    expect(harness.stats().describeCalls).toBe(1)
+    expect(harness.face.readPrefs()).toBe(SIDEBAR_PREFS_DEFAULTS)
+    harness.fiber.effectiveConfig = Config({ ...SIDEBAR_PREFS_DEFAULTS })
+    harness.fiber.signal = AbortSignal.abort()
+    expect(harness.face.readPrefs()).toBe(SIDEBAR_PREFS_DEFAULTS)
+    expect(harness.stats()).toEqual({ describeCalls: 0, registered: 1, disposed: 0 })
   })
 
   it('get reuses one describe for the returned view and the gate sync', () => {
