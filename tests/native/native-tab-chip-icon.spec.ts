@@ -70,6 +70,7 @@ function renderTitle(props: {
   service: ReturnType<typeof createBetterSidebarService>
   info: NativeTabInfo
   descriptorId: string
+  sessionId?: string
   paramsOf?: (info: NativeTabInfo) => NativeTabParams | undefined
 }): { host: HTMLDivElement, unmount: () => void } {
   const host = document.createElement('div')
@@ -81,6 +82,7 @@ function renderTitle(props: {
       records: props.records,
       service: props.service,
       descriptorId: props.descriptorId,
+      sessionId: props.sessionId,
       paramsOf: props.paramsOf,
       useTabInfo: () => props.info,
       // The registration's injected face is validated by the adapter, not by
@@ -162,6 +164,83 @@ describe('nativeTabTitle file glyph', () => {
     })
     expect(host.querySelector('[data-type-icon]'), 'a path-less page keeps its type glyph').not.toBeNull()
     expect(host.querySelector('[data-file-glyph]'), 'no file glyph without a file').toBeNull()
+    unmount()
+  })
+
+  it('keeps the folder glyph for a directory window whose name has a file extension', () => {
+    const records = createNativeTabRecords()
+    const service = createService()
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab4',
+      kind: 'editor',
+      title: 'notes.md',
+      params: {
+        path: '/work/notes.md',
+        meta: { dir: true },
+      },
+      scope,
+    })
+    const info = nativeInfo('tab4', 'editor', 'notes.md', 'sidebar://files')
+
+    const { host, unmount } = renderTitle({
+      records,
+      service,
+      info,
+      descriptorId: 'editor',
+      sessionId: 's1',
+      paramsOf: () => ({ path: '/work/notes.md' }),
+    })
+    expect(
+      host.querySelector('[data-type-icon]'),
+      'a folder window keeps the folder glyph',
+    ).not.toBeNull()
+    expect(
+      host.querySelector('[data-file-glyph]'),
+      'the folder name must not be treated as a file extension',
+    ).toBeNull()
+    unmount()
+  })
+
+  it('switches a files-page chip to the folder glyph when the directory hand-off sets meta.dir', () => {
+    const records = createNativeTabRecords()
+    const service = createService()
+    records.ensure({
+      sessionId: 's1',
+      id: 'tab5',
+      kind: 'files',
+      title: 'notes.md',
+      params: { path: '/work/notes.md' },
+      scope,
+    })
+    const info = nativeInfo('tab5', 'files', 'notes.md', 'sidebar://files')
+
+    const { host, unmount } = renderTitle({
+      records,
+      service,
+      info,
+      descriptorId: 'editor',
+      sessionId: 's1',
+      paramsOf: () => ({ path: '/work/notes.md' }),
+    })
+    expect(
+      host.querySelector('[data-file-glyph="md"]'),
+      'before the read fails the path still looks like a file',
+    ).not.toBeNull()
+
+    act(() => {
+      records.update('s1', 'tab5', {
+        meta: { dir: true },
+      })
+    })
+    expect(
+      host.querySelector('[data-type-icon]'),
+      'the directory hand-off turns the chip into a folder glyph',
+    ).not.toBeNull()
+    expect(
+      host.querySelector('[data-file-glyph]'),
+      'the file glyph retires once the path is known to be a directory',
+    ).toBeNull()
     unmount()
   })
 })
