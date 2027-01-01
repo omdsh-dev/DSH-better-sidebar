@@ -1964,7 +1964,7 @@ export function FileTree(props: {
   }
 
   // ── Open in app ────────────────────────────────────────────────────────
-  /** Report one failed hand-off (open / reveal / app listing) in the strip. */
+  /** Report a failed open or reveal action in the strip. */
   const reportOpenFailure = useCallback((path: string): void => {
     setActionError(t('openInAppFailed', { path }))
   }, [])
@@ -2034,7 +2034,9 @@ export function FileTree(props: {
       ? openInApp.directoryApps()
       : api.fsRealpath({ sessionId: propsRef.current.sessionId }, resolveSidebarPath(propsRef.current.cwd, path))
           .then(real => openInApp.fileApps(real))
-    void listing.then((entries) => {
+    // Opening the menu only discovers handlers. A failed lookup leaves the
+    // fallback actions available and can be retried on the next right-click.
+    void listing.catch(() => null).then((entries) => {
       if (cancelled)
         return
       if (entries !== null) {
@@ -2047,20 +2049,12 @@ export function FileTree(props: {
         }
       }
       setApps({ path, entries })
-      if (entries === null)
-        reportOpenFailure(path)
-    }).catch(() => {
-      if (cancelled)
-        return
-      setApps({ path, entries: null })
-      reportOpenFailure(path)
     })
     return () => { cancelled = true }
   }, [
     rowMenu,
     openInApp,
     appReady,
-    reportOpenFailure,
   ])
 
   const openWithApp = useCallback((path: string, application?: string): void => {
