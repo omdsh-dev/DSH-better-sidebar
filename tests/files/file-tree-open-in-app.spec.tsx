@@ -441,12 +441,31 @@ describe('fileTree open-in-app rows in the menu hierarchy', () => {
     expect((empty as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('reports a failed hand-off in the error strip', async () => {
-    const handle = makeHandle({
-      fileApps: async () => null,
-    })
+  it('keeps plugin targets available and retries a failed app lookup without an alert (#1531)', async () => {
+    const handle = makeHandle()
+    handle.fileApps.mockResolvedValueOnce(null)
+    harness = await mountTree(handle, { targets: PLUGIN_TARGETS })
+    await openMenu(harness.container, 'a.ts')
+    expect(harness.container.querySelector('[role="alert"]')).toBeNull()
+    expect(menuLabels()).not.toContain('Open with default app')
+    await openSubmenu()
+    clickSubmenuRow('Windsurf')
+    expect(harness.onOpenWith).toHaveBeenCalledWith('custom:w', '/tmp/a.ts')
+
+    await openMenu(harness.container, 'a.ts')
+    expect(handle.fileApps).toHaveBeenCalledTimes(2)
+    expect(menuLabels()).toContain('Open with default app')
+  })
+
+  it('reports a failed reveal only after the user clicks it, even if the app lookup rejects', async () => {
+    const handle = makeHandle()
+    handle.fileApps.mockRejectedValueOnce(new Error('Lookup failed'))
+    handle.reveal.mockResolvedValue(false)
     harness = await mountTree(handle)
     await openMenu(harness.container, 'a.ts')
+    expect(harness.container.querySelector('[role="alert"]')).toBeNull()
+    await act(async () => { clickMenuitem('Reveal in File Manager') })
+    expect(handle.reveal).toHaveBeenCalledWith('/tmp/a.ts')
     expect(harness.container.querySelector('[role="alert"]')?.textContent).toContain('Could not open: /tmp/a.ts')
   })
 
