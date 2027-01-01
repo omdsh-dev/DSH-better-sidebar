@@ -22,6 +22,16 @@ import type { ChildProcess } from 'node:child_process'
  * burst) must not cost the fast path for the rest of the session — and a
  * success recovers it immediately. Hooks are swappable for tests
  * (setEngineHooks).
+ *
+ * The same probed ripgrep binary also backs FILE-CONTENT search
+ * (rgContentArgv / runContentEngine): `--json` makes the match protocol
+ * unambiguous for paths/lines containing quotes or separators, `--fixed-strings`
+ * keeps plain-text queries literal, hidden files are included like the name
+ * search, and ripgrep's own ignore handling (with --no-require-git) keeps
+ * .gitignore rules in force. The stream is parsed AND capped incrementally
+ * (matching lines / matching files / preview length): once the budget is
+ * exceeded the child is killed, so a huge workspace cannot buffer an unbounded
+ * result set. Aborting the caller's signal kills the child too.
  */
 import { spawn } from 'node:child_process'
 import { homedir } from 'node:os'
@@ -46,6 +56,51 @@ export interface EngineResult {
   /** true when the match cap cut the stream short. */
   truncated: boolean
 }
+
+/** One matching line of one file, as file-content search reports it. */
+export interface ContentSearchLine {
+  /** 1-based source line number. */
+  line: number
+  /** The line's text without its trailing newline, capped for preview. */
+  text: string
+}
+
+/** One file with at least one matching line. */
+export interface ContentSearchFile {
+  /** Root-relative, '/'-separated path. */
+  path: string
+  lines: ContentSearchLine[]
+}
+
+/** The `fs.searchContent` result: files grouped and sorted, plus truncation. */
+export interface ContentSearchResult {
+  files: ContentSearchFile[]
+  truncated: boolean
+}
+
+/** Budgets and cancellation for one file-content search. */
+export interface ContentSearchOptions {
+  /** Matching-line budget (default 200). */
+  maxMatches?: number
+  /** Matching-file budget (default 100). */
+  maxFiles?: number
+  /** Preview length cap in characters (default 240). */
+  maxLineLength?: number
+  /**
+   * Exclude probe applied to root-relative '/'-separated paths BEFORE the
+   * budgets: excluded files never reach the result and cannot consume a slot.
+   */
+  excludePath?: (relativePath: string) => boolean
+  /** Cancellation: aborting kills the child and rejects with AbortError. */
+  signal?: AbortSignal
+}
+
+/** Default matching-line cap of one content search. */
+export const CONTENT_SEARCH_MAX_MATCHES = 200
+/** Default matching-file cap of one content search. */
+export const CONTENT_SEARCH_MAX_FILES = 100
+/** Default preview length (characters) of one matching line. */
+export const CONTENT_SEARCH_MAX_LINE_LENGTH = 240
 
 const PROBE_TIMEOUT_MS = 500
 const ENGINE_TIMEOUT_MS = 15_000
@@ -285,6 +340,14 @@ export const SKIP_DIR_NAMES: readonly string[] = [
  */
 export class EngineTimeoutError extends Error {}
 
+/** Caller-cancelled search; not an engine-health failure. */
+export class EngineAbortedError extends Error {
+  constructor() {
+    super('search aborted')
+    this.name = 'AbortError'
+  }
+}
+
 /**
  * Stream a child's stdout line-by-line, capped at `max` lines (the child is
  *  killed past the cap so a huge result set never buffers into memory).
@@ -475,6 +538,40 @@ export function rgArgv(query: string): string[] {
 }
 
 /**
+ * The argv of a literal file-content search. `--json` emits one JSON object
+ * per line, so paths and matched text can contain quotes, colons or newlines
+ * without delimiter parsing; `--fixed-strings` makes plain-text input literal
+ * (`a[b]`, `TODO|FIXME` are searched as typed), and `--` pins a dash-leading
+ * query as a positional. Hidden files stay visible like the name search
+ * (the tree dims dotfiles rather than hiding them); ripgrep's default ignore
+ * rules remain on, and `--no-require-git` makes `.gitignore` effective even
+ * in a workspace that is not a git checkout. Noise directories share the
+ * name-search skip list. The path separator is pinned so the stream always
+ * normalizes to the root-relative '/'-separated contract.
+ */
+export function rgContentArgv(query: string): string[] {
+  const skipGlobs = SKIP_DIR_NAMES.flatMap(name => [
+    '--iglob',
+    `!**/${name}/**`,
+    '--iglob',
+    `!**/${name}`,
+  ])
+  return [
+    '--json',
+    '--hidden',
+    '--ignore-case',
+    '--no-require-git',
+    ...skipGlobs,
+    '--path-separator',
+    '/',
+    '--fixed-strings',
+    '--',
+    query,
+    '.',
+  ]
+}
+
+/**
  * rg reports FILES only (`rg --files` never emits a directory line), while
  *  the walk contract matches entry names — files AND directories. Every rg
  *  line is a file path whose glob already guarantees the query appears
@@ -588,8 +685,254 @@ function runChild(
   })
 }
 
+/** Decode ripgrep's `{ text }` / `{ bytes }` field into a string. */
+function decodeRgField(field: unknown): string | undefined {
+  if (field === null || typeof field !== 'object')
+    return undefined
+  const record = field as { text?: unknown, bytes?: unknown }
+  if (typeof record.text === 'string')
+    return record.text
+  if (typeof record.bytes === 'string')
+    return Buffer.from(record.bytes, 'base64').toString('utf8')
+  return undefined
+}
+
+/**
+ * One normalized root-relative path, or undefined for a line that does not
+ * name a file inside the search root. The boundary is defence in depth: rg is
+ * spawned with the workspace as cwd and does not follow symlinks, so these
+ * shapes should never arrive — a malformed/overridden binary must not be able
+ * to surface a path the client would then open outside the workspace.
+ */
+function contentPathOf(raw: string): string | undefined {
+  const normalized = normalizeEnginePaths([raw])[0]
+  if (normalized === undefined)
+    return undefined
+  if (normalized.startsWith('/') || /^[A-Z]:[\\/]/i.test(normalized))
+    return undefined
+  const segments = normalized.split('/')
+  if (segments.some(segment => segment === '' || segment === '.' || segment === '..'))
+    return undefined
+  return normalized
+}
+
+/** The line's preview: no trailing newline, capped at the preview budget. */
+function contentPreviewOf(raw: string, maxLength: number): string {
+  const single = raw.replace(/[\r\n]+$/u, '')
+  return single.length > maxLength
+    ? `${single.slice(0, maxLength)}…`
+    : single
+}
+
+/** One parsed rg --json match, or undefined for every other protocol event. */
+function rgContentMatchOf(line: string): { path: string, line: number, text: string } | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(line)
+  }
+  catch {
+    return undefined
+  }
+  if (parsed === null || typeof parsed !== 'object')
+    return undefined
+  const event = parsed as { type?: unknown, data?: unknown }
+  if (event.type !== 'match' || event.data === null || typeof event.data !== 'object')
+    return undefined
+  const data = event.data as { path?: unknown, lines?: unknown, line_number?: unknown }
+  const rawPath = decodeRgField(data.path)
+  const rawText = decodeRgField(data.lines)
+  const lineNumber = data.line_number
+  if (rawPath === undefined || rawText === undefined || typeof lineNumber !== 'number' || !Number.isInteger(lineNumber) || lineNumber < 1)
+    return undefined
+  const path = contentPathOf(rawPath)
+  if (path === undefined)
+    return undefined
+  return { path, line: lineNumber, text: rawText }
+}
+
+/**
+ * Incremental grouping + budget collector. `add` returns false the moment a
+ * match would exceed either budget — that extra match is the sentinel proving
+ * truncation, and the caller kills the child on it. Files whose path is
+ * rejected by `excludePath` never reach this point.
+ */
+function createContentCollector(maxMatches: number, maxFiles: number): {
+  add: (path: string, line: number, text: string) => boolean
+  result: () => ContentSearchResult
+} {
+  const files = new Map<string, ContentSearchLine[]>()
+  let total = 0
+  let truncated = false
+  return {
+    add(path, line, text) {
+      if (truncated)
+        return false
+      const existing = files.get(path)
+      if (existing === undefined) {
+        if (files.size >= maxFiles || total >= maxMatches) {
+          truncated = true
+          return false
+        }
+        files.set(path, [
+          { line, text },
+        ])
+        total += 1
+        return true
+      }
+      if (total >= maxMatches) {
+        truncated = true
+        return false
+      }
+      existing.push({ line, text })
+      total += 1
+      return true
+    },
+    result() {
+      return {
+        files: [
+          ...files.entries(),
+        ]
+          .sort(([left], [right]) => left < right
+            ? -1
+            : left > right
+              ? 1
+              : 0)
+          .map(([path, lines]) => ({
+            path,
+            lines: [...lines].sort((left, right) => left.line - right.line),
+          })),
+        truncated,
+      }
+    },
+  }
+}
+
+/**
+ * Run one ripgrep content search and parse its JSON stream. Caps are enforced
+ * while the child is alive (kill on overflow), output is decoded line-by-line
+ * via `close` (never `exit`), and both abort and timeout kill the child.
+ */
+function runContentChild(
+  probe: EngineProbe,
+  root: string,
+  query: string,
+  options: ContentSearchOptions,
+): Promise<ContentSearchResult> {
+  const maxMatches = Math.max(1, Math.floor(options.maxMatches ?? CONTENT_SEARCH_MAX_MATCHES))
+  const maxFiles = Math.max(1, Math.floor(options.maxFiles ?? CONTENT_SEARCH_MAX_FILES))
+  const maxLineLength = Math.max(1, Math.floor(options.maxLineLength ?? CONTENT_SEARCH_MAX_LINE_LENGTH))
+  return new Promise((resolve, reject) => {
+    const signal = options.signal
+    if (signal?.aborted === true) {
+      reject(new EngineAbortedError())
+      return
+    }
+    let child: ChildProcess
+    try {
+      child = spawner(probe.binary, rgContentArgv(query), {
+        cwd: root,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    }
+    catch (error) {
+      reject(error)
+      return
+    }
+    const collector = createContentCollector(maxMatches, maxFiles)
+    let settled = false
+    let truncated = false
+    let stderr = ''
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const onAbort = (): void => { finish(new EngineAbortedError()) }
+    const finish = (error?: unknown): void => {
+      if (settled)
+        return
+      settled = true
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+      if (error !== undefined) {
+        try {
+          child.kill()
+        }
+        catch {
+          // The process may already be gone.
+        }
+        reject(error)
+      }
+      else {
+        resolve(collector.result())
+      }
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    timer = setTimeout(() => { finish(new EngineTimeoutError('search engine timed out')) }, ENGINE_TIMEOUT_MS)
+    child.once('error', (error: unknown) => {
+      finish(error instanceof Error
+        ? error
+        : new Error(String(error)))
+    })
+    child.once('close', (code: unknown) => {
+      if (settled)
+        return
+      if (truncated) {
+        finish(undefined)
+        return
+      }
+      if (code !== 0 && code !== 1) {
+        // rg reports exit 2 when SOME path failed (for example one unreadable
+        // directory) even though it already found matches elsewhere. A partial
+        // result is more useful than failing the whole workspace search; an
+        // empty run keeps the failure (and its stderr) so a missing engine or
+        // bad invocation is never mistaken for "no matches".
+        if (collector.result().files.length > 0) {
+          finish(undefined)
+          return
+        }
+        const detail = stderr.trim()
+        finish(new Error(detail === ''
+          ? `search engine exited with ${String(code)}`
+          : `search engine exited with ${String(code)}: ${detail}`))
+        return
+      }
+      finish(undefined)
+    })
+    const stdout = child.stdout
+    if (stdout === null) {
+      finish(new Error('search engine stdout unavailable'))
+      return
+    }
+    const stderrStream = child.stderr
+    if (stderrStream !== null && stderrStream !== undefined) {
+      stderrStream.setEncoding('utf8')
+      stderrStream.on('data', (chunk: string) => {
+        if (stderr.length < 4_096)
+          stderr += chunk.slice(0, 4_096 - stderr.length)
+      })
+    }
+    const lines = createInterface({ input: stdout })
+    lines.on('line', (line) => {
+      if (settled || truncated || line === '')
+        return
+      const match = rgContentMatchOf(line)
+      if (match === undefined)
+        return
+      if (options.excludePath !== undefined && options.excludePath(match.path))
+        return
+      if (!collector.add(match.path, match.line, contentPreviewOf(match.text, maxLineLength))) {
+        truncated = true
+        try {
+          child.kill()
+        }
+        catch {
+          // The process may already be gone.
+        }
+      }
+    })
+  })
+}
+
 let prober = (): Promise<readonly EngineProbe[]> => probeOnce()
 let runner = runChild
+let contentRunner = runContentChild
 /**
  * The spawn signature runChild uses, narrowed from `typeof spawn` so a test
  * spawner returning a scripted `ChildProcess` satisfies the hook without
@@ -598,7 +941,7 @@ let runner = runChild
 export type EngineSpawner = (
   binary: string,
   argv: readonly string[],
-  options: { cwd: string, stdio: ['ignore', 'pipe', 'ignore'] },
+  options: { cwd: string, stdio: ['ignore', 'pipe', 'ignore'] | ['ignore', 'pipe', 'pipe'] },
 ) => ChildProcess
 /**
  * Child spawn behind runChild — injectable so tests can drive the real
@@ -642,17 +985,16 @@ export function probeEngines(): Promise<readonly EngineProbe[]> {
 }
 
 /**
- * Run one engine and get capped, normalized matches. Failure policy: see
- *  the module header.
+ * Apply the engine failure policy around one run: success recovers the
+ * engine, repeated consecutive failures disable it, and a timeout or caller
+ * abort breaks the streak without counting as a broken binary.
  */
-export async function runEngine(
+async function runWithFailurePolicy<T>(
   probe: EngineProbe,
-  root: string,
-  query: string,
-  maxMatches: number,
-): Promise<EngineResult> {
+  run: () => Promise<T>,
+): Promise<T> {
   try {
-    const result = await runner(probe, root, query, maxMatches)
+    const result = await run()
     // Success is recovery: clear the streak and lift any `broken` mark, so a
     // late in-flight success cannot leave the engine filtered out forever.
     failures.delete(probe.engine)
@@ -665,6 +1007,9 @@ export async function runEngine(
       // binary, so its count must not roll into the next search.
       failures.delete(probe.engine)
       debugLog(`[dsh-search] engine ${probe.engine} timed out (tree too large), falling back`)
+    }
+    else if (error instanceof EngineAbortedError) {
+      // A caller cancellation says nothing about the binary's health.
     }
     else {
       const count = (failures.get(probe.engine) ?? 0) + 1
@@ -682,6 +1027,25 @@ export async function runEngine(
     }
     throw error
   }
+}
+
+export async function runEngine(
+  probe: EngineProbe,
+  root: string,
+  query: string,
+  maxMatches: number,
+): Promise<EngineResult> {
+  return await runWithFailurePolicy(probe, () => runner(probe, root, query, maxMatches))
+}
+
+/** Run one file-content search through the probed ripgrep binary. */
+export async function runContentEngine(
+  probe: EngineProbe,
+  root: string,
+  query: string,
+  options: ContentSearchOptions = {},
+): Promise<ContentSearchResult> {
+  return await runWithFailurePolicy(probe, () => contentRunner(probe, root, query, options))
 }
 
 /**
@@ -705,11 +1069,13 @@ export async function usableEngines(): Promise<readonly EngineProbe[]> {
 }
 
 /** Test seam: replace the probe / child-runner / spawn implementations. */
-export function setEngineHooks(next: { prober?: typeof prober, runner?: typeof runner, spawner?: typeof spawner }): void {
+export function setEngineHooks(next: { prober?: typeof prober, runner?: typeof runner, contentRunner?: typeof contentRunner, spawner?: typeof spawner }): void {
   if (next.prober !== undefined)
     prober = next.prober
   if (next.runner !== undefined)
     runner = next.runner
+  if (next.contentRunner !== undefined)
+    contentRunner = next.contentRunner
   if (next.spawner !== undefined)
     spawner = next.spawner
 }
@@ -721,5 +1087,6 @@ export function resetEngines(): void {
   failures.clear()
   prober = (): Promise<readonly EngineProbe[]> => probeOnce()
   runner = runChild
+  contentRunner = runContentChild
   spawner = spawn
 }

@@ -35,7 +35,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { createElement } from 'react'
 import { workspaceIdOfSession, workspaceLocationOf } from '../clues/workspace-id.ts'
 import { baseName } from '../explorer/file-tree.tsx'
-import { consumeLineTarget, peekLineTarget } from '../explorer/line-target.ts'
+import { armLineEnd, consumeLineTarget, peekLineTarget } from '../explorer/line-target.ts'
 import { createOpenInApp } from '../explorer/open-in-app.ts'
 import { openWithSshActive, openWithUrl, parseOpenWithConfig, resolveOpenWithTargets } from '../explorer/open-with.ts'
 import { extOf, relativeTo, resolveNativeSidebarPath, resolveSidebarPath, workspaceRelativePath } from '../explorer/paths.ts'
@@ -458,6 +458,19 @@ export function EditorHost(props: {
     else {
       openSidebarFile(ctx, scope.sessionId, absolute, { cwd: scope.cwd })
     }
+  }
+
+  /**
+   * Open a file at a matching line (a Files-panel content-search result).
+   * The navigation goes through the native resource path with the reference's
+   * line; arming the line one-shot first makes a repeated click on the SAME
+   * path:line a fresh landing instead of a no-op. This works from both the
+   * standalone explorer and the embedded tree (each opens/focuses the file's
+   * own editor tab, leaving the search results in place for the next hit).
+   */
+  const openFileAtLine = (absolute: string, line: number): void => {
+    armLineEnd(absolute, line, undefined)
+    openSidebarFile(ctx, scope.sessionId, absolute, { cwd: scope.cwd, line })
   }
 
   /** The context menu's explicit "new tab" escape (per-path dedupe). */
@@ -965,6 +978,7 @@ export function EditorHost(props: {
           revealed={revealed}
           onToggle={onToggleDir}
           onOpenFile={openFile}
+          onOpenFileAtLine={openFileAtLine}
           onOpenFileNewTab={openFileNewTab}
           onOpenFileSide={openFileSide}
           openInApp={openInApp}
@@ -1300,6 +1314,7 @@ export function EditorHost(props: {
               revealed={revealed}
               onToggle={onToggleDir}
               onOpenFile={openFile}
+              onOpenFileAtLine={openFileAtLine}
               onOpenFileNewTab={openFileNewTab}
               onOpenFileSide={openFileSide}
               openInApp={openInApp}

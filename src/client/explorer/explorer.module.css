@@ -303,7 +303,6 @@
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
 
 /* Inside DSH's right Sidebar the pane body starts under the host's 38px tab
@@ -312,6 +311,17 @@
   box-sizing: border-box;
   height: 38px;
   padding: 0 8px;
+}
+
+.editorSearchModes {
+  flex: none;
+  min-width: 0;
+  padding: 0 8px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+:global([data-dsh-native-tab-host]) .editorSearchModes {
+  padding: 0 8px 6px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l3);
 }
 
@@ -370,6 +380,56 @@
 
 .editorSearchResult:hover {
   background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.editorSearchContentGroup {
+  margin: 2px 0 6px;
+}
+
+.editorSearchContentFile {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-strong-12);
+}
+
+.editorSearchContentRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px 0 12px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-xxs-12);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.editorSearchContentRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.editorSearchContentLineNumber {
+  flex: none;
+  min-width: 28px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.editorSearchContentPreview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── Upload drop zone & progress overlay ───────────────────────────────── */

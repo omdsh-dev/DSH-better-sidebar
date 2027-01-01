@@ -59,6 +59,27 @@ export interface FsLevel {
   error?: string
 }
 
+/** One matching line in a file-content search result. */
+export interface FsContentSearchLine {
+  /** 1-based source line number. */
+  line: number
+  /** The line text without its trailing newline, capped for preview. */
+  text: string
+}
+
+/** One file in a file-content search result, with its matching lines. */
+export interface FsContentSearchFile {
+  /** Root-relative, '/'-separated path. */
+  path: string
+  lines: FsContentSearchLine[]
+}
+
+/** The `fs.searchContent` answer: grouped files sorted by path + truncation. */
+export interface FsContentSearchResult {
+  files: FsContentSearchFile[]
+  truncated: boolean
+}
+
 /**
  * One changed path's line-count summary (host git shape, mirroring
  *  `GitLineCounts` in `src/git.ts`). A binary change is its own variant: git
@@ -513,6 +534,16 @@ export const api = {
    */
   fsSearch: (scope: SessionScope, query: string, exclude?: readonly string[], signal?: AbortSignal) =>
     call<{ matches: string[], dirs: string[], truncated: boolean }>('fs.search', scopePayload(scope, { query, exclude }), signal),
+  /**
+   * Literal workspace-wide file-content search rooted at the session cwd
+   *  (the Files panel's content mode). Returns matching files grouped by
+   *  root-relative '/'-separated path with 1-based line numbers and capped
+   *  previews; `truncated` says the Host hit its match/file budget. `exclude`
+   *  carries the explorerExclude pref and is applied Host-side before the
+   *  budget; `signal` aborts the request (the Host kills its ripgrep child).
+   */
+  fsSearchContent: (scope: SessionScope, query: string, exclude?: readonly string[], signal?: AbortSignal) =>
+    call<FsContentSearchResult>('fs.searchContent', scopePayload(scope, { query, exclude }), signal),
   fsRead: (scope: SessionScope, path: string, signal?: AbortSignal) =>
     call<FsReadResult>('fs.read', scopePayload(scope, { path }), signal),
   /**
