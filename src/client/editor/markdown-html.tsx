@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { SessionScope } from '../shell/api.ts'
 import type { AnalyzedMarkdownHtml } from './markdown-html-parser.ts'
 import type { MarkdownCopyLabels } from './markdown-labels.tsx'
+import type { WikilinkResolutions } from './markdown-wikilinks.ts'
 import { MarkdownText } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import DOMPurify from 'dompurify'
 /**
@@ -33,6 +34,7 @@ import {
 import { resolveLocalMediaDest } from './markdown-images.ts'
 import { markdownTextProps } from './markdown-labels.tsx'
 import { rewriteLocalMarkdownLinks } from './markdown-navigation.ts'
+import { rewriteMarkdownWikilinks } from './markdown-wikilinks.ts'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { LazyMermaidMarkdown } from './mermaid-lazy.tsx'
 import css from './preview.module.css'
@@ -53,6 +55,8 @@ export interface MarkdownHtmlMedia {
   baseUrl: string
   /** The owner's local-path image vocabulary for markdown runs. */
   pathImages?: MarkdownPathImages | undefined
+  /** Resolved Obsidian-style wikilinks for this preview (issue #1508). */
+  wikilinks?: WikilinkResolutions | undefined
 }
 
 /** Tag-like text in a rendered text node — the inline pass gate. */
@@ -402,7 +406,11 @@ export function MarkdownDocument({ info, media, codeLabels }: MarkdownDocumentPr
       // heading fragment survives the host parser and every local link the
       // plugin does not claim stays inert; image-referenced definitions are
       // left alone by that pass so the renderer can still resolve them.
-      const text = rewriteLocalMarkdownLinks(raw, media.path, media.scope.cwd)
+      const text = rewriteLocalMarkdownLinks(
+        rewriteMarkdownWikilinks(raw, media.wikilinks),
+        media.path,
+        media.scope.cwd,
+      )
       return {
         kind: 'markdown',
         text,

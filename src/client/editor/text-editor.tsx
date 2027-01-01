@@ -70,9 +70,11 @@ import { createMarkdownPathImages } from './markdown-images.ts'
 import { markdownTextProps } from './markdown-labels.tsx'
 import { rewriteLocalMarkdownLinks } from './markdown-navigation.ts'
 import { markdownSelectionText } from './markdown-selection.ts'
+import { rewriteMarkdownWikilinks } from './markdown-wikilinks.ts'
 import { MdToc } from './md-toc.tsx'
 import { splitMermaidBlocks } from './mermaid-blocks.ts'
 import { useMarkdownSurface } from './use-markdown-surface.ts'
+import { useMarkdownWikilinks } from './use-markdown-wikilinks.ts'
 
 /**
  * Previewable files: rendered output, raw source, or markdown rendered in
@@ -1258,6 +1260,17 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
   const previewMdText = markdown
     ? markdownPreviewSource(mdText)
     : mdText
+  /**
+   * Obsidian-style wikilinks (issue #1508) resolve asynchronously through the
+   * existing workspace file search, only while the markdown preview is visible.
+   * The draft, edit mode and save bytes above stay untouched.
+   */
+  const wikilinkResolutions = useMarkdownWikilinks({
+    enabled: markdown && mode === 'preview' && visible,
+    text: previewMdText,
+    scope,
+    docPath: path,
+  })
 
   // Re-apply the remembered preview scroll position whenever the preview
   // container mounts or its content changes (mode flip back to preview, or a
@@ -1288,7 +1301,11 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
    *  from the desktop shell's `dsh-app://` page (see markdown-images.ts).
    */
   const previewText = markdown
-    ? rewriteLocalMarkdownLinks(previewMdText, path, scope.cwd)
+    ? rewriteLocalMarkdownLinks(
+        rewriteMarkdownWikilinks(previewMdText, wikilinkResolutions),
+        path,
+        scope.cwd,
+      )
     : previewMdText
   /**
    * Raw-HTML analysis (block runs lifted out + inline gate). Non-null for
@@ -1321,8 +1338,14 @@ export function TextEditor(props: FileViewerProps & TextEditorSelectionProps) {
       path,
       baseUrl: hostHttpBase(),
       pathImages: createMarkdownPathImages(scope, path, hostHttpBase()),
+      wikilinks: wikilinkResolutions,
     }),
-    [scope.sessionId, scope.cwd, path],
+    [
+      scope.sessionId,
+      scope.cwd,
+      path,
+      wikilinkResolutions,
+    ],
   )
   const codeLabels = {
     copyLabel: t('copy'),
