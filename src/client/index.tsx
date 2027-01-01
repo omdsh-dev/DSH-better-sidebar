@@ -32,6 +32,7 @@ import { registerFeishuSourceClient } from './clues/sources/feishu/index.tsx'
 import { appDateTime } from './clues/sources/feishu/time.ts'
 import { registerGithubSourceClient } from './clues/sources/github/index.tsx'
 import { resolveWorkspaceIdForSession } from './clues/workspace-id.ts'
+import { createDiagnosticStrip } from './diagnostic-strip.ts'
 import { attachLocale, attachLocaleDicts, en, LOCALE_NS, t, zh } from './locales/index.ts'
 import { createNativeGuideCatalog } from './native/guide-catalog.ts'
 import { createHostTabCatalog } from './native/host-tabs.ts'
@@ -154,29 +155,23 @@ export function apply(ctx: Context): void {
   }, 'dsh-better-sidebar: lazy locale dictionaries')
   // A failure anywhere in the client lifecycle must never take the app down
   // silently: log with the plugin prefix and pin a visible diagnostic strip
-  // to the page so a blank panel is never the only symptom. This strip is
-  // the last-resort reporter (no CSS module is reachable from here), so its
-  // colors go through skin token chains with the previous hexes as the
-  // chain tails — worst case (no skin tokens on the page) it renders
-  // byte-identical to the old hardcoded bar, and any `--dsw-alias-*` skin
-  // re-themes it (guide §12: no hardcoded colors).
+  // to the page so a blank panel is never the only symptom. One row per
+  // PHASE — a repeated failure updates its own row instead of stacking
+  // another — with a dismiss control per row, and the strip is removed on
+  // fiber teardown. See `./diagnostic-strip.ts` for the DOM and the
+  // skin-token chain.
+  const diagnosticStrip = createDiagnosticStrip()
+  // Registered as early as the reporter itself: a lifecycle that fails early
+  // must still hand the page back on dispose (HMR / plugin disable).
+  ctx.effect(() => () => { diagnosticStrip.clear() }, 'dsh-better-sidebar: diagnostic strip')
   const fail = (phase: string, error: unknown): void => {
     console.error(`[dsh-better-sidebar] ${phase} error:`, error)
-    try {
-      const bar = document.createElement('div')
-      bar.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483000;max-width:70vw;padding:8px 12px;'
-        + 'font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;'
-        + 'color:var(--dsw-alias-state-error-primary,#f2a1a1);'
-        + 'background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-base,#1b1b22));'
-        + 'border:1px solid var(--dsw-alias-state-error-primary,#f2a1a1);border-radius:8px;white-space:pre-wrap'
-      bar.textContent = `[dsh-better-sidebar] ${phase} error: ${error instanceof Error
+    diagnosticStrip.report(
+      phase,
+      `[dsh-better-sidebar] ${phase} error: ${error instanceof Error
         ? error.message
-        : String(error)}`
-      document.body.appendChild(bar)
-    }
-    catch {
-      // Nothing left to report with.
-    }
+        : String(error)}`,
+    )
   }
   // One store instance per activation: production code creates it only here,
   // then hands it to the mounted panel and closes over it in the slot
