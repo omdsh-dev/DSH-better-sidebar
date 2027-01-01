@@ -22,6 +22,7 @@ import { SettingsConflictError } from '@deepseek-ai/dsh-settings'
 import { FS_TREES_MAX_PATHS } from '../../shared/fs-batch.ts'
 import { activeWorktreeRootOf } from '../fs/active-worktree.ts'
 import { compileExcludePatterns } from '../fs/exclude-patterns.ts'
+import { ContentSearchUnavailableError, searchFileContents } from '../fs/fs-content-search.ts'
 import {
   createWorkspaceFile,
   mkdirWorkspaceEntry,
@@ -293,6 +294,29 @@ export function buildApi(
       return searchFiles(cwd, query, {
         exclude: compileExcludePatterns(record.exclude, cwd),
       })
+    },
+    // File-content search (issue #1498) is its own read-only route: it keeps
+    // the filename-search contract untouched while adding a ripgrep JSON scan
+    // rooted at the session cwd. The abort signal kills the child when the
+    // panel hides, changes the query or unmounts; explorerExclude patterns are
+    // compiled here exactly like fs.search so both modes agree.
+    'fs.searchContent': async (payload, signal) => {
+      const { cwd } = await cwdOf(payload)
+      const record = payload as { exclude?: unknown }
+      const query = requireString(payload, 'query')
+      try {
+        return await searchFileContents(cwd, query, {
+          exclude: compileExcludePatterns(record.exclude, cwd),
+          ...(signal === undefined
+            ? {}
+            : { signal }),
+        })
+      }
+      catch (error) {
+        if (error instanceof ContentSearchUnavailableError)
+          throw new SidebarError('unavailable', error.message, 503)
+        throw error
+      }
     },
     'fs.read': async (payload) => {
       const { cwd } = await cwdOf(payload)

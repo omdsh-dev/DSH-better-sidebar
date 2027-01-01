@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { downloadUrl, htmlUrl } from '../../src/client/shell/api.ts'
 import { listDirectory } from '../../src/host/fs/fs-tree.ts'
+import { resetEngines, setEngineHooks } from '../../src/host/fs/search-engines.ts'
 import { encodeText } from '../../src/host/fs/text-encoding.ts'
 import * as git from '../../src/host/git/git.ts'
 import { apply, FS_TREES_MAX_PATHS, mediaTypeForPath } from '../../src/index.ts'
@@ -717,6 +718,11 @@ describe('session cwd resolution over the API route', () => {
     const res = {
       writeHead: (status: number) => { out.status = status },
       end: (chunk: unknown) => { out.body += String(chunk ?? '') },
+      // Cancellable methods (changes.ops / selection.* / fs.searchContent)
+      // subscribe to the response's close event; this plain-object response
+      // has no socket, so the subscription is a no-op.
+      once: () => {},
+      off: () => {},
     } as never
     await route.handler(req, res)
     return {
@@ -2280,6 +2286,183 @@ describe('session cwd resolution over the API route', () => {
       })
     }
     finally {
+      removeTree(root)
+    }
+  })
+
+  it('fs.searchContent routes the trimmed literal query through the content engine with excludes', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-sidebar-fs-content-search-'))
+    const workspace = join(root, 'workspace')
+    mkdirSync(join(workspace, 'src'), { recursive: true })
+    mkdirSync(join(workspace, 'third_party'), { recursive: true })
+    writeFileSync(join(workspace, 'src', 'index.ts'), 'needle in src')
+    writeFileSync(join(workspace, 'third_party', 'index.ts'), 'needle in third_party')
+    resetEngines()
+    let seen: { root?: string, query?: string, maxMatches?: number, maxFiles?: number, excluded?: boolean, kept?: boolean } = {}
+    setEngineHooks({
+      prober: async () => [
+        { engine: 'rg', binary: '/fake/rg' },
+      ],
+      contentRunner: async (_probe, searchRoot, query, options) => {
+        seen = {
+          root: searchRoot,
+          query,
+          ...(options.maxMatches === undefined
+            ? {}
+            : { maxMatches: options.maxMatches }),
+          ...(options.maxFiles === undefined
+            ? {}
+            : { maxFiles: options.maxFiles }),
+          excluded: options.excludePath?.('third_party/index.ts'),
+          kept: options.excludePath?.('src/index.ts'),
+        }
+        return {
+          files: [
+            {
+              path: 'src/index.ts',
+              lines: [
+                { line: 1, text: 'needle in src' },
+              ],
+            },
+          ],
+          truncated: false,
+        }
+      },
+    })
+    try {
+      const route = mount({
+        sessions: {
+          get: () => ({
+            header: { cwd: workspace },
+          }),
+        },
+      })
+      const result = await invoke(route, 'fs.searchContent', {
+        sessionId: 's-content',
+        query: '  needle  ',
+        exclude: ['third_party'],
+      })
+      expect(result).toMatchObject({
+        ok: true,
+        value: {
+          files: [
+            {
+              path: 'src/index.ts',
+              lines: [
+                { line: 1, text: 'needle in src' },
+              ],
+            },
+          ],
+          truncated: false,
+        },
+      })
+      expect(seen).toEqual({
+        root: workspace,
+        query: 'needle',
+        excluded: true,
+        kept: false,
+      })
+
+      // A missing ripgrep is a real deployment failure, not an empty result.
+      resetEngines()
+      setEngineHooks({
+        prober: async () => [],
+      })
+      const missing = await invoke(route, 'fs.searchContent', {
+        sessionId: 's-content',
+        query: 'needle',
+      })
+      expect(missing).toMatchObject({
+        ok: false,
+        status: 503,
+        error: { code: 'unavailable' },
+      })
+
+      const empty = await invoke(route, 'fs.searchContent', {
+        sessionId: 's-content',
+        query: '',
+      })
+      expect(empty).toMatchObject({
+        ok: false,
+        status: 400,
+        error: { code: 'bad-request' },
+      })
+    }
+    finally {
+      resetEngines()
+      removeTree(root)
+    }
+  })
+
+  it('fs.searchContent forwards a response close as the search abort signal', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dsh-sidebar-fs-content-abort-'))
+    const workspace = join(root, 'workspace')
+    mkdirSync(workspace)
+    writeFileSync(join(workspace, 'a.ts'), 'needle\n')
+    resetEngines()
+    let searchStarted: (() => void) | undefined
+    const started = new Promise<void>((resolve) => { searchStarted = resolve })
+    let seenSignal: AbortSignal | undefined
+    setEngineHooks({
+      prober: async () => [
+        { engine: 'rg', binary: '/fake/rg' },
+      ],
+      contentRunner: async (_probe, _searchRoot, _query, options) => {
+        seenSignal = options.signal
+        searchStarted?.()
+        await new Promise<void>((resolve) => {
+          if (options.signal?.aborted === true) {
+            resolve()
+            return
+          }
+          options.signal?.addEventListener('abort', () => { resolve() }, { once: true })
+        })
+        return { files: [], truncated: false }
+      },
+    })
+    try {
+      const route = mount({
+        sessions: {
+          get: () => ({
+            header: { cwd: workspace },
+          }),
+        },
+      })
+      const body = Buffer.from(JSON.stringify({ sessionId: 's-content-abort', query: 'needle' }))
+      const req = {
+        method: 'POST',
+        url: '/sidebar/api/fs.searchContent',
+        headers: { host: '127.0.0.1:3080' },
+        async* [Symbol.asyncIterator]() { yield body },
+      } as never
+      const out: { status: number, body: string } = { status: 200, body: '' }
+      const closeListeners = new Set<() => void>()
+      const res = {
+        writeHead: (status: number) => { out.status = status },
+        end: (chunk: unknown) => { out.body += String(chunk ?? '') },
+        once: (event: string, listener: () => void) => {
+          if (event === 'close')
+            closeListeners.add(listener)
+        },
+        off: (event: string, listener: () => void) => {
+          if (event === 'close')
+            closeListeners.delete(listener)
+        },
+      } as never
+      const handled = route.handler(req, res)
+      await started
+      expect(seenSignal).toBeInstanceOf(AbortSignal)
+      expect(seenSignal?.aborted).toBe(false)
+      for (const listener of closeListeners) listener()
+      expect(seenSignal?.aborted).toBe(true)
+      await handled
+      // An aborted request has no response body: no success or error envelope
+      // is written to a connection the client already dropped.
+      expect(out.body).toBe('')
+      expect(closeListeners.size).toBe(0)
+    }
+    finally {
+      resetEngines()
       removeTree(root)
     }
   })

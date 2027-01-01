@@ -313,7 +313,7 @@ export async function searchFilesPlain(root: string, query: string, opts: FsSear
  * reported a child as a match either. Verdicts are memoized per directory:
  * the engines report hundreds of rows under the same few directories.
  */
-function engineExcludeProbe(root: string, exclude: ExcludeTest): (relativePath: string) => boolean {
+export function engineExcludeProbe(root: string, exclude: ExcludeTest): (relativePath: string) => boolean {
   const excludedDirs = new Map<string, boolean>()
   /**
    * Whether the directory at `relativeDir` ('' = the search root) is

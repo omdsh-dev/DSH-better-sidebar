@@ -5,6 +5,7 @@ import type {
   TreeToolbarActionContext,
   TreeToolbarActionDescriptor,
 } from '../service.ts'
+import type { FsContentSearchResult } from '../shell/api.ts'
 import type { FileTreeSort } from './file-tree-sort.ts'
 import type { OpenInApp } from './open-in-app.ts'
 import type { OpenWithTarget } from './open-with.ts'
@@ -38,7 +39,7 @@ import { t } from '../locales/index.ts'
 import { api } from '../shell/api.ts'
 import { IconUploadOutline16 } from '../shell/icons.tsx'
 import { ancestorDirs } from '../shell/state.ts'
-import { IconButton, LoadingIndicator, Menu, Notice, TextInput } from '../ui/index.ts'
+import { IconButton, LoadingIndicator, Menu, Notice, Tabs, TextInput } from '../ui/index.ts'
 import css from './explorer.module.css'
 import { DEFAULT_FILE_TREE_SORT } from './file-tree-sort.ts'
 import { FileTree } from './file-tree.tsx'
@@ -69,6 +70,11 @@ export function TreePanel(props: {
   revealed: string[]
   onToggle: (path: string) => void
   onOpenFile: (path: string) => void
+  /**
+   * Open a file at a 1-based line (a content-search hit). Absent → the hit
+   * opens through `onOpenFile` without a line.
+   */
+  onOpenFileAtLine?: (path: string, line: number) => void
   /** File context-menu "open in a new tab" (passed through to FileTree). */
   onOpenFileNewTab?: (path: string) => void
   /** File context-menu "open to the side" (passed through to FileTree). */
@@ -133,6 +139,7 @@ export function TreePanel(props: {
     revealed,
     onToggle,
     onOpenFile,
+    onOpenFileAtLine,
     onOpenFileNewTab,
     onOpenFileSide,
     openInApp,
@@ -152,8 +159,12 @@ export function TreePanel(props: {
     service,
   } = props
   const [query, setQuery] = useState('')
+  /** The search modality: file names (default, unchanged) or file contents. */
+  const [mode, setMode] = useState<'name' | 'content'>('name')
   const [results, setResults] = useState<{ matches: string[], dirs: string[], truncated: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [contentResults, setContentResults] = useState<FsContentSearchResult | null>(null)
+  const [contentError, setContentError] = useState<string | null>(null)
   const [refreshTick, setRefreshTick] = useState(0)
   /**
    * The explorer's row order (the header's sort control). Starts at the
@@ -298,7 +309,7 @@ export function TreePanel(props: {
   // identity would keep the search from ever settling).
   const excludeKey = (exclude ?? []).join('\0')
   useEffect(() => {
-    if (needle === '') {
+    if (needle === '' || mode !== 'name') {
       setResults(null)
       setError(null)
       return
@@ -332,7 +343,56 @@ export function TreePanel(props: {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [sessionId, cwd, needle, excludeKey])
+  }, [
+    sessionId,
+    cwd,
+    needle,
+    excludeKey,
+    mode,
+  ])
+
+  // File-content search (issue #1498): a separate request so the name-search
+  // contract stays untouched. Hiding/parking the panel or unmounting aborts
+  // the in-flight ripgrep child; the query is shared across both modes.
+  useEffect(() => {
+    if (needle === '' || mode !== 'content' || visible === false) {
+      setContentResults(null)
+      setContentError(null)
+      return
+    }
+    const controller = new AbortController()
+    const patterns = excludeKey === ''
+      ? undefined
+      : excludeKey.split('\0')
+    const timer = window.setTimeout(() => {
+      api.fsSearchContent({ sessionId, cwd }, needle, patterns, controller.signal).then((found) => {
+        setContentResults(found)
+        setContentError(null)
+      }).catch((failure: unknown) => {
+        if (controller.signal.aborted)
+          return
+        setContentResults(null)
+        const message = failure instanceof Error
+          ? failure.message
+          : String(failure)
+        const code = (failure as { code?: unknown } | null)?.code
+        setContentError(code === 'unavailable'
+          ? t('editorSearchContentUnavailable', { message })
+          : message)
+      })
+    }, 300)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [
+    sessionId,
+    cwd,
+    needle,
+    excludeKey,
+    mode,
+    visible,
+  ])
 
   const busy = upload !== null
   /**
@@ -366,6 +426,15 @@ export function TreePanel(props: {
       }
     }
     setQuery('')
+  }
+
+  /** Open a content-search row at its 1-based matching line. */
+  const openContentMatch = (relativePath: string, line: number): void => {
+    const absolute = resolveSidebarPath(cwd, relativePath)
+    if (onOpenFileAtLine !== undefined)
+      onOpenFileAtLine(absolute, line)
+    else
+      onOpenFile(absolute)
   }
 
   // The context handed to external actions and docks: the tree root is the
@@ -443,10 +512,14 @@ export function TreePanel(props: {
       <div className={css.editorTreeSearch}>
         <TextInput
           className={css.editorSearchInput}
-          aria-label={t('editorSearchPlaceholder')}
+          aria-label={mode === 'content'
+            ? t('editorSearchPlaceholderContent')
+            : t('editorSearchPlaceholder')}
           type="search"
           value={query}
-          placeholder={t('editorSearchPlaceholder')}
+          placeholder={mode === 'content'
+            ? t('editorSearchPlaceholderContent')
+            : t('editorSearchPlaceholder')}
           spellCheck={false}
           onChange={(event) => { setQuery(event.target.value) }}
         />
@@ -595,6 +668,30 @@ export function TreePanel(props: {
           }}
         />
       </div>
+      <div className={css.editorSearchModes}>
+        <Tabs
+          variant="segmented"
+          value={mode}
+          ariaLabel={t('editorSearchMode')}
+          options={[
+            {
+              'value': 'name',
+              'label': t('editorSearchModeName'),
+              'data-dsh-search-mode': 'name',
+            },
+            {
+              'value': 'content',
+              'label': t('editorSearchModeContent'),
+              'data-dsh-search-mode': 'content',
+            },
+          ]}
+          onChange={(value) => {
+            setMode(value === 'content'
+              ? 'content'
+              : 'name')
+          }}
+        />
+      </div>
       {treeActionError !== null && (
         <div
           className={clsx(css.editorSearchHint, editorCss.editorError)}
@@ -614,7 +711,7 @@ export function TreePanel(props: {
         className={clsx(css.explorerBody, !searching && css.explorerHiddenPane)}
         hidden={!searching}
       >
-        {searching && (
+        {searching && mode === 'name' && (
           <>
             {error !== null && <Notice kind="error" role="alert">{error}</Notice>}
             {error === null && results === null && <LoadingIndicator label={t('loading')} />}
@@ -642,6 +739,43 @@ export function TreePanel(props: {
               )
             })}
             {error === null && results?.truncated === true && (
+              <div className={css.editorSearchHint}>{t('editorSearchTruncated')}</div>
+            )}
+          </>
+        )}
+        {searching && mode === 'content' && (
+          <>
+            {contentError !== null && <Notice kind="error" role="alert">{contentError}</Notice>}
+            {contentError === null && contentResults === null && <LoadingIndicator label={t('loading')} />}
+            {contentError === null && contentResults !== null && contentResults.files.length === 0 && (
+              <div className={css.editorSearchHint}>{t('editorSearchNoContentResults')}</div>
+            )}
+            {contentError === null && contentResults !== null && contentResults.files.map(file => (
+              <div
+                key={file.path}
+                className={css.editorSearchContentGroup}
+                data-dsh-content-file={file.path}
+              >
+                <div className={css.editorSearchContentFile} title={file.path}>
+                  <span className={css.editorSearchResultLabel}>{file.path}</span>
+                </div>
+                {file.lines.map(line => (
+                  <button
+                    key={`${file.path}:${line.line}`}
+                    type="button"
+                    className={css.editorSearchContentRow}
+                    title={`${file.path}:${line.line}`}
+                    data-dsh-content-match="true"
+                    data-dsh-content-line={String(line.line)}
+                    onClick={() => { openContentMatch(file.path, line.line) }}
+                  >
+                    <span className={css.editorSearchContentLineNumber}>{line.line}</span>
+                    <span className={css.editorSearchContentPreview}>{line.text}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+            {contentError === null && contentResults?.truncated === true && (
               <div className={css.editorSearchHint}>{t('editorSearchTruncated')}</div>
             )}
           </>
