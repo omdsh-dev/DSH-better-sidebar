@@ -28,6 +28,8 @@ import { mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+// The strip's addressable contract comes from the module that owns it.
+import { DIAGNOSTIC_STRIP_ID } from '../../src/client/diagnostic-strip.ts'
 import { createHostApi, dismissOnboarding, hostRpc, PAGE_URL, sendFirstMessage } from './host.ts'
 
 /** Workspace the sidebar renders against (created by this lane's seeding). */
@@ -46,7 +48,7 @@ const CLIENT_JS = process.env.DSH_E2E_PLUGIN_CLIENT_JS
     ? undefined
     : join(process.env.DSH_HOME, 'profiles/web/node_modules/dsh-better-sidebar/lib/client.js'))
 
-/** The strip `fail()` pins to <body>; the plugin's registration failures land here. */
+/** The last-resort diagnostic strip host; the plugin's registration failures land here. */
 const REGISTRATION_ERROR = /native register .* error/
 
 let api: APIRequestContext
@@ -117,7 +119,11 @@ test('the native tab types survive an in-page client entry replacement', async (
   const registrationErrors = consoleErrors.filter(message => REGISTRATION_ERROR.test(message))
   expect(registrationErrors, registrationErrors.join('\n')).toEqual([])
   await expect(
-    page.locator('body > div', { hasText: 'native register files error' }),
+    // Addressed by the strip's stable id: `fail()` renders one row per phase
+    // INSIDE this host, so the old `body > div` shape stopped matching as soon
+    // as the strip gained a container — it would have passed while a strip was
+    // pinned, which is exactly the false green this lane exists to prevent.
+    page.locator(`#${DIAGNOSTIC_STRIP_ID}`, { hasText: 'native register files error' }),
     'the failure strip must not be pinned',
   ).toHaveCount(0)
   // The Files takeover works again after the replacement: the guide row is
